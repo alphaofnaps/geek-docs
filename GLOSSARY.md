@@ -1,0 +1,73 @@
+# Materi Belajar Perusahaan
+
+Kursus satu jalur bagi pemula tentang pekerjaan developer, system analyst, dan DevOps, diceritakan lewat satu toko online fiktif yang tumbuh dari toko kecil menjadi penjual nasional.
+
+## Language
+
+**Murid**:
+Pemula dewasa atau mahasiswa yang belajar mandiri dari nol, dengan pemilik kursus sebagai pendamping.
+_Avoid_: User, peserta, siswa
+
+**Jalur**:
+Satu-satunya urutan pelajaran cerita utama yang ditempuh semua murid, apa pun peran yang mereka minati.
+_Avoid_: Track, kelas, kursus per peran
+
+**Babak**:
+Satu tahap pertumbuhan perusahaan dalam cerita, yang mengelompokkan sejumlah pelajaran.
+_Avoid_: Modul, bab, fase
+
+**Cerita Tambahan**:
+Kumpulan pelajaran setelah cerita utama tamat, yang berdiri sendiri dan boleh dilewati atau dibaca dengan urutan bebas.
+_Avoid_: Babak 5, bonus, lampiran
+
+**Sudut Dapur**:
+Toko online fiktif penjual perlengkapan rumah dan dapur yang menjadi latar seluruh cerita.
+_Avoid_: Perusahaan X, klien, startup
+
+**Tokoh**:
+Orang fiktif tetap di Sudut Dapur yang mendampingi murid; murid sendiri disapa "kamu" dan bukan tokoh.
+_Avoid_: Karakter, persona, aktor
+
+**Krisis**:
+Babak terakhir, saat ransomware mengunci server menjelang promo besar.
+_Avoid_: Bencana, insiden
+
+**Pelajaran**:
+Satu unit belajar yang mengajarkan satu konsep secara lengkap: semua hal yang penting dan sering dipakai, tanpa batas panjang.
+_Avoid_: Materi, lesson, artikel
+
+**Pelajaran Dasar**:
+Pelajaran yang memberi bekal sebelum cerita dimulai, tanpa kasus, dan sama lengkapnya dengan pelajaran lain.
+_Avoid_: Pengantar, pra-syarat
+
+**Kasus**:
+Masalah fiktif realistis di perusahaan yang membuka sebuah pelajaran dan membuat konsepnya dibutuhkan.
+_Avoid_: Contoh, studi kasus, insiden
+
+**Cakupan**:
+Daftar minimal hal yang wajib dibahas agar sebuah pelajaran dianggap lengkap.
+_Avoid_: Silabus, outline, ringkasan
+
+**Lembar Ringkasan**:
+Halaman singkat berisi perintah, langkah, atau daftar periksa yang sudah diajarkan, untuk dibuka lagi sambil bekerja.
+_Avoid_: Cheat sheet, rangkuman, catatan
+
+**Praktik**:
+Latihan langsung di komputer murid, satu kali per babak, yang boleh dilewati tanpa menghalangi pelajaran berikutnya.
+_Avoid_: Lab, tugas, proyek
+
+**Peran Utama**:
+Peran (Developer, System Analyst, atau DevOps) yang paling bertanggung jawab atas kasus dalam sebuah pelajaran; Pelajaran Dasar tidak memilikinya.
+_Avoid_: Label, kategori
+
+**Prasyarat**:
+Pelajaran sebelumnya yang langsung dibutuhkan dan perlu dibuka lagi saat murid bingung, bukan kunci yang menghalangi.
+_Avoid_: Syarat lulus, dependensi
+
+**Inti**:
+Status pelajaran yang akan ditulis karena sering dipakai di pekerjaan awal dan dibutuhkan oleh cerita, atau karena diminta pemilik kursus.
+_Avoid_: Wajib, core
+
+**Planned**:
+Status topik yang hanya tercatat dengan judul dan alasan, tanpa isi.
+_Avoid_: Opsional, backlog, segera hadir
