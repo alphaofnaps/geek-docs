@@ -14,7 +14,7 @@ Aturan bertanda **[otomatis]** dijaga `just periksa`. Aturan lain diperiksa saat
 
 ## Penamaan
 
-- Nama fungsi, variabel, dan class memakai bahasa Inggris, misalnya `setupQuiz`, `check_links`, `.warning`. Kode yang ditulis sebelum aturan ini masih memakai nama Indonesia.
+- Nama fungsi, variabel, dan class memakai bahasa Inggris, misalnya `setupQuiz`, `check_links`, `.warning`.
 - Yang terlihat Murid tetap bahasa Indonesia: teks, nama berkas halaman, dan `id` bagian yang muncul di alamat, misalnya `#sumber`.
 - Istilah di teks mengikuti GLOSSARY.md, termasuk daftar _Avoid_.
 - Nama menjelaskan isinya. Satu huruf hanya untuk lingkup beberapa baris yang jelas artinya.
@@ -45,9 +45,9 @@ Halaman baru disalin dari kerangka yang disebut di README, lalu diisi.
 
 **Lembar Ringkasan**
 
-- Memakai `<body class="lembar">` dan `<table class="perintah">`, satu baris per perintah.
+- Memakai `<body class="sheet">` dan `<table class="commands">`, satu baris per perintah.
 - Di kolom pertama: `<code>` untuk perintah (mendapat ikon salin), `<kbd>` untuk tombol, `<samp>` untuk pesan error.
-- `<span class="lin">Linux</span>` menandai perintah yang tidak berlaku di macOS. `<span class="awas">` hanya untuk hal yang merusak atau membocorkan.
+- `<span class="linux-only">Linux</span>` menandai perintah yang tidak berlaku di macOS. `<span class="warning">` hanya untuk hal yang merusak atau membocorkan.
 - Hanya memuat hal yang sudah diajarkan. Tiap bagian menautkan pelajaran asalnya, dan pelajaran asal menautkan lembarnya. **[otomatis]** untuk tautan dari pelajaran asal.
 - Paling banyak dua halaman A4. Jika lebih, kurangi isinya, jangan kecilkan hurufnya.
 

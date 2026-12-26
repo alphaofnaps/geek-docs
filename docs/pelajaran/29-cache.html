@@ -9,14 +9,14 @@
 </head>
 <body>
 <article>
-<div class="atas"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
 <header>
 <div class="meta">Babak 2: Toko ramai · Pelajaran 29 · Peran Utama: Developer</div>
 <h1>Cache: menyimpan jawaban yang sering ditanya</h1>
 <p class="meta">Buka lagi bila perlu: <a href="../index.html#p16">16. Transaction database</a>, <a href="../index.html#p25">25. Log, metrik, dan p99</a>, <a href="../index.html#p26">26. Index</a></p>
 </header>
 <nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
-<div class="isi">
+<div class="content">
 
 <section id="kasus"><h2>Kasus</h2>
 <p>Tahun ke-3, hari promo. Halaman katalog menampilkan kotak "Terlaris 30 hari". Biasanya kotak itu diminta 20 kali per detik. Hari ini 40 kali per detik, dan p99-nya naik dari 52 ms menjadi 12,9 detik.</p>
@@ -73,7 +73,7 @@ ON orders (created_at);</pre>
 </table></div>
 <p>Di <a href="../index.html#p26">pelajaran 26</a>, index menyelesaikan masalah karena query hanya mencari sedikit baris. Di sini index cepat menemukan 14.681 pesanan. Namun, database masih membaca 500.000 baris isi pesanan dan menjumlahkannya. Pekerjaan itu diulang untuk setiap pengunjung, padahal jawabannya hampir sama.</p>
 <p>Jadi pertanyaannya berubah. Bukan "bagaimana menghitung lebih cepat?", melainkan "mengapa dihitung ulang terus?"</p>
-<div class="kata"><b>Sari <span>System Analyst</span></b>Saya tanya Bu Ratna: daftar terlaris yang terlambat satu menit tidak merugikan siapa pun. Itu keputusan bisnis, bukan keputusan teknis.</div>
+<div class="quote"><b>Sari <span>System Analyst</span></b>Saya tanya Bu Ratna: daftar terlaris yang terlambat satu menit tidak merugikan siapa pun. Itu keputusan bisnis, bukan keputusan teknis.</div>
 <p class="note"><b>Angka di halaman ini</b>: diukur di satu laptop dengan data latihan, 15 detik per uji. Angka di komputermu akan berbeda.</p>
 </section>
 
@@ -204,7 +204,7 @@ const ttl = Math.round(300 * (0.9 + Math.random() * 0.2));</pre>
 <tr><td>Daftar terlaris</td><td>TTL saja</td><td>Berubah setiap ada pesanan. Jika dihapus terus, cache hampir selalu kosong.</td></tr>
 <tr><td>Halaman produk</td><td>Invalidation dan TTL</td><td>Jarang berubah, dan kita tahu kapan berubahnya.</td></tr>
 </table></div>
-<div class="kata"><b>Sari <span>System Analyst</span></b>Catat siapa saja yang bisa mengubah harga. Kalau ada yang mengubahnya langsung di database, tidak ada yang menghapus cache.</div>
+<div class="quote"><b>Sari <span>System Analyst</span></b>Catat siapa saja yang bisa mengubah harga. Kalau ada yang mengubahnya langsung di database, tidak ada yang menghapus cache.</div>
 <h4>Hapus setelah commit</h4>
 <p>Jika perubahan memakai transaction, hapus cache <b>setelah</b> <code>COMMIT</code>. Sebelum commit, pembaca lain masih melihat harga lama dan bisa menyimpannya lagi. Dalam uji kami, menghapus cache di dalam transaction menyisakan harga Rp85.000, sedangkan menghapusnya setelah commit menghasilkan Rp90.000.</p>
 <h4>Satu perubahan, beberapa key</h4>
@@ -244,7 +244,7 @@ maxmemory-policy allkeys-lru</pre>
 </table></div>
 <h4>Jebakan <code>volatile</code></h4>
 <p>Policy <code>volatile</code> hanya boleh membuang key yang punya TTL. Setelah semuanya habis dibuang, Redis menolak penulisan baru, sama seperti <code>noeviction</code>. Kalau cache bercampur dengan data tetap, dua Redis terpisah biasanya lebih aman.</p>
-<div class="kata"><b>Bayu <span>DevOps</span></b>Untuk Redis yang isinya hanya cache, saya pakai <code>allkeys-lru</code>. Hitungan kunjungan dan antrean tidak boleh ada di sana. Kalau banyak key terbuang dan hit rate turun, baru saya tambah memori atau ganti policy.</div>
+<div class="quote"><b>Bayu <span>DevOps</span></b>Untuk Redis yang isinya hanya cache, saya pakai <code>allkeys-lru</code>. Hitungan kunjungan dan antrean tidak boleh ada di sana. Kalau banyak key terbuang dan hit rate turun, baru saya tambah memori atau ganti policy.</div>
 
 <h3 id="k-gangguan">Tiga gangguan saat cache kosong</h3>
 <div class="scroll"><table>
@@ -302,7 +302,7 @@ async function kotakTerlaris() {
 <tr><td>Redis hidup lagi</td><td>Tersambung sendiri, kotak muncul lagi</td></tr>
 </table></div>
 <p>Jawaban cadangan tergantung datanya. Halaman produk boleh langsung membaca database, karena query-nya ringan. Kotak "Terlaris" lebih baik disembunyikan. Jika semua pengunjung dikirim ke query berat, database ikut mati.</p>
-<div class="kata"><b>Bayu <span>DevOps</span></b>Coba matikan Redis di server uji sebelum promo. Lebih baik kita tahu akibatnya sekarang.</div>
+<div class="quote"><b>Bayu <span>DevOps</span></b>Coba matikan Redis di server uji sebelum promo. Lebih baik kita tahu akibatnya sekarang.</div>
 
 <h3 id="k-stok">Yang tidak boleh basi: stok saat checkout</h3>
 <p>Dimas ingin stok ikut disimpan di cache. Inilah yang terjadi saat Wajan 28 cm tinggal satu:</p>
@@ -412,8 +412,8 @@ WHERE product_id = 1 AND quantity &gt;= 1;</pre>
 <section id="sumber"><h2>Sumber dan lanjutan</h2>
 <p>Baca <a href="https://redis.io/docs/latest/develop/use-cases/cache-aside/">Redis, Cache-aside</a>. Untuk lebih dalam: <a href="https://aws.amazon.com/builders-library/caching-challenges-and-strategies/">AWS, Caching challenges and strategies</a>. Keduanya berbahasa Inggris.</p>
 </section>
-<p class="naik"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
-<nav class="pindah" aria-label="Pindah pelajaran">
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+<nav class="pager" aria-label="Pindah pelajaran">
 <a href="../index.html#p28"><span>Sebelumnya</span>28. Menyimpan file</a>
 <a href="../index.html#p30"><span>Berikutnya</span>30. Load testing</a>
 </nav>

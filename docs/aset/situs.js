@@ -1,157 +1,157 @@
 // Perilaku bersama semua halaman: mode warna, daftar isi, kuis, dan ikon salin.
 // Dimuat di <head> tanpa defer, agar pilihan warna terpasang sebelum halaman digambar.
 (() => {
-  const akar = document.documentElement;
+  const root = document.documentElement;
   try {
-    const tema = localStorage.getItem('tema');
-    if (tema) akar.dataset.tema = tema;
+    const savedTheme = localStorage.getItem('tema');
+    if (savedTheme) root.dataset.tema = savedTheme;
   } catch {}
 
   const $ = id => document.getElementById(id);
-  const buat = (tag, kelas, teks) => {
+  const createElement = (tag, className, text) => {
     const e = document.createElement(tag);
-    if (kelas) e.className = kelas;
-    if (teks !== undefined) e.textContent = teks;
+    if (className) e.className = className;
+    if (text !== undefined) e.textContent = text;
     return e;
   };
-  const svg = (ukuran, isi) =>
-    `<svg viewBox="0 0 24 24" width="${ukuran}" height="${ukuran}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${isi}</svg>`;
+  const svg = (size, shapes) =>
+    `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${shapes}</svg>`;
 
-  function pasangTema() {
-    const tombol = $('tema');
-    if (!tombol) return;
-    const sistem = matchMedia('(prefers-color-scheme:dark)');
-    const gelap = () => akar.dataset.tema ? akar.dataset.tema === 'gelap' : sistem.matches;
-    const bulan = svg(20, '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/>');
-    const matahari = svg(20, '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4m0-14.2-1.4 1.4M6.3 17.7l-1.4 1.4"/>');
-    const tulis = () => {
-      const nama = gelap() ? 'Ganti ke mode terang' : 'Ganti ke mode gelap';
-      tombol.title = nama;
-      tombol.setAttribute('aria-label', nama);
-      tombol.innerHTML = gelap() ? matahari : bulan;
+  function setupTheme() {
+    const button = $('tema');
+    if (!button) return;
+    const systemDark = matchMedia('(prefers-color-scheme:dark)');
+    const isDark = () => root.dataset.tema ? root.dataset.tema === 'gelap' : systemDark.matches;
+    const moon = svg(20, '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/>');
+    const sun = svg(20, '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4m0-14.2-1.4 1.4M6.3 17.7l-1.4 1.4"/>');
+    const updateButton = () => {
+      const name = isDark() ? 'Ganti ke mode terang' : 'Ganti ke mode gelap';
+      button.title = name;
+      button.setAttribute('aria-label', name);
+      button.innerHTML = isDark() ? sun : moon;
     };
-    tombol.onclick = () => {
-      const g = !gelap();
+    button.onclick = () => {
+      const nextDark = !isDark();
       // Pilihan yang sama dengan perangkat tidak disimpan, jadi halaman kembali mengikuti perangkat.
-      if (g === sistem.matches) delete akar.dataset.tema;
-      else akar.dataset.tema = g ? 'gelap' : 'terang';
+      if (nextDark === systemDark.matches) delete root.dataset.tema;
+      else root.dataset.tema = nextDark ? 'gelap' : 'terang';
       try {
-        if (akar.dataset.tema) localStorage.setItem('tema', akar.dataset.tema);
+        if (root.dataset.tema) localStorage.setItem('tema', root.dataset.tema);
         else localStorage.removeItem('tema');
       } catch {}
-      tulis();
+      updateButton();
     };
-    sistem.addEventListener('change', tulis);
-    tulis();
+    systemDark.addEventListener('change', updateButton);
+    updateButton();
   }
 
   // Soal ditulis sebagai JSON di bagian Kuis: [pertanyaan, [pilihan, ...], indeks jawaban benar, penjelasan].
-  function pasangKuis() {
+  function setupQuiz() {
     const data = document.querySelector('#kuis script[type="application/json"]');
     if (!data) return;
-    const tempat = buat('div');
-    JSON.parse(data.textContent).forEach(([tanya, pilihan, benar, penjelasan], no) => {
-      const soal = buat('div', 'q');
-      const kabar = buat('div', 'fb');
-      kabar.setAttribute('aria-live', 'polite');
-      const tombol = pilihan.map(teks => buat('button', 'opt', teks));
-      tombol.forEach((b, i) => {
-        b.type = 'button';
-        b.onclick = () => {
-          const ok = i === benar;
-          b.classList.add(ok ? 'ok' : 'no');
-          (ok ? tombol : [b]).forEach(z => { z.disabled = true; });
-          kabar.textContent = ok ? 'Benar. ' + penjelasan : 'Belum tepat. Coba lagi.';
+    const container = createElement('div');
+    JSON.parse(data.textContent).forEach(([question, options, correctIndex, explanation], index) => {
+      const questionBox = createElement('div', 'q');
+      const feedback = createElement('div', 'fb');
+      feedback.setAttribute('aria-live', 'polite');
+      const buttons = options.map(text => createElement('button', 'opt', text));
+      buttons.forEach((option, optionIndex) => {
+        option.type = 'button';
+        option.onclick = () => {
+          const isCorrect = optionIndex === correctIndex;
+          option.classList.add(isCorrect ? 'ok' : 'no');
+          (isCorrect ? buttons : [option]).forEach(other => { other.disabled = true; });
+          feedback.textContent = isCorrect ? 'Benar. ' + explanation : 'Belum tepat. Coba lagi.';
         };
       });
-      soal.append(buat('b', '', `${no + 1}. ${tanya}`), ...tombol, kabar);
-      tempat.append(soal);
+      questionBox.append(createElement('b', '', `${index + 1}. ${question}`), ...buttons, feedback);
+      container.append(questionBox);
     });
-    data.after(tempat);
+    data.after(container);
   }
 
   // Daftar isi dibentuk dari h2 tiap section dan h3 di dalamnya, sampai tanda titik dua.
-  function pasangDaftarIsi() {
+  function setupContents() {
     const toc = $('toc');
     if (!toc) return;
-    const tautan = (id, teks, kelas) => {
-      const a = buat('a', kelas, teks);
+    const createLink = (id, text, className) => {
+      const a = createElement('a', className, text);
       a.href = '#' + id;
       return a;
     };
-    document.querySelectorAll('section').forEach(bagian => {
-      const li = buat('li');
-      li.append(tautan(bagian.id, bagian.querySelector('h2').textContent));
-      bagian.querySelectorAll('h3').forEach(h => li.append(tautan(h.id, h.textContent.split(':')[0], 'sub')));
+    document.querySelectorAll('section').forEach(section => {
+      const li = createElement('li');
+      li.append(createLink(section.id, section.querySelector('h2').textContent));
+      section.querySelectorAll('h3').forEach(heading => li.append(createLink(heading.id, heading.textContent.split(':')[0], 'sub')));
       toc.append(li);
     });
 
-    const lebar = matchMedia('(min-width:861px)');
-    const daftar = $('daftar');
-    const semua = [...toc.querySelectorAll('a')];
-    const buka = () => { $('isi').open = lebar.matches; };
-    const tandai = () => {
-      if (!lebar.matches || !semua.length) return;
-      let kini = semua[0];
-      semua.forEach(a => {
-        if ($(a.hash.slice(1)).getBoundingClientRect().top < innerHeight * .35) kini = a;
+    const wideScreen = matchMedia('(min-width:861px)');
+    const panel = $('daftar');
+    const links = [...toc.querySelectorAll('a')];
+    const updateOpen = () => { $('isi').open = wideScreen.matches; };
+    const highlightCurrent = () => {
+      if (!wideScreen.matches || !links.length) return;
+      let current = links[0];
+      links.forEach(a => {
+        if ($(a.hash.slice(1)).getBoundingClientRect().top < innerHeight * .35) current = a;
       });
-      if (innerHeight + scrollY >= akar.scrollHeight - 2) kini = semua[semua.length - 1];
-      if (kini.classList.contains('now')) return;
-      semua.forEach(a => {
-        a.classList.toggle('now', a === kini);
-        if (a === kini) a.setAttribute('aria-current', 'location');
+      if (innerHeight + scrollY >= root.scrollHeight - 2) current = links[links.length - 1];
+      if (current.classList.contains('now')) return;
+      links.forEach(a => {
+        a.classList.toggle('now', a === current);
+        if (a === current) a.setAttribute('aria-current', 'location');
         else a.removeAttribute('aria-current');
       });
-      const butir = kini.getBoundingClientRect(), panel = daftar.getBoundingClientRect();
-      if (butir.top < panel.top + 40 || butir.bottom > panel.bottom - 40) daftar.scrollTop += butir.top - panel.top - panel.height / 2;
+      const currentBox = current.getBoundingClientRect(), panelBox = panel.getBoundingClientRect();
+      if (currentBox.top < panelBox.top + 40 || currentBox.bottom > panelBox.bottom - 40) panel.scrollTop += currentBox.top - panelBox.top - panelBox.height / 2;
     };
-    lebar.addEventListener('change', buka);
-    buka();
-    addEventListener('scroll', tandai, { passive: true });
-    lebar.addEventListener('change', tandai);
-    tandai();
+    wideScreen.addEventListener('change', updateOpen);
+    updateOpen();
+    addEventListener('scroll', highlightCurrent, { passive: true });
+    wideScreen.addEventListener('change', highlightCurrent);
+    highlightCurrent();
   }
 
-  // Ikon salin muncul untuk <code> di kolom pertama tabel .perintah, tidak untuk <kbd> dan <samp>.
-  function pasangSalin() {
-    const salin = svg(16, '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/>');
-    const ya = svg(16, '<path d="M5 13l4 4L19 7"/>');
-    const gagal = svg(16, '<path d="M6 6l12 12M18 6 6 18"/>');
-    document.querySelectorAll('.perintah td:first-child').forEach(td => {
-      const kode = td.querySelector('code');
-      if (!kode) return;
-      const sel = buat('div', 'sel'), teks = buat('span', 'teks'), ikon = buat('button');
-      ikon.type = 'button';
-      const tampil = (kelas, gambar, nama) => {
-        ikon.className = kelas;
-        ikon.innerHTML = gambar;
-        ikon.title = nama;
-        ikon.setAttribute('aria-label', nama);
+  // Ikon salin muncul untuk <code> di kolom pertama tabel .commands, tidak untuk <kbd> dan <samp>.
+  function setupCopyButtons() {
+    const copyIcon = svg(16, '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/>');
+    const copiedIcon = svg(16, '<path d="M5 13l4 4L19 7"/>');
+    const failedIcon = svg(16, '<path d="M6 6l12 12M18 6 6 18"/>');
+    document.querySelectorAll('.commands td:first-child').forEach(cell => {
+      const code = cell.querySelector('code');
+      if (!code) return;
+      const wrapper = createElement('div', 'command-cell'), text = createElement('span', 'command-text'), copyButton = createElement('button');
+      copyButton.type = 'button';
+      const show = (className, icon, name) => {
+        copyButton.className = className;
+        copyButton.innerHTML = icon;
+        copyButton.title = name;
+        copyButton.setAttribute('aria-label', name);
       };
-      const awal = () => tampil('ikon', salin, 'Salin perintah');
-      let jeda;
-      ikon.onclick = async () => {
+      const showDefault = () => show('copy-button', copyIcon, 'Salin perintah');
+      let resetTimer;
+      copyButton.onclick = async () => {
         try {
-          await navigator.clipboard.writeText(kode.textContent);
-          tampil('ikon ya', ya, 'Tersalin');
+          await navigator.clipboard.writeText(code.textContent);
+          show('copy-button copied', copiedIcon, 'Tersalin');
         } catch {
-          tampil('ikon gagal', gagal, 'Gagal menyalin');
+          show('copy-button failed', failedIcon, 'Gagal menyalin');
         }
-        clearTimeout(jeda);
-        jeda = setTimeout(awal, 1500);
+        clearTimeout(resetTimer);
+        resetTimer = setTimeout(showDefault, 1500);
       };
-      awal();
-      teks.append(...td.childNodes);
-      sel.append(teks, ikon);
-      td.append(sel);
+      showDefault();
+      text.append(...cell.childNodes);
+      wrapper.append(text, copyButton);
+      cell.append(wrapper);
     });
   }
 
   document.addEventListener('DOMContentLoaded', () => {
-    pasangTema();
-    pasangKuis();
-    pasangDaftarIsi();
-    pasangSalin();
+    setupTheme();
+    setupQuiz();
+    setupContents();
+    setupCopyButtons();
   });
 })();
