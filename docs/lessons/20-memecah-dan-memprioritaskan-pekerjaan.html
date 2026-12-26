@@ -1,0 +1,516 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>20. Memecah dan memprioritaskan pekerjaan: penjelasan</title>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/site.js"></script>
+</head>
+<body>
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Babak 2: Toko ramai · Pelajaran 20 · Peran Utama: System Analyst</div>
+<h1>Memecah dan memprioritaskan pekerjaan: penjelasan</h1>
+<p class="meta">Buka lagi bila perlu: <a href="09-menulis-spesifikasi.html">9. Menulis spesifikasi</a></p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="kasus"><h2>Kasus</h2>
+<p>Tahun ke-3. Sudut Dapur kini menerima sekitar 500 pesanan per hari, dan timnya bertambah. Sari bergabung sebagai System Analyst, Bayu sebagai DevOps, dan ada dua developer baru di samping Dimas. Semua orang di toko meminta fitur langsung ke Dimas lewat chat, dan Dimas selalu menjawab "siap". Tiga minggu terakhir ada lima pekerjaan yang dimulai, dan belum satu pun dirilis.</p>
+<ul class="talk">
+<li><b>Bu Ratna</b><span>Aplikasi HP kita kapan jadi? Toko sebelah sudah punya.</span></li>
+<li><b>Staf gudang</b><span>Label alamat dulu. Setiap hari kami menyalin 500 alamat.</span></li>
+<li><b>Dimas</b><span>Semuanya sedang saya kerjakan. Sedikit lagi selesai.</span></li>
+<li><b>Bayu</b><span>Disk server terisi 78% dan terus naik. Kalau penuh, bagaimana?</span></li>
+<li><b>Sari</b><span>Masalah sebenarnya apa? Kita kekurangan orang, atau kita tidak pernah memilih?</span></li>
+</ul>
+<p>Tidak ada yang bisa menjawab Sari, karena permintaannya tersebar di chat enam orang. Kamu diminta membantu Sari mengumpulkannya, lalu mengusulkan mana yang dikerjakan lebih dulu.</p>
+</section>
+
+<section id="pilihan"><h2>Pilihan yang tersedia</h2>
+<p>Ini cara yang biasa dipakai tim saat permintaan lebih banyak daripada tenaganya. Urutannya kira-kira dari yang paling sedikit membutuhkan persiapan. Baris hijau adalah pilihan ideal untuk kasus ini.</p>
+<div class="scroll"><table>
+<tr><th>Pilihan</th><th>Alasan dipilih</th><th>Konsekuensi</th><th>Di kasus ini</th></tr>
+<tr><td><b>Mengerjakan semuanya bersamaan</b></td><td>Tidak ada yang ditolak, dan semua orang merasa dilayani</td><td>Semua pekerjaan setengah jadi, dan tidak ada yang bisa dipakai</td><td>Sudah terjadi tiga minggu, hasilnya nol</td></tr>
+<tr><td><b>Siapa cepat dia dapat</b></td><td>Mudah dijelaskan dan terasa adil</td><td>Yang penting menunggu di belakang yang kebetulan datang lebih dulu</td><td>Dicoba pertama</td></tr>
+<tr><td><b>Permintaan atasan lebih dulu</b></td><td>Keputusannya cepat, dan atasan sering tahu arah usaha</td><td>Masalah yang tidak dirasakan atasan, seperti disk yang hampir penuh, terlambat diketahui</td><td>Bu Ratna tetap memutuskan, tetapi dengan melihat datanya</td></tr>
+<tr class="ideal"><td><b>Nilai dibanding usaha, dalam bagian kecil</b></td><td>Manfaat terbesar datang lebih dulu, dan hasilnya terlihat dalam hitungan hari</td><td>Perlu waktu untuk menaksir dan memecah. Taksirannya bisa salah, jadi harus ditinjau lagi.</td><td><b>Pilihan ideal</b></td></tr>
+<tr><td><b>Rencana setahun penuh</b></td><td>Semua orang tahu jadwalnya, dan anggaran mudah disusun</td><td>Butuh waktu lama untuk disusun, lalu cepat usang begitu keadaan berubah</td><td>Cukup arah besarnya saja, tanpa tanggal per fitur</td></tr>
+</table></div>
+<p>Untuk memilih, ajukan tiga pertanyaan:</p>
+<ol>
+<li>Apakah permintaannya memang lebih banyak daripada tenaga? Jika tidak, kerjakan saja menurut kedatangan.</li>
+<li>Apakah akibat menunda tiap permintaan jauh berbeda? Jika ya, urutan kedatangan tidak cukup.</li>
+<li>Seberapa cepat keadaan berubah? Makin cepat, makin pendek rencana yang layak dirinci.</li>
+</ol>
+</section>
+
+<section id="coba"><h2>Coba yang termurah dulu</h2>
+<p>Kamu dan Sari mulai dari hal yang tidak membutuhkan biaya. Semua permintaan dari chat dipindahkan ke satu spreadsheet, dengan nomor sesuai urutan datangnya. Isinya dua belas:</p>
+<div class="scroll"><table>
+<tr><th>No</th><th>Permintaan</th><th>Dari</th></tr>
+<tr><td>R1</td><td>Aplikasi HP</td><td>Bu Ratna</td></tr>
+<tr><td>R2</td><td>Lebih dari satu foto per produk</td><td>Bu Ratna</td></tr>
+<tr><td>R3</td><td>Laporan penjualan bulanan</td><td>Staf keuangan</td></tr>
+<tr><td>R4</td><td>Akun pelanggan</td><td>Bu Ratna</td></tr>
+<tr><td>R5</td><td>Cetak label alamat</td><td>Staf gudang</td></tr>
+<tr><td>R6</td><td>Pembeli bisa melacak pesanannya</td><td>Staf yang membalas chat</td></tr>
+<tr><td>R7</td><td>Peringatan stok menipis</td><td>Staf gudang</td></tr>
+<tr><td>R8</td><td>Tombol batal untuk pembeli</td><td>Staf yang membalas chat</td></tr>
+<tr><td>R9</td><td>Merapikan kode checkout</td><td>Dimas</td></tr>
+<tr><td>R10</td><td>Disk server hampir penuh</td><td>Bayu</td></tr>
+<tr><td>R11</td><td>Gambar ucapan hari jadi toko</td><td>Bu Ratna</td></tr>
+<tr><td>R12</td><td>Checkout gagal di sebagian HP lama</td><td>Pelanggan, lewat Sari</td></tr>
+</table></div>
+<p>Lalu tim mencoba aturan termudah selama satu minggu: kerjakan menurut nomor, dan satu developer hanya memegang satu pekerjaan. Hasilnya:</p>
+<div class="scroll"><table>
+<tr><th>Yang terjadi dalam seminggu</th><th>Hasil</th></tr>
+<tr><td>R2 dan R3</td><td>Selesai dan dirilis. Ini rilis pertama dalam sebulan.</td></tr>
+<tr><td>R1</td><td>Satu developer bekerja seminggu, belum ada yang bisa dicoba</td></tr>
+<tr><td>R12, di urutan terakhir</td><td>Sekitar 10 pesanan gagal per hari selama 7 hari</td></tr>
+<tr><td>R10, urutan kesepuluh</td><td>Disk naik dari 78% menjadi 85%</td></tr>
+</table></div>
+<p>Dua hal terbukti berguna: satu daftar untuk semua orang, dan satu pekerjaan per developer. Keduanya dipertahankan. Yang keliru adalah urutannya. Menunggu giliran membuat R12 mahal:</p>
+<pre>10 pesanan x 7 hari x Rp150.000 = Rp10.500.000 omzet</pre>
+<p>Padahal Dimas menaksir perbaikannya hanya satu atau dua hari. Nomor antrean memberi tahu siapa yang meminta lebih dulu, bukan apa yang paling merugikan jika ditunda.</p>
+<p class="note"><b>Angka di halaman ini</b>: estimasi cerita, bukan hasil pengukuran. Rp150.000 adalah rata-rata nilai pesanan, dan omzet bukan untung.</p>
+</section>
+
+<section id="konsep"><h2>Konsep: memecah dan memprioritaskan</h2>
+<p>Bayangkan dapur dengan tiga kompor dan dua belas pesanan. Koki yang baik tidak menyalakan semuanya sekaligus. Ia memilih yang paling perlu, memasak sampai matang, menyajikannya, lalu mengambil yang berikutnya.</p>
+<p>Kamu akan menata pekerjaan tim langkah demi langkah:</p>
+<div class="scroll"><table>
+<tr><th>Pertanyaan</th><th>Dibahas di</th></tr>
+<tr><td>Apa saja yang diminta?</td><td>Backlog</td></tr>
+<tr><td>Seberapa berguna, dan seberapa berat?</td><td>Nilai, Estimasi</td></tr>
+<tr><td>Mana yang didahulukan?</td><td>Nilai dibanding usaha, Mendesak dan penting</td></tr>
+<tr><td>Bisakah dibuat lebih kecil?</td><td>Memecah pekerjaan</td></tr>
+<tr><td>Apa yang harus ada lebih dulu?</td><td>Ketergantungan</td></tr>
+<tr><td>Apa tepatnya yang dibuat, dan kapan selesai?</td><td>Isi tiket, Definisi selesai</td></tr>
+<tr><td>Siapa mengerjakan apa sekarang?</td><td>Papan kerja, Sprint</td></tr>
+<tr><td>Bagaimana dengan kode yang berantakan?</td><td>Utang teknis</td></tr>
+<tr><td>Bagaimana menyampaikan "tidak" dan "terlambat"?</td><td>Menolak, Mengabarkan keterlambatan</td></tr>
+</table></div>
+
+<h3 id="k-backlog">Backlog: satu daftar yang berurutan</h3>
+<p><b>Backlog</b> adalah daftar semua hal yang mungkin dikerjakan, tersusun dari yang paling perlu. Spreadsheet tadi sudah hampir menjadi backlog. Yang kurang hanya urutannya.</p>
+<p>Empat aturan membuatnya tetap berguna:</p>
+<ul>
+<li><b>Hanya satu.</b> Permintaan lewat chat boleh saja, tetapi belum dianggap ada sampai masuk daftar. Kalau tidak, Dimas kembali memegang daftar rahasia.</li>
+<li><b>Semua jenis pekerjaan masuk.</b> Fitur, bug, perbaikan server, dan merapikan kode memakai tenaga orang yang sama, jadi harus dibandingkan di tempat yang sama.</li>
+<li><b>Satu orang memutuskan urutannya.</b> Di Sudut Dapur, Bu Ratna. Sari menyiapkan datanya, dan developer yang menaksir usahanya.</li>
+<li><b>Rinci hanya di atas.</b> Yang akan dikerjakan minggu ini harus jelas. Yang ada di urutan kedua puluh cukup satu kalimat, karena mungkin tidak pernah dikerjakan.</li>
+</ul>
+<p>Berada di backlog bukan janji. Katakan itu sejak awal, supaya peminta tidak mengira pekerjaannya sudah dijadwalkan. Tinjau daftarnya secara berkala, dan hapus yang sudah tidak berguna. Kalau masih penting, orang akan memintanya lagi.</p>
+<p>Setiap permintaan juga dicari masalahnya dulu, seperti di <a href="08-menggali-kebutuhan.html#k-masalah">pelajaran 8</a>. "Buat fitur pelacakan" adalah solusi. Setelah Sari bertanya, masalahnya menjadi: 75 pembeli per hari menanyakan kabar pesanannya lewat chat, dan setiap jawaban menghabiskan dua menit.</p>
+<p class="note"><b>Product Owner</b>: sebutan di Scrum untuk satu orang yang bertanggung jawab atas urutan backlog. Ia boleh dibantu orang lain, tetapi keputusannya tidak dibuat oleh panitia.</p>
+
+<h3 id="k-nilai">Nilai: apa yang membaik jika ini selesai?</h3>
+<p><b>Nilai</b> adalah manfaat bagi pembeli atau toko. Bentuknya bisa waktu yang dihemat, omzet yang tidak hilang, atau risiko yang berkurang. Hitung dari kejadian nyata, walaupun kasar:</p>
+<pre>R5, menyalin alamat:
+  500 pesanan x 30 detik    = 250 menit per hari
+  250 menit x 30 hari       = 125 jam per bulan
+
+R6, menjawab "pesanan saya sampai mana?":
+  75 chat x 2 menit         = 150 menit per hari
+  150 menit x 30 hari       = 75 jam per bulan</pre>
+<p>Hasil untuk daftar yang tersisa:</p>
+<div class="scroll"><table>
+<tr><th>No</th><th>Nilai</th><th>Dari mana angkanya</th></tr>
+<tr><td>R5 Label alamat</td><td>125 jam per bulan</td><td>Mengamati gudang satu pagi</td></tr>
+<tr><td>R6 Lacak pesanan</td><td>75 jam per bulan</td><td>Menghitung chat seminggu</td></tr>
+<tr><td>R8 Tombol batal</td><td>30 jam per bulan</td><td>15 permintaan batal per hari, 4 menit masing-masing</td></tr>
+<tr><td>R7 Stok menipis</td><td>10 jam per bulan</td><td>Perkiraan staf gudang, belum diperiksa</td></tr>
+<tr><td>R12 Checkout gagal</td><td>Omzet Rp1,5 juta per hari</td><td>10 pesanan gagal per hari</td></tr>
+<tr><td>R10 Disk penuh</td><td>Mencegah toko berhenti; omzet sehari Rp75 juta</td><td>Naik 1% per hari, jadi penuh dalam 15 hari</td></tr>
+<tr><td>R9 Kode checkout</td><td>2 hari per perubahan checkout</td><td>Taksiran Dimas</td></tr>
+<tr><td>R1 Aplikasi HP, R4 Akun</td><td>Belum diketahui</td><td>Belum ada data</td></tr>
+</table></div>
+<p>Tiga hal perlu diingat saat membaca tabel ini:</p>
+<ul>
+<li><b>"Belum diketahui" bukan nol.</b> Artinya langkah berikutnya adalah mencari tahu, misalnya bertanya ke sepuluh pembeli, bukan langsung membuatnya.</li>
+<li><b>Jam yang dihemat adalah batas atas.</b> Tidak semua pembeli akan membuka halaman pelacakan. Sebagian tetap mengirim chat.</li>
+<li><b>Tidak semua nilai berbentuk jam.</b> Keamanan, kewajiban hukum, dan kepercayaan pembeli sulit dihitung. Tulis akibatnya dalam satu kalimat, jangan mengarang angka supaya terlihat ilmiah.</li>
+</ul>
+<div class="quote"><b>Bu Ratna <span>Pemilik toko</span></b>Saya kira aplikasi HP yang paling penting, karena saya yang paling sering memikirkannya. Ternyata gudang menghabiskan empat jam sehari untuk menyalin alamat, dan tidak ada yang pernah bilang ke saya.</div>
+
+<h3 id="k-estimasi">Estimasi: kisaran, bukan satu angka</h3>
+<p><b>Estimasi</b> adalah taksiran usaha. Yang menaksir adalah orang yang akan mengerjakannya. Kalau Sari menulis "dua hari" untuk pekerjaan Dimas, itu harapan, bukan estimasi.</p>
+<p>Tulis sebagai kisaran. "Lima hari" terdengar seperti janji. "Tiga sampai lima hari" memberi tahu bahwa ada yang belum pasti, dan seberapa besar ketidakpastiannya:</p>
+<div class="scroll"><table>
+<tr><th>No</th><th>Usaha, hari kerja satu orang</th><th>Yang membuat kisarannya lebar</th></tr>
+<tr><td>R10 Disk penuh</td><td>1</td><td>Bayu sudah tahu penyebabnya: log lama tidak pernah dihapus</td></tr>
+<tr><td>R12 Checkout gagal</td><td>1-2</td><td>Sudah bisa diulang di satu HP</td></tr>
+<tr><td>R7 Stok menipis</td><td>2-3</td><td>Hampir tidak ada</td></tr>
+<tr><td>R5 Label alamat</td><td>3-5</td><td>Printer gudang belum pernah dicoba</td></tr>
+<tr><td>R8 Tombol batal</td><td>3-5</td><td>Uang yang sudah masuk harus dikembalikan</td></tr>
+<tr><td>R9 Kode checkout</td><td>4-6</td><td>Sebagian kode lama belum punya test</td></tr>
+<tr><td>R6 Lacak pesanan</td><td>15-25</td><td>Isinya belum jelas: status, resi, kabar, atau peta?</td></tr>
+<tr><td>R4 Akun pelanggan</td><td>15-25</td><td>Password dan keamanan belum pernah dibuat</td></tr>
+<tr><td>R1 Aplikasi HP</td><td>60-120</td><td>Hampir semuanya belum diketahui</td></tr>
+</table></div>
+<p>Kisaran yang lebar adalah informasi. Untuk mempersempitnya, pecah pekerjaannya, atau selidiki bagian yang paling tidak pasti selama satu hari. Mencetak satu label di printer gudang akan memperjelas R5 lebih cepat daripada berdebat. Penyelidikan singkat dengan batas waktu ini sering disebut <b>spike</b>.</p>
+<h4>Cara menaksir bersama</h4>
+<ol>
+<li>Bacakan isi pekerjaannya, lalu jawab pertanyaan yang muncul.</li>
+<li>Setiap developer menulis taksirannya sendiri, dan membukanya bersamaan. Kalau dibuka satu per satu, orang berikutnya ikut angka pertama.</li>
+<li>Jika hasilnya jauh berbeda, minta yang terendah dan yang tertinggi bercerita. Biasanya salah satu tahu sesuatu yang tidak diketahui yang lain.</li>
+<li>Sepakati kisarannya. Jangan sekadar mengambil rata-rata.</li>
+</ol>
+<p>Hitung seluruh pekerjaan: kode, test, review, rilis, dan perbaikan kecil sesudahnya. Bandingkan juga dengan pekerjaan lama yang mirip. Kenyataan bulan lalu lebih bisa dipercaya daripada semangat hari ini.</p>
+<h4>Hari kerja bukan tanggal selesai</h4>
+<p>"Lima hari kerja" bisa berarti dua minggu di kalender, karena ada antrean, rapat, dan gangguan. Untuk menjawab "kapan?", lihat berapa tiket yang benar-benar selesai. Misalnya, enam minggu terakhir sebuah tim menyelesaikan 3, 5, 2, 4, 3, dan 4 tiket. Untuk sepuluh tiket berikutnya yang ukurannya mirip:</p>
+<pre>Minggu terbaik :  5 tiket   -&gt; 10 / 5   = 2 minggu
+Rata-rata      :  3,5 tiket -&gt; 10 / 3,5 = sekitar 3 minggu
+Minggu terburuk:  2 tiket   -&gt; 10 / 2   = 5 minggu</pre>
+<p>Jawaban yang jujur adalah "kemungkinan besar tiga minggu, paling lama sekitar lima, dan saya kabari lagi minggu depan". Perkiraan ini hanya berlaku selama tim dan ukuran tiketnya tidak banyak berubah.</p>
+<p class="note"><b>Story point</b>: satuan ukuran tanpa hari, misalnya 1, 2, 3, 5, atau 8, untuk membandingkan pekerjaan satu sama lain. Sebagian tim menyukainya. Angkanya hanya bermakna di dalam satu tim, jadi jangan dipakai untuk membandingkan orang atau tim.</p>
+
+<h3 id="k-bandingkan">Nilai dibanding usaha: mana yang didahulukan?</h3>
+<p>Sekarang kedua angka itu disandingkan. Ada empat kemungkinan:</p>
+<div class="scroll"><table>
+<tr><th></th><th>Usaha kecil</th><th>Usaha besar</th></tr>
+<tr><td><b>Nilai tinggi</b></td><td>Kerjakan dulu. Contoh: R5.</td><td>Pecah, lalu ambil bagian terbaiknya. Contoh: R6.</td></tr>
+<tr><td><b>Nilai rendah</b></td><td>Kerjakan jika ada waktu luang. Contoh: R7.</td><td>Jangan dikerjakan sekarang. Contoh: R1, sampai nilainya terbukti.</td></tr>
+</table></div>
+<p>Untuk pekerjaan yang nilainya memakai satuan sama, kamu bisa membaginya. Pakai batas atas usaha, supaya hasilnya tidak terlalu manis:</p>
+<div class="scroll"><table>
+<tr><th>No</th><th>Jam hemat per bulan</th><th>Usaha paling lama</th><th>Jam hemat per hari usaha</th></tr>
+<tr><td>R5 Label alamat</td><td>125</td><td>5 hari</td><td><b>25</b></td></tr>
+<tr><td>R8 Tombol batal</td><td>30</td><td>5 hari</td><td>6</td></tr>
+<tr><td>R7 Stok menipis</td><td>10</td><td>3 hari</td><td>3,3</td></tr>
+<tr><td>R6 Lacak pesanan, utuh</td><td>75</td><td>25 hari</td><td>3</td></tr>
+</table></div>
+<p>R5 jelas di depan. Selisih antara 3,3 dan 3 tidak berarti apa-apa, karena kedua angkanya taksiran. Angka ini membantu percakapan, bukan menggantikannya. Kalau hasilnya terasa janggal, periksa lagi taksirannya atau cari nilai yang belum ikut dihitung.</p>
+<p>Cara ini juga punya kelemahan: pekerjaan kecil hampir selalu terlihat menarik. Tim bisa sibuk dengan kemenangan kecil selama setahun dan tidak pernah menyentuh hal besar yang menentukan masa depan toko. Karena itu Bu Ratna juga menetapkan satu tujuan, misalnya "kuartal ini kurangi pekerjaan tangan per pesanan", dan urutannya diperiksa terhadap tujuan itu.</p>
+<p class="note"><b>Nama lain yang akan kamu temui</b>: RICE menambahkan jumlah orang yang terkena dan tingkat keyakinan ke hitungan ini. MoSCoW membagi isi rilis menjadi harus ada, sebaiknya ada, boleh ada, dan tidak kali ini. Pilih satu cara yang dipahami semua orang.</p>
+
+<h3 id="k-mendesak">Mendesak dan penting: dua hal berbeda</h3>
+<p><b>Mendesak</b> berarti ada batas waktu dekat, atau kerugiannya bertambah setiap hari. <b>Penting</b> berarti akibatnya besar bagi toko. Orang yang paling keras meminta membuat permintaannya terasa mendesak, tetapi belum tentu penting.</p>
+<div class="scroll"><table>
+<tr><th></th><th>Mendesak</th><th>Tidak mendesak</th></tr>
+<tr><td><b>Penting</b></td><td><b>Sekarang.</b> R12: setiap hari kehilangan Rp1,5 juta omzet. R10: 15 hari lagi toko berhenti.</td><td><b>Jadwalkan.</b> R5, R6, dan R9. Tidak ada yang marah hari ini jika ditunda.</td></tr>
+<tr><td><b>Tidak penting</b></td><td><b>Cari jalan yang lebih murah.</b> R11: hari jadinya Kamis ini.</td><td><b>Lepaskan.</b> Hapus dari daftar, atau biarkan di bawah.</td></tr>
+</table></div>
+<p>Kotak yang paling sering dilupakan adalah penting tetapi tidak mendesak. R10 dulu ada di sana. Saat disk masih 50%, tidak ada yang meributkannya. Kalau dibiarkan beberapa minggu lagi, toko berhenti pada jam yang tidak bisa dipilih.</p>
+<p>R11 memang punya tenggat, tetapi tidak membutuhkan kode. Kamu mengusulkan gambarnya diunggah di media sosial toko. Bu Ratna setuju, dan pekerjaan itu selesai tanpa developer.</p>
+<p>Pekerjaan yang mendesak dan penting mendahului hitungan nilai dibanding usaha. Tetapi batasi istilah itu. Kalau setiap minggu ada lima hal "darurat", tidak ada lagi yang bisa direncanakan. Tim menyepakati artinya: pembeli tidak bisa memesan, data bocor atau hilang, atau toko akan berhenti dalam waktu dekat.</p>
+<div class="quote"><b>Bayu <span>DevOps</span></b>Pekerjaan saya sering tidak kelihatan. Kalau berhasil, tidak terjadi apa-apa. Jadi saya menulis tanggalnya: "disk penuh dalam 15 hari". Itu lebih mudah dibandingkan daripada "disk perlu dirapikan".</div>
+
+<h3 id="k-pecah">Memecah pekerjaan: setiap bagian bisa dirilis</h3>
+<p>R6 bernilai tinggi, tetapi 15 sampai 25 hari terlalu lama. Selama itu gudang dan pembeli tidak mendapat apa-apa, dan salah paham baru ketahuan di akhir. Godaan pertama adalah memecahnya menurut lapisan teknis:</p>
+<div class="scroll"><table>
+<tr><th>Cara memecah</th><th>Bagiannya</th><th>Yang bisa dipakai pembeli setelah bagian pertama</th></tr>
+<tr><td><b>Menurut lapisan</b></td><td>Semua tabel, lalu semua API, lalu semua halaman</td><td>Tidak ada, sampai ketiganya selesai</td></tr>
+<tr><td><b>Menurut manfaat</b></td><td>Satu hal kecil, dari tabel sampai halaman, lalu hal berikutnya</td><td>Satu hal yang utuh</td></tr>
+</table></div>
+<p>Pilih cara kedua. Seperti memotong kue: setiap potong memuat semua lapisan, walaupun potongannya tipis.</p>
+<p>Untuk menemukan potongannya, Sari membaca 100 chat dan mengelompokkannya. Enam puluh hanya bertanya "sudah dikirim belum?". Dua puluh lima meminta nomor resi. Sisanya beragam. Jadi R6 dipecah menjadi:</p>
+<div class="scroll"><table>
+<tr><th>Bagian</th><th>Yang bisa dilakukan pembeli</th><th>Bagian chat</th><th>Jam hemat</th><th>Usaha</th><th>Per hari usaha</th></tr>
+<tr class="ideal"><td><b>R6a</b></td><td>Melihat status dengan nomor pesanan dan nomor HP</td><td>60%</td><td>45</td><td>4-6 hari</td><td><b>7,5</b></td></tr>
+<tr><td><b>R6b</b></td><td>Melihat nomor resi dan membuka halaman kurir</td><td>25%</td><td>18,75</td><td>2-3 hari</td><td>6,3</td></tr>
+<tr><td><b>R6c</b></td><td>Menerima kabar lewat email saat dikirim</td><td>Belum diketahui</td><td>?</td><td>4-6 hari</td><td>?</td></tr>
+<tr><td><b>R6d</b></td><td>Melihat posisi kurir di peta</td><td>Belum diketahui</td><td>?</td><td>5-10 hari</td><td>?</td></tr>
+</table></div>
+<p>R6a dan R6b menjawab 85% pertanyaan dengan paling lama 9 dari 25 hari kerja. Utuh, R6 mendapat angka 3 dan berada di urutan bawah. Setelah dipecah, potongan pertamanya mendapat 7,5 dan naik ke urutan kedua. Setelah kedua bagian itu dirilis, hitung lagi chat-nya. Mungkin R6c dan R6d tidak pernah diperlukan.</p>
+<div class="scroll"><svg width="340" height="286" viewBox="0 0 340 286" role="img" aria-label="Grafik nilai dan usaha. R5 bernilai 125 jam dengan usaha 5 hari. R6 utuh bernilai 75 jam dengan usaha 25 hari. Potongannya, R6a, bernilai 45 jam dengan usaha 6 hari. R8 bernilai 30 jam dengan usaha 5 hari. R7 bernilai 10 jam dengan usaha 3 hari." fill="none" stroke="currentColor" stroke-width="1.4" font-size="12">
+<defs><marker id="panah-pecah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor" stroke="none"></path></marker></defs>
+<path d="M40 24V246H330"></path>
+<text x="4" y="14" fill="currentColor" stroke="none">Nilai: jam hemat per bulan</text>
+<text x="330" y="280" text-anchor="end" fill="currentColor" stroke="none">Usaha: hari kerja, paling lama</text>
+<text x="34" y="250" text-anchor="end" fill="currentColor" stroke="none">0</text>
+<text x="34" y="170" text-anchor="end" fill="currentColor" stroke="none">50</text>
+<text x="34" y="90" text-anchor="end" fill="currentColor" stroke="none">100</text>
+<path d="M36 166H40M36 86H40M150 246V250M260 246V250"></path>
+<text x="150" y="263" text-anchor="middle" fill="currentColor" stroke="none">10</text>
+<text x="260" y="263" text-anchor="middle" fill="currentColor" stroke="none">20</text>
+<circle cx="95" cy="46" r="5" fill="currentColor"></circle><text x="106" y="50" fill="currentColor" stroke="none" font-weight="600">R5 label alamat</text>
+<circle cx="315" cy="126" r="5"></circle><text x="320" y="112" text-anchor="end" fill="currentColor" stroke="none" font-weight="600">R6 utuh</text>
+<circle cx="106" cy="174" r="5" fill="currentColor"></circle><text x="100" y="162" fill="currentColor" stroke="none" font-weight="600">R6a</text>
+<path d="M306 129L116 172" stroke-dasharray="5 4" marker-end="url(#panah-pecah)"></path>
+<text x="222" y="173" text-anchor="middle" fill="currentColor" stroke="none">dipecah</text>
+<circle cx="95" cy="198" r="5" fill="currentColor"></circle><text x="106" y="203" fill="currentColor" stroke="none" font-weight="600">R8 tombol batal</text>
+<circle cx="73" cy="230" r="5" fill="currentColor"></circle><text x="84" y="235" fill="currentColor" stroke="none" font-weight="600">R7 stok menipis</text>
+</svg></div>
+<p>Makin ke kiri atas, makin layak didahulukan. R6a membawa 60% nilai R6 dengan kira-kira seperempat usahanya.</p>
+<h4>Tempat memotong</h4>
+<div class="scroll"><table>
+<tr><th>Potong menurut</th><th>Contoh</th></tr>
+<tr><td>Langkah pemakai</td><td>Melihat status dulu, lalu melihat resi</td></tr>
+<tr><td>Aturan</td><td>Batal untuk pesanan yang belum dibayar dulu, yang sudah dibayar menyusul</td></tr>
+<tr><td>Jenis data</td><td>Label untuk satu ukuran kertas dulu</td></tr>
+<tr><td>Orang yang memakai</td><td>Untuk staf dulu, lalu untuk pembeli</td></tr>
+<tr><td>Dikerjakan tangan, lalu otomatis</td><td>Laporan dikirim lewat tombol dulu, jadwal otomatis menyusul</td></tr>
+</table></div>
+<p>Periksa setiap potongan dengan empat pertanyaan. Apakah ada orang yang mendapat manfaat? Bisakah dirilis tanpa menunggu potongan lain? Bisakah diuji? Bisakah selesai dalam sekitar satu minggu? Kalau ada yang dijawab "tidak", coba potong di tempat lain.</p>
+<p>Jangan memotong hal yang membuat bagian itu aman. "Halaman status dulu, pemeriksaan nomor HP menyusul" berarti siapa pun bisa melihat pesanan orang lain. Potong fiturnya, bukan keamanannya.</p>
+<p>Kadang ada bagian yang memang tidak terlihat pembeli, misalnya mengubah tabel. Itu boleh menjadi tiket sendiri, asalkan aman dirilis dan jelas mendukung potongan mana. Kode yang belum lengkap bisa ikut dirilis dalam keadaan mati memakai <b>feature flag</b>, yang dibahas di <a href="../index.html#p22">pelajaran 22</a>.</p>
+
+<h3 id="k-gantung">Ketergantungan: apa yang harus ada lebih dulu?</h3>
+<p><b>Ketergantungan</b> (dependency) berarti satu pekerjaan tidak bisa selesai sebelum hal lain siap. Tombol batal, R8, membutuhkan halaman tempat pembeli membuka pesanannya. Halaman itu adalah R6a. Jadi walaupun R8 terlihat mudah, R6a tetap harus lebih dulu:</p>
+<pre>R6a halaman status
+ |-- R6b nomor resi
+ `-- R8  tombol batal
+
+R5  label alamat    -&gt; menunggu kertas label dibeli
+R12 checkout gagal  -&gt; tidak menunggu apa pun</pre>
+<p>Tidak semua ketergantungan berupa kode. R5 menunggu kertas label yang harus dipesan. Pesan hari ini juga, walaupun kodenya baru dimulai minggu depan. Pekerjaan bisa juga menunggu persetujuan, jawaban dari kurir, atau satu orang yang sedang cuti.</p>
+<p>Cara menghadapinya, dari yang paling baik:</p>
+<ol>
+<li><b>Hilangkan.</b> Potong pekerjaannya di tempat lain, sehingga tidak perlu menunggu.</li>
+<li><b>Dahulukan.</b> R6a mendapat nilai tambahan, karena membuka jalan untuk dua pekerjaan lain.</li>
+<li><b>Sepakati bentuknya dulu.</b> Jika alamat dan isi API sudah disetujui seperti di <a href="../index.html#p12">pelajaran 12</a>, dua orang bisa bekerja bersamaan.</li>
+<li><b>Catat dan pantau.</b> Tulis siapa yang ditunggu dan kapan ditanyakan lagi. "Menunggu" tanpa nama akan menunggu selamanya.</li>
+</ol>
+
+<h3 id="k-tiket">Isi tiket: cukup jelas untuk mulai</h3>
+<p><b>Tiket</b> adalah satu pekerjaan di backlog, ditulis agar orang yang tidak ikut rapat pun bisa mengerjakannya. Bandingkan dua tiket ini:</p>
+<pre>Judul: Fitur tracking
+Isi  : Tolong dibuat ya, penting. Contoh di toko lain.</pre>
+<pre>R6a. Pembeli melihat status pesanannya
+
+Masalah
+  Sekitar 75 chat per hari menanyakan kabar pesanan.
+  60 dari 100 chat hanya bertanya "sudah dikirim
+  belum?"
+
+User story
+  Sebagai pembeli,
+  saya ingin melihat status pesanan saya,
+  agar tidak perlu bertanya dan menunggu balasan.
+
+Selesai jika
+  1. Diketahui pesanan 251120 berstatus "Dikirim"
+     Ketika nomor pesanan dan nomor HP-nya cocok
+     Maka tampil "Dikirim" dan waktu dikirimnya
+  2. Diketahui nomor HP tidak cocok,
+     atau nomor pesanannya tidak ada
+     Ketika formulir dikirim
+     Maka tampil "Pesanan tidak ditemukan. Periksa
+     nomor pesanan dan nomor HP."
+     Dan pesannya sama untuk kedua keadaan
+  3. Halaman tidak menampilkan nama atau alamat
+
+Di luar lingkup
+  Nomor resi (R6b), email (R6c), tombol batal (R8)
+
+Aturan   : arti setiap status, spesifikasi versi 1.1
+Menunggu : tidak ada
+Usaha    : 4-6 hari
+Ukuran   : jumlah chat "sudah dikirim belum?" per hari,
+           sekarang sekitar 45
+Bertanya : Sari</pre>
+<p>Tiket kedua menjawab hal yang akan ditanyakan developer: mengapa, untuk siapa, kapan selesai, apa yang tidak termasuk, dan siapa yang bisa ditanya. Nomor 2 bahkan mencegah kebocoran. Kalau pesannya berbeda, orang bisa mencoba-coba nomor untuk mengetahui pesanan mana yang ada.</p>
+<p>Tiket tidak mengulang seluruh aturan. Rincinya tetap di spesifikasi, seperti di <a href="09-menulis-spesifikasi.html#k-contoh">pelajaran 9</a>, dan tiket cukup menunjuk ke sana. Kalau aturannya disalin ke dua tempat, suatu hari isinya akan berbeda.</p>
+<p>Untuk bug, isinya sedikit lain: langkah untuk mengulanginya, hasil yang diharapkan, hasil yang terjadi, HP atau browser yang dipakai, dan berapa orang yang terkena. Jangan menempelkan password atau data pelanggan ke tiket, karena tiket dibaca banyak orang dan disimpan lama.</p>
+<div class="quote"><b>Dimas <span>Developer</span></b>Yang paling menolong saya justru "di luar lingkup". Dulu saya sudah menambahkan peta sebelum ada yang memintanya.</div>
+
+<h3 id="k-selesai">Definisi selesai: satu arti untuk semua orang</h3>
+<p>Dimas berkata "sudah selesai" ketika kodenya jalan di laptopnya. Bagi staf gudang, selesai berarti label keluar dari printer. Perbedaan itu membuat papan kerja berbohong.</p>
+<p><b>Definisi selesai</b> (Definition of Done) adalah syarat yang berlaku untuk setiap tiket. Ini versi tim:</p>
+<ul>
+<li>Semua acceptance criteria di tiket sudah diperiksa.</li>
+<li>Test otomatis lulus, termasuk test baru untuk perubahan ini.</li>
+<li>Kode sudah dibaca satu orang lain.</li>
+<li>Sudah dirilis, dan cara mengembalikannya diketahui.</li>
+<li>Peminta sudah mencobanya.</li>
+<li>Orang yang terkena perubahan sudah diberi tahu.</li>
+</ul>
+<p>Bedakan dari <b>acceptance criteria</b>, yang hanya berlaku untuk satu tiket. "Pesannya sama untuk kedua keadaan" adalah acceptance criteria R6a. "Kode dibaca satu orang lain" adalah definisi selesai untuk semua tiket.</p>
+<p>Tiket yang belum memenuhi semua syarat berstatus belum selesai, bukan "selesai 90%". Sisa sepuluh persen itu sering memakan waktu paling lama, karena berisi hal yang belum pernah dicoba. Cara membaca kode orang lain dibahas di <a href="../index.html#p21">pelajaran 21</a>, dan cara mengembalikan rilis di <a href="../index.html#p18">pelajaran 18</a>.</p>
+
+<h3 id="k-papan">Papan kerja: batasi yang sedang berjalan</h3>
+<p><b>Papan kerja</b> menunjukkan letak setiap tiket. Kertas tempel di dinding, spreadsheet, atau GitHub Issues sama-sama bisa dipakai. Ini papan tim pada hari ketiga:</p>
+<div class="scroll"><table>
+<tr><th>Siap</th><th>Dikerjakan (paling banyak 3)</th><th>Diperiksa (paling banyak 2)</th><th>Selesai</th></tr>
+<tr><td>R9a Checkout, bagian harga<br>R6b Nomor resi</td><td>R6a Status pesanan<br>R5 Label alamat</td><td>R12 Checkout gagal</td><td>R10 Disk penuh</td></tr>
+</table></div>
+<p>Angka di judul kolom adalah <b>batas pekerjaan berjalan</b>, atau WIP limit. Mengapa dibatasi? Bayangkan satu orang dengan tiga pekerjaan, masing-masing lima hari:</p>
+<div class="scroll"><table>
+<tr><th>Cara bekerja</th><th>Pertama selesai</th><th>Kedua</th><th>Ketiga</th><th>Rata-rata menunggu</th></tr>
+<tr><td>Bergantian setiap hari</td><td>hari ke-13</td><td>hari ke-14</td><td>hari ke-15</td><td>14 hari</td></tr>
+<tr><td>Satu per satu</td><td>hari ke-5</td><td>hari ke-10</td><td>hari ke-15</td><td>10 hari</td></tr>
+</table></div>
+<p>Pekerjaan terakhir selesai pada hari yang sama. Namun dengan cara kedua, pekerjaan pertama sudah dipakai orang delapan hari lebih awal. Hitungan ini bahkan belum memasukkan waktu untuk mengingat kembali setiap kali berganti pekerjaan. Itulah yang terjadi pada Dimas selama tiga minggu.</p>
+<p>Aturannya: ambil tiket baru hanya jika ada tempat kosong. Kalau kolom "Diperiksa" penuh, developer yang longgar membantu memeriksa, bukan memulai yang baru. Batas yang penuh menunjukkan tempat pekerjaan tersumbat.</p>
+<p>Tidak ada angka yang benar untuk semua tim. Mulai dari satu pekerjaan per orang, lalu ubah jika sering ada yang menganggur atau menumpuk. Tiket yang tertahan tetap dihitung, supaya ada yang mengurusnya. Untuk keadaan darurat, tim boleh melewati batas, asalkan aturannya sudah disepakati.</p>
+<p class="note"><b>WIP</b>: work in progress, pekerjaan yang sudah dimulai tetapi belum selesai. <b>Kanban</b>: cara kerja yang menampilkan aliran pekerjaan dan membatasi jumlah yang berjalan.</p>
+
+<h3 id="k-sprint">Sprint, standup, dan retrospektif: irama tim</h3>
+<p>Bu Ratna butuh waktu tetap untuk melihat hasil, dan developer butuh waktu tanpa perubahan urutan. Tim memilih <b>sprint</b>, yaitu periode kerja yang panjangnya tetap. Panduan Scrum membatasinya paling lama satu bulan. Tim memakai dua minggu.</p>
+<h4>Awal: memilih isi sprint</h4>
+<p>Mulai dari tenaga yang ada, bukan dari keinginan. Tiga developer selama sepuluh hari kerja berarti 30 hari. Sekitar 40% dianggap terpakai untuk review, rapat, dan bug kecil, jadi tersisa 18 hari:</p>
+<pre>R12 checkout gagal          2 hari
+R5  label alamat            5 hari
+R6a halaman status          6 hari
+R9a rapikan bagian harga    2 hari
+--------------------------------
+Jumlah, batas atas         15 hari
+Cadangan                    3 hari
+
+R10 disk penuh: 1 hari, dikerjakan Bayu</pre>
+<p>Tim juga menulis satu <b>tujuan sprint</b>: "kurangi pekerjaan tangan untuk setiap pesanan, dan hentikan pesanan yang gagal". Saat ada kejutan, tujuan itu membantu memilih apa yang dikurangi. Cadangan tiga hari sengaja dibiarkan kosong. Kalau tidak terpakai, ambil R6b.</p>
+<p>Angka 40% hanya anggapan awal. Setelah beberapa sprint, pakai jumlah pekerjaan yang benar-benar selesai.</p>
+<h4>Setiap hari: standup</h4>
+<p><b>Standup</b> adalah pertemuan singkat, paling lama 15 menit, untuk menyesuaikan rencana hari itu. Lihat papannya dari kanan ke kiri: apa yang hampir selesai, apa yang tertahan, dan siapa yang bisa membantu. Ini bukan laporan ke atasan. Masalah yang butuh pembahasan panjang dilanjutkan oleh orang yang terkait saja.</p>
+<pre>Kurang berguna: "Kemarin saya mengerjakan label.
+                 Hari ini lanjut label."
+
+Lebih berguna : "Label sudah tercetak, tetapi alamat
+                 panjang terpotong. Saya butuh satu
+                 orang gudang selama 10 menit."</pre>
+<h4>Akhir: melihat hasil, lalu melihat cara kerja</h4>
+<p>Pada akhir sprint ada dua percakapan. Di <b>review</b>, Bu Ratna dan staf mencoba yang sudah jadi, lalu urutan backlog disesuaikan. Di <b>retrospektif</b>, tim membahas cara kerjanya: apa yang berjalan baik, apa yang menghambat, dan apa yang akan diubah.</p>
+<p>Retrospektif berguna hanya jika menghasilkan perubahan. Pilih satu atau dua, beri nama penanggung jawab, dan periksa di pertemuan berikutnya. Bahas prosesnya, bukan kesalahan orangnya. Orang yang takut disalahkan akan diam.</p>
+<p>Apakah semua tim butuh sprint? Tidak. Kalau pekerjaan datang tidak menentu, papan dengan batas WIP saja sudah cukup, dan urutannya boleh diubah kapan pun ada tempat kosong. Satu developer juga tidak perlu standup sendirian. Pakai acara yang menyelesaikan masalahmu, dan hentikan yang tidak.</p>
+
+<h3 id="k-utang">Utang teknis: bayar yang bunganya mahal</h3>
+<p>Dimas meminta waktu merapikan kode checkout. Bu Ratna bertanya, "Pembeli dapat apa?" Pertanyaannya wajar. Pembeli memang tidak melihat perubahan apa pun.</p>
+<p><b>Utang teknis</b> adalah kekurangan di dalam kode yang membuat perubahan berikutnya lebih lambat. Seperti utang uang, ada pokok dan bunganya:</p>
+<pre>Pokok : merapikan kode checkout     = 6 hari, paling lama
+Bunga : setiap perubahan checkout   = 2 hari lebih lama
+
+1 perubahan lagi : bunga 2 hari, belum layak dibayar
+3 perubahan lagi : bunga 6 hari, impas
+5 perubahan lagi : bunga 10 hari, merapikan lebih murah</pre>
+<p>Jadi jawabannya tergantung seberapa sering kode itu disentuh. Checkout sering berubah, maka layak dirapikan. Kode laporan lama yang jelek tetapi tidak pernah diubah hampir tidak berbunga, jadi biarkan.</p>
+<p>Membayar tidak harus sekaligus. Tim memecahnya: R9a merapikan bagian harga saja, dua hari, karena bagian itu akan diubah lagi bulan depan. Sisanya dikerjakan saat bagian lain disentuh. Pilihan "berhenti tiga bulan dan tulis ulang semuanya" hampir selalu buruk, karena tidak menghasilkan apa pun sampai selesai.</p>
+<ul>
+<li><b>Tulis utangnya sebagai tiket biasa</b>, lengkap dengan bunganya. "Kodenya jelek" tidak bisa dibandingkan dengan apa pun. "Setiap perubahan checkout terlambat dua hari" bisa.</li>
+<li><b>Berutang boleh, asal sadar.</b> Memilih jalan pintas demi tenggat adalah keputusan. Catat apa yang dipotong dan kapan dirapikan.</li>
+<li><b>Celah keamanan dan bug bukan utang yang boleh menunggu.</b> Nilai dan kemendesakannya dinilai sendiri.</li>
+</ul>
+<div class="quote"><b>Dimas <span>Developer</span></b>Dulu saya hanya bilang "kodenya perlu dirapikan", dan selalu ditunda. Waktu saya tulis "dua hari hilang setiap kali checkout berubah", Bu Ratna sendiri yang bertanya kapan mulai.</div>
+
+<h3 id="k-tolak">Menolak permintaan: dengan alasan dan jalan lain</h3>
+<p>Memilih berarti menolak, setidaknya untuk sekarang. Diam bukan penolakan yang sopan, karena peminta akan terus menunggu. Bu Ratna masih menginginkan aplikasi HP, jadi kamu menghitung akibatnya:</p>
+<pre>Usaha          : 60 sampai 120 hari kerja
+Tenaga         : 18 hari kerja per sprint
+Butuh          : 4 sampai 7 sprint = 8 sampai 14 minggu
+Selama itu     : semua pekerjaan lain berhenti</pre>
+<p>Lalu susun jawabannya dalam lima bagian:</p>
+<div class="scroll"><table>
+<tr><th>Bagian</th><th>Yang kamu katakan</th></tr>
+<tr><td>1. Ulangi masalahnya</td><td>"Ibu khawatir pembeli pindah ke toko yang punya aplikasi. Benar begitu?"</td></tr>
+<tr><td>2. Jawab dengan jelas</td><td>"Untuk tiga bulan ini, belum."</td></tr>
+<tr><td>3. Beri alasan dan pertukarannya</td><td>"Butuh 8 sampai 14 minggu seluruh tim. Label alamat dan halaman status ikut berhenti, padahal keduanya menghemat sampai 170 jam per bulan."</td></tr>
+<tr><td>4. Tawarkan jalan yang lebih kecil</td><td>"Website kita sudah bisa dibuka dari HP. Minggu ini kami tanyakan ke 20 pembeli lama apa yang membuat mereka belanja di toko lain."</td></tr>
+<tr><td>5. Sebut kapan dibahas lagi</td><td>"Kalau banyak yang menyebut aplikasi, kita hitung ulang di awal bulan depan."</td></tr>
+</table></div>
+<p>Yang ditolak adalah permintaannya, bukan orangnya. "Belum" hanya boleh dipakai kalau memang akan ditinjau lagi. Kalau jawabannya "tidak", katakan "tidak", agar orang bisa mencari jalan lain.</p>
+<p>Bagaimana jika atasan tetap memilih aplikasi HP? Itu haknya. Tugasmu adalah memastikan pertukarannya terlihat: "Boleh. Mana dari empat pekerjaan ini yang kita keluarkan?" Jangan berkata "akan diusahakan" lalu diam-diam mengerjakan semuanya lagi.</p>
+<div class="quote"><b>Bu Ratna <span>Pemilik toko</span></b>Saya tidak keberatan mendengar "belum". Yang membuat kesal adalah dijawab "siap", lalu tiga minggu tidak ada kabar.</div>
+
+<h3 id="k-terlambat">Mengabarkan keterlambatan: lebih awal lebih murah</h3>
+<p>R6a dimulai Senin, dan staf yang membalas chat sudah diberi tahu perkiraannya: selesai antara Kamis minggu ini dan Senin depan. Hari Rabu, developer menemukan masalah. Sebagian nomor HP di pesanan dari chat tersimpan dengan spasi, sebagian dengan tanda hubung, jadi pencocokannya sering gagal. Pekerjaannya bertambah dua atau tiga hari. Cadangan sprint masih cukup untuk menampungnya, tetapi tanggal yang sudah disebut ke staf tidak lagi benar.</p>
+<p>Ada dua waktu untuk mengabarkannya:</p>
+<div class="scroll"><table>
+<tr><th>Dikabarkan</th><th>Yang masih bisa dilakukan</th></tr>
+<tr><td>Rabu, saat baru diduga</td><td>Mengurangi isi, meminta bantuan, menunda pengumuman ke pembeli</td></tr>
+<tr><td>Senin, saat sudah lewat</td><td>Meminta maaf. Pembeli sudah telanjur diberi tahu.</td></tr>
+</table></div>
+<p>Jangan menunggu sampai pasti. Cukup katakan apa yang kamu tahu, dan apa yang belum:</p>
+<pre>Halaman status pesanan kemungkinan mundur.
+
+Rencana awal : Kamis ini sampai Senin depan
+Sekarang     : Rabu atau Kamis depan
+Penyebab     : nomor HP lama tersimpan dalam beberapa
+               bentuk, jadi harus disamakan dulu
+Akibatnya    : pengumuman ke pembeli ikut mundur
+
+Pilihan
+  A. Tunggu sampai semua pesanan bisa dicari.
+  B. Rilis Senin untuk pesanan dari website saja.
+     Pesanan dari chat menyusul Kamis.
+Usul kami    : B, karena sebagian besar pembeli sudah
+               bisa memakainya.
+
+Butuh jawaban: Bu Ratna, besok siang
+Kabar lagi   : Jumat sore</pre>
+<p>Pesan itu memuat apa yang berubah, penyebabnya, akibatnya bagi orang lain, pilihan yang tersedia, dan kapan ada kabar lagi. Tidak ada yang disalahkan, dan pembaca tahu apa yang harus diputuskan.</p>
+<p>Saat waktu tidak cukup, pilihannya sama seperti di <a href="08-menggali-kebutuhan.html#k-batas">pelajaran 8</a>: kurangi isinya, tambah waktunya, atau tambah biayanya. Menambah orang di tengah jalan jarang langsung menolong, karena orang baru harus diajari oleh orang yang sedang sibuk. Yang tidak boleh dikurangi diam-diam adalah test, review, dan keamanan. Di sini potongan yang diambil adalah jenis datanya, bukan pemeriksaan nomor HP-nya.</p>
+<p>Di retrospektif, keterlambatan ini menghasilkan satu perubahan: "sebelum menaksir, lihat 20 baris data sungguhan". Kamu yang bertanggung jawab memeriksanya pada tiga tiket berikutnya.</p>
+
+<h3 id="k-hasil">Hasilnya: urutan yang bisa dijelaskan</h3>
+<p>Inilah urutan yang disetujui Bu Ratna. Setiap baris punya alasan, dan alasan itu bisa dibantah dengan data:</p>
+<div class="scroll"><table>
+<tr><th>Urutan</th><th>Pekerjaan</th><th>Alasan</th></tr>
+<tr><td>1</td><td>R12 Checkout gagal, R10 Disk penuh</td><td>Mendesak dan penting</td></tr>
+<tr><td>2</td><td>R5 Label alamat</td><td>Nilai terbesar dengan usaha kecil</td></tr>
+<tr><td>3</td><td>R6a Status pesanan</td><td>Nilai tinggi setelah dipecah, dan membuka jalan untuk R6b dan R8</td></tr>
+<tr><td>4</td><td>R9a Checkout, bagian harga</td><td>Bagian itu akan segera diubah lagi</td></tr>
+<tr><td>5</td><td>R6b Resi, R8 Tombol batal, R7 Stok menipis</td><td>Sprint berikutnya, dihitung ulang dulu</td></tr>
+<tr><td>Belum</td><td>R1 Aplikasi HP, R4 Akun pelanggan, R6c, R6d</td><td>Nilainya belum diketahui</td></tr>
+<tr><td>Selesai tanpa kode</td><td>R11 Gambar hari jadi</td><td>Diunggah di media sosial</td></tr>
+</table></div>
+<p>Pertanyaan Sari di awal juga terjawab. Tim memang kecil, tetapi masalah utamanya adalah tidak pernah memilih. Jawaban untuk "Berapa biayanya?" kali ini bukan tagihan server, melainkan pekerjaan lain yang harus menunggu.</p>
+<p>Urutan ini bukan untuk selamanya. Setelah R5 dan R6a dirilis, ukur lagi jam yang benar-benar dihemat. Kalau jauh dari taksiran, taksiran berikutnya diperbaiki.</p>
+<details class="ref"><summary>Rujukan bagian ini</summary><p class="note">Backlog, satu orang yang bertanggung jawab atas urutannya, ukuran dari developer, batas satu bulan untuk sprint, 15 menit untuk pertemuan harian, dan definisi selesai: <a href="https://scrumguides.org/docs/scrumguide/v2020/2020-Scrum-Guide-Indonesian.pdf">Panduan Scrum 2020</a>. Batas pekerjaan berjalan: <a href="https://kanbanguides.org/the-kanban-guide/2025.5/">Kanban Guide</a>. Memecah cerita besar: <a href="https://www.gov.uk/service-manual/agile-delivery/writing-user-stories">GOV.UK, Writing user stories</a>. Bug dan utang teknis di backlog yang sama, serta MoSCoW: <a href="https://www.gov.uk/service-manual/agile-delivery/deciding-on-priorities">GOV.UK, Deciding on priorities</a>. Nilai dibanding usaha, matriks mendesak-penting, dan RICE: <a href="https://www.atlassian.com/agile/product-management/prioritization-framework">Atlassian</a>, tulisan perusahaan pembuat alat kerja, bukan standar. Pokok dan bunga utang teknis: <a href="https://martinfowler.com/bliki/TechnicalDebt.html">Martin Fowler</a>. Susunan tiket, cara menolak, dan pesan keterlambatan adalah saran kursus ini.</p></details>
+</section>
+
+<section id="kuis"><h2>Kuis</h2>
+<script type="application/json">
+[
+["Lima pekerjaan dimulai dalam tiga minggu, tidak ada yang dirilis. Apa penyebab utamanya?",["Semua dikerjakan bersamaan, tidak ada yang dipilih","Developer kurang cepat menulis kode","Permintaannya terlalu sedikit untuk satu tim"],0,"Pekerjaan setengah jadi belum memberi manfaat kepada siapa pun."],
+["Mengapa \"siapa cepat dia dapat\" merugikan toko?",["Terlalu sulit dijelaskan kepada staf","Yang paling merugikan bisa menunggu paling lama","Developer tidak tahu apa yang dikerjakan"],1,"Checkout yang gagal berada di urutan terakhir, padahal toko kehilangan omzet setiap hari."],
+["Apa kelemahan rencana rinci untuk setahun penuh?",["Tidak bisa dipakai menyusun anggaran","Tidak boleh diperlihatkan ke pemilik toko","Cepat usang begitu keadaan berubah"],2,"Arah besar tetap berguna, tetapi tanggal per fitur jarang bertahan setahun."],
+["Bu Ratna pemilik toko. Mengapa permintaannya tidak otomatis nomor satu?",["Ada masalah penting yang tidak dirasakannya sendiri","Pemilik toko tidak boleh menentukan urutan","Permintaannya selalu lebih mahal"],0,"Bu Ratna tetap memutuskan, tetapi setelah melihat data semua permintaan."],
+["Permintaan apa yang masuk ke backlog?",["Hanya fitur yang dilihat pembeli","Hanya pekerjaan yang sudah punya tanggal","Fitur, bug, server, dan merapikan kode"],2,"Semuanya memakai tenaga orang yang sama, jadi harus dibandingkan di satu tempat."],
+["Permintaan sudah masuk backlog. Apa artinya?",["Pasti dikerjakan bulan ini","Tercatat, tetapi belum dijanjikan","Sudah disetujui untuk dirilis"],1,"Yang di bawah mungkin tidak pernah dikerjakan. Katakan itu sejak awal."],
+["Mengapa tiket di urutan kedua puluh cukup satu kalimat?",["Mungkin tidak pernah dikerjakan","Developer sudah tahu semua rinciannya","Pekerjaan kecil tidak perlu dijelaskan"],0,"Merinci semuanya membuang waktu. Rinci saat hampir dikerjakan."],
+["Nilai aplikasi HP tertulis \"belum diketahui\". Apa langkah yang tepat?",["Anggap nol, lalu hapus dari daftar","Anggap tinggi, karena pemilik yang meminta","Cari tahu dulu, misalnya bertanya ke pembeli"],2,"Belum diketahui bukan nol. Mencari tahu jauh lebih murah daripada membuatnya."],
+["500 alamat disalin per hari, masing-masing 30 detik. Berapa lama per hari?",["Sekitar 50 menit","Sekitar 4 jam","Sekitar 15 jam"],1,"500 x 30 detik = 15.000 detik, atau 250 menit."],
+["Siapa yang sebaiknya menaksir usaha sebuah tiket?",["Orang yang akan mengerjakannya","Orang yang memintanya","Orang yang membayar servernya"],0,"Taksiran dari orang lain adalah harapan, bukan estimasi."],
+["Mengapa \"3 sampai 5 hari\" lebih baik daripada \"5 hari\"?",["Pekerjaannya menjadi lebih cepat selesai","Peminta tidak akan bertanya lagi","Menunjukkan bahwa ada yang belum pasti"],2,"Satu angka terdengar seperti janji. Kisaran memperlihatkan ketidakpastiannya."],
+["Taksiran sebuah tiket 5 sampai 25 hari. Apa yang dilakukan?",["Tulis 15 hari, karena itu tengahnya","Pecah, atau selidiki bagian yang belum jelas","Mulai saja, nanti juga ketahuan"],1,"Kisaran yang lebar berarti ada yang belum diketahui. Cari dulu bagian itu."],
+["Dua developer menaksir 2 hari dan 8 hari. Apa langkah berikutnya?",["Minta keduanya menjelaskan alasannya","Ambil rata-ratanya, 5 hari","Pakai angka developer yang lebih senior"],0,"Perbedaan besar biasanya berarti salah satu tahu hal yang tidak diketahui yang lain."],
+["Tim menyelesaikan 2 sampai 5 tiket per minggu. Kapan 10 tiket serupa selesai?",["Tepat 2 minggu","Antara 2 dan 5 minggu","Tepat 10 minggu"],1,"10 / 5 = 2 minggu saat terbaik, dan 10 / 2 = 5 minggu saat terburuk."],
+["Pekerjaan bernilai tinggi, tetapi usahanya besar. Apa yang dicoba dulu?",["Tolak, karena terlalu mahal","Kerjakan sekaligus sampai selesai","Pecah, lalu ambil bagian terbaiknya"],2,"Lacak pesanan naik dari angka 3 menjadi 7,5 setelah potongan pertamanya dipisahkan."],
+["Dua pekerjaan mendapat angka 3,3 dan 3. Apa kesimpulannya?",["Hampir sama, karena keduanya taksiran","Yang 3,3 pasti lebih menguntungkan","Yang 3 harus dihapus dari daftar"],0,"Selisih sekecil itu tidak berarti. Pakai pertimbangan lain, seperti ketergantungan."],
+["Apa bahaya jika hanya memilih pekerjaan kecil yang cepat menang?",["Tim tidak pernah merilis apa pun","Hal besar yang menentukan tidak pernah disentuh","Backlog menjadi terlalu pendek"],1,"Karena itu urutannya juga diperiksa terhadap satu tujuan toko."],
+["Disk server penuh dalam 15 hari. Termasuk apa?",["Mendesak, tetapi tidak penting","Penting, tetapi tidak mendesak","Mendesak dan penting"],2,"Ada batas waktu dekat, dan akibatnya toko berhenti."],
+["Gambar hari jadi harus tampil Kamis, tetapi manfaatnya kecil. Apa yang dilakukan?",["Cari cara yang lebih murah, tanpa kode","Dahulukan dari semua pekerjaan lain","Diamkan sampai harinya lewat"],0,"Mendesak tidak sama dengan penting. Mengunggahnya di media sosial sudah cukup."],
+["Pekerjaan jenis apa yang paling sering dilupakan sampai menjadi darurat?",["Mendesak dan penting","Penting, tetapi tidak mendesak","Mendesak, tetapi tidak penting"],1,"Tidak ada yang marah saat ditunda, sampai suatu hari akibatnya datang."],
+["Mana cara memecah yang paling baik?",["Semua tabel, lalu semua API, lalu semua halaman","Setengah kode dulu, setengahnya bulan depan","Status pesanan dulu, lalu nomor resi"],2,"Setiap bagian bisa langsung dipakai. Potongan menurut lapisan baru berguna setelah semuanya selesai."],
+["Bagian mana yang tidak boleh dipotong demi rilis lebih cepat?",["Peta posisi kurir","Pemeriksaan nomor HP pembeli","Kabar lewat email"],1,"Tanpa pemeriksaan itu, siapa pun bisa melihat pesanan orang lain. Potong fiturnya, bukan keamanannya."],
+["Setelah R6a dan R6b dirilis, apa yang dilakukan sebelum membuat R6c?",["Hitung lagi chat yang masih masuk","Langsung kerjakan, karena sudah direncanakan","Hapus R6a agar tidak membingungkan"],0,"Dua bagian itu mungkin sudah cukup, sehingga sisanya tidak perlu dibuat."],
+["Tombol batal membutuhkan halaman status. Apa artinya untuk urutan?",["Tombol batal dibuat dulu, karena lebih kecil","Keduanya harus digabung menjadi satu tiket","Halaman status didahulukan"],2,"Halaman status membuka jalan untuk dua pekerjaan lain, jadi nilainya bertambah."],
+["Label alamat menunggu kertas khusus. Kapan kertasnya dipesan?",["Setelah kodenya selesai","Sekarang, sebelum kodenya dimulai","Saat staf gudang bertanya lagi"],1,"Ketergantungan tidak selalu berupa kode. Yang lama datangnya diurus lebih dulu."],
+["Apa yang paling kurang dari tiket \"Fitur tracking, tolong dibuat ya\"?",["Masalah, batas isi, dan tanda selesainya","Nama tabel dan nama fungsinya","Tanda tangan dari semua staf"],0,"Tanpa itu, setiap orang membayangkan hasil yang berbeda."],
+["Mengapa tiket hanya menunjuk ke spesifikasi, tidak menyalin semua aturannya?",["Developer tidak perlu membaca aturan","Agar tiketnya terlihat rapi","Agar tidak ada dua versi yang berbeda"],2,"Kalau aturannya berubah, salah satu salinan hampir pasti tertinggal."],
+["\"Kode dibaca satu orang lain\" berlaku untuk semua tiket. Ini termasuk apa?",["Acceptance criteria","Definisi selesai","Tujuan sprint"],1,"Acceptance criteria hanya berlaku untuk satu tiket."],
+["Kode sudah jalan di laptop Dimas, tetapi belum dirilis. Apa statusnya?",["Selesai 90%","Selesai, tinggal menunggu","Belum selesai"],2,"Definisi selesai mencakup rilis dan dicoba oleh peminta."],
+["Tiga pekerjaan masing-masing lima hari, dikerjakan satu orang. Apa untungnya satu per satu?",["Pekerjaan pertama selesai jauh lebih awal","Pekerjaan ketiga selesai lebih awal","Jumlah harinya menjadi setengah"],0,"Selesai pada hari ke-5, 10, dan 15, dibanding 13, 14, dan 15 jika bergantian."],
+["Kolom \"Diperiksa\" sudah penuh, dan kamu sedang longgar. Apa yang dilakukan?",["Mulai tiket baru agar tetap sibuk","Bantu memeriksa yang sudah menumpuk","Naikkan batasnya tanpa memberi tahu"],1,"Batas yang penuh menunjukkan tempat tersumbat. Menambah pekerjaan baru memperparahnya."],
+["Tenaga tim 18 hari per sprint. Mengapa isinya hanya 15 hari?",["Agar developer bisa pulang lebih awal","Agar tujuannya terlihat mudah dicapai","Agar ada cadangan untuk kejutan"],2,"Selalu ada bug atau hal yang meleset. Tanpa cadangan, satu kejutan menggeser semuanya."],
+["Apa tujuan utama standup?",["Menyesuaikan rencana hari itu dan membantu yang tertahan","Melaporkan jam kerja kepada atasan","Membahas satu masalah sampai tuntas"],0,"Paling lama 15 menit. Pembahasan panjang dilanjutkan oleh orang yang terkait."],
+["Apa yang membuat retrospektif berguna?",["Mencari siapa yang paling sering salah","Satu perubahan nyata, dengan penanggung jawabnya","Daftar keluhan yang sepanjang mungkin"],1,"Tanpa perubahan yang diperiksa lagi, masalah yang sama akan dibahas terus."],
+["Kode checkout butuh 6 hari untuk dirapikan, dan menghemat 2 hari per perubahan. Kapan impas?",["Setelah 1 perubahan","Setelah 3 perubahan","Setelah 12 perubahan"],1,"6 / 2 = 3. Jika checkout akan sering diubah, merapikannya lebih murah."],
+["Kode laporan lama jelek, tetapi tidak pernah diubah. Apa yang sebaiknya dilakukan?",["Tulis ulang seluruhnya sekarang","Jadikan pekerjaan nomor satu","Biarkan, karena hampir tidak berbunga"],2,"Bunga utang teknis dibayar saat kodenya diubah."],
+["Mana cara menolak yang paling baik?",["Sebut alasan, jalan lain, dan kapan dibahas lagi","Jawab \"siap\", lalu tunda diam-diam","Tidak menjawab sampai peminta lupa"],0,"Peminta jadi tahu harus menunggu, memakai jalan lain, atau membawa data baru."],
+["Atasan tetap ingin menambah pekerjaan ke sprint yang penuh. Apa tanggapanmu?",["Terima, lalu minta tim lembur","Tolak, karena atasan tidak boleh mengubahnya","Tanyakan apa yang dikeluarkan sebagai gantinya"],2,"Keputusannya boleh berubah, asalkan pertukarannya terlihat."],
+["Hari Rabu kamu menduga tiket untuk Senin akan terlambat. Kapan mengabarkannya?",["Senin, setelah benar-benar pasti","Rabu, dengan pilihan dan waktu kabar berikutnya","Setelah selesai, agar tidak membuat khawatir"],1,"Lebih awal berarti masih ada pilihan, misalnya merilis sebagian dulu."],
+["Ulangan pelajaran 9: Bagian mana dari user story yang menunjukkan kapan kebutuhannya terpenuhi?",["\"Sebagai\", karena menyebut orangnya","\"Saya ingin\", karena menyebut fiturnya","\"Agar\", karena menyebut tujuannya"],2,"R6a selesai saat pembeli tidak perlu bertanya lagi, bukan sekadar saat halamannya ada."],
+["Ulangan pelajaran 9: Apa susunan contoh dalam acceptance criteria?",["Keadaan awal, kejadian, dan hasil","Biaya, waktu, dan orang","Judul, tenggat, dan pembuat"],0,"Diketahui, Ketika, Maka. Dengan begitu hasilnya bisa diperiksa siapa pun."],
+["Ulangan pelajaran 9: Mengapa hal di luar lingkup ikut ditulis?",["Agar developer bisa mengerjakannya diam-diam","Agar orang tidak mengira hal itu sudah termasuk","Agar spesifikasinya terlihat lengkap"],1,"Di tiket R6a, resi dan tombol batal disebut sebagai pekerjaan lain."]
+]
+</script>
+</section>
+
+<section id="sumber"><h2>Sumber dan lanjutan</h2>
+<p>Baca <a href="https://scrumguides.org/docs/scrumguide/v2020/2020-Scrum-Guide-Indonesian.pdf">Panduan Scrum 2020</a>, tersedia dalam bahasa Indonesia. Lalu baca <a href="https://kanbanguides.org/the-kanban-guide/2025.5/">Kanban Guide</a>, berbahasa Inggris, untuk batas pekerjaan berjalan. Keduanya pendek, dan keduanya tidak memberi rumus prioritas. Untuk utang teknis: <a href="https://martinfowler.com/bliki/TechnicalDebt.html">Martin Fowler, Technical Debt</a>.</p>
+<p>Ringkasan langkah untuk dibuka sambil bekerja: <a href="../sheets/06-dari-kebutuhan-ke-tiket.html">Lembar Ringkasan Dari kebutuhan ke tiket</a>.</p>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+<nav class="pager" aria-label="Pindah pelajaran">
+<a href="../index.html#p19"><span>Sebelumnya</span>19. Backup database</a>
+<a href="../index.html#p21"><span>Berikutnya</span>21. Code review</a>
+</nav>
+</div>
+</article>
+</body>
+</html>
