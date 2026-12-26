@@ -245,7 +245,7 @@ volumes:
 
 volumes:
   db-data:</pre>
-<p>Skrip <code>try-image.sh</code> dari <a href="../index.html#p22">pelajaran 22</a> juga menyalakan database sementara. Tambahkan salinan file yang sama di sana, dan isi <code>APP_ADDRESS</code>, <code>DB_HOST</code>, dan <code>DB_USER</code> seperti staging.</p>
+<p>Skrip <code>try-image.sh</code> dari <a href="22-ci-cd.html">pelajaran 22</a> juga menyalakan database sementara. Tambahkan salinan file yang sama di sana, dan isi <code>APP_ADDRESS</code>, <code>DB_HOST</code>, dan <code>DB_USER</code> seperti staging.</p>
 <p><b>Jangan pernah menulis <code>"5432:5432"</code> atau <code>"3000:3000"</code> di sini.</b> Tanpa alamat di depannya, port itu terbuka ke internet, dan <a href="17-menyiapkan-server.html">Docker melewati ufw</a>. Setelah dipasang, periksa dari laptop bahwa kedua port tertutup:</p>
 <pre>nmap -Pn -p 3000,3002 203.0.113.10 203.0.113.11
 nmap -Pn -p 5432 203.0.113.12</pre>
@@ -429,7 +429,7 @@ server.keepAliveTimeout = 130_000;</pre>
 <p>Di pelajaran 18, setiap rilis membuat pembeli mendapat <code>502</code> sekitar satu detik. Dengan dua aplikasi, kita mengganti satu, menunggu sampai sehat, lalu mengganti yang lain. Ini disebut <b>rolling release</b>.</p>
 <p><code>release.sh</code> dari pelajaran 18 tetap dipakai di tiap server. Hanya satu baris yang berubah, karena aplikasi tidak lagi mendengar di <code>127.0.0.1</code>:</p>
 <pre>shop="http://$(setting APP_ADDRESS):$(setting APP_PORT)"</pre>
-<p>Sejak <a href="../index.html#p22">pelajaran 22</a>, rilis production dimulai dari tombol di GitHub, dan server mengambil image dari registry. Bagi langkah terakhirnya menjadi dua. Langkah kedua tidak berjalan jika yang pertama gagal:</p>
+<p>Sejak <a href="22-ci-cd.html">pelajaran 22</a>, rilis production dimulai dari tombol di GitHub, dan server mengambil image dari registry. Bagi langkah terakhirnya menjadi dua. Langkah kedua tidak berjalan jika yang pertama gagal:</p>
 <pre>- name: Rilis ke app-1
   env:
     SERVER: ${{ vars.SERVER }}
@@ -598,7 +598,7 @@ if (await claim("low-stock", today)) await sendLowStock();</pre>
 <p>Primary key menjamin hanya satu baris per tugas per hari. Yang kalah mendapat 0 baris dan berhenti:</p>
 <pre>app-1 mengirim daftar stok menipis
 app-2 sudah dikerjakan yang lain</pre>
-<p><b>Batasnya:</b> jika pemenang mati setelah mencatat dan sebelum mengirim, tugas hari itu tidak dikerjakan siapa pun. Untuk daftar stok, itu bisa diterima. Untuk pekerjaan yang tidak boleh hilang, pakai <a href="../index.html#p42">tabel antrean</a>. Hitung juga <code>today</code> dalam zona waktu yang sama di semua aplikasi, yaitu WIB, bukan jam server.</p>
+<p><b>Batasnya:</b> jika pemenang mati setelah mencatat dan sebelum mengirim, tugas hari itu tidak dikerjakan siapa pun. Untuk daftar stok, itu bisa diterima. Untuk pekerjaan yang tidak boleh hilang, pakai <a href="42-tabel-antrean-di-postgresql.html">tabel antrean</a>. Hitung juga <code>today</code> dalam zona waktu yang sama di semua aplikasi, yaitu WIB, bukan jam server.</p>
 
 <h3 id="k-gagal">Titik gagal lain: load balancer dan database</h3>
 <p>Aplikasi kini boleh mati satu. Tetapi setiap permintaan masih melewati dua hal yang hanya ada satu:</p>
