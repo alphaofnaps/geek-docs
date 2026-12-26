@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Perintah Linux · Lembar Ringkasan</title>
+<link rel="stylesheet" href="../aset/situs.css">
+<script src="../aset/situs.js"></script>
+</head>
+<body class="lembar">
+<article>
+<div class="atas"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Lembar Ringkasan · Dari pelajaran <a href="../pelajaran/01-terminal-linux.html">1. Terminal Linux</a></div>
+<h1>Perintah Linux</h1>
+<p class="meta">Dipakai saat bekerja di terminal. Ganti nama, nomor, dan alamat di contoh dengan milikmu. <span class="lin">Linux</span> berarti tidak berlaku di terminal macOS. Klik judul bagian untuk membuka penjelasannya.</p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="isi">
+
+<section id="bantuan"><h2><a href="../pelajaran/01-terminal-linux.html#k-susunan">Mencari bantuan</a></h2>
+<table class="perintah">
+<tr><td><code>ls --help</code> <span class="lin">Linux</span></td><td>Lihat pilihan sebuah perintah</td></tr>
+<tr><td><code>man ls</code></td><td>Buka panduan lengkap; tekan q untuk keluar</td></tr>
+</table>
+</section>
+
+<section id="folder"><h2><a href="../pelajaran/01-terminal-linux.html#k-path">Berpindah folder</a></h2>
+<table class="perintah">
+<tr><td><code>pwd</code></td><td>Lihat folder tempat kamu berada</td></tr>
+<tr><td><code>ls -lah</code></td><td>Lihat semua isi folder dan ukurannya, juga yang tersembunyi</td></tr>
+<tr><td><code>cd toko/log</code></td><td>Masuk ke folder</td></tr>
+<tr><td><code>cd ..</code></td><td>Naik satu folder</td></tr>
+<tr><td><code>cd ~</code></td><td>Kembali ke folder utamamu</td></tr>
+</table>
+</section>
+
+<section id="file"><h2><a href="../pelajaran/01-terminal-linux.html#k-file">Mengelola file</a></h2>
+<table class="perintah">
+<tr><td><code>mkdir -p toko/log</code></td><td>Buat folder beserta folder induknya</td></tr>
+<tr><td><code>touch catatan.txt</code></td><td>Buat file kosong</td></tr>
+<tr><td><code>cp a.txt b.txt</code></td><td>Salin file<span class="awas"><b>Hati-hati:</b> Menimpa b.txt tanpa bertanya. Pakai cp -i agar ditanya.</span></td></tr>
+<tr><td><code>cp -r toko cadangan</code></td><td>Salin folder beserta isinya</td></tr>
+<tr><td><code>mv a.txt arsip/</code></td><td>Pindahkan file, atau ganti namanya<span class="awas"><b>Hati-hati:</b> Menimpa file bernama sama. Pakai mv -i agar ditanya.</span></td></tr>
+<tr><td><code>rm a.txt</code></td><td><a href="../pelajaran/01-terminal-linux.html#k-hapus">Hapus file</a><span class="awas"><b>Hati-hati:</b> Langsung hilang, tidak masuk tempat sampah.</span></td></tr>
+<tr><td><code>rm -r cadangan</code></td><td><a href="../pelajaran/01-terminal-linux.html#k-hapus">Hapus folder</a> beserta isinya<span class="awas"><b>Hati-hati:</b> Jalankan pwd dan ls dulu. Jangan asal pakai sudo.</span></td></tr>
+<tr><td><code>nano catatan.txt</code></td><td><a href="../pelajaran/01-terminal-linux.html#k-nano">Edit file</a>; Ctrl+O lalu Enter menyimpan, Ctrl+X keluar</td></tr>
+</table>
+</section>
+
+<section id="baca"><h2><a href="../pelajaran/01-terminal-linux.html#k-baca">Membaca file</a></h2>
+<table class="perintah">
+<tr><td><code>cat catatan.txt</code></td><td>Tampilkan seluruh isi file pendek</td></tr>
+<tr><td><code>less app.log</code></td><td>Baca file panjang; / untuk mencari, q untuk keluar</td></tr>
+<tr><td><code>head -n 20 app.log</code></td><td>Lihat 20 baris pertama</td></tr>
+<tr><td><code>tail -n 50 app.log</code></td><td>Lihat 50 baris terakhir</td></tr>
+<tr><td><code>tail -f app.log</code></td><td>Ikuti baris baru saat ditulis; Ctrl+C untuk berhenti</td></tr>
+</table>
+</section>
+
+<section id="cari"><h2><a href="../pelajaran/01-terminal-linux.html#k-cari">Mencari</a></h2>
+<table class="perintah">
+<tr><td><code>grep -n "error" app.log</code></td><td>Cari teks dalam file, dengan nomor baris</td></tr>
+<tr><td><code>grep -rni "error" log/</code></td><td>Cari di semua file dalam folder, tanpa membedakan huruf besar</td></tr>
+<tr><td><code>find . -name "*.log"</code></td><td>Cari file berdasarkan nama</td></tr>
+</table>
+</section>
+
+<section id="gabung"><h2><a href="../pelajaran/01-terminal-linux.html#k-pipa">Menggabungkan perintah</a></h2>
+<table class="perintah">
+<tr><td><code>grep "error" app.log | wc -l</code></td><td>Kirim hasil ke perintah lain; di sini menghitung baris</td></tr>
+<tr><td><code>ls &gt; daftar.txt</code></td><td>Simpan hasil ke file<span class="awas"><b>Hati-hati:</b> Isi lama daftar.txt terhapus.</span></td></tr>
+<tr><td><code>ls &gt;&gt; daftar.txt</code></td><td>Tambahkan hasil di akhir file</td></tr>
+<tr><td><code>node app.js &gt; app.log 2&gt;&amp;1</code></td><td>Simpan hasil dan pesan error ke file yang sama<span class="awas"><b>Hati-hati:</b> Isi lama app.log terhapus.</span></td></tr>
+</table>
+</section>
+
+<section id="izin"><h2><a href="../pelajaran/01-terminal-linux.html#k-izin">Izin file</a></h2>
+<table class="perintah">
+<tr><td><code>ls -l skrip.sh</code></td><td>Lihat pemilik dan izin: r baca, w tulis, x jalankan</td></tr>
+<tr><td><code>chmod +x skrip.sh</code></td><td>Izinkan file dijalankan</td></tr>
+<tr><td><code>chmod 600 rahasia.env</code></td><td>Hanya pemilik yang boleh membaca dan mengubah</td></tr>
+<tr><td><code>sudo perintah</code></td><td>Jalankan sebagai administrator<span class="awas"><b>Hati-hati:</b> Bisa merusak sistem. Baca lagi sebelum menekan Enter.</span></td></tr>
+</table>
+</section>
+
+<section id="proses"><h2><a href="../pelajaran/01-terminal-linux.html#k-proses">Proses</a></h2>
+<table class="perintah">
+<tr><td><code>ps aux | grep node</code></td><td>Cari proses dan nomornya (PID)</td></tr>
+<tr><td><kbd>Ctrl+C</kbd></td><td>Hentikan perintah yang sedang berjalan</td></tr>
+<tr><td><code>kill 1234</code></td><td>Minta proses 1234 berhenti dengan rapi</td></tr>
+<tr><td><code>kill -9 1234</code></td><td>Paksa berhenti<span class="awas"><b>Hati-hati:</b> Pilihan terakhir. Pekerjaan yang belum disimpan hilang.</span></td></tr>
+</table>
+</section>
+
+<section id="disk"><h2><a href="../pelajaran/01-terminal-linux.html#k-disk">Disk dan memori</a></h2>
+<table class="perintah">
+<tr><td><code>df -h</code></td><td>Lihat sisa ruang disk</td></tr>
+<tr><td><code>du -sh log</code></td><td>Lihat ukuran satu folder</td></tr>
+<tr><td><code>free -h</code> <span class="lin">Linux</span></td><td>Lihat pemakaian memori</td></tr>
+</table>
+</section>
+
+<section id="variable"><h2><a href="../pelajaran/01-terminal-linux.html#k-env">Environment variable</a></h2>
+<table class="perintah">
+<tr><td><code>echo $PATH</code></td><td>Lihat folder tempat terminal mencari program</td></tr>
+<tr><td><code>export PORT=3000</code></td><td>Isi variable sampai terminal ditutup</td></tr>
+<tr><td><code>PORT=3000 node app.js</code></td><td>Isi variable untuk satu perintah saja</td></tr>
+</table>
+</section>
+
+<section id="pasang"><h2><a href="../pelajaran/01-terminal-linux.html#k-apt">Memasang program</a></h2>
+<table class="perintah">
+<tr><td><code>sudo apt update</code> <span class="lin">Linux</span></td><td>Perbarui daftar program yang tersedia</td></tr>
+<tr><td><code>sudo apt install curl</code> <span class="lin">Linux</span></td><td>Pasang program</td></tr>
+</table>
+</section>
+
+<section id="skrip"><h2><a href="../pelajaran/01-terminal-linux.html#k-skrip">Skrip dan exit code</a></h2>
+<table class="perintah">
+<tr><td><code>#!/usr/bin/env bash</code></td><td>Baris pertama skrip bash</td></tr>
+<tr><td><code>set -euo pipefail</code></td><td>Berhenti pada sebagian besar kesalahan; tulis di baris kedua</td></tr>
+<tr><td><code>bash skrip.sh</code></td><td>Jalankan skrip</td></tr>
+<tr><td><code>echo $?</code></td><td><a href="../pelajaran/01-terminal-linux.html#k-exit">Lihat exit code</a> perintah terakhir: 0 berhasil, selain itu gagal</td></tr>
+<tr><td><code>npm test &amp;&amp; echo beres</code></td><td><a href="../pelajaran/01-terminal-linux.html#k-exit">Jalankan perintah kedua</a> hanya jika yang pertama berhasil</td></tr>
+</table>
+</section>
+
+<section id="ssh"><h2><a href="../pelajaran/01-terminal-linux.html#k-ssh">SSH</a></h2>
+<table class="perintah">
+<tr><td><code>ssh-keygen -t ed25519</code></td><td>Buat pasangan key<span class="awas"><b>Hati-hati:</b> Jangan timpa key lama. Jangan bagikan file tanpa .pub.</span></td></tr>
+<tr><td><code>ssh budi@203.0.113.10</code></td><td>Masuk ke server; exit untuk keluar</td></tr>
+<tr><td><code>scp a.txt budi@203.0.113.10:~/</code></td><td>Salin file ke server<span class="awas"><b>Hati-hati:</b> Menimpa file bernama sama di server tanpa bertanya.</span></td></tr>
+</table>
+</section>
+
+<section id="error"><h2><a href="../pelajaran/01-terminal-linux.html#k-error">Pesan error yang sering muncul</a></h2>
+<table class="perintah">
+<tr><td><samp>command not found</samp></td><td>Salah ketik, atau programnya belum dipasang</td></tr>
+<tr><td><samp>No such file or directory</samp></td><td>Path salah; periksa dengan pwd dan ls</td></tr>
+<tr><td><samp>Permission denied</samp></td><td>Izin kurang; periksa dengan ls -l sebelum memakai sudo</td></tr>
+<tr><td><samp>No space left on device</samp></td><td>Disk penuh; periksa dengan df -h</td></tr>
+<tr><td><samp>Address already in use</samp></td><td>Port sudah dipakai proses lain; cari dengan ps</td></tr>
+</table>
+</section>
+<p class="naik"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+</div>
+</article>
+</body>
+</html>
