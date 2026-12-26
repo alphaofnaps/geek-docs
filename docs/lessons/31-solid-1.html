@@ -1,0 +1,678 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>31. SOLID 1: Single Responsibility, Open/Closed</title>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/site.js"></script>
+</head>
+<body>
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Babak 2: Toko ramai · Pelajaran 31 · Peran Utama: Developer</div>
+<h1>SOLID 1: Single Responsibility, Open/Closed</h1>
+<p class="meta">Buka lagi bila perlu: <a href="14-red-green-refactor.html">14. Red-green-refactor</a></p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="kasus"><h2>Kasus</h2>
+<p>Tahun ke-3. Pembeli bisa membayar lewat transfer atau COD, dan banyak yang meminta e-wallet. Dimas menambahkannya sore ini. Besok pagi rilis. Sari mencoba satu pesanan Rp170.000 di staging dengan setiap cara bayar. E-wallet muncul, tetapi batas bayar <b>transfer</b> berubah dari 24 jam menjadi satu jam. Lalu total e-wallet ternyata Rp172.550.</p>
+<ul class="talk">
+<li><b>Sari</b><span>Tiketnya tentang e-wallet. Mengapa transfer ikut berubah?</span></li>
+<li><b>Dimas</b><span>Aturannya ada di blok yang sama. Saya tambah satu <code>if</code> lagi, lima menit.</span></li>
+<li><b>Bu Ratna</b><span>Yang Rp2.550 itu biaya dari penyedia? Memang boleh kita tagihkan ke pembeli?</span></li>
+<li><b>Bayu</b><span>Kalau cara bayar berikutnya datang, apa lagi yang ikut berubah tanpa kita tahu?</span></li>
+</ul>
+<p>Ini isi <code>src/payments/prepare-payment.ts</code> <b>sebelum</b> Dimas menyentuhnya. Fungsi ini menyiapkan semua yang perlu diketahui saat checkout: berapa yang dibayar, sampai kapan, dan bagaimana caranya.</p>
+<pre>import { formatRupiah } from "../money.ts";
+import { calculateTotal, type PricedLine } from "../orders/price.ts";
+
+export class PaymentMethodError extends Error {}
+
+export function preparePayment(
+  lines: PricedLine[], methodId: string, now: Date,
+) {
+  const total = calculateTotal(lines);
+
+  let tax = null;
+  if (now &gt;= new Date("2030-10-01T00:00:00+07:00")) {
+    tax = {
+      rate: 12,
+      base: Math.round(total * 100 / 111 * 11 / 12),
+      amount: Math.round(total * 11 / 111),
+    };
+  }
+
+  let dueAt = null;
+  let shopFee = 0;
+  let instruction = "";
+  if (methodId === "cod") {
+    if (total &gt; 500_000) {
+      throw new PaymentMethodError(
+        "Bayar di tempat hanya sampai Rp500.000");
+    }
+    instruction =
+      `Siapkan ${formatRupiah(total)} saat paket tiba.`;
+  } else {
+    dueAt = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+    shopFee = 4_000;
+    instruction = `Transfer ${formatRupiah(total)} ` +
+      "ke rekening di halaman bayar.";
+  }
+
+  return { methodId, total, tax, dueAt, shopFee, instruction };
+}</pre>
+<p>Dan ini perubahan Dimas di blok <code>else</code>:</p>
+<pre>  } else {
+    dueAt = new Date(now.getTime() + 60 * 60 * 1000);
+    if (methodId === "ewallet") {
+      shopFee = Math.round(total * 0.015);
+      total += shopFee; // biaya penyedia
+      instruction = `Buka aplikasi e-wallet, lalu setujui ` +
+        `${formatRupiah(total)}.`;
+    } else {
+      shopFee = 4_000;
+      // petunjuk transfer, tidak berubah
+    }
+  }</pre>
+<p>Penyedia membatalkan tagihan e-wallet setelah satu jam, jadi Dimas mengganti 24 jam menjadi satu jam. Ia lupa bahwa baris itu juga milik transfer.</p>
+<p class="note"><b>Penyedia pembayaran</b>: perusahaan yang menerima uang pembeli untuk toko, lalu memotong biaya. <b>COD</b>: dibayar tunai saat paket tiba. <b>PPN</b>: pajak pertambahan nilai. <b>Staging</b>: salinan toko untuk mencoba sebelum rilis. <code>shopFee</code> adalah biaya yang dicatat untuk keuangan. Biaya Rp4.000 dan 1,5%, batas nominal, serta tanggal PPN di halaman ini adalah angka cerita.</p>
+</section>
+
+<section id="pilihan"><h2>Pilihan yang tersedia</h2>
+<p>Pertanyaannya: bagaimana menambah cara bayar tanpa merusak yang sudah jalan? Pilihan ini diurutkan kira-kira dari yang paling sedikit pekerjaannya. Baris hijau adalah pilihan ideal untuk kasus ini.</p>
+<div class="scroll"><table>
+<tr><th>Pilihan</th><th>Alasan dipilih</th><th>Konsekuensi</th><th>Di kasus ini</th></tr>
+<tr><td><b>Menambah <code>if</code> lagi</b></td><td>Paling cepat, dan semua terlihat di satu tempat. Cukup selama cabangnya sedikit.</td><td>Setiap metode baru membuka lagi kode metode lama. Fungsinya makin panjang.</td><td>Menyelesaikan sore ini, tetapi bukan pertanyaan Bayu</td></tr>
+<tr class="ideal"><td><b>Memecah per alasan berubah, lalu satu modul per metode bayar</b></td><td>Perubahan satu metode tinggal di satu file. Aturan pajak tidak ikut terbuka.</td><td>Lebih banyak file, dan perlu test sebelum memecah</td><td><b>Pilihan ideal</b>: sekitar satu hari kerja, tagihan server tidak naik</td></tr>
+<tr><td><b>Class induk bersama</b></td><td>Kode yang mirip ditulis sekali, lalu diwarisi</td><td>Mengubah induk mengubah semua turunannya, juga yang tidak dimaksud</td><td>Mengulang bug batas bayar dalam bentuk lain</td></tr>
+<tr><td><b>Konfigurasi di database</b></td><td>Angka bisa diubah tanpa rilis</td><td>Perubahannya tidak lewat test dan pull request. Hanya cocok untuk angka, bukan langkah yang berbeda.</td><td>Belum perlu: batas dan biaya jarang berubah</td></tr>
+<tr><td><b>Menulis ulang</b></td><td>Terasa bersih, bebas dari kode lama</td><td>Aturan yang tidak tertulis ikut hilang, dan lama tidak ada hasil yang bisa dirilis</td><td>Berlebihan untuk satu fungsi berisi belasan aturan</td></tr>
+</table></div>
+<p>Untuk memilih, ajukan tiga pertanyaan:</p>
+<ol>
+<li><b>Siapa yang meminta perubahan?</b> Kalau orangnya berbeda-beda untuk satu fungsi, fungsi itu layak dipecah.</li>
+<li><b>Apa yang benar-benar bertambah?</b> Buat tempat untuk hal yang sudah terbukti bertambah, bukan yang mungkin suatu hari bertambah.</li>
+<li><b>Bisakah dipecah sedikit demi sedikit?</b> Kalau ya, menulis ulang hampir tidak pernah perlu.</li>
+</ol>
+<p class="note"><b>Satu hari kerja</b> adalah estimasi cerita. <b>Modul</b> di sini berarti satu file TypeScript dengan yang diekspornya. <b>Class induk</b>: class yang isinya diwarisi class lain lewat <code>extends</code>.</p>
+</section>
+
+<section id="coba"><h2>Coba yang termurah dulu</h2>
+<p>Usul Dimas masuk akal, jadi kita coba. Baris yang menaikkan total dihapus, dan jamnya diberi satu <code>if</code> pendek:</p>
+<pre>    const hours = methodId === "ewallet" ? 1 : 24;
+    dueAt = new Date(now.getTime() + hours * 60 * 60 * 1000);</pre>
+<p>Kami menjalankan kedua versi untuk pesanan Rp170.000 yang dibuat 2 Desember pukul 10.00 WIB:</p>
+<div class="scroll"><table>
+<tr><th>Cara bayar</th><th>Seharusnya</th><th>Versi pertama Dimas</th><th>Dengan <code>if</code> tambahan</th></tr>
+<tr><td>Transfer</td><td>Rp170.000, 24 jam</td><td>Rp170.000, <b>1 jam</b></td><td>Rp170.000, 24 jam</td></tr>
+<tr><td>COD</td><td>Rp170.000, tanpa batas</td><td>Rp170.000, tanpa batas</td><td>Rp170.000, tanpa batas</td></tr>
+<tr><td>E-wallet</td><td>Rp170.000, 1 jam</td><td><b>Rp172.550</b>, 1 jam</td><td>Rp170.000, 1 jam</td></tr>
+</table></div>
+<p>Lima menit, dan ketiganya benar. Kalau e-wallet adalah cara bayar terakhir yang pernah ditambahkan, kita boleh berhenti di sini.</p>
+<p>Tetapi lihat harganya. Untuk satu metode baru, 11 baris ditambah dan 4 baris lama diubah atau dihapus, semuanya di fungsi yang juga menghitung pajak dan memproses transfer. Sari harus mencoba ulang <b>semua</b> cara bayar, karena tidak ada yang menjamin bagian mana yang tersentuh. Dan fungsi ini belum punya satu test pun.</p>
+<div class="quote"><b>Sari <span>System Analyst</span></b>Saya menemukan bug transfer karena kebetulan mencobanya. Di tiket hanya tertulis e-wallet. Kalau rilisnya tadi siang, pembeli transfer yang menemukannya.</div>
+<p>Rilis e-wallet ditunda satu hari. Perubahan Dimas dibatalkan dengan <a href="02-git.html#k-batal"><code>git restore</code></a>, dan kita mulai dari kode sebelumnya.</p>
+</section>
+
+<section id="konsep"><h2>Konsep: kode yang mudah diubah</h2>
+<p><b>SOLID</b> adalah singkatan dari lima prinsip menyusun kode agar mudah diubah. Pelajaran ini membahas dua yang pertama. Tiga sisanya ada di <a href="../index.html#p32">pelajaran 32</a>.</p>
+<div class="scroll"><table>
+<tr><th>Huruf</th><th>Prinsip</th><th>Pertanyaan yang dijawab</th></tr>
+<tr><td><b>S</b></td><td>Single Responsibility</td><td>Apa yang sebaiknya tinggal bersama, dan apa yang dipisah?</td></tr>
+<tr><td><b>O</b></td><td>Open/Closed</td><td>Bagaimana menambah tanpa membongkar yang lama?</td></tr>
+<tr><td>L, I, D</td><td>Liskov, Interface Segregation, Dependency Inversion</td><td>Bagaimana bagian-bagian itu disambung? Lihat pelajaran 32.</td></tr>
+</table></div>
+<p>Kita memakainya untuk satu tujuan: lusa pagi e-wallet dirilis, dan transfer pasti tidak berubah. Prinsip bukan target. Kode yang patuh tetapi lebih sulit dibaca berarti gagal.</p>
+
+<h3 id="k-tanda">Tanda kode sulit diubah</h3>
+<p>Kode yang jelek tetapi tidak pernah disentuh jarang merugikan. Yang mahal adalah kode yang <b>sering</b> diubah dan <b>sulit</b> diubah. Tandanya:</p>
+<div class="scroll"><table>
+<tr><th>Tanda</th><th>Di toko</th></tr>
+<tr><td>Mengubah A merusak B yang tidak berhubungan</td><td>E-wallet mengubah batas bayar transfer</td></tr>
+<tr><td>Satu file diubah untuk banyak alasan berbeda</td><td>Pajak, batas COD, dan kalimat petunjuk di satu fungsi</td></tr>
+<tr><td>Satu perubahan kecil menyentuh banyak file</td><td>Belum terjadi. Terjadi jika kode dipecah terlalu halus.</td></tr>
+<tr><td><code>if</code> yang sama muncul di banyak tempat</td><td>Setelah perubahan Dimas, <code>methodId</code> diperiksa di dua tempat</td></tr>
+<tr><td>Dua orang sering conflict di file yang sama</td><td>Mungkin, jika pajak dan e-wallet dikerjakan bersamaan</td></tr>
+<tr><td>Menguji satu aturan butuh menyiapkan banyak hal lain</td><td>Menguji PPN harus lewat pesanan dan cara bayar</td></tr>
+<tr><td>Orang takut menyentuhnya, atau berkata "asal jangan diubah"</td><td>Dimas mulai begitu</td></tr>
+</table></div>
+<p>Git bisa menunjukkan tanda kedua. Kami membuat ulang riwayat file itu di folder latihan:</p>
+<pre>$ git log --format=%s -- src/payments/prepare-payment.ts
+Sari: perjelas petunjuk transfer
+Keuangan: catat PPN mulai 1 Oktober
+Gudang: COD paling banyak Rp500.000
+Tambah transfer lewat penyedia dan COD</pre>
+<p>Empat perubahan, dan tiga di antaranya datang dari orang yang berbeda. Panjang fungsi hanya petunjuk. Riwayat ini alasan yang lebih kuat.</p>
+
+<h3 id="k-srp">Single Responsibility: satu alasan untuk berubah</h3>
+<p><b>Single Responsibility Principle</b> (SRP) berbunyi: sebuah modul sebaiknya punya <b>satu alasan untuk berubah</b>. Sering disalahartikan sebagai "satu fungsi hanya melakukan satu hal". Yang dimaksud adalah orang di balik perubahannya. Robert C. Martin, yang memperkenalkannya, menulis bahwa prinsip ini tentang orang: permintaan perubahan untuk satu modul sebaiknya datang dari satu pihak saja.</p>
+<p>Jadi jangan mulai dari kode. Mulai dari daftar siapa yang bisa meminta apa:</p>
+<div class="scroll"><table>
+<tr><th>Aturan di fungsi ini</th><th>Yang meminta perubahan</th><th>Kapan berubah</th></tr>
+<tr><td>PPN: tarif, dasar, tanggal mulai</td><td>Keuangan, mengikuti peraturan</td><td>Peraturan pajak berubah</td></tr>
+<tr><td>Aturan transfer</td><td>Penyedia transfer dan spesifikasi toko</td><td>Kontrak atau aturan A5 berubah</td></tr>
+<tr><td>Aturan COD</td><td>Gudang dan kurir</td><td>Batas uang tunai berubah</td></tr>
+<tr><td>Urutan: hitung total, periksa, siapkan</td><td>Tim checkout</td><td>Alur checkout berubah</td></tr>
+</table></div>
+<p>Empat baris berarti empat calon modul. Potongan harga tidak ada di daftar karena sudah dipisah ke <code>price.ts</code> sejak <a href="14-red-green-refactor.html#k-refactor">pelajaran 14</a>. Itu juga SRP, hanya belum kita beri nama.</p>
+<p>Dua batas agar tidak berlebihan:</p>
+<ul>
+<li><b>Satu modul boleh berisi beberapa fungsi.</b> Batas waktu, biaya, dan petunjuk transfer berubah bersama saat kontrak transfer berubah. Ketiganya tinggal di satu file.</li>
+<li><b>Memperbaiki bug dan refactor bukan "alasan".</b> Itu pekerjaan developer. Alasan berubah berasal dari orang yang memakai atau mengatur tokonya.</li>
+</ul>
+
+<h3 id="k-jaring">Pasang test dulu, baru memecah</h3>
+<p>Memecah fungsi adalah refactor: susunannya berubah, hasilnya tidak. Tanpa test, "hasilnya tidak berubah" hanya harapan. Karena kodenya sudah ada, kali ini test ditulis untuk <b>perilaku sekarang</b>, lalu langsung hijau. Test seperti ini disebut <b>characterization test</b>, karena menggambarkan apa yang dilakukan kode hari ini.</p>
+<p>Urutan yang aman:</p>
+<ol>
+<li>Tulis test lewat pintu luarnya, <code>preparePayment</code>, bukan untuk potongan di dalamnya. Pintu itu tidak berubah selama kita memecah.</li>
+<li>Pindahkan <b>satu</b> alasan ke file sendiri.</li>
+<li>Jalankan test. Hijau berarti commit. Merah berarti kembali, lalu ambil langkah yang lebih kecil.</li>
+<li>Ulangi. Jangan menambah fitur di langkah yang sama.</li>
+</ol>
+<p>Kalau ingin ikut mencoba, pakai folder <code>latihan-api</code> dan container <code>latihan-test</code> dari <a href="14-red-green-refactor.html#k-siap">pelajaran 14</a>. Yang dibutuhkan dari sana hanya <code>package.json</code>, <code>tsconfig.json</code>, dan <code>src/orders/price.ts</code>. Salin <code>src/money.ts</code> dari <a href="06-typescript-dasar.html">pelajaran 6</a>, lalu buat <code>src/payments/prepare-payment.ts</code> dengan isi di Kasus. Tidak ada database di pelajaran ini. Membaca saja juga cukup.</p>
+<p>Buat <code>src/payments/prepare-payment.test.ts</code>:</p>
+<pre>import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+  PaymentMethodError, preparePayment,
+} from "./prepare-payment.ts";
+
+// 1 Panci 20 cm dan 2 Spatula kayu: Rp170.000
+const lines = [
+  { unitPrice: 120_000, quantity: 1 },
+  { unitPrice: 25_000, quantity: 2 },
+];
+const now = new Date("2030-12-02T03:00:00Z");
+
+test("transfer: bayar dalam 24 jam", () =&gt; {
+  assert.deepEqual(preparePayment(lines, "transfer", now), {
+    methodId: "transfer",
+    total: 170_000,
+    tax: { rate: 12, base: 140_390, amount: 16_847 },
+    dueAt: new Date("2030-12-03T03:00:00Z"),
+    shopFee: 4_000,
+    instruction: "Transfer Rp170.000 ke rekening di halaman bayar.",
+  });
+});
+
+test("COD: tanpa batas waktu dan tanpa biaya penyedia", () =&gt; {
+  assert.deepEqual(preparePayment(lines, "cod", now), {
+    methodId: "cod",
+    total: 170_000,
+    tax: { rate: 12, base: 140_390, amount: 16_847 },
+    dueAt: null,
+    shopFee: 0,
+    instruction: "Siapkan Rp170.000 saat paket tiba.",
+  });
+});
+
+test("COD: tepat Rp500.000 boleh, Rp500.001 ditolak", () =&gt; {
+  // Sesudah potongan 10%
+  const allowed = [{ unitPrice: 555_556, quantity: 1 }];
+  const tooMuch = [{ unitPrice: 555_557, quantity: 1 }];
+
+  assert.equal(preparePayment(allowed, "cod", now).total, 500_000);
+  assert.throws(
+    () =&gt; preparePayment(tooMuch, "cod", now),
+    PaymentMethodError,
+  );
+});
+
+test("PPN mulai dicatat 1 Oktober pukul 00.00 WIB", () =&gt; {
+  const before = new Date("2030-09-30T16:59:59Z");
+  const start = new Date("2030-09-30T17:00:00Z");
+
+  assert.equal(preparePayment(lines, "transfer", before).tax, null);
+  assert.equal(
+    preparePayment(lines, "transfer", start).tax?.amount, 16_847);
+});</pre>
+<p>Angka di test ini berasal dari hitungan tangan dan aturan toko. Batas COD memakai total <b>sesudah</b> potongan 10% dari pelajaran 14: Rp555.556 dipotong Rp55.556 menjadi tepat Rp500.000. Jam 16.59.59 dan 17.00.00 UTC adalah satu detik sebelum dan tepat tengah malam WIB.</p>
+<pre>/app $ npm run test:unit
+...
+✔ transfer: bayar dalam 24 jam (1.422041ms)
+✔ COD: tanpa batas waktu dan tanpa biaya penyedia (0.155958ms)
+✔ COD: tepat Rp500.000 boleh, Rp500.001 ditolak (0.480375ms)
+✔ PPN mulai dicatat 1 Oktober pukul 00.00 WIB (0.10375ms)
+...</pre>
+<h4>Test menemukan hal yang tidak kita cari</h4>
+<p>Menulis test memaksa kita bertanya: bagaimana kalau <code>methodId</code> berisi sesuatu yang tidak dikenal? Kami mencobanya dengan <code>"kartu"</code>. Fungsi lama menganggapnya transfer, karena semua yang bukan COD masuk ke <code>else</code>. Itu bug, jadi perbaikannya dikerjakan <b>terpisah</b> dari refactor. Merah dulu:</p>
+<pre>
+test("metode yang tidak dikenal ditolak", () =&gt; {
+  assert.throws(
+    () =&gt; preparePayment(lines, "kartu", now),
+    PaymentMethodError,
+  );
+});</pre>
+<pre>✖ metode yang tidak dikenal ditolak (0.455666ms)
+  AssertionError [ERR_ASSERTION]: Missing expected exception
+  (PaymentMethodError).</pre>
+<p>Lalu <code>else</code> diganti <code>else if (methodId === "transfer")</code>, ditambah <code>else</code> yang melempar <code>PaymentMethodError("Cara bayar tidak dikenal")</code>. Lima hijau, commit. Baru sekarang kita boleh memecah.</p>
+
+<h3 id="k-pajak">PPN punya file sendiri: potongan pertama</h3>
+<p>PPN paling mudah dipindah, karena tidak peduli cara bayarnya. Aturannya perlu dipahami dulu.</p>
+<p>Pengusaha dengan omzet di atas Rp4,8 miliar setahun wajib menjadi <b>PKP</b>, pengusaha kena pajak, lalu memungut PPN (PMK 68/PMK.03/2010 yang diubah PMK 197/PMK.03/2013). Omzet toko sekarang Rp2,25 miliar <b>sebulan</b>, jadi sudah jauh melewatinya. Di Babak 1 belum. Karena itu, PPN punya tanggal mulai, dan bukan angka yang selalu berlaku.</p>
+<p>Untuk barang yang bukan barang mewah, hitungannya 12% dari <b>dasar pengenaan</b>, dan dasarnya 11/12 dari harga jual (PMK 131/2024 Pasal 3). Contohnya:</p>
+<div class="scroll"><table>
+<tr><th>Bagian</th><th>Hitungan</th><th>Hasil</th></tr>
+<tr><td>Harga jual sebelum PPN</td><td></td><td>Rp120.000</td></tr>
+<tr><td>Dasar pengenaan</td><td>120.000 x 11/12</td><td>Rp110.000</td></tr>
+<tr><td>PPN</td><td>110.000 x 12%</td><td>Rp13.200</td></tr>
+<tr><td>Yang dibayar pembeli</td><td>120.000 + 13.200</td><td>Rp133.200</td></tr>
+</table></div>
+<p>Hasilnya setara 11% dari harga jual. Namun, menyimpan "11%" saja tidak cukup: tarif, dasar pengenaan, dan nilai PPN disimpan bersama pesanan, dan pesanan lama tidak dihitung ulang saat aturannya berubah.</p>
+<p>Bu Ratna memutuskan harga di katalog tidak naik, jadi angkanya <b>sudah termasuk</b> PPN. Kodenya berjalan mundur: Rp133.200 dibagi 111, dikali 100, kembali menjadi Rp120.000. Contoh di tabel langsung menjadi test, <code>src/payments/tax.test.ts</code>:</p>
+<pre>import assert from "node:assert/strict";
+import { test } from "node:test";
+import { taxIncluded } from "./tax.ts";
+
+test("harga Rp120.000 sebelum PPN: dasar Rp110.000, PPN Rp13.200",
+  () =&gt; {
+    const orderedAt = new Date("2030-12-02T03:00:00Z");
+
+    assert.deepEqual(taxIncluded(133_200, orderedAt),
+      { rate: 12, base: 110_000, amount: 13_200 });
+  });</pre>
+<p>Dan <code>src/payments/tax.ts</code>:</p>
+<pre>export type Tax = { rate: number; base: number; amount: number };
+
+// Toko menjadi PKP pada 1 Oktober, pukul 00.00 WIB
+const TAX_START = new Date("2030-10-01T00:00:00+07:00");
+const RATE = 12;
+
+// Harga di katalog sudah termasuk PPN untuk barang nonmewah
+export function taxIncluded(total: number, at: Date): Tax | null {
+  if (at &lt; TAX_START) return null;
+  const priceBeforeTax = total * 100 / 111;
+  const base = priceBeforeTax * 11 / 12;
+  return {
+    rate: RATE,
+    base: Math.round(base),
+    amount: Math.round(base * RATE / 100),
+  };
+}</pre>
+<p>Di <code>prepare-payment.ts</code>, blok PPN dihapus, <code>taxIncluded</code> diimpor dari <code>./tax.ts</code>, dan object yang dikembalikan memuat <code>tax: taxIncluded(total, now)</code>. Enam test hijau.</p>
+<h4>Untuk apa test tadi? Ini contohnya</h4>
+<p>Saat memindahkan, kami sengaja menulis tanggalnya lebih pendek: <code>new Date("2030-10-01")</code>. Kelihatannya sama. Test-nya tidak setuju:</p>
+<pre>✖ PPN mulai dicatat 1 Oktober pukul 00.00 WIB (0.914667ms)
+  + undefined
+  - 16847</pre>
+<p>Tanpa jam dan zona waktu, tanggal itu dibaca sebagai tengah malam UTC, yaitu pukul 07.00 WIB. Pesanan tujuh jam pertama tidak akan mencatat PPN, dan tidak ada yang melihatnya sampai keuangan mencocokkan laporan.</p>
+<p class="note"><b>Batas contoh ini</b>: PPN dihitung dari total pesanan. Kami tidak menemukan aturan pembulatan yang bisa dikutip, jadi pembulatan ke rupiah terdekat perlu dipastikan ke konsultan pajak. Faktur mungkin menuntut nilainya per barang. Barang mewah punya hitungan lain.</p>
+
+<h3 id="k-strategy">Satu modul per metode bayar: pola strategy</h3>
+<p>Sekarang transfer dan COD. Keduanya menjawab pertanyaan yang <b>sama</b> dengan jawaban <b>berbeda</b>: boleh dipakai untuk total ini? Bayar sampai kapan? Berapa biayanya untuk toko? Apa petunjuknya? Pertanyaan yang sama itu ditulis sekali, di <code>src/payments/payment-method.ts</code>:</p>
+<pre>export interface PaymentMethod {
+  id: string;
+  rejection(total: number): string | null;  // null: boleh dipakai
+  dueAt(now: Date): Date | null;            // null: tanpa batas
+  shopFee(total: number): number;           // ditanggung toko
+  instruction(total: number): string;
+}</pre>
+<p>Ini <code>interface</code>, bukan <code>type</code>, karena berupa janji yang harus dipenuhi beberapa modul. Lalu jawabannya, satu file per metode. <code>src/payments/methods/transfer.ts</code>:</p>
+<pre>import { formatRupiah } from "../../money.ts";
+import type { PaymentMethod } from "../payment-method.ts";
+
+const DUE_MS = 24 * 60 * 60 * 1000; // aturan A5
+
+export const transfer: PaymentMethod = {
+  id: "transfer",
+  rejection: () =&gt; null,
+  dueAt: (now) =&gt; new Date(now.getTime() + DUE_MS),
+  shopFee: () =&gt; 4_000,
+  instruction: (total) =&gt; `Transfer ${formatRupiah(total)} ` +
+    "ke rekening di halaman bayar.",
+};</pre>
+<p><code>src/payments/methods/cod.ts</code>:</p>
+<pre>import { formatRupiah } from "../../money.ts";
+import type { PaymentMethod } from "../payment-method.ts";
+
+// Uang tunai yang dibawa kurir dibatasi
+const MAX_TOTAL = 500_000;
+
+export const cod: PaymentMethod = {
+  id: "cod",
+  rejection: (total) =&gt; total &gt; MAX_TOTAL
+    ? `Bayar di tempat hanya sampai ${formatRupiah(MAX_TOTAL)}`
+    : null,
+  dueAt: () =&gt; null,
+  shopFee: () =&gt; 0,
+  instruction: (total) =&gt;
+    `Siapkan ${formatRupiah(total)} saat paket tiba.`,
+};</pre>
+<p>Daftar metode yang dipakai toko ada di <code>src/payments/methods.ts</code>:</p>
+<pre>import type { PaymentMethod } from "./payment-method.ts";
+import { cod } from "./methods/cod.ts";
+import { transfer } from "./methods/transfer.ts";
+
+export const methods: PaymentMethod[] = [
+  transfer,
+  cod,
+];</pre>
+<p>Dan <code>src/payments/prepare-payment.ts</code> yang tersisa:</p>
+<pre>import { calculateTotal, type PricedLine } from "../orders/price.ts";
+import { methods } from "./methods.ts";
+import { taxIncluded } from "./tax.ts";
+
+export class PaymentMethodError extends Error {}
+
+export function preparePayment(
+  lines: PricedLine[], methodId: string, now: Date,
+) {
+  const method = methods.find(({ id }) =&gt; id === methodId);
+  if (!method) {
+    throw new PaymentMethodError("Cara bayar tidak dikenal");
+  }
+
+  const total = calculateTotal(lines);
+  const rejection = method.rejection(total);
+  if (rejection) throw new PaymentMethodError(rejection);
+
+  return {
+    methodId,
+    total,
+    tax: taxIncluded(total, now),
+    dueAt: method.dueAt(now),
+    shopFee: method.shopFee(total),
+    instruction: method.instruction(total),
+  };
+}</pre>
+<p>Pola ini bernama <b>strategy</b>: beberapa cara mengerjakan hal yang sama, dengan bentuk yang sama, sehingga pemakainya bisa memilih salah satu tanpa tahu isinya. <code>preparePayment</code> tidak menyebut "transfer" atau "cod" sama sekali. Ia hanya bertanya, dan metode yang terpilih menjawab.</p>
+<ul>
+<li><b>Tidak harus class.</b> Metode di sini tidak menyimpan data yang berubah, jadi object biasa cukup. Kalau yang berbeda hanya satu langkah, satu fungsi pun cukup.</li>
+<li><b>TypeScript menjaga kelengkapannya.</b> Metode yang lupa <code>shopFee</code> ditolak <code>npm run check</code>, seperti di bawah.</li>
+<li><b>Pintu luarnya tetap.</b> Kode yang memanggil <code>preparePayment</code> tidak diubah, dan keenam test hijau tanpa disentuh.</li>
+</ul>
+<pre>error TS2741: Property 'shopFee' is missing in type '{ ... }'
+but required in type 'PaymentMethod'.</pre>
+
+<h3 id="k-ocp">Open/Closed: menambah e-wallet tanpa mengubah yang lama</h3>
+<p><b>Open/Closed Principle</b> (OCP) berbunyi: modul sebaiknya <b>terbuka</b> untuk ditambah, tetapi <b>tertutup</b> untuk diubah. Seperti stopkontak: alat baru tinggal dicolokkan, tanpa membongkar kabel di dinding. Sekarang kita buktikan dengan e-wallet. Merah dulu, di akhir <code>prepare-payment.test.ts</code>:</p>
+<pre>
+test("e-wallet: bayar dalam 1 jam, biaya ditanggung toko", () =&gt; {
+  assert.deepEqual(preparePayment(lines, "ewallet", now), {
+    methodId: "ewallet",
+    total: 170_000,
+    tax: { rate: 12, base: 140_390, amount: 16_847 },
+    dueAt: new Date("2030-12-02T04:00:00Z"),
+    shopFee: 2_550,
+    instruction: "Buka aplikasi e-wallet, lalu setujui Rp170.000.",
+  });
+});
+
+test("e-wallet: tepat Rp2.000.000 boleh, Rp2.000.001 ditolak", () =&gt; {
+  // Sesudah potongan 10%
+  const allowed = [{ unitPrice: 2_222_222, quantity: 1 }];
+  const tooMuch = [{ unitPrice: 2_222_223, quantity: 1 }];
+
+  assert.equal(
+    preparePayment(allowed, "ewallet", now).total, 2_000_000);
+  assert.throws(
+    () =&gt; preparePayment(tooMuch, "ewallet", now),
+    { message: "E-wallet hanya sampai Rp2.000.000" },
+  );
+});</pre>
+<p>Dua merah, karena metodenya belum dikenal. Lalu satu file baru, <code>src/payments/methods/ewallet.ts</code>:</p>
+<pre>import { formatRupiah } from "../../money.ts";
+import type { PaymentMethod } from "../payment-method.ts";
+
+const MAX_TOTAL = 2_000_000; // batas dari penyedia
+const DUE_MS = 60 * 60 * 1000;
+
+export const ewallet: PaymentMethod = {
+  id: "ewallet",
+  rejection: (total) =&gt; total &gt; MAX_TOTAL
+    ? `E-wallet hanya sampai ${formatRupiah(MAX_TOTAL)}`
+    : null,
+  dueAt: (now) =&gt; new Date(now.getTime() + DUE_MS),
+  shopFee: (total) =&gt; Math.round(total * 15 / 1000), // 1,5%
+  instruction: (total) =&gt; "Buka aplikasi e-wallet, " +
+    `lalu setujui ${formatRupiah(total)}.`,
+};</pre>
+<p>Terakhir, daftarkan di <code>methods.ts</code>: satu baris <code>import</code>, dan satu baris <code>ewallet,</code> di dalam daftar.</p>
+<pre>✔ transfer: bayar dalam 24 jam (1.566958ms)
+...
+✔ e-wallet: bayar dalam 1 jam, biaya ditanggung toko (0.275ms)
+✔ e-wallet: tepat Rp2.000.000 boleh, Rp2.000.001 ditolak (0.18875ms)
+...
+ℹ pass 8
+ℹ fail 0</pre>
+<p>Git menunjukkan bedanya dengan cara Dimas:</p>
+<pre>$ git diff --cached --stat
+ src/payments/methods.ts              |  2 ++
+ src/payments/methods/ewallet.ts      | 16 ++++++++++++++++
+ src/payments/prepare-payment.test.ts | 24 ++++++++++++++++++++++++
+ 3 files changed, 42 insertions(+)</pre>
+<p><b>Tidak ada satu baris pun yang dihapus atau diubah.</b> File transfer, COD, dan PPN tidak muncul di daftar itu. Bug batas bayar tadi tidak lagi bisa terjadi lewat jalan yang sama, karena <code>DUE_MS</code> milik e-wallet tidak terlihat oleh transfer.</p>
+<h4>Batas prinsip ini</h4>
+<ul>
+<li><b>Selalu ada satu tempat yang berubah.</b> Di sini <code>methods.ts</code>. Itu wajar, asalkan isinya hanya daftar.</li>
+<li><b>Tertutup hanya untuk satu arah.</b> Menambah <b>metode</b> kini mudah. Menambah <b>pertanyaan</b>, misalnya "bisa dicicil?", tetap menyentuh interface dan semua metode. Pilih arah yang memang sering bertambah.</li>
+<li><b>Aturan lama yang salah tetap harus diubah.</b> Kalau batas COD naik, ubah <code>cod.ts</code>. OCP bukan larangan memperbaiki kode.</li>
+<li><b>Bagian lain masih punya pekerjaan.</b> Halaman checkout perlu menampilkan pilihan e-wallet, dan pembayarannya dibuat lewat API penyedia, seperti di <a href="33-timeout-dan-retry.html">pelajaran 33</a>.</li>
+</ul>
+<div class="quote"><b>Bayu <span>DevOps</span></b>Yang paling saya suka dari perubahan ini: kalau e-wallet bermasalah, saya tahu file mana yang dibaca. Dan kalau rilisnya harus dikembalikan, tidak ada aturan transfer yang ikut mundur.</div>
+
+<h3 id="k-biaya">Biaya pembayaran: aturan yang berlaku untuk semua metode</h3>
+<p>Sekarang pertanyaan Bu Ratna. Jawabannya: <b>tidak boleh</b>. Penjual dilarang membebankan biaya penyedia pembayaran kepada pembeli (PBI 23/6/PBI/2021 Pasal 52). Biaya tambahan seperti itu disebut <b>surcharge</b>. Biaya Rp2.550 untuk pesanan Rp170.000 ditanggung toko dan dicatat sebagai biaya usaha.</p>
+<p>Perhatikan bahwa ini <b>dua aturan</b> yang mudah tercampur:</p>
+<div class="scroll"><table>
+<tr><th></th><th>PPN</th><th>Biaya penyedia</th></tr>
+<tr><td>Siapa yang menanggung</td><td>Pembeli, sudah di dalam harga</td><td>Toko</td></tr>
+<tr><td>Mengubah total?</td><td>Tidak, karena harga katalog sudah termasuk</td><td>Tidak boleh</td></tr>
+<tr><td>Bergantung pada cara bayar?</td><td>Tidak</td><td>Ya, tiap metode berbeda</td></tr>
+<tr><td>Berubah karena</td><td>Peraturan pajak</td><td>Kontrak dengan penyedia</td></tr>
+<tr><td>Tempatnya</td><td><code>tax.ts</code></td><td><code>shopFee</code> di tiap metode</td></tr>
+</table></div>
+<p>Kode Dimas menggabungkan keduanya lewat satu variabel <code>total</code>. PPN dihitung dari Rp170.000, lalu total naik menjadi Rp172.550, sehingga angka pajak dan angka tagihan tidak lagi cocok. Di susunan baru, metode bayar hanya <b>menerima</b> total. Tidak ada jawaban di interface yang bisa mengubahnya.</p>
+<p>Tetap saja, orang bisa menjumlahkannya di <code>preparePayment</code>. Karena larangan ini berlaku untuk <b>setiap</b> metode, test-nya berjalan mengikuti daftar. Buat <code>src/payments/methods.test.ts</code>:</p>
+<pre>import assert from "node:assert/strict";
+import { test } from "node:test";
+import { methods } from "./methods.ts";
+import { preparePayment } from "./prepare-payment.ts";
+
+const lines = [{ unitPrice: 120_000, quantity: 1 }];
+const now = new Date("2030-12-02T03:00:00Z");
+
+for (const { id } of methods) {
+  test(`${id}: pembeli tidak membayar biaya penyedia`, () =&gt; {
+    assert.equal(preparePayment(lines, id, now).total, 120_000);
+  });
+}
+
+test("setiap metode punya id sendiri", () =&gt; {
+  const ids = methods.map(({ id }) =&gt; id);
+
+  assert.equal(new Set(ids).size, ids.length);
+});</pre>
+<p>Metode berikutnya otomatis ikut diperiksa, walaupun penulisnya tidak tahu aturan ini. Kami mencoba melanggarnya, dengan <code>total: total + method.shopFee(total)</code>:</p>
+<pre>✖ transfer: pembeli tidak membayar biaya penyedia (1.647041ms)
+  124000 !== 120000
+✔ cod: pembeli tidak membayar biaya penyedia (0.388208ms)
+✖ ewallet: pembeli tidak membayar biaya penyedia (0.242042ms)
+  121800 !== 120000</pre>
+<div class="quote"><b>Bu Ratna <span>Pemilik toko</span></b>Jadi 1,5% itu keluar dari untung saya. Baik, tetapi saya ingin melihat jumlahnya per bulan, supaya bisa menawar ke penyedianya.</div>
+
+<h3 id="k-if">Kapan <code>if</code> atau <code>switch</code> sudah cukup?</h3>
+<p>Kita baru saja mengganti <code>if</code> dengan beberapa file. Itu tidak selalu pantas. Bandingkan:</p>
+<div class="scroll"><table>
+<tr><th>Keadaan</th><th>Pilih</th></tr>
+<tr><td>Dua atau tiga cabang, jarang bertambah</td><td><code>if</code> atau <code>switch</code></td></tr>
+<tr><td>Cabangnya hanya diperiksa di satu tempat, satu baris per cabang</td><td><code>switch</code>, atau object sebagai tabel</td></tr>
+<tr><td>Pilihannya tetap, seperti lima status pesanan</td><td><code>switch</code> yang diperiksa TypeScript</td></tr>
+<tr><td>Cabangnya bertambah, dan tiap cabang punya beberapa aturan</td><td>Satu modul per cabang</td></tr>
+<tr><td>Pemeriksaan yang sama berulang di beberapa tempat</td><td>Satu modul per cabang</td></tr>
+</table></div>
+<p>Kode pembayaran dengan dua metode sebenarnya belum salah. Ia menjadi mahal saat metode ketiga datang dengan aturan sendiri, dan saat pajak ikut masuk. Jadi kita memecahnya sekarang, bukan setahun lalu.</p>
+<p><code>switch</code> juga punya kelebihan. Dengan <code>never</code> dari <a href="06-typescript-dasar.html">pelajaran 6</a>, TypeScript menunjukkan semua tempat yang lupa menangani cabang baru:</p>
+<pre>type MethodId = "transfer" | "cod" | "ewallet";
+
+export function methodName(id: MethodId): string {
+  switch (id) {
+    case "transfer": return "Transfer bank";
+    case "cod": return "Bayar di tempat";
+    default: {
+      const missing: never = id;
+      throw new Error(`Cara bayar belum ditangani: ${missing}`);
+    }
+  }
+}</pre>
+<pre>error TS2322: Type '"ewallet"' is not assignable to type 'never'.</pre>
+<p>Untuk satu nama per metode, <code>switch</code> ini lebih mudah dibaca daripada tiga file.</p>
+
+<h3 id="k-dini">Abstraksi terlalu dini</h3>
+<p><b>Abstraksi</b> adalah bentuk umum yang menyembunyikan perbedaan, seperti <code>PaymentMethod</code>. Setelah melihat hasilnya, Dimas bersemangat: "Sekalian buat interface untuk pajak negara lain, dan pabrik metode bayar yang dibaca dari konfigurasi."</p>
+<p>Jangan dulu. Toko tidak menjual ke negara lain. Abstraksi yang dibuat sebelum ada kebutuhan punya tiga biaya: waktu membuatnya, waktu setiap orang yang membacanya, dan waktu membongkarnya jika tebakannya salah. Prinsip ini dikenal sebagai <b>YAGNI</b>, <i>you aren't gonna need it</i>: kamu belum tentu membutuhkannya.</p>
+<p>Tanda abstraksi terlalu dini:</p>
+<ul>
+<li>Interface dengan satu isi, dan isi kedua hanya "mungkin nanti".</li>
+<li>Pengaturan yang nilainya tidak pernah berbeda.</li>
+<li>Untuk mengikuti satu hitungan, kamu harus membuka lima file.</li>
+<li>Nama yang tidak ada di toko, seperti <code>PaymentHandlerFactory</code>.</li>
+<li>Setiap kasus baru menambah parameter dan <code>if</code> di dalam kode yang katanya umum.</li>
+</ul>
+<p>Pegangan sederhana: tunggu sampai ada dua atau tiga contoh <b>nyata</b>, lalu lihat apa yang benar-benar sama. Interface kita dibuat dari transfer dan COD yang sudah ada, dan e-wallet yang sudah diminta. YAGNI bukan alasan membiarkan kode berantakan. Justru kode yang rapi dan punya test yang membuat menunggu itu aman.</p>
+
+<h3 id="k-cohesion">Cohesion dan coupling</h3>
+<p>Dua kata ini mengukur hal yang sejak tadi kita kerjakan.</p>
+<ul>
+<li><b>Cohesion</b>: seberapa erat isi satu modul berhubungan. Kita ingin <b>tinggi</b>. Semua isi <code>cod.ts</code> tentang COD.</li>
+<li><b>Coupling</b>: seberapa banyak satu modul bergantung pada modul lain. Kita ingin <b>rendah</b>. <code>transfer.ts</code> tidak tahu bahwa e-wallet ada.</li>
+</ul>
+<p>Bayangkan laci dapur. Laci pisau berisi pisau saja: cohesion tinggi. Kalau laci pisau hanya bisa dibuka setelah laci sendok ditarik, itu coupling.</p>
+<p>Cara memeriksanya: ambil permintaan yang wajar, lalu hitung file yang terbuka.</p>
+<div class="scroll"><table>
+<tr><th>Permintaan</th><th>Dulu</th><th>Sekarang</th></tr>
+<tr><td>Batas COD menjadi Rp750.000</td><td>Fungsi bersama</td><td><code>cod.ts</code></td></tr>
+<tr><td>Aturan PPN berubah</td><td>Fungsi bersama</td><td><code>tax.ts</code></td></tr>
+<tr><td>Penyedia menaikkan biaya e-wallet</td><td>Fungsi bersama</td><td><code>ewallet.ts</code></td></tr>
+<tr><td>Promo baru</td><td><code>price.ts</code></td><td><code>price.ts</code></td></tr>
+<tr><td>Metode bayar baru</td><td>Fungsi bersama</td><td>Satu file baru dan <code>methods.ts</code></td></tr>
+</table></div>
+<p>Coupling tidak bisa nol. Modul yang tidak terhubung dengan apa pun tidak berguna. Yang dicari adalah sambungan yang sempit dan terlihat: <code>preparePayment</code> hanya mengenal lima baris interface, bukan isi tiap metode. Sambungan yang berbahaya adalah yang tersembunyi, misalnya variabel bersama yang diam-diam diubah, seperti <code>total</code> di kode Dimas.</p>
+<p>Memecah terlalu halus juga menurunkan cohesion. Kalau batas waktu, biaya, dan petunjuk e-wallet masing-masing punya file, satu kontrak baru membuka tiga file.</p>
+
+<h3 id="k-duplikasi">Duplikasi yang wajar</h3>
+<p><code>cod.ts</code> dan <code>ewallet.ts</code> punya baris <code>rejection</code> yang hampir sama. Tergoda menyatukannya? Tanyakan dulu: <b>apakah keduanya akan berubah bersama?</b></p>
+<p>Tidak. Batas COD ditentukan gudang karena kurir membawa uang tunai. Batas e-wallet ditentukan penyedia. Bentuknya kebetulan mirip hari ini, tetapi alasannya berbeda. Itu duplikasi yang wajar.</p>
+<div class="scroll"><table>
+<tr><th>Yang sama</th><th>Keputusan</th><th>Alasan</th></tr>
+<tr><td>Cara menulis rupiah</td><td>Satukan, <code>formatRupiah</code></td><td>Satu pengetahuan. Kalau berubah, semua harus ikut.</td></tr>
+<tr><td>Rumus PPN</td><td>Satukan, <code>tax.ts</code></td><td>Dua salinan yang berbeda berarti salah satu melanggar aturan</td></tr>
+<tr><td>Pemeriksaan batas COD dan e-wallet</td><td>Biarkan</td><td>Dua aturan yang kebetulan berbentuk sama</td></tr>
+<tr><td>Angka 170.000 yang berulang di test</td><td>Biarkan</td><td>Test yang mudah dibaca lebih penting</td></tr>
+</table></div>
+<p>Yang perlu dihapus adalah <b>pengetahuan</b> yang ditulis dua kali, bukan huruf yang kebetulan sama. Sandi Metz merumuskannya begini: duplikasi jauh lebih murah daripada abstraksi yang salah. Kalau sudah telanjur menyatukan yang salah, salin kembali ke setiap pemakainya, hapus bagian yang tidak dipakai, lalu lihat lagi.</p>
+
+<h3 id="k-induk">Mengapa bukan class induk?</h3>
+<p>Transfer dan e-wallet sama-sama punya batas bayar. Kami mencoba menaruhnya di class induk, lalu mengulang perubahan Dimas di sana:</p>
+<pre>abstract class OnlinePayment {
+  dueAt(now: Date): Date {
+    return new Date(now.getTime() + 60 * 60 * 1000); // semula 24 jam
+  }
+}
+class Transfer extends OnlinePayment {}
+class Ewallet extends OnlinePayment {}</pre>
+<p>Untuk pesanan yang dibuat pukul 03.00 UTC, hasilnya:</p>
+<pre>ewallet  2030-12-02T04:00:00.000Z
+transfer 2030-12-02T04:00:00.000Z</pre>
+<p>Bug yang sama kembali, dan sekarang lebih tersembunyi: di dalam class <code>Transfer</code> tidak ada apa-apa yang terlihat salah. Pewarisan mengikat semua turunan pada satu keputusan. Ia pantas jika turunannya memang selalu berubah bersama. Kalau hanya ingin berbagi hitungan, buat fungsi biasa dan panggil dari modul yang membutuhkannya.</p>
+
+<h3 id="k-sesudah">Kembali ke Kasus: sebelum dan sesudah</h3>
+<div class="scroll"><table>
+<tr><th></th><th>Sebelum</th><th>Sesudah</th></tr>
+<tr><td>Batas bayar transfer</td><td>Ikut berubah menjadi 1 jam</td><td>24 jam, dijaga test</td></tr>
+<tr><td>Total e-wallet untuk Rp170.000</td><td>Rp172.550</td><td>Rp170.000, biaya Rp2.550 ditanggung toko</td></tr>
+<tr><td>Baris lama yang berubah untuk e-wallet</td><td>4, setelah diperbaiki</td><td>0</td></tr>
+<tr><td>Cara bayar yang tidak dikenal</td><td>Dianggap transfer</td><td>Ditolak</td></tr>
+<tr><td>Test untuk pembayaran</td><td>0</td><td>12</td></tr>
+<tr><td>Jumlah file kode</td><td>1</td><td>7</td></tr>
+</table></div>
+<p>Baris terakhir adalah harganya. Orang baru harus membuka beberapa file untuk memahami satu pembayaran. Untuk toko dengan tiga metode bayar, dan pajak serta biaya yang diatur pihak berbeda, harga itu sepadan. Untuk satu metode, tidak.</p>
+<p>Pertanyaan Bayu, "apa lagi yang ikut berubah?", kini bisa dijawab dengan membaca daftar file di <a href="21-code-review.html">pull request</a>.</p>
+<h4>Susunan akhir</h4>
+<pre>src/payments/
+  prepare-payment.ts     alur checkout
+  tax.ts                 PPN
+  payment-method.ts      interface PaymentMethod
+  methods.ts             daftar metode yang dipakai
+  methods/
+    transfer.ts
+    cod.ts
+    ewallet.ts</pre>
+<h4>Kalau hasilmu berbeda</h4>
+<ul>
+<li><b><code>ERR_MODULE_NOT_FOUND</code></b>: periksa jumlah titik di impor. File di <code>methods/</code> memakai <code>../../money.ts</code>, dan akhiran <code>.ts</code> tidak boleh hilang.</li>
+<li><b>"Cara bayar tidak dikenal" untuk e-wallet</b>: filenya sudah ada, tetapi belum didaftarkan di <code>methods.ts</code>.</li>
+<li><b>Total berbeda di test batas</b>: <code>price.ts</code> harus versi terakhir dari pelajaran 14, yang sudah berisi potongan.</li>
+<li><b><code>npm run test:unit</code> tidak dikenal</b>: baris itu ditambahkan ke <code>package.json</code> di pelajaran 14.</li>
+<li><b>Lama waktunya berbeda</b>: wajar. Angka dalam kurung diukur di satu laptop.</li>
+</ul>
+<p>Selesai? Ketik <code>exit</code> di container. Simpan foldernya, karena pelajaran 32 melanjutkan kode ini.</p>
+<h4>Daftar periksa sebelum memecah kode</h4>
+<ol>
+<li>Kode ini memang sering diubah, dan riwayatnya menunjukkan alasan yang berbeda.</li>
+<li>Perilaku sekarang sudah dijaga test, lewat pintu yang tidak ikut berubah.</li>
+<li>Satu commit memindahkan satu alasan. Fitur dan perbaikan bug ada di commit lain.</li>
+<li>Setiap modul baru bisa dijelaskan dengan satu nama yang dikenal orang toko.</li>
+<li>Kode yang mirip hanya disatukan jika berubah karena alasan yang sama.</li>
+<li>Hasilnya lebih mudah dibaca daripada sebelumnya. Kalau tidak, kembalikan.</li>
+</ol>
+<details class="ref"><summary>Rujukan bagian ini</summary><p class="note">SRP adalah tentang orang yang meminta perubahan: <a href="https://blog.cleancoder.com/uncle-bob/2014/05/08/SingleReponsibilityPrinciple.html">Robert C. Martin, The Single Responsibility Principle</a>. Asal Open/Closed dari Bertrand Meyer: <a href="https://blog.cleancoder.com/uncle-bob/2014/05/12/TheOpenClosedPrinciple.html">The Open Closed Principle</a>. Tanda satu file diubah untuk banyak alasan: <a href="https://refactoring.guru/smells/divergent-change">Divergent Change</a>. Satu perubahan yang menyentuh banyak file: <a href="https://refactoring.guru/smells/shotgun-surgery">Shotgun Surgery</a>. Strategy, dan kapan tidak perlu: <a href="https://refactoring.guru/design-patterns/strategy">Refactoring.Guru, Strategy</a>. Memeriksa semua cabang dengan <code>never</code>: <a href="https://www.typescriptlang.org/docs/handbook/2/narrowing.html">TypeScript Handbook, Narrowing</a>. Biaya fitur yang belum dibutuhkan: <a href="https://martinfowler.com/bliki/Yagni.html">Martin Fowler, Yagni</a>. Duplikasi dibanding abstraksi yang salah: <a href="https://sandimetz.com/blog/2016/1/20/the-wrong-abstraction">Sandi Metz, The Wrong Abstraction</a>. Batas omzet PKP: <a href="https://peraturan.go.id/files/bn1521-2013.pdf">PMK 197/PMK.03/2013</a>. Hitungan PPN: <a href="https://peraturan.bpk.go.id/Download/372221/131%20th%202024.pdf">PMK 131/2024</a>. Larangan biaya tambahan: <a href="https://peraturan.go.id/files/pbi6-2021bt.pdf">PBI 23/6/PBI/2021</a>. Peraturan bisa berubah, jadi periksa yang berlaku sebelum menulis kodenya.</p></details>
+</section>
+
+<section id="kuis"><h2>Kuis</h2>
+<script type="application/json">
+[
+["Mengapa menambah e-wallet mengubah batas bayar transfer?",["Penyedia mengubah aturan transfer","Keduanya memakai baris kode yang sama","Database menyimpan jam yang salah"],1,"Batas waktu ditulis sekali untuk semua yang bukan COD, jadi mengubahnya mengenai keduanya."],
+["Apa kelemahan utama menambah if lagi di kasus ini?",["Hasilnya pasti salah","Server menjadi lebih lambat","Metode lama terbuka lagi setiap ada metode baru"],2,"Perbaikan itu benar untuk hari ini, tetapi kode transfer dan pajak ikut tersentuh setiap kali."],
+["Kode mana yang paling layak dirapikan lebih dulu?",["Yang sering diubah dan sulit diubah","Yang paling tua di proyek","Yang paling panjang, walau tidak pernah disentuh"],0,"Kode yang tidak pernah berubah jarang merugikan, sejelek apa pun bentuknya."],
+["Apa yang ditunjukkan git log pada prepare-payment.ts?",["Fungsinya ditulis satu orang","Perubahannya diminta pihak yang berbeda-beda","Test-nya sering gagal"],1,"Gudang, keuangan, dan Sari meminta perubahan di file yang sama. Itu tanda terlalu banyak alasan berubah."],
+["Apa arti Single Responsibility yang paling tepat?",["Satu fungsi hanya boleh satu baris","Satu file hanya boleh satu fungsi","Satu modul punya satu alasan untuk berubah"],2,"Ukurannya adalah siapa yang meminta perubahan, bukan jumlah baris atau fungsi."],
+["Batas waktu, biaya, dan petunjuk transfer sebaiknya di mana?",["Di satu file, karena berubah bersama","Di tiga file, satu per fungsi","Di file yang sama dengan PPN"],0,"Ketiganya mengikuti aturan transfer. Memisahkannya membuat satu perubahan membuka tiga file."],
+["Apa yang dilakukan sebelum memecah fungsi lama?",["Menghapus fungsinya","Menulis test untuk perilakunya sekarang","Menambah fitur baru sekalian"],1,"Tanpa test, tidak ada bukti bahwa hasilnya tetap sama sesudah dipecah."],
+["Mengapa test ditulis lewat preparePayment, bukan potongan di dalamnya?",["Pintu itu tetap sama selama kodenya dipecah","Fungsi kecil tidak bisa diuji","Agar test berjalan lebih lambat"],0,"Test lewat pintu luar tidak perlu diubah saat susunan dalamnya berganti."],
+["Saat refactor, kamu menemukan metode tak dikenal dianggap transfer. Apa langkahmu?",["Perbaiki diam-diam di commit refactor","Biarkan karena sudah lama begitu","Perbaiki terpisah, dengan test yang merah dulu"],2,"Refactor tidak mengubah hasil. Perbaikan bug mengubahnya, jadi dikerjakan di langkah sendiri."],
+["Mengapa PPN di kode toko punya tanggal mulai?",["PPN hanya dipungut setelah toko menjadi PKP","PPN hanya berlaku bulan Oktober","Agar pesanan lama bisa dihitung ulang"],0,"Toko kecil belum tentu PKP. Kewajiban itu datang setelah omzetnya melewati batas."],
+["Harga jual barang nonmewah Rp120.000 sebelum PPN. Berapa PPN-nya?",["Rp14.400","Rp12.000","Rp13.200"],2,"Dasarnya 11/12 dari Rp120.000, yaitu Rp110.000. Lalu dikali 12%."],
+["Apa yang disimpan tentang PPN di setiap pesanan?",["Hanya angka 11%","Tarif, dasar pengenaan, dan nilainya","Tidak ada, dihitung ulang saat dibutuhkan"],1,"Aturan bisa berubah, dan pesanan lama harus tetap memakai hitungan saat dibuat."],
+["Apa akibat menulis new Date(\"2030-10-01\") tanpa jam dan zona waktu?",["PPN baru tercatat mulai pukul 07.00 WIB","Kode tidak bisa dijalankan","PPN tercatat sehari terlalu cepat"],0,"Tanggal itu dibaca sebagai tengah malam UTC, tujuh jam setelah tengah malam WIB."],
+["Apa inti pola strategy?",["Semua cara disimpan di satu if panjang","Beberapa cara dengan bentuk sama, bisa dipilih pemakainya","Satu class mewarisi semua class lain"],1,"preparePayment hanya mengajukan pertanyaan. Metode yang terpilih memberi jawabannya."],
+["Apakah strategy harus memakai class?",["Ya, selalu","Ya, jika memakai TypeScript","Tidak, object atau fungsi bisa cukup"],2,"Metode bayar di sini tidak menyimpan data yang berubah, jadi object biasa sudah cukup."],
+["Apa arti Open/Closed?",["Kode dibuka untuk umum, database ditutup","Bisa ditambah tanpa mengubah kode lama","Kode lama tidak boleh diperbaiki"],1,"Terbuka untuk ditambah, tertutup untuk diubah. Aturan lama yang salah tetap boleh diperbaiki."],
+["File lama mana yang berubah saat e-wallet ditambahkan ke susunan baru, selain test?",["methods.ts, yang berisi daftar","transfer.ts dan cod.ts","tax.ts"],0,"Hanya daftarnya yang bertambah dua baris. Aturan lama tidak disentuh."],
+["Perubahan mana yang TETAP menyentuh semua metode bayar?",["Menambah satu metode baru","Menaikkan batas COD","Menambah pertanyaan baru di interface"],2,"Susunan ini mudah ditambah metode, tetapi pertanyaan baru harus dijawab setiap metode."],
+["Penyedia memotong 1,5% dari pembayaran e-wallet. Siapa yang menanggung?",["Pembeli, sebagai biaya tambahan","Toko, dan totalnya tidak berubah","Kurir, saat paket diantar"],1,"Penjual dilarang membebankan biaya penyedia pembayaran kepada pembeli."],
+["Mengapa PPN dan biaya penyedia dipisah?",["Berubah karena alasan yang berbeda","PPN lebih besar dari biaya penyedia","TypeScript tidak bisa menghitung keduanya"],0,"PPN mengikuti peraturan pajak, sedangkan biaya penyedia mengikuti kontrak tiap metode."],
+["Mengapa test larangan biaya tambahan berjalan mengikuti daftar methods?",["Agar test-nya lebih singkat ditulis","Agar urutan metodenya benar","Agar metode baru otomatis ikut diperiksa"],2,"Aturan itu berlaku untuk setiap metode, termasuk yang belum ada hari ini."],
+["Kapan switch sudah cukup?",["Cabangnya sedikit, tetap, dan ada di satu tempat","Cabangnya bertambah dan masing-masing punya banyak aturan","Pemeriksaan yang sama muncul di banyak file"],0,"Untuk pilihan yang sedikit dan tetap, switch lebih mudah dibaca daripada banyak file."],
+["Dimas ingin interface untuk pajak negara lain, padahal toko hanya berjualan di Indonesia. Apa jawabanmu?",["Buat sekarang agar siap","Simpan pajaknya di class induk","Tunggu sampai kebutuhannya nyata"],2,"Abstraksi yang ditebak harus dibuat, dibaca, dan mungkin dibongkar, tanpa memberi manfaat."],
+["Susunan mana yang kita cari?",["Cohesion rendah, coupling tinggi","Cohesion tinggi, coupling rendah","Keduanya setinggi mungkin"],1,"Isi satu modul erat berhubungan, dan ketergantungan antarmodul sesedikit mungkin."],
+["Pemeriksaan batas COD dan e-wallet hampir sama. Mengapa dibiarkan dua kali?",["Alasan berubahnya berbeda","Menyatukannya tidak mungkin","Agar jumlah barisnya lebih banyak"],0,"Batas COD ditentukan gudang, batas e-wallet ditentukan penyedia. Bentuknya hanya kebetulan mirip."],
+["Duplikasi mana yang harus disatukan?",["Angka contoh di dua test","Rumus PPN di dua file","Dua aturan yang kebetulan mirip"],1,"Rumus PPN adalah satu pengetahuan. Kalau salinannya berbeda, salah satunya pasti salah."],
+["Apa risiko class induk OnlinePayment?",["Tidak bisa dijalankan Node.js","Mengubah induk mengubah semua turunannya","Setiap turunan harus ditulis di satu file"],1,"Batas waktu yang diubah untuk e-wallet ikut berlaku untuk transfer, dan tidak terlihat di class transfer."],
+["Mengapa biaya e-wallet tidak cukup menjadi alasan menulis ulang semuanya?",["Menulis ulang dilarang di TypeScript","Kode baru selalu lebih lambat","Kodenya bisa dipecah sedikit demi sedikit dengan aman"],2,"Memecah bertahap menjaga aturan lama dan setiap langkahnya bisa dirilis."],
+["Mengapa batas COD tidak ditaruh di database sekarang?",["Jarang berubah, dan lewat kode ia diperiksa test","Database tidak bisa menyimpan angka","COD tidak memakai angka"],0,"Konfigurasi berguna untuk angka yang sering diubah. Di sini perubahan lewat pull request lebih aman."],
+["Ulangan pelajaran 14: kapan refactor boleh dilakukan?",["Saat ada test yang merah","Saat semua test hijau","Sebelum ada test"],1,"Refactor mengubah susunan tanpa mengubah hasil, jadi mulai dan berakhir dengan semua test hijau."],
+["Ulangan pelajaran 14: batas COD Rp500.000. Contoh mana yang paling perlu diuji?",["Rp100.000 dan Rp200.000","Rp499.000 saja","Tepat Rp500.000 dan Rp500.001"],2,"Kesalahan seperti > dan >= hanya terlihat tepat di batas dan tepat di sebelahnya."]
+]
+</script>
+</section>
+
+<section id="sumber"><h2>Sumber dan lanjutan</h2>
+<p>Mulai dari <a href="https://blog.cleancoder.com/uncle-bob/2020/10/18/Solid-Relevance.html">Robert C. Martin, Solid Relevance</a>, yang membahas kelima prinsip satu per satu dengan nada debat. Lalu <a href="https://sandimetz.com/blog/2016/1/20/the-wrong-abstraction">Sandi Metz, The Wrong Abstraction</a>, sebagai penyeimbang agar tidak terlalu cepat menyatukan kode. Simpan <a href="https://refactoring.guru/design-patterns/strategy">Strategy di Refactoring.Guru</a> untuk gambar dan contohnya. Semuanya berbahasa Inggris. Yang berbahasa Indonesia: <a href="https://learn.microsoft.com/id-id/dotnet/architecture/modern-web-apps-azure/architectural-principles">Prinsip arsitektur dari Microsoft</a>, terjemahan mesin dengan contoh .NET.</p>
+<p>Pelajaran berikutnya, <a href="../index.html#p32">SOLID 2: Liskov, Interface Segregation, Dependency Inversion</a>, memakai kode yang sama saat toko mengganti penyedia pembayarannya.</p>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+<nav class="pager" aria-label="Pindah pelajaran">
+<a href="../index.html#p30"><span>Sebelumnya</span>30. Load testing</a>
+<a href="../index.html#p32"><span>Berikutnya</span>32. SOLID 2: Liskov, Interface Segregation, Dependency Inversion</a>
+</nav>
+</div>
+</article>
+</body>
+</html>

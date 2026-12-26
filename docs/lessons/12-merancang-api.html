@@ -1,0 +1,1446 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>12. Merancang API: jawaban yang tidak menipu</title>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/site.js"></script>
+</head>
+<body>
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Babak 1: Toko kecil · Pelajaran 12 · Peran Utama: Developer</div>
+<h1>Merancang API: jawaban yang tidak menipu</h1>
+<p class="meta">Buka lagi bila perlu: <a href="03-cara-kerja-web.html">3. Cara kerja web (HTTP)</a>, <a href="06-typescript-dasar.html">6. TypeScript dasar</a></p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="kasus"><h2>Kasus</h2>
+<p>Website belum dirilis. Bu Ratna mencobanya sebagai pembeli: 2 Set pisau dapur, isi alamat, lalu tekan "Pesan". Layar menampilkan "Pesanan berhasil. Terima kasih!". Namun, halaman admin kosong. Stok set pisau tinggal 1, jadi servernya sebenarnya menolak pesanan itu.</p>
+<ul class="talk">
+<li><b>Bu Ratna</b><span>Layarnya bilang berhasil. Pesanannya mana?</span></li>
+<li><b>Dimas</b><span>Server menolaknya, tetapi jawabannya tetap 200. Halamannya mengira berhasil. Saya tambah satu pengecekan di halaman itu.</span></li>
+<li><b>Bu Ratna</b><span>Kalau pembeli sungguhan, uangnya sudah ditransfer. Alamat lain begitu juga tidak?</span></li>
+<li><b>Dimas</b><span>Saya belum tahu. Tiap alamat saya tulis di hari yang berbeda.</span></li>
+</ul>
+<p>Ini potongan kode Dimas di server, lalu di halaman checkout:</p>
+<pre>// server
+try {
+  // ... periksa stok, simpan pesanan
+  response.end(JSON.stringify({ success: true, order_id: 7 }));
+} catch (error) {
+  response.end(JSON.stringify({
+    success: false,
+    message: error instanceof Error ? error.message : "",
+  }));
+}
+
+// halaman checkout
+if (response.ok) {
+  console.log("Pesanan berhasil. Terima kasih!");
+} else {
+  console.log("Pesanan gagal.");
+}</pre>
+<p><code>response.ok</code> bernilai benar untuk semua status code 200 sampai 299. Server tidak pernah menyebut status code, dan bawaan Node.js adalah 200. Jadi halaman itu tidak mungkin tahu bahwa pesanannya gagal.</p>
+<p class="note"><b>API</b>: daftar permintaan yang diterima sebuah program, beserta bentuk jawabannya. Di pelajaran ini pemakainya adalah halaman toko. Nanti bisa juga aplikasi lain.</p>
+</section>
+
+<section id="pilihan"><h2>Pilihan yang tersedia</h2>
+<p>Pertanyaannya: bagaimana server memberi tahu bahwa permintaan gagal? Ini empat cara yang sering ditemui, diurutkan kira-kira dari yang paling sedikit menambah pekerjaan. Baris hijau adalah pilihan ideal untuk kasus ini.</p>
+<div class="scroll"><table>
+<tr><th>Pilihan</th><th>Alasan dipilih</th><th>Konsekuensi</th><th>Di kasus ini</th></tr>
+<tr><td><b>Selalu 200, pesan di body</b></td><td>Server paling mudah ditulis. Halaman hanya membaca satu tempat.</td><td>Browser, <code>curl</code>, dan pemantau mengira semuanya berhasil. Satu pemakai yang lupa memeriksa body akan tertipu.</td><td>Cara Dimas sekarang, penyebab masalahnya</td></tr>
+<tr><td><b>Format error berbeda di tiap alamat</b></td><td>Tidak perlu menyepakati apa pun di awal</td><td>Pemakai menulis kode khusus untuk setiap alamat, dan alamat baru selalu mengejutkan</td><td>Sudah terjadi: ada <code>message</code>, ada <code>error</code></td></tr>
+<tr><td><b>Status code tanpa penjelasan</b></td><td>Program langsung tahu gagal atau tidak, dan kodenya sedikit</td><td>Pembeli hanya melihat "gagal", tanpa tahu isian mana yang harus diperbaiki</td><td>Lebih jujur, tetapi belum menolong pembeli</td></tr>
+<tr class="ideal"><td><b>Status code yang tepat dan format error yang sama</b></td><td>Program cukup melihat status, pembeli mendapat alasan, dan satu kode pembaca error berlaku untuk semua alamat</td><td>Formatnya harus disepakati, ditulis, dan dijaga di setiap alamat baru</td><td><b>Pilihan ideal</b>: setengah hari kerja, tagihan server tidak naik</td></tr>
+</table></div>
+<p>Untuk memilih, ajukan tiga pertanyaan:</p>
+<ol>
+<li>Siapa saja yang membaca jawaban ini? Bukan hanya halamanmu, tetapi juga server depan, pemantau, dan developer berikutnya.</li>
+<li>Kalau pemakainya hanya melihat status code, apakah kesimpulannya benar?</li>
+<li>Kalau pembeli harus memperbaiki sesuatu, apakah jawabannya menyebut bagian mana?</li>
+</ol>
+<p class="note"><b>Setengah hari</b> adalah estimasi cerita, dihitung selagi alamatnya masih sedikit dan websitenya belum dirilis.</p>
+</section>
+
+<section id="coba"><h2>Coba yang termurah dulu</h2>
+<p>Usul Dimas bisa selesai dalam lima menit. Halaman memeriksa isi body, dan server tidak disentuh:</p>
+<pre>const body = await response.json();
+console.log(body.success
+  ? "Pesanan berhasil."
+  : `Gagal: ${body.message}`);</pre>
+<p>Untuk pesanan Bu Ratna, hasilnya benar:</p>
+<pre>Gagal: Stok tidak cukup</pre>
+<p>Lalu kami memanggil versi pertama itu dengan cara lain. Angka di kanan adalah status code:</p>
+<div class="scroll"><table>
+<tr><th>Yang dikirim</th><th>Jawaban</th><th>Status</th></tr>
+<tr><td>Produk yang tidak ada</td><td><code>{"error":"tidak ada"}</code></td><td>200</td></tr>
+<tr><td>Alamat yang salah ketik</td><td><code>{"success":false,"message":"Unexpected end of JSON input"}</code></td><td>200</td></tr>
+<tr><td>Body yang bukan JSON</td><td><code>{"success":false,"message":"Expected property name or '}' in JSON ..."}</code></td><td>200</td></tr>
+</table></div>
+<p>Pengecekan <code>success</code> tidak menolong di baris pertama, karena alamat itu memakai bentuk lain. Baris kedua dan ketiga menampilkan pesan untuk programmer kepada pembeli.</p>
+<p>Berikutnya, alat pemeriksa. Kami mengirim 20 pesanan: 15 untuk wajan yang stoknya 8, dan 5 untuk dua set pisau. Seharusnya 8 berhasil dan 12 ditolak. Inilah yang terlihat dari luar:</p>
+<div class="scroll"><table>
+<tr><th>Yang dilihat</th><th>Sebelum diperbaiki</th></tr>
+<tr><td>Status 20 pesanan</td><td>20 kali <code>200</code></td></tr>
+<tr><td><code>curl --fail</code> untuk pesanan yang ditolak</td><td>exit code 0, dianggap berhasil</td></tr>
+</table></div>
+<p>Jadi, perbaikan di halaman menutup satu lubang, tetapi kebohongannya tetap ada di server. Setiap pemakai baru harus tahu rahasianya. Kita perbaiki sumbernya, selagi belum ada pembeli yang bergantung padanya.</p>
+<div class="quote"><b>Bu Ratna <span>Pemilik toko</span></b>Setengah hari sekarang, atau menjelaskan ke pembeli bahwa pesanannya tidak pernah ada? Setengah hari.</div>
+</section>
+
+<section id="konsep"><h2>Konsep: merancang API</h2>
+<p>API adalah janji. Pemakainya menulis kode berdasarkan janji itu, dan tidak bisa bertanya setiap kali ragu. Merancang API berarti menjawab sembilan pertanyaan sebelum menulis kodenya:</p>
+<div class="scroll"><table>
+<tr><th>Pertanyaan</th><th>Dibahas di</th></tr>
+<tr><td>Benda apa saja yang bisa diminta, dan di alamat mana?</td><td>Resource dan alamat</td></tr>
+<tr><td>Apa yang boleh dilakukan pada benda itu?</td><td>Method</td></tr>
+<tr><td>Bagaimana pemakai tahu hasilnya?</td><td>Status code</td></tr>
+<tr><td>Bagaimana kegagalan dijelaskan?</td><td>Format error</td></tr>
+<tr><td>Kiriman seperti apa yang diterima?</td><td>Validasi input</td></tr>
+<tr><td>Bagaimana kalau datanya banyak?</td><td>Pagination, filter, dan urutan</td></tr>
+<tr><td>Bagaimana nama, uang, dan waktu ditulis?</td><td>Bentuk data</td></tr>
+<tr><td>Apa yang tidak boleh ikut terkirim?</td><td>Detail error</td></tr>
+<tr><td>Bagaimana mengubahnya tanpa merusak pemakai?</td><td>Perubahan dan versi, OpenAPI</td></tr>
+</table></div>
+<p>Kode di bagian ini adalah kode toko versi pertama. Database-nya memakai <a href="11-merancang-tabel.html#k-skema">rancangan pelajaran 11</a>. Setiap file ditulis lengkap di halaman ini, lalu kamu menjalankannya di <a href="#k-curl">bagian terakhir</a>.</p>
+
+<h3 id="k-resource">Resource dan alamat: benda, bukan perintah</h3>
+<p><b>Resource</b> adalah benda yang bisa ditunjuk dengan alamat: produk, pesanan, pengembalian dana. Alamat menyebut bendanya. Tindakannya disebut oleh method, jadi tidak perlu ditulis lagi.</p>
+<div class="scroll"><table>
+<tr><th>Kurang baik</th><th>Lebih baik</th><th>Alasan</th></tr>
+<tr><td><code>POST /create-order</code></td><td><code>POST /orders</code></td><td><code>POST</code> sudah berarti membuat</td></tr>
+<tr><td><code>GET /getProduct?id=1</code></td><td><code>GET /products/1</code></td><td>Satu benda punya satu alamat</td></tr>
+<tr><td><code>/product/1</code> dan <code>/products</code></td><td><code>/products/1</code> dan <code>/products</code></td><td>Selalu jamak, jadi tidak perlu ditebak</td></tr>
+<tr><td><code>/products/pisau/termurah</code></td><td><code>/products?category=pisau&amp;sort=price</code></td><td>Penyaring dan urutan bukan benda baru</td></tr>
+<tr><td><code>/orders/1042/items/2/product</code></td><td><code>/products/2</code></td><td>Alamat yang terlalu dalam mudah rusak saat hubungan datanya berubah</td></tr>
+</table></div>
+<p>Pakai huruf kecil, dan tanda hubung jika butuh dua kata. Jangan menyalin nama tabel begitu saja. Pembeli mengirim satu pesanan, padahal server menulis ke lima tabel. Pemakai API tidak perlu tahu.</p>
+<h4>Daftar alamat Sudut Dapur</h4>
+<p>Pembeli hanya butuh tiga hal: melihat katalog, melihat satu produk, dan memesan.</p>
+<div class="scroll"><table>
+<tr><th>Alamat</th><th>Gunanya</th><th>Berhasil</th></tr>
+<tr><td><code>GET /products</code></td><td>Daftar produk, bisa disaring dan diurutkan</td><td>200</td></tr>
+<tr><td><code>GET /products/{id}</code></td><td>Satu produk</td><td>200</td></tr>
+<tr><td><code>POST /orders</code></td><td>Membuat pesanan</td><td>201</td></tr>
+<tr><td><code>GET /health</code></td><td>Memeriksa apakah aplikasi dan database hidup</td><td>200</td></tr>
+</table></div>
+<p>Halaman admin butuh lebih banyak. Semuanya diawali <code>/admin</code> dan dilayani di port lain, 3002, agar tidak tercampur dengan alamat pembeli. Dua yang pertama dibuat di halaman ini. Sisanya baru rancangan, dan mengikuti pola yang sama:</p>
+<div class="scroll"><table>
+<tr><th>Alamat</th><th>Isi yang dikirim</th><th>Berhasil</th></tr>
+<tr><td><code>GET /admin/orders</code></td><td>Saring dengan <code>?status=paid</code></td><td>200</td></tr>
+<tr><td><code>POST /admin/orders</code></td><td>Pesanan dari chat, isinya sama dengan <code>POST /orders</code></td><td>201</td></tr>
+<tr><td><code>GET /admin/orders/{id}</code></td><td>Tidak ada</td><td>200</td></tr>
+<tr><td><code>PATCH /admin/orders/{id}</code></td><td><code>name</code>, <code>phone</code>, atau <code>address</code></td><td>200</td></tr>
+<tr><td><code>POST /admin/orders/{id}/payments</code></td><td><code>amount</code>, <code>received_at</code></td><td>201</td></tr>
+<tr><td><code>POST /admin/orders/{id}/shipment</code></td><td><code>tracking_number</code></td><td>200</td></tr>
+<tr><td><code>POST /admin/orders/{id}/completion</code></td><td>Tidak ada</td><td>200</td></tr>
+<tr><td><code>POST /admin/orders/{id}/cancellation</code></td><td><code>requested_by</code>, <code>reason</code></td><td>200</td></tr>
+<tr><td><code>POST /admin/orders/{id}/refunds</code></td><td><code>amount</code>, <code>reason</code></td><td>201</td></tr>
+<tr><td><code>PATCH /admin/refunds/{id}</code></td><td><code>status</code>, <code>bank_ref</code>, <code>sent_at</code></td><td>200</td></tr>
+</table></div>
+<h4>Tindakan yang bukan sekadar mengubah isi</h4>
+<p>Membatalkan pesanan bisa saja ditulis <code>PATCH /admin/orders/1042</code> dengan <code>{"status":"cancelled"}</code>. Masalahnya, setiap perpindahan status di <a href="09-menulis-spesifikasi.html">spesifikasi</a> punya syarat dan data sendiri. Pengiriman butuh nomor resi, pembatalan butuh peminta dan mengembalikan stok. Karena itu setiap tindakan diberi alamat sendiri, dengan kata benda: <code>cancellation</code>, bukan <code>cancel</code>.</p>
+<h4>Bahaya: alamat yang isinya bisa ditebak</h4>
+<p>Tidak ada <code>GET /orders/1042</code> untuk pembeli. Nomor pesanan berurutan, dan toko belum punya akun. Siapa pun bisa mengganti angkanya menjadi 1041, lalu membaca nama dan alamat orang lain. Sebelum membuat alamat baru, tanyakan: siapa yang boleh membacanya, dan bagaimana server tahu itu benar orangnya?</p>
+<p>Alamat <code>/admin</code> juga <b>belum meminta bukti apa pun</b>, padahal isinya nama pembeli. Karena itu programnya membuka dua port: 3000 untuk pembeli, 3002 untuk admin. Di <a href="17-menyiapkan-server.html">Menyiapkan server</a>, hanya 3000 yang diteruskan ke internet, sedangkan 3002 hanya terbuka lewat SSH. Meminta <code>/admin/orders</code> di port 3000 menghasilkan 404.</p>
+
+<h3 id="k-method">Memilih method: apa yang terjadi pada bendanya?</h3>
+<p>Arti setiap method sudah ada di <a href="03-cara-kerja-web.html#k-method">pelajaran 3</a>. Saat merancang, pilih dengan urutan pertanyaan ini:</p>
+<ol>
+<li><b>Hanya membaca?</b> <code>GET</code>. Data tidak boleh berubah, karena browser dan mesin pencari bebas mengulangnya.</li>
+<li><b>Membuat benda baru, dan server yang memberi nomornya?</b> <code>POST</code> ke kumpulannya: <code>POST /orders</code>.</li>
+<li><b>Mengganti seluruh isi satu benda?</b> <code>PUT</code> ke alamat benda itu. Field yang tidak dikirim dianggap dikosongkan.</li>
+<li><b>Mengubah sebagian isinya?</b> <code>PATCH</code>. Field yang tidak dikirim tetap seperti semula.</li>
+<li><b>Menghapus?</b> <code>DELETE</code>.</li>
+<li><b>Menjalankan proses dengan aturan sendiri?</b> <code>POST</code> ke alamat tindakannya, seperti <code>/cancellation</code>.</li>
+</ol>
+<p>Beda <code>PUT</code> dan <code>PATCH</code> terasa saat pemakai lupa satu field. Misalnya Bu Ratna hanya membetulkan alamat pesanan Tika. Dengan <code>PATCH</code>, nama dan HP Tika tetap ada. Dengan <code>PUT</code>, keduanya harus ikut dikirim. Toko memilih <code>PATCH</code>.</p>
+<p>Toko tidak punya <code>DELETE /admin/orders/{id}</code>. Pesanan yang batal tetap dicatat, sesuai <a href="11-merancang-tabel.html#k-hapus">pelajaran 11</a>.</p>
+<p>Method menentukan apa yang aman diulang. <code>POST /orders</code> yang terkirim dua kali membuat dua pesanan, dan kode di halaman ini belum mencegahnya. Itu dibahas di <a href="34-idempotency.html">Idempotency</a>.</p>
+
+<h3 id="k-status">Status code: angka yang jujur</h3>
+<p>Arti tiap angka sudah kamu kenal di <a href="03-cara-kerja-web.html#k-status">pelajaran 3</a>. Sekarang kamu yang memilihnya. Mulailah dari pertanyaan "siapa yang harus bertindak?"</p>
+<div class="scroll"><table>
+<tr><th>Keadaan</th><th>Status</th><th>Yang bertindak</th></tr>
+<tr><td>Permintaan berhasil</td><td><code>200</code>, atau <code>201</code> jika benda baru dibuat, atau <code>204</code> jika tidak ada isi jawaban</td><td>Tidak ada</td></tr>
+<tr><td>Kirimannya salah: bukan JSON, isian kosong, jumlah -2, produk tidak dikenal</td><td><code>400</code></td><td>Pengirim memperbaiki isinya</td></tr>
+<tr><td>Alamat atau bendanya tidak ada</td><td><code>404</code></td><td>Pengirim memperbaiki alamatnya</td></tr>
+<tr><td>Method tidak didukung di alamat itu</td><td><code>405</code>, dengan header <code>Allow</code></td><td>Programmer halaman</td></tr>
+<tr><td>Kirimannya benar, tetapi bertabrakan dengan keadaan sekarang: stok habis, pesanan sudah dikirim</td><td><code>409</code></td><td>Pengirim melihat keadaan terbaru, lalu memutuskan</td></tr>
+<tr><td>Body terlalu besar</td><td><code>413</code></td><td>Programmer halaman</td></tr>
+<tr><td>Body bukan jenis yang diterima</td><td><code>415</code></td><td>Programmer halaman</td></tr>
+<tr><td>Bug, atau database tidak menjawab</td><td><code>500</code></td><td>Toko, bukan pembeli</td></tr>
+<tr><td>Sedang tidak bisa melayani, dan kita tahu itu</td><td><code>503</code></td><td>Toko</td></tr>
+</table></div>
+<p>Empat keputusan yang sering membingungkan:</p>
+<ul>
+<li><b>400 atau 409?</b> Kirim ulang permintaan yang sama besok. Kalau tetap salah, pakai 400. Kalau bisa saja berhasil karena stoknya sudah ditambah, pakai 409.</li>
+<li><b>400 atau 422?</b> Sebagian tim memakai 422 untuk "JSON-nya benar, isinya salah". Keduanya bisa dipertanggungjawabkan. Toko memakai 400 untuk semua kiriman yang salah. Yang penting satu aturan untuk semua alamat.</li>
+<li><b>404 atau daftar kosong?</b> <code>GET /products/99</code> menunjuk benda yang tidak ada, jadi 404. <code>GET /products?category=sapu</code> menunjuk daftar yang ada, tetapi isinya kosong, jadi 200 dengan <code>"data":[]</code>.</li>
+<li><b>Produk tidak dikenal di dalam pesanan?</b> Alamat <code>/orders</code> ada, jadi bukan 404. Isinya yang salah: 400.</li>
+</ul>
+<p><code>401</code> dan <code>403</code> belum dipakai karena belum ada login. Artinya dibahas lagi di <a href="35-login-dan-session.html">Login dan session</a>.</p>
+<p>Jangan membalik kesalahan sendiri menjadi kesalahan pembeli. Kalau database mati lalu server menjawab 400, pembeli memeriksa isiannya berulang kali, dan tidak ada yang memeriksa database.</p>
+
+<h3 id="k-error">Format error: satu bentuk untuk semua alamat</h3>
+<p>Status code memberi tahu program. Isinya memberi tahu orang. Semua error di toko memakai bentuk ini:</p>
+<pre>{
+  "error": "Stok tidak cukup",
+  "code": "out_of_stock",
+  "fields": [
+    {
+      "field": "items[0].quantity",
+      "message": "Stok Set pisau dapur tinggal 1"
+    }
+  ]
+}</pre>
+<div class="scroll"><table>
+<tr><th>Field</th><th>Untuk siapa</th><th>Janjinya</th></tr>
+<tr><td><code>error</code></td><td>Pembeli</td><td>Kalimat yang boleh ditampilkan. Kata-katanya bisa berubah kapan saja.</td></tr>
+<tr><td><code>code</code></td><td>Program</td><td>Tidak berubah. Kode halaman boleh memakainya di <code>if</code>.</td></tr>
+<tr><td><code>fields</code></td><td>Keduanya</td><td>Hanya ada jika bagian yang salah diketahui. <code>field</code> memakai nama yang sama dengan kiriman, dan <code>items[0]</code> berarti barang pertama.</td></tr>
+<tr><td><code>request_id</code></td><td>Toko</td><td>Hanya ada di 500, untuk mencari penyebabnya di log.</td></tr>
+</table></div>
+<p><b>Jangan memeriksa kalimatnya di kode.</b> Kode <code>if (body.error === "Stok tidak cukup")</code> rusak begitu seseorang memperbaiki ejaannya. Itulah gunanya <code>code</code>. Daftar lengkapnya:</p>
+<div class="scroll"><table>
+<tr><th><code>code</code></th><th>Status</th><th>Kapan</th></tr>
+<tr><td><code>invalid_json</code></td><td>400</td><td>Body tidak bisa dibaca sebagai JSON</td></tr>
+<tr><td><code>invalid_input</code></td><td>400</td><td>Ada isian atau query string yang salah; selalu membawa <code>fields</code></td></tr>
+<tr><td><code>not_found</code></td><td>404</td><td>Alamat atau produk tidak ada</td></tr>
+<tr><td><code>method_not_allowed</code></td><td>405</td><td>Method tidak didukung</td></tr>
+<tr><td><code>out_of_stock</code></td><td>409</td><td>Stok kurang; <code>fields</code> menyebut barangnya</td></tr>
+<tr><td><code>invalid_status</code></td><td>409</td><td>Status pesanan tidak mengizinkan tindakan itu. Dipakai alamat admin yang masih berupa rancangan.</td></tr>
+<tr><td><code>body_too_large</code></td><td>413</td><td>Body lebih dari 10.000 byte</td></tr>
+<tr><td><code>unsupported_media_type</code></td><td>415</td><td>Body tidak dikirim sebagai <code>application/json</code></td></tr>
+<tr><td><code>internal_error</code></td><td>500</td><td>Kesalahan di pihak toko</td></tr>
+<tr><td><code>unavailable</code></td><td>503</td><td><code>GET /health</code> saat database tidak bisa dihubungi</td></tr>
+</table></div>
+<h4>Satu pintu keluar</h4>
+<p>Agar bentuknya tidak menyimpang lagi, hanya satu fungsi yang boleh menulis error. Bagian lain cukup melempar <code>ApiError</code>. Ini <code>src/http.ts</code>, pengembangan dari <code>InputError</code> di pelajaran 6:</p>
+<pre>import type { IncomingMessage, ServerResponse } from "node:http";
+
+const MAX_BODY_BYTES = 10_000;
+
+export type FieldError = { field: string; message: string };
+
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: string;
+  readonly fields: FieldError[];
+
+  constructor(
+    status: number, code: string, message: string,
+    fields: FieldError[] = [],
+  ) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.code = code;
+    this.fields = fields;
+  }
+}
+
+export function notFound(message: string): ApiError {
+  return new ApiError(404, "not_found", message);
+}
+
+export function invalidInput(fields: FieldError[]): ApiError {
+  return new ApiError(
+    400, "invalid_input", "Ada isian yang perlu diperbaiki", fields,
+  );
+}
+
+export function sendJson(
+  response: ServerResponse, status: number, data: unknown,
+): void {
+  response.writeHead(status, {
+    "Content-Type": "application/json; charset=utf-8",
+  });
+  response.end(JSON.stringify(data) + "\n");
+}
+
+export function sendError(
+  response: ServerResponse, error: unknown,
+): void {
+  if (error instanceof ApiError) {
+    const { status, code, message, fields } = error;
+    sendJson(response, status, {
+      error: message,
+      code,
+      ...(fields.length &gt; 0 ? { fields } : {}),
+    });
+    return;
+  }
+  const requestId = crypto.randomUUID();
+  // Hanya stack: field detail dari PostgreSQL bisa memuat nomor HP.
+  console.error(requestId, error instanceof Error ? error.stack : error);
+  sendJson(response, 500, {
+    error: "Terjadi gangguan",
+    code: "internal_error",
+    request_id: requestId,
+  });
+}
+
+export async function readJson(
+  request: IncomingMessage,
+): Promise&lt;unknown&gt; {
+  const type = request.headers["content-type"] ?? "";
+  if (type.split(";")[0]?.trim().toLowerCase() !== "application/json") {
+    throw new ApiError(415, "unsupported_media_type",
+      "Kirim body dengan Content-Type: application/json");
+  }
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of request) {
+    size += chunk.length;
+    if (size &lt;= MAX_BODY_BYTES) chunks.push(chunk);
+  }
+  if (size &gt; MAX_BODY_BYTES) {
+    throw new ApiError(413, "body_too_large",
+      "Body paling besar 10.000 byte");
+  }
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  } catch {
+    throw new ApiError(400, "invalid_json", "Body harus berupa JSON");
+  }
+}</pre>
+<p>Perhatikan <code>sendError</code>. Jika errornya kita lempar dengan sengaja, pesannya dikirim. Jika bukan, pembeli hanya mendapat pesan umum. Error yang belum terpikirkan otomatis masuk ke jalur aman.</p>
+<h4>Format standar: RFC 9457</h4>
+<p>Ada standar internet untuk hal ini, bernama <b>Problem Details</b> (RFC 9457). Isinya dikirim dengan <code>Content-Type: application/problem+json</code>. Error yang sama akan menjadi:</p>
+<pre>{
+  "type": "https://toko.example.com/problems/out-of-stock",
+  "title": "Stok tidak cukup",
+  "status": 409,
+  "detail": "Stok Set pisau dapur tinggal 1"
+}</pre>
+<p><code>type</code> berperan seperti <code>code</code>, <code>title</code> seperti <code>error</code>, dan tim boleh menambah field sendiri, misalnya <code>fields</code>. Pilih standar ini jika API-mu dipakai perusahaan lain, atau jika framework-mu sudah menyediakannya. Toko punya satu pemakai, yaitu halamannya sendiri. Bentuk yang lebih pendek sudah cukup, dan <code>error</code> meneruskan bentuk dari pelajaran 3 dan 6. Yang tidak boleh adalah memakai keduanya bercampur.</p>
+
+<h3 id="k-validasi">Validasi input: server tidak percaya halaman</h3>
+<p>Halaman checkout boleh memeriksa isian, agar pembeli cepat tahu. Namun, pemeriksaan di halaman bisa dilewati siapa saja dengan <code>curl</code>. Server harus memeriksa semuanya lagi, seolah-olah halaman itu tidak ada. Ini kiriman yang diharapkan:</p>
+<pre>{
+  "name": "Tika",
+  "phone": "0000-0000-0003",
+  "address": "Jalan Contoh 4, Kota Contoh",
+  "items": [
+    { "product_id": 2, "quantity": 1 },
+    { "product_id": 3, "quantity": 2 }
+  ]
+}</pre>
+<p>Tidak ada harga dan total di sana. Itu disengaja: kalau server menerima total dari luar, orang bisa membeli panci seharga Rp1. Server mengambil harga dari database, lalu mengirim totalnya kembali.</p>
+<p>Pemeriksaannya ada di <code>src/orders/order-request.ts</code>:</p>
+<pre>import { invalidInput } from "../http.ts";
+import type { FieldError } from "../http.ts";
+
+export type OrderItemRequest = { productId: number; quantity: number };
+export type NewOrder = {
+  name: string;
+  phone: string;
+  address: string;
+  items: OrderItemRequest[];
+};
+
+const MAX_ID = 2_147_483_647; // batas integer di PostgreSQL
+
+export function parseNewOrder(value: unknown): NewOrder {
+  const body = isObject(value) ? value : {};
+  const errors: FieldError[] = [];
+
+  function text(field: string, label: string, min: number, max: number) {
+    const raw = body[field];
+    const clean = typeof raw === "string" ? raw.trim() : "";
+    if (clean.length &lt; min || clean.length &gt; max
+        || clean.includes("\0")) {
+      errors.push({
+        field, message: `${label} harus ${min} sampai ${max} huruf`,
+      });
+    }
+    return clean;
+  }
+
+  const name = text("name", "Nama", 1, 100);
+  const phone = normalizePhone(body.phone);
+  if (phone === null) {
+    errors.push({
+      field: "phone",
+      message: "Nomor HP harus 10 sampai 13 angka, diawali 0 atau +62",
+    });
+  }
+  const address = text("address", "Alamat", 10, 300);
+
+  const items: OrderItemRequest[] = [];
+  const rows = Array.isArray(body.items) ? body.items : [];
+  if (rows.length &lt; 1 || rows.length &gt; 20) {
+    errors.push({
+      field: "items", message: "Pilih 1 sampai 20 macam barang",
+    });
+  } else {
+    rows.forEach((row: unknown, index) =&gt; {
+      const item = isObject(row) ? row : {};
+      const { product_id: productId, quantity } = item;
+      if (!isWholeNumber(productId, MAX_ID)) {
+        errors.push({
+          field: `items[${index}].product_id`,
+          message: "Produk tidak dikenal",
+        });
+      } else if (items.some((other) =&gt; other.productId === productId)) {
+        errors.push({
+          field: `items[${index}].product_id`,
+          message: "Barang ini sudah ada di pesanan; ubah jumlahnya",
+        });
+      } else if (!isWholeNumber(quantity, 20)) {
+        errors.push({
+          field: `items[${index}].quantity`,
+          message: "Jumlah harus bilangan bulat 1 sampai 20",
+        });
+      } else {
+        items.push({ productId, quantity });
+      }
+    });
+  }
+
+  if (errors.length &gt; 0 || phone === null) throw invalidInput(errors);
+  return { name, phone, address, items };
+}
+
+// Awalan "+62" menjadi "0"; spasi dan tanda hubung dibuang.
+function normalizePhone(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const digits = value.replace(/[\s-]/g, "").replace(/^\+62/, "0");
+  return /^0\d{9,12}$/.test(digits) ? digits : null;
+}
+
+function isObject(value: unknown): value is Record&lt;string, unknown&gt; {
+  return typeof value === "object" &amp;&amp; value !== null
+    &amp;&amp; !Array.isArray(value);
+}
+
+function isWholeNumber(value: unknown, max: number): value is number {
+  return Number.isSafeInteger(value)
+    &amp;&amp; Number(value) &gt;= 1 &amp;&amp; Number(value) &lt;= max;
+}</pre>
+<p>Kebiasaan yang bisa kamu tiru dari kode itu:</p>
+<ul>
+<li><b>Mulai dari <code>unknown</code>.</b> Tipe TypeScript tidak memeriksa data dari luar, seperti di <a href="06-typescript-dasar.html#k-luar">pelajaran 6</a>.</li>
+<li><b>Kumpulkan semua kesalahan</b>, lalu jawab sekali. Pembeli tidak perlu menekan "Pesan" empat kali untuk menemukan empat kesalahan.</li>
+<li><b>Beri batas atas untuk semuanya</b>: panjang teks, jumlah barang, besar angka. Tanpa <code>MAX_ID</code>, nomor produk yang terlalu besar ditolak PostgreSQL, dan kesalahan pengirim berubah menjadi 500.</li>
+<li><b>Rapikan, jangan menebak.</b> Spasi di ujung nama dibuang, dan <code>+62</code> menjadi <code>0</code>, sehingga satu orang tidak tercatat dengan dua nomor. Jumlah <code>"2"</code> yang berupa teks tetap ditolak.</li>
+<li><b>Jangan terlalu ketat.</b> Nama orang bisa satu huruf, memakai tanda petik, atau tanpa nama belakang. Pesan harus menyebut apa yang diterima, bukan hanya "tidak valid".</li>
+<li><b>Field yang tidak dikenal diabaikan.</b> Kiriman <code>"total": 1</code> tidak berpengaruh, karena yang diambil hanya field yang disebut kode.</li>
+</ul>
+<p>Pemeriksaan ini baru tahap pertama, yaitu <b>bentuk</b>. Tahap kedua butuh database: apakah produknya ada, dan apakah stoknya cukup? Tahap kedua ada di <code>priceItems</code>, di bagian <a href="#k-rangkai">Merangkai server</a>. Lakukan yang murah dulu, agar kiriman yang jelas salah tidak membebani database.</p>
+<p>Aturan di database, seperti <code>CHECK</code>, tetap dibutuhkan. Validasi memberi pesan yang ramah, sedangkan database menjadi penjaga terakhir jika kodemu salah.</p>
+
+<h3 id="k-daftar">Pagination, filter, dan urutan: jangan kirim semuanya</h3>
+<p><b>Pagination</b> berarti mengirim daftar per halaman. Toko punya 120 produk hari ini, dan daftar pesanannya bertambah terus. Tanpa batas, jawaban makin lama makin besar, dan suatu hari halamannya macet.</p>
+<div class="scroll"><table>
+<tr><th>Query string</th><th>Arti</th><th>Bawaan</th><th>Batas</th></tr>
+<tr><td><code>page</code></td><td>Halaman ke berapa</td><td>1</td><td>1 sampai 10.000</td></tr>
+<tr><td><code>limit</code></td><td>Jumlah per halaman</td><td>20</td><td>1 sampai 100</td></tr>
+<tr><td><code>sort</code></td><td>Urutan: <code>name</code>, <code>price</code>, <code>-price</code>. Tanda minus berarti dari yang terbesar.</td><td><code>name</code></td><td>Hanya tiga itu</td></tr>
+<tr><td><code>category</code></td><td>Hanya kategori ini; huruf besar dan kecil dianggap sama</td><td>Semua</td><td>Tidak ada</td></tr>
+</table></div>
+<p>Jawabannya selalu dibungkus object, bukan array langsung:</p>
+<pre>{ "data": [ ... ], "page": 1, "limit": 2, "total": 5 }</pre>
+<p>Di pelajaran 6, <code>GET /products</code> menjawab array. Array tidak punya tempat untuk keterangan tambahan, jadi menambah <code>total</code> berarti merusak semua pemakainya. Dengan object, keterangan baru bisa ditambah kapan saja. Di sini <code>total</code> adalah jumlah produk di semua halaman, agar halaman toko bisa menampilkan "halaman 1 dari 3".</p>
+<p>Query string juga data dari luar, jadi ikut diperiksa. Ini <code>src/list-query.ts</code>, dipakai semua daftar:</p>
+<pre>import { invalidInput } from "./http.ts";
+import type { FieldError } from "./http.ts";
+
+export type Paging = { page: number; limit: number; offset: number };
+
+export function parsePaging(query: URLSearchParams): Paging {
+  const errors: FieldError[] = [];
+
+  function wholeNumber(name: string, fallback: number, max: number) {
+    const text = query.get(name);
+    if (text === null) return fallback;
+    const value = /^\d{1,6}$/.test(text) ? Number(text) : 0;
+    if (value &lt; 1 || value &gt; max) {
+      errors.push({
+        field: name,
+        message: `Isi dengan bilangan bulat 1 sampai ${max}`,
+      });
+    }
+    return value;
+  }
+
+  const page = wholeNumber("page", 1, 10000);
+  const limit = wholeNumber("limit", 20, 100);
+  if (errors.length &gt; 0) throw invalidInput(errors);
+  return { page, limit, offset: (page - 1) * limit };
+}
+
+export function parseChoice(
+  query: URLSearchParams, name: string, choices: string[],
+): string | null {
+  const value = query.get(name);
+  if (value !== null &amp;&amp; !choices.includes(value)) {
+    throw invalidInput([{
+      field: name, message: `Pilih salah satu: ${choices.join(", ")}`,
+    }]);
+  }
+  return value;
+}</pre>
+<p><code>limit=500</code> ditolak, bukan diam-diam dikecilkan menjadi 100. Pemakai yang mengira menerima 500 baris akan kehilangan data tanpa tahu. Nama yang tidak dikenal diabaikan, karena tautan dari media sosial sering membawa tambahan seperti <code>utm_source</code>.</p>
+<p>Lalu <code>src/catalog/products.ts</code>:</p>
+<pre>import { pool } from "../db.ts";
+import { notFound } from "../http.ts";
+import { parseChoice, parsePaging } from "../list-query.ts";
+
+type Product = {
+  id: number;
+  slug: string;
+  name: string;
+  category: string;
+  price: number;
+  stock: number;
+};
+
+// Kiri: yang boleh diminta. Kanan: SQL yang kita tulis sendiri.
+const SORTS: Record&lt;string, string&gt; = {
+  "name": "p.name, p.id",
+  "price": "p.price, p.id",
+  "-price": "p.price DESC, p.id",
+};
+
+const COLUMNS = `p.id, p.slug, p.name, p.category, p.price,
+                 s.quantity AS stock`;
+
+export async function listProducts(query: URLSearchParams) {
+  const { page, limit, offset } = parsePaging(query);
+  const sort = parseChoice(query, "sort", Object.keys(SORTS)) ?? "name";
+  const category = query.get("category");
+
+  const found = await pool.query&lt;Product&gt;(
+    `SELECT ${COLUMNS}
+     FROM products p JOIN stock s ON s.product_id = p.id
+     WHERE p.is_active
+       AND ($1::text IS NULL OR lower(p.category) = lower($1))
+     ORDER BY ${SORTS[sort]}
+     LIMIT $2 OFFSET $3`,
+    [category, limit, offset],
+  );
+  const counted = await pool.query&lt;{ total: number }&gt;(
+    `SELECT count(*)::integer AS total
+     FROM products p JOIN stock s ON s.product_id = p.id
+     WHERE p.is_active
+       AND ($1::text IS NULL OR lower(p.category) = lower($1))`,
+    [category],
+  );
+  return {
+    data: found.rows, page, limit, total: counted.rows[0]?.total ?? 0,
+  };
+}
+
+export async function getProduct(id: number): Promise&lt;Product&gt; {
+  const found = await pool.query&lt;Product&gt;(
+    `SELECT ${COLUMNS}
+     FROM products p JOIN stock s ON s.product_id = p.id
+     WHERE p.is_active AND p.id = $1`,
+    [id],
+  );
+  const product = found.rows[0];
+  if (!product) throw notFound("Produk tidak ditemukan");
+  return product;
+}</pre>
+<h4>Bahaya: memasukkan <code>sort</code> langsung ke SQL</h4>
+<p>Tanda <code>$1</code> hanya bisa menggantikan nilai, bukan nama kolom. Orang lalu tergoda menulis <code>ORDER BY ${query.get("sort")}</code>. Itu membiarkan siapa pun menulis potongan SQL di server kita. Yang aman adalah daftar seperti <code>SORTS</code>: kiriman dari luar hanya memilih, dan SQL-nya kita tulis sendiri. Serangannya dibahas di <a href="../index.html#p36">Keamanan dasar aplikasi</a>.</p>
+<p>Setiap urutan diakhiri <code>p.id</code>. Tanpa itu, urutan dua produk dengan harga sama tidak dijamin, sehingga satu produk bisa muncul di dua halaman dan produk lain tidak muncul sama sekali.</p>
+<h4>Halaman yang bergeser</h4>
+<p>Nomor halaman punya kelemahan. Kami membuka halaman 1 daftar pesanan, lalu satu pesanan baru masuk, lalu kami membuka halaman 2:</p>
+<pre>GET /admin/orders?limit=2          1049, 1048
+(pesanan 1050 masuk)
+GET /admin/orders?limit=2&amp;page=2   1048, 1047</pre>
+<p>Pesanan 1048 muncul dua kali, karena semua baris terdorong satu tempat. Sebaliknya, jika satu baris hilang dari depan, ada baris yang terlewat. Cara lain adalah <b>cursor</b>: "berikan dua pesanan sebelum nomor 1048". Hasilnya tidak bergeser dan tetap cepat di halaman yang jauh, tetapi orang tidak bisa melompat ke halaman 7.</p>
+<p>Dengan 20 pesanan per hari, Bu Ratna bisa memuat ulang halaman. Nomor halaman sudah cukup. Kecepatannya saat data besar dibahas di <a href="26-index.html">Index</a>.</p>
+
+<h3 id="k-bentuk">Nama field, uang, dan tanggal</h3>
+<p>Ini jawaban <code>POST /orders</code> yang berhasil:</p>
+<pre>{
+  "id": 1042,
+  "status": "pending_payment",
+  "total": 170000,
+  "items": [
+    { "product_id": 2, "name": "Panci 20 cm",
+      "quantity": 1, "unit_price": 120000 },
+    { "product_id": 3, "name": "Spatula kayu",
+      "quantity": 2, "unit_price": 25000 }
+  ],
+  "created_at": "2026-12-26T08:23:19.162Z",
+  "payment_due_at": "2026-12-27T08:23:19.162Z"
+}</pre>
+<div class="scroll"><table>
+<tr><th>Hal</th><th>Aturan toko</th><th>Yang dihindari</th></tr>
+<tr><td>Nama field</td><td><code>snake_case</code> berbahasa Inggris, sama di semua alamat</td><td><code>productId</code> di satu alamat dan <code>product_id</code> di alamat lain</td></tr>
+<tr><td>Uang</td><td>Bilangan bulat rupiah: <code>170000</code></td><td><code>"Rp170.000"</code>, yang harus dibongkar lagi, atau pecahan, yang <a href="06-typescript-dasar.html">tidak selalu tepat</a></td></tr>
+<tr><td>Waktu</td><td>Teks RFC 3339 dalam UTC, namanya berakhir <code>_at</code></td><td><code>"26/12"</code>, atau jam tanpa zona waktu</td></tr>
+<tr><td>Tanggal saja</td><td><code>"2030-12-01"</code>, misalnya hari libur</td><td>Memberi jam 00.00 yang bisa bergeser ke hari sebelumnya di zona lain</td></tr>
+<tr><td>Pilihan tetap</td><td>Teks: <code>"pending_payment"</code></td><td>Angka seperti <code>2</code>, yang harus dicari artinya</td></tr>
+<tr><td>Kosong</td><td>Daftar kosong adalah <code>[]</code>; nilai yang diketahui tidak ada adalah <code>null</code></td><td><code>""</code>, <code>0</code>, atau <code>"-"</code> sebagai pengganti "tidak ada"</td></tr>
+</table></div>
+<p>Huruf <code>Z</code> di akhir berarti UTC. Angka itu tidak perlu dibaca pembeli. Halaman yang mengubahnya menjadi waktu setempat:</p>
+<pre>const createdAt = "2026-12-26T08:23:19.162Z";
+new Date(createdAt).toLocaleString("id-ID", {
+  dateStyle: "long",
+  timeStyle: "short",
+  timeZone: "Asia/Jakarta",
+});</pre>
+<pre>26 Desember 2026 pukul 15.23</pre>
+<p>API mengirim data, dan halaman mengatur tampilannya. Karena itu rupiah juga dikirim sebagai angka, lalu ditulis "Rp170.000" di halaman.</p>
+<p><b>Kirim hanya yang dibutuhkan.</b> Jawaban di atas tidak mengulang nama, HP, dan alamat Tika. Jangan mengirim <code>SELECT *</code>: kolom baru yang rahasia akan ikut terkirim tanpa ada yang sadar. Sebutkan kolomnya satu per satu.</p>
+
+<h3 id="k-bocor">Detail error: masuk log, bukan ke layar</h3>
+<p>Kode Dimas mengirim <code>error.message</code> apa adanya. Untuk error dari PostgreSQL, isinya bisa seperti ini. Kami menyimpan nomor HP yang sama dua kali, lalu mencetak error-nya:</p>
+<pre>message: duplicate key value violates unique constraint "customers_phone_key"
+detail: Key (phone)=(000000000009) already exists.
+table: customers</pre>
+<p>Pembeli tidak bisa berbuat apa-apa dengan kalimat itu. Orang yang berniat buruk bisa: ia tahu database yang dipakai, nama tabelnya, dan bahwa nomor HP itu pernah berbelanja. Jawaban kita sekarang, saat database dimatikan:</p>
+<pre>{
+  "error": "Terjadi gangguan",
+  "code": "internal_error",
+  "request_id": "92901fb8-e64d-4a2e-b9e1-1e8745f6990a"
+}</pre>
+<p>Rinciannya tidak hilang. Developer menemukannya di log dengan kode yang sama:</p>
+<pre>92901fb8-e64d-4a2e-b9e1-1e8745f6990a Error: getaddrinfo ENOTFOUND db
+    at /app/node_modules/pg-pool/index.js:45:11
+    ...
+    at async priceItems (file:///app/src/orders/create-order.ts:70:17)
+    at async createOrder (file:///app/src/orders/create-order.ts:16:17)</pre>
+<ul>
+<li><b>Yang tidak boleh keluar</b>: stack trace, SQL, nama tabel, path file, versi program, dan data orang lain.</li>
+<li><b>Log juga dibaca orang.</b> <code>sendError</code> hanya menulis <code>error.stack</code>. Field <code>detail</code> yang memuat nomor HP tidak ikut. Log yang lebih rapi dibahas di <a href="25-log-metrik-dan-p99.html">pelajaran 25</a>.</li>
+<li><b>Jangan membocorkan lewat perbedaan jawaban.</b> Saat nomor HP sudah dikenal, <code>POST /orders</code> menjawab sama saja. Kalau jawabannya "selamat datang kembali, Tika", orang bisa memeriksa nomor siapa pun.</li>
+<li><b>Jangan menulis "silakan coba lagi" untuk 500 di <code>POST /orders</code>.</b> Pesanannya mungkin sudah tersimpan sebelum gagal, dan mencoba lagi membuat dua pesanan.</li>
+</ul>
+
+<h3 id="k-rangkai">Merangkai server: dari request sampai jawaban</h3>
+<p>Tiga file pendek lebih dulu. <code>src/db.ts</code> membuka koneksi ke database:</p>
+<pre>import pg from "pg";
+
+export const pool = new pg.Pool({
+  connectionString: process.env.DATABASE_URL,
+  connectionTimeoutMillis: 5000,
+});
+
+// Tanpa ini, koneksi menganggur yang putus mematikan aplikasi.
+pool.on("error", (error) =&gt; console.error("Koneksi putus:", error.message));</pre>
+<p><code>src/orders/price.ts</code> menghitung uang, dan tidak mengenal HTTP maupun database. Karena terpisah, fungsi ini mudah diuji di <a href="14-red-green-refactor.html">pelajaran 14</a>:</p>
+<pre>export type PricedLine = { unitPrice: number; quantity: number };
+
+export function calculateTotal(lines: PricedLine[]): number {
+  return lines.reduce(
+    (sum, line) =&gt; sum + line.unitPrice * line.quantity,
+    0,
+  );
+}</pre>
+<p><code>src/admin/orders.ts</code> memberi daftar pesanan untuk halaman admin:</p>
+<pre>import { pool } from "../db.ts";
+import { parseChoice, parsePaging } from "../list-query.ts";
+
+const STATUSES = [
+  "pending_payment", "paid", "shipped", "completed", "cancelled",
+];
+
+export async function listOrders(query: URLSearchParams) {
+  const { page, limit, offset } = parsePaging(query);
+  const status = parseChoice(query, "status", STATUSES);
+  const found = await pool.query(
+    `SELECT id::integer, source, status, total,
+            recipient_name, created_at
+     FROM orders
+     WHERE $1::text IS NULL OR status = $1
+     ORDER BY id DESC
+     LIMIT $2 OFFSET $3`,
+    [status, limit, offset],
+  );
+  const counted = await pool.query&lt;{ total: number }&gt;(
+    `SELECT count(*)::integer AS total FROM orders
+     WHERE $1::text IS NULL OR status = $1`,
+    [status],
+  );
+  return {
+    data: found.rows, page, limit, total: counted.rows[0]?.total ?? 0,
+  };
+}</pre>
+<p>Lalu <code>src/orders/create-order.ts</code>, tempat pesanan dibuat:</p>
+<pre>import { pool } from "../db.ts";
+import { ApiError, invalidInput } from "../http.ts";
+import type { FieldError } from "../http.ts";
+import type { NewOrder } from "./order-request.ts";
+import { calculateTotal } from "./price.ts";
+
+const PAYMENT_HOURS = 24; // aturan A5 di spesifikasi
+
+type ProductRow = {
+  id: number; name: string; price: number; stock: number;
+};
+
+export async function createOrder(
+  order: NewOrder, source: "website" | "chat",
+) {
+  const lines = await priceItems(order);
+  const total = calculateTotal(lines);
+
+  // Belum aman: jika gagal di tengah, sebagian sudah tersimpan,
+  // dan dua pembeli bisa lolos bersamaan. Dibereskan di pelajaran 16.
+  const customerId = await findOrCreateCustomer(order);
+  const saved = await pool.query&lt;{
+    id: string; status: string; created_at: Date;
+  }&gt;(
+    `INSERT INTO orders (customer_id, source, total, recipient_name,
+                         recipient_phone, shipping_address)
+     VALUES ($1, $2, $3, $4, $5, $6)
+     RETURNING id, status, created_at`,
+    [customerId, source, total,
+      order.name, order.phone, order.address],
+  );
+  const row = saved.rows[0]!;
+  for (const line of lines) {
+    await pool.query(
+      `INSERT INTO order_items
+         (order_id, product_id, quantity, unit_price)
+       VALUES ($1, $2, $3, $4)`,
+      [row.id, line.productId, line.quantity, line.unitPrice],
+    );
+    await pool.query(
+      `UPDATE stock SET quantity = quantity - $2
+       WHERE product_id = $1`,
+      [line.productId, line.quantity],
+    );
+  }
+  await pool.query(
+    `INSERT INTO order_status_history (order_id, to_status, changed_by)
+     VALUES ($1, 'pending_payment', $2)`,
+    [row.id, source === "website" ? "customer" : "owner"],
+  );
+
+  const dueAt = new Date(row.created_at);
+  dueAt.setUTCHours(dueAt.getUTCHours() + PAYMENT_HOURS);
+  return {
+    id: Number(row.id), // bigint datang sebagai teks
+    status: row.status,
+    total,
+    items: lines.map((line) =&gt; ({
+      product_id: line.productId,
+      name: line.name,
+      quantity: line.quantity,
+      unit_price: line.unitPrice,
+    })),
+    created_at: row.created_at,
+    payment_due_at: dueAt,
+  };
+}
+
+async function priceItems({ items }: NewOrder) {
+  const found = await pool.query&lt;ProductRow&gt;(
+    `SELECT p.id, p.name, p.price, s.quantity AS stock
+     FROM products p JOIN stock s ON s.product_id = p.id
+     WHERE p.is_active AND p.id = ANY($1)`,
+    [items.map((item) =&gt; item.productId)],
+  );
+  const products = new Map(found.rows.map((row) =&gt; [row.id, row]));
+
+  const unknown: FieldError[] = [];
+  const short: FieldError[] = [];
+  const lines = items.flatMap(({ productId, quantity }, index) =&gt; {
+    const product = products.get(productId);
+    if (!product) {
+      unknown.push({
+        field: `items[${index}].product_id`,
+        message: "Produk tidak dikenal",
+      });
+      return [];
+    }
+    if (product.stock &lt; quantity) {
+      short.push({
+        field: `items[${index}].quantity`,
+        message: product.stock &gt; 0
+          ? `Stok ${product.name} tinggal ${product.stock}`
+          : `${product.name} sudah habis`,
+      });
+    }
+    return [{
+      productId, quantity, name: product.name, unitPrice: product.price,
+    }];
+  });
+  if (unknown.length &gt; 0) throw invalidInput(unknown);
+  if (short.length &gt; 0) {
+    throw new ApiError(409, "out_of_stock", "Stok tidak cukup", short);
+  }
+  return lines;
+}
+
+async function findOrCreateCustomer(
+  { name, phone, address }: NewOrder,
+): Promise&lt;number&gt; {
+  const known = await pool.query&lt;{ id: number }&gt;(
+    "SELECT id FROM customers WHERE phone = $1", [phone],
+  );
+  if (known.rows[0]) return known.rows[0].id;
+  const created = await pool.query&lt;{ id: number }&gt;(
+    `INSERT INTO customers (name, phone, address)
+     VALUES ($1, $2, $3) RETURNING id`,
+    [name, phone, address],
+  );
+  return created.rows[0]!.id;
+}</pre>
+<p><code>priceItems</code> memeriksa semua barang sebelum apa pun ditulis. Jadi pesanan yang ditolak tidak meninggalkan sisa, sesuai aturan A1: semua stok cukup, atau seluruh pesanan ditolak. <code>payment_due_at</code> berasal dari aturan A5, batas transfer 24 jam.</p>
+<p><b>Dua kelemahan sengaja dibiarkan</b>, dan ditandai di komentarnya. Kalau server mati setelah pesanan ditulis, isinya bisa tidak lengkap. Kalau dua pembeli memeriksa stok pada saat yang sama, keduanya bisa lolos. Bentuk API-nya tidak berubah saat ini diperbaiki di <a href="16-transaction-database.html">Transaction database</a>.</p>
+<p>Terakhir, <code>src/server.ts</code> mencocokkan alamat dan method. Satu program membuka dua port, dan masing-masing hanya mengenal alamatnya sendiri:</p>
+<pre>import { createServer } from "node:http";
+import type { IncomingMessage, ServerResponse } from "node:http";
+import { listOrders } from "./admin/orders.ts";
+import { getProduct, listProducts } from "./catalog/products.ts";
+import { pool } from "./db.ts";
+import {
+  ApiError, notFound, readJson, sendError, sendJson,
+} from "./http.ts";
+import { createOrder } from "./orders/create-order.ts";
+import { parseNewOrder } from "./orders/order-request.ts";
+
+type Handler = (
+  request: IncomingMessage, response: ServerResponse, url: URL,
+) =&gt; Promise&lt;void&gt;;
+
+const handleShop: Handler = async (request, response, url) =&gt; {
+  const path = url.pathname;
+
+  if (path === "/health") {
+    allow(request, response, "GET");
+    await pool.query("SELECT 1").catch(() =&gt; {
+      throw new ApiError(503, "unavailable", "Toko sedang bermasalah");
+    });
+    sendJson(response, 200, { status: "ok" });
+    return;
+  }
+  if (path === "/products") {
+    allow(request, response, "GET");
+    sendJson(response, 200, await listProducts(url.searchParams));
+    return;
+  }
+  const productId = path.match(/^\/products\/([1-9]\d{0,8})$/)?.[1];
+  if (productId) {
+    allow(request, response, "GET");
+    sendJson(response, 200, await getProduct(Number(productId)));
+    return;
+  }
+  if (path === "/orders") {
+    allow(request, response, "POST");
+    const order = parseNewOrder(await readJson(request));
+    sendJson(response, 201, await createOrder(order, "website"));
+    return;
+  }
+  throw notFound("Alamat tidak ditemukan");
+};
+
+const handleAdmin: Handler = async (request, response, url) =&gt; {
+  if (url.pathname === "/admin/orders") {
+    if (allow(request, response, "GET", "POST") === "GET") {
+      sendJson(response, 200, await listOrders(url.searchParams));
+      return;
+    }
+    const order = parseNewOrder(await readJson(request));
+    sendJson(response, 201, await createOrder(order, "chat"));
+    return;
+  }
+  throw notFound("Alamat tidak ditemukan");
+};
+
+function allow(
+  request: IncomingMessage, response: ServerResponse,
+  ...methods: string[]
+): string {
+  // HEAD sama dengan GET; Node.js sendiri yang membuang body-nya.
+  const method = request.method === "HEAD" ? "GET" : request.method ?? "";
+  if (methods.includes(method)) return method;
+  response.setHeader("Allow", methods.join(", "));
+  throw new ApiError(405, "method_not_allowed",
+    `Alamat ini hanya menerima ${methods.join(", ")}`);
+}
+
+function listen(name: string, port: number, handle: Handler): void {
+  const server = createServer(async (request, response) =&gt; {
+    try {
+      const url = URL.parse(request.url ?? "/", "http://localhost");
+      if (!url) throw notFound("Alamat tidak ditemukan");
+      await handle(request, response, url);
+    } catch (error) {
+      sendError(response, error);
+    }
+  });
+  server.listen(port, () =&gt; console.log(`${name} siap di port ${port}`));
+}
+
+listen("Toko", Number(process.env.PORT ?? 3000), handleShop);
+listen("Admin", Number(process.env.ADMIN_PORT ?? 3002), handleAdmin);</pre>
+<p>Baca satu cabang, misalnya <code>/orders</code>: periksa method, baca JSON, periksa isinya, buat pesanan, jawab 201. Kalau salah satu langkah gagal, langkah berikutnya tidak dijalankan, dan semua kegagalan berakhir di <code>sendError</code>. Tidak ada lagi jalan yang menjawab 200 setelah gagal.</p>
+<p>201 biasanya disertai header <code>Location</code> berisi alamat benda baru. Di sini tidak, karena pembeli memang belum punya alamat untuk melihat pesanannya.</p>
+
+<h3 id="k-pemakai">Di sisi pemakai: periksa status sebelum isi</h3>
+<p>Server yang jujur tidak berguna kalau halamannya tidak mendengar. <code>src/checkout.ts</code> ini meniru halaman checkout, tetapi berjalan di terminal:</p>
+<pre>type Answer = {
+  id: number;
+  total: number;
+  error: string;
+  fields?: { field: string; message: string }[];
+  request_id?: string;
+};
+
+async function checkout(productId: number, quantity: number) {
+  let response: Response;
+  let body: Answer;
+  try {
+    response = await fetch("http://localhost:3000/orders", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: "Bu Ratna",
+        phone: "0000-0000-0009",
+        address: "Jalan Contoh 1, Kota Contoh",
+        items: [{ product_id: productId, quantity }],
+      }),
+    });
+    body = (await response.json()) as Answer;
+  } catch {
+    // Jaringan putus, atau jawabannya bukan JSON.
+    return "Kami belum tahu apakah pesananmu masuk. Tanya lewat chat.";
+  }
+  if (response.status === 201) {
+    return `Pesanan ${body.id} dibuat. Transfer Rp${body.total}.`;
+  }
+  if (response.status &gt;= 500) {
+    return `Ada gangguan di toko. Sebutkan kode ${body.request_id}.`;
+  }
+  const fields = body.fields ?? [];
+  return [body.error, ...fields.map((item) =&gt; item.message)].join(". ");
+}
+
+console.log(await checkout(1, 1));
+console.log(await checkout(5, 2));
+console.log(await checkout(5, 0));</pre>
+<p>Ada tiga macam hasil, dan pembeli perlu kalimat yang berbeda untuk masing-masing:</p>
+<div class="scroll"><table>
+<tr><th>Hasil</th><th>Yang diketahui</th><th>Yang dikatakan</th></tr>
+<tr><td>201</td><td>Pesanan pasti tersimpan</td><td>Nomor pesanan dan jumlah transfer</td></tr>
+<tr><td>4xx</td><td>Pesanan pasti tidak tersimpan</td><td>Apa yang harus diperbaiki</td></tr>
+<tr><td>5xx, jaringan putus, atau jawaban bukan JSON</td><td><b>Tidak pasti</b></td><td>Jangan bilang berhasil, jangan bilang gagal. Arahkan ke chat toko.</td></tr>
+</table></div>
+<p>Baris ketiga mudah terlewat. Jawaban bukan JSON muncul saat aplikasi mati dan server depan yang menjawab dengan halaman HTML. <code>fetch</code> sendiri hanya melempar error jika jaringannya gagal. Status 409 atau 500 tidak dianggap error, jadi harus kamu periksa.</p>
+<p>Halaman checkout sungguhan, dengan pesan di dekat isian dan isian yang tidak hilang, dibuat di <a href="13-halaman-web-interaktif.html">Halaman web interaktif</a>.</p>
+
+<h3 id="k-berubah">Perubahan yang merusak pemakai, dan versi</h3>
+<p>Setelah API dipakai, setiap field menjadi janji. <b>Perubahan yang merusak</b> (breaking change) adalah perubahan yang membuat pemakai lama gagal, padahal pemakai itu tidak mengubah apa pun. Contohnya, <code>total</code> diganti nama menjadi <code>total_price</code>. Halaman lama tidak error. Ia menampilkan:</p>
+<pre>Transfer Rpundefined</pre>
+<div class="scroll"><table>
+<tr><th>Biasanya aman</th><th>Merusak</th></tr>
+<tr><td>Menambah alamat baru</td><td>Menghapus atau mengganti nama alamat dan field</td></tr>
+<tr><td>Menambah field di jawaban</td><td>Mengubah tipe: <code>170000</code> menjadi <code>"170000"</code></td></tr>
+<tr><td>Menambah isian yang boleh kosong</td><td>Menambah isian wajib, atau memperketat batas</td></tr>
+<tr><td>Melonggarkan batas, misalnya jumlah 20 menjadi 50</td><td>Mengubah arti: <code>total</code> tiba-tiba belum termasuk ongkir</td></tr>
+<tr><td>Memperbaiki kalimat di <code>error</code></td><td>Mengganti <code>code</code> atau status code</td></tr>
+</table></div>
+<p>Kolom kiri disebut "biasanya" karena bergantung pada pemakainya. Pemakai yang baik mengabaikan field yang tidak dikenal. Nilai baru di pilihan tetap, seperti status pesanan baru, juga bisa mengejutkan kode yang hanya menangani lima status.</p>
+<p>"Pemakainya hanya halaman kita sendiri" bukan alasan untuk bebas. Pembeli mungkin membuka halaman checkout pukul 09.55, kamu merilis pukul 10.00, lalu ia menekan "Pesan" pukul 10.05. Halaman lama berbicara dengan server baru.</p>
+<h4>Mengganti nama tanpa merusak</h4>
+<ol>
+<li>Kirim dua-duanya: <code>total</code> dan <code>total_price</code>.</li>
+<li>Pindahkan semua pemakai ke nama baru, dan umumkan kapan nama lama dihapus.</li>
+<li>Periksa di log bahwa tidak ada lagi yang memakai cara lama, lalu hapus. Untuk field di jawaban, log tidak bisa menunjukkannya, jadi tanyakan langsung kepada pemakainya.</li>
+</ol>
+<p>Sering kali langkah termurah adalah tidak mengganti nama sama sekali. Nama yang kurang indah lebih murah daripada pemakai yang rusak.</p>
+<h4>Versi: untuk perubahan yang tidak bisa dihindari</h4>
+<p>Jika bentuk lama dan baru tidak bisa hidup dalam satu jawaban, jalankan dua versi berdampingan. Dua cara yang umum:</p>
+<div class="scroll"><table>
+<tr><th>Cara</th><th>Contoh</th><th>Untung dan rugi</th></tr>
+<tr><td>Di alamat</td><td><code>/v2/orders</code></td><td>Terlihat jelas, mudah dicoba dengan <code>curl</code>. Satu benda jadi punya dua alamat.</td></tr>
+<tr><td>Di header</td><td><code>Api-Version: 2</code></td><td>Alamat tetap satu. Mudah lupa dikirim, dan tidak terlihat di browser.</td></tr>
+</table></div>
+<p>Setiap versi harus dijaga, diuji, dan diperbaiki selama masih ada pemakainya. Toko memulai <b>tanpa nomor versi</b>, dan hanya menambah, tidak mengubah. Jika suatu hari harus merusak, alamat baru <code>/v2/...</code> dibuat di samping yang lama.</p>
+<div class="quote"><b>Dimas <span>Developer</span></b>Tadinya saya mau langsung menulis /v1 di semua alamat. Ternyata yang menjaga pemakai bukan nomornya, tetapi kebiasaan tidak mengubah yang sudah dijanjikan.</div>
+
+<h3 id="k-openapi">OpenAPI: janji yang ditulis dan bisa diperiksa</h3>
+<p><b>OpenAPI</b> adalah format standar untuk menulis janji API dalam satu file. Manusia bisa membacanya, dan program bisa memakainya untuk membuat halaman dokumentasi, membuat tipe TypeScript, atau memeriksa jawaban server. Pembuat halaman tidak perlu membaca kode server.</p>
+<p>Ini file lengkap untuk tiga alamat pembeli, disimpan di <code>docs/openapi.yaml</code> bersama kodenya:</p>
+<pre>openapi: 3.1.1
+info:
+  title: API Sudut Dapur
+  version: 1.0.0
+  description: &gt;
+    Uang dalam rupiah bulat. Waktu dalam UTC, format RFC 3339.
+servers:
+  - url: https://toko.example.com
+security: [] # belum ada login
+
+paths:
+  /products:
+    get:
+      operationId: listProducts
+      summary: Daftar produk yang ditawarkan
+      parameters:
+        - name: category
+          in: query
+          schema: { type: string }
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [name, price, -price]
+            default: name
+        - name: page
+          in: query
+          schema:
+            { type: integer, minimum: 1, maximum: 10000, default: 1 }
+        - name: limit
+          in: query
+          schema:
+            { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        "200":
+          description: Satu halaman produk
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, page, limit, total]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: "#/components/schemas/Product" }
+                  page: { type: integer }
+                  limit: { type: integer }
+                  total:
+                    type: integer
+                    description: Jumlah produk di semua halaman
+        "400": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+
+  /products/{id}:
+    get:
+      operationId: getProduct
+      summary: Satu produk
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Produknya
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Product" }
+        "404": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+
+  /orders:
+    post:
+      operationId: createOrder
+      summary: Membuat pesanan
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OrderRequest" }
+      responses:
+        "201":
+          description: Pesanan tersimpan, menunggu pembayaran
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Order" }
+        "400": { $ref: "#/components/responses/Error" }
+        "409":
+          description: Stok tidak cukup (out_of_stock)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "413": { $ref: "#/components/responses/Error" }
+        "415": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+
+components:
+  responses:
+    Error:
+      description: Gagal; bentuknya selalu sama
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+
+  schemas:
+    Product:
+      type: object
+      required: [id, slug, name, category, price, stock]
+      properties:
+        id: { type: integer, examples: [1] }
+        slug: { type: string, examples: [wajan-28-cm] }
+        name: { type: string, examples: [Wajan 28 cm] }
+        category: { type: string, examples: [Alat masak] }
+        price: { type: integer, examples: [85000] }
+        stock: { type: integer, examples: [8] }
+
+    OrderRequest:
+      type: object
+      required: [name, phone, address, items]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        phone:
+          type: string
+          description: 10 sampai 13 angka, diawali 0 atau +62
+        address: { type: string, minLength: 10, maxLength: 300 }
+        items:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            type: object
+            required: [product_id, quantity]
+            properties:
+              product_id: { type: integer }
+              quantity: { type: integer, minimum: 1, maximum: 20 }
+
+    Order:
+      type: object
+      required:
+        [id, status, total, items, created_at, payment_due_at]
+      properties:
+        id: { type: integer, examples: [1042] }
+        status: { type: string, examples: [pending_payment] }
+        total: { type: integer, examples: [170000] }
+        items:
+          type: array
+          items:
+            type: object
+            required: [product_id, name, quantity, unit_price]
+            properties:
+              product_id: { type: integer }
+              name: { type: string }
+              quantity: { type: integer }
+              unit_price: { type: integer }
+        created_at: { type: string, format: date-time }
+        payment_due_at: { type: string, format: date-time }
+
+    Error:
+      type: object
+      required: [error, code]
+      properties:
+        error:
+          type: string
+          description: Kalimat untuk pembeli; bisa berubah
+        code:
+          type: string
+          description: Untuk program; tidak berubah
+          examples: [out_of_stock]
+        fields:
+          type: array
+          items:
+            type: object
+            required: [field, message]
+            properties:
+              field: { type: string, examples: ["items[0].quantity"] }
+              message: { type: string }
+        request_id:
+          type: string
+          description: Hanya ada pada error 500</pre>
+<p>Bacalah dari atas:</p>
+<ul>
+<li><code>paths</code> berisi alamat, lalu method, lalu <code>parameters</code>, <code>requestBody</code>, dan <code>responses</code> menurut status code.</li>
+<li><code>components</code> berisi bentuk yang dipakai berulang. <code>$ref</code> menunjuk ke sana. Format error ditulis sekali, lalu dirujuk di semua alamat.</li>
+<li><code>required</code> menyebut field yang pasti ada. <code>fields</code> dan <code>request_id</code> tidak ada di sana, jadi pemakai tahu harus siap tanpanya.</li>
+<li><code>description</code> menjelaskan yang tidak terlihat dari tipe: satuan uang, zona waktu, dan arti <code>total</code>.</li>
+</ul>
+<p>Periksa penulisannya dengan alat pemeriksa. Perintah ini mengunduh Redocly CLI ke container sementara:</p>
+<pre>$ docker run --rm -v "$PWD/docs":/spec:ro -w /spec \
+    node:24-alpine npx --yes @redocly/cli@2 lint openapi.yaml
+...
+openapi.yaml: validated in 51ms
+
+Woohoo! Your API description is valid.
+You have 2 warnings.</pre>
+<p>Dua peringatannya wajar untuk latihan: file ini tidak menyebut lisensi, dan alamat servernya memakai <code>example.com</code>.</p>
+<p>Alat itu hanya memeriksa <b>penulisan</b>, bukan kebenarannya. Kalau server diubah dan filenya lupa diubah, dokumennya berbohong, sama seperti status 200 tadi. Tiga kebiasaan mencegahnya: ubah file ini di commit yang sama dengan kodenya, tulis file ini <b>sebelum</b> kodenya agar pembuat halaman bisa mulai bekerja, dan cocokkan jawaban server dengan file ini lewat test. Kami mencocokkan jawaban produk, daftar produk, pesanan, dan dua error dari server ini dengan schema-nya, dan semuanya cocok.</p>
+
+<h3 id="k-curl">Coba semuanya dengan <code>curl</code></h3>
+<p>Sekarang jalankan API-nya. Yang dibutuhkan Docker dan internet. Tidak bisa memakai Docker? Baca saja perintah dan hasilnya.</p>
+<h4>1. Siapkan folder</h4>
+<pre>cd ~
+mkdir latihan-api &amp;&amp; cd latihan-api
+mkdir -p db docs src/catalog src/orders src/admin
+pwd</pre>
+<p>Jika muncul "File exists", berhenti dulu. Pakai nama lain, dan lanjutkan hanya jika <code>pwd</code> menampilkan folder yang baru kamu buat. Lalu simpan file dari halaman ini dengan <code>nano</code>:</p>
+<div class="scroll"><table>
+<tr><th>File</th><th>Ada di</th></tr>
+<tr><td><code>src/http.ts</code></td><td><a href="#k-error">Format error</a></td></tr>
+<tr><td><code>src/orders/order-request.ts</code></td><td><a href="#k-validasi">Validasi input</a></td></tr>
+<tr><td><code>src/list-query.ts</code>, <code>src/catalog/products.ts</code></td><td><a href="#k-daftar">Pagination</a></td></tr>
+<tr><td><code>src/db.ts</code>, <code>src/orders/price.ts</code>, <code>src/admin/orders.ts</code>, <code>src/orders/create-order.ts</code>, <code>src/server.ts</code></td><td><a href="#k-rangkai">Merangkai server</a></td></tr>
+<tr><td><code>src/checkout.ts</code></td><td><a href="#k-pemakai">Di sisi pemakai</a></td></tr>
+<tr><td><code>docs/openapi.yaml</code></td><td><a href="#k-openapi">OpenAPI</a></td></tr>
+<tr><td><code>db/schema.sql</code></td><td>Tiga blok <code>CREATE TABLE</code> di <a href="11-merancang-tabel.html#k-skema">pelajaran 11</a>, berurutan</td></tr>
+<tr><td><code>tsconfig.json</code></td><td>Sama dengan <a href="06-typescript-dasar.html#k-tsconfig">pelajaran 6</a></td></tr>
+</table></div>
+<p>Empat file lagi. <code>db/seed.sql</code>, isi awal toko. Baris terakhir membuat pesanan pertama bernomor 1042:</p>
+<pre>INSERT INTO products (slug, name, category, price) VALUES
+  ('wajan-28-cm', 'Wajan 28 cm', 'Alat masak', 85000),
+  ('panci-20-cm', 'Panci 20 cm', 'Alat masak', 120000),
+  ('spatula-kayu', 'Spatula kayu', 'Alat masak', 25000),
+  ('rak-bumbu', 'Rak bumbu', 'Penyimpanan', 95000),
+  ('set-pisau-dapur', 'Set pisau dapur', 'Pisau', 150000);
+
+INSERT INTO stock (product_id, quantity)
+VALUES (1, 8), (2, 5), (3, 12), (4, 20), (5, 1);
+
+ALTER TABLE orders ALTER COLUMN id RESTART WITH 1042;</pre>
+<p><code>package.json</code>:</p>
+<pre>{
+  "name": "toko-api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.ts",
+    "check": "tsc"
+  },
+  "dependencies": { "pg": "8.23.1" },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "@types/pg": "^8.15.0",
+    "typescript": "^7.1.2"
+  }
+}</pre>
+<p><code>Dockerfile</code>:</p>
+<pre>FROM node:24-alpine
+WORKDIR /app
+COPY package.json ./
+RUN npm install --omit=dev
+COPY src ./src
+USER node
+CMD ["node", "src/server.ts"]</pre>
+<p>Dan <code>compose.yaml</code>. File di folder <code>db</code> dijalankan PostgreSQL menurut abjad, hanya saat volumenya masih kosong:</p>
+<pre>name: toko-api
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_PASSWORD: latihan   # hanya untuk latihan
+      POSTGRES_DB: toko
+    volumes:
+      - ./db:/docker-entrypoint-initdb.d:ro
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1",
+             "-U", "postgres", "-d", "toko"]
+      interval: 2s
+      retries: 30
+
+  app:
+    build: .
+    environment:
+      DATABASE_URL: postgres://postgres:latihan@db:5432/toko
+    ports:
+      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:3002:3002"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  db-data:</pre>
+<p>Dockerfile ini memakai <code>npm install</code> agar latihannya pendek. Untuk toko sungguhan, simpan <code>package-lock.json</code> dan pakai <code>npm ci</code>, seperti di <a href="06-typescript-dasar.html#k-npm">pelajaran 6</a>. Tipenya bisa kamu periksa dengan <code>npm run check</code> di container latihan pelajaran itu.</p>
+<h4>2. Nyalakan, lalu baca katalog</h4>
+<pre>docker compose up -d --build --wait
+curl http://localhost:3000/health
+curl "http://localhost:3000/products?category=pisau"
+curl "http://localhost:3000/products?sort=-price&amp;limit=2"</pre>
+<p>Hasilnya, setelah kami pecah menjadi beberapa baris:</p>
+<pre>{"status":"ok"}
+{"data":[{"id":5,"slug":"set-pisau-dapur",
+  "name":"Set pisau dapur","category":"Pisau",
+  "price":150000,"stock":1}],
+ "page":1,"limit":20,"total":1}
+{"data":[{"id":5,"slug":"set-pisau-dapur",
+  "name":"Set pisau dapur","category":"Pisau",
+  "price":150000,"stock":1},
+ {"id":2,"slug":"panci-20-cm",
+  "name":"Panci 20 cm","category":"Alat masak",
+  "price":120000,"stock":5}],
+ "page":1,"limit":2,"total":5}</pre>
+<p>Alamat yang memuat <code>?</code> atau <code>&amp;</code> harus diapit tanda kutip, karena kedua tanda itu punya arti lain di terminal.</p>
+<h4>3. Buat pesanan yang benar</h4>
+<p>Simpan kiriman Tika di file, agar mudah diubah. <code>nano order.json</code>:</p>
+<pre>{
+  "name": "Tika",
+  "phone": "0000-0000-0003",
+  "address": "Jalan Contoh 4, Kota Contoh",
+  "items": [
+    { "product_id": 2, "quantity": 1 },
+    { "product_id": 3, "quantity": 2 }
+  ]
+}</pre>
+<pre>curl -i --json @order.json http://localhost:3000/orders</pre>
+<pre>HTTP/1.1 201 Created
+Content-Type: application/json; charset=utf-8
+...
+
+{"id":1042,"status":"pending_payment","total":170000,
+ "items":[...],
+ "created_at":"2026-12-26T08:23:19.162Z",
+ "payment_due_at":"2026-12-27T08:23:19.162Z"}</pre>
+<h4>4. Ulangi pesanan Bu Ratna</h4>
+<p>Dua set pisau, padahal stoknya satu:</p>
+<pre>curl -i --json '{"name":"Bu Ratna","phone":"0000-0000-0009",
+  "address":"Jalan Contoh 1, Kota Contoh",
+  "items":[{"product_id":5,"quantity":2}]}' \
+  http://localhost:3000/orders</pre>
+<pre>HTTP/1.1 409 Conflict
+Content-Type: application/json; charset=utf-8
+...
+
+{"error":"Stok tidak cukup","code":"out_of_stock",
+ "fields":[{"field":"items[0].quantity",
+  "message":"Stok Set pisau dapur tinggal 1"}]}</pre>
+<h4>5. Kirim yang salah</h4>
+<p>Tugasmu mencoba merusak API sebelum orang lain melakukannya:</p>
+<pre>curl --json '{"name":"","phone":"123","items":[]}' \
+  http://localhost:3000/orders
+curl --json '{bukan' http://localhost:3000/orders
+curl -d 'name=Tika' http://localhost:3000/orders
+curl "http://localhost:3000/products?limit=500"
+curl http://localhost:3000/products/99
+curl -i -X DELETE http://localhost:3000/products/1</pre>
+<pre>{"error":"Ada isian yang perlu diperbaiki",
+ "code":"invalid_input","fields":[
+  {"field":"name","message":"Nama harus 1 sampai 100 huruf"},
+  {"field":"phone","message":"Nomor HP harus 10 sampai 13 angka, diawali 0 atau +62"},
+  {"field":"address","message":"Alamat harus 10 sampai 300 huruf"},
+  {"field":"items","message":"Pilih 1 sampai 20 macam barang"}]}
+{"error":"Body harus berupa JSON","code":"invalid_json"}
+{"error":"Kirim body dengan Content-Type: application/json",
+ "code":"unsupported_media_type"}
+{"error":"Ada isian yang perlu diperbaiki",
+ "code":"invalid_input","fields":[
+  {"field":"limit","message":"Isi dengan bilangan bulat 1 sampai 100"}]}
+{"error":"Produk tidak ditemukan","code":"not_found"}
+HTTP/1.1 405 Method Not Allowed
+Allow: GET
+...
+
+{"error":"Alamat ini hanya menerima GET",
+ "code":"method_not_allowed"}</pre>
+<p>Semuanya memakai bentuk yang sama. Kiriman pertama mendapat empat kesalahan sekaligus.</p>
+<h4>6. Jalankan sebagai halaman checkout</h4>
+<pre>docker compose exec app node src/checkout.ts
+curl http://localhost:3000/admin/orders
+curl "http://localhost:3002/admin/orders?status=pending_payment"</pre>
+<pre>Pesanan 1043 dibuat. Transfer Rp85000.
+Stok tidak cukup. Stok Set pisau dapur tinggal 1
+Ada isian yang perlu diperbaiki. Jumlah harus bilangan bulat 1 sampai 20
+{"error":"Alamat tidak ditemukan","code":"not_found"}
+{"data":[
+  {"id":1043,"source":"website","status":"pending_payment",
+   "total":85000,"recipient_name":"Bu Ratna",
+   "created_at":"2026-12-26T08:23:19.530Z"},
+  {"id":1042,"source":"website","status":"pending_payment",
+   "total":170000,"recipient_name":"Tika",
+   "created_at":"2026-12-26T08:23:19.162Z"}],
+ "page":1,"limit":20,"total":2}</pre>
+<p>Baris kedua adalah Kasus kita: gagal, disebut gagal, beserta alasannya. Baris keempat menunjukkan bahwa port pembeli tidak mengenal alamat admin. Jawaban terakhir, daftar admin di port 3002, berisi dua pesanan yang benar, tanpa sisa dari pesanan yang ditolak.</p>
+<h4>7. Matikan database</h4>
+<pre>docker compose stop db
+curl -i http://localhost:3000/products/1
+docker compose logs app
+docker compose start db</pre>
+<p>Kamu mendapat 500 dengan <code>request_id</code>, dan kode yang sama muncul di log beserta penyebabnya. Setelah database menyala lagi, aplikasi pulih sendiri.</p>
+<h4>8. Bersihkan</h4>
+<p>Perintah ini menghapus container, image aplikasi, dan <b>isi database latihan ini</b>:</p>
+<pre>docker compose down -v --rmi local</pre>
+<p>Simpan foldernya. Kode ini berguna sebagai pembanding di pelajaran berikutnya.</p>
+<h4>Kalau hasilmu berbeda</h4>
+<ul>
+<li><b>"port is already allocated"</b>: port 3000 dipakai latihan lain. Hentikan jika itu milikmu, atau ganti bagian depannya di <code>compose.yaml</code> menjadi <code>127.0.0.1:3001:3000</code>, lalu buka port 3001. Untuk 3002, caranya sama.</li>
+<li><b><code>relation "products" does not exist</code></b> di log, atau <code>db</code> berhenti sendiri: <code>schema.sql</code> belum benar saat pertama kali dinyalakan. Perbaiki, jalankan <code>docker compose down -v</code>, lalu nyalakan lagi. Penyebabnya ada di <code>docker compose logs db</code>.</li>
+<li><b>Perubahan kode tidak terlihat</b>: kodenya disalin ke image. Ulangi <code>docker compose up -d --build --wait</code>.</li>
+<li><b><code>Cannot find module</code></b>: nama atau folder filenya berbeda dari tabel di langkah 1.</li>
+<li><b>Nomor pesanan bukan 1042</b>: kamu sudah pernah memesan. Tidak masalah.</li>
+<li><b>409 untuk pesanan yang seharusnya berhasil</b>: stoknya memang sudah habis oleh percobaanmu. <code>docker compose down -v</code> mengulang dari awal.</li>
+</ul>
+
+<h3 id="k-hasil">Kembali ke Kasus: sebelum dan sesudah</h3>
+<p>Kami mengirim lagi 20 pesanan yang sama, dengan stok awal yang sama:</p>
+<div class="scroll"><table>
+<tr><th>Yang dilihat</th><th>Sebelum</th><th>Sesudah</th></tr>
+<tr><td>Status 20 pesanan</td><td>20 kali 200</td><td>8 kali 201, 12 kali 409</td></tr>
+<tr><td><code>curl --fail</code> untuk pesanan yang ditolak</td><td>exit code 0</td><td>exit code 22</td></tr>
+<tr><td>Bentuk error</td><td>Dua macam, bergantung alamat</td><td>Satu macam</td></tr>
+<tr><td>Layar Bu Ratna</td><td>"Pesanan berhasil. Terima kasih!"</td><td>"Stok tidak cukup. Stok Set pisau dapur tinggal 1"</td></tr>
+<tr><td>Tagihan server per bulan</td><td>Rp380 ribu</td><td>Rp380 ribu</td></tr>
+</table></div>
+<p>Jumlah pesanan yang ditolak tidak berubah. Yang berubah: semua orang sekarang tahu mana yang ditolak, dan mengapa.</p>
+<h4>Sebelum menambah alamat baru</h4>
+<ol>
+<li>Alamatnya menyebut benda, dan method-nya menyebut tindakan.</li>
+<li>Kamu tahu siapa yang boleh memanggilnya, dan isinya tidak bisa dibaca dengan menebak angka.</li>
+<li>Setiap kegagalan punya status code dan <code>code</code>, lewat <code>sendError</code>.</li>
+<li>Semua kiriman diperiksa di server, dengan batas atas.</li>
+<li>Daftar selalu punya batas jumlah dan urutan yang pasti.</li>
+<li><code>docs/openapi.yaml</code> ikut berubah di commit yang sama.</li>
+<li>Kamu sudah mencoba yang benar <b>dan</b> yang salah dengan <code>curl</code>.</li>
+</ol>
+<details class="ref"><summary>Rujukan bagian ini</summary><p class="note">Kata benda untuk resource, batas jumlah per halaman, dan cara memberi versi: <a href="https://learn.microsoft.com/en-us/azure/architecture/best-practices/api-design">Microsoft, Web API design best practices</a>. Arti method, <code>201</code> dan <code>Location</code>, serta header <code>Allow</code> yang wajib ada di 405: <a href="https://www.rfc-editor.org/rfc/rfc9110.html">RFC 9110, HTTP Semantics</a>. Format error standar dan larangan membocorkan isi server: <a href="https://www.rfc-editor.org/rfc/rfc9457.html">RFC 9457, Problem Details</a>. Pesan umum untuk pembeli dan rincian di log: <a href="https://cheatsheetseries.owasp.org/cheatsheets/Error_Handling_Cheat_Sheet.html">OWASP, Error Handling</a>. Pemeriksaan bentuk dan arti di server: <a href="https://cheatsheetseries.owasp.org/cheatsheets/Input_Validation_Cheat_Sheet.html">OWASP, Input Validation</a>. Penulisan waktu: <a href="https://www.rfc-editor.org/rfc/rfc3339.html">RFC 3339</a>. Format file: <a href="https://spec.openapis.org/oas/v3.1.1.html">OpenAPI 3.1.1</a>. Pilihan 400 dibanding 422, format error yang lebih pendek, dan memulai tanpa nomor versi adalah keputusan kami untuk toko ini, bukan kutipan sumber.</p></details>
+</section>
+
+<section id="kuis"><h2>Kuis</h2>
+<script type="application/json">
+[
+["Mengapa halaman checkout menampilkan \"berhasil\" padahal pesanannya ditolak?",["Server menjawab 200, jadi response.ok bernilai benar","Browser menyimpan jawaban lama di cache","Pembeli menekan tombol dua kali"],0,"response.ok hanya melihat status code. Server tidak pernah menyebut kegagalannya di sana."],
+["Halaman diubah agar memeriksa body.success. Mengapa itu belum cukup?",["Pemeriksaan di halaman membuat server lebih lambat","JSON tidak bisa memuat nilai true dan false","Pemakai lain dan alat pemantau tetap mengira semuanya berhasil"],2,"Kebohongannya ada di server. Setiap pemakai baru harus tahu rahasianya."],
+["Alamat mana yang paling baik untuk membuat pesanan?",["POST /create-order","POST /orders","GET /orders/new"],1,"Alamat menyebut bendanya, dan method menyebut tindakannya."],
+["Pembeli ingin melihat pisau dari yang termurah. Alamat mana yang cocok?",["/products/pisau/termurah","/cheapest-knives","/products?category=pisau&sort=price"],2,"Saringan dan urutan adalah cara melihat daftar yang sama, bukan benda baru."],
+["Mengapa pembatalan memakai POST .../cancellation, bukan PATCH status?",["Pembatalan punya syarat dan data sendiri","PATCH tidak bisa mengirim JSON","POST selalu lebih aman diulang"],0,"Pembatalan butuh peminta dan mengembalikan stok, bukan sekadar mengganti satu kata."],
+["Mengapa toko tidak menyediakan GET /orders/1042 untuk pembeli?",["Pesanan tidak disimpan di database","Nomornya bisa ditebak, dan belum ada cara memeriksa pemiliknya","GET tidak bisa membaca satu pesanan"],1,"Mengganti angkanya akan membuka nama dan alamat orang lain."],
+["Bu Ratna hanya membetulkan alamat pesanan. Method mana yang cocok?",["PUT","PATCH","GET"],1,"PATCH mengubah sebagian. Dengan PUT, field yang tidak dikirim dianggap dikosongkan."],
+["Stok set pisau tinggal 1, dan pembeli memesan 2 dengan isian yang benar. Status mana?",["400","404","409"],2,"Kirimannya benar, tetapi bertabrakan dengan keadaan sekarang. Setelah stok ditambah, kiriman yang sama bisa berhasil."],
+["Tidak ada produk di kategori \"sapu\". Apa jawaban GET /products?category=sapu?",["200 dengan data berupa daftar kosong","404 karena tidak ada produknya","500 karena hasilnya kosong"],0,"Daftarnya ada, hanya isinya kosong. 404 dipakai untuk satu benda yang tidak ada."],
+["Pesanan memuat nomor produk yang tidak dikenal. Mengapa jawabannya 400, bukan 404?",["Produk bukan resource","404 hanya untuk gambar","Alamat /orders ada; isi kirimannya yang salah"],2,"404 berbicara tentang alamat yang diminta, bukan tentang isi body."],
+["Database mati. Mengapa server tidak boleh menjawab 400?",["400 hanya boleh dipakai untuk GET","Pembeli akan sibuk memperbaiki isian yang tidak salah","Browser menolak menampilkan 400"],1,"4xx berarti pengirim yang harus bertindak. Di sini toko yang harus bertindak."],
+["Kode halaman perlu membedakan stok habis dari error lain. Field mana yang diperiksa?",["error","message","code"],2,"code dijanjikan tidak berubah. Kalimat di error boleh diperbaiki kapan saja."],
+["Apa gunanya satu fungsi sendError untuk semua alamat?",["Bentuk error tidak menyimpang, dan error tak terduga masuk jalur aman","Jawaban terkirim lebih cepat","Status code tidak perlu dipilih lagi"],0,"Bagian lain cukup melempar ApiError. Yang bukan ApiError hanya menghasilkan pesan umum."],
+["Kapan format RFC 9457 lebih layak dipilih?",["Saat server hanya punya satu alamat","Saat API dipakai perusahaan lain","Saat error tidak perlu dijelaskan"],1,"Standar membantu pemakai yang tidak bisa bertanya langsung kepadamu."],
+["Halaman sudah memeriksa isian. Mengapa server memeriksa lagi?",["Pemeriksaan di halaman bisa dilewati dengan curl","Browser menghapus isian sebelum dikirim","JSON mengubah angka menjadi teks"],0,"Siapa pun bisa mengirim request tanpa membuka halamanmu."],
+["Pembeli mengirim \"total\": 1 bersama pesanannya. Apa yang terjadi di API ini?",["Pesanan dibuat dengan total Rp1","Server berhenti dengan error 500","Diabaikan, dan total dihitung dari harga di database"],2,"Kode hanya mengambil field yang dikenal, dan harga tidak pernah diterima dari luar."],
+["Mengapa semua kesalahan isian dikumpulkan dulu sebelum dijawab?",["Agar pembeli bisa memperbaiki semuanya sekali jalan","Agar body jawaban lebih kecil","Agar database ikut memeriksa"],0,"Kalau dijawab satu per satu, pembeli harus menekan tombol berulang kali."],
+["Mengapa GET /products menjawab object, bukan array langsung?",["Array tidak bisa dikirim sebagai JSON","Keterangan seperti total bisa ditambah tanpa merusak pemakai","Object lebih cepat dibaca browser"],1,"Array tidak punya tempat untuk keterangan tambahan."],
+["Mengapa limit=500 ditolak, bukan dikecilkan diam-diam?",["PostgreSQL tidak mengenal LIMIT di atas 100","Alamatnya menjadi terlalu panjang","Pemakai akan kehilangan data tanpa tahu"],2,"Pemakai mengira menerima semuanya. Penolakan yang jelas lebih aman."],
+["Bagaimana cara aman memakai sort dari query string di ORDER BY?",["Memasukkannya langsung ke teks SQL","Memilih dari daftar SQL yang kita tulis sendiri","Mengapitnya dengan tanda kutip"],1,"Tanda $1 tidak bisa menggantikan nama kolom, jadi pilih dari daftar yang sudah pasti."],
+["Kamu membuka halaman 1, satu pesanan baru masuk, lalu membuka halaman 2. Apa yang bisa terjadi?",["Satu pesanan muncul lagi, karena semua baris bergeser","Halaman 2 selalu kosong","Pesanan baru terhapus"],0,"Nomor halaman menghitung dari depan. Cursor menghindari pergeseran ini."],
+["Bagaimana API mengirim uang dan waktu?",["\"Rp170.000\" dan \"26/12\"","170000.00 dan jam Jakarta tanpa zona","170000 dan teks RFC 3339 dalam UTC"],2,"API mengirim data yang pasti. Halaman yang mengatur tampilannya."],
+["Terjadi error yang tidak terduga. Apa yang diterima pembeli?",["Pesan umum dan request_id","Stack trace agar bisa dilaporkan","Pesan asli dari PostgreSQL"],0,"Rinciannya ada di log dengan kode yang sama, tanpa membocorkan isi server."],
+["Koneksi putus sebelum jawaban POST /orders tiba. Apa yang ditampilkan halaman?",["Pesanan berhasil","Pesanan gagal, silakan pesan lagi","Belum diketahui, dan arahkan ke chat toko"],2,"Pesanannya mungkin sudah tersimpan. Menyuruh memesan lagi bisa membuat dua pesanan."],
+["Apa yang dilakukan fetch saat server menjawab 409?",["Melempar error, jadi cukup memakai catch","Mengembalikan response biasa yang harus diperiksa statusnya","Mengulang permintaan otomatis"],1,"fetch hanya melempar error jika jaringannya gagal."],
+["Perubahan mana yang merusak pemakai lama?",["Menambah field stock_note di jawaban","Mengganti nama total menjadi total_price","Menambah alamat baru"],1,"Pemakai lama masih membaca total, lalu menampilkan undefined."],
+["Mengapa API yang hanya dipakai halaman sendiri tetap bisa rusak saat rilis?",["Halaman lama yang masih terbuka memanggil server baru","Browser menolak server yang baru dinyalakan","Nomor versi harus selalu naik"],0,"Pembeli bisa membuka halaman sebelum rilis dan menekan tombol sesudahnya."],
+["Alat pemeriksa menyatakan openapi.yaml valid. Apa yang belum terbukti?",["Penulisan filenya benar","Semua $ref menunjuk ke bentuk yang ada","Server benar-benar menjawab seperti yang ditulis"],2,"Alat itu hanya memeriksa penulisan. Jawaban server harus dicocokkan lewat test."],
+["Ulangan pelajaran 3: Mengapa GET tidak boleh dipakai untuk menghapus produk?",["GET tidak bisa membawa nomor produk","Browser dan mesin pencari bisa membukanya berulang kali","GET selalu dijawab 404"],1,"GET dianggap aman, jadi bisa dibuka lebih awal atau diulang tanpa diminta."],
+["Ulangan pelajaran 3: Status 502 muncul dari server depan. Apa yang paling mungkin?",["Pembeli salah mengisi alamat","Aplikasi di belakangnya mati atau jawabannya rusak","Produknya sudah dihapus"],1,"502 berarti server depan tidak mendapat jawaban yang benar dari aplikasi."],
+["Ulangan pelajaran 6: Mengapa isi request diberi tipe unknown?",["Agar nilainya harus diperiksa sebelum dipakai","Agar program berjalan lebih cepat","Agar semua field otomatis menjadi teks"],0,"Tipe tidak memeriksa data dari luar. unknown memaksa kamu memeriksanya sendiri."],
+["Ulangan pelajaran 6: Kamu memanggil fungsi async tanpa await di dalam try. Apa akibatnya?",["Fungsinya tidak pernah dijalankan","Fungsinya dijalankan dua kali","Kegagalannya tidak tertangkap oleh catch"],2,"Program lanjut sebelum fungsinya selesai, jadi bisa mengaku berhasil padahal gagal."]
+]
+</script>
+</section>
+
+<section id="sumber"><h2>Sumber dan lanjutan</h2>
+<p>Baca <a href="https://learn.microsoft.com/en-us/azure/architecture/best-practices/api-design">Microsoft, Web API design best practices</a>, terutama bagian resource, method, pagination, dan versi. Lewati bagian HATEOAS dulu. Lalu lihat contoh di awal <a href="https://www.rfc-editor.org/rfc/rfc9457.html">RFC 9457</a> untuk format error standar. Simpan <a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status">daftar status code MDN</a> dan <a href="https://learn.openapis.org/introduction.html">pengantar OpenAPI</a> sebagai rujukan. Semuanya berbahasa Inggris.</p>
+<p>Untuk dibuka sambil bekerja: Lembar Ringkasan <a href="../sheets/03-http-dan-api.html">HTTP dan API</a>.</p>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+<nav class="pager" aria-label="Pindah pelajaran">
+<a href="11-merancang-tabel.html"><span>Sebelumnya</span>11. Merancang tabel</a>
+<a href="13-halaman-web-interaktif.html"><span>Berikutnya</span>13. Halaman web interaktif</a>
+</nav>
+</div>
+</article>
+</body>
+</html>

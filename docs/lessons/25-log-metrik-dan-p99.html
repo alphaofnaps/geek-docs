@@ -71,7 +71,7 @@ POST /orders       n=16     avg=39    p50=18    p95=181   p99=181</pre>
 </section>
 
 <section id="konsep"><h2>Konsep: melihat ke dalam sistem yang berjalan</h2>
-<p>Di <a href="../index.html#p15">pelajaran 15</a>, kamu mencari bug dengan membuatnya muncul lagi di laptop. Masalah lambat sering tidak bisa ditiru seperti itu, karena baru muncul saat banyak orang datang. Sistem yang sedang berjalan harus menceritakan keadaannya sendiri.</p>
+<p>Di <a href="15-debugging.html">pelajaran 15</a>, kamu mencari bug dengan membuatnya muncul lagi di laptop. Masalah lambat sering tidak bisa ditiru seperti itu, karena baru muncul saat banyak orang datang. Sistem yang sedang berjalan harus menceritakan keadaannya sendiri.</p>
 
 <h3 id="k-tiga">Log, metrik, dan trace: tiga jenis catatan</h3>
 <div class="scroll"><table>
@@ -178,7 +178,7 @@ context.run(current, async () =&gt; {
 <p>Perhatikan <code>'close'</code>, bukan <code>'finish'</code>. <code>'finish'</code> hanya terjadi jika jawaban selesai dikirim. Pengunjung yang bosan lalu menutup halaman tidak akan tercatat, padahal justru mereka yang paling lama menunggu. Dengan <code>'close'</code>, mereka tercatat dengan <code>"aborted":true</code>:</p>
 <pre>{"time":"2030-12-01T12:37:27.850Z",...,"route":"/products",
  "ms":51,"db_calls":6,"db_ms":49,"wait_ms":0,"aborted":true}</pre>
-<p><code>request_id</code> ditulis langsung di baris ini, tidak diambil dari titipan. Dalam uji kami, saat pengunjung memutus sambungan, <code>'close'</code> terjadi di luar <code>context.run</code>, dan kodenya hilang dari log. Baris log ini juga baru muncul setelah request berakhir. Request yang macet tidak terlihat sampai salah satu pihak menyerah; batas waktunya dibahas di <a href="../index.html#p33">pelajaran 33</a>.</p>
+<p><code>request_id</code> ditulis langsung di baris ini, tidak diambil dari titipan. Dalam uji kami, saat pengunjung memutus sambungan, <code>'close'</code> terjadi di luar <code>context.run</code>, dan kodenya hilang dari log. Baris log ini juga baru muncul setelah request berakhir. Request yang macet tidak terlihat sampai salah satu pihak menyerah; batas waktunya dibahas di <a href="33-timeout-dan-retry.html">pelajaran 33</a>.</p>
 <p>Saat terjadi gangguan, tampilkan kode itu kepada pengunjung, tanpa rincian error-nya. Kami mematikan database di server uji, lalu membuka halaman produk:</p>
 <pre>$ curl -i http://localhost:3000/products/1
 HTTP/1.1 500 Internal Server Error
@@ -341,7 +341,7 @@ services:
 volumes:
   prometheus-data:
   grafana-data:</pre>
-<p><b>Hati-hati dengan tiga pintu ini.</b> <code>127.0.0.1</code> di depan port membuat Prometheus dan Grafana hanya bisa dibuka dari server itu sendiri, lewat SSH tunnel (<a href="../index.html#p17">pelajaran 17</a>). Tanpa itu, siapa pun di internet bisa melihatnya. Ganti password awal <code>admin</code> milik Grafana saat pertama masuk. Alamat <code>/metrics</code> juga jangan diteruskan oleh server depan, karena isinya menunjukkan alamat dan kesibukan toko.</p>
+<p><b>Hati-hati dengan tiga pintu ini.</b> <code>127.0.0.1</code> di depan port membuat Prometheus dan Grafana hanya bisa dibuka dari server itu sendiri, lewat SSH tunnel (<a href="17-menyiapkan-server.html">pelajaran 17</a>). Tanpa itu, siapa pun di internet bisa melihatnya. Ganti password awal <code>admin</code> milik Grafana saat pertama masuk. Alamat <code>/metrics</code> juga jangan diteruskan oleh server depan, karena isinya menunjukkan alamat dan kesibukan toko.</p>
 
 <h3 id="k-antre">Antrean: mengapa p99 tiba-tiba melonjak?</h3>
 <p>Bayangkan satu kasir yang melayani satu pembeli per menit. Jika pembeli datang tepat satu per dua menit, tidak ada yang mengantre. Sekarang tiga orang datang bersamaan. Kasirnya sama cepatnya, tetapi orang ketiga menunggu dua menit sebelum dilayani. Makin sibuk kasirnya, makin sedikit waktu kosong untuk menghabiskan antrean sebelum rombongan berikutnya tiba.</p>
@@ -568,7 +568,7 @@ groups:
 <ol>
 <li><b>Nyatakan ada gangguan</b>, dan tunjuk satu orang yang memimpin. Tanpa itu, tiga orang mengubah server bersamaan.</li>
 <li><b>Lihat dampaknya.</b> Siapa yang kena, di halaman mana, sejak kapan? Apakah pesanan dan pembayaran masih jalan?</li>
-<li><b>Pulihkan dengan cara tercepat yang aman.</b> Baru saja rilis? Kembali ke versi sebelumnya (<a href="../index.html#p18">pelajaran 18</a>). Satu fitur berat? Matikan fiturnya. Jangan mencoba dua perubahan sekaligus, karena kamu tidak akan tahu mana yang menolong.</li>
+<li><b>Pulihkan dengan cara tercepat yang aman.</b> Baru saja rilis? Kembali ke versi sebelumnya (<a href="18-rilis-dan-rollback.html">pelajaran 18</a>). Satu fitur berat? Matikan fiturnya. Jangan mencoba dua perubahan sekaligus, karena kamu tidak akan tahu mana yang menolong.</li>
 <li><b>Kabari.</b> Tim dan pelanggan mendapat kabar walaupun penyebabnya belum diketahui, lengkap dengan waktu kabar berikutnya.</li>
 <li><b>Catat sambil berjalan.</b> Tulis jam, yang dilihat, dan yang diubah.</li>
 <li><b>Pastikan pulih</b> dari metrik, bukan dari perasaan. Baru setelah itu cari penyebabnya dengan tenang.</li>

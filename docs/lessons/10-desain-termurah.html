@@ -243,7 +243,7 @@ Foto, 1 per produk
 120 x 200 KB            = 0,02 GB
 Log, per tahun
 13.333 x 500 byte x 365 = 2,4 GB</pre>
-<p>Hasilnya mungkin mengejutkan. Yang memenuhi disk bukan pesanan, melainkan <b>log</b>. Disk server kecil yang kita pilih 50 GB, jadi masih lama penuhnya, asalkan log lama dibuang. Caranya ada di <a href="../index.html#p17">pelajaran 17</a>.</p>
+<p>Hasilnya mungkin mengejutkan. Yang memenuhi disk bukan pesanan, melainkan <b>log</b>. Disk server kecil yang kita pilih 50 GB, jadi masih lama penuhnya, asalkan log lama dibuang. Caranya ada di <a href="17-menyiapkan-server.html">pelajaran 17</a>.</p>
 <h4>Lalu lintas keluar</h4>
 <p>Penyedia sering membatasi data yang keluar dari server. Jika setiap kunjungan mengunduh 2 MB halaman dan gambar, 1.333 kunjungan per hari menjadi sekitar 80 GB per bulan. Jatah server yang kita pilih 2.000 GB, jadi aman.</p>
 <h4>Cara agar perkiraanmu berguna</h4>
@@ -300,12 +300,12 @@ Log, per tahun
 <tr><td>Mencari penyebab error</td><td>Satu log</td><td>Lima log yang harus dicocokkan</td></tr>
 <tr><td>Beberapa tim merilis sendiri-sendiri</td><td>Harus bergantian</td><td>Bisa</td></tr>
 </table></div>
-<p>Baris ketiga paling penting di sini. Spesifikasi meminta status, stok, dan catatan pengembalian dana berubah semuanya atau tidak sama sekali. Dalam satu database, kemampuan itu sudah tersedia. Cara memakainya ada di <a href="../index.html#p16">pelajaran 16</a>.</p>
+<p>Baris ketiga paling penting di sini. Spesifikasi meminta status, stok, dan catatan pengembalian dana berubah semuanya atau tidak sama sekali. Dalam satu database, kemampuan itu sudah tersedia. Cara memakainya ada di <a href="16-transaction-database.html">pelajaran 16</a>.</p>
 <p>Baris terakhir adalah alasan utama orang memilih microservices, dan itu masalah tim, bukan masalah kecepatan. Toko ini punya satu developer. Martin Fowler menyarankan agar microservices tidak dipertimbangkan kecuali sistemnya sudah terlalu rumit untuk dikelola sebagai monolith.</p>
 <p>Kerugian monolith juga nyata. Satu bug yang membuat program berhenti akan mematikan semuanya sekaligus, dan setiap perubahan kecil berarti merilis seluruh program. Saat toko punya puluhan developer, <a href="../index.html#p41">pelajaran 41</a> menunjukkan cara membuat batas yang tegas di dalam monolith. Folder yang rapi dari sekarang membuat langkah itu lebih mudah.</p>
 <h4>Bagaimana dengan "nanti pasti butuh"?</h4>
 <p>Prinsip <b>YAGNI</b> (<i>You Aren't Gonna Need It</i>) berkata: jangan membuat kemampuan yang baru diduga akan dibutuhkan. Dugaannya sering salah. Kalaupun benar, kamu menunda hal yang berguna hari ini, dan merawat kerumitannya sejak sekarang.</p>
-<p>YAGNI tidak berlaku untuk hal yang <b>sudah</b> dibutuhkan atau yang mahal jika terlambat. Backup, HTTPS, dan kode yang rapi bukan kemewahan untuk nanti. Bedakan juga keputusan yang mudah diubah dari yang sulit. Ukuran server mudah diubah. Cara menyimpan harga di pesanan sulit diubah setelah ada ribuan pesanan, jadi pikirkan lebih lama. Itu pekerjaan <a href="../index.html#p11">pelajaran 11</a>.</p>
+<p>YAGNI tidak berlaku untuk hal yang <b>sudah</b> dibutuhkan atau yang mahal jika terlambat. Backup, HTTPS, dan kode yang rapi bukan kemewahan untuk nanti. Bedakan juga keputusan yang mudah diubah dari yang sulit. Ukuran server mudah diubah. Cara menyimpan harga di pesanan sulit diubah setelah ada ribuan pesanan, jadi pikirkan lebih lama. Itu pekerjaan <a href="11-merancang-tabel.html">pelajaran 11</a>.</p>
 
 <h3 id="k-gagal">Satu server: di mana titik gagalnya?</h3>
 <p><b>Titik gagal tunggal</b> (<i>single point of failure</i>) adalah bagian yang jika mati, seluruh sistem ikut mati. Dengan satu server, kita punya beberapa. Kita tidak bisa menghapus semuanya dengan Rp500 ribu, tetapi kita bisa mengetahui dan menyiapkannya.</p>
@@ -319,11 +319,11 @@ curl: (7) Failed to connect to localhost port 3000 after 0 ms: Could not connect
 <p>Daftarkan semua yang bisa gagal, termasuk yang bukan komputer:</p>
 <div class="scroll"><table>
 <tr><th>Yang gagal</th><th>Akibatnya</th><th>Persiapan termurah</th><th>Dibahas di</th></tr>
-<tr><td>Aplikasi berhenti karena bug</td><td>Website mati</td><td>Dinyalakan ulang otomatis</td><td><a href="../index.html#p17">17</a></td></tr>
-<tr><td>Versi baru rusak</td><td>Sebagian atau semua fitur error</td><td>Kembali ke versi sebelumnya</td><td><a href="../index.html#p18">18</a></td></tr>
-<tr><td>Disk penuh</td><td>Database tidak bisa menyimpan pesanan</td><td>Membuang log lama, memeriksa sisa disk</td><td><a href="../index.html#p17">17</a></td></tr>
-<tr><td>Data salah terhapus</td><td>Website hidup, tetapi pesanannya hilang</td><td>Backup yang pernah dicoba dipulihkan</td><td><a href="../index.html#p19">19</a></td></tr>
-<tr><td>Servernya rusak atau hilang</td><td>Semua mati</td><td>Salinan di luar server dan catatan cara membuatnya lagi</td><td><a href="../index.html#p19">19</a>, <a href="../index.html#p48">48</a></td></tr>
+<tr><td>Aplikasi berhenti karena bug</td><td>Website mati</td><td>Dinyalakan ulang otomatis</td><td><a href="17-menyiapkan-server.html">17</a></td></tr>
+<tr><td>Versi baru rusak</td><td>Sebagian atau semua fitur error</td><td>Kembali ke versi sebelumnya</td><td><a href="18-rilis-dan-rollback.html">18</a></td></tr>
+<tr><td>Disk penuh</td><td>Database tidak bisa menyimpan pesanan</td><td>Membuang log lama, memeriksa sisa disk</td><td><a href="17-menyiapkan-server.html">17</a></td></tr>
+<tr><td>Data salah terhapus</td><td>Website hidup, tetapi pesanannya hilang</td><td>Backup yang pernah dicoba dipulihkan</td><td><a href="19-backup-database.html">19</a></td></tr>
+<tr><td>Servernya rusak atau hilang</td><td>Semua mati</td><td>Salinan di luar server dan catatan cara membuatnya lagi</td><td><a href="19-backup-database.html">19</a>, <a href="../index.html#p48">48</a></td></tr>
 <tr><td>Akun penyedia terkunci, atau domain lupa diperpanjang</td><td>Website tidak bisa dibuka, padahal server sehat</td><td>Perpanjangan otomatis, dan pengingat ke dua orang</td><td><a href="../index.html#p48">48</a></td></tr>
 <tr><td>Dimas sakit</td><td>Tidak ada yang bisa memperbaiki</td><td>Langkah tertulis dan akses darurat yang disimpan Bu Ratna</td><td><a href="../index.html#p48">48</a></td></tr>
 </table></div>
@@ -343,7 +343,7 @@ Menyiapkan server baru     90 menit
 Memulihkan data            30 menit
 Mengarahkan domain, cek    30 menit
 Jumlah                        3 jam</pre>
-<p>Sisanya hanya satu jam. Angka ini masih dugaan. Bagian memulihkan data dicoba sungguhan di <a href="../index.html#p19">pelajaran 19</a>, dan pemulihan seluruh server di <a href="../index.html#p48">pelajaran 48</a>. <b>Backup yang belum pernah dipulihkan belum bisa diandalkan.</b></p>
+<p>Sisanya hanya satu jam. Angka ini masih dugaan. Bagian memulihkan data dicoba sungguhan di <a href="19-backup-database.html">pelajaran 19</a>, dan pemulihan seluruh server di <a href="../index.html#p48">pelajaran 48</a>. <b>Backup yang belum pernah dipulihkan belum bisa diandalkan.</b></p>
 <div class="quote"><b>Dimas <span>Developer</span></b>Tadinya saya kira pilihannya "dua server" atau "berdoa". Ternyata ada yang ketiga: satu server, salinan di luar, dan langkah pulih yang sudah dicoba.</div>
 <h4>Periksa desain terhadap spesifikasi</h4>
 <p>Sekarang cocokkan satu per satu dengan kebutuhan nonfungsional dari pelajaran 8:</p>
@@ -513,7 +513,7 @@ Backup setiap hari, dengan salinan di luar server.
 <p>Cukup yang sulit diubah, mahal, atau akan membuat orang bertanya "mengapa?". Memilih satu server, PostgreSQL, atau layanan pembayaran perlu dicatat. Warna tombol dan nama variabel tidak. Kalau catatannya lebih dari dua halaman, mungkin isinya lebih dari satu keputusan.</p>
 <p>ADR berbeda dari spesifikasi. Spesifikasi mencatat <b>apa yang harus terjadi</b> di toko, dan disetujui Bu Ratna. ADR mencatat <b>bagaimana sistemnya dibentuk dan mengapa</b>. Bu Ratna cukup menyetujui bagian yang menyangkut uang dan risiko.</p>
 <div class="quote"><b>Dimas <span>Developer</span></b>Gambar saya yang Rp2 juta tidak saya buang. Isinya masuk ke tanda dan tangga tadi. Kalau tandanya muncul, kita sudah tahu harus ke mana.</div>
-<p>Pertanyaan Bu Ratna sekarang punya jawaban. Biayanya sekitar Rp380 ribu per bulan, dan sanggup melayani jauh lebih banyak daripada 60 pesanan per hari. Kalau mati, pesanan kembali ke chat, dan targetnya hidup lagi dalam 4 jam. Berikutnya, <a href="../index.html#p11">pelajaran 11</a> mengisi kotak database dengan tabel.</p>
+<p>Pertanyaan Bu Ratna sekarang punya jawaban. Biayanya sekitar Rp380 ribu per bulan, dan sanggup melayani jauh lebih banyak daripada 60 pesanan per hari. Kalau mati, pesanan kembali ke chat, dan targetnya hidup lagi dalam 4 jam. Berikutnya, <a href="11-merancang-tabel.html">pelajaran 11</a> mengisi kotak database dengan tabel.</p>
 <details class="ref"><summary>Rujukan bagian ini</summary><p class="note">Diagram konteks dan tingkat keduanya: <a href="https://c4model.com/diagrams/system-context">C4 model, System context diagram</a> dan <a href="https://c4model.com/diagrams/container">Container diagram</a>. Mulai dari monolith: <a href="https://martinfowler.com/bliki/MonolithFirst.html">Martin Fowler, Monolith First</a>; Fowler sendiri mengakui bukti untuk cara ini masih terbatas. Biaya tambahan microservices: <a href="https://martinfowler.com/bliki/MicroservicePremium.html">Microservice Premium</a>. YAGNI: <a href="https://martinfowler.com/bliki/Yagni.html">Martin Fowler, Yagni</a>. Membeli untuk hal yang tidak membedakan usaha: <a href="https://martinfowler.com/bliki/UtilityVsStrategicDichotomy.html">Utility Vs Strategic Dichotomy</a>. Panggilan pertama yang lambat, dan ketergantungan pada penyedia serverless: <a href="https://martinfowler.com/articles/serverless.html">Mike Roberts, Serverless Architectures</a>. Biaya keandalan yang tidak naik lurus: <a href="https://sre.google/sre-book/embracing-risk/">Google SRE Book, Embracing Risk</a>. ADR: <a href="https://www.cognitect.com/blog/2011/11/15/documenting-architecture-decisions">Michael Nygard, Documenting Architecture Decisions</a>. Batas pemakaian GitHub Pages: <a href="https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits">GitHub Docs</a>. Memperbesar server: <a href="https://docs.digitalocean.com/products/droplets/how-to/resize/">DigitalOcean, Resize Droplets</a>. Harga, diperiksa saat halaman ini ditulis: DigitalOcean untuk <a href="https://www.digitalocean.com/pricing/droplets">server</a>, <a href="https://docs.digitalocean.com/products/backups/details/pricing/">backup</a>, <a href="https://www.digitalocean.com/pricing/spaces-object-storage">penyimpanan</a>, <a href="https://www.digitalocean.com/pricing/managed-databases">database</a>, dan <a href="https://www.digitalocean.com/pricing/load-balancers">pembagi beban</a>. Penyedia ini hanya contoh hitungan, bukan anjuran. Kurs: <a href="https://pusatdata.kontan.co.id/news/kurs-rupiah-ditutup-rp-18436-per-dolar-as-jelang-libur-yield-srbi-melejit">JISDOR lewat Kontan</a>. Urutan pilihan dari yang termurah disusun untuk kursus ini, bukan dari satu sumber. Konversi, request per kunjungan, ukuran foto dan log, harga layanan siap pakai, dan nilai kerja Dimas: anggapan untuk menghitung.</p></details>
 </section>
 
@@ -570,7 +570,7 @@ Backup setiap hari, dengan salinan di luar server.
 <p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
 <nav class="pager" aria-label="Pindah pelajaran">
 <a href="09-menulis-spesifikasi.html"><span>Sebelumnya</span>9. Menulis spesifikasi</a>
-<a href="../index.html#p11"><span>Berikutnya</span>11. Merancang tabel</a>
+<a href="11-merancang-tabel.html"><span>Berikutnya</span>11. Merancang tabel</a>
 </nav>
 </div>
 </article>

@@ -1,0 +1,861 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>14. Red-green-refactor: tulis test dulu, baru kodenya</title>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/site.js"></script>
+</head>
+<body>
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Babak 1: Toko kecil · Pelajaran 14 · Peran Utama: Developer</div>
+<h1>Red-green-refactor: tulis test dulu, baru kodenya</h1>
+<p class="meta">Buka lagi bila perlu: <a href="02-git.html">2. Git</a>, <a href="06-typescript-dasar.html">6. TypeScript dasar</a>, <a href="07-sql-dasar-dengan-postgresql.html">7. SQL dasar dengan PostgreSQL</a></p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="kasus"><h2>Kasus</h2>
+<p>Website belum dirilis. Untuk pembukaannya, Bu Ratna menyiapkan dua potongan: 10% untuk belanja mulai Rp200.000, dan Rp25.000 untuk pesanan berisi 5 barang atau lebih. Dimas menulisnya dalam sepuluh menit dan mencoba dua contoh. Dua-duanya benar. Lalu Bu Ratna mencoba pesanan yang biasa dibuat Hendra: 2 Panci 20 cm dan 3 Spatula kayu. Belanjanya Rp315.000, dan layar meminta Rp258.500.</p>
+<ul class="talk">
+<li><b>Bu Ratna</b><span>Hitungan saya Rp283.500. Kok lebih murah Rp25.000?</span></li>
+<li><b>Dimas</b><span>Dua potongannya kena semua. Tadi saya coba satu per satu, dan masing-masing benar.</span></li>
+<li><b>Bu Ratna</b><span>Untung saya habis di pesanan begitu. Hanya satu potongan yang boleh dipakai, yang terbesar.</span></li>
+<li><b>Dimas</b><span>Lima menit, saya betulkan. Tetapi saya belum tahu contoh apa lagi yang belum saya coba.</span></li>
+</ul>
+<p>Ini <code>src/orders/price.ts</code> buatan Dimas:</p>
+<pre>export type PricedLine = { unitPrice: number; quantity: number };
+
+export function calculateTotal(lines: PricedLine[]): number {
+  let total = 0;
+  let itemCount = 0;
+  for (const line of lines) {
+    total += line.unitPrice * line.quantity;
+    itemCount += line.quantity;
+  }
+  if (total &gt;= 200_000) total -= Math.round(total / 10);
+  if (itemCount &gt;= 5) total -= 25_000;
+  return total;
+}</pre>
+<p>Setiap baris <code>if</code> benar kalau dibaca sendiri. Kesalahannya ada di pertemuan keduanya.</p>
+<p class="note"><b>Untungnya habis?</b> Jika untung kita anggap 20% seperti di <a href="08-menggali-kebutuhan.html">pelajaran 8</a>, belanja Rp315.000 memberi untung Rp63.000. Potongan ganda memakan Rp56.500 dari situ. Potongan yang benar hanya Rp31.500.</p>
+</section>
+
+<section id="pilihan"><h2>Pilihan yang tersedia</h2>
+<p>Pertanyaannya: bagaimana kita tahu bahwa total belanja benar, hari ini dan setiap kali kodenya berubah? Ada empat cara yang umum, diurutkan dari yang paling sedikit persiapannya. Baris hijau adalah pilihan ideal untuk kasus ini.</p>
+<div class="scroll"><table>
+<tr><th>Pilihan</th><th>Alasan dipilih</th><th>Konsekuensi</th><th>Di kasus ini</th></tr>
+<tr><td><b>Periksa manual</b></td><td>Tidak ada yang perlu disiapkan. Tetap berguna untuk melihat tampilan dan menemukan hal yang tidak terpikir.</td><td>Harus diulang setiap ada perubahan. Orang hanya mencoba yang teringat, dan lama-lama melewatkannya.</td><td>Cara Dimas sekarang. Dua contoh benar, gabungannya salah.</td></tr>
+<tr><td><b>Test setelah kode selesai</b></td><td>Lebih alami bagi pemula, dan satu-satunya cara untuk kode lama yang sudah ada</td><td>Test mudah menyalin apa yang dilakukan kode, termasuk kesalahannya. Saat buru-buru, bagian ini yang dibuang.</td><td>Bisa menangkap bug ini, jika penulisnya terpikir menggabungkan dua potongan</td></tr>
+<tr class="ideal"><td><b>Test lebih dulu untuk aturan harga</b></td><td>Contoh dari spesifikasi menjadi test sebelum ada kode yang memengaruhinya. Aturannya jelas dan hasilnya angka.</td><td>Perlu berlatih, dan aturannya harus sudah jelas</td><td><b>Pilihan ideal</b>: setengah hari kerja, tagihan server tidak naik</td></tr>
+<tr><td><b>Hanya test end-to-end</b></td><td>Memeriksa seluruh jalur seperti pembeli: browser, server, dan database</td><td>Lambat, mudah gagal karena hal lain, dan tidak menunjukkan bagian mana yang salah</td><td>Satu atau dua untuk alur checkout sudah cukup, seperti di <a href="13-halaman-web-interaktif.html">pelajaran 13</a>. Terlalu mahal untuk belasan contoh harga.</td></tr>
+</table></div>
+<p>Untuk memilih, ajukan tiga pertanyaan:</p>
+<ol>
+<li>Berapa ruginya jika salah, dan apakah ada yang langsung sadar? Total yang keliru Rp25.000 mudah lolos.</li>
+<li>Bisakah kamu menulis hasil yang benar <b>sebelum</b> menulis kodenya? Jika ya, test lebih dulu mudah dilakukan.</li>
+<li>Apakah kode ini akan berubah lagi? Aturan promo hampir pasti berubah.</li>
+</ol>
+<p class="note"><b>End-to-end</b>: test yang memakai aplikasi dari ujung ke ujung, biasanya lewat browser. <b>Setengah hari</b> adalah estimasi cerita.</p>
+</section>
+
+<section id="coba"><h2>Coba yang termurah dulu</h2>
+<p>Dimas memperbaikinya dengan satu kata, <code>else</code>. Kalau potongan pertama sudah dipakai, potongan kedua dilewati:</p>
+<pre>  if (total &gt;= 200_000) total -= Math.round(total / 10);
+  else if (itemCount &gt;= 5) total -= 25_000;</pre>
+<p>Lalu ia menulis program kecil yang mencetak beberapa total, dan mencocokkannya dengan mata. Kami menjalankan kedua versi kodenya:</p>
+<div class="scroll"><table>
+<tr><th>Isi pesanan</th><th>Belanja</th><th>Seharusnya</th><th>Kode pertama</th><th>Dengan <code>else</code></th></tr>
+<tr><td>2 panci</td><td>Rp240.000</td><td>Rp216.000</td><td>216000</td><td>216000</td></tr>
+<tr><td>5 spatula</td><td>Rp125.000</td><td>Rp100.000</td><td>100000</td><td>100000</td></tr>
+<tr><td>2 panci, 3 spatula</td><td>Rp315.000</td><td>Rp283.500</td><td><b>258500</b></td><td>283500</td></tr>
+<tr><td>8 spatula</td><td>Rp200.000</td><td>Rp175.000</td><td><b>155000</b></td><td><b>180000</b></td></tr>
+</table></div>
+<p>Pesanan Hendra beres. Baris terakhir baru ketahuan karena kamu ikut mencoba: 10% dari Rp200.000 hanya Rp20.000, jadi yang terbesar adalah potongan Rp25.000. Kode dengan <code>else</code> selalu mendahulukan yang 10%. Pembeli membayar Rp5.000 terlalu banyak.</p>
+<p>Memeriksa dengan tangan memang menemukan dua bug, dan gratis. Masalahnya, seluruh tabel ini harus diperiksa lagi setiap kali kodenya disentuh, oleh orang yang masih ingat angka yang benar. Minggu depan Dimas menambah aturan, dan tidak ada yang mengulangnya.</p>
+<p>Jadi yang kita simpan bukan ingatan Dimas, melainkan tabelnya, dalam bentuk yang bisa dijalankan komputer.</p>
+<div class="quote"><b>Bu Ratna <span>Pemilik toko</span></b>Setengah hari untuk menulis pemeriksanya? Boleh, asal sesudah itu saya tidak perlu menghitung ulang setiap kali kamu mengubah sesuatu.</div>
+</section>
+
+<section id="konsep"><h2>Konsep: red-green-refactor</h2>
+<p>Bagian ini memakai kode toko dari <a href="12-merancang-api.html#k-curl">pelajaran 12</a>. Kita buang <code>price.ts</code> buatan Dimas, kembali ke versi tanpa diskon, lalu membangunnya lagi dengan test. Perhatikan kapan bug Dimas muncul kembali, dan berapa lama ia bertahan.</p>
+<p>Sambil jalan, kita menjawab pertanyaan-pertanyaan ini:</p>
+<div class="scroll"><table>
+<tr><th>Pertanyaan</th><th>Dibahas di</th></tr>
+<tr><td>Apa yang ditulis lebih dulu?</td><td>Siklus, Test pertama, Merah, Hijau</td></tr>
+<tr><td>Kapan kodenya dirapikan?</td><td>Refactor</td></tr>
+<tr><td>Contoh mana yang perlu dicoba?</td><td>Nilai batas</td></tr>
+<tr><td>Bagian mana yang diperiksa?</td><td>Perilaku, Unit dan integration test</td></tr>
+<tr><td>Datanya dari mana, dan apa yang boleh ditiru?</td><td>Data uji, Test double</td></tr>
+<tr><td>Bagaimana kalau masih ada bug?</td><td>Test sebelum memperbaiki bug</td></tr>
+<tr><td>Kapan hasil test tidak bisa dipercaya?</td><td>Test yang kadang gagal, Coverage</td></tr>
+<tr><td>Kapan berhenti menulis test?</td><td>Kapan tidak sepadan</td></tr>
+</table></div>
+
+<h3 id="k-alasan">Mengapa test otomatis?</h3>
+<p><b>Test otomatis</b> adalah program kecil yang menjalankan kodemu dengan contoh tertentu, lalu membandingkan hasilnya dengan jawaban yang sudah kamu tulis. Bayangkan timbangan di toko: siapa pun bisa memakainya, kapan pun, dan hasilnya tidak bergantung pada ingatan.</p>
+<ul>
+<li><b>Menjaga yang sudah benar.</b> Perubahan hari ini tidak diam-diam merusak aturan bulan lalu. Kerusakan seperti itu disebut <b>regresi</b>.</li>
+<li><b>Memberi keberanian mengubah.</b> Kode bisa dirapikan karena kesalahannya terlihat dalam hitungan detik.</li>
+<li><b>Mempercepat pencarian.</b> Kalau tadi hijau dan sekarang merah, penyebabnya ada di perubahan terakhir.</li>
+<li><b>Menjadi catatan yang tidak basi.</b> Contoh di test selalu cocok dengan kode, karena kalau tidak, test-nya gagal.</li>
+</ul>
+<p>Batasnya juga jelas. Test hanya memeriksa contoh yang kamu tulis. Test yang lulus membuktikan contoh itu benar, bukan bahwa seluruh programnya bebas bug.</p>
+
+<h3 id="k-siklus">Siklus: merah, hijau, refactor</h3>
+<p>Menulis test lebih dulu disebut <b>test-driven development</b> (TDD). Pekerjaannya berputar dalam langkah pendek, biasanya beberapa menit:</p>
+<ol>
+<li><b>Merah (red).</b> Tulis <b>satu</b> test untuk perilaku yang belum ada, lalu jalankan. Test harus gagal, dan gagal karena alasan yang kamu duga.</li>
+<li><b>Hijau (green).</b> Tulis kode sesedikit mungkin sampai semua test lulus. Belum perlu bagus.</li>
+<li><b>Refactor.</b> Rapikan susunan kode tanpa mengubah hasilnya. Jalankan test lagi, dan harus tetap hijau.</li>
+</ol>
+<p>Lalu kembali ke langkah pertama dengan contoh berikutnya.</p>
+<p>Mengapa harus melihat merah dulu? Karena test yang tidak pernah gagal belum terbukti memeriksa apa pun. Bisa saja kamu salah nama file, atau lupa menulis pemeriksaannya. Merah membuktikan bahwa alarmnya berbunyi.</p>
+<p>Dua langkah yang sering dilewati adalah melihat merah dan refactor. Tanpa refactor, kodenya benar tetapi makin lama makin sulit dibaca.</p>
+<h4>Mulai dari aturan dan daftar contoh</h4>
+<p>Sebelum test pertama, aturannya harus tertulis. Diskon ada di luar lingkup <a href="09-menulis-spesifikasi.html#k-luar">spesifikasi versi 1.1</a>, jadi ini perubahan yang perlu disetujui Bu Ratna. Versi 1.2 menambah tiga aturan:</p>
+<div class="scroll"><table>
+<tr><th>No</th><th>Aturan</th></tr>
+<tr><td>A17</td><td>Belanja mulai Rp200.000 dipotong 10%, dibulatkan ke rupiah terdekat. Belanja adalah jumlah harga semua barang sebelum potongan.</td></tr>
+<tr><td>A18</td><td>Pesanan berisi 5 barang atau lebih dipotong Rp25.000. Yang dihitung jumlah barangnya, bukan jumlah macamnya.</td></tr>
+<tr><td>A19</td><td>Satu pesanan hanya mendapat satu potongan, yaitu yang terbesar.</td></tr>
+</table></div>
+<p>Lalu tulis daftar contohnya. Setiap contoh dihitung dengan tangan, <b>sebelum</b> membuka kode:</p>
+<div class="scroll"><table>
+<tr><th>Contoh</th><th>Isi pesanan</th><th>Hitungan</th><th>Total</th></tr>
+<tr><td>1. Tanpa potongan</td><td>1 panci, 2 spatula</td><td>170.000</td><td>170.000</td></tr>
+<tr><td>2. Potongan 10%</td><td>2 panci</td><td>240.000 - 24.000</td><td>216.000</td></tr>
+<tr><td>3. Potongan 5 barang</td><td>5 spatula</td><td>125.000 - 25.000</td><td>100.000</td></tr>
+<tr><td>4. Dua-duanya cocok</td><td>2 panci, 3 spatula</td><td>315.000 - 31.500</td><td>283.500</td></tr>
+<tr><td>5. Rp25.000 lebih besar</td><td>8 spatula</td><td>200.000 - 25.000</td><td>175.000</td></tr>
+</table></div>
+<p>Daftar ini boleh bertambah selagi bekerja. Yang diubah menjadi test hanya satu setiap putaran.</p>
+<p class="note"><b>Harga contoh</b>: Panci 20 cm Rp120.000 dan Spatula kayu Rp25.000, sama dengan katalog. Potongan berlaku untuk semua pesanan baru, dari website maupun chat. Pesanan lama tidak dihitung ulang, sesuai aturan A3.</p>
+
+<h3 id="k-siap">Siapkan folder dan perintah test</h3>
+<p>Masuk ke folder <code>latihan-api</code> dari pelajaran 12. Sudah terhapus? Untuk bagian unit test, kamu hanya butuh <code>package.json</code>, <code>tsconfig.json</code>, dan <code>src/orders/price.ts</code> dari pelajaran itu. Tidak bisa memakai Docker? Baca saja perintah dan hasilnya.</p>
+<p>Node.js sudah punya alat test bernama <code>node:test</code>, jadi tidak ada yang perlu dipasang untuk itu. Di <code>package.json</code>, tambahkan satu baris di <code>scripts</code>:</p>
+<pre>    "check": "tsc",
+    "test": "node --test"</pre>
+<p>Buka terminal kedua di folder yang sama untuk <b>terminal container</b>, seperti di <a href="06-typescript-dasar.html#k-docker">pelajaran 6</a>:</p>
+<pre>docker run --rm -it --name latihan-test \
+  --user "$(id -u):$(id -g)" -e HOME=/tmp \
+  -v "$PWD":/app -w /app node:24-alpine sh</pre>
+<p>Di dalamnya, pasang package yang disebut <code>package.json</code>:</p>
+<pre>npm install</pre>
+<p><code>node --test</code> mencari sendiri file test, antara lain semua yang namanya berakhir <code>.test.ts</code>. File test diletakkan di samping kode yang diuji: <code>price.ts</code> dan <code>price.test.ts</code>.</p>
+
+<h3 id="k-pertama">Test pertama, dan susunannya</h3>
+<p>Contoh 1 berasal langsung dari pesanan 1042 di spesifikasi. Kodenya sudah benar, jadi test ini hanya memastikan alatnya jalan dan menjaga perilaku lama. Buat <code>src/orders/price.test.ts</code>:</p>
+<pre>import assert from "node:assert/strict";
+import { test } from "node:test";
+import { calculateTotal } from "./price.ts";
+
+test("tanpa potongan, total sama dengan belanja", () =&gt; {
+  // Siapkan: 1 Panci 20 cm dan 2 Spatula kayu
+  const lines = [
+    { unitPrice: 120_000, quantity: 1 },
+    { unitPrice: 25_000, quantity: 2 },
+  ];
+
+  // Jalankan
+  const total = calculateTotal(lines);
+
+  // Periksa
+  assert.equal(total, 170_000);
+});</pre>
+<p>Hampir semua test punya tiga bagian ini. Dalam bahasa Inggris disebut <i>Arrange, Act, Assert</i>, dan sejajar dengan bentuk contoh di <a href="09-menulis-spesifikasi.html#k-contoh">spesifikasi</a>:</p>
+<div class="scroll"><table>
+<tr><th>Di spesifikasi</th><th>Di test</th><th>Isinya</th></tr>
+<tr><td>Diketahui</td><td>Siapkan</td><td>Data dan keadaan awal</td></tr>
+<tr><td>Ketika</td><td>Jalankan</td><td>Satu tindakan yang diuji</td></tr>
+<tr><td>Maka</td><td>Periksa</td><td>Hasil yang bisa dilihat dari luar</td></tr>
+</table></div>
+<p>Jalankan di terminal container:</p>
+<pre>/app $ npm test
+
+&gt; test
+&gt; node --test
+
+✔ tanpa potongan, total sama dengan belanja (0.500708ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+...</pre>
+<p>Alat pemeriksanya, <code>assert</code>, punya beberapa bentuk yang sering dipakai:</p>
+<div class="scroll"><table>
+<tr><th>Bentuk</th><th>Lulus jika</th></tr>
+<tr><td><code>assert.equal(hasil, 170_000)</code></td><td>Dua nilai sederhana sama persis</td></tr>
+<tr><td><code>assert.deepEqual(hasil, { id: 1 })</code></td><td>Isi dua object atau array sama</td></tr>
+<tr><td><code>assert.throws(() =&gt; ..., { code: "..." })</code></td><td>Fungsi biasa melempar error yang cocok</td></tr>
+<tr><td><code>await assert.rejects(..., { code: "..." })</code></td><td>Fungsi <code>async</code> gagal dengan error yang cocok. Jangan lupa <code>await</code>.</td></tr>
+</table></div>
+<p>Impor dari <code>node:assert/strict</code>, bukan <code>node:assert</code>. Tanpa <code>strict</code>, <code>assert.equal</code> menganggap <code>"5"</code> dan <code>5</code> sama.</p>
+<p>Nama test ditulis sebagai kalimat tentang aturan toko. Saat gagal enam bulan lagi, orang membaca namanya lebih dulu. "Total tidak benar" tidak menolong; "dua potongan tidak digabung" langsung menunjuk aturannya.</p>
+
+<h3 id="k-merah">Merah lalu hijau: potongan 10%</h3>
+<p>Contoh 2. Tambahkan di akhir <code>price.test.ts</code>, jangan sentuh <code>price.ts</code> dulu:</p>
+<pre>
+test("belanja Rp240.000 dipotong 10%", () =&gt; {
+  const total = calculateTotal([{ unitPrice: 120_000, quantity: 2 }]);
+
+  assert.equal(total, 216_000);
+});</pre>
+<pre>/app $ npm test
+...
+✔ tanpa potongan, total sama dengan belanja (0.934ms)
+✖ belanja Rp240.000 dipotong 10% (1.347084ms)
+ℹ tests 2
+ℹ pass 1
+ℹ fail 1
+...
+✖ failing tests:
+
+test at src/orders/price.test.ts:19:1
+✖ belanja Rp240.000 dipotong 10% (1.347084ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+  240000 !== 216000
+...</pre>
+<p><b>Merah.</b> Baca angkanya: kiri adalah hasil kode, kanan yang diharapkan. Rp240.000 berarti potongannya belum ada, tepat seperti dugaan kita. Kalau merahnya karena salah ketik nama file, itu bukan merah yang kita cari. Perbaiki dulu test-nya.</p>
+<p><code>npm test</code> yang gagal juga memberi exit code 1, bukan 0. Karena itu, skrip dan server pemeriksa bisa tahu tanpa membaca tulisannya.</p>
+<p>Sekarang tulis kode secukupnya di <code>price.ts</code>:</p>
+<pre>export type PricedLine = { unitPrice: number; quantity: number };
+
+export function calculateTotal(lines: PricedLine[]): number {
+  let total = 0;
+  for (const line of lines) {
+    total += line.unitPrice * line.quantity;
+  }
+  if (total &gt;= 200_000) total -= Math.round(total / 10);
+  return total;
+}</pre>
+<pre>✔ tanpa potongan, total sama dengan belanja (0.844125ms)
+✔ belanja Rp240.000 dipotong 10% (0.097083ms)</pre>
+<p><b>Hijau.</b> Kalau foldermu ada di Git, ini saat yang baik untuk commit test dan kodenya bersama. Setiap commit hijau adalah tempat aman untuk kembali.</p>
+
+<h3 id="k-ganda">Bug Dimas muncul lagi, dan langsung tertangkap</h3>
+<p>Contoh 3, potongan 5 barang:</p>
+<pre>
+test("5 barang dipotong Rp25.000", () =&gt; {
+  const total = calculateTotal([{ unitPrice: 25_000, quantity: 5 }]);
+
+  assert.equal(total, 100_000);
+});</pre>
+<p>Merah, <code>125000 !== 100000</code>. Cara tercepat membuatnya hijau adalah menghitung jumlah barang dan menambah satu <code>if</code>. Hasilnya persis kode Dimas di Kasus, dan ketiga test lulus:</p>
+<pre>✔ tanpa potongan, total sama dengan belanja (0.628417ms)
+✔ belanja Rp240.000 dipotong 10% (0.076334ms)
+✔ 5 barang dipotong Rp25.000 (0.074625ms)</pre>
+<p>Di titik inilah Dimas berhenti kemarin. Bedanya, daftar kita masih punya contoh 4, pesanan Hendra:</p>
+<pre>
+test("dua potongan tidak digabung, yang terbesar dipakai", () =&gt; {
+  const total = calculateTotal([
+    { unitPrice: 120_000, quantity: 2 },
+    { unitPrice: 25_000, quantity: 3 },
+  ]);
+
+  assert.equal(total, 283_500);
+});</pre>
+<pre>✖ dua potongan tidak digabung, yang terbesar dipakai (0.581375ms)
+...
+  258500 !== 283500</pre>
+<p>Itulah angka yang dilihat Bu Ratna. Kali ini yang menemukannya bukan calon pembeli, melainkan perintah yang selesai dalam sepersekian detik.</p>
+<p>Ganti <code>if</code> kedua dengan <code>else if</code>, dan test-nya hijau. Lalu contoh 5:</p>
+<pre>
+test("potongan Rp25.000 menang jika lebih besar dari 10%", () =&gt; {
+  const total = calculateTotal([{ unitPrice: 25_000, quantity: 8 }]);
+
+  assert.equal(total, 175_000);
+});</pre>
+<pre>✖ potongan Rp25.000 menang jika lebih besar dari 10% (0.648542ms)
+...
+  180000 !== 175000</pre>
+<p>Contoh ini memaksa kodenya benar-benar membandingkan. Dimas menulis yang pertama terpikir:</p>
+<pre>  let a = 0;
+  let b = 0;
+  if (total &gt;= 200_000) a = Math.round(total / 10);
+  if (itemCount &gt;= 5) b = 25_000;
+  return total - Math.max(a, b);</pre>
+<p>Kelima test hijau. Kodenya benar, tetapi siapa yang tahu arti <code>a</code> dan <code>b</code> bulan depan?</p>
+
+<h3 id="k-refactor">Refactor: nama jelas dan fungsi kecil</h3>
+<p><b>Refactor</b> berarti mengubah susunan kode <b>tanpa</b> mengubah hasilnya. Menambah aturan bukan refactor. Memperbaiki bug juga bukan. Lakukan hanya saat semua test hijau, dan jangan mengubah test-nya di langkah yang sama. Ini <code>price.ts</code> sesudahnya:</p>
+<pre>export type PricedLine = { unitPrice: number; quantity: number };
+
+// Aturan A17 sampai A19 di spesifikasi
+const PERCENT_MIN_SUBTOTAL = 200_000;
+const BUNDLE_MIN_ITEMS = 5;
+const BUNDLE_DISCOUNT = 25_000;
+
+export function calculateTotal(lines: PricedLine[]): number {
+  const subtotal = calculateSubtotal(lines);
+  const discount = Math.max(
+    percentDiscount(subtotal),
+    bundleDiscount(countItems(lines)),
+  );
+  return subtotal - discount;
+}
+
+function percentDiscount(subtotal: number): number {
+  if (subtotal &lt; PERCENT_MIN_SUBTOTAL) return 0;
+  return Math.round(subtotal / 10);
+}
+
+function bundleDiscount(itemCount: number): number {
+  return itemCount &gt;= BUNDLE_MIN_ITEMS ? BUNDLE_DISCOUNT : 0;
+}
+
+function calculateSubtotal(lines: PricedLine[]): number {
+  return lines.reduce(
+    (sum, line) =&gt; sum + line.unitPrice * line.quantity,
+    0,
+  );
+}
+
+function countItems(lines: PricedLine[]): number {
+  return lines.reduce((count, line) =&gt; count + line.quantity, 0);
+}</pre>
+<p>Yang berubah, dan mengapa:</p>
+<ul>
+<li><b>Nama menjelaskan isi.</b> <code>a</code> menjadi <code>percentDiscount</code>. Nama fungsi yang baik membuat komentar tidak perlu.</li>
+<li><b>Satu fungsi, satu pertanyaan.</b> "Berapa potongan 10%-nya?" dan "berapa potongan 5 barangnya?" dijawab terpisah. <code>calculateTotal</code> hanya merangkainya, dan bisa dibaca seperti aturan A19.</li>
+<li><b>Angka mendapat nama.</b> <code>200_000</code> di tengah kode tidak bercerita apa-apa. <code>PERCENT_MIN_SUBTOTAL</code> bercerita, dan mengubahnya cukup di satu tempat.</li>
+<li><b>Nama tidak berganti arti.</b> Sebelumnya <code>total</code> mula-mula berisi belanja, lalu berisi yang harus dibayar. Sekarang belanja disebut <code>subtotal</code>.</li>
+<li><b>Yang diekspor tetap satu fungsi</b> dengan nama dan bentuk yang sama. Kode yang membuat pesanan di pelajaran 12 tidak perlu diubah sama sekali.</li>
+</ul>
+<p>Jangan memecah sampai satu baris per fungsi. Kalau pembaca harus melompat ke delapan tempat untuk memahami satu hitungan, pecahannya terlalu kecil.</p>
+<p>Jalankan <code>npm test</code> dan <code>npm run check</code>. Lima hijau, dan tipenya benar. Kalau merah, kembalikan ke commit terakhir dengan <a href="02-git.html#k-batal"><code>git restore</code></a>, lalu ambil langkah yang lebih kecil.</p>
+
+<h3 id="k-batas">Nilai batas: tepat sebelum, tepat pada, tepat sesudah</h3>
+<p>Kesalahan suka bersembunyi di pinggir. "Mulai Rp200.000" berarti tepat Rp200.000 sudah dipotong. Satu tanda yang salah, <code>&gt;</code> alih-alih <code>&gt;=</code>, mengubahnya, dan contoh Rp240.000 tidak akan menyadarinya.</p>
+<p>Banyak contoh dengan bentuk yang sama lebih enak ditulis sebagai tabel. Ubah baris impor menjadi <code>import { describe, test } from "node:test";</code>, lalu tambahkan:</p>
+<pre>
+describe("Batas potongan", () =&gt; {
+  const cases = [
+    { name: "belanja Rp199.999", price: 199_999, quantity: 1,
+      expected: 199_999 },
+    { name: "belanja tepat Rp200.000", price: 200_000, quantity: 1,
+      expected: 180_000 },
+    { name: "belanja Rp200.005, dibulatkan", price: 200_005,
+      quantity: 1, expected: 180_004 },
+    { name: "4 barang", price: 30_000, quantity: 4,
+      expected: 120_000 },
+    { name: "5 barang", price: 30_000, quantity: 5,
+      expected: 125_000 },
+  ];
+
+  for (const { name, price, quantity, expected } of cases) {
+    test(name, () =&gt; {
+      const total = calculateTotal([{ unitPrice: price, quantity }]);
+      assert.equal(total, expected);
+    });
+  }
+});</pre>
+<p><code>describe</code> hanya mengelompokkan test di bawah satu judul. Baris ketiga menjaga pembulatan: 10% dari 200.005 adalah 20.000,5, dibulatkan menjadi 20.001. Semuanya langsung hijau, karena kodenya memang sudah benar:</p>
+<pre>▶ Batas potongan
+  ✔ belanja Rp199.999 (0.092416ms)
+  ✔ belanja tepat Rp200.000 (0.04925ms)
+  ✔ belanja Rp200.005, dibulatkan (0.06275ms)
+  ✔ 4 barang (0.085916ms)
+  ✔ 5 barang (0.112375ms)
+✔ Batas potongan (0.7535ms)</pre>
+<p>Tetapi kita belum pernah melihatnya merah. Jadi rusak kodenya dengan sengaja: ubah <code>subtotal &lt; PERCENT_MIN_SUBTOTAL</code> menjadi <code>subtotal &lt;= PERCENT_MIN_SUBTOTAL</code>.</p>
+<pre>✖ belanja tepat Rp200.000 (0.65075ms)
+  200000 !== 180000</pre>
+<p>Dari sepuluh test, hanya satu yang berteriak, dan kelima contoh awal tetap hijau. Test batas ini pantas disimpan. <b>Kembalikan kodenya</b> sebelum lanjut.</p>
+<p>Batas lain yang layak dicoba di kode mana pun: nol, satu, kosong, jumlah terbesar yang diizinkan, dan akhir hari atau akhir bulan. Kiriman seperti jumlah 0 atau -1 sudah ditolak lebih dulu oleh <a href="12-merancang-api.html#k-validasi">validasi di pelajaran 12</a>, jadi diuji di sana, bukan di hitungan harga.</p>
+
+<h3 id="k-perilaku">Uji perilaku, bukan isi kode</h3>
+<p>Test yang baik bertanya "berapa totalnya?", bukan "bagaimana kamu menghitungnya?". Kami menulis satu test yang bertanya cara:</p>
+<pre>// Jangan ditiru
+test("memilih potongan dengan Math.max", () =&gt; {
+  const max = mock.method(Math, "max");
+
+  calculateTotal([{ unitPrice: 25_000, quantity: 8 }]);
+
+  assert.equal(max.mock.callCount(), 1);
+});</pre>
+<p><code>mock.method</code> dari <code>node:test</code> mencatat berapa kali sebuah fungsi dipanggil. Test ini hijau. Lalu kami mengganti <code>Math.max(...)</code> dengan <code>percent &gt; bundle ? percent : bundle</code>. Semua totalnya tetap sama:</p>
+<pre>✖ memilih potongan dengan Math.max (1.39275ms)
+✔ tanpa potongan, total sama dengan belanja (0.599583ms)
+✔ belanja Rp240.000 dipotong 10% (0.101916ms)
+...
+  0 !== 1</pre>
+<p>Tidak ada pembeli yang dirugikan, tetapi test-nya merah. Test seperti ini menghukum refactor. Lebih buruk lagi, kalau <code>Math.max</code> tetap dipanggil sekali dengan angka yang salah, test itu tetap hijau.</p>
+<p>Dua kesalahan lain yang mirip:</p>
+<ul>
+<li><b>Menghitung jawaban dengan rumus yang sama.</b> <code>assert.equal(total, 240_000 - Math.round(240_000 / 10))</code> menyalin kodenya. Kalau rumusnya salah, keduanya salah bersama. Tulis angka jadi, <code>216_000</code>, yang berasal dari spesifikasi atau hitungan tangan.</li>
+<li><b>Mengekspor fungsi dalam hanya untuk diuji.</b> <code>percentDiscount</code> sengaja tidak diekspor. Semua perilakunya terlihat lewat <code>calculateTotal</code>, jadi susunan dalamnya bebas diubah.</li>
+</ul>
+<p>Cara mengujinya: bayangkan kodenya ditulis ulang dari nol oleh orang lain, dengan hasil yang sama. Test yang baik tetap hijau.</p>
+
+<h3 id="k-integrasi">Unit test dan integration test</h3>
+<p>Semua test tadi menjalankan satu fungsi yang hanya mengenal angka. Itu <b>unit test</b>. Kita belum tahu apakah total yang benar itu juga <b>tersimpan</b> dengan benar. Untuk itu ada <b>integration test</b>, yang menjalankan beberapa bagian bersama. Di toko, itu berarti kode pesanan dan PostgreSQL sungguhan.</p>
+<div class="scroll"><table>
+<tr><th></th><th>Unit test</th><th>Integration test</th><th>End-to-end</th></tr>
+<tr><td>Yang dijalankan</td><td>Satu bagian kecil</td><td>Kode dan database</td><td>Browser, server, database</td></tr>
+<tr><td>Menemukan</td><td>Hitungan dan aturan yang salah</td><td>SQL salah, constraint, data yang tidak tersimpan</td><td>Tombol, halaman, dan sambungan antarbagian</td></tr>
+<tr><td>Lamanya di uji kami</td><td>0,3 detik untuk semuanya</td><td>3,6 detik, termasuk menyalakan database</td><td>Tidak diukur di sini</td></tr>
+<tr><td>Jumlah yang wajar</td><td>Banyak</td><td>Beberapa per alur penting</td><td>Sedikit</td></tr>
+</table></div>
+<p>Orang berbeda pendapat tentang batas kata "unit". Yang penting bukan namanya, melainkan: test cepat dijalankan setiap menit, dan test yang lebih lambat menjaga sambungannya.</p>
+<h4>Tambahkan database uji</h4>
+<p>Buka <code>compose.yaml</code> dari pelajaran 12. Sisipkan dua service ini di bawah <code>app</code>, sebelum baris <code>volumes:</code> yang terakhir:</p>
+<pre>  db-test:
+    image: postgres:17
+    profiles: [test]
+    environment:
+      POSTGRES_PASSWORD: latihan
+      POSTGRES_DB: toko_test
+    volumes:
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
+    tmpfs:
+      - /var/lib/postgresql/data   # hilang saat container berhenti
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1",
+             "-U", "postgres", "-d", "toko_test"]
+      interval: 2s
+      retries: 30
+
+  test:
+    image: node:24-alpine
+    profiles: [test]
+    working_dir: /app
+    volumes:
+      - .:/app:ro
+    environment:
+      DATABASE_URL: postgres://postgres:latihan@db-test:5432/toko_test
+    command: node --test
+    depends_on:
+      db-test:
+        condition: service_healthy</pre>
+<ul>
+<li><code>profiles: [test]</code> membuat keduanya tidak ikut menyala saat <code>docker compose up</code> biasa.</li>
+<li><code>db-test</code> adalah PostgreSQL yang sama dengan toko, versi 17, dan tabelnya dibuat dari <code>db/schema.sql</code> yang sama. Kalau versinya berbeda, test bisa lulus untuk sesuatu yang gagal di toko.</li>
+<li><code>tmpfs</code> menyimpan datanya di memori. Data uji memang tidak perlu disimpan.</li>
+</ul>
+<p>Di <code>package.json</code>, tambahkan perintah untuk unit test saja, karena container latihanmu tidak terhubung ke database:</p>
+<pre>    "test": "node --test",
+    "test:unit": "node --test \"src/**/*.test.ts\""</pre>
+<p>Terakhir, agar tipe di folder baru ikut diperiksa, ubah <code>include</code> di <code>tsconfig.json</code> menjadi <code>["src", "integration"]</code>, lalu buat foldernya: <code>mkdir integration</code>.</p>
+
+<h3 id="k-data">Data uji: terpisah dan selalu mulai dari kosong</h3>
+<p>Test membuat pesanan palsu dan menghapus isi tabel. Karena itu, aturan pertama: <b>test tidak pernah memakai database toko</b>, dan tidak pernah memakai data pembeli sungguhan. Aturan kedua: setiap test menyiapkan datanya sendiri, dan tidak bergantung pada sisa test lain.</p>
+<p>Keduanya dijaga oleh <code>integration/database.ts</code>:</p>
+<pre>import { pool } from "../src/db.ts";
+
+export async function resetDatabase(): Promise&lt;void&gt; {
+  const found = await pool.query&lt;{ name: string }&gt;(
+    "SELECT current_database() AS name",
+  );
+  const name = found.rows[0]?.name ?? "";
+  if (!name.endsWith("_test")) {
+    throw new Error(`Menolak mengosongkan database "${name}"`);
+  }
+  await pool.query(
+    "TRUNCATE products, customers, orders RESTART IDENTITY CASCADE",
+  );
+}
+
+export async function addProduct(
+  name: string, price: number, stock: number,
+): Promise&lt;number&gt; {
+  const saved = await pool.query&lt;{ id: number }&gt;(
+    `INSERT INTO products (slug, name, category, price)
+     VALUES ($1, $1, 'Alat masak', $2) RETURNING id`,
+    [name, price],
+  );
+  const id = saved.rows[0]!.id;
+  await pool.query(
+    "INSERT INTO stock (product_id, quantity) VALUES ($1, $2)",
+    [id, stock],
+  );
+  return id;
+}</pre>
+<p><code>TRUNCATE</code> mengosongkan tabel, <code>RESTART IDENTITY</code> mengulang nomor dari 1, dan <code>CASCADE</code> ikut mengosongkan <b>semua tabel yang menunjuk ke sana</b>: stok, isi pesanan, pembayaran, dan riwayat.</p>
+<p><b>Hati-hati.</b> Kalau <code>DATABASE_URL</code> tidak sengaja menunjuk database toko, perintah itu menghapus seluruh pesanan. Karena itu, fungsi ini menolak semua database yang namanya tidak berakhir <code>_test</code>. Kami mencobanya dengan database lain:</p>
+<pre>✖ total setelah potongan tersimpan di pesanan (17.207625ms)
+  Error: Menolak mengosongkan database "postgres"</pre>
+<p>Lalu <code>integration/create-order.test.ts</code>:</p>
+<pre>import assert from "node:assert/strict";
+import { after, beforeEach, test } from "node:test";
+import { listOrders } from "../src/admin/orders.ts";
+import { getProduct } from "../src/catalog/products.ts";
+import { pool } from "../src/db.ts";
+import { createOrder } from "../src/orders/create-order.ts";
+import { addProduct, resetDatabase } from "./database.ts";
+
+const hendra = {
+  name: "Hendra",
+  phone: "000000000002",
+  address: "Jalan Contoh 2, Kota Contoh",
+};
+
+beforeEach(resetDatabase);
+after(() =&gt; pool.end());
+
+test("total setelah potongan tersimpan di pesanan", async () =&gt; {
+  const pot = await addProduct("Panci 20 cm", 120_000, 5);
+  const spatula = await addProduct("Spatula kayu", 25_000, 12);
+
+  const order = await createOrder({
+    ...hendra,
+    items: [
+      { productId: pot, quantity: 2 },
+      { productId: spatula, quantity: 3 },
+    ],
+  }, "website");
+
+  const saved = await listOrders(new URLSearchParams());
+  assert.equal(order.total, 283_500);
+  assert.equal(saved.data[0]?.total, 283_500);
+  assert.equal((await getProduct(pot)).stock, 3);
+});
+
+test("stok kurang: pesanan ditolak, stok tidak berubah", async () =&gt; {
+  const pot = await addProduct("Panci 20 cm", 120_000, 5);
+  const knives = await addProduct("Set pisau dapur", 150_000, 1);
+
+  await assert.rejects(
+    createOrder({
+      ...hendra,
+      items: [
+        { productId: pot, quantity: 1 },
+        { productId: knives, quantity: 2 },
+      ],
+    }, "website"),
+    { code: "out_of_stock" },
+  );
+
+  const saved = await listOrders(new URLSearchParams());
+  assert.equal(saved.total, 0);
+  assert.equal((await getProduct(pot)).stock, 5);
+});</pre>
+<p><code>beforeEach</code> dijalankan sebelum setiap test, dan <code>after</code> sekali di akhir. Tanpa <code>pool.end()</code>, koneksi menganggur menahan programnya. Di uji kami, lamanya naik dari 0,2 menjadi 10,2 detik.</p>
+<p>Test kedua menjaga aturan A1: satu barang kurang, seluruh pesanan ditolak. Pemeriksaannya juga menyebut apa yang <b>tidak</b> berubah. Perhatikan bahwa hasilnya dibaca lewat <code>listOrders</code> dan <code>getProduct</code>, pintu yang juga dipakai aplikasi, bukan dengan mengintip tabel.</p>
+<p>Jalankan di <b>terminal laptop</b>, bukan di dalam container:</p>
+<pre>$ docker compose run --rm test
+...
+✔ total setelah potongan tersimpan di pesanan (25.343333ms)
+✔ stok kurang: pesanan ditolak, stok tidak berubah (5.537417ms)
+✔ tanpa potongan, total sama dengan belanja (0.659958ms)
+...
+ℹ tests 12
+ℹ pass 12
+ℹ fail 0</pre>
+<p>Kode pesanan langsung menyimpan total yang sudah dipotong, tanpa satu baris pun diubah di <code>create-order.ts</code>. Database hanya menyimpan totalnya. Besar potongan sebuah pesanan adalah selisih antara jumlah isi pesanan dan totalnya, jadi query pencocokan total di <a href="11-merancang-tabel.html#k-harga">pelajaran 11</a> akan menampilkan pesanan promo. Itu sekarang wajar.</p>
+<p class="note"><b>Pilihan lain</b>: menjalankan setiap test di dalam transaction, lalu membatalkannya. Cepat, tetapi tidak cocok jika kode yang diuji memakai transaction sendiri. Transaction dibahas di <a href="16-transaction-database.html">pelajaran 16</a>.</p>
+
+<h3 id="k-double">Test double: tiruan, dan bahayanya</h3>
+<p><b>Test double</b> adalah pengganti untuk bagian yang tidak ingin dipakai sungguhan saat test, seperti pemeran pengganti di film. Jenisnya punya nama masing-masing, walaupun banyak orang menyebut semuanya "mock":</p>
+<div class="scroll"><table>
+<tr><th>Jenis</th><th>Yang dilakukan</th><th>Contoh di toko</th></tr>
+<tr><td><b>Dummy</b></td><td>Hanya mengisi tempat, tidak pernah dipakai</td><td>Alamat pembeli saat menguji harga</td></tr>
+<tr><td><b>Stub</b></td><td>Selalu memberi jawaban yang sudah ditentukan</td><td>Penyedia pembayaran yang selalu menjawab "berhasil"</td></tr>
+<tr><td><b>Spy</b></td><td>Mencatat bagaimana ia dipanggil</td><td>Pengirim email yang menghitung surat terkirim</td></tr>
+<tr><td><b>Mock</b></td><td>Sudah tahu panggilan apa yang harus datang, dan gagal jika berbeda</td><td>Pencetak label yang harus dipanggil tepat sekali</td></tr>
+<tr><td><b>Fake</b></td><td>Benar-benar bekerja, tetapi disederhanakan</td><td>Database di memori</td></tr>
+</table></div>
+<p>Sekarang lihat bahayanya. Bu Ratna bertanya: bagaimana dengan 5 Sendok makan seharga Rp5.000? Kami menjawabnya dulu dengan <b>stub</b> untuk database, di file sementara <code>integration/fake.test.ts</code>:</p>
+<pre>import assert from "node:assert/strict";
+import { mock, test } from "node:test";
+import { pool } from "../src/db.ts";
+import { createOrder } from "../src/orders/create-order.ts";
+
+test("5 sendok makan bisa dipesan", async () =&gt; {
+  // Setiap query dijawab dengan baris karangan
+  mock.method(pool, "query", async (sql: string) =&gt; {
+    if (sql.includes("FROM products")) {
+      return { rows: [
+        { id: 1, name: "Sendok makan", price: 5_000, stock: 40 },
+      ] };
+    }
+    if (sql.includes("INTO orders")) {
+      return { rows: [{
+        id: "1", status: "pending_payment", created_at: new Date(),
+      }] };
+    }
+    return { rows: [{ id: 1 }] };
+  });
+
+  const order = await createOrder({
+    name: "Tika",
+    phone: "000000000003",
+    address: "Jalan Contoh 4, Kota Contoh",
+    items: [{ productId: 1, quantity: 5 }],
+  }, "website");
+
+  assert.equal(order.status, "pending_payment");
+});</pre>
+<pre>✔ 5 sendok makan bisa dipesan (1.243334ms)</pre>
+<p>Hijau, cepat, dan tanpa database. Lalu contoh yang sama dengan database sungguhan. Hapus file sementara itu, dan tambahkan di akhir <code>integration/create-order.test.ts</code>:</p>
+<pre>
+test("5 sendok makan bisa dipesan", async () =&gt; {
+  const spoon = await addProduct("Sendok makan", 5_000, 40);
+
+  const order = await createOrder({
+    ...hendra,
+    items: [{ productId: spoon, quantity: 5 }],
+  }, "website");
+
+  assert.equal(order.status, "pending_payment");
+});</pre>
+<pre>✖ 5 sendok makan bisa dipesan (5.506417ms)
+  error: new row for relation "orders" violates check constraint "orders_total_check"
+...
+    code: '23514',
+    detail: 'Failing row contains (1, 1, website, pending_payment, 0, Hendra, ...</pre>
+<p><b>Merah.</b> Belanjanya Rp25.000, potongannya Rp25.000, jadi totalnya Rp0. Tabel <code>orders</code> menolak total nol. Di toko, pembelinya akan mendapat "Terjadi gangguan". Stub tidak tahu aturan itu, karena hanya menjawab apa yang kita tulis. Yang diuji ternyata anggapan kita tentang database, bukan database-nya.</p>
+<p>Pegangan untuk memilih:</p>
+<div class="scroll"><table>
+<tr><th>Yang dibutuhkan kode</th><th>Di test</th></tr>
+<tr><td>Kode kita sendiri, seperti <code>price.ts</code></td><td>Pakai yang asli</td></tr>
+<tr><td>PostgreSQL</td><td>Pakai yang asli, di database terpisah. Docker membuatnya murah.</td></tr>
+<tr><td>Jam dan angka acak</td><td>Berikan nilainya dari luar, seperti di bagian <a href="#k-goyah">Test yang kadang gagal</a></td></tr>
+<tr><td>Penyedia pembayaran, email, kurir</td><td>Tiru. Test tidak boleh memindahkan uang atau mengirim surat sungguhan. Cocokkan tiruannya dengan layanan aslinya secara berkala.</td></tr>
+</table></div>
+<p>Cara menyusun kode agar bagian luar mudah diganti tiruan dibahas di <a href="../index.html#p32">SOLID 2</a>.</p>
+
+<h3 id="k-bug">Ada bug? Tulis test-nya dulu</h3>
+<p>Dimas sudah siap mengetik perbaikan. Tahan sebentar. Test sendok tadi adalah langkah pertama yang benar: bug yang bisa muncul lagi kapan pun kita mau. Urutannya:</p>
+<ol>
+<li>Tulis test yang gagal karena bug itu. Kalau bisa, di tingkat yang paling kecil.</li>
+<li>Pastikan merahnya karena bug tersebut, bukan karena hal lain.</li>
+<li>Perbaiki sampai hijau, bersama semua test lama.</li>
+<li>Simpan test-nya. Bug yang pernah terjadi punya peluang kembali.</li>
+</ol>
+<p>Namun, "benar" untuk 5 sendok itu berapa? Kode tidak bisa menjawabnya, dan Dimas tidak boleh menebaknya.</p>
+<p>Usul Dimas: total paling kecil Rp1.000. Bu Ratna memilih lain: potongan Rp25.000 hanya untuk belanja minimal Rp50.000. Jadi spesifikasinya naik ke versi 1.3. Riwayat perubahannya, dengan bentuk dari <a href="09-menulis-spesifikasi.html#k-ubah">pelajaran 9</a>:</p>
+<div class="scroll"><table>
+<tr><th>Versi</th><th>Yang berubah</th><th>Alasan</th><th>Disetujui</th></tr>
+<tr><td>1.3</td><td>A18: potongan Rp25.000 hanya untuk belanja minimal Rp50.000</td><td>Lima barang murah menjadi gratis, dan pesanannya gagal disimpan</td><td>Bu Ratna</td></tr>
+<tr><td>1.2</td><td>Tambah A17, A18, dan A19</td><td>Promo pembukaan toko</td><td>Bu Ratna</td></tr>
+</table></div>
+<p>Tulis contohnya sebagai unit test, karena kesalahannya ada di hitungan. Letakkan sebelum <code>describe</code>:</p>
+<pre>
+test("belanja kecil tidak mendapat potongan Rp25.000", () =&gt; {
+  const total = calculateTotal([{ unitPrice: 5_000, quantity: 5 }]);
+
+  assert.equal(total, 25_000);
+});</pre>
+<p>Aturan baru berarti batas baru. Tambahkan dua baris di akhir tabel <code>cases</code>:</p>
+<pre>    { name: "5 barang, belanja Rp49.995", price: 9_999, quantity: 5,
+      expected: 49_995 },
+    { name: "5 barang, belanja tepat Rp50.000", price: 10_000,
+      quantity: 5, expected: 25_000 },</pre>
+<p>Jalankan <code>npm run test:unit</code> di container. Dua merah, dan alasannya jelas:</p>
+<pre>✖ belanja kecil tidak mendapat potongan Rp25.000 (0.974125ms)
+  0 !== 25000
+✖ 5 barang, belanja Rp49.995 (0.508292ms)
+  24995 !== 49995</pre>
+<p>Perbaikannya kecil, karena potongan 5 barang sudah punya tempat sendiri. Ini <code>price.ts</code> yang selesai:</p>
+<pre>export type PricedLine = { unitPrice: number; quantity: number };
+
+// Aturan A17 sampai A19 di spesifikasi
+const PERCENT_MIN_SUBTOTAL = 200_000;
+const BUNDLE_MIN_ITEMS = 5;
+const BUNDLE_MIN_SUBTOTAL = 50_000;
+const BUNDLE_DISCOUNT = 25_000;
+
+export function calculateTotal(lines: PricedLine[]): number {
+  const subtotal = calculateSubtotal(lines);
+  const discount = Math.max(
+    percentDiscount(subtotal),
+    bundleDiscount(subtotal, countItems(lines)),
+  );
+  return subtotal - discount;
+}
+
+function percentDiscount(subtotal: number): number {
+  if (subtotal &lt; PERCENT_MIN_SUBTOTAL) return 0;
+  return Math.round(subtotal / 10);
+}
+
+function bundleDiscount(subtotal: number, itemCount: number): number {
+  if (itemCount &lt; BUNDLE_MIN_ITEMS) return 0;
+  if (subtotal &lt; BUNDLE_MIN_SUBTOTAL) return 0;
+  return BUNDLE_DISCOUNT;
+}
+
+function calculateSubtotal(lines: PricedLine[]): number {
+  return lines.reduce(
+    (sum, line) =&gt; sum + line.unitPrice * line.quantity,
+    0,
+  );
+}
+
+function countItems(lines: PricedLine[]): number {
+  return lines.reduce((count, line) =&gt; count + line.quantity, 0);
+}</pre>
+<pre>$ docker compose run --rm test
+...
+✔ 5 sendok makan bisa dipesan (6.212333ms)
+...
+✔ belanja kecil tidak mendapat potongan Rp25.000 (0.076875ms)
+...
+ℹ tests 16
+ℹ pass 16
+ℹ fail 0</pre>
+<p>Satu perbaikan menghijaukan unit test dan integration test sekaligus. Cara mencari penyebab saat bug-nya tidak sejelas ini dibahas di <a href="15-debugging.html">Debugging</a>.</p>
+
+<h3 id="k-goyah">Test yang kadang gagal</h3>
+<p>Test yang kadang hijau dan kadang merah tanpa ada kode yang berubah disebut <b>flaky test</b>. Kelihatannya sepele: jalankan lagi, dan hijau. Akibatnya, orang berhenti percaya pada merah, termasuk merah yang sungguhan.</p>
+<p>Contohnya batas bayar 24 jam dari aturan A5. Tepat 24 jam masih berlaku:</p>
+<pre>const DAY = 24 * 60 * 60 * 1000;
+
+function isPaymentLate(createdAt: Date): boolean {
+  return Date.now() - createdAt.getTime() &gt; DAY;
+}
+
+test("tepat 24 jam belum terlambat", () =&gt; {
+  const createdAt = new Date(Date.now() - DAY);
+
+  assert.equal(isPaymentLate(createdAt), false);
+});</pre>
+<p>Kami menjalankannya 200 kali, dan <b>2 kali gagal</b>. <code>Date.now()</code> dipanggil dua kali. Biasanya keduanya jatuh di milidetik yang sama, kadang tidak. Perbaikannya: jam diberikan dari luar.</p>
+<pre>function isPaymentLate(createdAt: Date, now: Date): boolean {
+  return now.getTime() - createdAt.getTime() &gt; DAY;
+}
+
+test("tepat 24 jam belum terlambat", () =&gt; {
+  const createdAt = new Date("2030-12-02T03:00:00Z");
+  const now = new Date("2030-12-03T03:00:00Z");
+
+  assert.equal(isPaymentLate(createdAt, now), false);
+});</pre>
+<p>200 kali lagi, tidak ada yang gagal. Penyebab lain yang sering ditemui:</p>
+<div class="scroll"><table>
+<tr><th>Penyebab</th><th>Perbaikan</th></tr>
+<tr><td>Jam, tanggal, dan zona waktu</td><td>Berikan waktunya dari luar</td></tr>
+<tr><td>Test memakai sisa data test lain</td><td>Setiap test menyiapkan datanya sendiri</td></tr>
+<tr><td>Dua file test memakai database yang sama bersamaan</td><td>Jalankan bergantian, atau beri database masing-masing</td></tr>
+<tr><td>Urutan hasil query tanpa <code>ORDER BY</code></td><td>Tambahkan urutannya, atau bandingkan tanpa melihat urutan</td></tr>
+<tr><td>Menunggu dengan jeda tetap, misalnya 1 detik</td><td>Tunggu sampai kejadiannya terjadi, dengan batas waktu</td></tr>
+<tr><td>Layanan di internet</td><td>Pakai test double</td></tr>
+</table></div>
+<p>Baris ketiga akan kamu temui begitu ada file integration kedua, karena <code>node --test</code> menjalankan beberapa file <b>bersamaan</b>. Kami menggandakan file test pesanan dan menjalankannya 20 kali: <b>17 kali gagal</b>, sebagian karena satu file mengosongkan tabel yang sedang dipakai file lain. Dengan <code>node --test --test-concurrency=1</code>, file dijalankan bergantian, dan 20 kali lulus semua.</p>
+<p>Kalau menemukan flaky test, jangan hanya menjalankannya ulang. Ulangi puluhan kali sampai polanya terlihat, lalu perbaiki. Kalau belum sempat, tandai dengan <code>test.skip</code> dan buat tiketnya, agar merah tetap berarti merah.</p>
+
+<h3 id="k-coverage">Coverage: yang dijalankan, bukan yang benar</h3>
+<p><b>Coverage</b> adalah persentase kode yang ikut dijalankan saat test. Node.js bisa menghitungnya, walaupun fiturnya masih ditandai percobaan. Kami menghitungnya untuk kode Dimas di Kasus, dengan dua contoh yang ia coba waktu itu, 2 panci dan 5 spatula:</p>
+<pre>$ node --test --experimental-test-coverage
+✔ belanja Rp240.000 dipotong 10% (0.674667ms)
+✔ lima barang dipotong Rp25.000 (0.067375ms)
+...
+ℹ file       | line % | branch % | funcs % | uncovered lines
+...
+ℹ   price.ts | 100.00 |   100.00 |  100.00 |
+...</pre>
+<p><b>100%, dan potongan gandanya masih ada.</b> Setiap baris dijalankan, dan setiap cabang <code>if</code> dilalui. Yang tidak pernah dicoba adalah kedua cabang sekaligus. Kami juga menghapus semua <code>assert</code> dan hanya memanggil fungsinya sekali. Hasilnya tetap 100%.</p>
+<p>Jadi bacalah ke satu arah saja:</p>
+<ul>
+<li><b>Coverage rendah</b> memberi tahu bagian mana yang pasti belum diuji. Ini berguna. Lihat kolom <code>uncovered lines</code>, lalu tanya: berbahayakah kalau bagian ini salah?</li>
+<li><b>Coverage tinggi</b> tidak membuktikan test-nya bagus.</li>
+</ul>
+<p>Jangan menjadikan angkanya target. Orang akan menulis test untuk menaikkan persen, bukan untuk menemukan kesalahan. Pertanyaan yang lebih baik: "kalau baris ini saya rusak, test mana yang merah?" Itu yang kamu lakukan di <a href="#k-batas">Nilai batas</a>.</p>
+
+<h3 id="k-kapan">Kapan test tidak sepadan?</h3>
+<p>Test juga kode. Ia harus ditulis, dibaca, dan diubah saat aturannya berubah. Bandingkan harganya dengan kerugian yang dicegah:</p>
+<div class="scroll"><table>
+<tr><th>Bagian</th><th>Keputusan</th><th>Alasan</th></tr>
+<tr><td>Harga, potongan, stok, pengembalian dana</td><td><b>Test lebih dulu</b></td><td>Salah berarti rugi uang, dan sering tidak langsung terlihat</td></tr>
+<tr><td>Aturan yang punya banyak cabang</td><td><b>Test lebih dulu</b></td><td>Terlalu banyak gabungan untuk diingat</td></tr>
+<tr><td>Bug yang sudah pernah terjadi</td><td><b>Selalu</b></td><td>Sudah terbukti bisa terjadi</td></tr>
+<tr><td>Kode lama yang akan diubah</td><td>Test untuk perilaku sekarang, sebelum mengubah</td><td>Agar tahu apa yang ikut rusak</td></tr>
+<tr><td>Warna, jarak, dan tata letak</td><td>Lihat dengan mata</td><td>Benar atau salahnya soal penilaian, dan sering berubah</td></tr>
+<tr><td>Percobaan yang akan dibuang</td><td>Tidak perlu</td><td>Kodenya tidak hidup cukup lama. Kalau ternyata dipakai, tulis test-nya saat itu.</td></tr>
+<tr><td>Library orang lain, atau fungsi yang hanya meneruskan nilai</td><td>Tidak perlu sendiri</td><td>Sudah ikut diperiksa lewat test yang memakainya</td></tr>
+</table></div>
+<p>Kalau aturannya sendiri belum jelas, test lebih dulu juga sulit, karena kamu tidak tahu jawabannya. Itu tanda untuk kembali ke Bu Ratna, bukan untuk menebak. Tidak semua orang bekerja dengan TDD setiap saat, dan itu tidak apa-apa. Yang tidak boleh ditawar: kode yang memegang uang punya test sebelum dirilis.</p>
+<div class="quote"><b>Dimas <span>Developer</span></b>Saya tidak akan menulis test untuk warna tombol. Tetapi untuk harga, saya sudah dua kali yakin kodenya benar, dan dua kali salah.</div>
+
+<h3 id="k-sesudah">Kembali ke Kasus: sebelum dan sesudah</h3>
+<div class="scroll"><table>
+<tr><th></th><th>Sebelum</th><th>Sesudah</th></tr>
+<tr><td>Pesanan Hendra</td><td>Rp258.500</td><td>Rp283.500</td></tr>
+<tr><td>8 Spatula kayu</td><td>Rp155.000</td><td>Rp175.000</td></tr>
+<tr><td>5 Sendok makan</td><td>Rp0, gagal disimpan</td><td>Rp25.000</td></tr>
+<tr><td>Contoh yang diperiksa setiap perubahan</td><td>2, dengan mata</td><td>16, dengan satu perintah</td></tr>
+<tr><td>Aturan yang tertulis</td><td>Di chat Bu Ratna</td><td>A17 sampai A19, dan di nama test</td></tr>
+</table></div>
+<p>Kami juga menyalakan aplikasinya dan mengirim pesanan Hendra lewat <code>POST /orders</code>. Jawabannya <code>"total":283500</code>. Pertanyaan Dimas, "contoh apa lagi yang belum saya coba?", tidak pernah habis dijawab. Bedanya, setiap contoh yang ditemukan sekarang tinggal selamanya.</p>
+<p>Kerja yang tersisa: Dimas masih harus <b>ingat</b> menjalankan test. Di <a href="../index.html#p22">CI/CD</a>, server yang menjalankannya untuk setiap perubahan.</p>
+<h4>Bersihkan</h4>
+<p>Ketik <code>exit</code> di terminal container. Di terminal laptop, perintah ini menghapus container latihan, image aplikasinya, dan isi database latihan. File di folder tetap ada:</p>
+<pre>docker compose --profile test down -v --rmi local</pre>
+<p>Simpan foldernya. Kode dan test ini dipakai lagi mulai pelajaran berikutnya.</p>
+<h4>Kalau hasilmu berbeda</h4>
+<ul>
+<li><b>"Could not find" atau <code>tests 0</code></b>: nama filenya tidak berakhir <code>.test.ts</code>, atau kamu tidak berada di folder proyek.</li>
+<li><b><code>ERR_MODULE_NOT_FOUND</code></b>: akhiran <code>.ts</code> di impor terlupa, atau <code>npm install</code> belum dijalankan.</li>
+<li><b><code>ECONNREFUSED</code> di test pesanan</b>: kamu menjalankan <code>npm test</code> di container latihan, yang tidak punya database. Pakai <code>npm run test:unit</code> di sana, dan <code>docker compose run --rm test</code> di terminal laptop.</li>
+<li><b><code>relation "products" does not exist</code></b>: <code>db/schema.sql</code> belum ada atau salah saat <code>db-test</code> pertama dinyalakan. Perbaiki, jalankan perintah bersihkan di atas, lalu ulangi.</li>
+<li><b>Skema berubah, tetapi test masih memakai yang lama</b>: <code>db-test</code> tetap menyala setelah test selesai. Hentikan dengan <code>docker compose --profile test down</code>. Perintah test berikutnya membuatnya lagi dari awal.</li>
+<li><b>Lama waktunya berbeda</b>: wajar. Angka di dalam kurung bergantung pada komputer. Semua angka di halaman ini diukur di satu laptop.</li>
+</ul>
+<h4>Daftar periksa sebelum menganggap selesai</h4>
+<ol>
+<li>Setiap aturan punya contoh yang kena dan yang tidak kena.</li>
+<li>Setiap batas dicoba tepat pada nilainya dan tepat di sebelahnya.</li>
+<li>Aturan yang bisa bertemu dicoba <b>bersamaan</b>.</li>
+<li>Setiap test pernah kamu lihat merah.</li>
+<li>Angka yang diharapkan berasal dari spesifikasi, bukan dari hasil kode.</li>
+<li>Test dan kodenya ada di commit yang sama.</li>
+</ol>
+<details class="ref"><summary>Rujukan bagian ini</summary><p class="note">Tiga langkah, daftar contoh di awal, dan refactor yang paling sering dilewati: <a href="https://martinfowler.com/bliki/TestDrivenDevelopment.html">Martin Fowler, Test Driven Development</a>. Satu butir daftar menjadi satu test: <a href="https://newsletter.kentbeck.com/p/canon-tdd">Kent Beck, Canon TDD</a>. Refactor tidak mengubah perilaku: <a href="https://martinfowler.com/bliki/DefinitionOfRefactoring.html">Definition Of Refactoring</a>. Arti "unit" yang berbeda-beda: <a href="https://martinfowler.com/bliki/UnitTest.html">Unit Test</a>. Lima jenis tiruan: <a href="https://martinfowler.com/bliki/TestDouble.html">Test Double</a>. Test yang kadang gagal: <a href="https://martinfowler.com/articles/nonDeterminism.html">Eradicating Non-Determinism in Tests</a>. Coverage bukan ukuran mutu: <a href="https://martinfowler.com/bliki/TestCoverage.html">Test Coverage</a>. Nama file yang dicari, file yang berjalan bersamaan, <code>mock</code>, dan coverage: <a href="https://nodejs.org/docs/latest-v24.x/api/test.html">Node.js, Test runner</a>. Bentuk pemeriksaan: <a href="https://nodejs.org/docs/latest-v24.x/api/assert.html">Node.js, Assert</a>. Service yang tidak ikut menyala: <a href="https://docs.docker.com/compose/how-tos/profiles/">Docker, Using profiles</a>. Mengosongkan tabel: <a href="https://www.postgresql.org/docs/17/sql-truncate.html">PostgreSQL 17, TRUNCATE</a>.</p></details>
+</section>
+
+<section id="kuis"><h2>Kuis</h2>
+<script type="application/json">
+[
+["Dimas mencoba dua contoh dan keduanya benar. Mengapa total Hendra tetap salah?",["Contohnya memakai harga yang keliru","Komputer membulatkan angkanya","Dua potongan belum pernah dicoba bersamaan"],2,"Tiap aturan benar sendiri-sendiri. Kesalahannya muncul saat keduanya berlaku di satu pesanan."],
+["Apa kelemahan utama memeriksa dengan tangan?",["Tidak pernah menemukan bug","Harus diulang setiap kode berubah, dan mudah terlewat","Membutuhkan server tambahan"],1,"Pemeriksaan manual menemukan bug, tetapi hasilnya tidak tersimpan untuk perubahan berikutnya."],
+["Mengapa aturan harga cocok ditulis test-nya lebih dulu?",["Hasil yang benar bisa ditentukan sebelum ada kode","Kode harga selalu lebih pendek","Test harga tidak perlu dijalankan lagi"],0,"Contoh dari spesifikasi sudah punya jawaban berupa angka."],
+["Mengapa tidak cukup hanya memakai test end-to-end?",["Browser tidak bisa menampilkan harga","Lambat, dan tidak menunjukkan bagian yang salah","Test itu tidak bisa memakai database"],1,"Untuk belasan contoh harga, unit test jauh lebih murah dan lebih jelas."],
+["Mana urutan siklus yang benar?",["Tulis kode, rapikan, lalu tulis test","Tulis semua test, lalu semua kode","Satu test gagal, kode secukupnya, lalu rapikan"],2,"Merah, hijau, refactor, lalu ulangi dengan contoh berikutnya."],
+["Mengapa test baru harus dilihat gagal dulu?",["Untuk membuktikan test itu memang memeriksa sesuatu","Agar kode berjalan lebih cepat","Agar Git mau menyimpannya"],0,"Test yang tidak pernah merah mungkin salah tempat atau lupa memeriksa."],
+["Hasil test menampilkan 240000 !== 216000. Apa artinya?",["Test berharap 240000, kode memberi 216000","Kode memberi 240000, test berharap 216000","Kedua angka itu sama-sama benar"],1,"Kiri adalah hasil kode, kanan yang diharapkan. Potongannya belum ada."],
+["Test merah karena nama file impornya salah ketik. Apa langkahmu?",["Lanjut menulis kode, karena sudah merah","Hapus test itu","Perbaiki test-nya sampai merah karena alasan yang benar"],2,"Merah yang berguna muncul karena perilakunya belum ada."],
+["Dari mana angka yang diharapkan sebaiknya berasal?",["Hasil menjalankan kode sekarang","Rumus yang disalin dari kode","Spesifikasi atau hitungan tangan"],2,"Kalau berasal dari kode, test dan kodenya bisa salah bersama."],
+["Bagian \"Ketika\" di spesifikasi sejajar dengan bagian apa di test?",["Siapkan","Periksa","Jalankan"],2,"Diketahui menjadi Siapkan, Ketika menjadi Jalankan, Maka menjadi Periksa."],
+["Nama test mana yang paling menolong saat gagal?",["test harga 4","calculateTotal bekerja dengan benar","dua potongan tidak digabung, yang terbesar dipakai"],2,"Nama itu langsung menunjuk aturan yang dilanggar."],
+["Mana yang termasuk refactor?",["Menambah syarat belanja minimal Rp50.000","Mengganti nama a menjadi percentDiscount","Memperbaiki total yang salah"],1,"Refactor mengubah susunan, bukan hasilnya."],
+["Aturannya \"mulai Rp200.000\". Contoh mana yang paling mungkin menemukan tanda > yang seharusnya >=?",["Belanja Rp240.000","Belanja tepat Rp200.000","Belanja Rp90.000"],1,"Hanya nilai tepat di batas yang membedakan keduanya."],
+["Test batas langsung hijau karena kodenya sudah benar. Bagaimana memastikan test itu berguna?",["Merusak kodenya sebentar dan melihat test itu merah","Menjalankannya beberapa kali lagi","Menghapus test yang lain"],0,"Alarm perlu dicoba. Kembalikan kodenya sesudah itu."],
+["Math.max diganti dengan perbandingan biasa, semua total tetap sama, tetapi satu test merah. Apa yang salah?",["Test itu memeriksa cara, bukan hasil","Kode barunya pasti salah","Test-nya perlu dijalankan ulang"],0,"Test yang baik tetap hijau selama perilakunya sama."],
+["Apa yang ditemukan integration test tetapi tidak ditemukan unit test harga?",["Total yang ditolak aturan tabel di database","Pembulatan 10% yang salah","Tombol yang tidak bisa ditekan"],0,"Hanya test yang memakai PostgreSQL yang bertemu CHECK di tabel orders."],
+["Mengapa resetDatabase menolak database yang namanya tidak berakhir _test?",["Agar tidak mengosongkan database toko karena salah alamat","PostgreSQL hanya mengenal nama itu","Agar test berjalan lebih cepat"],0,"TRUNCATE menghapus semua pesanan. Pemeriksaan nama mencegah salah sasaran."],
+["Mengapa setiap test menyiapkan datanya sendiri?",["Agar database cepat penuh","Agar hasilnya tidak bergantung pada sisa test lain","Agar nama pembeli selalu berbeda"],1,"Test yang memakai sisa data bisa gagal hanya karena urutannya berubah."],
+["Test dengan database tiruan hijau, tetapi 5 sendok gagal dipesan. Mengapa?",["Tiruannya terlalu lambat","Database sungguhan tidak mengenal sendok","Tiruan hanya menjawab yang kita tulis, tanpa aturan database"],2,"Yang diuji adalah anggapan kita, bukan perilaku PostgreSQL."],
+["Bagian mana yang paling tepat diganti test double?",["Fungsi hitung harga","PostgreSQL toko","Penyedia pembayaran"],2,"Test tidak boleh memindahkan uang sungguhan. Dua yang lain murah dipakai aslinya."],
+["Ditemukan bug di hitungan total. Apa yang dikerjakan pertama?",["Menulis test yang gagal karena bug itu","Memperbaiki kodenya lalu merilis","Menaikkan coverage"],0,"Test itu membuktikan bug-nya ada, lalu membuktikan perbaikannya, lalu menjaganya."],
+["Lima sendok menjadi Rp0. Siapa yang menentukan total yang benar?",["Pemilik aturan, lalu dicatat di spesifikasi","Developer, saat memperbaiki kode","Database, lewat pesan errornya"],0,"Itu keputusan bisnis. Tebakan developer hanya mengganti satu kesalahan dengan yang lain."],
+["Sebuah test memakai Date.now() dua kali dan kadang gagal. Apa perbaikannya?",["Menjalankannya ulang sampai hijau","Menambah jeda satu detik","Memberikan waktunya dari luar sebagai nilai tetap"],2,"Dengan waktu tetap, hasilnya sama setiap kali dijalankan."],
+["Dua file integration test memakai database yang sama dan sering gagal. Apa penyebabnya?",["PostgreSQL hanya menerima satu test","File dijalankan bersamaan dan saling mengosongkan tabel","Nama filenya terlalu mirip"],1,"Jalankan bergantian dengan --test-concurrency=1, atau beri database masing-masing."],
+["Coverage kode Dimas 100%. Apa kesimpulan yang benar?",["Kodenya bebas bug","Semua baris pernah dijalankan, hasilnya belum tentu benar","Tidak perlu menulis test lagi"],1,"Potongan ganda tetap ada, karena gabungannya tidak pernah diperiksa."],
+["Bagian mana yang paling tidak sepadan diberi test otomatis?",["Pengembalian dana","Bug yang bulan lalu terjadi","Warna tombol di halaman promo"],2,"Tampilan dinilai dengan mata dan sering berubah."],
+["Ulangan pelajaran 2: Refactor-mu membuat test merah dan belum di-commit. Bagaimana kembali ke versi hijau terakhir?",["git restore pada file itu","git push","git tag"],0,"git restore mengembalikan file ke isi commit terakhir. Karena itu commit setiap kali hijau."],
+["Ulangan pelajaran 6: Mengapa npm run check tetap perlu walaupun test lulus?",["Test tidak bisa membaca file .ts","Node.js menjalankan TypeScript tanpa memeriksa tipenya","Tanpa itu, npm test tidak berjalan"],1,"Tipe dibuang saat dijalankan. Hanya tsc yang memeriksanya."],
+["Ulangan pelajaran 6: Mengapa rupiah disimpan sebagai bilangan bulat, dan potongan memakai Math.round?",["Agar angkanya bisa ditampilkan dengan titik","Agar tidak ada pecahan rupiah atau hasil hitung yang meleset","Karena database menolak semua angka besar"],1,"Pecahan tidak selalu tepat di komputer. Bulatkan sekali, di tempat yang jelas."],
+["Ulangan pelajaran 7: Apa yang terjadi pada DELETE FROM stock tanpa WHERE?",["Semua baris stok terhapus","PostgreSQL meminta konfirmasi","Hanya baris pertama yang terhapus"],0,"Tanpa WHERE, seluruh tabel menjadi sasaran. Itu alasan test memakai database terpisah."]
+]
+</script>
+</section>
+
+<section id="sumber"><h2>Sumber dan lanjutan</h2>
+<p>Mulai dari <a href="https://martinfowler.com/bliki/TestDrivenDevelopment.html">Martin Fowler, Test Driven Development</a>, yang selesai dibaca dalam lima menit. Lalu <a href="https://newsletter.kentbeck.com/p/canon-tdd">Kent Beck, Canon TDD</a>, dari orang yang memperkenalkan cara ini, lengkap dengan kesalahan yang sering terjadi di tiap langkah. Simpan <a href="https://nodejs.org/docs/latest-v24.x/api/test.html">dokumentasi test runner Node.js</a> sebagai rujukan. Semuanya berbahasa Inggris.</p>
+<p>Pelajaran berikutnya, <a href="15-debugging.html">Debugging</a>, membahas apa yang dilakukan saat total belanja salah, tetapi hanya untuk sebagian pembeli.</p>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+<nav class="pager" aria-label="Pindah pelajaran">
+<a href="13-halaman-web-interaktif.html"><span>Sebelumnya</span>13. Halaman web interaktif</a>
+<a href="15-debugging.html"><span>Berikutnya</span>15. Debugging</a>
+</nav>
+</div>
+</article>
+</body>
+</html>
