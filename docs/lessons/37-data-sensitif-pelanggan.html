@@ -169,12 +169,13 @@ export function maskEmail(email: string): string {
     id: customer.id,
     name: customer.name,
     phone: maskPhone(customer.phone),
-    email: maskEmail(customer.email),
+    email: customer.email && maskEmail(customer.email),
     orders: orders.rows,
   };
 }</pre>
 <ul>
 <li><b>Kolom disebut satu per satu</b>, di query dan di jawabannya. Dengan <code>SELECT *</code>, kolom baru ikut terkirim tanpa ada yang memutuskan.</li>
+<li><b>Email boleh kosong.</b> Pembeli tanpa akun tidak punya email, jadi <code>maskEmail</code> hanya dipanggil jika email-nya ada. Tanpa pemeriksaan itu, mencari pembeli seperti ini dijawab 500.</li>
 <li><b>Tidak ada daftar pelanggan.</b> Staf harus memasukkan nomor lengkap yang disebut pelanggan, dan menerima paling banyak satu orang.</li>
 <li><b>Nomor dikirim lewat <code>POST</code>.</b> Dengan <code>?phone=...</code>, nomor itu tersimpan di riwayat browser dan log server.</li>
 </ul>
@@ -451,8 +452,7 @@ const clean = await sharp(original).rotate().jpeg().toBuffer();</pre>
 <pre>UPDATE customers SET
   name = 'Pelanggan ' || id,
   email = 'pelanggan' || id || '@example.com',
-  phone = regexp_replace(lpad(id::text, 12, '0'),
-    '(.{4})(.{4})(.{4})', '\1-\2-\3'),
+  phone = lpad(id::text, 12, '0'),
   address = 'Jalan Contoh ' || id || ', Kota Contoh';</pre>
 <p><b>Hati-hati:</b> perintah ini mengganti seluruh pelanggan. Jalankan hanya pada salinan, setelah memeriksa nama server dan database di prompt. Kami menjalankannya pada tabel salinan.</p>
 <p>Hasilnya tetap belum anonim. ID-nya sama dengan production, dan riwayat belanjanya asli. Catatan bebas, file unggahan, tabel session, dan penerima di <code>orders</code> juga perlu dibersihkan. Kalau ragu, kembali ke data buatan.</p>
