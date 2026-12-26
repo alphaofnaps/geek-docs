@@ -224,7 +224,7 @@ CREATE TABLE reporting.heartbeat (
 INSERT INTO reporting.heartbeat VALUES (1, now());</pre>
 <pre>// src/heartbeat.ts, berjalan di aplikasi
 setInterval(() =&gt; {
-  db.query('UPDATE reporting.heartbeat SET beat_at = now()')
+  pool.query('UPDATE reporting.heartbeat SET beat_at = now()')
     .catch((error) =&gt;
       console.error('heartbeat_failed', error.message));
 }, 5000);</pre>
@@ -273,9 +273,9 @@ SELECT pg_last_wal_replay_lsn() &gt;= '0/CE102E08'::pg_lsn;</pre>
 SELECT o.id AS order_id, o.created_at AS ordered_at,
        p.id AS product_id, p.name AS product_name,
        p.category, oi.quantity, oi.unit_price
-FROM orders o
-JOIN order_items oi ON oi.order_id = o.id
-JOIN products p     ON p.id = oi.product_id
+FROM ordering.orders o
+JOIN ordering.order_items oi ON oi.order_id = o.id
+JOIN catalog.products p      ON p.id = oi.product_id
 WHERE o.status &lt;&gt; 'cancelled';
 
 CREATE ROLE shop_report LOGIN;
@@ -285,12 +285,12 @@ GRANT SELECT ON reporting.sales, reporting.heartbeat
   TO shop_report;
 GRANT SELECT, UPDATE ON reporting.heartbeat TO shop_app;
 ALTER ROLE shop_report SET statement_timeout = '5min';</pre>
-<p>View itu adalah pintu yang disepakati di <a href="41-modular-monolith.html">pelajaran 41</a>: tim pemilik tabel menerbitkannya, dan laporan tidak menyentuh tabel aslinya. Nama, HP, dan alamat pelanggan tidak ada di dalamnya. Saat <code>shop_report</code> mencoba membaca <code>customers</code>, jawabannya <code>permission denied</code>.</p>
+<p>View itu adalah pintu yang disepakati di <a href="41-modular-monolith.html">pelajaran 41</a>: tim pemilik tabel menerbitkannya, dan laporan tidak menyentuh tabel aslinya. Nama skema <code>ordering</code> dan <code>catalog</code> juga berasal dari sana. Di data latihan semua tabel masih di <code>public</code>, jadi lepas awalan itu jika mencobanya. Nama, HP, dan alamat pelanggan tidak ada di dalamnya. Saat <code>shop_report</code> mencoba membaca <code>customers</code>, jawabannya <code>permission denied</code>.</p>
 <p>Pengguna <code>shop_report</code> juga tersalin, jadi ia bisa masuk ke kedua server. Supaya laporan tidak kembali ke primary karena salah alamat, taruh baris ini <b>paling atas</b> di <code>pg_hba.conf</code> milik <code>db-1</code>:</p>
 <pre>host all shop_report all reject</pre>
 <p>Lalu aplikasi punya dua kumpulan koneksi:</p>
 <pre>// src/db.ts
-export const db = new pg.Pool({
+export const pool = new pg.Pool({
   connectionString: process.env.DATABASE_URL,        // db-1
   max: 10, connectionTimeoutMillis: 2000,
 });
@@ -330,7 +330,7 @@ export async function queryReport(
 }</pre>
 <p>Tiga keputusan ada di sana:</p>
 <ul>
-<li><b>Pemanggil memilih dengan sengaja.</b> Laporan memanggil <code>queryReport</code>, kode lain memakai <code>db</code>. Alat yang mengirim setiap <code>SELECT</code> ke replica secara otomatis tidak tahu mana yang boleh basi.</li>
+<li><b>Pemanggil memilih dengan sengaja.</b> Laporan memanggil <code>queryReport</code>, kode lain memakai <code>pool</code>. Alat yang mengirim setiap <code>SELECT</code> ke replica secara otomatis tidak tahu mana yang boleh basi.</li>
 <li><b>Umur data ikut dikirim.</b> <code>asOf</code> dibaca sebelum laporannya, jadi isinya tidak lebih tua dari itu. Halaman menulis "Data sampai 10.31 WIB", dan jika <code>isStale</code>, "Data sedang tertinggal".</li>
 <li><b>Tidak ada cadangan ke primary.</b> Saat kami mematikan replica, laporan gagal dan halamannya cukup menulis "Laporan sedang tidak tersedia". Kalau laporan dialihkan ke <code>db-1</code>, masalah awal kembali tepat saat sistem sedang terganggu.</li>
 </ul>

@@ -199,7 +199,7 @@ createServer(async (request, response) =&gt; {
 <tr><td>Sekitar 0,3 detik</td><td>0,4 detik</td><td>13 ms</td><td>0</td></tr>
 <tr><td>Sekitar 20 detik (<code>DELAY_MS=20000</code>)</td><td>3,3 detik</td><td>21 ms</td><td>0</td></tr>
 </table></div>
-<p>Pada baris kedua, aplikasi menyerah setelah tiga detik dan menyimpan pesanannya sebagai "menunggu pembayaran". Katalog tidak terasa bedanya. Dua uji ini dijalankan setelah perbaikan yang dibahas nanti.</p>
+<p>Pada baris kedua, aplikasi menyerah setelah tiga detik dan menyimpan pesanannya sebagai "menunggu pembayaran". Kedua perilaku itu dipasang sesudah gangguan penyedia di promo sebelumnya, yang ceritanya ada di <a href="33-timeout-dan-retry.html">pelajaran 33</a>. Katalog tidak terasa bedanya. Dua uji ini dijalankan setelah perbaikan yang dibahas nanti.</p>
 <p>Mengapa checkout tidak ikut memacetkan katalog dijelaskan di <a href="33-timeout-dan-retry.html#k-transaction">pelajaran 33</a>.</p>
 
 <h3 id="k-izin">Hanya menguji sistem sendiri</h3>
@@ -296,6 +296,7 @@ export function checkout() {
     name: 'Pembeli Uji',
     phone: ['0000', '0000', digits].join('-'),
     address: 'Jalan Contoh 1, Kota Contoh',
+    region: 'java',
     method: Math.random() &lt; 0.5 ? 'cod' : 'transfer',
     items: [{ product_id: pick(20), quantity: 1 }],
   }), {

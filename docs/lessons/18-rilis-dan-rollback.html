@@ -204,7 +204,7 @@ $ ops/build-image.sh 1.1.1
 toko-app:1.1.1 sudah ada. Pakai nomor baru.</pre>
 <p>File itu berukuran 60 MB. Jika container di server langsung mati dengan pesan <code>exec format error</code>, prosesornya tidak cocok. Periksa server dengan <code>uname -m</code>: <code>x86_64</code> berarti <code>linux/amd64</code>, dan <code>aarch64</code> berarti <code>linux/arm64</code>. Pesan yang sama saat membangun berarti Docker di laptopmu belum bisa meniru prosesor lain.</p>
 <h4>Mengapa tidak memakai registry?</h4>
-<p>Mengirim lewat <a href="05-docker-dasar.html#k-registry">registry</a> adalah cara yang umum. Laptop melakukan <code>push</code>, server melakukan <code>pull</code>, dan hanya layer yang berubah yang dikirim. Untuk itu server perlu login ke registry, dan ada satu layanan lagi yang bisa mati atau ditagih. Dengan satu server dan satu orang yang merilis, <code>scp</code> cukup. Registry menjadi sepadan saat servernya bertambah, atau saat image dibuat oleh mesin seperti di <a href="22-ci-cd.html">pelajaran 22</a>. Nomor versi dan langkah lainnya tidak berubah.</p>
+<p>Mengirim lewat <a href="05-docker-dasar.html#k-registry">registry</a> adalah cara yang umum. Laptop melakukan <code>push</code>, server melakukan <code>pull</code>, dan hanya layer yang berubah yang dikirim. Untuk itu server perlu login ke registry, dan ada satu layanan lagi yang bisa mati atau ditagih. Dengan satu server dan satu orang yang merilis, <code>scp</code> cukup. Registry menjadi sepadan saat servernya bertambah, atau saat image dibuat oleh mesin seperti di <a href="22-ci-cd.html">pelajaran 22</a>. Langkah rilisnya tetap sama. Hanya penomorannya yang akan diganti di sana: mesin memberi nomor sendiri, tanpa tag Git.</p>
 
 <h3 id="k-konfigurasi">Konfigurasi per lingkungan: di luar image</h3>
 <p>Image yang sama harus bisa berjalan di staging dan production. Jadi semua yang <b>berbeda</b> di antara keduanya diletakkan di luar image, sebagai environment variable. Kalau alamat atau password ikut ditulis di kode, setiap lingkungan butuh image sendiri, dan yang kamu coba bukan lagi yang kamu rilis.</p>
@@ -250,7 +250,7 @@ services:
     volumes:
       - db-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
       interval: 5s
 
 volumes:
@@ -528,7 +528,7 @@ HAVING count(*) &gt; 1;
 
  recipient_name | jumlah |      nomor
 ----------------+--------+------------------
- Tika           |      3 | {1043,1044,1045}</pre>
+ Tika           |      3 | {1351,1352,1353}</pre>
 <p>Stok pancinya juga sudah turun tiga. Bu Ratna menanyakan lewat chat pesanan mana yang dimaksud, lalu membatalkan dua lainnya di halaman admin, agar stoknya kembali dan alasannya tercatat. <b>Jangan menghapus barisnya langsung di database.</b> Pembeli yang hanya mencoba sekali juga perlu dikabari, karena pesanannya ternyata masuk. Mencegah pesanan ganda sejak awal dibahas di <a href="34-idempotency.html">pelajaran 34</a>.</p>
 <p>Terakhir, rapikan Git. Tag 1.1.0 dibiarkan, dan <code>main</code> harus kembali ke keadaan yang boleh dirilis: betulkan kodenya, atau batalkan dengan <code>git revert</code>. Kalau tidak, rilis berikutnya membawa kesalahan yang sama.</p>
 

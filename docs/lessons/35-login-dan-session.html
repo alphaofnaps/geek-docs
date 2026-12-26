@@ -95,13 +95,17 @@
 </table></div>
 <p>Authentication yang benar tidak membuat authorization ikut benar. Contoh yang salah: <code>GET /orders?customer_id=1</code> hanya memeriksa "sudah login". Tika yang sudah login tinggal mengganti angkanya untuk membaca pesanan Wulan. Toko mengambil ID pelanggan dari session, bukan dari alamat:</p>
 <pre>const customer = await requireCustomer(request);
-const orders = await db.query(
+const orders = await pool.query(
   `SELECT id::integer, status, total FROM orders
    WHERE customer_id = $1 ORDER BY id DESC LIMIT 20`, [customer.id]);</pre>
+<p>Halaman "Pesanan saya" ini dibuka setiap pelanggan yang login, dan belum ada index untuk mencari pesanan menurut pelanggan. Pasang lewat <a href="23-mengubah-struktur-tabel.html#k-file">file migrasi</a> tersendiri, seperti di <a href="26-index.html#k-pasang">pelajaran 26</a>:</p>
+<pre>-- no-transaction
+CREATE INDEX CONCURRENTLY orders_customer_id_created_at_idx
+  ON orders (customer_id, created_at, id);</pre>
 <p>Pelajaran ini membuktikan siapa yang datang. Mengganti ID di alamat dibahas di <a href="36-keamanan-dasar-aplikasi.html">Keamanan dasar aplikasi</a>, dan siapa boleh melihat data apa di <a href="37-data-sensitif-pelanggan.html">Data sensitif pelanggan</a>.</p>
 
 <h3 id="k-tabel">Tabel baru: akun, session, dan percobaan</h3>
-<p>Tidak semua pembeli punya akun, jadi password tidak ditaruh di <code>customers</code>. Akun menjadi tabel sendiri, dengan hubungan satu ke satu. Ini <code>db/auth.sql</code>:</p>
+<p>Tidak semua pembeli punya akun, jadi password tidak ditaruh di <code>customers</code>. Akun menjadi tabel sendiri, dengan hubungan satu ke satu. Ini <code>db/auth.sql</code>, yang di toko menjadi <a href="23-mengubah-struktur-tabel.html#k-file">file migrasi</a> berikutnya. Tabel <code>customers</code> dari <a href="11-merancang-tabel.html">pelajaran 11</a> belum punya email, jadi di toko kolom itu ditambahkan lebih dulu dengan <code>ALTER TABLE customers ADD COLUMN email text</code>. Data latihan sudah memilikinya:</p>
 <pre>CREATE UNIQUE INDEX customers_email_lower_key
   ON customers (lower(email));
 
@@ -299,7 +303,7 @@ $argon2id$v=19$m=19456,t=2,p=1$bWWpjSwp...$OkiIAP0H...</pre>
 ) {
   const attempt = await countAttempt("login", email, ip, response);
 
-  const found = await db.query&lt;Account&gt;(
+  const found = await pool.query&lt;Account&gt;(
     `SELECT a.customer_id, a.password_hash, a.password_scheme
      FROM customer_accounts a JOIN customers c ON c.id = a.customer_id
      WHERE lower(c.email) = $1`, [email]);
@@ -326,7 +330,7 @@ $argon2id$v=19$m=19456,t=2,p=1$bWWpjSwp...$OkiIAP0H...</pre>
   if (account.password_scheme !== "argon2id"
       || needsRehash(account.password_hash)) {
     // Hanya jika belum diganti orangnya sementara itu.
-    await db.query(
+    await pool.query(
       `UPDATE customer_accounts
        SET password_hash = $2, password_scheme = 'argon2id'
        WHERE customer_id = $1 AND password_hash = $3`,
@@ -393,12 +397,12 @@ export async function countAttempt(
 ): Promise&lt;string&gt; {
   const { minutes, perAccount, perIp } = LIMITS[kind];
   const key = sha256(email);
-  const added = await db.query&lt;{ id: string }&gt;(
+  const added = await pool.query&lt;{ id: string }&gt;(
     `INSERT INTO auth_attempts (kind, account_key, ip)
      VALUES ($1, $2, $3) RETURNING id`, [kind, key, ip]);
   const id = added.rows[0]!.id;
 
-  const counted = await db.query&lt;{ account: number; ip: number }&gt;(
+  const counted = await pool.query&lt;{ account: number; ip: number }&gt;(
     `SELECT
        count(*) FILTER (WHERE account_key = $2)::integer AS account,
        count(*) FILTER (WHERE ip = $3)::integer AS ip
@@ -475,7 +479,7 @@ export const sha256 = (text: string) =&gt;
 ): Promise&lt;Customer&gt; {
   const token = readCookie(request, CUSTOMER.cookie);
   if (!token) throw NOT_LOGGED_IN();
-  const found = await db.query&lt;Customer&gt;(
+  const found = await pool.query&lt;Customer&gt;(
     `SELECT c.id, c.name, c.email
      FROM sessions s JOIN customers c ON c.id = s.customer_id
      WHERE s.token_hash = $1 AND s.expires_at &gt; now()
@@ -534,7 +538,7 @@ $ curl -sS -b jar http://localhost:3100/account
 ) {
   await end(request, response, kind); // session lama di browser ini
   const token = newToken();
-  await db.query(
+  await pool.query(
     `INSERT INTO sessions (token_hash, ${column}, expires_at)
      VALUES ($1, $2, now() + make_interval(secs =&gt; $3))`,
     [sha256(token), id, kind.maxAge]);
@@ -676,7 +680,7 @@ $ curl -sS -X PUT --json @baru.json http://localhost:3000/password
 
   // Kode yang sama tidak boleh dipakai dua kali.
   const step = Math.floor(now / 1000 / PERIOD) + delta;
-  const claimed = await db.query(
+  const claimed = await pool.query(
     `UPDATE staff SET totp_last_step = $2
      WHERE id = $1 AND totp_last_step &lt; $2`, [staffId, step]);
   return claimed.rowCount === 1;
@@ -684,7 +688,7 @@ $ curl -sS -X PUT --json @baru.json http://localhost:3000/password
 <ul>
 <li><b><code>window: 1</code></b> menerima satu kode sebelum dan sesudahnya, karena jam HP bisa meleset sedikit.</li>
 <li><b><code>totp_last_step</code></b> membuat setiap kode sekali pakai. Orang yang mengintip kodenya tidak bisa memakainya lagi.</li>
-<li><b><code>decrypt</code></b> ada karena rahasia TOTP harus bisa dibaca lagi, jadi tidak bisa di-hash. Rahasianya dienkripsi dengan <code>TOTP_KEY</code> dari <code>.env</code>. Tabel yang bocor tanpa kunci itu tidak berguna.</li>
+<li><b><code>decrypt</code></b> ada karena rahasia TOTP harus bisa dibaca lagi, jadi tidak bisa di-hash. Rahasianya dienkripsi dengan <code>TOTP_KEY</code> dari <code>.env</code>, yang diteruskan di <code>environment</code> milik service <code>app</code> dalam <code>ops/compose.yaml</code> sebagai <code>TOTP_KEY: "${TOTP_KEY:?}"</code>. Tabel yang bocor tanpa kunci itu tidak berguna.</li>
 </ul>
 <p>Kode 6 angka hanya punya sejuta kemungkinan, jadi percobaannya ikut dibatasi: lima kali per akun dalam 15 menit.</p>
 <h4>Kalau HP-nya hilang</h4>
@@ -716,7 +720,7 @@ $ curl -sS -X PUT --json @baru.json http://localhost:3000/password
   email: string, password: string, code: string, ip: string,
 ) {
   const attempt = await countAttempt("staff_login", email, ip, response);
-  const found = await db.query&lt;{
+  const found = await pool.query&lt;{
     id: number; password_hash: string; totp_secret: string;
   }&gt;(
     `SELECT id, password_hash, totp_secret FROM staff

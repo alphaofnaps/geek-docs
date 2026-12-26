@@ -588,14 +588,14 @@ async function tellScreens(orderId: number): Promise&lt;void&gt; {
 <li><b>Gagal berarti mulai lagi.</b> Koneksi ke RabbitMQ putus, semua layar diputus, dan semuanya kembali dengan <code>snapshot</code>. Selama RabbitMQ mati, aplikasi menjawab <code>503</code>, bukan berpura-pura tersambung.</li>
 </ul>
 <p>Dua fungsi baca itu ada di <code>src/admin/waiting.ts</code>. Isinya query "Siap dikemas" yang lama, tanpa kolom pembeli:</p>
-<pre>import { db } from "../db.ts";
+<pre>import { pool } from "../db.ts";
 
 export type Item = { name: string; quantity: number };
 export type WaitingOrder = { id: number; items: Item[] };
 
 // Semua pesanan yang menunggu diambil, yang tertua di atas.
 export async function listWaitingOrders(): Promise&lt;WaitingOrder[]&gt; {
-  const found = await db.query&lt;WaitingOrder&gt;(
+  const found = await pool.query&lt;WaitingOrder&gt;(
     `SELECT o.id::integer AS id,
             json_agg(json_build_object(
               'name', p.name, 'quantity', i.quantity)) AS items
@@ -611,7 +611,7 @@ export async function listWaitingOrders(): Promise&lt;WaitingOrder[]&gt; {
 export async function findWaitingOrder(id: number): Promise&lt;
   { waiting: true; items: Item[] } | { waiting: false; reason: string }
 &gt; {
-  const found = await db.query&lt;
+  const found = await pool.query&lt;
     { status: string; taken: boolean; items: Item[] }&gt;(
     `SELECT o.status, h.order_id IS NOT NULL AS taken,
             json_agg(json_build_object(

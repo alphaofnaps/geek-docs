@@ -52,7 +52,9 @@
 <pre>19:14:02 INFO Aplikasi mulai
 19:16:40 INFO Pesanan dibuat</pre>
 <p>Log ini tidak bisa menjawab pertanyaan Sari. Jadi, kamu menambah satu catatan untuk setiap request yang selesai: alamatnya, statusnya, dan lamanya. Kodenya ada di bagian Konsep. Setelah dirilis, catatan delapan menit pada jam ramai diringkas dengan skrip pendek:</p>
-<pre>$ docker logs toko-app 2&gt;&amp;1 | node percentiles.ts
+<pre>$ cd /srv/toko
+$ sudo docker compose logs --no-log-prefix app \
+    | node percentiles.ts
 GET /products/:id  n=4801   avg=60    p50=44    p95=172   p99=243
 semua              n=9139   avg=198   p50=38    p95=1238  p99=2236
 GET /products      n=1441   avg=1023  p50=929   p95=2363  p99=2757
@@ -121,8 +123,8 @@ export function log(level: Level, event: string, fields = {}) {
 <li><b>Satuan ada di nama kolom</b>, seperti <code>db_ms</code>. Tanpa itu, orang harus menebak milidetik atau detik.</li>
 <li><b><code>route</code> dan <code>path</code> dipisah.</b> <code>path</code> berisi <code>/products/3382</code>, sedangkan <code>route</code> berisi polanya, <code>/products/:id</code>. Dengan pola itu, 5.000 halaman produk bisa dihitung sebagai satu alamat.</li>
 </ul>
-<p>Aplikasi cukup menulis ke layar (<code>stdout</code>). Docker yang menyimpannya, dan kamu membacanya dengan <code>docker logs</code>. Untuk mencari di dalamnya, pakai <code>jq</code>, program yang membaca JSON dari terminal. Contohnya, katalog yang lebih lama dari 2,3 detik:</p>
-<pre>$ docker logs toko-app 2&gt;&amp;1 \
+<p>Aplikasi cukup menulis ke layar (<code>stdout</code>). Docker yang menyimpannya, dan kamu membacanya dengan <code>docker compose logs</code> di <code>/srv/toko</code>. Pilihan <code>--no-log-prefix</code> membuang nama container di depan setiap baris, supaya yang tersisa JSON utuh. Untuk mencari di dalamnya, pakai <code>jq</code>, program yang membaca JSON dari terminal. Contohnya, katalog yang lebih lama dari 2,3 detik:</p>
+<pre>$ sudo docker compose logs --no-log-prefix app \
   | jq -c 'select(.route == "/products" and .ms &gt; 2300)
            | [.time, .ms, .db_ms]' | head -n 3
 ["2030-12-01T12:14:28.032Z",2331,2134]
@@ -184,10 +186,11 @@ context.run(current, async () =&gt; {
 HTTP/1.1 500 Internal Server Error
 X-Request-Id: 3759431d-5051-4dbe-96a1-0cc4b2eb6833
 ...
-{"error":"Terjadi gangguan",
+{"error":"Terjadi gangguan","code":"internal_error",
  "request_id":"3759431d-5051-4dbe-96a1-0cc4b2eb6833"}</pre>
 <p>Pelanggan cukup mengirim kode itu lewat chat. Kamu mencarinya, dan langsung menemukan penyebabnya: aplikasi tidak menemukan server database bernama <code>db</code>.</p>
-<pre>$ docker logs toko-app 2&gt;&amp;1 | grep 3759431d
+<pre>$ sudo docker compose logs --no-log-prefix app \
+    | grep 3759431d
 {"time":"2030-12-01T12:36:54.381Z","level":"error",
  "event":"request_failed",
  "request_id":"3759431d-5051-4dbe-96a1-0cc4b2eb6833",
@@ -573,10 +576,12 @@ groups:
 <li><b>Catat sambil berjalan.</b> Tulis jam, yang dilihat, dan yang diubah.</li>
 <li><b>Pastikan pulih</b> dari metrik, bukan dari perasaan. Baru setelah itu cari penyebabnya dengan tenang.</li>
 </ol>
-<p>Sebelum menyalakan ulang apa pun, simpan log-nya jika hanya butuh beberapa detik, misalnya <code>docker logs toko-app &gt; gangguan.log 2&gt;&amp;1</code>. Menghapus container ikut menghapus log-nya.</p>
+<p>Sebelum menyalakan ulang apa pun, simpan log-nya jika hanya butuh beberapa detik, misalnya <code>sudo docker compose logs --no-log-prefix app &gt; ~/gangguan.log</code>. Menghapus container ikut menghapus log-nya.</p>
 <h4>Malam itu di Sudut Dapur</h4>
 <p>Dimas mengusulkan mengubah query-nya malam itu juga. Bayu memilih yang lebih cepat: tulisan "Terjual" di katalog dan halaman produk dimatikan lewat environment variable, lalu aplikasi dinyalakan ulang.</p>
 <pre>const showSold = process.env.SHOW_SOLD_COUNT !== 'off';</pre>
+<p>Container hanya menerima nama yang disebut Compose. Karena itu saklarnya sudah terdaftar di <code>environment</code> milik service <code>app</code> dalam <code>ops/compose.yaml</code>, dengan nilai bawaan menyala, dan Bayu tinggal menulis <code>SHOW_SOLD_COUNT=off</code> di <code>.env</code>:</p>
+<pre>      SHOW_SOLD_COUNT: "${SHOW_SOLD_COUNT:-on}"</pre>
 <div class="scroll"><table>
 <tr><th>Keadaan, 19 request/detik</th><th>p99 katalog</th><th>p99 halaman produk</th></tr>
 <tr><td>"Terjual" tampil</td><td>2.757 ms</td><td>243 ms</td></tr>

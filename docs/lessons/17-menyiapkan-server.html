@@ -378,15 +378,17 @@ services:
     volumes:
       - db-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
       interval: 5s
 
 volumes:
   db-data:</pre>
-<p>Tiga hal yang perlu diperhatikan:</p>
+<p>Lima hal yang perlu diperhatikan:</p>
 <ul>
 <li><b>Port</b> aplikasi memakai <code>127.0.0.1</code>, dan database tidak punya <code>ports</code>.</li>
 <li><b>Data</b> database ada di volume <code>db-data</code>, jadi tetap ada saat containernya diganti.</li>
+<li><b>Healthcheck</b> database bertanya lewat <code>127.0.0.1</code>. Saat pertama kali dibuat, PostgreSQL menyala sebentar tanpa jaringan untuk menyiapkan isinya, dan pemeriksaan tanpa <code>-h</code> sudah menganggapnya siap.</li>
+<li><b>Pengguna</b> database masih <code>postgres</code>, yang boleh melakukan apa saja. <a href="19-backup-database.html#k-cegah">Pelajaran 19</a> menggantinya dengan <code>shop_app</code>, yang tidak bisa menghapus tabel.</li>
 <li><b>Password</b> tidak tertulis. <code>${DB_PASSWORD:?}</code> diambil dari <code>.env</code>, dan tanda <code>:?</code> membuat Compose berhenti jika nilainya kosong.</li>
 </ul>
 <p><code>toko-app:1.0.0</code> adalah image aplikasi toko. Cara membuat, mengirim, dan menggantinya dibahas di <a href="18-rilis-dan-rollback.html">pelajaran 18</a>.</p>
@@ -708,8 +710,11 @@ Rahasia: pengelola password, map "Server toko"
    Cek: sudo ufw status
 5. apt upgrade, pasang apt-upgrades.conf dan
    journald.conf.
-6. Pasang daemon.json, lalu Docker dan Caddy.
+6. Pasang Docker, lalu daemon.json ke /etc/docker,
+   restart Docker, lalu pasang Caddy.
    Cek: systemctl is-enabled docker caddy
+   Cek: sudo docker info -f '{{.LoggingDriver}}'
+   menjawab local
 7. Buat /srv/toko, photos (pemilik 1000), .env,
    lalu salin compose.yaml.
 8. Buat admin-tunnel, pasang key komputer toko.

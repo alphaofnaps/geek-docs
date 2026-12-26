@@ -118,7 +118,7 @@ src/                       src/
   warehouse/                 pages/       halaman gabungan
   reports/                   connect-modules.ts
   db.ts                      db.ts</pre>
-<p><code>orders/</code> dan <code>ordering/</code> digabung, begitu juga <code>payments/</code> dan <code>refunds/</code>. Laporan persediaan pindah ke Keuangan, karena merekalah yang tahu artinya.</p>
+<p><code>orders/</code> dan <code>ordering/</code> digabung, begitu juga <code>payments/</code> dan <code>refunds/</code>. Nama foldernya kini <code>payment/</code>, tanpa "s", jadi setiap <code>src/payments/...</code> dari pelajaran <a href="31-solid-1.html">31</a> sampai <a href="34-idempotency.html">34</a> menjadi <code>src/payment/...</code>. Laporan persediaan pindah ke Keuangan, karena merekalah yang tahu artinya.</p>
 <p>Mengapa tidak menurut jenis file, misalnya <code>queries/</code>, <code>pages/</code>, dan <code>services/</code>? Coba bayangkan permintaan "tampilkan letak rak di daftar ambil":</p>
 <div class="scroll"><table>
 <tr><th>Susunan</th><th>Yang disentuh</th><th>Tim lain di folder itu</th></tr>
@@ -164,7 +164,7 @@ export {
      FROM stored_items s
      JOIN inventory_costs c USING (product_id)`,</pre>
 <p>Sekarang Keuangan bertanya kepada Gudang, lalu mengalikannya dengan harga pokok miliknya sendiri. Pintu Gudang menawarkan <code>getOnHand</code>, dan ini <code>src/finance/inventory-value.ts</code>:</p>
-<pre>import { db } from "../db.ts";
+<pre>import { pool } from "../db.ts";
 import { getOnHand, type OnHand } from "../warehouse/index.ts";
 
 type Cost = { productId: number; unitCost: number };
@@ -181,7 +181,7 @@ export function totalValue(shelves: OnHand[], costs: Cost[]) {
 }
 
 export async function inventoryValue() {
-  const costs = await db.query&lt;Cost&gt;(
+  const costs = await pool.query&lt;Cost&gt;(
     `SELECT product_id AS "productId", unit_cost AS "unitCost"
      FROM finance.inventory_costs`,
   );
@@ -292,7 +292,8 @@ async function refundableAmount(client: pg.PoolClient, orderId: number) {
   );
   const result = await client.query&lt;{ amount: number }&gt;(
     `SELECT ((SELECT coalesce(sum(amount), 0)
-              FROM payment.payments WHERE order_id = $1)
+              FROM payment.payments
+              WHERE order_id = $1 AND status = 'paid')
            - (SELECT coalesce(sum(amount), 0)
               FROM payment.refunds WHERE order_id = $1))::integer
        AS amount`,
@@ -301,7 +302,7 @@ async function refundableAmount(client: pg.PoolClient, orderId: number) {
   return result.rows[0]?.amount ?? 0;
 }</pre>
 <p>Kami mencoba 20 pengembalian dana bersamaan, masing-masing Rp100.000, untuk pembayaran Rp240.000. Dengan kunci itu, tepat dua yang diterima, dalam lima putaran. Saat <code>FOR UPDATE</code> kami hapus dan pembayarannya belum pernah dikembalikan, sembilan yang lolos dan toko mengembalikan Rp900.000. Penjelasan kuncinya ada di <a href="16-transaction-database.html#k-forupdate">pelajaran 16</a>.</p>
-<p>Sekarang Pembayaran tidak mengenal Pesanan. Arahnya tinggal satu: Pesanan memakai Pembayaran. Kabar "uang masuk" dari <a href="34-idempotency.html">pelajaran 34</a> mengikuti arah yang sama. Pesanan menerima kabarnya, meminta Pembayaran mencatat uangnya, lalu memutuskan apakah pesanan menjadi lunas.</p>
+<p>Sekarang Pembayaran tidak mengenal Pesanan. Arahnya tinggal satu: Pesanan memakai Pembayaran. Ini <b>kebalikan</b> dari pelajaran 31 dan 34, yang kode pembayarannya membaca dan mengubah pesanan. Kabar "uang masuk" dari <a href="34-idempotency.html">pelajaran 34</a> mengikuti arah yang sama. Pesanan menerima kabarnya, meminta Pembayaran mencatat uangnya, lalu memutuskan apakah pesanan menjadi lunas.</p>
 <p>Cara kedua dipakai untuk <code>preparePayment</code> dari <a href="31-solid-1.html">pelajaran 31</a>, yang masih memanggil penghitung total milik Pesanan. Total adalah urusan Pesanan, jadi Pesanan yang menghitungnya, lalu memberikan angkanya saja ke Pembayaran.</p>
 <p class="note"><b>Disederhanakan</b>: key pencegah pengembalian ganda dari <a href="34-idempotency.html">pelajaran 34</a> tidak ditampilkan agar kodenya pendek. Di toko, key itu tetap dipakai. Fungsi <code>insertRefund</code> hanya berisi satu <code>INSERT</code>. Penyedia pembayaran dari pelajaran 32 ikut pindah ke <code>src/payment/providers/</code>, tetapi tidak ikut dalam uji halaman ini.</p>
 <h3 id="k-periksa">Memeriksa batas otomatis di CI</h3>
@@ -521,8 +522,12 @@ CREATE SCHEMA warehouse;
 CREATE SCHEMA finance;
 
 GRANT USAGE ON SCHEMA
-  catalog, ordering, payment, warehouse, finance TO shop_app;</pre>
-<p>Nama tabel lalu ditulis lengkap, misalnya <code>warehouse.stored_items</code>. Pemiliknya langsung terlihat di setiap query. Databasenya tetap satu, jadi backup, transaction, dan biayanya tidak berubah.</p>
+  catalog, ordering, payment, warehouse, finance TO shop_app;
+-- Tabel yang dibuat nanti di skema ini mendapat izin yang sama.
+ALTER DEFAULT PRIVILEGES
+  IN SCHEMA catalog, ordering, payment, warehouse, finance
+  GRANT SELECT, INSERT, UPDATE ON TABLES TO shop_app;</pre>
+<p>Perintah ini dan pemindahan tabel di bawah masuk ke <a href="23-mengubah-struktur-tabel.html#k-file">file migrasi</a>. Pembuatan pengguna dan passwordnya tidak, karena password tidak boleh masuk Git. Nama tabel lalu ditulis lengkap, misalnya <code>warehouse.stored_items</code>. Pemiliknya langsung terlihat di setiap query. Databasenya tetap satu, jadi backup, transaction, dan biayanya tidak berubah.</p>
 <h4>Memindahkan tabel saat toko buka</h4>
 <p>Kode lama masih menulis <code>stored_items</code> tanpa nama skema. PostgreSQL mencari nama seperti itu di daftar <code>search_path</code>. Jadi perlebar dulu daftarnya, baru pindahkan tabelnya:</p>
 <pre>ALTER ROLE shop_app SET search_path =
@@ -544,13 +549,13 @@ GRANT SELECT, INSERT, UPDATE, DELETE
 
 -- terakhir, setelah tidak ada kode lama yang memakainya
 REVOKE USAGE ON SCHEMA warehouse FROM shop_app;</pre>
-<p>Modul Gudang memakai koneksinya sendiri, <code>warehouseDb</code> di <code>src/db.ts</code>, dengan alamat dari <code>WAREHOUSE_DATABASE_URL</code>. Lihat yang terjadi jika ia mencoba membaca pesanan, atau jika modul lain membaca rak:</p>
+<p>Modul Gudang memakai koneksinya sendiri, <code>warehouseDb</code> di <code>src/db.ts</code>, dengan alamat dari <code>WAREHOUSE_DATABASE_URL</code>. Seperti nama lain, alamat itu harus diteruskan di <code>environment</code> milik service <code>app</code> dalam <code>ops/compose.yaml</code>. Lihat yang terjadi jika ia mencoba membaca pesanan, atau jika modul lain membaca rak:</p>
 <pre>shop_warehouse=&gt; SELECT status FROM ordering.orders LIMIT 1;
 ERROR:  permission denied for schema ordering
 
 shop_app=&gt; SELECT on_hand FROM warehouse.stored_items;
 ERROR:  permission denied for schema warehouse</pre>
-<p>Penjaga ini tidak bisa ditipu oleh nama tabel di dalam variabel. Katalog sudah punya pengguna terbatas sejak <a href="36-keamanan-dasar-aplikasi.html">pelajaran 36</a>, yaitu <code>shop_catalog</code>. Izinnya membaca <code>stock</code> sekarang dicabut, karena stok ditanyakan ke Pesanan.</p>
+<p>Penjaga ini tidak bisa ditipu oleh nama tabel di dalam variabel. Katalog sudah punya pengguna terbatas sejak <a href="36-keamanan-dasar-aplikasi.html">pelajaran 36</a>, yaitu <code>shop_catalog</code>. Izinnya membaca <code>stock</code> dan <code>order_items</code> sekarang dicabut, karena stok dan jumlah terjual ditanyakan ke Pesanan. Ia dan <code>shop_read</code> juga perlu <code>GRANT USAGE</code> pada skema yang dibacanya, dan <code>search_path</code> sendiri selama kodenya masih menulis <code>products</code> tanpa nama skema.</p>
 <p>Jangan pasang untuk semua modul sekaligus. Ada dua batas:</p>
 <ul>
 <li><b>Transaction tidak bisa melewati dua pengguna.</b> Pesanan dan Pembayaran masih menyimpan pembatalan bersama, jadi keduanya tetap memakai <code>shop_app</code>. Batas di antara mereka dijaga pemeriksa kode saja.</li>

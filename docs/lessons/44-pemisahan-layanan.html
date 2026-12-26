@@ -323,7 +323,7 @@ ERROR:  column "on_hand" does not exist</pre>
       }
       if (!response.ok) throw new Error(`Toko: ${response.status}`);
     });
-  await db.query(
+  await pool.query(
     `UPDATE warehouse.picking_orders SET status = 'handed_over'
      WHERE order_id = $1`, [orderId]);
 }</pre>
@@ -406,7 +406,9 @@ ERROR:  column "on_hand" does not exist</pre>
   });
 }</pre>
 <p>Kabarnya dikirim ke exchange milik Gudang, <code>warehouse.events</code>. Toko menerimanya di queue <code>shop.warehouse</code>, lalu menjalankan imbangannya:</p>
-<pre>// Membatalkan pesanan yang barangnya tidak ada di rak.
+<pre>const REASON = "Barang tidak ada di rak";
+
+// Membatalkan pesanan yang barangnya tidak ada di rak.
 // Aman dipanggil dua kali untuk kabar yang sama.
 export async function cancelUnfulfillable(
   client: Client, message: ItemMissing,
@@ -423,8 +425,17 @@ export async function cancelUnfulfillable(
   }
   await client.query(
     `UPDATE ordering.orders
-     SET status = 'cancelled', cancel_reason = 'barang tidak ada'
+     SET status = 'cancelled', version = version + 1
      WHERE id = $1`, [orderId]);
+  await client.query(
+    `INSERT INTO ordering.order_status_history (order_id, from_status,
+       to_status, changed_by, requested_by, reason)
+     VALUES ($1, 'paid', 'cancelled', 'warehouse', 'store', $2)`,
+    [orderId, REASON]);
+  const { rows: items } = await client.query(
+    `SELECT product_id AS "productId", quantity
+     FROM ordering.order_items WHERE order_id = $1
+     ORDER BY product_id`, [orderId]);
   // Kembalikan stok, kecuali barang yang memang tidak ada.
   await client.query(
     `UPDATE ordering.stock s
@@ -437,14 +448,14 @@ export async function cancelUnfulfillable(
   await addJob(client, "order_event", orderId, {
     id: crypto.randomUUID(), version: 1, type: "OrderCancelled",
     orderId, occurredAt: new Date().toISOString(),
-    previousStatus: "paid", requestedBy: "warehouse",
-    reason: "barang tidak ada",
+    previousStatus: "paid", requestedBy: "store",
+    reason: REASON, items,
   });
 }</pre>
 <p>Untuk pesanan 6000301, berisi dua Panci 20 cm dan satu Rak bumbu yang hilang, hasilnya:</p>
-<pre>   id    |  status   |  cancel_reason
----------+-----------+------------------
- 6000301 | cancelled | barang tidak ada
+<pre>   id    |  status   | requested_by |         reason
+---------+-----------+--------------+-------------------------
+ 6000301 | cancelled | store        | Barang tidak ada di rak
 
  product_id | quantity        sebelum dipesan: 1000
 ------------+----------
@@ -456,8 +467,9 @@ export async function cancelUnfulfillable(
  order_event  | OrderPaid      | done
  order_refund |                | done
  order_event  | OrderCancelled | done</pre>
-<p>Empat hal yang perlu diperhatikan:</p>
+<p>Lima hal yang perlu diperhatikan:</p>
 <ul>
+<li><b>Bentuk kabarnya sama dengan pembatalan biasa.</b> Bagi pembeli, yang meminta batal adalah toko, jadi <code>requestedBy</code> berisi <code>store</code>. Bahwa gudang yang mencatatnya tersimpan di <code>changed_by</code>. Isi <code>items</code> tetap dikirim, karena penerima lain mengandalkannya.</li>
 <li><b>Imbangan bukan kebalikan persis.</b> Stok Rak bumbu tidak kembali ke 1000, karena barangnya memang tidak ada. Kalau dikembalikan, toko akan menjualnya lagi.</li>
 <li><b>Orang luar sempat melihatnya.</b> Pembeli sudah menerima email "pembayaran diterima". Email kedua harus menjelaskan pembatalannya.</li>
 <li><b>Imbangan harus idempotent</b>, karena kabarnya bisa datang dua kali. Baris <code>return</code> menjaganya.</li>

@@ -240,7 +240,7 @@ ERROR:  must be owner of table orders</pre>
       db:
         condition: service_healthy
     environment:
-      MIGRATION_DATABASE_URL: "postgres://postgres:${DB_PASSWORD:?}@db:5432/${MIGRATION_DATABASE:-toko}"</pre>
+      MIGRATION_DATABASE_URL: "postgres://postgres:${DB_ADMIN_PASSWORD:?}@db:5432/${MIGRATION_DATABASE:-toko}"</pre>
 <p><code>MIGRATION_DATABASE</code> biasanya kosong, sehingga yang dipakai <code>toko</code>. Nama lain hanya diisi saat <a href="#k-coba">mencoba pada salinan</a>.</p>
 <p>Lalu <code>ops/release.sh</code> dari <a href="18-rilis-dan-rollback.html#k-rilis">pelajaran 18</a> mendapat satu langkah baru, tepat sebelum <code>if run "$version"</code>:</p>
 <pre># Maju: ubah tabel dulu, selagi versi lama masih melayani.
@@ -262,7 +262,7 @@ fi</pre>
 <p>Kami mencoba langkah 2 dengan migrasi yang pasti gagal, yaitu mewajibkan <code>shipping_fee</code> yang masih kosong. Skrip berhenti dengan exit code 1, dan ke-79 pesanan yang dikirim selama itu tetap diterima:</p>
 <pre>2026-12-26T09:56:36Z migrasi 1.4.75 GAGAL, 1.4.72 tetap berjalan</pre>
 <p>Lihat langkah 2 dan 4. Di keduanya, versi lama berjalan di atas tabel yang baru. Itu bukan kecelakaan, melainkan bagian dari setiap rilis.</p>
-<p class="note"><b>Kalau aplikasinya dua</b>, seperti nanti di <a href="27-load-balancer.html">Load balancer</a>, server pertama menjalankan migrasinya, dan server kedua hanya menemukan <code>0 migrasi baru</code>. Selama pergantian itu, versi lama dan baru sungguh melayani pembeli bersamaan.</p>
+<p class="note"><b>Kalau aplikasinya dua</b>, seperti nanti di <a href="27-load-balancer.html">Load balancer</a>, migrasi hanya dijalankan dari server pertama, sebelum aplikasi mana pun diganti. Selama pergantian itu, versi lama dan baru sungguh melayani pembeli bersamaan.</p>
 <h4>Test dan image</h4>
 <p>Dua tempat di <a href="22-ci-cd.html">pelajaran 22</a> masih memuat <code>schema.sql</code>. Keduanya kini menjalankan file migrasi, sehingga file yang salah membuat pull request merah:</p>
 <ul>
@@ -529,7 +529,7 @@ CREATE UNIQUE INDEX CONCURRENTLY payments_provider_ref_key
 ALTER TABLE payments
   ADD CONSTRAINT payments_provider_ref_key
   UNIQUE USING INDEX payments_provider_ref_key;</pre>
-<p>Pada 6 juta baris, <code>ADD CONSTRAINT ... UNIQUE</code> langsung menahan penulisan 2,4 detik. Dengan dua file, paling lama 0,1 detik. Kapan sebuah kolom membutuhkan index, dan cara kerjanya, dibahas di <a href="26-index.html">Index</a>.</p>
+<p>Pada 6 juta baris, <code>ADD CONSTRAINT ... UNIQUE</code> langsung menahan penulisan 2,4 detik. Dengan dua file, paling lama 0,1 detik. Kapan sebuah kolom membutuhkan index, dan cara kerjanya, dibahas di <a href="26-index.html">Index</a>. Semua contoh di bagian ini dicoba di salinan. Toko belum memasang satu pun, karena belum ada query lambat yang membutuhkannya.</p>
 
 <h3 id="k-hapus">Menghapus kolom: langkah yang tidak bisa dibatalkan</h3>
 <p>Perintahnya paling pendek dan paling berbahaya. Kolomnya bisa dibuat lagi dalam sedetik, isinya tidak:</p>

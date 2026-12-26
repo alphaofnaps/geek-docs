@@ -404,9 +404,9 @@ test("pesanan ketiga yang belum dibayar ditolak", async () =&gt; {
 <p><b>Integrity</b> (keutuhan) berarti sesuatu masih sama dengan saat dibuat oleh pembuat aslinya. A08 terjadi saat kode, pembaruan, atau data langsung dipercaya tanpa pemeriksaan itu.</p>
 <p>Bedanya dengan A03: A03 bertanya apakah pemasoknya bisa dipercaya. A08 bertanya apakah barang yang tiba di tangan kita memang yang dikirim pemasok itu.</p>
 <h4>Image: label bisa dipindah, sidik jari tidak</h4>
-<p>Server toko mengambil <code>toko-app:1.4.37</code> dari registry. <code>1.4.37</code> hanyalah label. Orang yang memegang token registry bisa menempelkannya ke image lain. Kami mencobanya di registry latihan: menyimpan image asli, lalu menimpa labelnya.</p>
-<pre>$ docker pull -q registry.example.com/toko-app:1.4.37
-$ docker run --rm registry.example.com/toko-app:1.4.37
+<p>Server toko mengambil <code>toko-app:1.4.540</code> dari registry. <code>1.4.540</code> hanyalah label. Orang yang memegang token registry bisa menempelkannya ke image lain. Kami mencobanya di registry latihan: menyimpan image asli, lalu menimpa labelnya.</p>
+<pre>$ docker pull -q registry.example.com/toko-app:1.4.540
+$ docker run --rm registry.example.com/toko-app:1.4.540
 toko yang diganti orang
 
 $ docker run --rm \
@@ -634,7 +634,7 @@ exited 1</pre>
 <tr><td><code>client.release()</code> di baris terakhir</td><td>Gagal setelah 3 detik: <code>timeout exceeded when trying to connect</code></td></tr>
 <tr><td><code>client.release()</code> di dalam <code>finally</code></td><td>Berhasil dalam 2 ms</td></tr>
 </table></div>
-<p>Pada cara pertama, setiap error memakan satu koneksi untuk selamanya. Sepuluh kiriman yang memicu error cukup untuk melumpuhkan toko. <code>withTransaction</code> dari pelajaran 16 sudah memakai <code>finally</code>, dan juga membatalkan perubahan yang baru setengah jalan dengan <code>ROLLBACK</code>. Jadi pakai fungsi itu, jangan memanggil <code>db.connect()</code> sendiri.</p>
+<p>Pada cara pertama, setiap error memakan satu koneksi untuk selamanya. Sepuluh kiriman yang memicu error cukup untuk melumpuhkan toko. <code>withTransaction</code> dari pelajaran 16 sudah memakai <code>finally</code>, dan juga membatalkan perubahan yang baru setengah jalan dengan <code>ROLLBACK</code>. Jadi pakai fungsi itu, jangan memanggil <code>pool.connect()</code> sendiri.</p>
 <p><b>Cara mencegah A10:</b> mulai dari "tidak boleh", tangkap error di tempat yang tahu cara memulihkannya, pasang satu penangkap terakhir untuk sisanya, batalkan perubahan yang setengah jadi, kembalikan semua yang dipinjam, dan uji keadaan gagalnya. Rincian error tetap hanya di log, seperti di <a href="36-keamanan-dasar-aplikasi.html#k-error">pelajaran 36</a>.</p>
 
 <h3 id="k-otomatis">Pemeriksaan otomatis di CI: supaya tetap benar</h3>
@@ -798,7 +798,7 @@ Bu Ratna, Sudut Dapur</pre>
 ["Mengapa checkHoldLimit mengunci baris pelanggan?",["Agar alamatnya tidak bisa diubah","Agar pesanan bersamaan dari satu nomor antre","Agar pelanggan lain menunggu"],1,"Tanpa antre, beberapa pesanan bisa membaca jumlah lama lalu lolos bersama."],
 ["A23 sudah dipasang. Apa yang masih bisa terjadi?",["Tidak ada, stok sudah aman","Satu nomor mengosongkan seluruh toko","Orang yang gigih memakai banyak nomor dan alamat IP"],2,"Serangannya menjadi lebih mahal dan terlihat, tidak hilang. Karena itu ada alert."],
 ["Apa beda A03 dan A08?",["A03 soal pemasoknya, A08 soal keaslian barang yang tiba","A03 untuk database, A08 untuk browser","A03 untuk staf, A08 untuk pelanggan"],0,"Pemasok yang baik pun tidak menolong jika barangnya ditukar di jalan."],
-["Mengapa rilis memakai digest, bukan hanya 1.4.37?",["Digest lebih mudah diingat","Label bisa ditempel ke image lain, digest tidak","Digest membuat image lebih kecil"],1,"Digest dihitung dari isi, jadi isi yang berubah punya digest berbeda."],
+["Mengapa rilis memakai digest, bukan hanya 1.4.540?",["Digest lebih mudah diingat","Label bisa ditempel ke image lain, digest tidak","Digest membuat image lebih kecil"],1,"Digest dihitung dari isi, jadi isi yang berubah punya digest berbeda."],
 ["File dan sidik jarinya diunduh dari situs yang sama. Apa batasnya?",["Pemeriksaannya selalu gagal","Sidik jarinya hanya berlaku sehari","Pembobol situs itu bisa mengganti keduanya"],2,"Tanda tangan digital lebih kuat karena butuh kunci rahasia pembuatnya."],
 ["Mengapa role=owner tidak boleh dipercaya dari cookie?",["Isi cookie bisa diubah pemilik browser","Cookie terlalu kecil untuk teks","Cookie hanya dikirim lewat POST"],0,"Peran dibaca dari database berdasarkan token session."],
 ["Seribu login gagal ada di log, dan baru dibaca pagi hari. Apa yang kurang?",["Log yang lebih panjang","Alert yang memberi tahu orang","Password yang lebih rumit"],1,"Catatan tanpa pemberitahuan hanya berguna setelah terlambat."],

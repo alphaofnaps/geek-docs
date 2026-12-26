@@ -236,7 +236,7 @@ WHERE provider_ref = 'PAY-00251343'
 <p>Hasil 1 baris berarti kabar ini baru. Hasil 0 baris berarti ulangan atau kabar lama. Jangan memakai waktu kirim untuk menentukan urutan, karena dua kabar bisa punya detik yang sama dan jam server bisa berbeda.</p>
 
 <h3 id="k-catat">Kode lengkap: mencatat pembayaran satu kali</h3>
-<p>Semua bagian tadi digabung dalam satu transaction. File ini juga dipakai saat mencocokkan data nanti. Kolom baru <code>received_at</code> menyimpan waktu uang masuk menurut penyedia: <code>ALTER TABLE payments ADD COLUMN received_at timestamptz</code>.</p>
+<p>Semua bagian tadi digabung dalam satu transaction. File ini juga dipakai saat mencocokkan data nanti. Kolom <code>received_at</code> dari <a href="11-merancang-tabel.html">pelajaran 11</a> kini diisi waktu uang masuk menurut penyedia. Selama statusnya <code>pending</code>, isinya kosong.</p>
 <pre>// apply-payment.ts
 import { withTransaction } from './db.ts';
 import { log } from './log.ts';
@@ -321,7 +321,7 @@ export async function applyPayment(payment: ProviderPayment) {
 <li><code>payment_wrong_amount</code>: jumlahnya tidak sama dengan total pesanan. Pesanan tidak dianggap lunas.</li>
 <li><code>payment_order_unknown</code>: pesanannya tidak ada. Ingat pesanan 251340 di <a href="33-timeout-dan-retry.html#coba">pelajaran 33</a>, yang pembayarannya ada tetapi pesanannya hilang.</li>
 </ul>
-<p>Kode ini mencari pembayaran menurut <code>order_id</code>, jadi beri kolom itu index: <code>CREATE INDEX payments_order_id_idx ON payments (order_id)</code>. Tanpa index, setiap notifikasi membaca seluruh tabel. Dalam uji kami, p50 satu notifikasi turun dari sekitar 14 ms menjadi 5 ms.</p>
+<p>Kode ini mencari pembayaran menurut <code>order_id</code>, jadi beri kolom itu index: <code>CREATE INDEX CONCURRENTLY payments_order_id_idx ON payments (order_id)</code>, di <a href="23-mengubah-struktur-tabel.html#k-file">file migrasi</a> tersendiri. Tanpa index, setiap notifikasi membaca seluruh tabel. Dalam uji kami, p50 satu notifikasi turun dari sekitar 14 ms menjadi 5 ms.</p>
 <p>Hasil uji urutan yang terbalik dan ganda:</p>
 <pre>paid     applied
 pending  ignored
@@ -392,7 +392,7 @@ export function isFromProvider(header: string, body: Buffer) {
 <li><b>Hitung dari byte asli</b>, bukan dari hasil <code>JSON.parse</code> yang diubah menjadi teks lagi. Spasi atau urutan yang berbeda menghasilkan tanda tangan yang berbeda.</li>
 <li><b><code>timingSafeEqual</code></b> selalu memakai waktu yang sama. Pembanding <code>===</code> bisa berhenti di huruf pertama yang salah, dan selisih waktunya memberi petunjuk. Fungsi ini melempar error jika panjangnya berbeda, jadi panjangnya sudah diperiksa oleh pola di atasnya.</li>
 <li><b>Batas lima menit</b> mencegah pesan asli yang tercuri dikirim lagi berbulan-bulan kemudian. Setiap pengiriman ulang dari penyedia membawa waktu dan tanda tangan baru. Jam server harus tepat.</li>
-<li><b>Rahasianya</b> ada di environment variable, berbeda untuk staging dan production. Aplikasi menolak menyala jika kosong, karena tanda tangan dengan rahasia kosong bisa dibuat siapa pun.</li>
+<li><b>Rahasianya</b> ada di environment variable, berbeda untuk staging dan production. Aplikasi menolak menyala jika kosong, karena tanda tangan dengan rahasia kosong bisa dibuat siapa pun. Teruskan namanya di <code>environment</code> milik service <code>app</code> dalam <code>ops/compose.yaml</code>: <code>PAYMENT_WEBHOOK_SECRET: "${PAYMENT_WEBHOOK_SECRET:?}"</code>.</li>
 </ul>
 <p class="note"><b>HMAC</b>: sidik jari dari sebuah pesan yang hanya bisa dibuat oleh pemegang rahasia. Mengubah satu angka di pesan mengubah seluruh sidik jarinya. Bentuk header berbeda di setiap penyedia. Ikuti dokumentasinya, atau pakai library resminya.</p>
 <h4>Penerimanya</h4>
@@ -484,7 +484,7 @@ export async function submitOrder(order) {
 );
 GRANT SELECT, INSERT, UPDATE, DELETE
   ON idempotency_keys TO shop_app;</pre>
-<p>Aplikasi memakai pengguna database <code>shop_app</code> dari <a href="19-backup-database.html">pelajaran 19</a>, dan tabel ini nanti perlu dibersihkan, jadi izinnya ditambah di sini.</p>
+<p>Aplikasi memakai pengguna database <code>shop_app</code> dari <a href="19-backup-database.html">pelajaran 19</a>, dan tabel ini nanti perlu dibersihkan, jadi izinnya ditambah di sini. Semua perubahan tabel di halaman ini masuk ke <a href="23-mengubah-struktur-tabel.html#k-file">file migrasi</a>, bukan diketik di server.</p>
 <pre>// checkout.ts
 export class KeyReusedError extends Error {}
 
@@ -519,7 +519,7 @@ export async function saveOrderOnce(
     return { ...order, status: 'pending', response: null };
   });
 }</pre>
-<p><code>insertOrder</code> adalah isi <code>saveOrder</code> dari pelajaran 33 yang sekarang menerima <code>client</code>, supaya memakai transaction yang sama. Key dan pesanan tersimpan bersama. Kalau stoknya habis, <code>ROLLBACK</code> ikut menghapus key, dan pembeli boleh mencoba lagi dengan jumlah yang lebih kecil.</p>
+<p><code>insertOrder</code> adalah isi <code>saveOrder</code> dari pelajaran 33 yang sekarang menerima <code>client</code>, supaya memakai transaction yang sama. Kolom <code>shipping_region</code> dan <code>shipping_fee</code> dari <a href="23-mengubah-struktur-tabel.html">pelajaran 23</a> ikut ditulis di sana. Key dan pesanan tersimpan bersama. Kalau stoknya habis, <code>ROLLBACK</code> ikut menghapus key, dan pembeli boleh mencoba lagi dengan jumlah yang lebih kecil.</p>
 
 <h3 id="k-hasil-pertama">Menyimpan hasil pertama</h3>
 <p>Ulangan sebaiknya mendapat jawaban yang sama dengan yang pertama. Kalau dijawab "pesanan sudah ada" saja, pembeli yang kehilangan jawaban pertama tetap tidak tahu ke mana harus membayar.</p>

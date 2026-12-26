@@ -183,6 +183,7 @@ STORAGE_SECRET=ISI-DARI-PENYEDIA
 PUBLIC_BUCKET=sudut-dapur-public
 PRIVATE_BUCKET=sudut-dapur-private
 PHOTO_URL=https://foto.toko.example.com</pre>
+<p>Teruskan ketujuh nama itu ke aplikasi, di <code>environment</code> milik service <code>app</code> dalam <code>ops/compose.yaml</code>, dengan bentuk <code>STORAGE_URL: "${STORAGE_URL:?}"</code>. Tanpa itu, isinya hanya ada di <code>.env</code> dan tidak pernah sampai ke container.</p>
 <p>Staging memakai kunci dan bucket lain, <code>sudut-dapur-staging-public</code> dan <code>sudut-dapur-staging-private</code>. Dengan begitu, percobaan menghapus di staging tidak pernah menyentuh foto toko.</p>
 <p>Batas waktunya sengaja pendek. Kami membekukan penyimpanan lalu menyimpan satu foto: jawabannya datang setelah 10 detik, yaitu dua percobaan masing-masing 5 detik. Jangan memasukkan penyimpanan ke <code>/health</code> atau <code>/ready</code>. Toko tanpa foto masih bisa menerima pesanan.</p>
 
@@ -642,7 +643,7 @@ HILANG products/4/074bcbc31b5bb613646957d2b310a47a-400.webp
 <tr><td>Bucket backup</td><td><code>sudut-dapur-photos</code></td><td><code>sudut-dapur-complaints</code></td></tr>
 <tr><td>Cara menyalin</td><td>Hanya menambah. Tidak pernah menimpa atau menghapus.</td><td>Mengikuti isi asli. Yang dihapus ditahan 30 hari, lalu hilang.</td></tr>
 <tr><td>Dikunci</td><td>Tidak perlu</td><td><b>Ya</b>, sebelum keluar dari server</td></tr>
-<tr><td>Salinan offline</td><td>Boleh, dan nanti ditambahkan di <a href="48-backup-sistem.html#k-offline">pelajaran 48</a></td><td><b>Tidak</b>, lihat alasannya di bawah</td></tr>
+<tr><td>Salinan offline, mulai <a href="48-backup-sistem.html#k-offline">pelajaran 48</a></td><td>Ya, tanpa batas waktu</td><td>Ya, <b>terkunci</b>, dan hanya 60 hari</td></tr>
 </table></div>
 <p>Simpan sebagai <code>ops/backup-files.sh</code>, lalu pasang di <code>app-1</code> sebagai <code>/usr/local/sbin/backup-files.sh</code>:</p>
 <pre>#!/usr/bin/env bash
@@ -693,11 +694,12 @@ password = HASIL-DARI-rclone-obscure</pre>
 <pre>versi lama di bucket asli        30 hari
 di current/ sampai malam itu    paling lama 1 hari
 di removed/ sesudahnya          30 hari
-paling lama                     sekitar 31 hari</pre>
+paling lama                     sekitar 31 hari
+di disk offline (pelajaran 48)  sekitar 67 hari</pre>
 <p>Angka 30 hari di <code>removed/</code> adalah aturan masa simpan di penyedia. Penyedia biasanya menjalankannya sekali sehari, jadi beri kelonggaran satu atau dua hari. Karena batasnya jelas, toko bisa menjanjikannya kepada pelanggan yang meminta <a href="47-hapus-data-pelanggan.html">datanya dihapus</a>. Setelah memulihkan salinan ini, penghapusan yang terjadi sesudahnya harus diulang.</p>
-<p><b>Mengapa foto keluhan tidak disalin ke disk offline?</b> Disk di lemari tidak ikut terhapus ketika pelanggan meminta. Setiap disk menambah tempat yang harus dilacak. Harganya jujur saja: kalau semua yang tersambung ke jaringan rusak bersamaan, foto keluhan hilang. Catatan keluhannya tetap ada di database, dan pelanggan bisa dimintai foto lagi. Untuk foto produk, kehilangan itu berarti memotret ulang ribuan barang.</p>
-<div class="quote"><b>Sari <span>System Analyst</span></b>Saya tanya layanan pelanggan: setelah keluhannya selesai, fotonya hampir tidak pernah dibuka lagi. Jadi Bu Ratna memilih risiko kehilangan, bukan risiko menyimpan terlalu banyak.</div>
-<p>Masih ada satu lubang. Penyimpanan asli dan salinannya berada di <b>akun penyedia yang sama</b>. Akun yang dibekukan atau dibobol membawa keduanya. Untuk tahun ke-3 risiko ini dicatat dan diterima. <a href="48-backup-sistem.html#k-akun">Pelajaran 48</a> memindahkan <code>offsite</code> ke penyedia kedua dan menambah salinan foto produk di disk offline. Nama bucketnya tidak berubah.</p>
+<p><b>Mengapa foto keluhan hanya 60 hari di disk offline?</b> Disk di lemari tidak ikut terhapus ketika pelanggan meminta, jadi setiap salinan di sana harus punya batas. Tanpa salinan offline sama sekali, semua foto keluhan hilang kalau semua yang tersambung ke jaringan rusak bersamaan. Enam puluh hari adalah jalan tengahnya: keluhan yang masih dibicarakan terlindungi, dan foto lama tidak menumpuk di lemari. Isinya sudah terkunci oleh <code>offsite-locked</code>, jadi disk yang hilang tidak memperlihatkan wajah siapa pun. Foto yang lebih tua dari 60 hari hanya punya salinan online, dan risikonya diterima.</p>
+<div class="quote"><b>Sari <span>System Analyst</span></b>Saya tanya layanan pelanggan: hampir semua keluhan selesai dalam dua minggu. Setelah itu fotonya hampir tidak pernah dibuka lagi. Jadi Bu Ratna memilih 60 hari, sama dengan salinan database.</div>
+<p>Masih ada satu lubang. Penyimpanan asli dan salinannya berada di <b>akun penyedia yang sama</b>. Akun yang dibekukan atau dibobol membawa keduanya. Untuk tahun ke-3 risiko ini dicatat dan diterima. <a href="48-backup-sistem.html#k-akun">Pelajaran 48</a> memindahkan <code>offsite</code> ke penyedia kedua dan menambah salinan kedua jenis foto di disk offline. Nama bucketnya tidak berubah.</p>
 
 <h3 id="k-pindah">Memindahkan file lama tanpa menutup toko</h3>
 <p>Foto lama ada di <code>/srv/toko/photos</code>, dan isinya berbeda di kedua server. <code>app-1</code> punya foto baru yang tidak ada di <code>app-2</code>, dan mungkin juga sebaliknya. Jadi yang dipindah adalah gabungan keduanya. Urutannya:</p>
@@ -932,7 +934,7 @@ foto keluhan</pre>
 ["Mengapa versioning belum cukup sebagai backup?",["Versi lama tidak bisa dibuka lagi","Kunci atau akun yang sama bisa menghapus semuanya","Versi hanya dibuat untuk file publik"],1,"Versi tersimpan di bucket dan akun yang sama dengan aslinya."],
 ["Mengapa versi lama foto keluhan harus dibuang setelah 30 hari?",["Agar fotonya bisa diunggah ulang","Agar presigned URL tetap berlaku","Agar foto yang dihapus benar-benar hilang"],2,"Tanpa aturan itu, foto yang sudah dihapus tetap tersimpan sebagai versi lama."],
 ["Foto produk di bucket asli rusak. Apa yang dilakukan penyalinan malam?",["Gagal, dan salinan bagusnya tetap utuh","Berhasil, dan salinannya ikut rusak","Berhasil, dan kedua fotonya dihapus"],0,"Pilihan --immutable menolak menimpa salinan yang isinya berbeda."],
-["Mengapa foto keluhan tidak disalin ke disk offline?",["Ukurannya terlalu besar untuk disk","Disk di lemari tidak ikut terhapus saat pelanggan meminta","Fotonya sudah ada di CDN"],1,"Data pribadi disimpan di sesedikit mungkin tempat, dan risiko kehilangannya diterima dengan sadar."],
+["Mengapa salinan offline foto keluhan dibatasi 60 hari?",["Setelah itu ukurannya terlalu besar untuk disk","Disk di lemari tidak ikut terhapus saat pelanggan meminta","Setelah itu fotonya sudah ada di CDN"],1,"Setiap salinan data pribadi yang tidak bisa dijangkau harus punya batas umur, dan isinya terkunci."],
 ["Pemindahan foto lama terputus di tengah. Mengapa aman diulang?",["Skrip menghapus semua hasil lama dulu","Skrip hanya boleh dijalankan malam hari","Nama dihitung dari isi, jadi yang sudah ada dilewati"],2,"Isi yang sama selalu menghasilkan nama yang sama."],
 ["Mengapa folder foto dari kedua server harus dikumpulkan?",["Isi keduanya bisa berbeda","Keduanya punya domain berbeda","Object storage meminta dua sumber"],0,"Foto baru hanya tersimpan di server yang menerimanya."],
 ["Mana yang paling mungkin menaikkan tagihan foto toko ini?",["Menyimpan tiga foto per produk","Mengirim foto asli ke semua pengunjung","Menambah satu bucket privat"],1,"Simpanan hanya beberapa GB, sedangkan kiriman berulang di setiap kunjungan."],

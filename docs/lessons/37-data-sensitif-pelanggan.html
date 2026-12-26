@@ -54,7 +54,7 @@
     'http://localhost:3002/admin/customers?limit=1&amp;page=79997'
 {"data":[{"id":4,"name":"Pelanggan 00004",
   "email":"pelanggan00004@example.com",
-  "phone":"0000-0000-0004",
+  "phone":"000000000004",
   "address":"Jalan Contoh 5, Kota Contoh",...}]}</pre>
 <p>Bintangnya hanya ada di layar. Tab Network di browser memperlihatkan jawaban lengkap yang sama. Untuk menjawab Bayu, kamu menulis skrip yang membuka halaman itu satu per satu:</p>
 <div class="scroll"><table>
@@ -125,7 +125,7 @@
 
 <h3 id="k-samar">Penyamaran di server: jangan kirim yang tidak perlu</h3>
 <p><b>Penyamaran</b> (masking) berarti menampilkan sebagian data, cukup untuk mencocokkan tetapi tidak cukup untuk memakainya. Ini <code>src/privacy/mask.ts</code>:</p>
-<pre>// "0000-0000-0004" menjadi "0000-****-0004".
+<pre>// "000000000004" menjadi "0000-****-0004".
 export function maskPhone(phone: string): string {
   const digits = phone.replace(/\D/g, "");
   if (digits.length &lt; 9) return "****";
@@ -142,15 +142,16 @@ export function maskEmail(email: string): string {
 }</pre>
 <div class="scroll"><table>
 <tr><th>Masuk</th><th>Keluar</th></tr>
-<tr><td><code>0000-0000-0004</code></td><td><code>0000-****-0004</code></td></tr>
+<tr><td><code>000000000004</code></td><td><code>0000-****-0004</code></td></tr>
 <tr><td><code>0000000004</code>, nomor pendek</td><td><code>00-****-0004</code></td></tr>
 <tr><td><code>0004</code></td><td><code>****</code></td></tr>
 <tr><td><code>wulan@example.com</code></td><td><code>w***@example.com</code></td></tr>
 </table></div>
 <p>Baris kedua penting. Aturan "tampilkan empat angka pertama dan terakhir" akan membuka delapan dari sepuluh angka. Kode ini selalu menutup empat. Jumlah bintang pada email juga tetap, sehingga panjang aslinya tidak terbaca.</p>
 <p>Fungsi itu dipakai <b>sebelum</b> JSON dikirim. Ini layar untuk staf layanan chat, di <code>src/admin/customers.ts</code>:</p>
-<pre>export async function searchCustomer(staff: Staff, phone: string) {
-  const found = await db.query&lt;Found&gt;(
+<pre>export async function searchCustomer(staff: Staff, input: string) {
+  const phone = input.replace(/\D/g, ""); // tersimpan tanpa tanda baca
+  const found = await pool.query&lt;Found&gt;(
     `SELECT id, name, phone, email FROM customers
      WHERE phone = $1`, [phone]);
   const customer = found.rows[0];
@@ -161,7 +162,7 @@ export function maskEmail(email: string): string {
   });
   if (!customer) throw notFound("Pelanggan tidak ditemukan");
 
-  const orders = await db.query(
+  const orders = await pool.query(
     `SELECT id::integer, status, total, created_at FROM orders
      WHERE customer_id = $1 ORDER BY id DESC LIMIT 20`, [customer.id]);
   return {
@@ -197,7 +198,7 @@ export function maskEmail(email: string): string {
 <tr><td>Password, OTP, token, kartu</td><td><b>Tidak</b></td><td><b>Tidak</b></td><td><b>Tidak</b></td><td><b>Tidak</b></td></tr>
 </table></div>
 <p>Perhatikan bahwa Bu Ratna pun tidak otomatis melihat semuanya. Akun pemilik adalah sasaran paling menarik, jadi layarnya juga tersamar sampai dibuka dengan alasan.</p>
-<p>Peran saja belum cukup. Kalau setiap staf gudang boleh membuka setiap alamat, akun yang jatuh tetap membawa semua alamat. Jadi ada syarat kedua: <b>pesanan itu sedang ditanganinya</b>. Staf menekan "Ambil" di daftar, dan sejak itu alamatnya terbuka. Tabelnya, bersama peran baru <code>support</code> untuk layanan chat, yang juga ditambahkan ke tipe <code>Role</code>:</p>
+<p>Peran saja belum cukup. Kalau setiap staf gudang boleh membuka setiap alamat, akun yang jatuh tetap membawa semua alamat. Jadi ada syarat kedua: <b>pesanan itu sedang ditanganinya</b>. Staf menekan "Ambil" di daftar, dan sejak itu alamatnya terbuka. Tabelnya, yang masuk ke <a href="23-mengubah-struktur-tabel.html#k-file">file migrasi</a>, bersama peran baru <code>support</code> untuk layanan chat, yang juga ditambahkan ke tipe <code>Role</code>:</p>
 <pre>ALTER TABLE staff DROP CONSTRAINT staff_role_check;
 ALTER TABLE staff ADD CONSTRAINT staff_role_check
   CHECK (role IN ('owner', 'warehouse', 'finance', 'support'));
@@ -271,7 +272,7 @@ toko=&gt; SELECT count(id) FROM customers;
 <pre>export async function openContact(
   staff: Staff, orderId: number, reason: Reason,
 ): Promise&lt;Contact&gt; {
-  const found = await db.query&lt;Contact &amp; { customer_id: number }&gt;(
+  const found = await pool.query&lt;Contact &amp; { customer_id: number }&gt;(
     `SELECT c.id AS customer_id, c.name, c.phone, c.address
      FROM orders o
      JOIN customers c ON c.id = o.customer_id
@@ -315,7 +316,7 @@ CREATE TABLE customer_access_log (
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   staff_id integer NOT NULL REFERENCES staff (id),
   action text NOT NULL
-    CHECK (action IN ('contact', 'search', 'export')),
+    CHECK (action IN ('contact', 'search', 'export', 'photo')),
   outcome text NOT NULL CHECK (outcome IN ('allowed', 'denied')),
   reason text NOT NULL
     CHECK (reason IN ('shipping', 'complaint', 'data_request')),
@@ -332,7 +333,7 @@ REVOKE UPDATE ON customer_access_log FROM shop_app;</pre>
 <p>Fungsi penulisnya, di <code>src/privacy/access-log.ts</code>:</p>
 <pre>// Ditunggu sebelum data dikirim. Kalau gagal, datanya tidak keluar.
 export async function recordAccess(access: Access): Promise&lt;void&gt; {
-  await db.query(
+  await pool.query(
     `INSERT INTO customer_access_log
        (staff_id, action, outcome, reason, order_id, customer_id)
      VALUES ($1, $2, $3, $4, $5, $6)`,
@@ -374,7 +375,7 @@ GROUP BY s.name ORDER BY customers DESC;</pre>
 <p>Database sudah dijaga. Data yang sama masih bisa keluar lewat empat pintu lain.</p>
 <h4>Log</h4>
 <p>Yang boleh dan tidak boleh masuk log sudah ditetapkan di <a href="25-log-metrik-dan-p99.html#k-rahasia">pelajaran 25</a>: pakai ID, bukan nomor HP atau email. Periksa apakah aturan itu benar-benar dipatuhi. Perintah ini menghitung baris yang tampak seperti nomor HP atau email:</p>
-<pre>$ docker logs toko-app 2&gt;&amp;1 \
+<pre>$ sudo docker compose logs --no-log-prefix app \
   | grep -cE '0[0-9]{3}-?[0-9]{4}-?[0-9]{2,5}|[^" ]+@[^" ]+'
 0</pre>
 <p>Coba dulu dengan satu baris buatan yang memuat nomor, untuk memastikan polanya memang menangkapnya. Kami melakukannya, dan hasilnya naik. Alamat rumah tidak bisa ditemukan dengan pola seperti ini, jadi tetap baca kodenya.</p>
@@ -382,7 +383,7 @@ GROUP BY s.name ORDER BY customers DESC;</pre>
 <p>Kurir meminta daftar alamat dalam file. Begitu diunduh, file itu keluar dari semua penjagaan tadi: tidak ada peran, tidak ada catatan, dan bisa diteruskan. Jadi batasi sejak dibuat. Ini <code>src/admin/shipping-export.ts</code>:</p>
 <pre>export async function exportShipping(staff: Staff): Promise&lt;string&gt; {
   // Satu perintah: datanya tidak bisa keluar tanpa catatannya.
-  const found = await db.query&lt;Row&gt;(
+  const found = await pool.query&lt;Row&gt;(
     `WITH mine AS (
        SELECT o.id::integer AS order_id, c.id AS customer_id,
               c.name, c.phone, c.address
@@ -427,7 +428,7 @@ const clean = await sharp(original).rotate().jpeg().toBuffer();</pre>
 <tr><td>Setelah disimpan ulang</td><td>Tidak ada</td></tr>
 </table></div>
 <p>Secara bawaan, <code>sharp</code> membuang data tambahan itu. <code>rotate()</code> tanpa angka memutar gambar sesuai arah kameranya lebih dulu, karena petunjuk arah itu ikut terbuang.</p>
-<p>Foto dari pelanggan tidak boleh berada di folder publik bersama foto produk. Simpan di tempat tertutup, dan kirimkan lewat alamat yang memeriksa peran, seperti <code>openContact</code>. Tempat penyimpanan dan tautan sementara dibahas di <a href="28-menyimpan-file.html">Menyimpan file</a>.</p>
+<p>Foto dari pelanggan tidak boleh berada di folder publik bersama foto produk. Simpan di tempat tertutup, dan catat setiap pembukaannya dengan <code>action</code> bernilai <code>photo</code>. Tautan sementaranya dibuat di <a href="28-menyimpan-file.html#k-presigned">pelajaran 28</a>. Kirimkan lewat alamat yang memeriksa peran, seperti <code>openContact</code>. Tempat penyimpanan dan tautan sementara dibahas di <a href="28-menyimpan-file.html">Menyimpan file</a>.</p>
 <h4>Tangkapan layar</h4>
 <p>Tidak ada kode yang bisa mencegah orang memotret layar. Yang bisa kita atur adalah isinya:</p>
 <ul>

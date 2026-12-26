@@ -383,19 +383,24 @@ export function CartLink() {
 <p>Contoh kedua, <code>src/use-draft.ts</code>, menjaga isian pembeli seperti di pelajaran 13:</p>
 <pre>import { useState } from "react";
 
-export type Contact = { name: string; phone: string; address: string };
+export type Contact = {
+  name: string; phone: string; address: string; region: string;
+};
 
 const KEY = "checkout-draft";
-const EMPTY: Contact = { name: "", phone: "", address: "" };
+const EMPTY: Contact = {
+  name: "", phone: "", address: "", region: "",
+};
 
 function loadDraft(): Contact {
   try {
     const saved: unknown = JSON.parse(
       sessionStorage.getItem(KEY) ?? "null");
     if (!Array.isArray(saved)) return EMPTY;
-    const [name, phone, address] = saved.map(String);
+    const [name, phone, address, region] = saved.map(String);
     return {
-      name: name ?? "", phone: phone ?? "", address: address ?? "",
+      name: name ?? "", phone: phone ?? "",
+      address: address ?? "", region: region ?? "",
     };
   } catch {
     return EMPTY;
@@ -409,7 +414,7 @@ export function useDraft() {
     setContact(next);
     try {
       sessionStorage.setItem(KEY, JSON.stringify(
-        [next.name, next.phone, next.address]));
+        [next.name, next.phone, next.address, next.region]));
     } catch (error) {
       console.warn("Isian tidak bisa disimpan", error);
     }
@@ -626,6 +631,14 @@ import type { Result } from "./send-order.ts";
 import { useDraft } from "./use-draft.ts";
 import { useProducts } from "./use-products.ts";
 
+// Nilai yang dikenal server, seperti di pelajaran 21.
+const REGIONS = [
+  ["java", "Jawa"], ["sumatra", "Sumatra"], ["bali", "Bali"],
+  ["kalimantan", "Kalimantan"], ["sulawesi", "Sulawesi"],
+  ["nusa_tenggara", "Nusa Tenggara"], ["maluku", "Maluku"],
+  ["papua", "Papua"],
+];
+
 const UNKNOWN = "Kami belum tahu apakah pesananmu masuk. "
   + "Tanya lewat chat, jangan memesan lagi dulu.";
 
@@ -693,7 +706,7 @@ export function Checkout() {
     if (result?.kind === "rejected") setResult(null);
   }
 
-  const input = (name: "name" | "phone" | "address") =&gt; ({
+  const input = (name: keyof typeof contact) =&gt; ({
     name,
     required: true,
     value: contact[name],
@@ -732,6 +745,18 @@ export function Checkout() {
       {errorText("phone")}
       &lt;label&gt;Alamat &lt;textarea {...input("address")} /&gt;&lt;/label&gt;
       {errorText("address")}
+      &lt;label&gt;
+        Wilayah tujuan
+        &lt;select {...input("region")}&gt;
+          &lt;option value=""&gt;Pilih wilayah&lt;/option&gt;
+          {REGIONS.map(([value, name]) =&gt; (
+            &lt;option key={value} value={value}&gt;{name}&lt;/option&gt;
+          ))}
+        &lt;/select&gt;
+      &lt;/label&gt;
+      {errorText("region")}
+      {contact.region !== "" &amp;&amp; contact.region !== "java" &amp;&amp;
+        &lt;p&gt;Total akhir ditambah ongkir menurut berat.&lt;/p&gt;}
 
       &lt;div role="alert" className="error"&gt;
         {result?.kind === "rejected" &amp;&amp; result.message}
@@ -751,6 +776,7 @@ export function Checkout() {
 <li><b>Setiap keadaan punya tampilan sendiri</b>: berhasil, kosong, memuat, gagal, lalu formulirnya.</li>
 <li><b><code>count</code> dan <code>total</code> dihitung</b> dari <code>lines</code>. Bagian atas halaman membaca <code>count</code> yang sama.</li>
 <li><b>Pesan ditolak dihapus saat keranjang berubah.</b> Server menyebut <code>items[1].quantity</code>. Jika baris di atasnya dihapus, nomor itu menunjuk barang yang salah. Pesan "belum tahu" <b>tidak</b> dihapus, agar tombol "Pesan" tetap mati.</li>
+<li><b>Wilayah wajib dipilih</b>, karena ongkirnya berbeda sejak <a href="21-code-review.html">pelajaran 21</a>. Yang menghitung ongkir tetap server, dan total dari server itulah yang ditampilkan setelah pesanan diterima.</li>
 <li><b>Tombol mati selama mengirim.</b> Itu mengurangi pesanan ganda, bukan menjaminnya. Jaminannya di <a href="34-idempotency.html">Idempotency</a>.</li>
 </ol>
 <h4>Awas: <code>action</code> mengosongkan isian</h4>
@@ -879,6 +905,16 @@ export default defineConfig({
   },
 },</pre>
 <p>Nama tetap berarti cache-nya harus pendek; toko memakai 60 detik. Untuk nama yang ikut berubah, server perlu membaca daftar nama buatan Vite. Caranya ada di <a href="https://vite.dev/guide/backend-integration">panduan Vite</a>.</p>
+<p>Bagaimana <code>cart.js</code> sampai ke image? Simpan kode React di folder <code>web/</code> di repository toko, dengan <code>package.json</code>, lockfile, dan pengaturan Vite sendiri. Lalu tambahkan satu tahap di <code>Dockerfile</code> dari <a href="22-ci-cd.html#k-library">pelajaran 22</a>, sebelum tahap terakhir:</p>
+<pre>FROM node:24-alpine AS cart
+WORKDIR /web
+COPY web/package.json web/package-lock.json ./
+RUN npm ci
+COPY web ./
+RUN npm run build</pre>
+<p>Tahap terakhir mengambil satu file, di bawah baris <code>COPY public ./public</code>:</p>
+<pre>COPY --from=cart /web/dist/cart.js ./public/cart.js</pre>
+<p>Tulis <code>web/node_modules</code> dan <code>web/dist</code> di <code>.dockerignore</code>, supaya hasil build di laptop tidak ikut masuk.</p>
 <p><b>Bahaya:</b> environment variable berawalan <code>VITE_</code> ikut ditulis ke file JavaScript, dan semua pengunjung bisa membacanya. Kami membangun dengan <code>VITE_PAYMENT_KEY=rahasia-contoh</code>, lalu menemukan tulisan <code>rahasia-contoh</code> di file hasilnya. Tidak ada rahasia yang aman di browser. Kunci penyedia pembayaran tetap di server, dan tanda login dibahas di <a href="35-login-dan-session.html">Login dan session</a>.</p>
 
 <h3 id="k-server">Render di server, secara singkat</h3>
@@ -1147,8 +1183,16 @@ export async function shopApi(
   let text = "";
   for await (const chunk of request) text += chunk;
   const order = JSON.parse(text) as {
-    phone: string; items: { product_id: number; quantity: number }[];
+    phone: string; region: string;
+    items: { product_id: number; quantity: number }[];
   };
+  if (!order.region) {
+    send(400, {
+      error: "Periksa lagi isianmu", code: "invalid_input",
+      fields: [{ field: "region", message: "Pilih wilayah tujuan" }],
+    });
+    return;
+  }
   if (order.phone.replace(/\D/g, "").length &lt; 10) {
     send(400, {
       error: "Periksa lagi isianmu", code: "invalid_input",
@@ -1253,7 +1297,7 @@ npm test</pre>
 <h4>5. Buat pesanan ditolak</h4>
 <ol>
 <li>Isi keranjang dengan 2 Set pisau dapur. Stoknya hanya 1.</li>
-<li>Isi nama <code>Wulan</code>, nomor HP <code>0000-0000-0001</code>, dan alamat <code>Jalan Contoh 4, Kota Contoh</code>, lalu tekan "Pesan". Di bawah barangnya muncul "Stok Set pisau dapur tinggal 1", dan isianmu tetap ada.</li>
+<li>Isi nama <code>Wulan</code>, nomor HP <code>0000-0000-0001</code>, alamat <code>Jalan Contoh 4, Kota Contoh</code>, dan wilayah Jawa, lalu tekan "Pesan". Tiruan API di latihan ini tidak menghitung ongkir. Di bawah barangnya muncul "Stok Set pisau dapur tinggal 1", dan isianmu tetap ada.</li>
 <li>Ubah jumlahnya menjadi 1, lalu tekan "Pesan" lagi. Keranjang menjadi 0, dan nomor pesanannya tampil.</li>
 </ol>
 <h4>6. Kembalikan bug-nya</h4>
@@ -1271,7 +1315,7 @@ export function CartLink() {
 <pre>dist/checkout.html               0.60 kB │ gzip:  0.36 kB
 dist/index.html                  0.94 kB │ gzip:  0.46 kB
 dist/assets/main-B5elxzfc.css    0.66 kB │ gzip:  0.41 kB
-dist/assets/main-DC0p-BRf.js   225.21 kB │ gzip: 71.00 kB</pre>
+dist/assets/main-CDm3j-q6.js   225.75 kB │ gzip: 71.25 kB</pre>
 <p>Coba hasilnya dengan <code>npm run preview</code>, di alamat yang sama.</p>
 <h4>8. Bersihkan</h4>
 <p>Tekan Ctrl+C, lalu ketik <code>exit</code>. Container-nya terhapus sendiri karena <code>--rm</code>. Foldernya boleh disimpan. Isi keranjang latihan tersimpan di browser untuk <code>localhost:5173</code>, dan bisa dihapus lewat DevTools, tab Application, Local storage.</p>

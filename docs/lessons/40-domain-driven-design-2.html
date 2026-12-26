@@ -60,7 +60,7 @@
  6000214 | shipped |        1 | 120000 | 240000 |     6
 (1 row)</pre>
 <p>Stok awalnya 5. Browser hanya meminta, server yang memutuskan. Jadi pemeriksaan dipindahkan ke API:</p>
-<pre>const found = await db.query(
+<pre>const found = await pool.query(
   "SELECT status FROM orders WHERE id = $1", [orderId]);
 if (found.rows[0].status !== "pending_payment") {
   throw new ApiError(409, "invalid_status",
@@ -769,6 +769,7 @@ function statusChange(event: OrderEvent) {
 <li><b>Nomor pesanan diambil lebih dulu</b> dengan <code>nextval</code>, sehingga pesanan punya identitas sejak dibuat dan event-nya sudah menyebut nomor yang benar. Nomor yang terlewat karena pesanan gagal itu wajar.</li>
 <li><b>Riwayat status ditulis dari event.</b> Tidak ada perubahan status yang bisa tersimpan tanpa riwayat.</li>
 <li><b>Isi hanya ditulis ulang jika berubah.</b> Paling banyak 20 baris, jadi menghapus lalu mengisi lagi lebih sederhana daripada mencari bedanya.</li>
+<li><b>Kolom ongkir tidak ditampilkan.</b> Toko juga menyimpan <code>shipping_region</code> dan <code>shipping_fee</code> sejak <a href="23-mengubah-struktur-tabel.html">pelajaran 23</a>. Keduanya melewati <code>Order.place</code> dan <code>addOrder</code> dengan cara yang sama. Di sini dilepas agar contohnya pendek.</li>
 <li><b>Tidak ada aturan usaha di sini.</b> Repository tidak bertanya apakah pesanan boleh dikirim.</li>
 <li><b><code>changedBy</code></b> mencatat pelakunya: <code>customer</code>, <code>owner</code> untuk pihak toko, atau <code>warehouse</code>.</li>
 </ul>
@@ -778,7 +779,12 @@ function statusChange(event: OrderEvent) {
 <p><code>FOR UPDATE</code> dari pelajaran 16 tidak menolong. Kuncinya hanya bertahan selama transaction, sedangkan B berpikir selama dua menit. Menahan transaction selama itu akan menghalangi semua orang.</p>
 <p><b>Optimistic locking</b> tidak mengunci saat membaca. Setiap baris punya nomor versi, dan saat menyimpan versinya dicocokkan:</p>
 <pre>ALTER TABLE orders
-ADD COLUMN version integer NOT NULL DEFAULT 1;</pre>
+ADD COLUMN version integer NOT NULL DEFAULT 1;
+
+-- shop_app dari pelajaran 19 belum punya dua izin ini.
+GRANT USAGE ON SEQUENCE orders_id_seq TO shop_app;
+GRANT DELETE ON order_items TO shop_app;</pre>
+<p>Semuanya masuk ke <a href="23-mengubah-struktur-tabel.html#k-file">file migrasi</a>. Kedua izin itu dipakai <a href="#k-repository">repository</a>: nomor pesanan diambil langsung dari sequence, dan isi pesanan yang berubah dihapus lalu ditulis ulang. Tanpa itu, aplikasi menjawab <code>permission denied</code>.</p>
 <pre>UPDATE orders
 SET status = $3, ..., version = version + 1
 WHERE id = $1 AND version = $2;</pre>
@@ -994,9 +1000,9 @@ INSERT INTO products (slug, name, category, price) VALUES
   ('panci-20-cm', 'Panci 20 cm', 'Alat masak', 120000);
 INSERT INTO stock VALUES (1, 10), (2, 5);
 INSERT INTO customers (name, phone, address) VALUES
-  ('Hendra', '0000-0000-0002', 'Jalan Contoh 2, Kota Contoh');</pre>
+  ('Hendra', '000000000002', 'Jalan Contoh 2, Kota Contoh');</pre>
 <p>Buat folder <code>src/ordering</code> dan simpan semua file di atas. Kamu juga membutuhkan tiga file dari pelajaran 16: <code>src/db.ts</code>, <code>src/orders/lock-order.ts</code>, dan <code>src/refunds/refund.ts</code>. Lalu simpan ini sebagai <code>src/try-order.ts</code>:</p>
-<pre>import { db } from "./db.ts";
+<pre>import { pool } from "./db.ts";
 import { changeOrder, placeOrder } from "./ordering/orders.ts";
 import { onOrderEvent } from "./ordering/publish.ts";
 import { ShippingAddress } from "./ordering/values.ts";
@@ -1016,7 +1022,7 @@ const id = await placeOrder({
   customerId: 1,
   source: "website",
   address: new ShippingAddress(
-    "Hendra", "0000-0000-0002", "Jalan Contoh 2, Kota Contoh"),
+    "Hendra", "000000000002", "Jalan Contoh 2, Kota Contoh"),
   items: [{ productId: 2, quantity: 3 }],
 });
 
@@ -1033,7 +1039,7 @@ await attempt("Gudang menyerahkan paket", () =&gt;
 await attempt("Staf A: 2 panci menjadi 1", () =&gt;
   changeOrder(id, "owner", (o) =&gt; o.changeQuantity(2, 1)));
 
-await db.end();</pre>
+await pool.end();</pre>
 <pre>docker compose build app
 docker compose run --rm \
   -e DATABASE_URL=postgres://postgres:latihan@db:5432/aggregate_practice \

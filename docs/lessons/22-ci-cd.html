@@ -455,7 +455,9 @@ PROJECT=toko-try
 APP_VERSION=$version
 APP_PORT=4100
 ADMIN_PORT=4102
+DB_USER=postgres
 DB_PASSWORD=latihan
+DB_ADMIN_PASSWORD=latihan
 CHAT_URL=https://chat.example.com/uji
 EOF
 
@@ -509,7 +511,7 @@ cmFoYXNpYS11amktMTIzNDUK</pre>
 <tr><td><code>RELEASERS</code></td><td>Variable repository</td><td>Akun yang boleh merilis, misalnya <code>["dimas-sd","bayu-sd"]</code></td></tr>
 <tr><td><code>github.token</code></td><td>Dibuat GitHub untuk setiap job</td><td>Izin ke registry, mati saat job selesai</td></tr>
 </table></div>
-<p><code>DB_PASSWORD</code> dan rahasia aplikasi lain <b>tidak</b> ada di daftar. Semuanya tetap di <code>.env</code> di server. Pipeline tidak membutuhkannya, jadi pipeline tidak memilikinya.</p>
+<p><code>DB_PASSWORD</code>, <code>DB_ADMIN_PASSWORD</code>, dan rahasia aplikasi lain <b>tidak</b> ada di daftar. Semuanya tetap di <code>.env</code> di server. Pipeline tidak membutuhkannya, jadi pipeline tidak memilikinya.</p>
 <h4>Empat cara rahasia bisa keluar</h4>
 <div class="scroll"><table>
 <tr><th>Celah</th><th>Penjagaannya</th></tr>
@@ -652,7 +654,7 @@ restrict,command="sudo /usr/local/sbin/toko-deploy production" ssh-ed25519 AAAA.
 <li><b>Perubahan <code>compose.yaml</code> dan skrip</b> masih disalin Bayu dengan tangan. Ini diselesaikan di <a href="49-infrastructure-as-code.html">Infrastructure as Code</a>.</li>
 <li><b>Perubahan tabel</b> punya langkah sendiri di <a href="23-mengubah-struktur-tabel.html">Mengubah struktur tabel</a>.</li>
 </ul>
-<p>Staging sekarang dibiarkan menyala, supaya Sari bisa mencoba perubahan sebelum pembeli melihatnya. Bayu memeriksa sisa memori server lebih dulu, karena staging berbagi tempat dengan toko.</p>
+<p>Staging sekarang dibiarkan menyala, supaya Sari bisa mencoba perubahan sebelum pembeli melihatnya. Bayu memeriksa sisa memori server lebih dulu, karena staging berbagi tempat dengan toko. Aplikasi dan database toko juga masih berada di satu server, jadi <code>SERVER</code> hanya berisi satu alamat. Setelah servernya bertambah, <a href="27-load-balancer.html#k-rilis">pelajaran 27</a> merilis ke dua server bergantian.</p>
 
 <h3 id="k-production">Persetujuan untuk production: satu tombol, satu orang</h3>
 <p>Persetujuan code review menjawab "apakah kodenya benar?". Persetujuan rilis menjawab pertanyaan lain: "apakah <b>sekarang</b> waktunya?". Mesin tidak tahu bahwa promo dimulai satu jam lagi, atau bahwa Dimas sebentar lagi pulang.</p>
@@ -740,13 +742,23 @@ package.json and package-lock.json ... are in sync.
 npm error Invalid: lock file's pg@8.23.1 does not satisfy
 pg@8.22.0</pre>
 <p>Ini kegagalan yang baik. Tanpa itu, laptop dan production bisa memakai library yang berbeda. Kalau <code>Dockerfile</code> toko masih memakai <code>npm install</code>, ganti sekarang:</p>
-<pre>FROM node:24-alpine
+<pre>FROM node:24-alpine AS build
+WORKDIR /app
+COPY package.json package-lock.json .npmrc tsconfig.browser.json ./
+RUN npm ci
+COPY src/browser ./src/browser
+RUN npm run build
+
+FROM node:24-alpine
 WORKDIR /app
 COPY package.json package-lock.json .npmrc ./
 RUN npm ci --omit=dev
 COPY src ./src
+COPY public ./public
+COPY --from=build /app/public/js ./public/js
 USER node
 CMD ["node", "src/server.ts"]</pre>
+<p>Dua tahapnya sama seperti di <a href="13-halaman-web-interaktif.html#k-sambung">pelajaran 13</a>: tahap pertama membuat JavaScript untuk browser, tahap kedua hanya mengambil hasilnya. Yang berubah hanya cara memasang library.</p>
 <p>Tambahkan juga file <code>.npmrc</code> di repository:</p>
 <pre>ignore-scripts=true
 min-release-age=3</pre>

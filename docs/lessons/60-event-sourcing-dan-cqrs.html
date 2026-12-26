@@ -249,10 +249,10 @@ export class WalletError extends Error {}</pre>
 <h4>Ulangi cerita Hendra</h4>
 <p>Bagian ini boleh dicoba atau dibaca saja, karena hasilnya tercantum. Siapkan database seperti di <a href="16-transaction-database.html#k-siap">pelajaran 16</a>, kali ini bernama <code>wallet_practice</code>. Di <code>psql</code>, jalankan <code>CREATE SCHEMA payment;</code>, lalu dua <code>CREATE TABLE</code> di atas. Simpan <code>wallet.ts</code>, pakai <code>src/db.ts</code> dari pelajaran 16, dan simpan ini sebagai <code>src/try-wallet.ts</code>:</p>
 <pre>import { randomUUID } from "node:crypto";
-import { db, withTransaction } from "./db.ts";
+import { pool, withTransaction } from "./db.ts";
 import { addEntry, type NewEntry } from "./payment/wallet.ts";
 
-const created = await db.query(
+const created = await pool.query(
   `INSERT INTO payment.wallets (customer_id)
    VALUES (2) RETURNING id`,
 );
@@ -285,7 +285,7 @@ await record({ kind: "payment", amount: -300000, orderId: 9613300,
 await record({ kind: "correction", amount: -180000, correctsNo: 3,
   orderId: 9612045, recordedBy: "staf:7", requestKey: randomUUID() });
 
-await db.end();</pre>
+await pool.end();</pre>
 <pre>docker compose build app
 docker compose run --rm \
   -e DATABASE_URL=postgres://postgres:latihan@db:5432/wallet_practice \

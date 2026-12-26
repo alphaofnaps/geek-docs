@@ -22,9 +22,9 @@
 <p>Tahun ke-3. Katalog Sudut Dapur baru saja mendapat kotak pencarian. Sore ini seorang pelanggan menulis di chat: "Saya mencari produk, lalu tidak sengaja mengetik tanda kutip, dan halamannya error. Saya penasaran, jadi saya coba teks yang lebih panjang. Yang muncul nama dan nomor HP tiga orang. Saya berhenti di situ. Tolong diperbaiki."</p>
 <p>Kamu mengulangnya di laptop, dengan data latihan. Yang kembali dari pencarian produk memang bukan produk:</p>
 <pre>{"data":[
-  {"id":2,"name":"Hendra 0000-0000-0002","price":0},
-  {"id":3,"name":"Tika 0000-0000-0003","price":0},
-  {"id":1,"name":"Wulan 0000-0000-0001","price":0}
+  {"id":2,"name":"Hendra 000000000002","price":0},
+  {"id":3,"name":"Tika 000000000003","price":0},
+  {"id":1,"name":"Wulan 000000000001","price":0}
 ]}</pre>
 <p>Tidak ada password yang dicuri, dan tidak ada server yang dibobol. Orang itu hanya mengetik di kotak yang memang disediakan untuk mengetik.</p>
 <ul class="talk">
@@ -35,7 +35,7 @@
 </ul>
 <p>Ini kode di balik kotak itu, beserta filter harga di sebelahnya:</p>
 <pre>// Jangan ditiru
-const found = await db.query(
+const found = await pool.query(
   `SELECT id, name, price FROM products
    WHERE price &lt;= ${maxPrice}
      AND name ILIKE '%${q}%'
@@ -225,7 +225,7 @@ DETAIL:  Parameters: $1 = '%zzz'' UNION SELECT 1%', $2 = NULL</pre>
 <h4>Yang tidak dikerjakan parameter</h4>
 <ul>
 <li><b>Tidak memeriksa hak.</b> <code>WHERE id = $1</code> tetap memberi pesanan orang lain jika kita tidak memeriksa pemiliknya. Lihat <a href="#k-idor">IDOR</a>.</li>
-<li><b>Tidak menolong kalau query-nya sudah disambung.</b> <code>db.query(`... '${q}'`, [])</code> tetap rusak.</li>
+<li><b>Tidak menolong kalau query-nya sudah disambung.</b> <code>pool.query(`... '${q}'`, [])</code> tetap rusak.</li>
 <li><b>Tidak berlaku untuk nama tabel, nama kolom, dan arah urutan.</b> Itu bagian berikutnya.</li>
 </ul>
 <h4>Stored procedure bisa rusak dengan cara yang sama</h4>
@@ -248,23 +248,27 @@ RETURN QUERY EXECUTE
 <h3 id="k-hak">Hak akses minimal: sejauh apa rusaknya?</h3>
 <p>Sari bertanya mengapa pencarian produk bisa membaca pelanggan. Jawabannya: seluruh aplikasi memakai satu pengguna database, dan pengguna itu boleh membaca semuanya. <b>Hak akses minimal</b> berarti setiap bagian hanya memegang kunci yang dibutuhkannya:</p>
 <pre>CREATE ROLE shop_catalog LOGIN;
-GRANT SELECT ON products, stock TO shop_catalog;
+GRANT SELECT ON products, stock, product_photos, order_items
+  TO shop_catalog;
 ALTER ROLE shop_catalog SET statement_timeout = '2s';</pre>
-<p>Isi passwordnya dengan <code>\password shop_catalog</code>, lalu simpan alamat koneksinya di <code>.env</code> sebagai <code>CATALOG_DATABASE_URL</code>. Aplikasi sekarang membuka dua kumpulan koneksi, di <code>src/db.ts</code>:</p>
+<p>Isi passwordnya dengan <code>\password shop_catalog</code>, lalu simpan di <code>.env</code> sebagai <code>CATALOG_DB_PASSWORD</code>. Dua tabel terakhir dibutuhkan untuk foto (<a href="28-menyimpan-file.html">pelajaran 28</a>) dan jumlah terjual (<a href="26-index.html">pelajaran 26</a>). <code>order_items</code> tidak memuat data pembeli. Alamat koneksinya disusun di <code>environment</code> milik service <code>app</code> dalam <code>ops/compose.yaml</code>:</p>
+<pre>      CATALOG_DATABASE_URL: "postgres://shop_catalog:${CATALOG_DB_PASSWORD:?}@${DB_HOST:?}:5432/toko"
+      SITE_URL: "${SITE_URL:?}"</pre>
+<p><code>SITE_URL</code> berisi alamat toko dan dipakai <a href="#k-csrf">pemeriksaan asal formulir</a>. Aplikasi sekarang membuka dua kumpulan koneksi, di <code>src/db.ts</code>:</p>
 <pre>import pg from "pg";
 
 function connect(url: string | undefined, max: number): pg.Pool {
   const pool = new pg.Pool({
-    connectionString: url, max, connectionTimeoutMillis: 3000,
+    connectionString: url, max, connectionTimeoutMillis: 2000,
   });
   pool.on("error", (error) =&gt;
     console.error("Koneksi putus:", error.message));
   return pool;
 }
 
-export const db = connect(process.env.DATABASE_URL, 10);
+export const pool = connect(process.env.DATABASE_URL, 10);
 export const catalogDb = connect(process.env.CATALOG_DATABASE_URL, 5);</pre>
-<p>Kode katalog memakai <code>catalogDb</code>, sisanya memakai <code>db</code>. Ini yang terjadi jika <code>shop_catalog</code> diminta hal lain:</p>
+<p>Kode katalog memakai <code>catalogDb</code>, sisanya memakai <code>pool</code>. Ini yang terjadi jika <code>shop_catalog</code> diminta hal lain:</p>
 <pre>toko=&gt; SELECT name FROM customers LIMIT 1;
 ERROR:  permission denied for table customers
 toko=&gt; UPDATE products SET price = 1 WHERE id = 1;
@@ -274,7 +278,7 @@ ERROR:  permission denied for table products</pre>
 <tr><th>Pengguna database</th><th>Dipakai untuk</th><th>Jika query-nya disusupi</th></tr>
 <tr><td><code>postgres</code></td><td>Backup, pemulihan, mengubah tabel</td><td>Semuanya, termasuk menjalankan program di server database. Aplikasi tidak pernah memakainya.</td></tr>
 <tr><td><code>shop_app</code></td><td>Pesanan, akun, pembayaran</td><td>Semua tabel terbaca dan bisa diubah, tetapi tidak bisa dihapus</td></tr>
-<tr><td><code>shop_catalog</code></td><td>Katalog dan pencarian</td><td>Produk dan stok, yang memang sudah tampil di toko</td></tr>
+<tr><td><code>shop_catalog</code></td><td>Katalog dan pencarian</td><td>Produk, stok, foto, dan isi pesanan tanpa nama pembelinya</td></tr>
 </table></div>
 <p>Izin bisa lebih halus lagi. Kotak "Terlaris" perlu membaca pesanan, tetapi tidak perlu tahu siapa pembelinya. PostgreSQL bisa memberi izin per kolom:</p>
 <pre>GRANT SELECT (id, status, created_at) ON orders TO shop_catalog;</pre>
@@ -377,7 +381,7 @@ Security Policy directive 'default-src 'self''. [...]</pre>
 <ul>
 <li>Pindahkan semua skrip dan gaya ke file. Halaman toko sudah memakai file sendiri.</li>
 <li>Pasang dulu dengan nama <code>Content-Security-Policy-Report-Only</code>. Browser melaporkan pelanggaran di console, tetapi tidak menolak apa pun.</li>
-<li>Jika foto dilayani dari alamat lain, tambahkan alamat itu di <code>img-src</code>.</li>
+<li>Foto toko dilayani dari alamat lain sejak <a href="28-menyimpan-file.html#k-cdn">pelajaran 28</a>, jadi alamat itu wajib ada di <code>img-src</code>: <code>https://foto.toko.example.com</code>. Halaman admin yang mengunggah dan membuka foto keluhan juga membutuhkan alamat penyimpanan di <code>connect-src</code> dan <code>img-src</code>.</li>
 <li>Jangan menambahkan <code>'unsafe-inline'</code> untuk skrip agar error-nya hilang. Itu mematikan perlindungan utamanya.</li>
 </ul>
 
@@ -439,7 +443,7 @@ export function requireSameOrigin(
 GET /account/orders/6592   200 {"id":6592,...,"total":127000}</pre>
 <p>Server memeriksa bahwa Tika sudah login, tetapi tidak memeriksa bahwa pesanan itu milik Tika. Celah ini disebut <b>IDOR</b> (insecure direct object reference). Query-nya sudah berparameter, jadi ini bukan injection. Ini <a href="35-login-dan-session.html#k-siapa">authorization</a> yang terlupa.</p>
 <p>Masukkan pemiliknya ke dalam query. Ini <code>src/account/orders.ts</code>:</p>
-<pre>import { db } from "../db.ts";
+<pre>import { pool } from "../db.ts";
 import { notFound } from "../http.ts";
 
 type Order = { id: number; status: string; total: number };
@@ -447,7 +451,7 @@ type Order = { id: number; status: string; total: number };
 export async function getAccountOrder(
   customerId: number, orderId: number,
 ): Promise&lt;Order&gt; {
-  const found = await db.query&lt;Order&gt;(
+  const found = await pool.query&lt;Order&gt;(
     `SELECT id::integer, status, total FROM orders
      WHERE id = $1 AND customer_id = $2`, [orderId, customerId]);
   const order = found.rows[0];
@@ -633,7 +637,7 @@ c7b0236 Pindahkan kunci ke .env
 <pre>{"error":"unterminated quoted string at or near \"'\n
   ORDER BY name\n     LIMIT 20\""}</pre>
 <p>Penyerang jadi tahu bahwa celahnya ada, dan bagaimana query-nya ditulis. Lebih buruk lagi, error bisa membawa data. Dengan meminta PostgreSQL mengubah nomor HP menjadi angka, kami mendapat:</p>
-<pre>{"error":"invalid input syntax for type integer: \"0000-0000-0001\""}</pre>
+<pre>{"error":"invalid input syntax for type integer: \"000000000001\""}</pre>
 <p>Dengan <code>sendError</code> dari <a href="12-merancang-api.html#k-bocor">pelajaran 12</a>, serangan yang sama hanya menerima ini:</p>
 <pre>{"error":"Terjadi gangguan","code":"internal_error",
  "request_id":"348b36a1-bdf0-4702-b9b7-844ff18ad47b"}</pre>
@@ -695,7 +699,7 @@ for (const q of ["'", `zzz' ${STEAL}`, "zzz' OR pg_sleep(5) IS NULL --"]) {
   test(`kata kunci dibaca sebagai teks: ${q}`, async () =&gt; {
     const answer = await search({ q });
     assert.equal(answer.status, 200);
-    assert.doesNotMatch(await answer.text(), /0000-/);
+    assert.doesNotMatch(await answer.text(), /0000\d{8}/);
   });
 }</pre>
 <p>Tiga test lain memeriksa batas harga, urutan, dan formulir dari situs lain. Kami menjalankannya ke dua versi, dengan <code>node --test</code>:</p>

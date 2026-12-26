@@ -62,7 +62,7 @@ DETAIL:  Key (id)=(3) is still referenced from table "orders".</pre>
 <p>Rp545.800 hilang dari penjualan. Salah satu pesanan itu berumur dua tahun, jadi laporan yang <b>sudah</b> diserahkan tidak lagi cocok dengan database. Uangnya sungguh masuk, tetapi buktinya tidak ada. Semuanya dibatalkan dengan <code>ROLLBACK</code>.</p>
 <p>Percobaan berikutnya lebih lembut. Tambahkan <code>deleted_at</code>, lalu sembunyikan Tika dari semua layar. Untuk memeriksa apakah datanya masih ada, tulis isi seluruh database sebagai teks dan hitung baris yang memuat email atau nomor HP-nya:</p>
 <pre>$ docker compose exec db sh -c "pg_dump -U postgres --data-only toko \
-    | grep -cE 'tika@example\.com|0000-0000-0003'"
+    | grep -cE 'tika@example\.com|000000000003'"
 4</pre>
 <p>Masih empat baris: satu di <code>customers</code>, tiga di <code>orders</code>. Yang berubah hanya tampilannya. Siapa pun yang mendapat salinan database tetap mendapat data Tika.</p>
 <div class="quote"><b>Sari <span>System Analyst</span></b>Satu cara menghapus terlalu banyak, satu lagi tidak menghapus apa-apa. Kata "data Tika" terlalu besar. Kita harus memecahnya dulu.</div>
@@ -150,7 +150,7 @@ DETAIL:  Key (id)=(3) is still referenced from table "orders".</pre>
 <tr><td><a href="25-log-metrik-dan-p99.html">Log</a> aplikasi</td><td>ID pelanggan, alamat IP</td><td>Habis sendiri dalam sekitar 30 hari</td></tr>
 <tr><td>Catatan akses</td><td>Staf mana membuka pelanggan nomor 3</td><td>Habis dalam 12 bulan. Isinya ID, tanpa nama.</td></tr>
 <tr><td><a href="42-tabel-antrean-di-postgresql.html">Antrean</a></td><td>Tugas email dan gudang</td><td>Tugas yang selesai dibersihkan. Pesannya membawa ID, bukan nama.</td></tr>
-<tr><td>Backup</td><td>Seluruh database, versi lama</td><td>Tidak diubah. Habis menurut masa simpannya.</td></tr>
+<tr><td>Backup</td><td>Seluruh database, versi lama, dan foto keluhan</td><td>Tidak diubah. Habis menurut masa simpannya.</td></tr>
 <tr><td>Layanan email</td><td>Alamat email, riwayat kirim</td><td>Diminta lewat API</td></tr>
 <tr><td>Kurir</td><td>Nama, HP, alamat di label</td><td>Diminta tertulis, jawabannya dicatat</td></tr>
 <tr><td>Penyedia pembayaran</td><td>Data pembayaran</td><td>Punya kewajiban sendiri. Tika diberi tahu namanya.</td></tr>
@@ -201,6 +201,7 @@ CREATE TABLE ordering.order_buyers (
   name text NOT NULL,
   phone text NOT NULL,
   address text NOT NULL,
+  complaint text,                        -- semua keluhan pesanan ini
   keep_until timestamptz NOT NULL
 );
 CREATE INDEX order_buyers_keep_until_idx
@@ -224,16 +225,26 @@ ALTER TABLE ordering.orders
   "orders_buyer_check"</pre>
 <p><code>NOT VALID</code> membuat aturan ini berlaku untuk perubahan baru tanpa memeriksa seluruh tabel sambil menguncinya. Pemeriksaan data lama dijalankan terpisah dengan <code>VALIDATE CONSTRAINT</code>, seperti dijelaskan di <a href="23-mengubah-struktur-tabel.html">Mengubah struktur tabel</a>. Bagian program yang membaca pesanan juga harus siap menerima pembeli kosong: tampilkan "Pembeli sudah dihapus".</p>
 <h4>Akses terbatas</h4>
-<p>Tabel terpisah baru berguna kalau izinnya juga terpisah. Aplikasi toko (<code>shop_app</code>) tidak mendapat izin apa pun di sana:</p>
-<pre>-- Boleh menulis dan membuang arsip, tidak boleh membaca isinya.
+<p>Tabel terpisah baru berguna kalau izinnya juga terpisah. Izin bawaan <code>shop_app</code> untuk tabel baru di skema <code>ordering</code>, yang dipasang di <a href="41-modular-monolith.html#k-skema">pelajaran 41</a>, dicabut untuk tabel ini. Program penghapusan mendapat pengguna sendiri, <code>shop_erasure</code>, karena hanya ia yang boleh menghapus pelanggan:</p>
+<pre>REVOKE ALL ON ordering.order_buyers FROM shop_app;
+
+CREATE ROLE shop_erasure LOGIN;
+GRANT USAGE ON SCHEMA ordering TO shop_erasure;
+GRANT SELECT, UPDATE, DELETE
+  ON customers, customer_accounts, sessions, password_resets,
+     auth_attempts TO shop_erasure;
+GRANT SELECT, UPDATE ON ordering.orders TO shop_erasure;
+GRANT SELECT, DELETE ON ordering.complaints TO shop_erasure;
+
+-- Boleh menulis dan membuang arsip, tidak boleh membaca isinya.
 GRANT INSERT, DELETE, SELECT (order_id, keep_until)
   ON ordering.order_buyers TO shop_erasure;
 
 -- Hanya untuk membuka arsip, dengan alasan yang tercatat.
-CREATE ROLE shop_archive LOGIN PASSWORD 'latihan';
+CREATE ROLE shop_archive LOGIN;
 GRANT USAGE ON SCHEMA ordering TO shop_archive;
 GRANT SELECT ON ordering.order_buyers TO shop_archive;</pre>
-<p>Hasilnya saat dicoba:</p>
+<p>Isi password keduanya dengan <code>\password</code>. Skema <code>erasure</code> di <a href="#k-alur">bagian berikutnya</a> juga milik <code>shop_erasure</code>. Hasilnya saat dicoba:</p>
 <div class="scroll"><table>
 <tr><th>Pengguna</th><th>Perintah</th><th>Hasil</th></tr>
 <tr><td><code>shop_app</code></td><td>Membaca nama di arsip</td><td><code>permission denied for table order_buyers</code></td></tr>
@@ -293,7 +304,11 @@ CREATE TABLE erasure.steps (
   result text NOT NULL,                  -- jumlah, tanpa isi data
   done_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (request_id, step)
-);</pre>
+);
+
+GRANT USAGE ON SCHEMA erasure TO shop_erasure;
+GRANT SELECT, INSERT, UPDATE ON erasure.requests, erasure.steps
+  TO shop_erasure;</pre>
 <p>Baca tiga hal kecil di sini:</p>
 <ul>
 <li><code>customer_id</code> sengaja tanpa <code>REFERENCES</code>. Pelanggannya akan hilang, catatannya harus tinggal.</li>
@@ -350,12 +365,17 @@ CREATE TABLE erasure.steps (
 export async function separateBuyer(client: Client, customerId: number) {
   const archived = await client.query(
     `INSERT INTO ordering.order_buyers
-       (order_id, name, phone, address, keep_until)
-     SELECT id, recipient_name, recipient_phone, shipping_address,
+       (order_id, name, phone, address, complaint, keep_until)
+     SELECT o.id, recipient_name, recipient_phone, shipping_address,
+            (SELECT string_agg(message, E'\n' ORDER BY c.id)
+             FROM ordering.complaints c WHERE c.order_id = o.id),
             created_at + interval '5 years'
-     FROM ordering.orders
+     FROM ordering.orders o
      WHERE customer_id = $1
        AND created_at + interval '5 years' &gt; now()`, [customerId]);
+  await client.query(
+    `DELETE FROM ordering.complaints c USING ordering.orders o
+     WHERE o.id = c.order_id AND o.customer_id = $1`, [customerId]);
   const emptied = await client.query(
     `UPDATE ordering.orders
      SET customer_id = NULL, recipient_name = NULL,
@@ -363,7 +383,7 @@ export async function separateBuyer(client: Client, customerId: number) {
      WHERE customer_id = $1`, [customerId]);
   return `${emptied.rowCount} pesanan, ${archived.rowCount} diarsipkan`;
 }</pre>
-<p>Kedua perintah ada di transaction yang sama dengan penghapusan profil. Tidak pernah ada saat ketika alamatnya sudah kosong tetapi arsipnya belum ada.</p>
+<p>Teks keluhan berasal dari tabel <code>ordering.complaints</code> milik layanan chat, dengan kolom <code>order_id</code> dan <code>message</code>. Keluhan sering memuat nama atau alamat, jadi ikut pindah. Semua perintah ini ada di transaction yang sama dengan penghapusan profil. Tidak pernah ada saat ketika alamatnya sudah kosong tetapi arsipnya belum ada.</p>
 <p>Lalu satu putaran menjalankan langkah yang <b>belum</b> tercatat:</p>
 <pre>  for (const step of steps) {
     const { name } = step;
@@ -421,7 +441,8 @@ permintaan 5d398e02
 <tr><th>Salinan, dari <a href="48-backup-sistem.html">pelajaran 48</a></th><th>Masa simpan</th></tr>
 <tr><td>Dump harian online</td><td>30 hari</td></tr>
 <tr><td>Backup penuh dan WAL</td><td>Empat backup penuh, dibuat tiap minggu</td></tr>
-<tr><td>Dump di disk offline</td><td>60 hari, dibuang saat disk berikutnya dicolok</td></tr>
+<tr><td>Dump di disk offline</td><td>60 hari, dibuang saat disk itu dicolok lagi</td></tr>
+<tr><td>Foto keluhan, <a href="28-menyimpan-file.html#k-backup">terkunci</a></td><td>30 hari di salinan online setelah dihapus, 60 hari di disk offline</td></tr>
 </table></div>
 <p>Dua disk masing-masing dicolok seminggu sekali. Jadi salinan terakhir Tika hilang paling lama sekitar 67 hari setelah penghapusan, kalau jadwalnya dipatuhi. Toko menulis "paling lama 70 hari" di surat, dan memantau bahwa disknya memang dicolok.</p>
 <h4>Daftar penghapusan disimpan di luar database</h4>
@@ -480,7 +501,7 @@ export async function replayErasures() {
 0 penghapusan diulang, 0 menunggu</pre>
 <p>Di backup itu, satu pesanan Tika masih tercatat dalam pengiriman, padahal sebenarnya sudah selesai. Daftar yang menunggu diselesaikan staf dulu, sebelum program penghapusan biasa dinyalakan. Setelah statusnya dibetulkan, Tika terhapus lagi, dan orang baru bernomor 80.001 tetap ada. Putaran ketiga tidak mengubah apa pun, jadi perintah ini aman dijalankan lagi kapan saja.</p>
 <p><b>Kapan dijalankan?</b> Setelah database pulih, sebelum pekerja latar dinyalakan dan sebelum toko dibuka. Langkah lengkapnya ada di <a href="51-memulihkan-sistem.html">Memulihkan sistem</a>. Kolom baru di file daftar harus boleh kosong, karena file lama tidak akan pernah diubah.</p>
-<p>Foto pelanggan tidak termasuk isi disk offline, yang hanya memuat foto produk. Kalau suatu hari foto keluhan juga di-backup, masa simpan dan pengulangan penghapusannya harus ditentukan pada hari yang sama.</p>
+<p>Foto keluhan mengikuti batas yang sama. Kalau foto lama kembali dari salinan online atau dari disk, langkah <code>files</code> di <code>replayErasures()</code> memindahkannya lagi ke arsip.</p>
 
 <h3 id="k-kunci">Kunci per pelanggan: membuat backup tidak terbaca</h3>
 <p>Ada cara lain untuk menjangkau backup. Data setiap pelanggan dikunci dengan kuncinya sendiri. Untuk menghapus Tika di semua salinan sekaligus, hapus kuncinya. Teknik ini disebut <b>crypto-shredding</b>. Potongan percobaannya, dengan AES-256-GCM dari <code>node:crypto</code>:</p>
@@ -600,7 +621,7 @@ Sudut Dapur</pre>
     total += orders.length;
   }
 }</pre>
-<p><code>oldBuyerOrders</code> mengambil paling banyak 5.000 pesanan dari tabel pesanan dan 5.000 dari arsip yang sudah lewat lima tahun. <code>forgetBuyers</code> menghapus arsipnya dan mengosongkan keempat kolom di pesanan. Fotonya dibuang lebih dulu, karena setelah database dikosongkan, daftarnya tidak ada lagi.</p>
+<p><code>oldBuyerOrders</code> mengambil paling banyak 5.000 pesanan dari tabel pesanan dan 5.000 dari arsip yang sudah lewat lima tahun. <code>forgetBuyers</code> menghapus arsip dan keluhannya, lalu mengosongkan keempat kolom di pesanan. Fotonya dibuang lebih dulu, karena setelah database dikosongkan, daftarnya tidak ada lagi.</p>
 <p>Kami menjalankannya seolah-olah hari ini tiga tahun lebih maju. Hasilnya 22.542 pesanan dalam 1,4 detik di satu laptop, dan putaran kedua menemukan 0. Pesanan pertama Tika keluar dari arsip, dua lainnya tinggal. Jumlah dan nilai penjualan tetap sama.</p>
 <p>Tanggal sengaja menjadi <b>parameter</b>. Tanpa itu, satu-satunya cara menguji aturan lima tahun adalah menunggu lima tahun.</p>
 <h4>Program yang menghapus butuh rem</h4>

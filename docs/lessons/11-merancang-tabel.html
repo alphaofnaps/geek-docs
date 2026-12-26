@@ -262,8 +262,8 @@ docker compose exec db psql -U postgres -d table_design</pre>
 <p>Sekarang <code>orders</code> berisi pembeli beserta HP dan alamatnya:</p>
 <div class="scroll"><table>
 <tr><th>id</th><th>customer_id</th><th>customer_name</th><th>customer_phone</th></tr>
-<tr><td>1042</td><td>3</td><td>Tika</td><td>0000-0000-0003</td></tr>
-<tr><td>1050</td><td>3</td><td>Tika</td><td>0000-0000-0003</td></tr>
+<tr><td>1042</td><td>3</td><td>Tika</td><td>000000000003</td></tr>
+<tr><td>1050</td><td>3</td><td>Tika</td><td>000000000003</td></tr>
 </table></div>
 <p>Nama dan nomor HP sebenarnya ditentukan <code>customer_id</code>, yang bukan kunci tabel ini. Kalau nomor Tika berganti, dua baris harus diubah. Pindahkan data pembeli ke <code>customers</code>, dan sisakan <code>customer_id</code> saja.</p>
 <p>Ketiga bentuk ini bisa diingat sebagai satu kalimat: setiap kolom bergantung pada <b>kunci, seluruh kunci, dan hanya kunci</b>. Bentuk yang lebih tinggi memang ada, tetapi jarang dibutuhkan untuk aplikasi seperti ini.</p>
@@ -406,7 +406,7 @@ SELECT count(*) FROM cart_items;
 <pre>UPDATE orders SET status = 'shipped' WHERE id = 1042;
 
 ERROR:  new row for relation "orders" violates check constraint "orders_tracking_number_check"
-DETAIL:  Failing row contains (1042, 1, website, shipped, 170000, Tika, 0000-0000-0003, ...</pre>
+DETAIL:  Failing row contains (1042, 1, website, shipped, 170000, Tika, 000000000003, ...</pre>
 <p><b>Hati-hati dengan <code>DETAIL</code>.</b> Baris itu memuat nama, HP, dan alamat pembeli; di sini akhirnya kami potong. Jangan menampilkan pesan error database kepada pembeli, dan jangan menyalinnya ke chat. Cara menjawab error dengan aman dibahas di <a href="12-merancang-api.html">pelajaran 12</a>.</p>
 <h4>Mulai dari <code>NOT NULL</code></h4>
 <p>Anggap semua kolom wajib, lalu tanyakan mana yang memang bisa <b>belum diketahui</b>. Nomor resi belum ada sebelum dikirim, jadi boleh <code>NULL</code>. Alamat selalu ada, jadi tidak boleh. Perlu diingat, <code>NOT NULL</code> tidak menolak teks kosong <code>''</code>. Itu diperiksa aplikasi saat menerima isian.</p>
@@ -691,12 +691,12 @@ VALUES (1, 8), (2, 5), (3, 12);
 ALTER TABLE orders ALTER COLUMN id RESTART WITH 1042;</pre>
 <p>Lalu pembeli, pesanan, isi pesanan, stok, dan riwayatnya:</p>
 <pre>INSERT INTO customers (name, phone, address)
-VALUES ('Tika', '0000-0000-0003', 'Jalan Contoh 4, Kota Contoh')
+VALUES ('Tika', '000000000003', 'Jalan Contoh 4, Kota Contoh')
 RETURNING id;
 
 INSERT INTO orders (customer_id, total, recipient_name,
                     recipient_phone, shipping_address)
-VALUES (1, 170000, 'Tika', '0000-0000-0003',
+VALUES (1, 170000, 'Tika', '000000000003',
         'Jalan Contoh 4, Kota Contoh')
 RETURNING id, status, source;
 

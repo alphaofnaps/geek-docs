@@ -28,7 +28,7 @@
 </ul>
 <p>Kotak itu dihitung ulang dari pesanan 30 hari terakhir setiap kali halaman dibuka:</p>
 <pre>SELECT p.id, p.name, p.price,
-       sum(oi.quantity)::int AS terjual
+       sum(oi.quantity)::int AS sold
 FROM orders o
 JOIN order_items oi ON oi.order_id = o.id
 JOIN products p     ON p.id = oi.product_id
@@ -36,7 +36,7 @@ WHERE o.created_at &gt;= timestamptz '2030-12-01'
                       - interval '30 days'
   AND o.status &lt;&gt; 'cancelled'
 GROUP BY p.id
-ORDER BY terjual DESC, p.id
+ORDER BY sold DESC, p.id
 LIMIT 10;</pre>
 <p class="note"><b>p99</b>: 99% request selesai dalam waktu ini atau lebih cepat. Sisanya, 1%, lebih lambat.</p>
 </section>
@@ -100,13 +100,13 @@ ON orders (created_at);</pre>
 <li>Jika ada, pakai. Ini disebut <b>hit</b>.</li>
 <li>Jika tidak ada (<b>miss</b>), baca dari database, simpan di cache, lalu pakai.</li>
 </ol>
-<pre>async function bacaTerlaris() {
-  const tersimpan = await redis.get('terlaris');
-  if (tersimpan) return tersimpan;    // hit
+<pre>async function readBestSellers() {
+  const cached = await redis.get('terlaris');
+  if (cached) return cached;                // hit
 
-  const hasil = await dariDatabase(); // miss
-  await redis.set('terlaris', hasil, { EX: 60 });
-  return hasil;
+  const result = await loadFromDatabase(); // miss
+  await redis.set('terlaris', result, { EX: 60 });
+  return result;
 }</pre>
 <p>Hanya data yang pernah diminta yang masuk cache. Sebagai gantinya, pembaca pertama tetap menunggu database.</p>
 <p>Cache hanya berguna jika hit jauh lebih sering daripada miss. Daftar terlaris cocok karena semua pengunjung meminta jawaban yang sama. Riwayat pesanan satu pelanggan kurang cocok karena jarang dibaca ulang.</p>
@@ -119,14 +119,14 @@ ON orders (created_at);</pre>
 
 <h4>Refresh-ahead: diisi ulang sebelum habis</h4>
 <p>Jika salinan dibaca saat TTL-nya hampir habis, aplikasi langsung menjawab dengan salinan itu, lalu memperbaruinya di belakang layar.</p>
-<pre>const tersimpan = await redis.get('terlaris');
-if (!tersimpan) return isiSekali();
+<pre>const cached = await redis.get('terlaris');
+if (!cached) return fillOnce();
 
 if (await redis.ttl('terlaris') &lt; 10) {
-  isiSekali().catch(console.error); // tidak ditunggu
+  fillOnce().catch(console.error); // tidak ditunggu
 }
-return tersimpan;</pre>
-<p><code>isiSekali</code> memastikan hanya satu request yang menghitung; kodenya ada di bagian "Tiga gangguan". Tanpa itu, dalam uji kami 100 request yang datang bersamaan memicu 100 hitungan.</p>
+return cached;</pre>
+<p><code>fillOnce</code> memastikan hanya satu request yang menghitung; kodenya ada di bagian "Tiga gangguan". Tanpa itu, dalam uji kami 100 request yang datang bersamaan memicu 100 hitungan.</p>
 <p>Pengunjung tidak ikut menunggu. Kerugiannya, database bekerja untuk salinan yang mungkin tidak dibaca lagi. Cocok untuk sedikit data yang selalu ramai, seperti daftar terlaris.</p>
 
 <h3 id="k-key">Nama key: salinan milik siapa?</h3>
@@ -141,7 +141,7 @@ return tersimpan;</pre>
 <p>Ambil ID pelanggan dari sesi login, bukan dari alamat halaman yang bisa diganti pengunjung. Kalau halaman pribadi jarang dibaca ulang, lebih aman tidak menyimpannya sama sekali.</p>
 <h4>Versi: saat bentuk data berubah</h4>
 <p>Rilis baru mengubah kolom <code>price</code> menjadi <code>harga</code>, tetapi cache masih berisi salinan lama. Aplikasi baru lalu membaca harga yang kosong. Beri nomor versi pada key:</p>
-<pre>const kunci = `v2:produk:${id}`; // sebelumnya v1</pre>
+<pre>const key = `v2:produk:${id}`; // sebelumnya v1</pre>
 <p>Aplikasi lama tetap memakai <code>v1</code>, aplikasi baru mulai dari <code>v2</code>. Salinan <code>v1</code> hilang sendiri saat TTL habis. Rollback pun aman.</p>
 
 <h3 id="k-tulis">Pola menulis: apa yang terjadi saat data berubah?</h3>
@@ -152,11 +152,11 @@ return tersimpan;</pre>
 <tr><td><b>Write-behind</b> (write-back)</td><td>Tulis ke cache, lalu jawab. Database menyusul.</td><td>Penulisan cepat, dan banyak perubahan bisa digabung</td><td>Data hilang jika cache mati sebelum tersimpan</td></tr>
 </table></div>
 <p>Contoh write-through: harga baru ditulis ke database, lalu salinannya langsung diganti.</p>
-<pre>await db.query(
+<pre>await pool.query(
   'UPDATE products SET price = $1 WHERE id = $2',
-  [harga, id]);
+  [price, id]);
 await redis.set(`produk:${id}`,
-  await dariDatabase(id), { EX: 300 });</pre>
+  await loadFromDatabase(id), { EX: 300 });</pre>
 <p>Contoh write-behind: menghitung berapa kali produk dilihat. Setiap kunjungan hanya menambah angka di Redis, lalu tugas terjadwal menyimpannya ke database.</p>
 <pre>// setiap kunjungan
 await redis.hIncrBy('dilihat', String(id), 1);</pre>
@@ -184,10 +184,10 @@ const ttl = Math.round(300 * (0.9 + Math.random() * 0.2));</pre>
 <h3 id="k-inval">Invalidation: hapus saat data berubah</h3>
 <p>Halaman produk juga disimpan di cache. Bu Ratna menaikkan harga Wajan 28 cm dari Rp85.000 ke Rp90.000, tetapi halaman masih menampilkan harga lama sampai TTL habis.</p>
 <p>Invalidation berarti menghapus salinan begitu data aslinya berubah:</p>
-<pre>async function ubahHarga(id, harga) {
-  await db.query(
+<pre>async function changePrice(id, price) {
+  await pool.query(
     'UPDATE products SET price = $1 WHERE id = $2',
-    [harga, id]);                    // 1. database
+    [price, id]);                    // 1. database
   await redis.del(`produk:${id}`);   // 2. cache
 }</pre>
 <p>Urutannya penting. Jika cache dihapus lebih dulu, pembaca lain bisa menyela:</p>
@@ -211,7 +211,7 @@ const ttl = Math.round(300 * (0.9 + Math.random() * 0.2));</pre>
 <p>Harga Wajan 28 cm tampil di halaman produk dan di daftar kategori. Hapus semua salinan yang memuatnya:</p>
 <pre>await redis.del([
   `produk:${id}`,
-  `kategori:${kategori}`,
+  `kategori:${category}`,
 ]);</pre>
 <p>Kalau kombinasinya terlalu banyak, misalnya semua filter dan halaman, jangan mengejar satu per satu. Pakai TTL pendek untuk daftar, dan invalidation untuk halaman produk.</p>
 
@@ -255,24 +255,24 @@ maxmemory-policy allkeys-lru</pre>
 </table></div>
 <h4>Cache stampede</h4>
 <p>Dengan kode cache-aside di atas, p99 pada 280 request per detik masih 346 ms. Saat cache kosong, 47 request datang bersamaan dan semuanya menghitung sendiri. Perbaikannya: satu request menghitung, yang lain menunggu hasilnya.</p>
-<pre>let sedangMengisi = null;
+<pre>let filling = null;
 
-function isiSekali() {
-  sedangMengisi ??= hitungDanSimpan()
-    .finally(() =&gt; { sedangMengisi = null; });
-  return sedangMengisi;
+function fillOnce() {
+  filling ??= computeAndStore()
+    .finally(() =&gt; { filling = null; });
+  return filling;
 }</pre>
 <p>Query berat turun dari 47 kali menjadi sekali, dan p99 menjadi 5 ms. Kode ini berlaku per aplikasi: dua aplikasi berarti paling banyak dua hitungan. Itu cukup untuk Sudut Dapur.</p>
 <p>Jika aplikasinya puluhan, pakai kunci bersama di Redis. Hanya satu request yang berhasil membuat kunci ini:</p>
-<pre>const dapat = await redis.set(
-  'kunci:terlaris', tanda, { NX: true, EX: 10 });</pre>
-<p><code>NX</code> berarti "hanya jika belum ada". <code>EX</code> melepas kunci jika pemegangnya mati. <code>tanda</code> adalah nilai acak, agar tiap request hanya melepas kuncinya sendiri. Request lain menunggu sebentar, lalu membaca cache lagi. Jika kunci ini terbuang karena memori penuh, akibatnya hanya hitungan ganda.</p>
+<pre>const locked = await redis.set(
+  'kunci:terlaris', token, { NX: true, EX: 10 });</pre>
+<p><code>NX</code> berarti "hanya jika belum ada". <code>EX</code> melepas kunci jika pemegangnya mati. <code>token</code> adalah nilai acak, agar tiap request hanya melepas kuncinya sendiri. Request lain menunggu sebentar, lalu membaca cache lagi. Jika kunci ini terbuang karena memori penuh, akibatnya hanya hitungan ganda.</p>
 <h4>Cache penetration</h4>
 <p>Seseorang membuka produk nomor 999999 yang tidak ada, berulang kali. Tidak ada yang bisa disimpan, jadi semua permintaan sampai ke database. Simpan juga jawaban "tidak ada", dengan TTL pendek:</p>
-<pre>if (tersimpan === 'TIDAK ADA') return null;
+<pre>if (cached === 'TIDAK ADA') return null;
 // ...
-if (!hasil) {
-  await redis.set(kunci, 'TIDAK ADA', { EX: 30 });
+if (!result) {
+  await redis.set(key, 'TIDAK ADA', { EX: 30 });
 }</pre>
 <p>Dalam uji kami, 100 permintaan hanya membaca database sekali. Cara ini tidak menolong jika nomornya selalu berganti. Untuk itu, tolak nomor yang bentuknya salah dan batasi jumlah permintaan. Pada data yang sangat besar, ada Bloom filter, yaitu catatan ringkas untuk mengenali data yang pasti tidak ada.</p>
 
@@ -284,13 +284,13 @@ if (!hasil) {
 });
 redis.on('error', console.error); // wajib ada</pre>
 <p>Lalu beri batas waktu, dan sediakan jawaban cadangan:</p>
-<pre>const batasWaktu = (ms) =&gt; new Promise((_, tolak) =&gt;
-  setTimeout(() =&gt; tolak(new Error('terlalu lama')), ms));
+<pre>const timeLimit = (ms) =&gt; new Promise((_, reject) =&gt;
+  setTimeout(() =&gt; reject(new Error('terlalu lama')), ms));
 
-async function kotakTerlaris() {
+async function bestSellersBox() {
   try {
     return await Promise.race([
-      bacaTerlaris(), batasWaktu(200)]);
+      readBestSellers(), timeLimit(200)]);
   } catch {
     return null; // kotak disembunyikan
   }
@@ -348,7 +348,7 @@ WHERE product_id = 1 AND quantity &gt;= 1;</pre>
 <li><b>Simpan sesedikit mungkin data pribadi.</b> Password, OTP, dan data kartu tidak pernah masuk cache.</li>
 <li><b>Ikut hapus salinannya</b> saat data pelanggan dihapus dari database.</li>
 </ol>
-<p>Contoh di Docker Compose. Tidak ada bagian <code>ports</code>, jadi Redis hanya bisa dihubungi dari jaringan Docker yang sama:</p>
+<p>Contoh di Docker Compose. Redis berjalan di <code>app-1</code>, sedangkan aplikasi kedua ada di <code>app-2</code> (<a href="27-load-balancer.html#k-susunan">pelajaran 27</a>). Karena itu portnya dibuka, tetapi hanya di alamat jaringan pribadi. Tambahkan ke <code>ops/compose.app-1.yaml</code>:</p>
 <pre>services:
   redis:
     image: redis:8
@@ -356,8 +356,14 @@ WHERE product_id = 1 AND quantity &gt;= 1;</pre>
       redis-server
       --requirepass ${REDIS_PASSWORD}
       --maxmemory 256mb
-      --maxmemory-policy allkeys-lru</pre>
-<p>Password dikirim tanpa enkripsi. Jika Redis dan aplikasi berada di jaringan yang berbeda, aktifkan TLS.</p>
+      --maxmemory-policy allkeys-lru
+    restart: unless-stopped
+    ports:
+      - "10.0.0.10:6379:6379"</pre>
+<p><b>Alamat di depan port itu wajib.</b> Tulisan <code>"6379:6379"</code> membuka Redis ke seluruh internet, dan <a href="17-menyiapkan-server.html#k-docker">Docker melewati ufw</a>. Lalu beri tahu aplikasi alamatnya, di <code>environment</code> milik service <code>app</code> dalam <code>ops/compose.yaml</code>:</p>
+<pre>      REDIS_URL: "redis://:${REDIS_PASSWORD:?}@${REDIS_HOST:?}:6379"</pre>
+<p>Isi <code>REDIS_PASSWORD</code> dan <code>REDIS_HOST=10.0.0.10</code> di <code>.env</code> kedua server. Buat passwordnya dengan <code>openssl rand -hex 32</code>, karena tanda <code>/</code> atau <code>+</code> merusak alamat. Di staging, tambahkan service yang sama tanpa <code>ports</code>, dan isi <code>REDIS_HOST=redis</code>. Setelah dipasang, periksa dari laptop bahwa <code>nmap -Pn -p 6379 203.0.113.10</code> tidak menjawab <code>open</code>.</p>
+<p>Password dikirim tanpa enkripsi. Di jaringan pribadi antara dua server sendiri, itu masih diterima. Jika Redis dan aplikasi terhubung lewat jaringan lain, aktifkan TLS.</p>
 
 <h3 id="k-pantau">Memantau: apakah cache menolong?</h3>
 <p>Perintah <code>INFO stats</code> di Redis menampilkan angka-angka ini:</p>

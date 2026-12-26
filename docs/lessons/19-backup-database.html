@@ -280,7 +280,15 @@ echo "OK $name, $(stat -c %s "$folder/$name") byte"</pre>
 <p>Simpan kedua skrip di Git bersama folder <code>ops/</code> dari pelajaran 17. Di server, pasang sebagai milik root, lalu tulis jadwalnya di <code>/etc/cron.d/toko-backup</code>:</p>
 <pre>$ sudo install -m 755 backup-toko.sh check-restore.sh \
     /usr/local/sbin/</pre>
-<p>Skrip membaca tiga file kecil di <code>/etc/toko</code>: <code>backup-key.pub</code> untuk <a href="#k-kunci">enkripsi</a>, serta <code>backup-ping-url</code> dan <code>restore-ping-url</code> untuk <a href="#k-gagal">kabar berhasil</a>. Tujuan <code>offsite</code> diatur di <a href="#k-luar">Menyimpan di luar server</a>.</p>
+<p>Skrip membaca tiga file kecil di <code>/etc/toko</code>: <code>backup-key.pub</code> untuk <a href="#k-kunci">enkripsi</a>, serta <code>backup-ping-url</code> dan <code>restore-ping-url</code> untuk <a href="#k-gagal">kabar berhasil</a>. Tujuan <code>offsite</code> diatur di <a href="#k-luar">Menyimpan di luar server</a>. Buat foldernya dan isi ketiganya <b>sebelum</b> menjalankan skrip pertama kali. Alamat ping adalah milikmu sendiri dari layanan pemantau, dan yang di bawah ini hanya contoh:</p>
+<pre>$ sudo install -d -m 700 /etc/toko
+$ echo 'age1cqfy3qj...' | sudo tee /etc/toko/backup-key.pub
+$ echo 'https://ping.example.com/backup' \
+    | sudo tee /etc/toko/backup-ping-url
+$ echo 'https://ping.example.com/restore' \
+    | sudo tee /etc/toko/restore-ping-url
+</pre>
+<p>Alamat ping diperlakukan seperti rahasia: siapa pun yang memilikinya bisa mengirim kabar berhasil palsu. Izin <code>700</code> di foldernya membuat hanya root yang bisa membukanya.</p>
 <pre># Jam server UTC: 19:00 = 02:00 WIB
 0 19 * * *   root /usr/local/sbin/backup-toko.sh &gt;&gt; /var/log/toko-backup.log 2&gt;&amp;1
 30 19 * * 0  root /usr/local/sbin/check-restore.sh &gt;&gt; /var/log/toko-backup.log 2&gt;&amp;1</pre>
@@ -374,7 +382,7 @@ $ age -d -i backup-key.txt -o toko.dump toko.dump.age</pre>
 <p>Dengan kunci yang salah, hasilnya <code>no identity matched any of the recipients</code>. Tidak ada jalan pintas, dan itu berlaku juga untukmu: <b>kunci rahasia yang hilang berarti backupnya hilang</b>. Simpan di dua tempat, misalnya pengelola password Dimas dan salinan kertas di lemari terkunci Bu Ratna. Jangan simpan di sebelah backupnya.</p>
 <div class="scroll"><table>
 <tr><th>Benda</th><th>Siapa yang boleh</th></tr>
-<tr><td>File di <code>/var/backups/toko</code></td><td>Hanya root. <code>umask 077</code> di skrip membuat file berizin <code>600</code>.</td></tr>
+<tr><td>File di <code>/var/backups/toko</code></td><td>Hanya root. <code>umask 077</code> di skrip membuat folder berizin <code>700</code> dan file berizin <code>600</code>, jadi <code>ls</code> dan <code>cp</code> di sana pun butuh <code>sudo</code>.</td></tr>
 <tr><td>File <code>.age</code> di luar server</td><td>Akun penyimpanan toko, dengan verifikasi dua langkah</td></tr>
 <tr><td>Kunci rahasia</td><td>Dimas dan Bu Ratna</td></tr>
 <tr><td>Dump yang diunduh untuk latihan</td><td>Yang sedang memulihkan. Hapus begitu selesai.</td></tr>
@@ -453,7 +461,7 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public
 
 CREATE ROLE shop_read LOGIN;
 GRANT pg_read_all_data TO shop_read;</pre>
-<p>Isi passwordnya dengan <code>\password shop_app</code> di <code>psql</code>, agar tidak tertulis di riwayat perintah. <code>ALTER DEFAULT PRIVILEGES</code> memberi izin yang sama untuk tabel yang dibuat <code>postgres</code> nanti. Lalu ulangi kesalahan Dimas:</p>
+<p>Isi passwordnya dengan <code>\password shop_app</code> dan <code>\password shop_read</code> di <code>psql</code>, agar tidak tertulis di riwayat perintah. <code>ALTER DEFAULT PRIVILEGES</code> memberi izin yang sama untuk tabel yang dibuat <code>postgres</code> nanti. Lalu ulangi kesalahan Dimas:</p>
 <pre>$ sudo docker compose exec db \
     psql -U shop_read toko -c 'TRUNCATE orders CASCADE'
 ERROR:  permission denied for table orders</pre>
@@ -463,6 +471,19 @@ ERROR:  permission denied for table orders</pre>
 <tr><td><code>shop_app</code></td><td>Aplikasi, lewat <code>DATABASE_URL</code></td><td>Membaca, menambah, dan mengubah. Tidak bisa <code>DELETE</code>, <code>TRUNCATE</code>, atau <code>DROP</code>.</td></tr>
 <tr><td><code>postgres</code></td><td>Backup, pemulihan, dan perubahan tabel</td><td>Semuanya</td></tr>
 </table></div>
+<p><code>shop_read</code> membaca semua tabel, termasuk data pembeli. Itu cukup selama hanya Dimas yang memakainya. <a href="37-data-sensitif-pelanggan.html#k-peran">Pelajaran 37</a> mempersempitnya.</p>
+<p>Pengguna baru belum dipakai siapa pun sampai aplikasinya diarahkan ke sana. Di <code>ops/compose.yaml</code> dari <a href="18-rilis-dan-rollback.html#k-konfigurasi">pelajaran 18</a>, ganti satu baris di service <code>app</code> dan satu baris di service <code>db</code>:</p>
+<pre># app
+      DATABASE_URL: "postgres://${DB_USER:?}:${DB_PASSWORD:?}@db:5432/toko"
+# db
+      POSTGRES_PASSWORD: "${DB_ADMIN_PASSWORD:?}"</pre>
+<div class="scroll"><table>
+<tr><th>Nama di <code>.env</code></th><th>Production</th><th>Staging</th></tr>
+<tr><td><code>DB_ADMIN_PASSWORD</code></td><td>Password <code>postgres</code> yang lama, dipindah dari <code>DB_PASSWORD</code></td><td>Sama</td></tr>
+<tr><td><code>DB_USER</code></td><td><code>shop_app</code></td><td><code>postgres</code></td></tr>
+<tr><td><code>DB_PASSWORD</code></td><td>Password baru milik <code>shop_app</code></td><td>Sama dengan <code>DB_ADMIN_PASSWORD</code></td></tr>
+</table></div>
+<p>Isi password baru dari <code>openssl rand -hex 32</code>, sama seperti di <a href="17-menyiapkan-server.html#k-rahasia">pelajaran 17</a>, lalu jalankan <code>sudo docker compose up -d --wait</code> dan buat satu pesanan "Uji rilis". Staging tetap memakai <code>postgres</code>, karena isinya karangan dan sering dibuat ulang.</p>
 <p>Aplikasi toko tidak butuh <code>DELETE</code>, karena <a href="09-menulis-spesifikasi.html">pesanan yang batal</a> diubah statusnya, bukan dihapus. Batasnya tetap ada: <code>shop_app</code> masih bisa menjalankan <code>UPDATE</code> tanpa <code>WHERE</code>. Hak akses mengurangi kerusakan, bukan menggantikan backup.</p>
 <h4>Kebiasaan kecil yang menolong</h4>
 <ul>

@@ -370,7 +370,7 @@ export async function closePublisher() {
 <li><b><code>createConfirmChannel</code></b> meminta jawaban untuk setiap pesan. Fungsi di akhir <code>publish</code> dipanggil saat jawabannya datang.</li>
 <li><b>Batas 5 detik.</b> Tanpa jawaban, fungsi ini gagal, dan <code>retryJob</code> dari pelajaran 42 menjadwalkan ulang. Mungkin pesannya sebenarnya sampai, jadi penerima bisa mendapatnya dua kali.</li>
 <li><b>Satu koneksi dipakai terus.</b> Membuka koneksi untuk setiap pesan lambat dan membebani RabbitMQ.</li>
-<li><b>Tambahkan <code>await closePublisher()</code></b> di akhir <code>worker.ts</code>, sebelum <code>db.end()</code>, supaya worker bisa berhenti.</li>
+<li><b>Tambahkan <code>await closePublisher()</code></b> di akhir <code>worker.ts</code>, sebelum <code>pool.end()</code>, supaya worker bisa berhenti.</li>
 </ul>
 <p>Confirm berarti "sudah disimpan RabbitMQ", <b>bukan</b> "sudah diproses penerima". Kabar yang tidak punya queue pun mendapat confirm.</p>
 <p class="note"><b>Channel</b>: jalur di dalam satu koneksi. Satu koneksi bisa punya beberapa channel, dan kesalahan pada satu channel menutup channel itu saja.</p>
@@ -572,7 +572,7 @@ await connection.close();</pre>
   amount      integer NOT NULL,
   recorded_at timestamptz NOT NULL DEFAULT now()
 );</pre>
-<pre>import { db } from "../db.ts";
+<pre>import { pool } from "../db.ts";
 import { consume, type OrderMessage } from "../messaging/index.ts";
 
 await consume("finance.orders", 10, record);
@@ -583,7 +583,7 @@ async function record(message: OrderMessage) {
   }
   if (message.type === "OrderCancelled" &amp;&amp;
       message.previousStatus === "paid") {
-    const paid = await db.query&lt;{ amount: number }&gt;(
+    const paid = await pool.query&lt;{ amount: number }&gt;(
       `SELECT amount FROM entries
        WHERE order_id = $1 AND kind = 'payment'`,
       [message.orderId]);
@@ -595,7 +595,7 @@ async function record(message: OrderMessage) {
 async function addEntry(
   message: OrderMessage, kind: string, amount: number,
 ) {
-  await db.query(
+  await pool.query(
     `INSERT INTO entries (message_id, order_id, kind, amount)
      VALUES ($1, $2, $3, $4)
      ON CONFLICT (message_id) DO NOTHING`,
@@ -603,21 +603,21 @@ async function addEntry(
 }</pre>
 <p>Pemeriksaan dan akibatnya ada di satu perintah <code>INSERT</code>, seperti di <a href="34-idempotency.html">pelajaran 34</a>. Program lain nanti mengirim isi tabel ini ke aplikasi pembukuan.</p>
 <h4>Gudang: hasil akhirnya sama</h4>
-<pre>import { db } from "../db.ts";
+<pre>import { pool } from "../db.ts";
 import { consume, type OrderMessage } from "../messaging/index.ts";
 
 await consume("warehouse.orders", 10, updatePickList);
 
 async function updatePickList(message: OrderMessage) {
   if (message.type === "OrderPaid") {
-    await db.query(
+    await pool.query(
       `INSERT INTO pick_list (order_id, status, items)
        VALUES ($1, 'to_pick', $2)
        ON CONFLICT (order_id) DO NOTHING`,
       [message.orderId, JSON.stringify(message.items)]);
   }
   if (message.type === "OrderCancelled") {
-    await db.query(
+    await pool.query(
       `INSERT INTO pick_list (order_id, status, items)
        VALUES ($1, 'cancelled', $2)
        ON CONFLICT (order_id) DO UPDATE SET status = 'cancelled'`,

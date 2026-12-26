@@ -85,7 +85,7 @@ JavaScript heap out of memory</pre>
 
 <section id="konsep"><h2>Konsep: load balancer</h2>
 <p>Bayangkan toko dengan dua kasir dan satu penjaga di pintu. Penjaga mengarahkan pembeli ke kasir yang antreannya pendek. Kalau satu kasir sakit, penjaga berhenti mengirim orang ke sana. Kalau kasir mau istirahat, ia menutup antrean dulu, menyelesaikan pembeli terakhir, baru pergi.</p>
-<p>Inilah susunan baru toko. Di awal tahun ke-3 database sudah pindah ke servernya sendiri, dan sekarang ditambah server aplikasi kedua:</p>
+<p>Inilah susunan baru toko. Dua perubahan sekaligus: database pindah ke servernya sendiri, lalu ditambah server aplikasi kedua:</p>
 <div class="scroll"><svg width="452" height="452" viewBox="0 0 452 452" role="img" aria-label="Susunan baru. Pembeli masuk lewat HTTPS ke Caddy di server app-1. Caddy membagi permintaan ke aplikasi di server app-1 dan aplikasi di server app-2 lewat jaringan pribadi, port 3000. Kedua aplikasi memakai PostgreSQL di server db-1, port 5432." fill="none" stroke="currentColor" stroke-width="1.4" font-size="13">
 <defs><marker id="panah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor" stroke="none"></path></marker></defs>
 <rect x="20" y="2" width="190" height="36" rx="6"></rect>
@@ -187,6 +187,7 @@ services:
     environment:
       DATABASE_URL: "postgres://${DB_USER:?}:${DB_PASSWORD:?}@${DB_HOST:?}:5432/toko"
       CHAT_URL: "${CHAT_URL:?}"
+      ORDER_TRACKING: "${ORDER_TRACKING:-off}"
     ports:
       - "${APP_ADDRESS:?}:${APP_PORT:?}:3000"
       - "127.0.0.1:${ADMIN_PORT:?}:3002"
@@ -204,7 +205,7 @@ services:
 <tr><td><code>DB_HOST</code></td><td><code>10.0.0.12</code></td><td><code>10.0.0.12</code></td><td><code>db</code></td></tr>
 <tr><td><code>DB_USER</code></td><td><code>shop_app</code></td><td><code>shop_app</code></td><td><code>postgres</code></td></tr>
 </table></div>
-<p>Hanya <code>APP_ADDRESS</code> yang berbeda di antara kedua server production. Nama lain, seperti <code>PROJECT</code>, <code>CHAT_URL</code>, dan <code>DB_PASSWORD</code>, tetap seperti di pelajaran 18. Service <code>db</code> hilang dari file ini karena pindah ke <code>db-1</code>, dengan file sendiri, <code>ops/compose.db.yaml</code>:</p>
+<p>Hanya <code>APP_ADDRESS</code> yang berbeda di antara kedua server production. Nama lain, seperti <code>PROJECT</code> dan <code>CHAT_URL</code>, tetap seperti di pelajaran 18, dan <code>DB_PASSWORD</code> tetap milik <code>shop_app</code> dari <a href="19-backup-database.html#k-cegah">pelajaran 19</a>. Service <code>db</code> hilang dari file ini karena pindah ke <code>db-1</code>, dengan file sendiri, <code>ops/compose.db.yaml</code>:</p>
 <pre>name: toko
 
 services:
@@ -219,33 +220,70 @@ services:
     volumes:
       - db-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
       interval: 5s
 
 volumes:
   db-data:</pre>
-<p>Staging tetap memakai database kecilnya sendiri, supaya percobaan tidak pernah menyentuh <code>db-1</code>. Simpan bagian ini di Git sebagai <code>ops/compose.staging.yaml</code>, lalu salin ke <code>/srv/toko-staging</code> dengan nama <code>compose.override.yaml</code>. Compose menggabungkan file bernama itu secara otomatis:</p>
+<h4>Memindahkan database ke <code>db-1</code></h4>
+<p>Sampai <a href="23-mengubah-struktur-tabel.html">pelajaran 23</a>, database berjalan di sebelah aplikasi. Pindahkan pada jam sepi dengan cara pemulihan dari <a href="19-backup-database.html#k-pulih">pelajaran 19</a>, dan umumkan jedanya:</p>
+<ol>
+<li>Hentikan aplikasi, supaya tidak ada pesanan yang tertinggal: <code>sudo docker compose stop app</code>.</li>
+<li>Buat backup terakhir, lalu pulihkan di <code>db-1</code>. Buat dulu <code>shop_app</code> dan <code>shop_read</code> di sana, karena <code>pg_dump</code> tidak membawa pengguna.</li>
+<li>Cocokkan jumlah baris setiap tabel di kedua server.</li>
+<li>Pasang <code>ops/compose.yaml</code> yang baru, isi <code>DB_HOST</code>, nyalakan aplikasi, dan buat satu pesanan uji.</li>
+<li>Simpan volume lama beberapa hari sebagai jalan mundur. Isinya tidak bertambah lagi, jadi jangan sampai ada yang menulis ke sana.</li>
+</ol>
+<h4>Migrasi hanya dari <code>app-1</code></h4>
+<p>Service <code>migrate</code> dari <a href="23-mengubah-struktur-tabel.html#k-pipeline">pelajaran 23</a> memegang password <code>postgres</code>, jadi cukup ada di satu server. Simpan sebagai <code>ops/compose.app-1.yaml</code>, lalu salin ke <code>/srv/toko</code> di <code>app-1</code> dengan nama <code>compose.override.yaml</code>. Compose menggabungkan file bernama itu secara otomatis:</p>
+<pre>services:
+  migrate:
+    image: toko-app:${APP_VERSION:?}
+    profiles: [migrate]
+    command: node src/migrate.ts
+    environment:
+      MIGRATION_DATABASE_URL: "postgres://postgres:${DB_ADMIN_PASSWORD:?}@${DB_HOST:?}:5432/${MIGRATION_DATABASE:-toko}"</pre>
+<p>Isi <code>DB_ADMIN_PASSWORD</code> hanya di <code>.env</code> milik <code>app-1</code>. Di <code>release.sh</code>, langkah migrasi dijalankan hanya jika servicenya ada:</p>
+<pre>migrates() {
+  docker compose --profile migrate config --services |
+    grep -qx migrate
+}
+if [ "$version" = "$newest" ] &amp;&amp; migrates &amp;&amp;
+  ! APP_VERSION="$version" docker compose run --rm migrate</pre>
+<p>Rilis selalu mulai dari <code>app-1</code>, jadi tabelnya sudah siap saat <code>app-2</code> mendapat gilirannya.</p>
+<h4>Staging</h4>
+<p>Staging tetap memakai database kecilnya sendiri, supaya percobaan tidak pernah menyentuh <code>db-1</code>. Simpan bagian ini di Git sebagai <code>ops/compose.staging.yaml</code>, lalu salin ke <code>/srv/toko-staging</code>, juga dengan nama <code>compose.override.yaml</code>:</p>
 <pre>services:
   app:
     depends_on:
       db:
         condition: service_healthy
 
+  migrate:
+    image: toko-app:${APP_VERSION:?}
+    profiles: [migrate]
+    command: node src/migrate.ts
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      MIGRATION_DATABASE_URL: "postgres://postgres:${DB_ADMIN_PASSWORD:?}@db:5432/${MIGRATION_DATABASE:-toko}"
+
   db:
     image: postgres:17
     restart: unless-stopped
     environment:
       POSTGRES_DB: toko
-      POSTGRES_PASSWORD: "${DB_PASSWORD:?}"
+      POSTGRES_PASSWORD: "${DB_ADMIN_PASSWORD:?}"
     volumes:
       - db-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
       interval: 5s
 
 volumes:
   db-data:</pre>
-<p>Skrip <code>try-image.sh</code> dari <a href="22-ci-cd.html">pelajaran 22</a> juga menyalakan database sementara. Tambahkan salinan file yang sama di sana, dan isi <code>APP_ADDRESS</code>, <code>DB_HOST</code>, dan <code>DB_USER</code> seperti staging.</p>
+<p>Skrip <code>try-image.sh</code> dari <a href="22-ci-cd.html">pelajaran 22</a> juga menyalakan database sementara. Di sana, salin <code>ops/compose.staging.yaml</code> menjadi <code>compose.override.yaml</code> di sebelah <code>compose.yaml</code>, lalu tambahkan <code>APP_ADDRESS=127.0.0.1</code> dan <code>DB_HOST=db</code> ke <code>.env</code> buatannya.</p>
 <p><b>Jangan pernah menulis <code>"5432:5432"</code> atau <code>"3000:3000"</code> di sini.</b> Tanpa alamat di depannya, port itu terbuka ke internet, dan <a href="17-menyiapkan-server.html">Docker melewati ufw</a>. Setelah dipasang, periksa dari laptop bahwa kedua port tertutup:</p>
 <pre>nmap -Pn -p 3000,3002 203.0.113.10 203.0.113.11
 nmap -Pn -p 5432 203.0.113.12</pre>
@@ -446,10 +484,10 @@ server.keepAliveTimeout = 130_000;</pre>
 then</pre>
 <p>Siapkan juga cadangan untuk hari ketika GitHub tidak bisa dibuka. Skrip <code>ops/release-all.sh</code> ini berjalan di laptop, dengan urutan yang sama:</p>
 <pre>#!/usr/bin/env bash
-# Di laptop: ops/release-all.sh 1.4.42
+# Di laptop: ops/release-all.sh 1.4.81
 # Mundur: perintah yang sama dengan nomor versi lama.
 set -euo pipefail
-version="${1:?tulis versinya, misalnya 1.4.42}"
+version="${1:?tulis versinya, misalnya 1.4.81}"
 
 for server in app-1 app-2; do
   echo "== $server"
@@ -457,27 +495,27 @@ for server in app-1 app-2; do
   sleep 6   # Caddy harus melihatnya sehat lagi
 done</pre>
 <p>Nama <code>app-1</code> dan <code>app-2</code> berasal dari <code>~/.ssh/config</code>, seperti di <a href="17-menyiapkan-server.html">pelajaran 17</a>. Versinya harus sudah ada di <b>kedua</b> server. Untuk mundur, itu selalu benar, karena versi lama masih disimpan di sana.</p>
-<p>Kami merilis versi 1.4.42 di atas 1.4.41 sambil mengirim sekitar 37 permintaan per detik:</p>
-<pre>$ ops/release-all.sh 1.4.42
+<p>Kami merilis versi 1.4.81 di atas 1.4.80 sambil mengirim sekitar 37 permintaan per detik:</p>
+<pre>$ ops/release-all.sh 1.4.81
 == app-1
 ...
 OK     health
 OK     katalog
 OK     satu produk
 OK     pesanan kosong ditolak
-2026-12-26T09:25:27Z 1.4.41 -&gt; 1.4.42 berhasil
+2026-12-26T09:25:27Z 1.4.80 -&gt; 1.4.81 berhasil
 == app-2
 ...
-2026-12-26T09:25:42Z 1.4.41 -&gt; 1.4.42 berhasil</pre>
+2026-12-26T09:25:42Z 1.4.80 -&gt; 1.4.81 berhasil</pre>
 <p>Dari <b>1.817 permintaan, tidak ada yang gagal</b>. Seluruh rilis butuh 29 detik, lebih lama daripada 13 detik di pelajaran 18. Rilis menjadi lebih lambat, tetapi pembeli tidak merasakannya.</p>
 <h4>Kalau versi barunya rusak</h4>
-<p>Kami merilis versi 1.4.43 yang selalu mati saat dinyalakan:</p>
+<p>Kami merilis versi 1.4.82 yang selalu mati saat dinyalakan:</p>
 <pre>== app-1
 ...
-2026-12-26T09:26:17Z 1.4.42 -&gt; 1.4.43 GAGAL,
-kembali ke 1.4.42</pre>
+2026-12-26T09:26:17Z 1.4.81 -&gt; 1.4.82 GAGAL,
+kembali ke 1.4.81</pre>
 <p>Skrip berhenti di server pertama, dan <code>app-2</code> tidak pernah disentuh. Dari 1.445 permintaan, tidak ada yang gagal. Aplikasi yang rusak tidak pernah menjawab <code>200</code> di <code>/ready</code>, jadi Caddy tidak mengiriminya siapa pun.</p>
-<p>Kerusakan yang baru terlihat saat dipakai, seperti di pelajaran 18, tetap bisa lolos. Kalau itu terjadi, mundur dengan nomor lama: tombol yang sama, atau <code>ops/release-all.sh 1.4.42</code>.</p>
+<p>Kerusakan yang baru terlihat saat dipakai, seperti di pelajaran 18, tetap bisa lolos. Kalau itu terjadi, mundur dengan nomor lama: tombol yang sama, atau <code>ops/release-all.sh 1.4.81</code>.</p>
 <h4>Dua versi hidup bersamaan</h4>
 <p>Selama rilis, versi lama dan baru melayani pembeli pada saat yang sama, dengan <b>satu database</b>. Seorang pembeli bisa membuka katalog dari versi baru, lalu mengirim pesanan ke versi lama. Artinya:</p>
 <ul>

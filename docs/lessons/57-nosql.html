@@ -553,7 +553,7 @@ PostgreSQL: 95000     MongoDB: 90000</pre>
 <p>Aturan ketiga dan keempat terlihat di kode ini. Trigger di <code>products</code> menaikkan <code>version</code> setiap kali barisnya berubah:</p>
 <pre>// Contoh saja, tidak dipasang di toko.
 import type { Collection } from "mongodb";
-import { db } from "../db.ts";
+import { pool } from "../db.ts";
 
 export type ProductCopy = {
   _id: number; name: string; category: string; price: number;
@@ -561,7 +561,7 @@ export type ProductCopy = {
 };
 
 export async function readProduct(id: number) {
-  const { rows } = await db.query&lt;ProductCopy&gt;(
+  const { rows } = await pool.query&lt;ProductCopy&gt;(
     `SELECT id AS _id, name, category, price, is_listed, specs,
             version::integer AS version
      FROM products WHERE id = $1`, [id]);

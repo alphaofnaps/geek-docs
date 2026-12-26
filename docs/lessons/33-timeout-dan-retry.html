@@ -96,7 +96,7 @@ try {
 <div class="scroll"><table>
 <tr><th>Tempat</th><th>Pesanan 251340</th></tr>
 <tr><td>Database toko</td><td>Tidak ada, 0 baris</td></tr>
-<tr><td>Penyedia pembayaran</td><td>Ada: <code>PAY-00000001</code>, Rp85.000, menunggu dibayar</td></tr>
+<tr><td>Penyedia pembayaran</td><td>Ada: <code>PAY-00251340</code>, Rp85.000, menunggu dibayar</td></tr>
 </table></div>
 <p>Pembayaran sudah dibuat untuk pesanan yang tidak dikenal toko. Jika penyedia langsung mengirim tagihan ke pembeli, uangnya masuk tanpa ada barang yang dikirim. Timeout membatasi waktu tunggu, tetapi tidak membatalkan pekerjaan di seberang sana.</p>
 <div class="quote"><b>Sari <span>System Analyst</span></b>Jadi "gagal" bukan kata yang tepat untuk pembeli. Yang benar, kita belum tahu. Di spesifikasi, pesanan seperti itu sudah punya nama: menunggu pembayaran.</div>
@@ -229,9 +229,9 @@ async function call&lt;T&gt;(
 <p>Setelah hasilnya tidak diketahui, langkah yang aman adalah <b>bertanya, bukan mengulang</b>. Penyedia menyediakan alamat untuk mencari pembayaran dengan nomor pesanan. Dalam uji kami, <code>createPayment</code> menyerah setelah tiga detik, lalu pencarian menemukan pembayarannya:</p>
 <pre>POST /v1/payments                 menyerah, 3.004 ms
 GET /v1/payments?order_id=251341  200, 54 ms
-{"payments":[{"id":"PAY-00000002","order_id":251341,
+{"payments":[{"id":"PAY-00251341","order_id":251341,
   "amount":85000,"status":"pending",
-  "pay_url":"https://pay.example.com/PAY-00000002"}]}</pre>
+  "pay_url":"https://pay.example.com/PAY-00251341"}]}</pre>
 <p>Jawaban "tidak ada" harus dibaca hati-hati. Permintaan pertama mungkin masih dikerjakan, jadi pembayarannya bisa muncul beberapa detik kemudian.</p>
 
 <h3 id="k-transaction">Jangan menahan transaction saat memanggil luar</h3>
@@ -258,6 +258,16 @@ ORDER BY xact_start LIMIT 3;
 
 <h3 id="k-menunggu">Status "menunggu pembayaran": menyimpan yang belum pasti</h3>
 <p>Kalau penyedia dipanggil setelah <code>COMMIT</code>, pesanan tidak hilang apa pun hasilnya. Pesanan disimpan dengan status <code>pending_payment</code>, "Menunggu pembayaran", yang sudah ada sejak <a href="09-menulis-spesifikasi.html">pelajaran 9</a>. Satu baris di <code>payments</code> juga disimpan dalam transaction yang sama, dengan status <code>pending</code> dan <code>provider_ref</code> yang masih kosong.</p>
+<p>Tabel <code>payments</code> dari <a href="11-merancang-tabel.html">pelajaran 11</a> hanya mencatat uang yang sudah masuk. Agar bisa memuat yang belum pasti, tambahkan kolomnya lewat <a href="23-mengubah-struktur-tabel.html#k-file">file migrasi</a>:</p>
+<pre>-- Baris lama semuanya transfer yang sudah diterima.
+ALTER TABLE payments
+  ADD COLUMN method text NOT NULL DEFAULT 'transfer'
+    CHECK (method IN ('transfer', 'ewallet', 'cod')),
+  ADD COLUMN status text NOT NULL DEFAULT 'paid'
+    CHECK (status IN ('pending', 'paid', 'failed')),
+  ADD COLUMN provider_ref text,
+  ALTER COLUMN received_at DROP NOT NULL;</pre>
+<p>Nilai bawaannya benar untuk semua baris lama, dan versi aplikasi yang lama masih bisa menulis. Setelah versi baru stabil, hapus kedua nilai bawaan itu di file berikutnya, supaya kode yang lupa menyebut status tidak dianggap lunas. Mulai sekarang, setiap penjumlahan uang masuk harus menulis <code>status = 'paid'</code>, termasuk <code>refundableAmount</code> dari <a href="16-transaction-database.html#k-batal">pelajaran 16</a>.</p>
 <pre>export async function checkout(input: Order) {
   const order = await saveOrder(input);   // sudah COMMIT
   if (input.method === 'cod') return { order_id: order.id };
@@ -287,7 +297,21 @@ ORDER BY xact_start LIMIT 3;
 <tr><td>Belum diketahui</td><td><code>pending</code>, <code>provider_ref</code> kosong</td><td>"Pesanan 251341 tersimpan. Halaman pembayaran sedang disiapkan. Kamu tidak perlu memesan lagi."</td></tr>
 </table></div>
 <p>Kalimat terakhir itu penting. Pembeli yang melihat "gagal" akan memesan ulang, dan stok berkurang dua kali.</p>
-<p class="note"><b>Dibanding data latihan</b>: di sana pesanan sudah selesai semua, jadi <code>payments.status</code> hanya berisi <code>paid</code> dan <code>failed</code>. Status <code>pending</code> ditambahkan di pelajaran ini.</p>
+<p>Kode di halaman ini memanggil penyedia langsung, supaya batas waktunya mudah dilihat. Di toko, isi <code>createPayment</code>, <code>findPayment</code>, dan <code>call</code> berada di adapter penyedia dari <a href="32-solid-2.html">pelajaran 32</a>, dan <code>checkout</code> menerima adapter itu sebagai parameter.</p>
+<p class="note"><b>Dibanding data latihan</b>: di sana <code>payments</code> sudah punya <code>method</code>, <code>status</code>, dan <code>provider_ref</code>, tetapi pesanannya sudah selesai semua, jadi statusnya hanya <code>paid</code> dan <code>failed</code>. Nomor barisnya juga ditulis skrip data, bukan database. Untuk mencoba kode ini di sana, jalankan dulu blok berikut di salinan data latihan:</p>
+<pre>ALTER TABLE customers ALTER id ADD GENERATED BY DEFAULT AS IDENTITY,
+  ALTER created_at SET DEFAULT now();
+ALTER TABLE orders ALTER id ADD GENERATED BY DEFAULT AS IDENTITY,
+  ALTER created_at SET DEFAULT now();
+ALTER TABLE payments ALTER id ADD GENERATED BY DEFAULT AS IDENTITY,
+  ALTER created_at SET DEFAULT now(),
+  ADD COLUMN received_at timestamptz;
+SELECT setval(pg_get_serial_sequence('customers', 'id'),
+              (SELECT max(id) FROM customers)),
+       setval(pg_get_serial_sequence('orders', 'id'),
+              (SELECT max(id) FROM orders)),
+       setval(pg_get_serial_sequence('payments', 'id'),
+              (SELECT max(id) FROM payments));</pre>
 <h4>Yang belum pasti harus diperiksa</h4>
 <p>Status yang menggantung tidak selesai sendiri. Sebuah tugas berjalan setiap 30 detik dan bertanya kepada penyedia:</p>
 <pre>export async function checkPendingPayments() {
@@ -316,7 +340,7 @@ ORDER BY xact_start LIMIT 3;
 ----------+-----------------+----------------+--------------
    251341 | pending_payment | pending        |
 
-   251341 | pending_payment | pending        | PAY-00000002</pre>
+   251341 | pending_payment | pending        | PAY-00251341</pre>
 <p>Mengapa menunggu 10 menit sebelum menyatakan <code>failed</code>? Penyedia kita berjanji di dokumentasinya bahwa permintaan yang belum selesai dalam lima menit dibatalkan. Sepuluh menit memberi ruang dua kali lipat. Setelah itu, "tidak ada" benar-benar berarti tidak ada, dan pembeli boleh membuat pembayaran baru. Tanpa janji seperti itu, tanyakan ke penyedia dan jangan menebak.</p>
 <p>Syarat <code>status = 'pending' AND provider_ref IS NULL</code> di setiap <code>UPDATE</code> membuat tugas ini aman walaupun berjalan di dua aplikasi sekaligus. Yang terlambat hanya mengubah 0 baris.</p>
 <div class="quote"><b>Bayu <span>DevOps</span></b>Kalau penyedia masih sakit, tugas ini berhenti di pesanan pertama dan mencoba lagi 30 detik kemudian. Jadi kita tidak ikut menyerbu mereka saat sedang memulihkan diri.</div>
@@ -445,7 +469,7 @@ pool.on('connect', (db) =&gt; {
 });</pre>
 <ul>
 <li><code>max</code>: paling banyak koneksi per aplikasi. Bawaannya 10.</li>
-<li><code>connectionTimeoutMillis</code>: berapa lama request mengantre koneksi sebelum gagal. Di <a href="16-transaction-database.html">pelajaran 16</a> batasnya tiga detik. Di sini dua detik, karena checkout mengambil koneksi dua kali.</li>
+<li><code>connectionTimeoutMillis</code>: berapa lama request mengantre koneksi sebelum gagal. Di <a href="16-transaction-database.html">pelajaran 16</a> batasnya lima detik. Di sini dua detik, karena checkout mengambil koneksi dua kali.</li>
 <li><code>statement_timeout</code>: PostgreSQL menghentikan query yang terlalu lama, termasuk yang sedang menunggu kunci.</li>
 <li><code>idle_in_transaction_<wbr>session_timeout</code>: PostgreSQL memutus transaction yang dibiarkan menganggur.</li>
 </ul>

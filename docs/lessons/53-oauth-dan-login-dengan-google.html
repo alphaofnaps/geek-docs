@@ -62,7 +62,7 @@
 <p>Pilihan murah berikutnya adalah <b>API key</b>: satu teks acak yang dikirim mitra di setiap permintaan. Kamu membuatnya dalam 15 baris. Kuncinya disimpan sebagai hash, dan izinnya hanya membaca paket:</p>
 <pre>export async function requireKey(request: IncomingMessage, scope: string) {
   const key = String(request.headers["x-api-key"] ?? "");
-  const found = await db.query&lt;{ client_id: string }&gt;(
+  const found = await pool.query&lt;{ client_id: string }&gt;(
     `SELECT client_id FROM partner_keys
      WHERE key_hash = $1 AND $2 = ANY (scopes)`, [sha256(key), scope]);
   if (!found.rows[0]) {
@@ -278,7 +278,7 @@ export class OauthStore implements Adapter {
 
   async upsert(id: string, payload: AdapterPayload, seconds: number) {
     const { jti, ...rest } = payload; // jti adalah tokennya sendiri
-    await db.query(
+    await pool.query(
       `INSERT INTO oauth_records (kind, id_hash, payload, client_id,
          customer_id, grant_hash, expires_at)
        VALUES ($1, $2, $3, $4, $5, $6, now() + make_interval(secs =&gt; $7))
@@ -290,7 +290,7 @@ export class OauthStore implements Adapter {
 
   async find(id: string) {
     if (this.kind === "Client") return findClient(id);
-    const found = await db.query(
+    const found = await pool.query(
       `SELECT payload, used_at FROM oauth_records
        WHERE kind = $1 AND id_hash = $2 AND expires_at &gt; now()`,
       [this.kind, hash(id)]);
@@ -366,7 +366,7 @@ export async function requirePartner(
 <p>Setelah itu, query-nya menyaring menurut <code>clientId</code> dan mencatat setiap pelanggan yang datanya keluar. Ini <code>src/partners/shipments.ts</code>:</p>
 <pre>// Satu perintah: datanya tidak bisa keluar tanpa catatannya.
 export async function listShipments(partner: Partner, after: number) {
-  const found = await db.query(
+  const found = await pool.query(
     `WITH mine AS (
        SELECT s.order_id::integer, c.id AS customer_id,
               c.name, c.phone, c.address
@@ -391,7 +391,7 @@ export async function updateShipment(
   partner: Partner, orderId: number, status: "picked_up" | "delivered",
 ) {
   const from = status === "picked_up" ? "ready" : "picked_up";
-  const changed = await db.query(
+  const changed = await pool.query(
     `UPDATE shipments SET status = $3
      WHERE order_id = $1 AND courier_id = $2 AND status = $4`,
     [orderId, partner.clientId, status, from]);
@@ -404,7 +404,7 @@ export async function updateShipment(
     throw new ApiError(403, "customer_required",
       "Alamat ini hanya untuk aplikasi yang mewakili pelanggan");
   }
-  const found = await db.query(
+  const found = await pool.query(
     `SELECT id::integer, status FROM orders
      WHERE customer_id = $1 ORDER BY id DESC LIMIT 20`,
     [partner.customerId]);
@@ -553,7 +553,7 @@ WHERE id = 'kurir-sistem';</pre>
 <p>Kami meminta token, memastikan token itu bekerja, lalu menjalankan perintah tadi. Permintaan berikutnya dijawab <code>401</code>, walaupun umur tokennya masih sembilan menit lebih. Meminta token baru dijawab <code>invalid_client</code>. Mitra lain tidak terganggu, dan tidak ada password yang diganti. Lacak Paket punya pendaftaran sendiri, jadi matikan juga jika kerja samanya putus seluruhnya.</p>
 <p>Halaman Akun memakai <code>src/account/connected-apps.ts</code>:</p>
 <pre>export async function listConnectedApps(customerId: number) {
-  const found = await db.query(
+  const found = await pool.query(
     `SELECT c.id, c.name, max(r.payload-&gt;'openid'-&gt;&gt;'scope') AS scopes
      FROM oauth_records r JOIN oauth_clients c ON c.id = r.client_id
      WHERE r.kind = 'Grant' AND r.customer_id = $1 AND r.expires_at &gt; now()
@@ -563,7 +563,7 @@ WHERE id = 'kurir-sistem';</pre>
 
 // Persetujuan, refresh token, dan access token sekaligus.
 export async function disconnectApp(customerId: number, clientId: string) {
-  await db.query(
+  await pool.query(
     `DELETE FROM oauth_records
      WHERE customer_id = $1 AND client_id = $2`, [customerId, clientId]);
 }</pre>
@@ -659,7 +659,7 @@ export async function startGoogleLogin(
   const state = oidc.randomState();
   const nonce = oidc.randomNonce();
   const verifier = oidc.randomPKCECodeVerifier();
-  await db.query(
+  await pool.query(
     `INSERT INTO google_logins
        (token_hash, state, nonce, code_verifier, link_customer_id)
      VALUES ($1, $2, $3, $4, $5)`,
@@ -710,7 +710,7 @@ export async function startGoogleLogin(
   request: IncomingMessage, response: ServerResponse,
 ) {
   // Sekali pakai: baris dihapus saat dibaca.
-  const found = await db.query(
+  const found = await pool.query(
     `DELETE FROM google_logins WHERE token_hash = $1
      RETURNING state, nonce, code_verifier, link_customer_id,
        expires_at &gt; now() AS is_valid`,
@@ -767,7 +767,7 @@ export async function startGoogleLogin(
 <tr><td><code>sub</code> baru, emailnya belum ada</td><td>Akun baru dibuat, tanpa password</td></tr>
 </table></div>
 <pre>async function findOrCreate(person: Person): Promise&lt;number&gt; {
-  const linked = await db.query&lt;{ customer_id: number }&gt;(
+  const linked = await pool.query&lt;{ customer_id: number }&gt;(
     "SELECT customer_id FROM google_accounts WHERE subject = $1",
     [person.subject]);
   if (linked.rows[0]) return linked.rows[0].customer_id;
@@ -799,7 +799,7 @@ export async function startGoogleLogin(
 <h4>Menghubungkan dari halaman Akun</h4>
 <p>Wulan yang sudah login menekan "Hubungkan Google" dan mengetik password tokonya sekali lagi. Hanya setelah itu <code>startGoogleLogin</code> dipanggil dengan ID pelanggannya. Password diminta lagi karena menghubungkan akun berarti menambah kunci baru yang permanen. Orang yang menemukan HP Wulan dalam keadaan login tidak boleh bisa melakukannya.</p>
 <pre>async function linkGoogle(customerId: number, subject: string) {
-  const added = await db.query(
+  const added = await pool.query(
     `INSERT INTO google_accounts (subject, customer_id) VALUES ($1, $2)
      ON CONFLICT DO NOTHING`, [subject, customerId]);
   if (added.rowCount === 0) {
@@ -809,7 +809,7 @@ export async function startGoogleLogin(
 }
 
 export async function unlinkGoogle(customerId: number) {
-  const removed = await db.query(
+  const removed = await pool.query(
     `DELETE FROM google_accounts g USING customer_accounts a
      WHERE g.customer_id = $1 AND a.customer_id = g.customer_id
        AND a.password_hash IS NOT NULL`, [customerId]);
