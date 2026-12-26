@@ -240,7 +240,7 @@ $argon2id$v=19$m=19456,t=2,p=1$bWWpjSwp...$OkiIAP0H...</pre>
 <li>Bungkus semua baris, lalu hapus kolom SHA-256 yang lama.</li>
 <li>Saat orang login, ganti barisnya menjadi Argon2id biasa.</li>
 </ol>
-<p>Di laptop kami, membungkus 1.000 akun butuh sekitar 10 detik, dan password lama tetap bisa dipakai login sesudahnya. Mengubah tabel yang sedang dipakai dengan aman dibahas di <a href="../index.html#p23">Mengubah struktur tabel</a>. Ingat juga backup lama: di dalamnya masih ada hash SHA-256, sampai masa simpannya habis.</p>
+<p>Di laptop kami, membungkus 1.000 akun butuh sekitar 10 detik, dan password lama tetap bisa dipakai login sesudahnya. Mengubah tabel yang sedang dipakai dengan aman dibahas di <a href="23-mengubah-struktur-tabel.html">Mengubah struktur tabel</a>. Ingat juga backup lama: di dalamnya masih ada hash SHA-256, sampai masa simpannya habis.</p>
 
 <h3 id="k-aturan">Aturan password: panjang dan belum bocor</h3>
 <p>Aturan lama toko berbunyi "minimal 8 huruf, dengan huruf besar, angka, dan simbol". NIST, lembaga standar di Amerika Serikat, sekarang melarang aturan campuran seperti itu. Orang memenuhinya dengan pola yang mudah ditebak. Aturan yang baru:</p>
@@ -429,7 +429,7 @@ Retry-After: 900
 <h4>Bahaya: mengunci pemilik akun</h4>
 <p>Penyerang bisa sengaja salah 10 kali agar Wulan tidak bisa login. Karena itu akun tidak dikunci sampai ada yang membukanya; batasnya lewat sendiri. Percobaan yang ditolak tidak ikut dihitung. Wulan yang sudah login juga tidak terganggu, dan reset password punya hitungan sendiri.</p>
 <h4>Bahaya: alamat IP yang dikarang</h4>
-<p>Aplikasi ada di belakang server depan, jadi alamat pengunjung dibaca dari header <code>X-Forwarded-For</code>. Siapa pun bisa mengirim header itu dengan isi karangan. Pakai hanya bagian yang ditulis server depan milikmu sendiri, dan pastikan aplikasi tidak bisa dihubungi langsung dari internet. Caranya ada di <a href="../index.html#p27">Menambah server dan load balancer</a>.</p>
+<p>Aplikasi ada di belakang server depan, jadi alamat pengunjung dibaca dari header <code>X-Forwarded-For</code>. Siapa pun bisa mengirim header itu dengan isi karangan. Pakai hanya bagian yang ditulis server depan milikmu sendiri, dan pastikan aplikasi tidak bisa dihubungi langsung dari internet. Caranya ada di <a href="27-load-balancer.html">Menambah server dan load balancer</a>.</p>
 <h4>Catatan ini juga dipakai menyelidiki</h4>
 <p>Satu alamat yang mencoba banyak akun adalah tanda yang jelas. Query ini menemukannya:</p>
 <pre>SELECT ip, count(*) AS attempts,

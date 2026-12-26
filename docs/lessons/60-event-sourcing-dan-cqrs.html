@@ -1,0 +1,823 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>60. Event sourcing dan CQRS</title>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/site.js"></script>
+</head>
+<body>
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Cerita Tambahan · Pelajaran 60 · Peran Utama: Developer</div>
+<h1>Event sourcing dan CQRS</h1>
+<p class="meta">Buka lagi bila perlu: <a href="40-domain-driven-design-2.html">40. Domain-Driven Design 2: aggregate</a>, <a href="43-rabbitmq.html">43. RabbitMQ</a></p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="kasus"><h2>Kasus</h2>
+<p>Tahun ke-7. Setelah promo besar, toko membuka fitur <b>Saldo</b>. Pengembalian dana dan kompensasi bisa masuk ke saldo pelanggan, lalu dipakai untuk belanja berikutnya. Senin pagi Hendra menulis lewat chat: "Kemarin saldo saya Rp295.000. Hari ini Rp115.000. Ke mana Rp180.000 saya?" Tidak ada yang bisa menjawab, karena database hanya menyimpan satu angka: 115000. Di hari yang sama, bagian keuangan meminta riwayat lengkap setiap perubahan saldo. Total semua saldo berbeda Rp1.840.000 dari hitungan mereka.</p>
+<ul class="talk">
+<li><b>Dimas</b><span>Kita pakai event sourcing. Semua kejadian di toko disimpan, sekalian pesanan dan stok.</span></li>
+<li><b>Bu Ratna</b><span>Untuk satu angka saldo? Berapa biayanya?</span></li>
+<li><b>Sari</b><span>Masalah sebenarnya apa? Keuangan bertanya: siapa mengubah, kapan, berapa, dan karena apa.</span></li>
+<li><b>Bayu</b><span>Kalau riwayat dan angka saldonya berbeda, mana yang kita percaya?</span></li>
+</ul>
+<p>Begini cara saldo disimpan sekarang. Setiap perubahan menimpa angka sebelumnya:</p>
+<pre>UPDATE customers SET balance = balance - 25000
+WHERE id = 2 AND balance &gt;= 25000;</pre>
+<p>Perintahnya aman untuk dua pembayaran yang datang bersamaan, seperti stok di <a href="16-transaction-database.html#k-update">pelajaran 16</a>. Yang hilang adalah ceritanya.</p>
+<p class="note"><b>Angka cerita</b>: 140.000 pelanggan punya saldo, totalnya sekitar Rp3,1 miliar, dengan sekitar 6.000 perubahan per hari. Saldo hanya berasal dari pengembalian dana dan kompensasi, dan tidak bisa diisi ulang. Hasil uji diberi tanda "uji kami".</p>
+</section>
+
+<section id="pilihan"><h2>Pilihan yang tersedia</h2>
+<p>Pilihan ini diurutkan kira-kira dari yang paling sedikit menambah pekerjaan. Baris hijau adalah pilihan ideal untuk kasus ini.</p>
+<div class="scroll"><table>
+<tr><th>Pilihan</th><th>Alasan dipilih</th><th>Konsekuensi</th><th>Di kasus ini</th></tr>
+<tr><td><b>Kolom saldo yang ditimpa</b></td><td>Satu angka, satu perintah, dan cepat dibaca</td><td>Angka lama hilang, bersama alasan dan pelakunya</td><td>Keadaan sekarang, dan penyebab masalahnya</td></tr>
+<tr><td><b>Log aplikasi</b></td><td>Sudah ada, tinggal menambah satu baris log</td><td>Bisa bolong, dihapus setelah 30 hari, dan tidak tersimpan bersama saldonya</td><td>Membantu mencari penyebab, bukan bukti uang</td></tr>
+<tr class="ideal"><td><b>Tabel mutasi saldo yang hanya bisa ditambah</b></td><td>Setiap perubahan menjadi satu baris: jumlah, jenis, pesanan, pelaku, dan waktu. Tetap SQL biasa.</td><td>Semua kode yang mengubah saldo harus lewat satu pintu. Kesalahan diperbaiki dengan baris baru.</td><td><b>Pilihan ideal</b>: menjawab semua pertanyaan keuangan</td></tr>
+<tr><td><b>Event sourcing untuk saldo</b></td><td>Semua jenis kejadian tersimpan, juga yang bukan angka. Tampilan baru bisa dihitung dari kejadian lama.</td><td>Perlu event store, projection, versi bentuk event, dan data baca yang tertinggal</td><td>Bisa, tetapi belum ada pertanyaan yang membutuhkannya</td></tr>
+<tr><td><b>Event sourcing untuk seluruh sistem</b></td><td>Satu cara untuk semua data</td><td>Katalog, pesanan, dan gudang ditulis ulang. Semua tim harus belajar cara baru, dan sulit kembali.</td><td>Berlebihan</td></tr>
+</table></div>
+<p>Untuk memilih, ajukan tiga pertanyaan:</p>
+<ol>
+<li>Cukupkah keadaan terakhir? Kalau tidak ada yang bertanya "mengapa jadi begini?", satu kolom sudah benar.</li>
+<li>Apakah riwayatnya berupa jumlah yang bertambah dan berkurang, seperti uang, stok, atau poin? Kalau ya, pakai tabel mutasi.</li>
+<li>Apakah keputusan bergantung pada banyak jenis kejadian, dan tampilan baru sering harus dihitung dari masa lalu? Barulah pertimbangkan event sourcing, untuk bagian itu saja.</li>
+</ol>
+<p class="note"><b>Mutasi</b>: satu baris perubahan saldo, seperti di buku tabungan. Uang masuk ditulis positif, uang keluar negatif.</p>
+</section>
+
+<section id="coba"><h2>Coba yang termurah dulu</h2>
+<p>Aplikasi sudah menulis log. Jadi usul pertama: tambahkan satu baris <code>balance_changed</code> setiap kali saldo berubah, lalu susun riwayat dari sana. Kami mengujinya dengan 1.000 permintaan perubahan pada 100 pelanggan. Di tengah jalan aplikasinya dimatikan paksa tiga kali, seperti saat server mati. Setelah itu lima saldo diperbaiki langsung lewat <code>psql</code>. Lalu kami menjumlahkan log dan membandingkannya dengan saldo:</p>
+<div class="scroll"><table>
+<tr><th>Tiga putaran uji kami</th><th>Pelanggan yang jumlah log dan saldonya berbeda</th></tr>
+<tr><td>Setelah aplikasi mati tiga kali</td><td>18 sampai 25 dari 100</td></tr>
+<tr><td>Setelah lima perbaikan lewat <code>psql</code></td><td>22 sampai 27 dari 100</td></tr>
+<tr><td>Uji yang sama dengan tabel mutasi, aplikasi mati tiga kali</td><td><b>0 dari 100</b></td></tr>
+</table></div>
+<p>Log ditulis setelah saldo tersimpan. Kalau aplikasi mati di antaranya, uangnya berubah tanpa catatan. Kalau urutannya dibalik, log bisa mencatat perubahan yang kemudian dibatalkan. Log dan database adalah dua tempat, seperti pesanan dan RabbitMQ di <a href="43-rabbitmq.html#k-outbox">pelajaran 43</a>. Selain itu, log aplikasi dihapus setelah <a href="25-log-metrik-dan-p99.html">sekitar 30 hari</a>, dan perintah di <code>psql</code> tidak pernah lewat sana.</p>
+<p>Yang dibutuhkan bukan alat baru. Catatannya harus tersimpan <b>di database yang sama, dalam transaction yang sama</b> dengan saldonya. Itu satu tabel tambahan.</p>
+<div class="quote"><b>Sari <span>System Analyst</span></b>Ternyata Rp180.000 itu perbaikan. Staf memberi kompensasi Rp200.000, padahal maksudnya Rp20.000. Besoknya saldo diperbaiki lewat psql. Perbaikannya benar, tetapi kami baru tahu setelah bertanya ke lima orang.</div>
+<p class="note"><b>Angka uji di halaman ini</b>: diukur di satu laptop yang juga dipakai pekerjaan lain, dengan PostgreSQL 17 yang dibatasi 2 CPU, dan Node.js 24. Angka di komputermu akan berbeda.</p>
+</section>
+
+<section id="konsep"><h2>Konsep: menyimpan kejadian</h2>
+<p>Konsep ini punya dua bagian. Yang pertama membangun tabel mutasi, yaitu pilihan toko. Yang kedua menunjukkan event sourcing dan CQRS secara utuh, agar kamu mengenalinya di tempat kerja dan tahu biayanya.</p>
+<div class="scroll"><table>
+<tr><th>Pertanyaan</th><th>Dibahas di</th></tr>
+<tr><td>Apa bedanya kejadian dan keadaan?</td><td>Kejadian dan keadaan terakhir</td></tr>
+<tr><td>Bagaimana mencatat uang tanpa bolong?</td><td>Tabel mutasi, satu pintu, konflik penulisan</td></tr>
+<tr><td>Bagaimana kalau catatannya salah?</td><td>Koreksi</td></tr>
+<tr><td>Bagaimana kalau semua keadaan dihitung dari kejadian?</td><td>Event store, menghitung ulang, snapshot, projection</td></tr>
+<tr><td>Mengapa membaca dan menulis dipisah?</td><td>CQRS, data baca yang tertinggal</td></tr>
+<tr><td>Bagaimana kalau bentuknya berubah, atau pelanggan minta dihapus?</td><td>Bentuk event, data pribadi</td></tr>
+<tr><td>Kapan semua ini tidak perlu?</td><td>Kapan berlebihan</td></tr>
+</table></div>
+
+<h3 id="k-keadaan">Kejadian dan keadaan terakhir</h3>
+<p><b>Keadaan terakhir</b> menjawab "sekarang berapa?". <b>Kejadian</b> menjawab "apa yang terjadi?". Ini saldo Hendra dilihat dengan dua cara:</p>
+<div class="scroll"><table>
+<tr><th>Tanggal</th><th>Kejadian</th><th>Jumlah</th><th>Keadaan sesudahnya</th></tr>
+<tr><td>4 November</td><td>Pengembalian dana, satu panci penyok</td><td>+120.000</td><td>120.000</td></tr>
+<tr><td>9 November</td><td>Membeli spatula dengan saldo</td><td>-25.000</td><td>95.000</td></tr>
+<tr><td>17 November</td><td>Kompensasi paket terlambat, salah ketik</td><td>+200.000</td><td>295.000</td></tr>
+<tr><td>18 November</td><td>Koreksi kompensasi</td><td>-180.000</td><td>115.000</td></tr>
+</table></div>
+<p>Dari kejadian, keadaan selalu bisa dihitung: jumlahkan kolom ketiga. Sebaliknya tidak bisa. Angka 115.000 bisa berasal dari ribuan urutan yang berbeda. Jadi menimpa kolom adalah <b>membuang informasi</b>, dan pembuangan itu tidak bisa dibatalkan.</p>
+<p>Membuang informasi sering kali wajar. Tidak ada yang bertanya deskripsi wajan minggu lalu seperti apa. Untuk uang, orang selalu bertanya. Karena itu pembukuan sejak dulu ditulis sebagai catatan yang ditambah, bukan angka yang dihapus lalu ditulis ulang.</p>
+
+<h3 id="k-mutasi">Tabel mutasi: hanya bisa ditambah</h3>
+<p>Saldo adalah urusan modul Pembayaran, jadi kedua tabel ini tinggal di skema <code>payment</code> dari <a href="41-modular-monolith.html#k-skema">pelajaran 41</a>:</p>
+<pre>CREATE TABLE payment.wallets (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  customer_id bigint UNIQUE,
+  balance integer NOT NULL DEFAULT 0 CHECK (balance &gt;= 0),
+  last_entry_no integer NOT NULL DEFAULT 0,
+  -- Pemilik boleh dilepas hanya jika saldonya habis.
+  CONSTRAINT wallets_owner_check
+    CHECK (customer_id IS NOT NULL OR balance = 0)
+);
+
+CREATE TABLE payment.wallet_entries (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  wallet_id bigint NOT NULL REFERENCES payment.wallets (id),
+  entry_no integer NOT NULL CHECK (entry_no &gt; 0),
+  kind text NOT NULL,
+  amount integer NOT NULL,
+  balance_after integer NOT NULL CHECK (balance_after &gt;= 0),
+  order_id bigint,
+  corrects_no integer,
+  recorded_by text NOT NULL,
+  request_key uuid NOT NULL UNIQUE,
+  recorded_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (wallet_id, entry_no),
+  FOREIGN KEY (wallet_id, corrects_no)
+    REFERENCES payment.wallet_entries (wallet_id, entry_no),
+  CONSTRAINT wallet_entries_amount_check CHECK (
+    CASE
+      WHEN kind IN ('opening', 'refund', 'compensation',
+                    'payment_returned') THEN amount &gt; 0
+      WHEN kind IN ('payment', 'payout') THEN amount &lt; 0
+      WHEN kind = 'correction' THEN amount &lt;&gt; 0
+      ELSE false
+    END),
+  CONSTRAINT wallet_entries_correction_check
+    CHECK ((kind = 'correction') = (corrects_no IS NOT NULL))
+);</pre>
+<div class="scroll"><table>
+<tr><th>Bagian</th><th>Gunanya</th></tr>
+<tr><td><code>wallet_entries</code></td><td>Sumber kebenaran. Satu baris per perubahan.</td></tr>
+<tr><td><code>wallets.balance</code></td><td>Hasil jumlahnya, disimpan agar cepat dibaca dan menjadi baris yang dikunci</td></tr>
+<tr><td><code>entry_no</code></td><td>Nomor urut di dalam satu saldo: 1, 2, 3. Tidak boleh ganda atau bolong.</td></tr>
+<tr><td><code>kind</code></td><td>Alasan perubahan, dari daftar tetap: saldo awal, pengembalian dana, kompensasi, pembayaran, pembayaran yang dikembalikan, pencairan ke rekening, koreksi</td></tr>
+<tr><td><code>recorded_by</code></td><td>Siapa: <code>toko</code> untuk program, <code>staf:12</code> untuk orang. Nomor, bukan nama.</td></tr>
+<tr><td><code>request_key</code></td><td>Permintaan yang dikirim ulang tidak dicatat dua kali, seperti di <a href="34-idempotency.html">pelajaran 34</a></td></tr>
+</table></div>
+<p>Aturan tandanya dijaga <code>CHECK</code>. Pembayaran positif, atau koreksi yang tidak menyebut baris yang diperbaiki, ditolak database. <code>order_id</code> sengaja tanpa foreign key, karena pesanan milik modul lain.</p>
+<h4>Dua penjaga</h4>
+<p>"Hanya bisa ditambah" (<i>append-only</i>) belum berarti apa-apa kalau hanya kesepakatan. Penjaga pertama adalah izin, yang kedua trigger:</p>
+<pre>GRANT USAGE ON SCHEMA payment TO shop_app;
+GRANT SELECT, INSERT, UPDATE ON payment.wallets TO shop_app;
+REVOKE ALL ON payment.wallet_entries FROM shop_app;
+GRANT SELECT, INSERT ON payment.wallet_entries TO shop_app;
+
+CREATE FUNCTION payment.refuse_change() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  RAISE EXCEPTION 'tabel % hanya bisa ditambah', TG_TABLE_NAME
+    USING HINT = 'Tulis baris correction.';
+END $$;
+
+CREATE TRIGGER wallet_entries_append_only
+  BEFORE UPDATE OR DELETE OR TRUNCATE
+  ON payment.wallet_entries
+  FOR EACH STATEMENT EXECUTE FUNCTION payment.refuse_change();</pre>
+<p>Lalu coba mengubahnya, sebagai aplikasi dan sebagai <code>postgres</code>:</p>
+<pre>shop_app=&gt; DELETE FROM payment.wallet_entries;
+ERROR:  permission denied for table wallet_entries
+
+postgres=# UPDATE payment.wallet_entries SET amount = 20000 WHERE id = 3;
+ERROR:  tabel wallet_entries hanya bisa ditambah
+HINT:  Tulis baris correction.</pre>
+<p>Izin menahan bug di aplikasi. Trigger menahan orang yang masuk dengan akun kuat dan bermaksud baik. Batasnya jelas: pemilik tabel masih bisa mematikan trigger dengan <code>ALTER TABLE</code>. Jadi ini pagar dari kesalahan, bukan bukti bahwa tidak ada yang bisa curang.</p>
+
+<h3 id="k-tulis">Satu pintu untuk mengubah saldo</h3>
+<p>Semua perubahan lewat satu fungsi, di <code>src/payment/wallet.ts</code>. Pertama, bentuk datanya:</p>
+<pre>import type pg from "pg";
+
+export type EntryKind =
+  | "opening" | "refund" | "compensation" | "payment"
+  | "payment_returned" | "payout" | "correction";
+
+export type NewEntry = {
+  walletId: number;
+  kind: EntryKind;
+  amount: number; // masuk positif, keluar negatif
+  orderId?: number;
+  correctsNo?: number; // entry_no yang diperbaiki
+  recordedBy: string; // "toko" atau "staf:12"
+  requestKey: string;
+};
+
+export type Entry = { id: number; entryNo: number; balance: number };
+
+export class WalletError extends Error {}</pre>
+<p>Lalu isinya, empat langkah:</p>
+<pre>export async function addEntry(
+  client: pg.PoolClient, entry: NewEntry,
+): Promise&lt;Entry&gt; {
+  // 1. Kunci dompetnya. Penulis lain menunggu di sini.
+  const found = await client.query(
+    `SELECT balance, last_entry_no FROM payment.wallets
+     WHERE id = $1 FOR UPDATE`,
+    [entry.walletId],
+  );
+  const wallet = found.rows[0];
+  if (!wallet) throw new WalletError("Saldo tidak ditemukan");
+
+  // 2. Permintaan yang sama pernah dicatat? Pakai hasilnya.
+  const earlier = await findByKey(client, entry);
+  if (earlier) return earlier;
+
+  // 3. Putuskan.
+  const balance = wallet.balance + entry.amount;
+  if (balance &lt; 0) throw new WalletError("Saldo tidak cukup");
+  const entryNo = wallet.last_entry_no + 1;
+
+  // 4. Tambah baris mutasi, lalu samakan saldonya.
+  const added = await client.query(
+    `INSERT INTO payment.wallet_entries
+       (wallet_id, entry_no, kind, amount, balance_after,
+        order_id, corrects_no, recorded_by, request_key)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+     RETURNING id`,
+    [entry.walletId, entryNo, entry.kind, entry.amount, balance,
+     entry.orderId ?? null, entry.correctsNo ?? null,
+     entry.recordedBy, entry.requestKey],
+  );
+  await client.query(
+    `UPDATE payment.wallets
+     SET balance = $2, last_entry_no = $3 WHERE id = $1`,
+    [entry.walletId, balance, entryNo],
+  );
+  return { id: Number(added.rows[0].id), entryNo, balance };
+}</pre>
+<p>Dan pemeriksa permintaan ganda:</p>
+<pre>async function findByKey(client: pg.PoolClient, entry: NewEntry) {
+  const found = await client.query(
+    `SELECT id, wallet_id, entry_no, kind, amount, balance_after
+     FROM payment.wallet_entries WHERE request_key = $1`,
+    [entry.requestKey],
+  );
+  const row = found.rows[0];
+  if (!row) return undefined;
+  if (Number(row.wallet_id) !== entry.walletId ||
+      row.kind !== entry.kind || row.amount !== entry.amount) {
+    throw new WalletError("Key ini sudah dipakai untuk mutasi lain");
+  }
+  return {
+    id: Number(row.id), entryNo: row.entry_no, balance: row.balance_after,
+  };
+}</pre>
+<p><code>addEntry</code> menerima <code>client</code>, bukan membuka transaction sendiri. Jadi pembayaran dengan saldo ikut transaction pesanan. Dalam uji kami, transaction yang gagal karena stok habis setelah mutasinya ditulis membatalkan mutasi itu juga: saldo tetap, dan nomor urutnya tidak bolong.</p>
+<p>Fungsi ini diekspor lewat <code>src/payment/index.ts</code>, dan kedua tabel didaftarkan milik <code>payment</code> di <code>tools/modules.ts</code>. Pemeriksa batas dari <a href="41-modular-monolith.html#k-periksa">pelajaran 41</a> lalu menolak modul lain yang menulis ke sana.</p>
+<h4>Ulangi cerita Hendra</h4>
+<p>Bagian ini boleh dicoba atau dibaca saja, karena hasilnya tercantum. Siapkan database seperti di <a href="16-transaction-database.html#k-siap">pelajaran 16</a>, kali ini bernama <code>wallet_practice</code>. Di <code>psql</code>, jalankan <code>CREATE SCHEMA payment;</code>, lalu dua <code>CREATE TABLE</code> di atas. Simpan <code>wallet.ts</code>, pakai <code>src/db.ts</code> dari pelajaran 16, dan simpan ini sebagai <code>src/try-wallet.ts</code>:</p>
+<pre>import { randomUUID } from "node:crypto";
+import { db, withTransaction } from "./db.ts";
+import { addEntry, type NewEntry } from "./payment/wallet.ts";
+
+const created = await db.query(
+  `INSERT INTO payment.wallets (customer_id)
+   VALUES (2) RETURNING id`,
+);
+const walletId = Number(created.rows[0].id);
+
+async function record(entry: Omit&lt;NewEntry, "walletId"&gt;) {
+  try {
+    const { entryNo, balance } = await withTransaction((client) =&gt;
+      addEntry(client, { walletId, ...entry }));
+    console.log(`mutasi ${entryNo}: ${entry.kind}, saldo ${balance}`);
+  } catch (error) {
+    console.log(`${entry.kind} ditolak: ${(error as Error).message}`);
+  }
+}
+
+await record({ kind: "refund", amount: 120000, orderId: 9600118,
+  recordedBy: "toko", requestKey: randomUUID() });
+
+const key = randomUUID();
+const payment: Omit&lt;NewEntry, "walletId"&gt; = {
+  kind: "payment", amount: -25000, orderId: 9612045,
+  recordedBy: "toko", requestKey: key };
+await record(payment);
+await record(payment); // jaringan putus, dikirim ulang
+
+await record({ kind: "compensation", amount: 200000, orderId: 9612045,
+  recordedBy: "staf:12", requestKey: randomUUID() });
+await record({ kind: "payment", amount: -300000, orderId: 9613300,
+  recordedBy: "toko", requestKey: randomUUID() });
+await record({ kind: "correction", amount: -180000, correctsNo: 3,
+  orderId: 9612045, recordedBy: "staf:7", requestKey: randomUUID() });
+
+await db.end();</pre>
+<pre>docker compose build app
+docker compose run --rm \
+  -e DATABASE_URL=postgres://postgres:latihan@db:5432/wallet_practice \
+  app node src/try-wallet.ts</pre>
+<p>Hasilnya:</p>
+<pre>mutasi 1: refund, saldo 120000
+mutasi 2: payment, saldo 95000
+mutasi 2: payment, saldo 95000
+mutasi 3: compensation, saldo 295000
+payment ditolak: Saldo tidak cukup
+mutasi 4: correction, saldo 115000</pre>
+<p>Pembayaran yang dikirim ulang mendapat jawaban yang sama, mutasi 2, dan uangnya hanya berkurang sekali. Skrip ini membuat saldo untuk pelanggan 2, jadi menjalankannya dua kali ditolak oleh <code>UNIQUE</code>. Untuk mengulang, hapus databasenya: <code>docker compose exec db psql -U postgres -c 'DROP DATABASE wallet_practice'</code>.</p>
+<h4>Jawaban untuk Hendra dan keuangan</h4>
+<p>Seandainya tabel ini sudah ada sejak awal November, pertanyaan Hendra terjawab dengan satu query. Tanggalnya kami isi mengikuti cerita:</p>
+<pre>SELECT entry_no AS no,
+       to_char(recorded_at AT TIME ZONE 'Asia/Jakarta',
+               'DD Mon HH24:MI') AS time,
+       kind, amount, balance_after AS balance, recorded_by
+FROM payment.wallet_entries
+WHERE wallet_id = 1 ORDER BY entry_no;
+
+ no |     time     |     kind     | amount  | balance | recorded_by 
+----+--------------+--------------+---------+---------+-------------
+  1 | 04 Nov 10:12 | refund       |  120000 |  120000 | toko
+  2 | 09 Nov 19:40 | payment      |  -25000 |   95000 | toko
+  3 | 17 Nov 09:05 | compensation |  200000 |  295000 | staf:12
+  4 | 18 Nov 08:31 | correction   | -180000 |  115000 | staf:7
+(4 rows)</pre>
+<p>Saldo pada satu saat di masa lalu juga tinggal dibaca. Ini saldo Hendra di akhir 17 November:</p>
+<pre>SELECT balance_after FROM payment.wallet_entries
+WHERE wallet_id = 1 AND recorded_at &lt; '2030-11-18 00:00+07'
+ORDER BY entry_no DESC LIMIT 1;
+
+ balance_after 
+---------------
+        295000
+(1 row)</pre>
+
+<h3 id="k-konflik">Konflik penulisan: dua pembayaran bersamaan</h3>
+<p>Saldo Hendra Rp115.000. Ia menekan "Bayar" di HP dan laptop hampir bersamaan. Kalau keduanya membaca 115.000 lalu memutuskan sendiri-sendiri, uang yang sama terpakai dua kali. Ada dua cara mencegahnya, dan kode tadi memakai keduanya:</p>
+<div class="scroll"><table>
+<tr><th>Cara</th><th>Bagaimana</th><th>Yang kalah</th></tr>
+<tr><td><b>Kunci dulu</b></td><td><code>SELECT ... FOR UPDATE</code> pada baris <code>wallets</code></td><td>Menunggu, lalu memutuskan dengan saldo terbaru</td></tr>
+<tr><td><b>Nomor urut</b></td><td><code>UNIQUE (wallet_id, entry_no)</code></td><td>Ditolak karena nomornya sudah terpakai, lalu harus mengulang dari awal</td></tr>
+</table></div>
+<p>Kami mengirim 20 pembayaran Rp25.000 bersamaan ke saldo Rp115.000. Yang seharusnya lolos adalah empat. Diulang sepuluh putaran:</p>
+<div class="scroll"><table>
+<tr><th>Kode</th><th>Diterima</th><th>Sisa saldo</th><th>Alasan yang ditolak</th></tr>
+<tr><td>Dengan <code>FOR UPDATE</code></td><td>4, selalu</td><td>Rp15.000</td><td>Saldo tidak cukup</td></tr>
+<tr><td><code>FOR UPDATE</code> dihapus</td><td>2 atau 3</td><td>Rp65.000 atau Rp40.000</td><td>Nomor urut ganda</td></tr>
+</table></div>
+<p>Tanpa kunci, uangnya tetap benar karena nomor urut menjaganya. Namun pembayaran yang sah ikut ditolak dan harus diulang program. Nomor urut ini sama dengan nomor versi di <a href="40-domain-driven-design-2.html#k-versi">pelajaran 40</a>. Simpan keduanya: kunci untuk kelancaran, <code>UNIQUE</code> untuk kode yang lupa mengunci.</p>
+
+<h3 id="k-koreksi">Koreksi: memperbaiki tanpa menghapus</h3>
+<p>Kompensasi Rp200.000 itu salah, tetapi ia <b>benar-benar terjadi</b>. Hendra sempat melihatnya, dan mungkin sempat memakainya. Kalau barisnya diubah menjadi 20.000, laporan kemarin tidak lagi cocok dengan data hari ini. Jadi kesalahan diperbaiki dengan kejadian baru, yang disebut <b>event koreksi</b>. Ada dua bentuk:</p>
+<div class="scroll"><table>
+<tr><th>Bentuk</th><th>Yang ditulis</th><th>Cocok untuk</th></tr>
+<tr><td>Selisih</td><td>Satu baris: -180.000</td><td>Salah jumlah. Dipakai toko.</td></tr>
+<tr><td>Balik, lalu tulis yang benar</td><td>Dua baris: -200.000 dan +20.000</td><td>Salah jenis atau salah pelanggan, dan pembukuan yang meminta kebalikannya terlihat utuh</td></tr>
+</table></div>
+<p>Kolom <code>corrects_no</code> menunjuk baris yang diperbaiki. Foreign key-nya memuat <code>wallet_id</code>, sehingga koreksi tidak bisa menunjuk saldo orang lain. Kalau kompensasinya masuk ke pelanggan yang salah, tulis koreksi di saldo pertama dan kompensasi baru di saldo kedua, dalam satu transaction.</p>
+<p>Bagaimana kalau uangnya sudah terpakai? Kami mencoba koreksi -180.000 pada saldo yang tinggal Rp50.000. Jawabannya "Saldo tidak cukup". Program tidak menebak lebih jauh. Sari menuliskan aturannya: tarik paling banyak sisa saldo, dan selisihnya diputuskan keuangan, bukan ditagih diam-diam.</p>
+<div class="quote"><b>Sari <span>System Analyst</span></b>Koreksi harus terlihat pelanggan, dengan kalimat yang jelas: "Perbaikan kompensasi 17 November, seharusnya Rp20.000." Kalau kalimat itu ada kemarin, Hendra tidak perlu bertanya.</div>
+
+<h3 id="k-cocok">Mencocokkan saldo dan mutasi</h3>
+<p>Ini pertanyaan Bayu: kalau berbeda, mana yang dipercaya? Jawabannya harus dipilih sebelum terjadi. Di toko, <b>mutasi yang benar</b>, dan <code>wallets.balance</code> hanya hasil hitungannya. Setiap malam sebuah tugas mencari perbedaannya:</p>
+<pre>SELECT w.id, w.balance, coalesce(sum(e.amount), 0) AS from_entries
+FROM payment.wallets w
+LEFT JOIN payment.wallet_entries e ON e.wallet_id = w.id
+GROUP BY w.id
+HAVING w.balance &lt;&gt; coalesce(sum(e.amount), 0);</pre>
+<p>Kami mengubah saldo Hendra lewat <code>psql</code> tanpa menulis mutasi. Pemeriksa langsung menemukannya:</p>
+<pre> id | balance | from_entries 
+----+---------+--------------
+  1 |  215000 |       115000
+(1 row)</pre>
+<p>Kalau ada hasil, kirim alert dan cari penyebabnya dulu. Jangan langsung menyamakan angkanya, karena perbedaan itu berarti ada kode atau orang yang melewati pintu.</p>
+<p>Apakah tabelnya akan berat? Setahun menghasilkan sekitar 2,19 juta baris. Dalam uji kami, tabel sebesar itu beserta index-nya memakan 459 MB:</p>
+<div class="scroll"><table>
+<tr><th>Query</th><th>Waktu, uji kami</th></tr>
+<tr><td>Riwayat satu pelanggan</td><td>di bawah 2 ms</td></tr>
+<tr><td>Jumlah per jenis untuk satu bulan</td><td>sekitar 0,1 detik</td></tr>
+<tr><td>Mencocokkan 140.000 saldo</td><td>sekitar 1 detik</td></tr>
+</table></div>
+
+<h3 id="k-riwayat">Bedanya dengan tabel riwayat</h3>
+<p>Toko sudah punya tabel riwayat: <code>order_status_history</code> mencatat setiap perpindahan status pesanan. Sekilas sama dengan tabel mutasi. Bedanya ada pada <b>mana yang dianggap benar</b>:</p>
+<div class="scroll"><table>
+<tr><th></th><th>Tabel riwayat</th><th>Tabel mutasi</th><th>Event sourcing</th></tr>
+<tr><td>Sumber kebenaran</td><td>Tabel utama, <code>orders</code></td><td>Mutasi</td><td>Semua event</td></tr>
+<tr><td>Riwayatnya bolong satu baris</td><td>Pesanan tetap benar, ceritanya kurang</td><td>Saldo salah, dan pemeriksa menemukannya</td><td>Keadaan salah</td></tr>
+<tr><td>Keadaan bisa dihitung ulang?</td><td>Hanya kolom yang dicatat</td><td>Ya, untuk angkanya</td><td>Ya, seluruhnya</td></tr>
+<tr><td>Isinya</td><td>Nilai lama dan baru</td><td>Jumlah perubahan dan alasannya</td><td>Kejadian apa pun</td></tr>
+<tr><td>Cocok untuk</td><td>"Siapa mengubah harga ini?"</td><td>Uang, stok, poin</td><td>Aturan yang bergantung pada urutan kejadian</td></tr>
+</table></div>
+<p>Tabel riwayat juga bisa diisi trigger, sehingga kode lama tidak berubah. Namun trigger hanya melihat angka 295000 menjadi 115000. Ia tidak tahu bahwa itu koreksi untuk mutasi nomor 3. Alasan hanya diketahui kode yang mengubahnya.</p>
+
+<h3 id="k-pindah">Memindahkan saldo lama</h3>
+<p>Tabelnya baru, tetapi 140.000 saldo sudah ada dan toko tidak boleh tutup. Polanya sama dengan <a href="23-mengubah-struktur-tabel.html#k-ganti">mengganti kolom di pelajaran 23</a>:</p>
+<ol>
+<li><b>Tambah tabel</b> lewat file migrasi. Belum ada yang memakainya.</li>
+<li><b>Rilis yang menulis keduanya.</b> Setiap perubahan mengubah <code>customers.balance</code> dulu. Kalau pelanggan itu sudah punya baris di <code>wallets</code>, mutasinya ikut ditulis di transaction yang sama.</li>
+<li><b>Isi saldo awal bertahap</b>, 5.000 pelanggan sekali jalan, dengan mutasi pertama berjenis <code>opening</code>.</li>
+<li><b>Cocokkan</b> tiga angka: kolom lama, <code>wallets</code>, dan jumlah mutasi. Harus nol perbedaan.</li>
+<li><b>Rilis yang membaca dari <code>wallets</code>,</b> dan membuatkan saldo kosong saat pelanggan baru pertama kali menerima uang. Beberapa minggu kemudian, hapus kolom lama.</li>
+</ol>
+<p>Ini langkah ketiga. Ulangi sampai tidak ada baris yang ditambahkan:</p>
+<pre>WITH batch AS (
+  SELECT id, balance FROM customers c
+  WHERE balance &gt; 0 AND NOT EXISTS (
+    SELECT FROM payment.wallets w WHERE w.customer_id = c.id)
+  ORDER BY id LIMIT 5000 FOR UPDATE
+), opened AS (
+  INSERT INTO payment.wallets (customer_id, balance, last_entry_no)
+  SELECT id, balance, 1 FROM batch RETURNING id, balance
+)
+INSERT INTO payment.wallet_entries
+  (wallet_id, entry_no, kind, amount, balance_after,
+   recorded_by, request_key)
+SELECT id, 1, 'opening', balance, balance, 'toko', gen_random_uuid()
+FROM opened;</pre>
+<p><code>FOR UPDATE</code> menahan perubahan pada 5.000 pelanggan itu sampai saldo awalnya tersimpan, jadi tidak ada uang yang lewat di antaranya. Dalam uji kami, 140.000 saldo pindah dalam sekitar 7 detik, sementara empat pengirim terus mengubah saldo. Tidak ada satu pun yang berbeda sesudahnya, dan perubahan terlama menunggu 0,14 detik.</p>
+<p>Riwayat <b>sebelum</b> saldo awal tidak bisa dibuat kembali. Sebagian bisa dilacak dari tabel <code>refunds</code> dan pesanan, tetapi perbaikan lewat <code>psql</code> sudah hilang. Katakan itu terus terang ke keuangan: riwayat lengkap dimulai pada tanggal ini.</p>
+
+<h3 id="k-store">Event store: kejadian sebagai satu-satunya sumber</h3>
+<p>Sekarang bagian kedua. <b>Event sourcing</b> memakai gagasan yang sama untuk seluruh keadaan sebuah aggregate, bukan hanya angkanya. Tidak ada kolom saldo dan tidak ada kolom status. Yang disimpan hanya kejadian, dan keadaan dihitung darinya. Tempat menyimpannya disebut <b>event store</b>. Ia bisa berupa tabel PostgreSQL biasa:</p>
+<pre>CREATE TABLE payment.wallet_events (
+  position bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  wallet_id bigint NOT NULL,
+  version integer NOT NULL,
+  type text NOT NULL,
+  shape integer NOT NULL,
+  data jsonb NOT NULL,
+  recorded_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (wallet_id, version)
+);</pre>
+<p>Semua event milik satu saldo disebut satu <b>stream</b>. Ini stream Hendra, ditambah satu pembayaran baru:</p>
+<pre> version |       type        | shape |                   data                    
+---------+-------------------+-------+-------------------------------------------
+       1 | RefundReceived    |     1 | {"amount": 120000, "orderId": 9600118}
+       2 | BalanceSpent      |     1 | {"amount": 25000, "orderId": 9612045}
+       3 | CompensationGiven |     2 | {"cause": "late", "amount": 200000}
+       4 | AmountCorrected   |     1 | {"amount": -180000, "correctsVersion": 3}
+       5 | BalanceSpent      |     1 | {"amount": 90000, "orderId": 9613300}
+(5 rows)</pre>
+<p>Bedanya dengan tabel mutasi: setiap jenis punya isi sendiri, dan boleh ada kejadian tanpa uang. Contohnya <code>WalletFrozen</code>, saldo dibekukan karena akunnya dibobol. Sebagai gantinya, database tidak lagi bisa menjaga tanda dan jumlah dengan <code>CHECK</code> sederhana. Aturannya pindah ke kode.</p>
+<h4>Tiga hal yang sama-sama disebut event</h4>
+<div class="scroll"><table>
+<tr><th></th><th>Tujuannya</th><th>Disimpan berapa lama</th></tr>
+<tr><td>Domain event, <a href="40-domain-driven-design-2.html#k-event">pelajaran 40</a></td><td>Memberi tahu bagian lain bahwa sesuatu terjadi</td><td>Sampai diolah</td></tr>
+<tr><td>Pesan di RabbitMQ, <a href="43-rabbitmq.html#k-event">pelajaran 43</a></td><td>Mengantar kabar ke aplikasi lain</td><td>Hilang setelah ack</td></tr>
+<tr><td>Event di event store</td><td><b>Menjadi datanya</b></td><td>Selama data itu dibutuhkan</td></tr>
+</table></div>
+<p>Jadi memakai RabbitMQ bukan berarti memakai event sourcing. Penerima baru tidak bisa membaca kabar bulan lalu dari sana. Sebaliknya, jangan mengirim isi event store mentah-mentah ke luar. Kabar untuk aplikasi pembukuan tetap dibuat terpisah dan diantar lewat outbox, supaya bentuk di dalam bebas berubah.</p>
+
+<h3 id="k-hitung">Menghitung ulang keadaan</h3>
+<p>Keadaan didapat dengan membaca stream dari awal dan menerapkan event satu per satu. Proses ini disebut <b>replay</b> atau <b>rehydration</b>. Ini <code>src/wallet-es/wallet.ts</code>:</p>
+<pre>export type WalletEvent =
+  | { type: "RefundReceived"; amount: number; orderId: number }
+  | { type: "CompensationGiven"; amount: number; cause: string }
+  | { type: "BalanceSpent"; amount: number; orderId: number }
+  | { type: "AmountCorrected"; amount: number; correctsVersion: number }
+  | { type: "WalletFrozen"; reason: string };
+
+export type Wallet = { balance: number; frozen: boolean };
+export const empty: Wallet = { balance: 0, frozen: false };
+
+// Kejadian lama tidak pernah ditolak: sudah terjadi.
+export function apply(state: Wallet, event: WalletEvent): Wallet {
+  switch (event.type) {
+    case "RefundReceived":
+    case "CompensationGiven":
+    case "AmountCorrected":
+      return { ...state, balance: state.balance + event.amount };
+    case "BalanceSpent":
+      return { ...state, balance: state.balance - event.amount };
+    case "WalletFrozen":
+      return { ...state, frozen: true };
+  }
+}
+
+// Permintaan baru boleh ditolak.
+export function spend(
+  state: Wallet, amount: number, orderId: number,
+): WalletEvent {
+  if (state.frozen) throw new Error("Saldo sedang dibekukan");
+  if (state.balance &lt; amount) throw new Error("Saldo tidak cukup");
+  return { type: "BalanceSpent", amount, orderId };
+}</pre>
+<p>Perhatikan pembagian tugasnya:</p>
+<ul>
+<li><code>spend</code> <b>memutuskan</b>. Ia boleh menolak, dan hasilnya adalah event baru.</li>
+<li><code>apply</code> <b>menerima</b>. Ia tidak pernah menolak, tidak membaca jam, dan tidak memanggil sistem lain. Event yang sama harus selalu memberi keadaan yang sama.</li>
+</ul>
+<p>Kalau aturan ditaruh di <code>apply</code>, aturan baru bisa menolak sejarah. Saldo yang sah tahun lalu tiba-tiba tidak bisa dibuka. Hal lain yang sering terlupa: <b>jangan mengirim email atau uang saat replay</b>. Kejadian lama akan mengirimnya lagi.</p>
+<p>Membaca dan menambah event ada di <code>src/wallet-es/store.ts</code>. <code>upcast</code> dijelaskan di bagian "Bentuk event berubah":</p>
+<pre>import type pg from "pg";
+import { upcast } from "./upcast.ts";
+import { apply, empty, type Wallet, type WalletEvent } from "./wallet.ts";
+
+const SHAPE: Partial&lt;Record&lt;WalletEvent["type"], number&gt;&gt; = {
+  CompensationGiven: 2,
+};
+
+export class ConflictError extends Error {}
+
+export async function load(client: pg.PoolClient, walletId: number) {
+  const found = await client.query(
+    `SELECT version, type, shape, data FROM payment.wallet_events
+     WHERE wallet_id = $1 ORDER BY version`,
+    [walletId],
+  );
+  const state = found.rows.map(upcast).reduce(apply, empty);
+  return { state, version: found.rows.at(-1)?.version ?? 0 };
+}
+
+export async function append(
+  client: pg.PoolClient, walletId: number,
+  expectedVersion: number, event: WalletEvent,
+) {
+  const { type, ...data } = event;
+  const added = await client.query(
+    `INSERT INTO payment.wallet_events
+       (wallet_id, version, type, shape, data)
+     VALUES ($1, $2, $3, $4, $5)
+     ON CONFLICT (wallet_id, version) DO NOTHING`,
+    [walletId, expectedVersion + 1, type, SHAPE[type] ?? 1, data],
+  );
+  if (added.rowCount === 0) {
+    throw new ConflictError("Saldo baru saja berubah");
+  }
+}</pre>
+<p><code>expectedVersion</code> berarti "saya memutuskan berdasarkan versi ini". Dua pembayaran Rp90.000 yang sama-sama memutuskan dari versi 4 menghasilkan:</p>
+<pre>{ balance: 115000, frozen: false } versi 4
+tersimpan
+ditolak: Saldo baru saja berubah
+{ balance: 25000, frozen: false }</pre>
+<p>Yang ditolak harus memuat ulang, memutuskan ulang, lalu mencoba lagi. Pada percobaan kedua, <code>spend</code> akan menjawab "Saldo tidak cukup".</p>
+
+<h3 id="k-snapshot">Snapshot: titik mulai yang disimpan</h3>
+<p>Semakin panjang stream, semakin lama replay. <b>Snapshot</b> adalah keadaan yang disimpan pada satu versi. Program memuat snapshot, lalu hanya menerapkan event sesudahnya. Uji kami, waktu di tengah dari 21 kali baca:</p>
+<div class="scroll"><table>
+<tr><th>Panjang stream</th><th>Tanpa snapshot</th><th>Dengan snapshot</th></tr>
+<tr><td>16 event</td><td>4 ms</td><td>Tidak perlu</td></tr>
+<tr><td>1.000 event</td><td>5 ms</td><td>Tidak perlu</td></tr>
+<tr><td>100.000 event</td><td>143 ms</td><td>2 ms, sisa 100 event</td></tr>
+</table></div>
+<p>Saldo pelanggan toko berubah belasan kali setahun, jadi snapshot tidak dibutuhkan. Ukur dulu sebelum menambahnya. Kalau dipakai, ingat dua hal:</p>
+<ul>
+<li>Snapshot hanya salinan. Ia harus boleh dihapus kapan saja, lalu dibuat lagi dari event.</li>
+<li>Saat <code>apply</code> atau bentuk keadaannya berubah, buang snapshot lama. Kalau tidak, hasil hitungan versi lama ikut terbawa.</li>
+</ul>
+<p>Kolom <code>wallets.balance</code> di tabel mutasi sebenarnya snapshot yang selalu terbaru, karena diperbarui di transaction yang sama.</p>
+
+<h3 id="k-projection">Projection: tabel baca dari kejadian</h3>
+<p>Keuangan ingin total per hari dan per jenis. Memutar ulang 140.000 stream setiap kali laporan dibuka tidak masuk akal. <b>Projection</b> adalah program yang membaca event dan mengisi tabel yang bentuknya pas untuk dibaca. Tabelnya disebut <b>read model</b>:</p>
+<pre>CREATE TABLE payment.wallet_daily (
+  day date, type text, total bigint NOT NULL,
+  PRIMARY KEY (day, type)
+);
+CREATE TABLE payment.projection_positions (
+  name text PRIMARY KEY,
+  position bigint NOT NULL DEFAULT 0
+);
+INSERT INTO payment.projection_positions (name)
+VALUES ('wallet_daily');</pre>
+<pre>import type pg from "pg";
+
+// Menambah kejadian baru ke ringkasan harian.
+export async function project(client: pg.PoolClient, limit = 1000) {
+  const at = await client.query(
+    `SELECT position FROM payment.projection_positions
+     WHERE name = 'wallet_daily' FOR UPDATE`,
+  );
+  const last = at.rows[0].position;
+  const done = await client.query(
+    `WITH batch AS (
+       SELECT position, recorded_at, type, data
+       FROM payment.wallet_events
+       WHERE position &gt; $1 ORDER BY position LIMIT $2
+     ), sums AS (
+       INSERT INTO payment.wallet_daily (day, type, total)
+       SELECT (recorded_at AT TIME ZONE 'Asia/Jakarta')::date,
+              type, sum((data-&gt;&gt;'amount')::integer)
+       FROM batch WHERE data ? 'amount' GROUP BY 1, 2
+       ON CONFLICT (day, type) DO UPDATE
+         SET total = wallet_daily.total + EXCLUDED.total
+     )
+     SELECT count(*)::integer AS count, max(position) AS last FROM batch`,
+    [last, limit],
+  );
+  const { count, last: newest } = done.rows[0];
+  if (count &gt; 0) {
+    await client.query(
+      `UPDATE payment.projection_positions SET position = $1
+       WHERE name = 'wallet_daily'`,
+      [newest],
+    );
+  }
+  return count as number;
+}</pre>
+<p>Projection mengingat posisi terakhir yang sudah dibaca. Posisi dan totalnya disimpan dalam satu transaction. Jadi kalau program mati, tidak ada event yang dihitung dua kali.</p>
+<p>Keuntungan besarnya: read model boleh salah. Kosongkan tabelnya, kembalikan posisi ke 0, lalu jalankan lagi. Uji kami membangun ulang dari 2,19 juta event dalam 3,3 detik, dan totalnya sama persis. Laporan yang baru terpikir hari ini pun bisa dihitung sejak event pertama. Agar pembaca tidak melihat tabel kosong, bangun di tabel baru, lalu tukar setelah selesai.</p>
+<h4>Jebakan: event yang terlewat selamanya</h4>
+<p>Nomor <code>position</code> dibagikan saat <code>INSERT</code>, bukan saat <code>COMMIT</code>. Dua transaction bisa selesai dalam urutan terbalik:</p>
+<div class="scroll"><table>
+<tr><th>Urutan</th><th>Transaction A</th><th>Transaction B</th><th>Projection</th></tr>
+<tr><td>1</td><td>Mendapat posisi 30</td><td></td><td></td></tr>
+<tr><td>2</td><td></td><td>Mendapat posisi 31, <code>COMMIT</code></td><td></td></tr>
+<tr><td>3</td><td></td><td></td><td>Melihat 31 saja, mencatat "sampai 31"</td></tr>
+<tr><td>4</td><td><code>COMMIT</code></td><td></td><td></td></tr>
+<tr><td>5</td><td></td><td></td><td>Mencari di atas 31. Posisi 30 tidak pernah dibaca.</td></tr>
+</table></div>
+<p>Kami menjalankan urutan itu dengan dua event Rp10.000. Event store berisi Rp20.000, read model Rp10.000, tanpa satu pun error. Perbaikan paling sederhana adalah membuat penambahan event bergantian. Taruh baris ini di awal <code>append</code>:</p>
+<pre>await client.query("SELECT pg_advisory_xact_lock(60)");</pre>
+<p>Kunci itu dilepas saat transaction selesai, jadi posisi dan urutan <code>COMMIT</code> selalu sama. Uji yang diulang memberi Rp20.000 di kedua tempat. Harganya, semua penulis antre di satu pintu, jadi transaction-nya harus singkat. Event store khusus biasanya sudah menangani masalah ini.</p>
+<p>Jebakan yang sama menunggu siapa pun yang mengambil data dengan "beri saya semua yang id-nya di atas angka terakhir", termasuk ekspor dari tabel mutasi. Untuk keuangan, toko mengekspor per hari yang sudah lewat, beberapa menit setelah tengah malam.</p>
+
+<h3 id="k-cqrs">CQRS: jalan menulis dan jalan membaca dipisah</h3>
+<p><b>CQRS</b> (Command Query Responsibility Segregation) berarti memakai model yang berbeda untuk mengubah data dan untuk membacanya.</p>
+<div class="scroll"><table>
+<tr><th></th><th>Command, jalan menulis</th><th>Query, jalan membaca</th></tr>
+<tr><td>Contoh</td><td>"Bayar pesanan ini dengan saldo"</td><td>"Tampilkan 20 mutasi terakhir"</td></tr>
+<tr><td>Yang dipentingkan</td><td>Aturan dan data yang pasti terbaru</td><td>Cepat, dan bentuknya pas untuk layar</td></tr>
+<tr><td>Yang dibaca</td><td>Satu aggregate utuh</td><td>Banyak baris, digabung dari beberapa tabel</td></tr>
+<tr><td>Boleh menolak?</td><td>Ya</td><td>Tidak mengubah apa pun</td></tr>
+</table></div>
+<p>Di contoh tadi, <code>spend</code> dan <code>append</code> adalah jalan menulis, sedangkan <code>wallet_daily</code> jalan membaca. Event sourcing hampir selalu butuh pemisahan ini, karena event store sulit ditanya "siapa saja yang saldonya di atas Rp100.000?".</p>
+
+<h3 id="k-tanpa">CQRS tanpa event sourcing</h3>
+<p>Kebalikannya tidak berlaku: CQRS tidak membutuhkan event sourcing. Pemisahannya bertingkat, dan kamu boleh berhenti di tingkat mana pun:</p>
+<div class="scroll"><table>
+<tr><th>Tingkat</th><th>Contoh di toko</th><th>Data baca tertinggal?</th></tr>
+<tr><td>Kode terpisah, tabel sama</td><td>Aggregate <code>Order</code> untuk mengubah, dan query biasa untuk daftar pesanan admin</td><td>Tidak</td></tr>
+<tr><td>Tabel baca sendiri, transaction sama</td><td><code>wallets.balance</code> di samping mutasi</td><td>Tidak</td></tr>
+<tr><td>Tabel baca sendiri, diperbarui belakangan</td><td>Materialized view, atau projection</td><td>Ya</td></tr>
+<tr><td>Database baca sendiri</td><td>Laporan yang membaca <a href="45-replica.html">replica</a></td><td>Ya</td></tr>
+</table></div>
+<p>Tingkat pertama sudah dipakai sejak pelajaran 40, tanpa disebut CQRS. Daftar pesanan tidak perlu memuat <code>Order</code> satu per satu. Untuk saldo pun begitu: <code>addEntry</code> menulis, dan query riwayat tadi membaca. Naik tingkat hanya kalau ada ukuran yang memaksanya, misalnya laporan membuat checkout lambat. Setiap tingkat menambah hal yang harus dijaga tetap cocok.</p>
+
+<h3 id="k-tertinggal">Data baca yang tertinggal</h3>
+<p>Kalau read model diperbarui belakangan, ada jeda saat ia belum tahu kejadian terbaru. Keadaan ini disebut <b>eventual consistency</b>: akhirnya cocok, tetapi tidak seketika. Kami menjalankan projection setiap detik, menulis 30 event, lalu langsung membaca:</p>
+<div class="scroll"><table>
+<tr><th>Uji kami</th><th>Hasil</th></tr>
+<tr><td>Sudah terlihat saat langsung dibaca</td><td>0 dari 30</td></tr>
+<tr><td>Jeda sampai terlihat</td><td>median 0,7 detik, terlama 1 detik</td></tr>
+</table></div>
+<p>Satu detik terdengar kecil. Namun Hendra yang baru membayar akan melihat saldo lama, lalu menekan "Bayar" lagi. Empat cara menanganinya:</p>
+<ol>
+<li><b>Jangan memutuskan dari read model.</b> Cukup atau tidaknya saldo selalu diperiksa di jalan menulis. Ini wajib, tiga cara berikutnya menyangkut tampilan.</li>
+<li><b>Pakai jawaban command.</b> <code>addEntry</code> mengembalikan saldo baru, jadi layar menampilkannya tanpa bertanya lagi.</li>
+<li><b>Baca milik sendiri dari sumbernya.</b> Halaman saldo Hendra membaca tabel utama. Laporan keuangan boleh tertinggal.</li>
+<li><b>Tulis umurnya.</b> "Sampai pukul 10.05" lebih jujur daripada angka tanpa keterangan.</li>
+</ol>
+<p>Pantau juga jaraknya: posisi terakhir di event store dibanding posisi projection. Kalau terus membesar, projection mati atau kalah cepat.</p>
+<div class="quote"><b>Bayu <span>DevOps</span></b>Setiap projection adalah satu program lagi yang bisa berhenti tanpa suara. Yang rusak bukan halamannya, tetapi angkanya. Kalau tidak ada alert untuk jaraknya, jangan dirilis.</div>
+
+<h3 id="k-bentuk">Bentuk event berubah</h3>
+<p>Enam bulan lagi, kompensasi harus menyebut sebabnya. Kolom di tabel biasa tinggal ditambah dan diisi. Event lama tidak boleh diubah, dan kode baru harus tetap bisa membacanya, <b>selama event itu disimpan</b>. Ini lebih berat daripada pesan RabbitMQ, yang versi lamanya habis setelah semua penerima pindah.</p>
+<div class="scroll"><table>
+<tr><th>Perubahan</th><th>Cara</th></tr>
+<tr><td>Menambah isi yang boleh kosong</td><td>Pembaca memakai nilai bawaan. Bentuknya tetap.</td></tr>
+<tr><td>Menambah isi wajib, mengganti nama, memecah isi</td><td>Naikkan nomor bentuk, dan ubah yang lama saat dibaca (<b>upcasting</b>)</td></tr>
+<tr><td>Artinya berubah</td><td>Buat jenis event baru. Jangan memakai nama lama untuk arti baru.</td></tr>
+</table></div>
+<p>Ini <code>src/wallet-es/upcast.ts</code>:</p>
+<pre>import type { WalletEvent } from "./wallet.ts";
+
+type Stored = { type: string; shape: number; data: any };
+
+// Bentuk 1 CompensationGiven belum punya cause.
+export function upcast({ type, shape, data }: Stored): WalletEvent {
+  if (type === "CompensationGiven" &amp;&amp; shape === 1) {
+    return { type, ...data, cause: "unknown" };
+  }
+  return { type, ...data };
+}</pre>
+<p>Event bentuk 1 dan bentuk 2 keluar dengan susunan yang sama:</p>
+<pre>{ type: 'CompensationGiven', amount: 20000, cause: 'unknown' }
+{ type: 'CompensationGiven', amount: 20000, cause: 'late' }</pre>
+<p>Isinya <code>unknown</code>, bukan tebakan. Dulu sebabnya memang tidak dicatat. Sisa kode hanya mengenal bentuk terbaru. Simpan satu contoh dari setiap bentuk lama sebagai test, karena fungsi ini harus benar bertahun-tahun setelah penulisnya pindah.</p>
+<p>Tabel mutasi terkena masalah yang sama, tetapi lebih ringan. Kolomnya sedikit dan artinya jarang berubah.</p>
+
+<h3 id="k-hapus">Menghapus data pribadi dari catatan yang tidak boleh diubah</h3>
+<p>Tika meminta datanya dihapus, seperti di <a href="47-hapus-data-pelanggan.html">pelajaran 47</a>. Dua aturan tampak bertabrakan lagi. Data pribadi wajib dihapus antara lain jika diminta oleh pemiliknya (UU 27/2022 Pasal 43). Data yang terkait transaksi keuangan disimpan minimal 10 tahun (PP 80/2019 Pasal 25). Tafsiran toko: mutasi saldo termasuk data transaksi keuangan, jadi angkanya tetap dan orangnya dilepas.</p>
+<p>Itu hanya mungkin kalau <b>data pribadi tidak pernah masuk ke catatannya</b>. Lihat lagi tabel mutasi: isinya nomor saldo, nomor pesanan, dan angka. Satu-satunya jalan ke Tika adalah <code>wallets.customer_id</code>, dan tabel itu boleh diubah:</p>
+<pre>GRANT USAGE ON SCHEMA payment TO shop_erasure;
+GRANT SELECT (customer_id, balance), UPDATE (customer_id)
+  ON payment.wallets TO shop_erasure;
+
+UPDATE payment.wallets SET customer_id = NULL
+WHERE customer_id = 3;</pre>
+<p>Saat saldonya masih Rp45.000, perintah itu ditolak:</p>
+<pre>ERROR:  new row for relation "wallets" violates check constraint
+  "wallets_owner_check"</pre>
+<p>Uangnya harus dikembalikan dulu. Staf mentransfernya, dan mutasi <code>payout</code> dicatat. Setelah itu perintahnya berhasil, dan catatannya tetap utuh:</p>
+<pre> id | customer_id | entry_no |  kind  | amount | order_id 
+----+-------------+----------+--------+--------+----------
+ 22 |             |        1 | refund |  45000 |   166712
+ 22 |             |        2 | payout | -45000 |         
+(2 rows)</pre>
+<p><code>order_id</code> masih ada. Di <a href="47-hapus-data-pelanggan.html#k-arsip">pelajaran 47</a>, pesanan yang dihapus pembelinya sudah tidak menunjuk siapa pun, kecuali lewat arsip terkunci yang habis lima tahun setelah pesanan dibuat. Langkah ini ditambahkan ke langkah <code>database</code> di alur penghapusan, supaya ikut diulang setelah restore. Bila saldo belum nol, langkahnya berhenti dan menunggu staf.</p>
+<h4>Kalau datanya telanjur ada di dalam event</h4>
+<div class="scroll"><table>
+<tr><th>Cara</th><th>Kelebihan</th><th>Harganya</th></tr>
+<tr><td><b>Simpan di luar, event hanya memuat ID</b></td><td>Hapus satu baris, event tidak disentuh</td><td>Harus direncanakan sejak awal. Dipakai toko.</td></tr>
+<tr><td><a href="47-hapus-data-pelanggan.html#k-kunci">Kunci per pelanggan</a> (crypto-shredding)</td><td>Event dan backup menjadi tidak terbaca begitu kuncinya dihapus</td><td>Kunci harus dijaga terpisah, dan data tidak bisa dicari dengan SQL</td></tr>
+<tr><td>Menulis ulang event</td><td>Datanya benar-benar hilang dari tabel</td><td>Melanggar janji "tidak pernah diubah", dan semua read model harus dibangun ulang</td></tr>
+</table></div>
+<p>Tempat bocor yang paling sering adalah <b>kolom catatan bebas</b>. Staf akan mengetik "kompensasi untuk Bu Tika, hubungi 0000-0000-0003". Karena itu tabel mutasi tidak punya kolom catatan. Alasannya dipilih dari daftar, dan keluhannya tinggal di layanan pelanggan. Kalau suatu hari tetap bocor, buat satu pengecualian yang disetujui dua orang: hapus teksnya saja, jangan sentuh angkanya, dan catat kapan serta mengapa.</p>
+<p>"Hanya bisa ditambah" juga bukan "disimpan selamanya". Setelah masa simpannya habis, mutasi lama dibuang lewat pekerjaan terpisah, bukan oleh aplikasi. Pemeriksa saldo lalu harus mulai dari baris tertua yang tersisa. Fitur ini baru berumur beberapa bulan, jadi toko cukup mencatat tanggalnya sekarang.</p>
+
+<h3 id="k-lebih">Kapan berlebihan</h3>
+<p>Event sourcing mengubah cara menyimpan, membaca, menguji, dan memperbaiki data. Masuknya mahal, keluarnya juga. Bandingkan dengan yang dibutuhkan keuangan:</p>
+<div class="scroll"><table>
+<tr><th>Kebutuhan</th><th>Mutasi</th><th>Event sourcing</th></tr>
+<tr><td>Siapa, kapan, berapa, dan mengapa</td><td>Ya</td><td>Ya</td></tr>
+<tr><td>Saldo pada tanggal tertentu</td><td>Ya</td><td>Ya</td></tr>
+<tr><td>Bukti bahwa jumlahnya cocok</td><td>Satu query</td><td>Lewat projection</td></tr>
+<tr><td>Riwayat hal selain uang, misalnya pembekuan</td><td>Tidak</td><td>Ya</td></tr>
+<tr><td>Dibaca langsung dengan SQL oleh keuangan</td><td>Ya</td><td>Perlu read model</td></tr>
+<tr><td>Yang harus dirawat</td><td>Dua tabel, satu fungsi, satu pemeriksa</td><td>Event store, projection, versi event, pemantau jarak</td></tr>
+<tr><td>Perkiraan biaya (cerita)</td><td>Dua developer, satu minggu</td><td>Tiga developer, enam minggu</td></tr>
+</table></div>
+<p>Hanya baris keempat yang membutuhkan event sourcing, dan tidak ada yang memintanya. Untuk pembekuan, satu tabel riwayat sudah cukup.</p>
+<p>Tanda event sourcing berlebihan:</p>
+<ul>
+<li>Datanya jarang berubah atau hanya dibaca, seperti katalog dan daftar kategori.</li>
+<li>Pertanyaannya cukup dijawab tabel riwayat atau tabel mutasi.</li>
+<li>Pembaca harus selalu melihat data terbaru di semua layar.</li>
+<li>Produknya masih dicoba, atau belum ada anggota tim yang pernah merawatnya.</li>
+<li>Alasannya "siapa tahu nanti butuh".</li>
+</ul>
+<p>Tanda ia mulai sepadan: aturan bergantung pada urutan kejadian, orang usaha sendiri berbicara dengan kejadian, dan tampilan baru dari data lama sering diminta. Contohnya klaim asuransi atau pengiriman dengan banyak perpindahan tangan. Itu pun untuk satu bagian, bukan seluruh sistem. Seluruh toko sebagai event berarti setiap deskripsi produk punya versi, projection, dan data yang tertinggal, tanpa ada yang membutuhkannya.</p>
+<p>CQRS juga begitu. Untuk kebanyakan sistem, model baca yang terpisah lebih banyak menambah risiko daripada manfaat. Mulai dari tingkat pertama.</p>
+
+<h3 id="k-kasus">Kembali ke Kasus</h3>
+<div class="scroll"><table>
+<tr><th>Pertanyaan</th><th>Jawaban</th></tr>
+<tr><td>Hendra: ke mana Rp180.000 saya?</td><td>Kompensasi 17 November seharusnya Rp20.000, bukan Rp200.000. Mulai sekarang setiap perubahan tampil di halaman saldonya.</td></tr>
+<tr><td>Bu Ratna: berapa biayanya?</td><td>Dua developer satu minggu dan dua hari kerja Sari. Server tidak bertambah.</td></tr>
+<tr><td>Sari: siapa, kapan, berapa, karena apa?</td><td>Empat kolom di setiap mutasi.</td></tr>
+<tr><td>Bayu: mana yang dipercaya?</td><td>Mutasi. Pemeriksa malam menemukan saldo yang berbeda.</td></tr>
+<tr><td>Dimas: event sourcing?</td><td>Belum. Dibuka lagi kalau ada keputusan yang bergantung pada kejadian selain uang.</td></tr>
+</table></div>
+<p>Selisih Rp1.840.000 milik keuangan tidak bisa dijelaskan seluruhnya. Riwayat sebelum saldo awal sudah hilang. Selisih itu dicatat sekali di pembukuan, dengan tanggal dan persetujuan Bu Ratna. Sejak saldo awal, setiap rupiah punya barisnya.</p>
+<div class="quote"><b>Sari <span>System Analyst</span></b>Satu hal di luar kode. Saldo yang disimpan pelanggan mungkin diatur khusus. Karena itu saldo ini tidak bisa diisi ulang, dan soal izinnya saya tanyakan ke penasihat hukum. Jangan kita tebak sendiri.</div>
+<h4>Daftar periksa</h4>
+<ul>
+<li>Adakah orang yang benar-benar menanyakan riwayatnya? Pertanyaannya apa?</li>
+<li>Apakah catatan dan keadaannya tersimpan dalam satu transaction?</li>
+<li>Siapa yang bisa mengubah atau menghapus catatannya?</li>
+<li>Bagaimana kesalahan diperbaiki, dan siapa yang melihat koreksinya?</li>
+<li>Kalau catatan dan saldo berbeda, mana yang benar dan siapa yang diberi tahu?</li>
+<li>Adakah data pribadi atau kolom teks bebas di dalamnya?</li>
+<li>Bisakah pembaca salah memutuskan karena datanya tertinggal?</li>
+</ul>
+<details class="ref"><summary>Rujukan bagian ini</summary><p class="note">
+Event sourcing, event koreksi, snapshot, perubahan bentuk, data pribadi, dan kapan tidak cocok: <a href="https://learn.microsoft.com/en-us/azure/architecture/patterns/event-sourcing">Microsoft, Event Sourcing pattern</a>.<br>
+Replay dan sistem luar: <a href="https://martinfowler.com/eaaDev/EventSourcing.html">Martin Fowler, Event Sourcing</a>.<br>
+CQRS dan peringatannya: <a href="https://martinfowler.com/bliki/CQRS.html">Martin Fowler, CQRS</a>. Tingkat pemisahan: <a href="https://learn.microsoft.com/en-us/azure/architecture/patterns/cqrs">Microsoft, CQRS pattern</a>.<br>
+Catatan pembukuan: <a href="https://martinfowler.com/eaaDev/AccountingEntry.html">Martin Fowler, Accounting Entry</a>. Baris pembalik: <a href="https://martinfowler.com/eaaDev/ReversalAdjustment.html">Martin Fowler, Reversal Adjustment</a>.<br>
+Izin dan trigger: <a href="https://www.postgresql.org/docs/17/ddl-priv.html">PostgreSQL 17, Privileges</a> dan <a href="https://www.postgresql.org/docs/17/sql-createtrigger.html">CREATE TRIGGER</a>. Nomor yang tidak dikembalikan saat batal: <a href="https://www.postgresql.org/docs/17/functions-sequence.html">Sequence Functions</a>. Kunci buatan sendiri: <a href="https://www.postgresql.org/docs/17/functions-admin.html">Advisory Lock Functions</a>.<br>
+Penghapusan data pribadi: <a href="https://peraturan.bpk.go.id/Download/224884/UU%20Nomor%2027%20Tahun%202022.pdf">UU 27/2022</a>. Masa simpan: <a href="https://peraturan.go.id/files/pp80-2019bt.pdf">PP 80/2019</a>. Halaman ini bukan nasihat hukum.<br>
+Kode, urutan rilis, dan daftar periksanya adalah susunan kami, bukan kutipan sumber.</p></details>
+</section>
+
+<section id="kuis"><h2>Kuis</h2>
+<script type="application/json">
+[
+["Apa yang hilang saat kolom saldo ditimpa?",["Angka saldo yang terbaru","Nomor pelanggan pemiliknya","Angka lama dan alasan perubahannya"],2,"Keadaan terakhir tidak menyimpan bagaimana ia terjadi."],
+["Saldo Hendra 115.000. Bisakah riwayatnya disusun dari angka itu?",["Bisa, dengan menghitung mundur dari hari ini","Tidak, banyak urutan berbeda menghasilkan angka yang sama","Bisa, asalkan tanggalnya diketahui"],1,"Keadaan bisa dihitung dari kejadian, tetapi tidak sebaliknya."],
+["Pilihan mana yang ideal untuk permintaan keuangan?",["Tabel mutasi yang hanya bisa ditambah","Event sourcing untuk seluruh sistem","Satu baris log untuk setiap perubahan"],0,"Semua pertanyaan keuangan terjawab dengan dua tabel dan SQL biasa."],
+["Mengapa log aplikasi tidak cukup sebagai riwayat uang?",["Log tidak bisa memuat angka rupiah","Log hanya bisa dibaca oleh DevOps","Log dan saldo tidak tersimpan dalam satu transaction"],2,"Aplikasi bisa mati di antara keduanya, dan log dihapus setelah sekitar 30 hari."],
+["Log ditulis sebelum saldo disimpan. Apa risikonya?",["Log mencatat perubahan yang kemudian batal","Log menjadi dua kali lebih besar","Saldo tidak bisa dibaca selama log ditulis"],0,"Membalik urutannya hanya mengganti jenis kesalahannya."],
+["Apa peran wallets.balance di rancangan toko?",["Sumber kebenaran yang mengalahkan mutasi","Hasil jumlah mutasi yang disimpan agar cepat dibaca","Cadangan yang dipakai setelah restore"],1,"Mutasi yang benar. Kolom itu diperbarui di transaction yang sama."],
+["Mengapa ada izin dan juga trigger?",["Izin menahan aplikasi, trigger menahan akun yang kuat","Izin untuk membaca, trigger untuk menulis","Trigger dipakai kalau izinnya kedaluwarsa"],0,"Akun postgres tidak tertahan oleh izin, jadi trigger mengingatkannya."],
+["Apa batas dari trigger append-only?",["Ia tidak berlaku untuk TRUNCATE","Pemilik tabel masih bisa mematikannya","Ia hanya bekerja saat aplikasi menyala"],1,"Trigger mencegah kesalahan, bukan kecurangan oleh pemilik tabel."],
+["Pembayaran dengan saldo gagal karena stok habis. Apa yang terjadi pada mutasinya?",["Tetap tersimpan, lalu dikoreksi besok","Tersimpan dengan jumlah nol","Ikut batal bersama pesanannya"],2,"addEntry memakai transaction milik pemanggilnya."],
+["Permintaan yang sama dikirim dua kali. Apa yang dilakukan addEntry?",["Mengembalikan hasil mutasi yang pertama","Menulis mutasi kedua, lalu mengoreksinya","Menolak dengan pesan saldo tidak cukup"],0,"request_key mengenali permintaan yang sudah dicatat."],
+["Dua puluh pembayaran datang bersamaan. Apa guna FOR UPDATE?",["Menggabungkan semuanya menjadi satu mutasi","Mendahulukan pembayaran yang paling besar","Membuat mereka bergantian dan membaca saldo terbaru"],2,"Yang sah tetap diterima, dan sisanya ditolak karena saldonya memang habis."],
+["FOR UPDATE terhapus dari kode. Apa yang masih mencegah uang terpakai dua kali?",["Kolom recorded_by di tabel mutasi","UNIQUE pada wallet_id dan entry_no","Pemeriksa yang berjalan setiap malam"],1,"Dua penulis berebut nomor yang sama, dan hanya satu yang menang."],
+["Kompensasi 200.000 seharusnya 20.000. Apa yang dilakukan?",["Mengubah jumlah di baris yang salah","Menghapus barisnya, lalu menulis yang benar","Menambah baris koreksi -180.000"],2,"Kesalahan itu benar-benar terjadi, jadi catatannya tetap ada."],
+["Mengapa baris yang salah tidak langsung diubah?",["Laporan yang sudah dibuat jadi tidak cocok lagi","PostgreSQL tidak bisa mengubah angka negatif","Mengubah baris lebih lambat daripada menambah"],0,"Koreksi menyimpan kesalahan dan perbaikannya."],
+["Kapan bentuk \"balik, lalu tulis yang benar\" lebih cocok daripada selisih?",["Saat jumlahnya kurang dari Rp100.000","Saat jenis atau pelanggannya yang salah","Saat koreksinya dilakukan pada hari yang sama"],1,"Selisih hanya memperbaiki jumlah, bukan jenis atau pemiliknya."],
+["Koreksi -180.000 datang saat saldo tinggal 50.000. Apa yang dilakukan program toko?",["Membuat saldonya negatif","Menghapus kompensasi yang salah","Menolak, lalu manusia yang memutuskan"],2,"Yang boleh ditarik paling banyak sisa saldo, dan selisihnya keputusan keuangan."],
+["Pemeriksa malam menemukan saldo dan mutasi yang berbeda. Apa langkah pertama?",["Menyamakan saldonya dengan jumlah mutasi","Mencari siapa atau kode mana yang melewati pintu","Menulis koreksi sebesar selisihnya"],1,"Perbedaan itu gejala. Kalau langsung disamakan, penyebabnya tetap ada."],
+["Apa perbedaan utama tabel riwayat dan tabel mutasi?",["Tabel riwayat tidak menyimpan waktu","Tabel mutasi hanya untuk data yang besar","Di tabel mutasi, catatannya adalah sumber kebenaran"],2,"Di tabel riwayat, tabel utamanya yang benar dan riwayat hanya pendamping."],
+["Tabel riwayat diisi trigger. Apa yang tidak diketahuinya?",["Alasan perubahannya","Nilai sebelum perubahan","Waktu perubahannya"],0,"Trigger hanya melihat angka lama dan baru."],
+["Mengapa saldo lama masuk sebagai mutasi opening?",["Supaya semua pelanggan mulai dari nol","Supaya jumlah mutasi cocok dengan saldo sejak hari pertama","Supaya riwayat sebelumnya bisa dihitung ulang"],1,"Riwayat sebelum itu sudah hilang dan tidak bisa dibuat kembali."],
+["Apa yang disimpan event store?",["Kejadian, sebagai satu-satunya sumber data","Keadaan terakhir beserta waktu perubahannya","Kabar yang menunggu dikirim ke RabbitMQ"],0,"Keadaan dihitung dari kejadian, tidak disimpan sebagai data utama."],
+["Toko sudah memakai RabbitMQ. Apakah itu event sourcing?",["Ya, karena setiap kejadian dikirim","Ya, asalkan queue-nya durable","Tidak, pesannya hilang setelah diterima"],2,"RabbitMQ mengantar kabar. Datanya tetap di tabel toko."],
+["Apa itu replay?",["Mengirim ulang event ke semua penerima","Menerapkan event dari awal untuk mendapat keadaan","Mengembalikan database dari backup terakhir"],1,"Event yang sama harus selalu memberi keadaan yang sama."],
+["Di mana aturan \"saldo harus cukup\" ditaruh?",["Di fungsi yang membuat event baru, sebelum disimpan","Di apply, saat event lama dibaca","Di projection yang mengisi laporan"],0,"apply tidak pernah menolak, karena kejadiannya sudah terjadi."],
+["Apa bahaya mengirim email dari dalam apply?",["Emailnya terkirim tanpa judul","Emailnya terkirim lagi setiap kali replay","Event-nya hilang kalau emailnya gagal"],1,"Replay hanya boleh menghitung, tidak menghubungi dunia luar."],
+["Apa gunanya expectedVersion saat menambah event?",["Memilih bentuk event yang dipakai","Menentukan kapan snapshot dibuat","Menolak keputusan yang dibuat dari keadaan lama"],2,"Kalau versinya sudah terpakai, program memuat ulang dan memutuskan lagi."],
+["Kapan snapshot layak ditambahkan?",["Saat replay terukur terlalu lama","Sejak event pertama disimpan","Setiap kali event baru ditambahkan"],0,"Dalam uji, 1.000 event dibaca dalam 5 ms tanpa snapshot."],
+["Cara menghitung keadaan berubah. Apa yang dilakukan pada snapshot lama?",["Dibiarkan, karena snapshot tidak boleh diubah","Dijadikan event baru di stream","Dibuang, lalu dibuat lagi dari event"],2,"Snapshot hanya salinan, dan isinya hasil hitungan versi lama."],
+["Apa yang dilakukan projection?",["Memutuskan boleh atau tidaknya sebuah pembayaran","Mengisi tabel baca dari kejadian","Menghapus event yang sudah lama"],1,"Hasilnya read model, yang bentuknya pas untuk dibaca."],
+["Read model ternyata salah hitung karena bug. Bagaimana memperbaikinya?",["Perbaiki kodenya, kosongkan, lalu bangun ulang","Ubah event supaya hasilnya cocok","Tulis event koreksi untuk setiap baris"],0,"Event-nya benar. Yang salah hanya hasil hitungannya."],
+["Mengapa posisi projection disimpan dalam transaction yang sama dengan totalnya?",["Agar projection berjalan lebih cepat","Agar event bisa dihapus setelah dibaca","Agar event tidak dihitung dua kali saat program mati"],2,"Keduanya maju bersama, atau tidak sama sekali."],
+["Mengapa projection bisa melewatkan event selamanya?",["Event yang terlalu besar tidak terbaca","Nomor posisi dibagikan sebelum COMMIT, jadi urutannya bisa terbalik","PostgreSQL memakai lagi nomor yang sudah lama"],1,"Posisi yang lebih kecil bisa baru terlihat setelah posisi yang lebih besar dibaca."],
+["Apa arti CQRS?",["Model untuk menulis dan membaca dipisah","Semua data disimpan sebagai kejadian","Setiap modul memiliki database sendiri"],0,"Command mengubah data, query membacanya."],
+["Apakah CQRS membutuhkan event sourcing?",["Ya, keduanya selalu dipakai bersama","Ya, kecuali datanya sangat sedikit","Tidak, kode baca dan tulis bisa dipisah di tabel yang sama"],2,"Itu tingkat pertama, dan datanya tidak tertinggal."],
+["Halaman menampilkan saldo lama tepat setelah pembayaran. Apa penyebab yang mungkin?",["Read model belum mengolah kejadian terbaru","Mutasinya ditulis dua kali","Snapshot-nya terlalu sering dibuat"],0,"Ini eventual consistency: akhirnya cocok, tetapi tidak seketika."],
+["Dari mana keputusan \"saldo cukup\" diambil?",["Dari read model, karena paling cepat dibaca","Dari sumber di jalan menulis","Dari angka terakhir yang tampil di layar"],1,"Read model bisa tertinggal, dan keputusan uang tidak boleh memakainya."],
+["CompensationGiven kini wajib menyebut sebab. Bagaimana event lama dibaca?",["Event lama diisi sebab yang paling mungkin","Event lama dilewati saat replay","Diubah saat dibaca, dengan sebab unknown"],2,"Upcasting tidak menyentuh event yang tersimpan, dan tidak menebak."],
+["Arti sebuah event berubah. Apa yang sebaiknya dibuat?",["Jenis event baru dengan nama baru","Kolom tambahan di event store","Snapshot baru untuk setiap stream"],0,"Nama lama dengan arti baru membuat sejarah salah dibaca, tanpa error."],
+["Mengapa mutasi memakai wallet_id, bukan nama pelanggan?",["Agar query-nya lebih pendek","Agar orangnya bisa dilepas tanpa mengubah catatan","Agar satu pelanggan bisa punya banyak saldo"],1,"Cukup mengosongkan customer_id di tabel wallets."],
+["Tika minta dihapus, tetapi saldonya masih 45.000. Apa yang terjadi?",["Saldonya hangus bersama akunnya","Penghapusannya ditolak untuk selamanya","Uangnya dikembalikan dulu, baru dilepas"],2,"wallets_owner_check menolak saldo tanpa pemilik."],
+["Mengapa tabel mutasi tidak punya kolom catatan bebas?",["Staf bisa mengetik data pribadi yang sulit dihapus","Teks bebas tidak bisa disimpan bersama angka","Keuangan hanya membaca kolom angka"],0,"Alasan dipilih dari daftar, dan keluhan disimpan di tempat lain."],
+["Apa kelemahan kunci per pelanggan untuk event?",["Event harus ditulis ulang saat kunci dihapus","Kunci harus dijaga terpisah, dan data tidak bisa dicari dengan SQL","Ia hanya bekerja untuk event yang baru"],1,"Kalau kuncinya hilang tanpa sengaja, datanya ikut hilang."],
+["Untuk data mana event sourcing jelas berlebihan?",["Klaim yang melewati banyak pihak","Pengiriman dengan banyak perpindahan","Daftar kategori yang jarang berubah"],2,"Tidak ada yang menanyakan riwayatnya, dan perubahannya sedikit."],
+["Alasan mana yang belum cukup untuk memakai event sourcing?",["Aturannya bergantung pada urutan kejadian","Siapa tahu riwayatnya dibutuhkan nanti","Tampilan baru dari data lama sering diminta"],1,"Biayanya pasti dan dibayar sekarang, manfaatnya belum tentu ada."],
+["Ulangan pelajaran 40: apa bedanya domain event dan event sourcing?",["Domain event mengabarkan, sedangkan tabel tetap menyimpan keadaan","Domain event hanya dipakai untuk mengirim email","Domain event ditulis sebelum perubahannya terjadi"],0,"Di event sourcing, kejadian menjadi satu-satunya data."],
+["Ulangan pelajaran 40: siapa yang menjaga aturan isi pesanan?",["Setiap layar yang bisa mengubah pesanan","Tabel riwayat status pesanan","Aggregate, lewat root-nya"],2,"Semua jalan masuk melewati Order."],
+["Ulangan pelajaran 43: mengapa kabar dicatat di tabel jobs dulu?",["Agar kabarnya bisa dibaca keuangan","Agar tersimpan dalam satu transaction dengan pesanan","Agar RabbitMQ tidak perlu menyimpan pesan"],1,"Alasan yang sama membuat mutasi harus satu transaction dengan saldo."],
+["Ulangan pelajaran 43: penerima mendapat kabar yang sama dua kali. Apa yang membuatnya aman?",["Mengenali id kabar yang sudah diproses","Memproses kabar satu per satu","Mengirim ack sebelum bekerja"],0,"Pesan bisa datang lebih dari sekali, seperti permintaan dengan request_key yang sama."]
+]
+</script>
+</section>
+
+<section id="sumber"><h2>Sumber dan lanjutan</h2>
+<p>Mulai dari <a href="https://martinfowler.com/bliki/CQRS.html">Martin Fowler, CQRS</a>, tulisan pendek yang jujur tentang risikonya. Lalu baca <a href="https://learn.microsoft.com/en-us/azure/architecture/patterns/event-sourcing">Microsoft, Event Sourcing pattern</a>, terutama bagian "Problems and considerations" dan "When to use this pattern". Untuk tabel mutasi, <a href="https://martinfowler.com/eaaDev/AccountingNarrative.html">Martin Fowler, Patterns for Accounting</a>; itu draf lama, tetapi gagasannya tepat. Semuanya berbahasa Inggris.</p>
+<p>Laporan yang menggabungkan saldo dengan penjualan dan iklan adalah urusan lain. Itu dibahas di <a href="../index.html#p59">pelajaran 59</a>.</p>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+<nav class="pager" aria-label="Pindah pelajaran">
+<a href="../index.html#p59"><span>Sebelumnya</span>59. Data warehouse</a>
+<a href="../index.html#p61"><span>Berikutnya</span>61. Kubernetes</a>
+</nav>
+</div>
+</article>
+</body>
+</html>

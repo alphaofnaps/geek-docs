@@ -1,0 +1,789 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>55. GraphQL: satu permintaan, sesuai isi layar</title>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/site.js"></script>
+</head>
+<body>
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Cerita Tambahan · Pelajaran 55 · Peran Utama: Developer</div>
+<h1>GraphQL: satu permintaan, sesuai isi layar</h1>
+<p class="meta">Buka lagi bila perlu: <a href="12-merancang-api.html">12. Merancang API</a>, <a href="26-index.html">26. Index</a></p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="kasus"><h2>Kasus</h2>
+<p>Tahun ke-7. Aplikasi HP Sudut Dapur sudah sebulan dipakai pelanggan. Halaman pertama setelah masuk bernama "Akun": sapaan, pesanan terakhir, status pembayarannya, dan daftar barang dengan tombol "Beli lagi". Di Wi-Fi kantor halaman itu langsung muncul. Di jaringan HP, Wulan menatap lingkaran berputar lebih dari satu detik. Kamu membuka catatan jaringannya dan menemukan lima panggilan API, satu demi satu.</p>
+<ul class="talk">
+<li><b>Dimas</b><span>API kita sudah kuno. Ganti semuanya dengan GraphQL, nanti aplikasi tinggal meminta apa yang dibutuhkan.</span></li>
+<li><b>Sari</b><span>Pelanggan cuma ingin tahu pesanannya sampai mana. Dan kalau aplikasi bebas meminta apa saja, siapa yang menjaga nomor HP orang lain?</span></li>
+<li><b>Bayu</b><span>Satu alamat untuk semua hal? Grafik dan alert saya dihitung per alamat. Kalau ada yang meminta seluruh toko sekaligus, bagaimana?</span></li>
+<li><b>Bu Ratna</b><span>Berapa biayanya, untuk satu halaman?</span></li>
+</ul>
+<p>Lima panggilan itu:</p>
+<pre>GET /account                         nama pelanggan
+GET /account/orders                  semua pesanannya
+GET /account/orders/180487/items     isi pesanan terakhir
+GET /account/orders/180487/payment   status pembayarannya
+GET /products?ids=233,1797,4716      nama dan harga barangnya</pre>
+<p>Dua alamat pertama sudah ada sejak <a href="35-login-dan-session.html">pelajaran 35</a>. Tiga lainnya ditambahkan untuk aplikasi, dan masing-masing masuk akal sendiri-sendiri. Masalahnya muncul saat semuanya dipakai untuk satu layar.</p>
+</section>
+
+<section id="pilihan"><h2>Pilihan yang tersedia</h2>
+<p>Pilihan berikut diurutkan kira-kira dari yang paling sedikit menambah pekerjaan. Baris hijau adalah pilihan ideal untuk kasus ini.</p>
+<div class="scroll"><table>
+<tr><th>Pilihan</th><th>Alasan dipilih</th><th>Konsekuensi</th><th>Di kasus ini</th></tr>
+<tr><td><b>Lima panggilan paralel</b></td><td>Hanya mengubah aplikasi, server tetap</td><td>Panggilan yang menunggu jawaban panggilan lain tetap harus antre. Lima kesempatan untuk gagal.</td><td>Dicoba pertama. Dari lima putaran menjadi tiga.</td></tr>
+<tr><td><b>Parameter pilihan field</b>, misalnya <code>?fields=id,total</code></td><td>Jawaban lebih kecil, alamat lama tetap berlaku</td><td>Jumlah panggilannya tidak berkurang. Setiap alamat harus memeriksa daftar field-nya.</td><td>Tidak mengatasi penyebabnya</td></tr>
+<tr class="ideal"><td><b>Satu alamat REST khusus halaman itu</b></td><td>Satu perjalanan, isinya persis untuk layar itu, dengan alat yang sudah dikenal tim</td><td>Alamat ini terikat pada satu layar. Layar baru yang berbeda butuh alamat baru.</td><td><b>Pilihan ideal</b>: yang lambat baru satu halaman</td></tr>
+<tr><td><b>Layanan perantara untuk aplikasi HP</b></td><td>Tim aplikasi mengatur sendiri gabungan datanya, terpisah dari website</td><td>Satu layanan lagi untuk dirilis, dipantau, dan dijaga saat mati</td><td>Belum perlu. Masuk akal jika tim aplikasi HP terpisah dan layarnya banyak.</td></tr>
+<tr><td><b>GraphQL</b></td><td>Setiap layar meminta datanya sendiri tanpa alamat baru</td><td>Hak akses, batas beban, cache, dan pemantauan harus dirancang ulang</td><td>Belum perlu, dan syaratnya dibahas di akhir</td></tr>
+</table></div>
+<p>Untuk memilih, ajukan tiga pertanyaan:</p>
+<ol>
+<li><b>Yang mahal perjalanannya atau query-nya?</b> Jika query-nya lambat, tidak satu pun pilihan ini menolong. Mulai dari <a href="26-index.html">index</a>.</li>
+<li><b>Berapa layar yang bermasalah, dan seberapa sering isinya berubah?</b> Satu atau dua layar yang tenang cukup dengan alamat khusus.</li>
+<li><b>Berapa pemakai yang kebutuhannya benar-benar berbeda?</b> Semakin banyak, semakin mahal membuat alamat satu per satu.</li>
+</ol>
+<p class="note"><b>Layanan perantara</b>: dalam bahasa Inggris disebut <i>Backend for Frontend</i> (BFF), yaitu server kecil yang hanya melayani satu jenis tampilan. Alamat khusus di atas adalah bentuk kecilnya: idenya sama, tanpa layanan baru.</p>
+</section>
+
+<section id="coba"><h2>Coba yang termurah dulu</h2>
+<h3 id="c-paralel">Lima panggilan sekaligus</h3>
+<p>Aplikasi lama menunggu setiap jawaban sebelum meminta yang berikutnya. Padahal nama pelanggan dan daftar pesanan tidak saling membutuhkan. Kamu menggabungkan yang bisa berjalan bersamaan dengan <code>Promise.all</code>:</p>
+<pre>const [account, orders] = await Promise.all([
+  ask("/account"), ask("/account/orders")]);        // putaran 1
+const id = orders.data[0].id;
+const [items, payment] = await Promise.all([
+  ask(`/account/orders/${id}/items`),
+  ask(`/account/orders/${id}/payment`)]);           // putaran 2
+const products = await ask(
+  `/products?ids=${idsOf(items)}`);                 // putaran 3</pre>
+<p>Kami mengukur empat cara pada data latihan, dengan jeda 200 ms untuk setiap perjalanan sebagai tiruan jaringan HP:</p>
+<div class="scroll"><table>
+<tr><th>Cara</th><th>Panggilan</th><th>Ukuran jawaban</th><th>Waktu tengah, jeda 200 ms</th><th>Waktu tengah, tanpa jeda</th></tr>
+<tr><td>Lima berurutan</td><td>5</td><td>809 byte</td><td>1.017 ms</td><td>12 ms</td></tr>
+<tr><td>Lima, paralel jika bisa</td><td>5</td><td>809 byte</td><td>612 ms</td><td>8 ms</td></tr>
+<tr class="ideal"><td><b>Satu alamat khusus</b></td><td>1</td><td>346 byte</td><td><b>205 ms</b></td><td>4 ms</td></tr>
+<tr><td>GraphQL</td><td>1</td><td>388 byte</td><td>208 ms</td><td>6 ms</td></tr>
+</table></div>
+<p>Dua hal terlihat di sini. Pertama, kolom terakhir menjelaskan mengapa developer tidak merasakan masalahnya: tanpa jarak, lima panggilan hanya 12 ms. Kedua, paralel menolong tetapi terhenti di tiga putaran. Nomor pesanan baru diketahui setelah putaran pertama, dan nomor produk setelah putaran kedua.</p>
+<p>Lima panggilan juga berarti lima kesempatan gagal. Jika 1 dari 100 panggilan gagal di jaringan yang buruk, halaman yang butuh kelimanya gagal hampir 5 dari 100 kali (1 − 0,99<sup>5</sup> = 4,9%).</p>
+<h3 id="c-fields">Memilih field di alamat lama</h3>
+<p>Setiap alamat bisa diberi parameter seperti <code>GET /account/orders?fields=id,total</code>. Jawabannya mengecil, tetapi panggilannya tetap lima. Berguna jika satu jawaban memang besar. Di sini jawabannya kecil, dan yang mahal adalah perjalanannya.</p>
+<p>Ada juga gaya <code>?include=items,payment</code>, yang menempelkan data terkait ke satu jawaban. Itu mengurangi perjalanan. Namun, kalau setiap alamat menerima gabungan apa pun, kamu sedang membuat GraphQL sendiri, tanpa alat dan aturannya.</p>
+<h3 id="c-satu">Satu alamat untuk satu layar</h3>
+<p>Server berada di sebelah database, jadi bolak-balik di sana hampir gratis. Pindahkan penggabungannya ke server: <code>GET /mobile/account-page</code>. Di <a href="41-modular-monolith.html">susunan modul pelajaran 41</a>, halaman gabungan tinggal di <code>src/pages/</code>. Ini <code>src/pages/account-page.ts</code>:</p>
+<pre>import { notFound } from "../http.ts";
+import * as shop from "../shop.ts";
+
+export async function accountPage(customerId: number) {
+  const [[customer], [order]] = await Promise.all([
+    shop.findCustomers([customerId]),
+    shop.listOrders(customerId, 1, null),
+  ]);
+  if (!customer) throw notFound("Akun tidak ditemukan");
+  if (!order) return { name: customer.name, latest_order: null };
+
+  const [items, payment] = await Promise.all([
+    shop.findItems([order.id]),
+    readPayment(order.id),
+  ]);
+  const products = new Map(
+    (await shop.findProducts(items.map((item) =&gt; item.productId)))
+      .map((product) =&gt; [product.id, product]));
+
+  return {
+    name: customer.name,
+    latest_order: {
+      id: order.id,
+      status: order.status,
+      total: order.total,
+      payment, // null jika sedang tidak bisa dibaca
+      items: items.map((item) =&gt; ({
+        product_id: item.productId,
+        name: products.get(item.productId)?.name ?? null,
+        price: products.get(item.productId)?.price ?? null,
+        quantity: item.quantity,
+      })),
+    },
+  };
+}
+
+// Bagian yang boleh kosong tidak menggagalkan seluruh halaman.
+async function readPayment(orderId: number) {
+  try {
+    const [payment] = await shop.findPayments([orderId]);
+    return payment
+      ? { method: payment.method, status: payment.status } : null;
+  } catch (error) {
+    console.error("payment", error instanceof Error ? error.stack : error);
+    return null;
+  }
+}</pre>
+<p>Kode ini bertanya ke data latihan lewat fungsi di <code>src/shop.ts</code>. Di kode toko, <code>pages</code> memanggil antarmuka publik setiap modul. Jawabannya:</p>
+<pre>{"name":"Wulan","latest_order":{"id":180487,
+ "status":"completed","total":174000,
+ "payment":{"method":"transfer","status":"paid"},
+ "items":[{"product_id":233,"name":"Produk 00233",
+   "price":65000,"quantity":2}, ...]}}</pre>
+<p>Lima keputusan kecil membuat alamat ini aman dipakai:</p>
+<ul>
+<li><b>Namanya menyebut layar.</b> Orang tahu alamat ini milik siapa dan kapan boleh dihapus. Ini pengecualian yang disengaja dari aturan "benda, bukan perintah" di pelajaran 12.</li>
+<li><b>Fungsinya dipakai bersama.</b> Hanya penggabungannya yang baru. Aturan hak akses dan query tidak disalin.</li>
+<li><b>ID pelanggan diambil dari session</b>, bukan dari alamat, dan jawabannya <code>Cache-Control: no-store</code>.</li>
+<li><b>Bagian yang tidak penting boleh kosong.</b> Kami membuat pembacaan pembayaran gagal: halaman tetap 200 dengan <code>"payment":null</code>, dan penyebabnya masuk log. Aplikasi menulis "Status pembayaran belum bisa ditampilkan".</li>
+<li><b>Isinya hanya bertambah.</b> Aplikasi HP tidak bisa diganti serentak seperti halaman web. Versi lama hidup berbulan-bulan di HP pelanggan, jadi aturan <a href="12-merancang-api.html#k-berubah">perubahan yang merusak</a> berlaku lebih ketat.</li>
+</ul>
+<h4>Index tetap syaratnya</h4>
+<p>Halaman ini mencari pesanan menurut pelanggan dan pembayaran menurut pesanan. Data latihan belum punya index untuk keduanya, jadi kami memasangnya sebelum mengukur tabel di atas:</p>
+<pre>CREATE INDEX orders_customer_id_created_at_idx
+ON orders (customer_id, created_at, id);
+CREATE INDEX payments_order_id_idx
+ON payments (order_id);</pre>
+<p>Mencari pesanan terakhir Wulan turun dari 2.128 blok menjadi 4 blok, dan pembayarannya dari 2.676 menjadi 7. Di toko, keduanya masuk file migrasi dan dipasang dengan <code>CONCURRENTLY</code> (<a href="23-mengubah-struktur-tabel.html">pelajaran 23</a>). Satu alamat, BFF, atau GraphQL sama saja: query yang lambat di belakangnya tetap lambat.</p>
+<p>Kasusnya selesai dalam satu hari kerja (estimasi cerita). Namun pertanyaan Dimas belum terjawab. GraphQL dipakai banyak perusahaan dan akan kamu temui di pekerjaan. Kapan ia layak, dan apa yang ikut dibeli bersamanya?</p>
+<p class="note"><b>Asal angka</b>: satu laptop, PostgreSQL 17 dengan 250.000 pesanan, Node.js 24, 30 kali per cara, setelah index dipasang. Jeda 200 ms adalah tiruan, bukan jaringan sungguhan.</p>
+</section>
+
+<section id="konsep"><h2>Konsep: GraphQL</h2>
+<p><b>GraphQL</b> adalah bahasa untuk meminta data dari API, beserta aturan server menjawabnya. Pemakai menulis bentuk data yang diinginkan, dan server mengembalikan bentuk yang sama. GraphQL bukan database dan tidak menggantikan SQL: di belakangnya tetap ada PostgreSQL yang sama.</p>
+<p>Di REST, server menentukan isi setiap alamat. Di GraphQL, pemakai menentukan isinya, dari apa yang tersedia. Satu perpindahan itulah sumber semua kelebihan dan semua pekerjaan tambahannya.</p>
+<p>Kami membangun server kecilnya di Node.js 24 dengan library <code>graphql</code> 17 dan <code>dataloader</code> 2, di samping API lama dan dengan data latihan yang sama. Toko tidak merilisnya; kode ini untuk memahami harganya.</p>
+
+<h3 id="k-skema">Skema: daftar yang boleh diminta</h3>
+<p><b>Skema</b> menyebut semua tipe, field, dan hubungannya. Skema adalah janji antara server dan pemakai, seperti <a href="12-merancang-api.html#k-openapi">OpenAPI</a>, tetapi server sendiri yang memaksakannya. Bagian terpenting dari <code>schema.graphql</code>:</p>
+<pre>type Query {
+  "Pelanggan yang sedang masuk"
+  me: Customer
+  "Satu pesanan yang boleh kamu lihat"
+  order(id: ID!): Order
+  products(ids: [ID!]!): [Product!]!
+}
+
+type Mutation {
+  updateAddress(address: String!): UpdateAddressResult!
+}
+
+type Customer {
+  id: ID!
+  name: String!
+  phone: String
+  address: String
+  orders(first: Int! = 10, after: String): OrderConnection!
+}
+
+type Order {
+  id: ID!
+  status: OrderStatus!
+  "Rupiah, tanpa desimal"
+  total: Int!
+  createdAt: String!
+  customer: Customer!
+  items: [OrderItem!]!
+  payment: Payment
+}
+
+type OrderItem {
+  quantity: Int!
+  "Harga saat dibeli"
+  unitPrice: Int!
+  product: Product!
+}
+
+type Product {
+  id: ID!
+  name: String!
+  "Harga hari ini"
+  price: Int!
+  stock: Int
+}
+
+# OrderConnection, PageInfo, OrderStatus, Payment,
+# dan UpdateAddressResult ditulis dengan cara yang sama</pre>
+<div class="scroll"><table>
+<tr><th>Tulisan</th><th>Artinya</th></tr>
+<tr><td><code>type Query</code></td><td>Pintu masuk untuk membaca. Setiap permintaan dimulai dari sini.</td></tr>
+<tr><td><code>type Mutation</code></td><td>Pintu masuk untuk mengubah data</td></tr>
+<tr><td><code>Int!</code></td><td>Tidak pernah kosong. Tanpa tanda seru, nilainya boleh <code>null</code>.</td></tr>
+<tr><td><code>[OrderItem!]!</code></td><td>Daftar yang selalu ada, walaupun isinya bisa nol</td></tr>
+<tr><td><code>ID</code></td><td>Pengenal. Dikirim sebagai teks, walaupun di database berupa angka.</td></tr>
+<tr><td><code>enum</code></td><td>Hanya salah satu dari nilai yang disebut</td></tr>
+</table></div>
+<p>Bentuknya <b>graf</b>: pelanggan punya pesanan, pesanan punya isi, isi menunjuk produk, dan pesanan menunjuk kembali ke pelanggan. Pemakai boleh berjalan ke mana pun panahnya mengarah. Ingat ini saat membahas hak akses dan batas biaya.</p>
+<p><b>Jangan menyalin tabel menjadi skema.</b> Setiap field yang masuk skema bisa diminta semua pemakai dan sulit ditarik kembali. <code>password_hash</code> tidak "disembunyikan"; ia memang tidak pernah ditulis di sana.</p>
+<p>Library bisa memberi tahu isi skema lewat query khusus, yang disebut <b>introspection</b>. Dari situ, alat seperti GraphiQL menampilkan dokumentasi dan melengkapi ketikan. Tulisan di antara tanda kutip di skema ikut tampil sebagai keterangan.</p>
+
+<h3 id="k-query">Query: meminta sesuai isi layar</h3>
+<p>Permintaan dikirim ke satu alamat, biasanya <code>POST /graphql</code>. Ini seluruh kebutuhan halaman Akun:</p>
+<pre>query AccountPage {
+  me {
+    name
+    orders(first: 1) {
+      nodes {
+        id
+        status
+        total
+        payment { method status }
+        items {
+          quantity
+          product { id name price }
+        }
+      }
+    }
+  }
+}</pre>
+<p>Jawabannya mengikuti bentuk itu, di dalam <code>data</code>:</p>
+<pre>$ curl -s http://localhost:3000/graphql \
+    -b "session=..." -H "Content-Type: application/json" \
+    -d '{"query":"query AccountPage { me { ... } }"}'
+{"data":{"me":{"name":"Wulan","orders":{"nodes":[{
+  "id":"180487","status":"completed","total":174000,
+  "payment":{"method":"transfer","status":"paid"},
+  "items":[{"quantity":2,"product":{"id":"233",
+    "name":"Produk 00233","price":65000}}, ...]}]}}}}</pre>
+<ul>
+<li><b><code>AccountPage</code> adalah nama operasi.</b> Boleh dikosongkan, tetapi jangan. Nama itulah yang nanti muncul di log dan grafik.</li>
+<li><b>Nilai dari luar dikirim sebagai variabel</b>, terpisah dari teks query: <code>query($id: ID!) { order(id: $id) { total } }</code> dengan <code>"variables":{"id":"180487"}</code>. Alasannya sama dengan <code>$1</code> di SQL: jangan menyambung teks dari pengguna ke dalam perintah.</li>
+<li><b>Alias</b> meminta field yang sama dua kali: <code>a: order(id: 1) { total } b: order(id: 2) { total }</code>.</li>
+<li><b>Fragment</b> memberi nama pada sekumpulan field agar bisa dipakai di beberapa query.</li>
+</ul>
+<p>Meminta field yang tidak ada ditolak sebelum satu query database pun berjalan:</p>
+<pre>{"error":"Cannot query field \"nama\" on type \"Customer\".
+ Did you mean \"name\"?","code":"invalid_query"}</pre>
+
+<h3 id="k-berlebih">Terlalu banyak dan terlalu sedikit</h3>
+<p>Dua istilah ini hampir selalu muncul saat orang membandingkan REST dan GraphQL:</p>
+<div class="scroll"><table>
+<tr><th>Istilah</th><th>Artinya</th><th>Di halaman Akun</th></tr>
+<tr><td><b>Over-fetching</b></td><td>Jawaban berisi data yang tidak dipakai</td><td><code>/account/orders</code> mengirim semua pesanan, padahal hanya satu yang tampil. <code>/products</code> mengirim slug, kategori, dan stok.</td></tr>
+<tr><td><b>Under-fetching</b></td><td>Satu jawaban belum cukup, jadi harus meminta lagi</td><td>Pesanan tidak memuat isinya, lalu isi pesanan tidak memuat nama produk</td></tr>
+</table></div>
+<p>Yang menyakitkan di kasus ini adalah under-fetching: dari 1.017 ms, hampir semuanya perjalanan. Over-fetching hanya 463 byte. Kalau yang berlebih berupa foto atau ribuan baris, urutannya terbalik. Jadi ukur dulu, baru sebut penyakitnya.</p>
+<p>GraphQL menyelesaikan keduanya untuk <b>semua</b> layar sekaligus. Alamat khusus menyelesaikannya untuk <b>satu</b> layar. Itulah perbandingan yang adil.</p>
+
+<h3 id="k-resolver">Resolver: satu fungsi untuk satu field</h3>
+<p>Skema hanya janji. Yang mengisinya adalah <b>resolver</b>, yaitu fungsi yang menghasilkan nilai sebuah field. Library berjalan dari atas ke bawah: <code>me</code> menghasilkan pelanggan, lalu pelanggan itu diberikan ke resolver <code>orders</code>, dan seterusnya.</p>
+<pre>export const resolvers = {
+  Query: {
+    me: (_: unknown, _args: unknown, { viewer, loaders }: Context) =&gt;
+      viewer.kind === "customer"
+        ? loaders.customers.load(viewer.customerId)
+        : null,
+    order: (_: unknown, args: { id: string }, { viewer }: Context) =&gt;
+      shop.getOrder(viewer, toId(args.id)),
+    // ...
+  },
+  Order: {
+    customer: (order: Order, _: unknown, { loaders }: Context) =&gt;
+      loaders.customers.load(order.customerId),
+    items: (order: Order, _: unknown, { loaders }: Context) =&gt;
+      loaders.items.load(order.id),
+    payment: (order: Order, _: unknown, { loaders }: Context) =&gt;
+      loaders.payments.load(order.id),
+  },
+  OrderItem: {
+    product: (item: Item, _: unknown, { loaders }: Context) =&gt;
+      loaders.products.load(item.productId),
+  },
+  // ...
+};</pre>
+<p>Setiap resolver menerima tiga hal yang penting: hasil induknya, argumen, dan <b>context</b>, yaitu data untuk satu request, misalnya siapa yang bertanya. Field tanpa resolver, seperti <code>total</code>, langsung diambil dari properti bernama sama.</p>
+<p>Resolver sebaiknya tipis. Ia memanggil fungsi yang juga dipakai API lama, seperti <code>shop.getOrder</code>. Kalau aturan bisnis ditulis di resolver, toko punya dua versi aturan: satu untuk REST, satu untuk GraphQL.</p>
+
+<h3 id="k-mutation">Mutation: mengubah data</h3>
+<p><b>Mutation</b> berbentuk seperti query, tetapi boleh mengubah data. Contohnya, menyimpan alamat dari aplikasi:</p>
+<pre>mutation SaveAddress($address: String!) {
+  updateAddress(address: $address) {
+    customer { id address }
+    error { code message field }
+  }
+}</pre>
+<p>Aturan yang membedakannya dari query:</p>
+<ul>
+<li><b>Berurutan.</b> Beberapa mutation dalam satu permintaan dijalankan satu per satu. Field di dalam query boleh berjalan bersamaan. Tetapi urutan bukan transaction: jika yang kedua gagal, yang pertama tetap tersimpan.</li>
+<li><b>Hasilnya bisa langsung diminta.</b> <code>customer { id address }</code> mengembalikan nilai baru, jadi layar tidak perlu bertanya lagi.</li>
+<li><b>Tidak boleh lewat <code>GET</code>.</b> Browser dan perantara menganggap <code>GET</code> aman diulang. Server kami hanya menerima <code>POST</code> dengan <code>Content-Type: application/json</code>, yang juga membantu menahan formulir dari situs lain (<a href="36-keamanan-dasar-aplikasi.html">pelajaran 36</a>).</li>
+<li><b>Pengulangan tetap bahaya.</b> Mutation yang membuat pesanan butuh kunci idempotency, sama seperti <code>POST /orders</code> di <a href="34-idempotency.html">pelajaran 34</a>.</li>
+</ul>
+<p>Ada jenis operasi ketiga, <b>subscription</b>, untuk kabar yang datang terus-menerus. Dasarnya dibahas di <a href="../index.html#p54">pelajaran 54</a>.</p>
+
+<h3 id="k-n1">N+1 dan DataLoader</h3>
+<p>Resolver bekerja per benda. Itu membuat <a href="26-index.html#k-n1">N+1 dari pelajaran 26</a> menjadi keadaan bawaan, bukan kecelakaan. Query ini meminta empat pesanan Wulan, pembayarannya, dan nama barangnya:</p>
+<pre>query Orders { me { orders(first: 4) { nodes {
+  payment { status }
+  items { product { name } }
+} } } }</pre>
+<div class="scroll"><table>
+<tr><th>Cara</th><th>Query ke database</th></tr>
+<tr><td>Setiap resolver bertanya sendiri</td><td>21: 1 pelanggan, 1 daftar pesanan, 4 pembayaran, 4 isi pesanan, 11 produk</td></tr>
+<tr class="ideal"><td><b>Dengan DataLoader</b></td><td><b>5</b>, satu untuk setiap jenis data</td></tr>
+</table></div>
+<p>Kodenya sulit diperbaiki seperti di pelajaran 26, karena server tidak tahu query apa yang akan datang. <b>DataLoader</b> mengatasinya dengan menunda sejenak. Resolver tidak bertanya ke database, melainkan menitipkan ID. Setelah semua resolver di tingkat itu menitipkan ID-nya, DataLoader memanggil database sekali dengan seluruh ID:</p>
+<pre>import DataLoader from "dataloader";
+import * as shop from "../shop.ts";
+
+// DataLoader meminta satu jawaban per kunci, urutannya harus sama.
+function one&lt;Row&gt;(
+  find: (ids: readonly number[]) =&gt; Promise&lt;Row[]&gt;,
+  keyOf: (row: Row) =&gt; number,
+) {
+  return new DataLoader&lt;number, Row | null&gt;(async (ids) =&gt; {
+    const rows = new Map(
+      (await find(ids)).map((row) =&gt; [keyOf(row), row]));
+    return ids.map((id) =&gt; rows.get(id) ?? null);
+  });
+}
+
+function many&lt;Row&gt;(
+  find: (ids: readonly number[]) =&gt; Promise&lt;Row[]&gt;,
+  keyOf: (row: Row) =&gt; number,
+) {
+  return new DataLoader&lt;number, Row[]&gt;(async (ids) =&gt; {
+    const rows = Map.groupBy(await find(ids), keyOf);
+    return ids.map((id) =&gt; rows.get(id) ?? []);
+  });
+}
+
+// Dipanggil sekali per request, bukan sekali per aplikasi.
+export const createLoaders = () =&gt; ({
+  customers: one(shop.findCustomers, (row) =&gt; row.id),
+  products: one(shop.findProducts, (row) =&gt; row.id),
+  payments: one(shop.findPayments, (row) =&gt; row.orderId),
+  stock: one(shop.findStock, (row) =&gt; row.productId),
+  items: many(shop.findItems, (row) =&gt; row.orderId),
+});</pre>
+<p>Tiga aturan yang tidak boleh dilanggar:</p>
+<ol>
+<li><b>Satu jawaban untuk setiap ID, dengan urutan yang sama.</b> Database tidak menjamin urutan dan melewati ID yang tidak ada. Karena itu hasilnya dicocokkan lewat <code>Map</code>. Kalau tidak, pesanan Wulan bisa menampilkan pembayaran Hendra.</li>
+<li><b>Satu set loader untuk setiap request.</b> DataLoader mengingat hasilnya. Kami memakai satu loader terus-menerus, lalu mengubah harga Wajan 28 cm ke Rp90.000: loader lama tetap menjawab 85.000, loader baru menjawab 90.000. Loader yang dipakai bersama juga bisa memberikan data milik satu pelanggan kepada pelanggan lain.</li>
+<li><b>Query gabungannya tetap butuh index.</b> <code>order_id = ANY($1)</code> tanpa index membaca seluruh tabel, sekali atau dua puluh satu kali.</li>
+</ol>
+
+<h3 id="k-akses">Hak akses: di setiap field, bukan di pintu</h3>
+<p>Ini jawaban untuk Sari. Di REST, satu alamat punya satu isi, jadi peran cukup diperiksa di alamat itu. Di GraphQL, satu tipe bisa dicapai lewat beberapa jalan. Nomor HP pelanggan ada di <code>me</code>, di <code>order(id).customer</code>, dan di <code>me.orders.nodes.customer</code>. Menjaga satu pintu membiarkan pintu lain terbuka.</p>
+<p>Kami mencobanya. Pemeriksaan di <code>address</code> dilepas, seolah penulisnya yakin alamat hanya diminta lewat <code>me</code>. Lalu staf keuangan bertanya lewat pesanan:</p>
+<pre>{ order(id: 180487) { customer { address } } }
+
+{"data":{"order":{"customer":{
+  "address":"Jalan Contoh 2, Kota Contoh"}}}}</pre>
+<p>Tidak ada error, dan tidak ada yang tampak salah. Padahal <a href="37-data-sensitif-pelanggan.html#k-aturan">pelajaran 37</a> menetapkan keuangan hanya melihat total, status bayar, dan nama. Perbaikannya: aturan ditempelkan pada datanya, di satu fungsi yang dipanggil resolver <code>Customer.phone</code> dan <code>Customer.address</code>. Ini <code>src/privacy.ts</code>:</p>
+<pre>import type { Viewer } from "./auth/viewer.ts";
+import { ApiError } from "./http.ts";
+import type { Customer } from "./shop.ts";
+
+const maskPhone = (phone: string) =&gt;
+  `${phone.slice(0, 4)}-****-${phone.slice(-4)}`;
+
+const isSelf = (viewer: Viewer, customer: Customer) =&gt;
+  viewer.kind === "customer" &amp;&amp; viewer.customerId === customer.id;
+
+const forbidden = () =&gt;
+  new ApiError(403, "forbidden", "Kamu tidak boleh melihat data ini");
+
+export function readPhone(viewer: Viewer, customer: Customer): string {
+  if (isSelf(viewer, customer)) return customer.phone;
+  if (viewer.kind === "staff"
+      &amp;&amp; ["owner", "support"].includes(viewer.role)) {
+    return maskPhone(customer.phone);
+  }
+  throw forbidden();
+}
+
+export function readAddress(viewer: Viewer, customer: Customer): string {
+  if (isSelf(viewer, customer)) return customer.address;
+  throw forbidden();
+}</pre>
+<p>Pertanyaan yang sama, <code>{ order(id: 180487) { total customer { name phone address } } }</code>, dari empat orang:</p>
+<div class="scroll"><table>
+<tr><th>Penanya</th><th><code>order</code></th><th><code>phone</code></th><th><code>address</code></th></tr>
+<tr><td>Wulan, pemilik pesanan</td><td>ada</td><td>0000-0000-0001</td><td>lengkap</td></tr>
+<tr><td>Hendra, pelanggan lain</td><td><code>null</code>, <code>not_found</code></td><td>-</td><td>-</td></tr>
+<tr><td>Staf layanan chat</td><td>ada</td><td>0000-****-0001</td><td><code>null</code>, <code>forbidden</code></td></tr>
+<tr><td>Staf keuangan</td><td>ada</td><td><code>null</code>, <code>forbidden</code></td><td><code>null</code>, <code>forbidden</code></td></tr>
+</table></div>
+<ul>
+<li><b>Dua pemeriksaan, bukan satu.</b> <code>getOrder</code> memeriksa apakah pesanan ini boleh dilihat, di dalam query-nya: <code>WHERE id = $1 AND ($2::int IS NULL OR customer_id = $2)</code>, dengan <code>$2</code> dari session pelanggan. <code>readPhone</code> memeriksa apakah field ini boleh dibaca. Tanpa yang pertama, mengganti nomor pesanan sudah cukup (<a href="36-keamanan-dasar-aplikasi.html#k-idor">IDOR</a>).</li>
+<li><b>Hendra mendapat "tidak ditemukan"</b>, bukan "dilarang", agar jawabannya tidak memberi petunjuk.</li>
+<li><b>Bawaannya tertutup.</b> Fungsi itu diakhiri <code>throw forbidden()</code>. Peran baru tidak melihat apa pun sampai ada yang mengizinkannya.</li>
+<li><b>Yang harus dicatat tetap di alamat lama.</b> Gudang membuka kontak lewat <code>POST /admin/orders/{id}/contact</code>, yang menulis catatan akses. Membuka jalan kedua lewat GraphQL tanpa catatan berarti merusak aturan pelajaran 37.</li>
+</ul>
+<p>Session di contoh ini tiruan. Di toko, <code>requireViewer</code> memakai <code>requireCustomer</code> dan <code>requireStaff</code> dari pelajaran 35. Cara paling aman untuk memulai GraphQL adalah hanya melayani pelanggan, dan membiarkan semua alamat staf di port admin.</p>
+<div class="quote"><b>Sari <span>System Analyst</span></b>Tabel peran dari pelajaran 37 masih berlaku. Bedanya, dulu saya memeriksa per halaman. Sekarang saya harus memeriksa per field, untuk setiap jalan menuju ke sana.</div>
+
+<h3 id="k-batas">Batas kedalaman dan biaya query</h3>
+<p>Ini jawaban untuk Bayu. Karena pesanan menunjuk pelanggan dan pelanggan menunjuk pesanan, query bisa berputar sedalam apa pun:</p>
+<pre>{ me { orders { nodes { customer {
+      orders { nodes { customer {
+        orders { nodes { customer { name } } }
+} } } } } } } }</pre>
+<p>Teksnya hanya beberapa baris, tetapi setiap putaran melipatgandakan pekerjaan. Pembatas jumlah request tidak menolong, karena ini satu request. Server perlu beberapa batas. Empat yang pertama diperiksa <b>sebelum</b> database disentuh:</p>
+<div class="scroll"><table>
+<tr><th>Batas</th><th>Nilai di contoh</th><th>Yang ditahan</th></tr>
+<tr><td>Ukuran body</td><td>10.000 byte</td><td>Teks raksasa</td></tr>
+<tr><td>Jumlah token</td><td>1.000</td><td>Query pendek dengan ribuan alias, dan pemeriksaan yang mahal. <code>AccountPage</code> hanya 37 token.</td></tr>
+<tr><td>Kedalaman</td><td>8 tingkat</td><td>Query yang berputar. <code>AccountPage</code> sedalam 6.</td></tr>
+<tr><td>Biaya</td><td>1.000</td><td>Daftar di dalam daftar. <code>AccountPage</code> bernilai 16.</td></tr>
+<tr><td>Isi per halaman</td><td><code>first</code> 1 sampai 50</td><td>Satu daftar yang terlalu panjang</td></tr>
+<tr><td>Waktu</td><td>3 detik</td><td>Yang lolos dari semua batas di atas</td></tr>
+</table></div>
+<p><b>Biaya</b> adalah perkiraan pekerjaan. Aturan kami sederhana: setiap field bernilai 1, dan isi daftar dikalikan <code>first</code>. Lima puluh pesanan, masing-masing dengan lima puluh pesanan lagi, langsung melewati 1.000. Ini <code>src/graphql/limits.ts</code>:</p>
+<pre>import {
+  getArgumentValues, getNamedType, isObjectType, Kind,
+} from "graphql";
+import type {
+  DocumentNode, FragmentDefinitionNode, GraphQLNamedType, GraphQLSchema,
+  OperationDefinitionNode, SelectionSetNode,
+} from "graphql";
+import { ApiError } from "../http.ts";
+
+export const MAX_DEPTH = 8;
+export const MAX_COST = 1000;
+
+type Variables = Parameters&lt;typeof getArgumentValues&gt;[2];
+
+// Setiap field bernilai 1. Isi daftar dikalikan ukurannya.
+export function measure(
+  schema: GraphQLSchema, document: DocumentNode,
+  operation: OperationDefinitionNode, variables: Variables,
+): number {
+  const fragments = new Map&lt;string, FragmentDefinitionNode&gt;();
+  for (const part of document.definitions) {
+    if (part.kind === Kind.FRAGMENT_DEFINITION) {
+      fragments.set(part.name.value, part);
+    }
+  }
+  let cost = 0;
+
+  function walk(
+    set: SelectionSetNode, type: GraphQLNamedType | undefined,
+    depth: number, times: number,
+  ): void {
+    if (depth &gt; MAX_DEPTH) throw tooBig(`dalamnya lebih dari ${MAX_DEPTH}`);
+    for (const node of set.selections) {
+      if (node.kind === Kind.INLINE_FRAGMENT) {
+        walk(node.selectionSet, type, depth, times);
+        continue;
+      }
+      if (node.kind === Kind.FRAGMENT_SPREAD) {
+        const fragment = fragments.get(node.name.value);
+        if (fragment) walk(fragment.selectionSet, type, depth, times);
+        continue;
+      }
+      cost += times;
+      if (cost &gt; MAX_COST) throw tooBig(`biayanya lebih dari ${MAX_COST}`);
+      if (!node.selectionSet || !isObjectType(type)) continue;
+
+      const field = type.getFields()[node.name.value];
+      if (!field) continue; // __schema dan __type punya batas sendiri
+      const args = getArgumentValues(field, node, variables);
+      const size = typeof args.first === "number" ? args.first
+        : Array.isArray(args.ids) ? args.ids.length
+        : 1;
+      walk(node.selectionSet, getNamedType(field.type),
+        depth + 1, times * Math.max(size, 1));
+    }
+  }
+
+  const root = schema.getRootType(operation.operation);
+  walk(operation.selectionSet, root ?? undefined, 1, 1);
+  return cost;
+}
+
+const tooBig = (reason: string) =&gt;
+  new ApiError(400, "query_too_big", `Query ditolak: ${reason}`);</pre>
+<p>Hasilnya, semua dengan status 400 dan nol query database:</p>
+<div class="scroll"><table>
+<tr><th>Kiriman</th><th>Jawaban</th></tr>
+<tr><td>Query berputar di atas</td><td>Query ditolak: dalamnya lebih dari 8</td></tr>
+<tr><td><code>orders(first: 50)</code> di dalam <code>orders(first: 50)</code></td><td>Query ditolak: biayanya lebih dari 1000</td></tr>
+<tr><td>150 alias dengan nama berbeda</td><td>Document contains more than 1000 tokens</td></tr>
+<tr><td>26 fragment yang masing-masing memanggil berikutnya dua kali</td><td>Query ditolak: biayanya lebih dari 1000</td></tr>
+</table></div>
+<p>Baris terakhir menarik: teksnya di bawah 1.000 token, tetapi jika dibuka menjadi 67 juta field. Karena hitungannya berhenti begitu melewati batas, penolakannya selesai dalam 3 ms.</p>
+<p>Hitungan ini punya batas. Panjang <code>items</code> tidak diketahui sebelumnya, jadi dihitung satu. Skema dengan <code>interface</code> atau <code>union</code> butuh kode tambahan. Untuk sistem sungguhan, pilih library pembatas yang terawat dan uji dengan query terburuk yang bisa kamu tulis.</p>
+<h4>Batas waktu harus sampai ke database</h4>
+<p><code>execute</code> menerima <code>abortSignal: AbortSignal.timeout(3000)</code>. Kami mengunci tabel <code>payments</code> dan mengirim query: aplikasi menjawab 500 setelah 3 detik, tetapi di PostgreSQL query-nya <b>masih berjalan</b>. Pemanggil pergi, bebannya tinggal. Batas kedua, <code>statement_timeout: 3000</code> di <code>pg.Pool</code>, membuat PostgreSQL membatalkannya: <code>canceling statement due to statement timeout</code>.</p>
+<h4>Daftar query yang dikenal</h4>
+<p>Aplikasi HP itu milik toko sendiri. Semua query-nya sudah diketahui saat aplikasi dibuat, jadi untuk apa menerima query karangan orang lain? Dengan <b>trusted documents</b>, setiap query didaftarkan saat rilis dengan hash isinya sebagai ID. Aplikasi hanya mengirim ID dan variabel:</p>
+<pre>$ node src/graphql/register-documents.ts queries documents.json
+sha256:6fe14d17d5e3...  queries/account-page.graphql
+sha256:cea701986f30...  queries/save-address.graphql</pre>
+<p>Server yang hanya menerima daftar itu menjawab <code>AccountPage</code> seperti biasa, dan menolak query lain:</p>
+<pre>{"error":"Query ini tidak terdaftar","code":"unknown_document"}</pre>
+<p>Ini perlindungan terkuat untuk API yang pemakainya hanya aplikasimu sendiri. Dua syaratnya: query dari versi aplikasi lama tidak boleh dihapus dari daftar selama versinya masih dipakai, dan hak akses tetap diperiksa, karena variabelnya masih bisa diganti siapa pun. Untuk API yang dibuka ke perusahaan lain, cara ini tidak bisa dipakai, sehingga batas biaya menjadi wajib.</p>
+<p>Di production, matikan juga introspection dan saran "Did you mean". Itu mengurangi petunjuk, bukan menutup pintu. Skema yang tersembunyi tetap bisa ditebak, jadi jangan mengandalkannya.</p>
+
+<h3 id="k-error">Error dalam jawaban 200</h3>
+<p>Kami membuat pembacaan pembayaran gagal, lalu meminta halaman Akun lewat GraphQL:</p>
+<pre>HTTP/1.1 200 OK
+
+{"errors":[{"message":"Terjadi gangguan",
+   "path":["me","orders","nodes",0,"payment"],
+   "extensions":{"code":"internal_error"}}],
+ "data":{"me":{"name":"Wulan","orders":{"nodes":[
+   {"id":"180487","total":174000,"payment":null}]}}}}</pre>
+<p>Statusnya 200, walaupun ada yang gagal. Alasannya, sebagian besar permintaan berhasil, dan HTTP tidak punya angka resmi untuk "sebagian berhasil". <code>data</code> memuat yang berhasil, <code>errors</code> menyebut yang gagal beserta letaknya di <code>path</code>. Ini berbeda dari aturan <a href="12-merancang-api.html#k-status">status yang jujur</a> di pelajaran 12, dan akibatnya nyata: kode yang hanya memeriksa <code>response.ok</code> menganggap semuanya beres.</p>
+<div class="scroll"><table>
+<tr><th>Kejadian</th><th>Status di contoh</th><th>Bentuk</th></tr>
+<tr><td>Belum masuk</td><td>401</td><td>Format error toko, <code>not_logged_in</code></td></tr>
+<tr><td>Query salah tulis atau terlalu besar</td><td>400</td><td>Format error toko, tanpa <code>data</code></td></tr>
+<tr><td>Satu field gagal atau dilarang</td><td><b>200</b></td><td><code>data</code> dan <code>errors</code></td></tr>
+<tr><td>Isian pelanggan ditolak</td><td><b>200</b></td><td>Bagian dari <code>data</code>, lihat di bawah</td></tr>
+<tr><td>Seluruh server gagal</td><td>500</td><td>Format error toko, <code>internal_error</code></td></tr>
+</table></div>
+<p>Jadi "GraphQL selalu 200" tidak tepat. Standar pengirimannya lewat HTTP masih berupa rancangan. Rancangan itu mewajibkan 4xx atau 5xx jika tidak ada <code>data</code> sama sekali, untuk jawaban berjenis <code>application/graphql-response+json</code>. Ia juga menganjurkan 422 untuk query yang tidak lolos pemeriksaan dan angka buatan 294 untuk hasil sebagian. Server lama sering menjawab 200 untuk semuanya. Baca dokumentasi server yang kamu pakai, lalu uji.</p>
+<p>Di sisi aplikasi, periksa dua tempat:</p>
+<pre>if (!response.ok || !answer.data) {
+  const code = answer.code
+    ?? answer.errors?.[0]?.extensions?.code;
+  throw new Error(code ?? "unknown");
+}
+// 200 belum berarti lengkap.
+const missing = (answer.errors ?? [])
+  .map((error) =&gt; (error.path ?? []).join("."));
+return { data: answer.data, missing };</pre>
+<p>Untuk jawaban di atas, hasilnya <code>missing: ["me.orders.nodes.0.payment"]</code>. Aplikasi tahu bagian mana yang diganti dengan "belum bisa ditampilkan".</p>
+<h4>Tanda seru menentukan seberapa jauh kegagalan menjalar</h4>
+<p>Kami menambah satu tanda di skema, <code>payment: Payment</code> menjadi <code>payment: Payment!</code>, lalu mengulang uji yang sama:</p>
+<pre>"data":{"me":null}</pre>
+<p>Seluruh halaman hilang karena satu field. Field bertanda seru berjanji tidak pernah kosong. Saat gagal, <code>null</code>-nya naik ke induk terdekat yang boleh kosong. Pakai tanda seru untuk data yang selalu ada bersama induknya, seperti <code>total</code>. Biarkan boleh kosong untuk yang datang dari tabel, layanan, atau izin lain. Skema kami sendiri memakai <code>items: [OrderItem!]!</code>, jadi isi pesanan yang gagal juga menghapus seluruh <code>me</code>. Itu pilihan: pesanan tanpa isi lebih membingungkan daripada halaman gagal.</p>
+<h4>Penolakan yang wajar masuk ke skema</h4>
+<p>Alamat terlalu pendek bukan gangguan. Itu bagian dari alur biasa, jadi ditulis sebagai data:</p>
+<pre>{"data":{"updateAddress":{"customer":null,"error":{
+  "code":"invalid_input",
+  "message":"Alamat berisi 10 sampai 300 huruf",
+  "field":"address"}}}}</pre>
+<p>Aplikasi melihat kemungkinan ini di skema, bukan baru saat pelanggan mengalaminya. Isi <code>code</code> memakai daftar yang sama dengan pelajaran 12. Aturan kebocoran juga sama: hanya <code>ApiError</code> yang pesannya boleh keluar, sisanya menjadi "Terjadi gangguan" dan rinciannya masuk log.</p>
+
+<h3 id="k-cache">Cache: masih bisa, tetapi lebih sulit</h3>
+<p>Di REST, alamat adalah nama jawabannya. Browser dan CDN bisa menyimpan <code>GET /products/1</code> tanpa bantuanmu (<a href="29-cache.html">pelajaran 29</a>). GraphQL mengirim <code>POST</code> ke satu alamat, dan setiap layar meminta bentuk berbeda. Cache HTTP tidak tahu apa yang harus disimpan.</p>
+<div class="scroll"><table>
+<tr><th>Tempat</th><th>Caranya di GraphQL</th><th>Batasnya</th></tr>
+<tr><td>CDN dan browser</td><td>Kirim query lewat <code>GET</code> dengan ID dokumen, sehingga alamatnya tetap: <code>/graphql?documentId=...&amp;variables=...</code></td><td>Hanya untuk data umum. Satu field pribadi membuat seluruh jawaban <code>no-store</code>.</td></tr>
+<tr><td>Aplikasi HP</td><td>Library menyimpan setiap benda menurut tipe dan ID, misalnya <code>Product:1</code>. Satu harga baru memperbarui semua layar.</td><td>Setiap query harus meminta <code>id</code>, dan hasil mutation harus memuat benda yang berubah</td></tr>
+<tr><td>Server</td><td>Simpan hasil fungsi di belakang resolver, misalnya produk di Redis</td><td>Kunci harus memuat siapa yang bertanya jika isinya bergantung pada hak akses</td></tr>
+<tr><td>Satu request</td><td>DataLoader</td><td>Hilang begitu request selesai, dan memang harus begitu</td></tr>
+</table></div>
+<p>Cara pertama tidak kami pasang: server contoh hanya menerima <code>POST</code>. Untuk halaman Akun perbandingannya seri, karena data pribadi memang tidak disimpan di CDN. Untuk katalog umum, REST menang: cache-nya sudah berjalan tanpa kode tambahan.</p>
+
+<h3 id="k-halaman">Pagination: daftar tidak pernah tanpa batas</h3>
+<p>Di REST, daftar tanpa batas adalah satu alamat yang lambat. Di GraphQL, daftar bisa berada di dalam daftar, jadi <b>setiap field daftar yang bisa memanjang harus punya batas</b>. Yang umum dipakai adalah cursor, yaitu <a href="26-index.html#k-halaman">keyset dari pelajaran 26</a> yang dibungkus menjadi satu teks:</p>
+<pre>{ me { orders(first: 2) {
+    nodes { id createdAt }
+    pageInfo { endCursor hasNextPage }
+} } }
+
+"nodes":[{"id":"180487",...},{"id":"175638",...}],
+"pageInfo":{"endCursor":"MjAzMC0wNi0yMCAyMzoz...",
+            "hasNextPage":true}</pre>
+<p>Halaman berikutnya dikirim dengan <code>orders(first: 2, after: "MjAz...")</code> dan memberi pesanan 142798 dan 16290, dengan <code>hasNextPage: false</code>. Isi cursor hanyalah waktu dan nomor pesanan terakhir dalam base64. Itu bukan rahasia dan bisa diganti orang, jadi server memeriksa bentuknya dan tetap menyaring <code>customer_id</code>. <code>hasNextPage</code> didapat dengan meminta satu baris lebih banyak, tanpa <code>count(*)</code>.</p>
+<p>Di banyak skema kamu akan melihat bentuk <code>edges { cursor node { ... } }</code>. Itu bentuk lengkap dari spesifikasi Relay, dengan cursor untuk setiap baris. <code>nodes</code> dan <code>pageInfo</code> cukup untuk tombol "muat lagi".</p>
+
+<h3 id="k-berubah">Mengubah skema tanpa merusak aplikasi lama</h3>
+<p>GraphQL biasanya tidak memakai <code>/v2</code>. Menambah field aman, karena query lama tidak memintanya. Untuk mengganti <code>total</code> menjadi <code>grandTotal</code>, jalurnya sama dengan pelajaran 12: tambah, pindahkan, lalu hapus. Bedanya ada dua:</p>
+<ul>
+<li>Field lama ditandai di skema: <code>total: Int! @deprecated(reason: "Pakai grandTotal")</code>. Alat developer menampilkan peringatannya.</li>
+<li><b>Server bisa tahu siapa yang masih memakainya.</b> Query menyebut setiap field yang diminta. Di REST, <code>total</code> selalu terkirim dan tidak ada yang tahu apakah dibaca.</li>
+</ul>
+<p>Pemeriksaannya bisa dijalankan di <a href="22-ci-cd.html">pipeline</a>. Skrip ini membandingkan skema lama dan baru, lalu mencoba semua query yang ada di HP pelanggan:</p>
+<pre>import { readFileSync } from "node:fs";
+import {
+  buildSchema, findBreakingChanges, NoDeprecatedCustomRule,
+  parse, specifiedRules, validate,
+} from "graphql";
+
+const [oldFile, newFile, documentsFile] = process.argv.slice(2);
+if (!oldFile || !newFile || !documentsFile) {
+  throw new Error("Pakai: check-schema.ts LAMA BARU documents.json");
+}
+const read = (file: string) =&gt; readFileSync(file, "utf8");
+const next = buildSchema(read(newFile));
+
+for (const change of findBreakingChanges(
+  buildSchema(read(oldFile)), next)) {
+  console.log(`MERUSAK  ${change.type}: ${change.description}`);
+}
+
+// Query yang ada di HP pelanggan, dari semua versi aplikasi.
+let broken = 0;
+const documents: Record&lt;string, string&gt; = JSON.parse(read(documentsFile));
+for (const text of Object.values(documents)) {
+  const document = parse(text);
+  const name = /(?:query|mutation)\s+(\w+)/.exec(text)?.[1] ?? "?";
+  for (const error of validate(next, document, specifiedRules)) {
+    broken += 1;
+    console.log(`GAGAL    ${name}: ${error.message}`);
+  }
+  for (const note of validate(next, document, [NoDeprecatedCustomRule])) {
+    console.log(`MASIH    ${name}: ${note.message}`);
+  }
+}
+process.exitCode = broken &gt; 0 ? 1 : 0;</pre>
+<p>Pada langkah pertama, <code>grandTotal</code> ditambahkan dan <code>total</code> ditandai:</p>
+<pre>$ node src/graphql/check-schema.ts lama.graphql baru.graphql documents.json
+MASIH    AccountPage: The field Order.total is deprecated. Pakai grandTotal</pre>
+<p>Jika <code>total</code> langsung dihapus, skrip keluar dengan kode 1 dan pipeline berhenti:</p>
+<pre>MERUSAK  FIELD_REMOVED: Field Order.total was removed.
+GAGAL    AccountPage: Cannot query field "total" on type "Order".</pre>
+<div class="scroll"><table>
+<tr><th>Biasanya aman</th><th>Merusak</th></tr>
+<tr><td>Menambah tipe, field, atau argumen yang boleh kosong</td><td>Menghapus atau mengganti nama field</td></tr>
+<tr><td>Menandai field dengan <code>@deprecated</code></td><td>Mengubah tipe, misalnya <code>Int</code> menjadi <code>String</code></td></tr>
+<tr><td>Hasil <code>Payment</code> menjadi <code>Payment!</code>, jika janjinya benar</td><td>Hasil <code>Payment!</code> menjadi <code>Payment</code>: aplikasi lama tidak siap menerima <code>null</code></td></tr>
+<tr><td></td><td>Menambah argumen wajib</td></tr>
+</table></div>
+<p>Menambah nilai <code>enum</code>, misalnya status pesanan baru, tidak merusak query tetapi bisa mengejutkan aplikasi. Biasakan aplikasi punya tampilan untuk nilai yang tidak dikenal.</p>
+
+<h3 id="k-pantau">Pemantauan: satu alamat, banyak operasi</h3>
+<p>Kekhawatiran Bayu benar. Metrik di <a href="25-log-metrik-dan-p99.html#k-metrik">pelajaran 25</a> dikelompokkan per alamat dan status. Dengan GraphQL, semuanya menjadi <code>POST /graphql</code> dengan status 200: p99 mencampur layar ringan dan berat, dan grafik error tetap nol saat pembayaran gagal. Yang harus dicatat adalah operasinya:</p>
+<pre>{"method":"POST","route":"/graphql","status":200,
+ "operation":"AccountPage","cost":8,
+ "errors":["internal_error"],"db_calls":2,"ms":22}</pre>
+<div class="scroll"><table>
+<tr><th>Yang dicatat</th><th>Untuk apa</th></tr>
+<tr><td>Nama operasi</td><td>p99 dan jumlah permintaan per layar</td></tr>
+<tr><td>Kode error dari dalam jawaban</td><td>Alert atas kegagalan yang tersembunyi di balik 200</td></tr>
+<tr><td>Biaya</td><td>Melihat query yang mendekati batas sebelum pelanggan ditolak</td></tr>
+<tr><td><code>db_calls</code></td><td>Menemukan resolver yang lupa memakai DataLoader</td></tr>
+</table></div>
+<p>Nama operasi ditulis oleh pemanggil. Jika langsung menjadi label metrik, orang bisa mengirim sejuta nama dan memenuhi Prometheus. Hanya nama yang terdaftar yang boleh menjadi label:</p>
+<pre>duration.observe({
+  operation: KNOWN.has(log.operation) ? log.operation : "other",
+  outcome: log.errors.length &gt; 0 ? "error" : "ok",
+}, seconds);</pre>
+<p>Jangan mencatat variabel dan teks query apa adanya. Di dalamnya bisa ada alamat atau nomor HP pelanggan.</p>
+<div class="quote"><b>Bayu <span>DevOps</span></b>Kalau suatu hari kita memakainya, grafik per operasi dan alert dari isi <code>errors</code> harus ada sebelum rilis pertama. Kalau tidak, dashboard saya hijau sementara pelanggan melihat halaman kosong.</div>
+
+<h3 id="k-rangkai">Merangkai: urutan satu permintaan</h3>
+<p>Semua bagian tadi bertemu di satu fungsi. Urutannya adalah inti pengamanannya: kenali orangnya, baca teksnya, cocokkan dengan skema, hitung biayanya, baru jalankan. Potongan dari <code>src/graphql/handler.ts</code>:</p>
+<pre>  const viewer = requireViewer(request);
+  const { text, variables, operationName } =
+    readBody(await readJson(request));
+
+  // 1. Baca teksnya
+  const document = parseText(text);
+
+  // 2. Cocokkan dengan skema
+  const [problem] = validate(schema, document, rules, {
+    maxErrors: 5, hideSuggestions: isProduction,
+  });
+  if (problem) throw invalidQuery(problem.message);
+  const operation = getOperationAST(document, operationName);
+  if (!operation) throw invalidQuery("Sebutkan operationName");
+  log.operation = operation.name?.value ?? "tanpa nama";
+
+  const values = getVariableValues(
+    schema, operation.variableDefinitions ?? [], variables,
+    { hideSuggestions: isProduction });
+  if (values.errors) {
+    throw invalidQuery(values.errors[0]?.message ?? "Variabel salah");
+  }
+
+  // 3. Hitung biayanya sebelum menyentuh database
+  log.cost = measure(schema, document, operation, values.variableValues);
+
+  // 4. Jalankan
+  const contextValue: Context = { viewer, loaders: createLoaders() };
+  const result = await execute({
+    schema, document, operationName, variableValues: variables,
+    contextValue, abortSignal: AbortSignal.timeout(3000),
+  });
+  send(request, response, result, log);</pre>
+<p><code>loaders</code> dibuat di sini, sekali per request. Framework server GraphQL mengurus sebagian besar langkah ini, tetapi batas biaya, hak akses, dan nama operasi hampir selalu tetap tugasmu.</p>
+
+<h3 id="k-kapan">Kapan REST cukup, dan kapan GraphQL layak?</h3>
+<div class="scroll"><table>
+<tr><th>REST cukup jika</th><th>GraphQL mulai layak jika</th></tr>
+<tr><td>Satu atau dua aplikasi, dan kebutuhannya mirip</td><td>Beberapa aplikasi dengan kebutuhan yang jauh berbeda</td></tr>
+<tr><td>Beberapa layar yang bermasalah, isinya jarang berubah</td><td>Banyak layar, dan isinya berubah hampir setiap minggu</td></tr>
+<tr><td>Tim aplikasi dan tim server duduk bersama</td><td>Tim aplikasi terus menunggu alamat baru dari tim server</td></tr>
+<tr><td>Data umum yang banyak dibantu cache CDN</td><td>Data yang saling terhubung dan dilihat dari banyak arah</td></tr>
+<tr><td>Isinya file, unduhan, atau satu tugas sederhana</td><td>Ada orang yang ditugasi menjaga skema, batas, dan pemantauannya</td></tr>
+</table></div>
+<p>Keduanya boleh hidup berdampingan. Tim yang memulai GraphQL biasanya menaruhnya di depan fungsi yang sudah ada, untuk layar baru saja, tanpa menghapus API lama. "Ganti semuanya" jarang menjadi langkah pertama yang baik.</p>
+<p>Tanda untuk membuka pertanyaan ini lagi di Sudut Dapur: alamat khusus bertambah terus, dan sebagian besar isinya sama. Sari mencatatnya sebagai aturan: <b>kalau alamat <code>/mobile/...</code> sudah lebih dari sepuluh dan tiga di antaranya berubah dalam sebulan, bahas lagi</b>. Angka itu pilihan toko, bukan standar.</p>
+
+<h3 id="k-hasil">Kembali ke Kasus</h3>
+<p>Tim merilis <code>GET /mobile/account-page</code> dan membiarkan lima alamat lama, karena aplikasi versi lama masih memanggilnya.</p>
+<ul>
+<li><b>Bu Ratna: berapa biayanya?</b> Satu hari kerja dan tagihan server tetap. GraphQL dengan semua pengamannya diperkirakan tiga minggu, ditambah perawatan seterusnya. Keduanya estimasi cerita.</li>
+<li><b>Dimas: mengapa bukan GraphQL?</b> Kecepatannya sama, 205 dan 208 ms. Yang dibeli GraphQL adalah kebebasan untuk banyak layar, dan toko baru punya satu layar yang bermasalah.</li>
+<li><b>Sari: siapa yang menjaga nomor HP orang lain?</b> Alamat khusus hanya memuat data pemilik session. Dengan GraphQL, setiap field harus dijaga dari setiap jalan.</li>
+<li><b>Bayu: bagaimana kalau ada yang meminta seluruh toko?</b> Di alamat khusus, tidak bisa: isinya tetap. Di GraphQL butuh batas token, kedalaman, biaya, dan waktu, atau daftar query yang dikenal.</li>
+</ul>
+<div class="quote"><b>Dimas <span>Developer</span></b>Saya datang membawa nama teknologi, dan pulang membawa satu alamat baru. Halamannya sama cepat. Saya simpan catatan GraphQL ini untuk aplikasi kedua.</div>
+<details class="ref"><summary>Rujukan bagian ini</summary>
+<p class="note">Bahasa dan aturannya: <a href="https://spec.graphql.org/September2025/">GraphQL Specification, September 2025</a>. Skema: <a href="https://graphql.org/learn/schema/">Schemas and Types</a>. N+1, <code>GET</code>, dan pemantauan: <a href="https://graphql.org/learn/performance/">Performance</a>. Trusted documents, kedalaman, biaya, dan introspection: <a href="https://graphql.org/learn/security/">Security</a> dan <a href="https://cheatsheetseries.owasp.org/cheatsheets/GraphQL_Cheat_Sheet.html">OWASP GraphQL Cheat Sheet</a>. Hak akses di lapisan bisnis: <a href="https://graphql.org/learn/authorization/">Authorization</a>. Cursor: <a href="https://graphql.org/learn/pagination/">Pagination</a>. ID untuk cache di aplikasi: <a href="https://graphql.org/learn/caching/">Caching</a>. Perubahan tanpa versi dan arti <code>null</code>: <a href="https://graphql.org/learn/schema-design/">Schema Design</a>.</p>
+<p class="note">Status 200, 4xx, 422, dan 294: <a href="https://graphql.org/learn/serving-over-http/">Serving over HTTP</a> dan rancangan <a href="https://graphql.github.io/graphql-over-http/draft/">GraphQL over HTTP</a>, yang masih bisa berubah. Aturan urutan dan satu loader per request: <a href="https://github.com/graphql/dataloader">DataLoader</a>. Layanan perantara: <a href="https://learn.microsoft.com/en-us/azure/architecture/patterns/backends-for-frontends">Microsoft, Backends for Frontends</a>. Pilihan field dan <code>include</code> di REST: <a href="https://jsonapi.org/format/">JSON:API</a> dan <a href="https://google.aip.dev/157">Google AIP-157</a>.</p>
+<p class="note">Yang diuji: <code>graphql</code> 17.1.0, <code>dataloader</code> 2.2.3, Node.js 24, PostgreSQL 17, data latihan toko ramai. Nilai batas (1.000 token, 8 tingkat, biaya 1.000, 3 detik) dipilih untuk contoh ini, bukan standar. Session dan jaringan HP-nya tiruan. Cache lewat <code>GET</code>, cache di aplikasi HP, dan parameter <code>fields</code> hanya dijelaskan.</p>
+</details>
+</section>
+
+<section id="kuis"><h2>Kuis</h2>
+<script type="application/json">
+[
+["Mengapa lima panggilan terasa cepat di Wi-Fi kantor dan lambat di jaringan HP?", ["Query database lebih berat dari HP", "Setiap panggilan menanggung lama perjalanannya", "Jawabannya lebih besar di jaringan HP"], 1, "Tanpa jeda totalnya 12 ms. Dengan 200 ms per perjalanan, lima panggilan berurutan butuh sekitar satu detik."],
+["Mengapa lima panggilan paralel tetap butuh tiga putaran?", ["Nomor pesanan dan produk baru diketahui dari jawaban sebelumnya", "Server hanya menerima dua panggilan sekaligus", "Promise.all menjalankan satu per satu"], 0, "Yang saling membutuhkan tetap harus antre. Paralel hanya menolong yang tidak saling menunggu."],
+["Parameter ?fields=id,total ditambahkan ke lima alamat. Apa yang berubah?", ["Jumlah panggilan turun menjadi satu", "Hak akses menjadi lebih ketat", "Jawaban mengecil, jumlah panggilannya tetap"], 2, "Di kasus ini yang mahal adalah perjalanan, bukan ukuran jawaban."],
+["Mengapa satu alamat khusus menjadi pilihan ideal di kasus ini?", ["REST selalu lebih cepat daripada GraphQL", "Baru satu layar yang bermasalah, dan alatnya sudah dikenal", "Aplikasi HP tidak bisa memakai GraphQL"], 1, "Waktunya hampir sama, 205 dan 208 ms. Bedanya ada di pekerjaan tambahan."],
+["Kapan layanan perantara khusus aplikasi HP mulai masuk akal?", ["Tim aplikasinya terpisah dan layarnya banyak", "Ada satu halaman yang lambat", "Databasenya belum punya index"], 0, "Layanan baru harus dirilis, dipantau, dan dijaga. Untuk satu layar, satu alamat sudah cukup."],
+["Data pembayaran gagal dibaca di alamat khusus. Apa yang sebaiknya terjadi?", ["Seluruh halaman dijawab 500", "Payment diisi status paid", "Payment berisi null, bagian lain tetap dikirim"], 2, "Bagian yang tidak penting tidak boleh menggagalkan halaman, dan tidak boleh ditebak isinya."],
+["Mengapa perubahan API lebih berisiko untuk aplikasi HP daripada halaman web?", ["Versi lama tetap hidup di HP pelanggan berbulan-bulan", "HP tidak bisa membaca field baru", "Aplikasi HP tidak memakai JSON"], 0, "Kamu tidak bisa mengganti semua aplikasi serentak, jadi jawaban hanya boleh bertambah."],
+["Apa itu skema di GraphQL?", ["Salinan struktur tabel database", "Daftar query yang pernah dijalankan", "Daftar tipe dan field yang boleh diminta"], 2, "Skema adalah janji ke pemakai. Kolom yang tidak boleh keluar tidak pernah ditulis di sana."],
+["Apa arti tanda seru pada total: Int!?", ["Nilainya wajib dikirim oleh pemakai", "Nilainya tidak pernah null", "Nilainya harus lebih dari nol"], 1, "Tanpa tanda seru, field boleh kosong."],
+["Mengapa ID pesanan dikirim sebagai variabel, bukan disambung ke teks query?", ["Agar teks dari pengguna tidak menjadi bagian perintah", "Agar query bisa berjalan tanpa skema", "Agar jawabannya lebih kecil"], 0, "Alasannya sama dengan memakai $1 di SQL."],
+["Aplikasi harus meminta pesanan, lalu isinya, lalu nama produknya. Apa namanya?", ["Over-fetching", "Introspection", "Under-fetching"], 2, "Satu jawaban belum cukup, sehingga harus meminta lagi."],
+["Apa tugas resolver?", ["Menghasilkan nilai untuk satu field", "Menerjemahkan skema menjadi tabel", "Menyimpan query di aplikasi HP"], 0, "Resolver yang baik tipis, dan memanggil fungsi yang juga dipakai API lama."],
+["Dua mutation dikirim dalam satu permintaan, dan yang kedua gagal. Apa yang terjadi pada yang pertama?", ["Dibatalkan otomatis", "Tetap tersimpan", "Dijalankan ulang"], 1, "Mutation berjalan berurutan, tetapi urutan bukan transaction."],
+["Mengapa N+1 mudah muncul di GraphQL?", ["PostgreSQL tidak mengenal GraphQL", "Setiap query selalu meminta semua field", "Resolver bekerja untuk satu benda pada satu waktu"], 2, "Setiap pesanan menjalankan resolver pembayarannya sendiri."],
+["Bagaimana DataLoader mengurangi query?", ["Mengumpulkan ID, lalu bertanya sekali untuk semuanya", "Menyimpan seluruh tabel di memori", "Menolak query yang memuat daftar"], 0, "Di uji kami 21 query menjadi 5."],
+["Mengapa hasil DataLoader dicocokkan lewat ID?", ["Agar hasilnya terurut menurut abjad", "Database tidak menjamin urutan dan melewati ID yang tidak ada", "Agar jawabannya bisa dimampatkan"], 1, "Kalau hanya mengandalkan urutan, satu pesanan bisa menampilkan pembayaran milik pesanan lain."],
+["Mengapa loader dibuat baru untuk setiap request?", ["Agar memori PostgreSQL bertambah", "Agar query bisa berjalan paralel", "Ia mengingat hasil, yang bisa basi atau milik orang lain"], 2, "Loader lama tetap menjawab Rp85.000 setelah harga menjadi Rp90.000."],
+["Alamat pelanggan hanya diperiksa di field me. Apa celahnya?", ["Alamat bisa dicapai lewat order(id).customer", "Field me menjadi lebih lambat", "Alamat tidak bisa diubah lagi"], 0, "Satu tipe punya banyak jalan masuk. Aturannya harus menempel pada datanya."],
+["Di mana aturan \"siapa boleh melihat nomor HP\" sebaiknya ditulis?", ["Di aplikasi HP, sebelum menampilkan", "Di satu fungsi yang dipanggil semua jalan", "Di setiap query yang dikirim"], 1, "REST dan GraphQL memakai fungsi yang sama, sehingga aturannya tidak bercabang."],
+["Mengapa Hendra mendapat not_found saat meminta pesanan Wulan?", ["Pesanannya sudah dihapus", "Query-nya terlalu dalam", "Agar jawabannya tidak membocorkan bahwa pesanan itu ada"], 2, "Pola ini sama dengan IDOR di pelajaran 36."],
+["Mengapa pembatas jumlah request saja tidak cukup untuk GraphQL?", ["Satu request bisa berisi pekerjaan yang sangat besar", "GraphQL tidak memakai HTTP", "Pembatas itu hanya berlaku untuk GET"], 0, "Karena itu kedalaman dan biaya query dihitung sebelum dijalankan."],
+["orders(first: 50) berada di dalam orders(first: 50). Batas mana yang menolaknya di contoh?", ["Batas kedalaman", "Batas biaya", "Batas ukuran body"], 1, "Kedalamannya masih wajar, tetapi isi daftar dikalikan sehingga melewati 1.000."],
+["Aplikasi berhenti menunggu setelah 3 detik. Mengapa database juga butuh batas waktu?", ["Tanpa itu, jawaban dikirim dua kali", "Tanpa itu, koneksi HTTP tidak bisa ditutup", "Tanpa itu, query-nya tetap berjalan di PostgreSQL"], 2, "Pemanggilnya sudah pergi, tetapi bebannya tinggal. Pasang statement_timeout."],
+["Kapan daftar query yang dikenal (trusted documents) bisa dipakai?", ["Saat semua pemakai adalah aplikasi milik sendiri", "Saat API dibuka untuk perusahaan lain", "Saat skemanya tidak punya mutation"], 0, "Query-nya harus diketahui sebelum aplikasi dirilis."],
+["Query sudah ada di daftar yang dikenal. Apakah hak akses masih diperiksa?", ["Tidak, karena sudah disetujui saat rilis", "Ya, karena variabelnya bisa diganti siapa pun", "Hanya untuk mutation"], 1, "Nomor pesanan ada di variabel, bukan di teks query."],
+["Jawaban GraphQL berstatus 200. Apa yang masih harus diperiksa aplikasi?", ["Ukuran jawabannya", "Versi skemanya", "Isi errors"], 2, "Sebagian field bisa gagal walaupun statusnya 200."],
+["Apakah GraphQL selalu menjawab 200?", ["Tidak, query yang salah tulis bisa dijawab 4xx", "Ya, spesifikasinya mewajibkan 200", "Ya, kecuali untuk mutation"], 0, "Tanpa data sama sekali, rancangan standarnya meminta 4xx atau 5xx. Server lama bisa berbeda, jadi uji."],
+["payment: Payment! gagal dibaca. Apa akibatnya?", ["Hanya payment yang menjadi null", "Null naik ke induk terdekat yang boleh kosong", "Server mengulang query sekali lagi"], 1, "Di uji kami seluruh me menjadi null. Biarkan boleh kosong untuk data yang bisa gagal sendiri."],
+["Alamat yang diketik pelanggan terlalu pendek. Di mana sebaiknya penolakannya ditulis?", ["Di log server saja", "Di header jawaban", "Di skema, sebagai bagian dari hasil mutation"], 2, "Ini alur biasa, bukan gangguan. Aplikasi bisa melihat kemungkinannya di skema."],
+["Mengapa CDN sulit menyimpan jawaban GraphQL biasa?", ["Semua query dikirim dengan POST ke satu alamat", "Jawabannya bukan JSON", "CDN menolak alamat /graphql"], 0, "Tidak ada alamat yang menjadi nama jawabannya. GET dengan ID dokumen mengatasinya untuk data umum."],
+["Mengapa setiap daftar di skema perlu batas?", ["Agar urutannya selalu sama", "Daftar bisa berada di dalam daftar, sehingga hasilnya berlipat", "Agar semua isinya tampil sekaligus"], 1, "Lima puluh kali lima puluh sudah 2.500 baris."],
+["Apa kelebihan GraphQL saat ingin menghapus field lama?", ["Field lama terhapus otomatis setelah sebulan", "Aplikasi lama memperbarui dirinya", "Query menyebut field yang dipakai, jadi pemakainya bisa dicari"], 2, "Di REST, field selalu terkirim dan tidak ada yang tahu apakah dibaca."],
+["Perubahan skema mana yang merusak aplikasi lama?", ["Menambah field baru yang boleh kosong", "Menandai field dengan @deprecated", "Mengubah hasil Payment! menjadi Payment"], 2, "Aplikasi lama tidak siap menerima null."],
+["Mengapa grafik error per status menyesatkan untuk GraphQL?", ["Kegagalan sebagian tetap tercatat sebagai 200", "Prometheus tidak bisa membaca POST", "Status 200 tidak pernah dicatat"], 0, "Catat nama operasi dan kode error dari dalam jawaban."],
+["Mengapa nama operasi tidak langsung dipakai sebagai label metrik?", ["Namanya selalu terlalu panjang", "Pemanggil bisa mengirim nama sebanyak apa pun", "Nama operasi adalah data pribadi"], 1, "Label yang tidak terbatas memenuhi Prometheus. Nama yang tidak dikenal digabung menjadi other."],
+["Keadaan mana yang paling mendukung GraphQL?", ["Satu aplikasi dengan dua layar yang tenang", "Katalog umum yang banyak dibantu CDN", "Beberapa aplikasi, banyak layar, dan kebutuhan yang sering berubah"], 2, "Di sana membuat alamat satu per satu menjadi lebih mahal daripada menjaga GraphQL."],
+["Ulangan pelajaran 12: field mana yang boleh dipakai kode program untuk mengenali jenis error?", ["code", "error", "message"], 0, "Kalimat untuk pembeli bisa berubah kapan saja. Nilai code dijanjikan tetap."],
+["Ulangan pelajaran 12: perubahan mana yang biasanya aman untuk pemakai lama?", ["Mengganti nama total menjadi total_price", "Menambah field baru di jawaban", "Mengubah angka menjadi teks"], 1, "Pemakai yang baik mengabaikan field yang tidak dikenal."],
+["Ulangan pelajaran 26: apa itu N+1?", ["Index yang memuat satu kolom tambahan", "Halaman yang diambil satu baris lebih banyak", "Satu query untuk daftar, lalu satu query lagi untuk setiap isinya"], 2, "Perbaikannya sama di REST dan GraphQL: kumpulkan ID, lalu bertanya sekali."],
+["Ulangan pelajaran 26: mengapa keyset cocok untuk riwayat pesanan yang panjang?", ["Halaman jauh tetap cepat karena tidak membaca baris yang dilewati", "Pembaca bisa melompat ke halaman mana pun", "Tidak membutuhkan index"], 0, "OFFSET membaca lalu membuang semua baris sebelumnya."]
+]
+</script>
+</section>
+
+<section id="sumber"><h2>Sumber dan lanjutan</h2>
+<p>Baca <a href="https://graphql.org/learn/">GraphQL, Learn</a>, panduan resmi yang runtut dan gratis. Kalau hanya sempat dua halaman, pilih <a href="https://graphql.org/learn/performance/">Performance</a> dan <a href="https://graphql.org/learn/security/">Security</a>. Untuk pilihan yang diambil toko, baca <a href="https://learn.microsoft.com/en-us/azure/architecture/patterns/backends-for-frontends">Microsoft, Backends for Frontends</a>, terutama bagian kapan pola itu tidak cocok. Semuanya berbahasa Inggris.</p>
+<p>Lembar Ringkasan: <a href="../index.html#l14">Menghubungkan aplikasi lain</a>, untuk memeriksa batas query dan perubahan skema.</p>
+<p>Pelajaran berikutnya membahas masalah yang mirip di sisi lain: bukan aplikasi yang membaca toko, melainkan layanan yang saling memanggil. Saat gudang mengubah format datanya, checkout ikut rusak.</p>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+<nav class="pager" aria-label="Pindah pelajaran">
+<a href="../index.html#p54"><span>Sebelumnya</span>54. WebSocket</a>
+<a href="../index.html#p56"><span>Berikutnya</span>56. gRPC</a>
+</nav>
+</div>
+</article>
+</body>
+</html>

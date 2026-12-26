@@ -97,7 +97,7 @@
 <tr><td>Alamat IP, jejak halaman</td><td>Mencari gangguan dan serangan</td><td>Log aplikasi, log server depan</td></tr>
 </table></div>
 <p>Cara mengisinya: ikuti satu pesanan dari formulir sampai paket diterima, dan catat setiap tempat datanya disalin. Tanyakan juga ke gudang dan keuangan. Spreadsheet pribadi dan grup chat tidak akan muncul di <code>\dt</code>.</p>
-<p>Daftar ini dipakai lagi saat ada yang bocor, dan saat pelanggan meminta datanya <a href="../index.html#p47">dihapus</a>. Perbarui setiap ada kolom, laporan, atau layanan baru.</p>
+<p>Daftar ini dipakai lagi saat ada yang bocor, dan saat pelanggan meminta datanya <a href="47-hapus-data-pelanggan.html">dihapus</a>. Perbarui setiap ada kolom, laporan, atau layanan baru.</p>
 
 <h3 id="k-seperlunya">Mengumpulkan seperlunya: yang tidak ada tidak bisa bocor</h3>
 <p>Untuk setiap isian, ajukan satu pertanyaan: "Pekerjaan apa yang gagal kalau data ini tidak ada?" Kalau jawabannya "mungkin berguna nanti", jangan diminta.</p>
@@ -110,7 +110,7 @@
 <tr><td>Nomor rekening pembeli</td><td>Tidak disimpan</td><td>Diminta saat ada pengembalian dana saja, seperti di pelajaran 9</td></tr>
 </table></div>
 <p>Aturan ini berlaku juga <b>di dalam</b> toko. Gudang tidak butuh nama pembeli untuk mengambil barang dari rak. Laporan penjualan tidak butuh nomor HP. Setiap layar, query, dan file mengambil kolom yang diperlukannya saja.</p>
-<p>Seperlunya juga soal waktu. Tentukan kapan data berhenti dibutuhkan, lalu hapus. Data transaksi punya kewajiban simpan tersendiri, dan benturan keduanya dibahas di <a href="../index.html#p47">Hapus data pelanggan</a>.</p>
+<p>Seperlunya juga soal waktu. Tentukan kapan data berhenti dibutuhkan, lalu hapus. Data transaksi punya kewajiban simpan tersendiri, dan benturan keduanya dibahas di <a href="47-hapus-data-pelanggan.html">Hapus data pelanggan</a>.</p>
 
 <h3 id="k-aturan">Tiga kelompok: tidak pernah, disamarkan, sesuai tugas</h3>
 <p>Membuat aturan untuk setiap kolom melelahkan, dan kolom baru akan terlupa. Jadi setiap data dimasukkan ke salah satu dari tiga kelompok:</p>
@@ -210,7 +210,7 @@ CREATE TABLE order_handlers (
 );
 CREATE INDEX order_handlers_staff_id_idx ON order_handlers (staff_id);
 GRANT DELETE ON order_handlers TO shop_app;</pre>
-<p>Mengubah batasan pada tabel yang sedang dipakai punya caranya sendiri, dibahas di <a href="../index.html#p23">Mengubah struktur tabel</a>.</p>
+<p>Mengubah batasan pada tabel yang sedang dipakai punya caranya sendiri, dibahas di <a href="23-mengubah-struktur-tabel.html">Mengubah struktur tabel</a>.</p>
 <p>Daftar gudang sekarang hanya berisi nomor pesanan dan barang. Fotonya boleh beredar tanpa merugikan pembeli:</p>
 <pre>$ curl -sS -b cookie-gudang \
     http://localhost:3002/admin/orders/to-pack
@@ -365,7 +365,7 @@ GROUP BY s.name ORDER BY customers DESC;</pre>
 <ul>
 <li>Catatan ini berisi data tentang <b>staf</b>. Beri tahu mereka apa yang dicatat dan untuk apa. Hanya Bu Ratna dan Bayu yang membacanya.</li>
 <li>Bayu, sebagai pengguna <code>postgres</code>, tetap bisa mengubahnya. Salinan di tempat lain dibutuhkan jika itu menjadi masalah.</li>
-<li>Yang ditolak karena perannya (403) hanya muncul di log aplikasi. Kejadian keamanan lain yang wajib dicatat dibahas di <a href="../index.html#p38">OWASP Top 10</a>.</li>
+<li>Yang ditolak karena perannya (403) hanya muncul di log aplikasi. Kejadian keamanan lain yang wajib dicatat dibahas di <a href="38-owasp-top-10.html">OWASP Top 10</a>.</li>
 <li>Toko menyimpannya 12 bulan, lebih lama dari log aplikasi yang 30 hari, karena kebocoran sering baru ketahuan belakangan. Ini keputusan toko. Yang lama dihapus dengan pengguna database lain, bukan <code>shop_app</code>.</li>
 </ul>
 <div class="quote"><b>Bayu <span>DevOps</span></b>Catatan tidak menghentikan siapa pun. Gunanya baru terasa pukul sembilan pagi, saat ada yang bertanya "data siapa saja?" dan kita bisa menjawab dengan angka.</div>
@@ -427,7 +427,7 @@ const clean = await sharp(original).rotate().jpeg().toBuffer();</pre>
 <tr><td>Setelah disimpan ulang</td><td>Tidak ada</td></tr>
 </table></div>
 <p>Secara bawaan, <code>sharp</code> membuang data tambahan itu. <code>rotate()</code> tanpa angka memutar gambar sesuai arah kameranya lebih dulu, karena petunjuk arah itu ikut terbuang.</p>
-<p>Foto dari pelanggan tidak boleh berada di folder publik bersama foto produk. Simpan di tempat tertutup, dan kirimkan lewat alamat yang memeriksa peran, seperti <code>openContact</code>. Tempat penyimpanan dan tautan sementara dibahas di <a href="../index.html#p28">Menyimpan file</a>.</p>
+<p>Foto dari pelanggan tidak boleh berada di folder publik bersama foto produk. Simpan di tempat tertutup, dan kirimkan lewat alamat yang memeriksa peran, seperti <code>openContact</code>. Tempat penyimpanan dan tautan sementara dibahas di <a href="28-menyimpan-file.html">Menyimpan file</a>.</p>
 <h4>Tangkapan layar</h4>
 <p>Tidak ada kode yang bisa mencegah orang memotret layar. Yang bisa kita atur adalah isinya:</p>
 <ul>
@@ -510,7 +510,7 @@ const clean = await sharp(original).rotate().jpeg().toBuffer();</pre>
 <tr><td>Permintaan perbaikan data dipenuhi paling lambat 3 x 24 jam sejak diterima</td><td>30</td><td>Permintaan dicatat dengan jam masuknya</td></tr>
 <tr><td>Akses atas data dan rekam jejak pemrosesannya diberikan paling lambat 3 x 24 jam</td><td>32</td><td>Alasan <code>data_request</code>, dan data satu orang bisa dicari</td></tr>
 <tr><td>Jika persetujuan ditarik, pemrosesan dihentikan paling lambat 3 x 24 jam</td><td>40</td><td>Persetujuan promosi disimpan terpisah dari pesanan</td></tr>
-<tr><td>Data dihapus antara lain jika tidak lagi diperlukan atau diminta pemiliknya, dan penghapusan itu diberitahukan</td><td>43, 45</td><td><a href="../index.html#p47">Hapus data pelanggan</a></td></tr>
+<tr><td>Data dihapus antara lain jika tidak lagi diperlukan atau diminta pemiliknya, dan penghapusan itu diberitahukan</td><td>43, 45</td><td><a href="47-hapus-data-pelanggan.html">Hapus data pelanggan</a></td></tr>
 <tr><td>Pemrosesan oleh prosesor atas perintah toko tetap tanggung jawab toko</td><td>51</td><td>Daftar layanan luar yang menerima data, misalnya layanan email</td></tr>
 <tr><td>Jika pelindungan data gagal, pemiliknya dan lembaga diberi tahu</td><td>46</td><td>Bagian berikutnya</td></tr>
 </table></div>
@@ -583,7 +583,7 @@ Sudut Dapur</pre>
 <tr><td>"Akibat kelalaian staf gudang"</td><td>Menyalahkan orang, padahal sistemnya yang membuka data</td><td>"Halaman kami menampilkan lebih banyak data dari yang diperlukan"</td></tr>
 <tr><td>Menulis lengkap nomor yang bocor</td><td>Menambah satu salinan lagi</td><td>"Nomor HP-mu", atau versi tersamar</td></tr>
 </table></div>
-<p>Pemberitahuan ke lembaga memuat isi yang sama tanpa nama pelanggan yang tidak diminta: jenis data, jumlah orang, waktu, cara, penanganan, dan orang yang bisa dihubungi. Kejadian yang disebabkan penyerang, seperti server yang dikunci, punya langkah tambahan di <a href="../index.html#p50">Menahan serangan</a>.</p>
+<p>Pemberitahuan ke lembaga memuat isi yang sama tanpa nama pelanggan yang tidak diminta: jenis data, jumlah orang, waktu, cara, penanganan, dan orang yang bisa dihubungi. Kejadian yang disebabkan penyerang, seperti server yang dikunci, punya langkah tambahan di <a href="50-menahan-serangan.html">Menahan serangan</a>.</p>
 <div class="quote"><b>Bu Ratna <span>Pemilik toko</span></b>Saya lebih suka mereka mendengarnya dari saya daripada dari grup chat. Yang membuat pelanggan pergi bukan surat ini, tetapi kalau ketahuan kita diam.</div>
 
 <h3 id="k-cabut">Mencabut akses: saat staf keluar atau pindah tugas</h3>
@@ -670,7 +670,7 @@ test("kontak terbuka hanya bagi yang mengambil", async () =&gt; {
 <tr><td>Bu Ratna: berapa biayanya?</td><td>Tagihan server tidak naik. Sekitar lima hari kerja satu developer dan dua hari kerja Sari (estimasi cerita).</td></tr>
 <tr><td>Bu Ratna: apa yang kita katakan?</td><td>Apa yang terungkap, kapan, bagaimana, dan apa yang kita lakukan. Tiga belas surat, sebelum Jumat sore dan Sabtu pagi.</td></tr>
 </table></div>
-<p>Calon mitra juga akan bertanya seaman apa toko ini. Jawaban yang lebih menyeluruh disusun di <a href="../index.html#p38">OWASP Top 10</a>.</p>
+<p>Calon mitra juga akan bertanya seaman apa toko ini. Jawaban yang lebih menyeluruh disusun di <a href="38-owasp-top-10.html">OWASP Top 10</a>.</p>
 <details class="ref"><summary>Rujukan bagian ini</summary><p class="note">Mengelompokkan data, data seminimal mungkin, URL, cache, dan data di dalam file: <a href="https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x23-V14-Data-Protection.md">OWASP ASVS 5.0, V14</a>. Akses per data dan pemeriksaan di server: <a href="https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x17-V8-Authorization.md">OWASP ASVS 5.0, V8</a> dan <a href="https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html">OWASP, Authorization</a>. Memilih kolom satu per satu: <a href="https://api-security.owasp.org/editions/2023/en/0xa3-broken-object-property-level-authorization/">OWASP API3:2023</a>. Data yang tersisa sebagian tetap bisa mengenali orang: <a href="https://nvlpubs.nist.gov/nistpubs/Legacy/SP/nistspecialpublication800-122.pdf">NIST SP 800-122</a>. Catatan akses dan isi log: <a href="https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x25-V16-Security-Logging-and-Error-Handling.md">OWASP ASVS 5.0, V16</a> dan <a href="https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html">OWASP, Logging</a>. Izin tabel: <a href="https://www.postgresql.org/docs/17/sql-revoke.html">PostgreSQL, REVOKE</a>. Rumus di CSV: <a href="https://owasp.org/www-community/attacks/CSV_Injection">OWASP, CSV Injection</a>. Data tambahan di foto: <a href="https://sharp.pixelplumbing.com/api-output/">sharp, Output options</a>. Data kartu: <a href="https://www.pcisecuritystandards.org/faqs/1280/">PCI SSC, FAQ 1280</a> dan <a href="https://www.pcisecuritystandards.org/faqs/1492/">FAQ 1492</a>. Enkripsi: <a href="https://www.postgresql.org/docs/17/encryption-options.html">PostgreSQL, Encryption Options</a>, <a href="https://www.postgresql.org/docs/17/ssl-tcp.html">Secure TCP/IP Connections</a>, dan <a href="https://node-postgres.com/features/ssl">node-postgres, SSL</a>. Kewajiban toko: <a href="https://peraturan.bpk.go.id/Download/224884/UU%20Nomor%2027%20Tahun%202022.pdf">UU 27/2022</a>, dibaca dari salinan JDIH BPK. Penyamaran nomor HP dan email adalah keputusan desain kami; tidak ada sumber resmi yang menetapkan bentuknya. Hasil percobaan: uji materi ini, di satu laptop dengan Node.js 24, PostgreSQL 17, dan data latihan toko ramai.</p></details>
 </section>
 
@@ -725,12 +725,12 @@ test("kontak terbuka hanya bagi yang mengambil", async () =&gt; {
 
 <section id="sumber"><h2>Sumber dan lanjutan</h2>
 <p>Baca <a href="https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html">OWASP, Logging</a>, terutama bagian data yang tidak boleh dicatat. Untuk lebih dalam: <a href="https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x23-V14-Data-Protection.md">OWASP ASVS 5.0, V14 Data Protection</a>, daftar syarat yang cocok dijadikan bahan spesifikasi. Keduanya berbahasa Inggris. Naskah <a href="https://peraturan.bpk.go.id/Download/224884/UU%20Nomor%2027%20Tahun%202022.pdf">UU 27/2022</a> berbahasa Indonesia; mulai dari Pasal 46.</p>
-<p>Daftar periksanya untuk pekerjaan sehari-hari ada di <a href="../index.html#l11">Lembar 11: Periksa sebelum digabung</a>.</p>
+<p>Daftar periksanya untuk pekerjaan sehari-hari ada di <a href="../sheets/11-periksa-sebelum-digabung.html">Lembar 11: Periksa sebelum digabung</a>.</p>
 </section>
 <p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
 <nav class="pager" aria-label="Pindah pelajaran">
 <a href="36-keamanan-dasar-aplikasi.html"><span>Sebelumnya</span>36. Keamanan dasar aplikasi</a>
-<a href="../index.html#p38"><span>Berikutnya</span>38. OWASP Top 10</a>
+<a href="38-owasp-top-10.html"><span>Berikutnya</span>38. OWASP Top 10</a>
 </nav>
 </div>
 </article>

@@ -1,0 +1,850 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>58. Search engine khusus: menemukan yang dimaksud pembeli</title>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/site.js"></script>
+</head>
+<body>
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Cerita Tambahan · Pelajaran 58 · Peran Utama: Developer</div>
+<h1>Search engine khusus: menemukan yang dimaksud pembeli</h1>
+<p class="meta">Buka lagi bila perlu: <a href="26-index.html">26. Index</a>, <a href="42-tabel-antrean-di-postgresql.html">42. Tabel antrean di PostgreSQL</a></p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="kasus"><h2>Kasus</h2>
+<p>Tahun ke-7. Promo besar sudah lewat, dan katalog Sudut Dapur berisi 40.000 produk. Seorang pelanggan menulis di chat: "Saya cari teflon, tidak ada. Akhirnya saya beli di toko lain." Padahal gudang penuh dengan wajan anti lengket. Sari membuka catatan pencarian minggu itu. Kata "teflon" dicari 412 kali, dan semuanya berakhir di halaman "Tidak ada produk".</p>
+<ul class="talk">
+<li><b>Bu Ratna</b><span>Barangnya ada, orangnya mau beli, tetapi tidak ketemu. Berapa biaya memperbaikinya?</span></li>
+<li><b>Dimas</b><span>Pasang Elasticsearch. Semua toko besar memakainya.</span></li>
+<li><b>Sari</b><span>Selain teflon, kata apa lagi yang dicari orang dan tidak ketemu?</span></li>
+<li><b>Bayu</b><span>Kalau search engine itu mati, apakah toko ikut berhenti?</span></li>
+</ul>
+<p>Pencarian saat ini masih kode dari <a href="36-keamanan-dasar-aplikasi.html#k-parameter">pelajaran 36</a>: <code>name ILIKE '%teflon%'</code>. Kode itu aman, tetapi hanya menemukan nama yang memuat huruf yang persis sama. Tugasmu: membuat pembeli menemukan barang yang mereka maksud, lalu menjawab apakah toko perlu search engine khusus.</p>
+<p class="note"><b>Asal angka</b>: 412 pencarian, 40.000 produk, dan jumlah pencarian lain di cerita ini adalah estimasi cerita. Angka uji di halaman ini diukur, dan lingkungannya disebut di tempatnya.</p>
+</section>
+
+<section id="pilihan"><h2>Pilihan yang tersedia</h2>
+<p>Diurutkan kira-kira dari yang paling sedikit menambah biaya dan pekerjaan. Baris hijau adalah pilihan ideal untuk kasus ini.</p>
+<div class="scroll"><table>
+<tr><th>Pilihan</th><th>Alasan dipilih</th><th>Konsekuensi</th><th>Di kasus ini</th></tr>
+<tr><td><b><code>LIKE</code> atau <code>ILIKE</code></b></td><td>Satu baris SQL, tanpa persiapan. Selalu cocok dengan data terbaru.</td><td>Hanya mencocokkan huruf. Tidak tahu imbuhan, sinonim, salah ketik, atau hasil mana yang lebih penting.</td><td>Yang dipakai sekarang. 21 dari 25 kata uji kami tidak menemukan apa pun.</td></tr>
+<tr class="ideal"><td><b>Pencarian teks PostgreSQL, daftar sinonim yang mengenal frasa, dan trigram untuk salah ketik</b></td><td>Database yang sama, tagihan sama. Index berubah dalam transaction yang sama dengan produknya.</td><td>Sinonim dan aturan bahasa dirawat sendiri. Urutan relevansinya lebih sederhana.</td><td><b>Pilihan ideal</b>: 24 dari 25 kata uji menemukan barang yang benar di urutan pertama</td></tr>
+<tr><td><b>Meilisearch atau Typesense</b></td><td>Salah ketik, sinonim, facet, dan hasil sambil mengetik sudah tersedia. Ringan dan cepat dipasang.</td><td>Satu sistem lagi yang dijaga, dan salinan data yang bisa tertinggal. Imbuhan Bahasa Indonesia tidak dikenal.</td><td>Belum perlu. Dicoba, dan hasilnya tidak lebih baik untuk kata uji kami.</td></tr>
+<tr><td><b>Elasticsearch atau OpenSearch</b></td><td>Pengaturan bahasa dan relevansi paling lengkap, dan bisa dibagi ke banyak server</td><td>Butuh memori jauh lebih besar dan orang yang mengerti merawatnya</td><td>Terlalu besar untuk 40.000 produk</td></tr>
+<tr><td><b>Layanan pencarian terkelola</b></td><td>Server, versi baru, dan cadangannya diurus penyedia</td><td>Ditagih menurut jumlah pencarian atau ukuran server. Data tetap harus dikirim dan dicocokkan sendiri.</td><td>Paling mahal di sini, karena pencarian toko banyak</td></tr>
+</table></div>
+<p>Untuk memilih, ajukan tiga pertanyaan:</p>
+<ol>
+<li><b>Mengapa pencariannya gagal?</b> Jika karena kata pembeli berbeda dari kata toko, yang kurang adalah daftar sinonim. Search engine mana pun tetap membutuhkannya.</li>
+<li><b>Apakah database sekarang terlalu lambat untuk mencari?</b> Ukur dulu, dengan jumlah produk yang sebenarnya.</li>
+<li><b>Siapa yang akan merawat sistem kedua?</b> Ada versi yang diperbarui, salinan yang dicocokkan, dan alert yang dijawab.</li>
+</ol>
+</section>
+
+<section id="coba"><h2>Coba yang termurah dulu</h2>
+<p>Dimas ingat <a href="26-index.html#k-teks">trigram dari pelajaran 26</a>, yang memaafkan salah ketik. Mungkin itu cukup:</p>
+<pre>SELECT id, name FROM products WHERE 'teflon' &lt;% name;
+
+ id | name 
+----+------
+(0 rows)</pre>
+<p>Kosong. Trigram mengukur <b>kemiripan huruf</b>, dan "teflon" tidak berbagi satu potongan pun dengan "wajan anti lengket":</p>
+<pre>SELECT word_similarity('teflon', 'Wajan anti lengket 24 cm');
+
+ word_similarity 
+-----------------
+               0</pre>
+<p>Cara murah kedua: tulis "teflon" di deskripsi setiap wajan anti lengket. Untuk satu produk, itu berhasil. Namun, kata itu harus ditulis lagi di setiap panci, loyang, dan produk baru. Besok ada "kuali", lalu "tumbler", lalu "box makan". Teflon juga merek dagang milik perusahaan lain, jadi menulisnya di produk yang tidak memakainya bisa menyesatkan pembeli.</p>
+<p>Jadi hubungan "teflon berarti anti lengket" tidak seharusnya disimpan di 40.000 produk. Simpan <b>sekali</b>, di sisi pencarian. PostgreSQL yang sudah ada bisa melakukannya, tanpa server baru:</p>
+<div class="scroll"><table>
+<tr><th>Uji kami: 25 kata pencarian untuk 40 produk</th><th>Tanpa hasil</th><th>Hasil pertama benar</th></tr>
+<tr><td><code>ILIKE</code>, seperti sekarang</td><td>21</td><td>4</td></tr>
+<tr><td>Trigram</td><td>14</td><td>11</td></tr>
+<tr><td>Pencarian teks PostgreSQL</td><td>13</td><td>12</td></tr>
+<tr><td>Ditambah daftar sinonim</td><td>5</td><td>20</td></tr>
+<tr><td><b>Ditambah perbaikan salah ketik</b></td><td><b>1</b></td><td><b>24</b></td></tr>
+</table></div>
+<p>Setiap lapisan menyelesaikan masalah yang berbeda, dan tidak satu pun cukup sendirian. Bagian Konsep membangunnya satu per satu, lalu mencoba search engine khusus dengan kata uji yang sama.</p>
+<div class="quote"><b>Sari <span>System Analyst</span></b>Saya tidak meminta Elasticsearch atau PostgreSQL. Saya meminta "teflon" menemukan wajan, dan jumlah pencarian kosong turun. Itu yang akan saya periksa.</div>
+<p class="note"><b>Bahan uji</b>: katalog contoh berisi 40 produk yang kami tulis untuk halaman ini, karena produk di data latihan hanya bernama "Produk 00006" dan seterusnya. Produk yang benar untuk setiap kata ditentukan sebelum pencariannya dijalankan. Cara menghitungnya ada di bagian "Mengukur mutu pencarian".</p>
+</section>
+
+<section id="konsep"><h2>Konsep: dari huruf ke maksud</h2>
+<p>Bayangkan pegawai toko yang baik. Saat kamu bertanya "ada teflon?", ia tidak mencari tulisan "teflon" di rak. Ia tahu maksudmu, menunjukkan yang paling cocok lebih dulu, dan bertanya balik jika ucapanmu tidak jelas. Pencarian yang baik meniru tiga hal itu. <b>Search engine</b> adalah program yang dibuat khusus untuk pekerjaan ini, tetapi gagasan di dalamnya sama di mana pun kamu memakainya.</p>
+
+<h3 id="k-inverted">Inverted index: dari kata ke produk</h3>
+<p>Tabel biasa menjawab "produk 6 berisi kata apa?". Pencarian bertanya sebaliknya: "kata lengket ada di produk mana?". <b>Inverted index</b> menyimpan jawaban itu. Setiap kata punya daftar produk yang memuatnya, seperti daftar kata di belakang buku:</p>
+<pre>kata      produk (letak kata di dalam nama)
+anti      6 (2), 7 (3), 8 (2)
+lengket   6 (3), 7 (4), 8 (3)
+panci     8 (1)
+wajan     1 (1), 6 (1), 7 (1)</pre>
+<p>Untuk mencari "wajan lengket", database mengambil dua daftar lalu mencari nomor yang ada di keduanya: 6 dan 7. Produk lain tidak pernah dibuka. <b>Letak</b> kata ikut disimpan supaya frasa bisa diperiksa. "anti" di letak 2 dan "lengket" di letak 3 berarti keduanya berdampingan.</p>
+<p>Di PostgreSQL, isi satu produk yang sudah dipecah disebut <code>tsvector</code>, pertanyaannya disebut <code>tsquery</code>, dan operator <code>@@</code> memeriksa apakah keduanya cocok. Index GIN dari pelajaran 26 adalah inverted index. Elasticsearch, OpenSearch, Meilisearch, dan Typesense juga berdiri di atas gagasan yang sama.</p>
+<p class="note"><b>Index punya dua arti di sini</b>: di PostgreSQL, index adalah pelengkap tabel. Di search engine khusus, "index" adalah tempat menyimpan seluruh salinan datanya, mirip sebuah tabel.</p>
+
+<h3 id="k-pecah">Memecah kata, huruf, dan imbuhan</h3>
+<p>Sebelum masuk index, teks dirapikan. Rangkaian langkahnya disebut <b>analyzer</b>. Kata pembeli harus melewati langkah yang sama, karena "Lengket" dan "lengket" adalah dua kata berbeda bagi komputer.</p>
+<div class="scroll"><table>
+<tr><th>Langkah</th><th>Masuk</th><th>Keluar</th></tr>
+<tr><td>Kecilkan huruf</td><td>Panci Anti-Lengket 18cm</td><td>panci anti-lengket 18cm</td></tr>
+<tr><td>Samakan tulisan</td><td>anti-lengket, 18cm</td><td>anti lengket, 18 cm</td></tr>
+<tr><td>Pecah menjadi kata (<b>tokenizing</b>)</td><td>panci anti lengket 18 cm</td><td>panci, anti, lengket, 18, cm</td></tr>
+<tr><td>Buang imbuhan (<b>stemming</b>)</td><td>penggorengan, menggoreng, gorengan</td><td>goreng</td></tr>
+</table></div>
+<p>Langkah kedua kita tulis sendiri. Tanpa itu, PostgreSQL menganggap "18cm" satu kata utuh yang tidak sama dengan "18 cm", dan kata ulang "pisau-pisau" dicari sebagai frasa:</p>
+<pre>CREATE FUNCTION clean_text(text) RETURNS text
+LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
+RETURN regexp_replace(
+  regexp_replace(lower($1), '[-/]', ' ', 'g'),
+  '(\d)(cm|ml|kg|liter)\M', '\1 \2', 'g');</pre>
+<p>Imbuhan dibuang oleh kamus <code>indonesian_stem</code>, bawaan PostgreSQL. Kamus ini bekerja dengan aturan huruf, bukan daftar kata dasar, jadi hasilnya tidak selalu benar. Kami menanyakan beberapa kata dapur:</p>
+<div class="scroll"><table>
+<tr><th>Kata</th><th>Hasil</th><th>Akibatnya</th></tr>
+<tr><td>penggorengan, menggoreng</td><td><code>goreng</code></td><td>Cocok satu sama lain</td></tr>
+<tr><td>memotong, pemotong</td><td><code>potong</code></td><td>Cocok dengan "potong"</td></tr>
+<tr><td>pengupas, mengupas</td><td><code>upas</code></td><td><b>Tidak cocok</b> dengan "kupas"</td></tr>
+<tr><td>pengukus, mengukus</td><td><code>ukus</code></td><td><b>Tidak cocok</b> dengan "kukus"</td></tr>
+<tr><td>memasak</td><td><code>pasak</code></td><td><b>Tidak cocok</b> dengan "masak"</td></tr>
+</table></div>
+<p>Dalam Bahasa Indonesia, huruf depan sering luluh: <i>pe</i> + <i>kupas</i> menjadi <i>pengupas</i>. Aturan huruf tidak bisa selalu menebak huruf yang hilang. Jangan berhenti di "ada kamus Bahasa Indonesia". <b>Uji kata yang dipakai pembelimu</b>:</p>
+<pre>SELECT ts_lexize('indonesian_stem', 'pengupas'),
+       ts_lexize('indonesian_stem', 'kupas');
+
+ ts_lexize | ts_lexize 
+-----------+-----------
+ {upas}    | {kupas}</pre>
+<p>Search engine khusus tidak bebas dari masalah ini. OpenSearch 3.10 juga menghasilkan <code>upas</code> untuk "pengupas" dan <code>ukus</code> untuk "pengukus". Pengecualian seperti ini kita simpan di tempat yang sama dengan sinonim.</p>
+<p class="note"><b>Stop word</b>: kata yang terlalu umum untuk membantu, seperti "untuk" dan "yang". Kamus Indonesia di PostgreSQL tidak membuangnya, jadi "wajan untuk telur" mewajibkan kata "untuk" ada di produk. Kita membuangnya lewat daftar yang sama di bagian berikutnya.</p>
+
+<h3 id="k-kolom">Kolom <code>search</code>: index yang tidak bisa tertinggal</h3>
+<p>Nama produk lebih penting daripada deskripsinya. <code>setweight</code> memberi tanda A sampai D pada setiap kata, dan tanda itu dipakai saat mengurutkan:</p>
+<pre>ALTER TABLE products ADD COLUMN search tsvector
+GENERATED ALWAYS AS (
+  setweight(to_tsvector('indonesian', clean_text(name)), 'A') ||
+  setweight(to_tsvector('indonesian', clean_text(category)), 'B') ||
+  setweight(to_tsvector('indonesian', clean_text(description)), 'D')
+) STORED;
+CREATE INDEX products_search_idx ON products USING gin (search);</pre>
+<p><code>GENERATED ALWAYS ... STORED</code> berarti PostgreSQL sendiri yang mengisi kolom ini setiap kali baris berubah. Nama produk diganti, isi pencariannya ikut berganti <b>dalam transaction yang sama</b>. Tidak ada worker, tidak ada jeda, dan tidak ada kode yang bisa lupa memperbaruinya. Inilah keuntungan terbesar mencari di dalam database.</p>
+<p>Dua hal yang perlu diketahui sebelum memasangnya di toko:</p>
+<ul>
+<li><b>Tabel dikunci selama kolomnya diisi.</b> Untuk 40.000 produk butuh 1,2 detik dalam uji kami. Selama itu katalog menunggu, jadi jalankan di jam sepi, lewat file migrasi dari <a href="23-mengubah-struktur-tabel.html">pelajaran 23</a>. Untuk tabel jutaan baris, buat kolom biasa lalu isi bertahap.</li>
+<li><b>Mengubah isi <code>clean_text</code> tidak mengubah baris lama.</b> Baris itu tetap memakai hasil lama sampai kolomnya dibuat ulang. Kalau fungsi berubah, buat ulang kolom dan index-nya dalam migrasi yang sama.</li>
+</ul>
+
+<h3 id="k-sinonim">Sinonim: teflon berarti anti lengket</h3>
+<p>PostgreSQL punya kamus sinonim bawaan, tetapi kamus <i>synonym</i> hanya mengganti satu kata dengan satu kata. "Anti lengket" adalah <b>frasa</b>, dua kata yang harus berdampingan. Kamus <i>thesaurus</i> mengenal frasa, tetapi isinya file di server database. Setiap perubahan menuntut seluruh index dibangun ulang, dan database terkelola mungkin tidak mengizinkan file seperti itu.</p>
+<p>Cara ketiga lebih sederhana: biarkan index apa adanya, dan perluas <b>pertanyaannya</b>. Fungsi <code>ts_rewrite</code> mengganti bagian pertanyaan menurut aturan dari tabel:</p>
+<pre>CREATE TABLE search_synonyms (
+  term  text NOT NULL,
+  means text NOT NULL,
+  PRIMARY KEY (term, means)
+);
+INSERT INTO search_synonyms VALUES
+  ('teflon', 'anti lengket'),
+  ('kuali', 'wajan'),
+  ('box makan', 'kotak makan'),
+  ('tupperware', 'kotak makan'),
+  ('tumbler', 'botol minum'),
+  ('kupas', 'pengupas'),
+  ('pengukus', 'kukus'),
+  ('untuk', ''), ('dan', ''), ('yang', '');
+
+CREATE VIEW search_rules AS
+SELECT plainto_tsquery('indonesian', clean_text(term)) AS target,
+       CASE WHEN means = '' THEN ''::tsquery
+       ELSE phraseto_tsquery('indonesian', clean_text(term))
+         || phraseto_tsquery('indonesian', clean_text(means))
+       END AS substitute
+FROM search_synonyms;
+
+CREATE FUNCTION search_query(words text) RETURNS tsquery
+LANGUAGE sql STABLE
+RETURN ts_rewrite(
+  plainto_tsquery('indonesian', clean_text(words)),
+  'SELECT target, substitute FROM search_rules');</pre>
+<p>Tabelnya bisa dibaca siapa saja di tim. <code>search_rules</code> menerjemahkannya, dan <code>phraseto_tsquery</code> menjaga urutan kata di dalam frasa. Lihat apa yang terjadi pada kata pembeli:</p>
+<pre>SELECT search_query('panci teflon');
+
+ 'panci' &amp; ( 'teflon' | 'anti' &lt;-&gt; 'lengket' )</pre>
+<p>Bacanya: harus ada "panci", dan harus ada "teflon" <b>atau</b> "anti" yang langsung diikuti "lengket". Tanda <code>&lt;-&gt;</code> berarti berdampingan. Sekarang jalankan pencariannya:</p>
+<pre>SELECT id, name, round(ts_rank(search, query)::numeric, 3) AS score
+FROM products, search_query('teflon') AS query
+WHERE search @@ query
+ORDER BY score DESC, id;
+
+ id |               name               | score 
+----+----------------------------------+-------
+  6 | Wajan anti lengket 24 cm         | 0.405
+  7 | Wajan keramik anti lengket 28 cm | 0.405
+  8 | Panci anti-lengket 18 cm         | 0.405
+  9 | Loyang kue anti lengket          | 0.405
+  3 | Spatula kayu                     | 0.041
+ 15 | Sutil silikon                    | 0.041
+ 35 | Spons cuci piring                | 0.041</pre>
+<p>Kasus selesai: "teflon" menemukan wajan anti lengket, tanpa satu pun produk diubah. Menambah aturan juga langsung berlaku. Satu <code>INSERT</code>, dan pencarian berikutnya sudah memakainya, tanpa membangun ulang index.</p>
+<h4>Menulis aturan yang benar</h4>
+<div class="scroll"><table>
+<tr><th>Aturan</th><th>Hasilnya</th></tr>
+<tr><td>teflon → <b>wajan</b> anti lengket</td><td>Terdengar tepat, tetapi "panci teflon" berubah menjadi "panci dan wajan anti lengket", dan hasilnya <b>0</b>. "Wajan keramik anti lengket" juga hilang, karena katanya tidak berdampingan.</td></tr>
+<tr><td>teflon → <b>anti lengket</b></td><td>Menemukan semuanya. Kata "wajan" atau "panci" tetap ditentukan pembeli.</td></tr>
+<tr><td>kupas → pengupas</td><td>Memperbaiki huruf yang luluh. "kupas kentang" menemukan "Pengupas kentang".</td></tr>
+<tr><td>untuk → (kosong)</td><td>Membuang stop word dari pertanyaan</td></tr>
+</table></div>
+<ul>
+<li><b>Sinonim punya arah.</b> Pencari "tumbler" mau melihat "botol minum". Pencari "botol minum" belum tentu mau melihat semua yang bernama tumbler. Tulis arah sebaliknya hanya jika memang benar.</li>
+<li><b>Sinonim adalah keputusan toko, bukan isi kamus bahasa.</b> "Tupperware" adalah merek. Menampilkan kotak makan merek lain itu wajar, asalkan nama dan mereknya tertulis jujur di halaman produk.</li>
+<li><b>Terlalu banyak sinonim merusak hasil.</b> Setiap aturan menambah produk yang ditemukan, termasuk yang tidak dicari. Tambahkan berdasarkan catatan pencarian, lalu ukur lagi.</li>
+</ul>
+<p>Aturan baru diusulkan Sari dan masuk lewat file migrasi, jadi selalu ada orang lain yang membacanya lebih dulu.</p>
+
+<h3 id="k-salah-ketik">Salah ketik: trigram kembali bekerja</h3>
+<p>Pembeli menulis "wajn" dan "tefln". Pencarian teks mencocokkan kata utuh, jadi keduanya tidak menemukan apa pun. Trigram bisa menolong, tetapi bandingkan dengan apa? Bukan dengan 40.000 nama produk, melainkan dengan <b>daftar kata yang dikenal toko</b>:</p>
+<pre>CREATE MATERIALIZED VIEW search_words AS
+SELECT word, (ts_lexize('indonesian_stem', word))[1] AS lexeme,
+       count(*) AS uses
+FROM (
+  SELECT name || ' ' || category || ' ' || description FROM products
+  UNION ALL
+  SELECT term || ' ' || means FROM search_synonyms
+) AS source(content),
+regexp_split_to_table(clean_text(content), '[^a-z]+') AS word
+WHERE length(word) &gt;= 4
+GROUP BY word;
+
+CREATE UNIQUE INDEX search_words_word_idx ON search_words (word);
+CREATE INDEX search_words_trgm_idx
+ON search_words USING gin (word gin_trgm_ops);</pre>
+<p>Kata dari daftar sinonim ikut masuk. Itu yang membuat "tefln" dikenali sebagai "teflon", lalu diteruskan ke "anti lengket". Lalu satu fungsi mengganti kata yang tidak dikenal dengan kata yang paling mirip:</p>
+<pre>-- Hanya kata yang tidak dikenal katalog yang diganti.
+CREATE FUNCTION fix_typos(words text) RETURNS text
+LANGUAGE sql STABLE
+RETURN (
+  SELECT string_agg(coalesce(near.word, typed.word), ' '
+                    ORDER BY typed.place)
+  FROM regexp_split_to_table(clean_text(words), '\s+')
+       WITH ORDINALITY AS typed(word, place)
+  LEFT JOIN LATERAL (
+    SELECT s.word FROM search_words AS s
+    WHERE length(typed.word) &gt;= 4
+      AND s.word % typed.word
+      AND NOT EXISTS (
+        SELECT 1 FROM search_words AS known
+        WHERE known.lexeme =
+          (ts_lexize('indonesian_stem', typed.word))[1])
+    ORDER BY similarity(s.word, typed.word) DESC, s.uses DESC, s.word
+    LIMIT 1
+  ) AS near ON true
+);</pre>
+<p>Kode toko memanggilnya <b>hanya jika pencarian pertama kosong</b>. Dengan begitu, ejaan yang benar tidak pernah diubah. Hasil percobaan kami:</p>
+<div class="scroll"><table>
+<tr><th>Diketik</th><th>Menjadi</th><th>Catatan</th></tr>
+<tr><td>wajn, wjan, wajna</td><td>wajan</td><td>Benar</td></tr>
+<tr><td>tefln</td><td>teflon</td><td>Benar, lalu menjadi "anti lengket"</td></tr>
+<tr><td>mangkok</td><td>mangkuk</td><td>Benar, walau bukan salah ketik</td></tr>
+<tr><td>piirng</td><td>piirng</td><td>Tidak tertolong. Potongan hurufnya terlalu berbeda dari "piring".</td></tr>
+<tr><td>kulkas</td><td><b>kupas</b></td><td><b>Salah.</b> Pembeli kulkas melihat pengupas kentang.</td></tr>
+</table></div>
+<p>Baris terakhir adalah bahaya setiap perbaikan otomatis: mesin tidak tahu bahwa kulkas adalah barang yang memang tidak dijual. Tiga penjaganya:</p>
+<ol>
+<li><b>Katakan terus terang.</b> Tampilkan "Tidak ada hasil untuk <i>kulkas</i>. Menampilkan hasil untuk <i>kupas</i>." Teks dari pembeli tetap harus di-escape, seperti di <a href="36-keamanan-dasar-aplikasi.html">pelajaran 36</a>.</li>
+<li><b>Catat kata yang dikenal tetapi tidak dijual.</b> Satu baris <code>('kulkas', 'kulkas')</code> di <code>search_synonyms</code> membuat kata itu dikenal setelah daftar katanya diperbarui, sehingga tidak lagi diganti. Kami mencobanya, dan hasilnya kosong dengan jujur.</li>
+<li><b>Jangan memperbaiki kata pendek.</b> Di bawah empat huruf, terlalu banyak kata yang mirip.</li>
+</ol>
+<p>Daftar kata tidak perlu selalu terbaru. Cukup diperbarui setiap malam dengan <code>REFRESH MATERIALIZED VIEW CONCURRENTLY search_words</code>, 0,25 detik untuk 40.000 produk. <code>CONCURRENTLY</code> membuat pencarian tetap jalan selama itu. Pengguna aplikasi perlu izin <code>GRANT MAINTAIN ON search_words</code>, yang ada sejak PostgreSQL 17. Jika kata baru harus dikenal hari ini juga, jalankan perintah yang sama setelah menambah aturan.</p>
+
+<h3 id="k-relevansi">Urutan relevansi: yang paling cocok di atas</h3>
+<p>Menemukan saja belum cukup. Pembeli melihat beberapa baris pertama, lalu pergi. <b>Relevansi</b> adalah nilai seberapa cocok sebuah produk dengan pertanyaannya. Bahan penyusunnya hampir sama di semua search engine:</p>
+<div class="scroll"><table>
+<tr><th>Bahan</th><th>Gagasan</th><th>PostgreSQL</th><th>BM25 di Elasticsearch, OpenSearch</th></tr>
+<tr><td>Tempat kata</td><td>Di nama lebih penting daripada di deskripsi</td><td>Ya, tanda A-D</td><td>Ya, misalnya <code>name^5</code></td></tr>
+<tr><td>Seberapa sering</td><td>Lebih sering disebut, lebih cocok, sampai batas tertentu</td><td>Ya</td><td>Ya</td></tr>
+<tr><td>Panjang teks</td><td>Satu kata di nama pendek lebih berarti</td><td>Pilihan, bawaannya tidak</td><td>Ya</td></tr>
+<tr><td>Kelangkaan kata</td><td>"presto" lebih menentukan daripada "panci"</td><td><b>Tidak</b></td><td>Ya</td></tr>
+</table></div>
+<p>Tanda A dan D sudah menolong kita. Spatula kayu memuat "anti lengket" di deskripsinya, sehingga ikut ditemukan, tetapi nilainya sepersepuluh dari wajan. Ia berada di bawah, bukan dibuang.</p>
+<p>Baris terakhir adalah kelemahan <code>ts_rank</code>: ia hanya melihat produk itu sendiri, tanpa tahu kata mana yang langka di seluruh katalog. Itu terasa jika produk yang memuat <b>sebagian</b> kata ikut ditampilkan. Fungsi kita mewajibkan semua kata ada, jadi pengaruhnya kecil. Untuk pencarian artikel yang panjang, pengaruhnya besar.</p>
+<h4>Relevansi teks bukan satu-satunya bahan</h4>
+<p>"Wajan" cocok dengan lima nama produk, dan nilainya hampir sama. Pembeli mungkin lebih suka yang laris. Kalikan nilainya dengan angka penjualan yang <b>diperkecil</b>:</p>
+<pre>ts_rank(search, query) * (1 + 0.1 * ln(1 + sold))
+
+              name               | sold | relevance | score 
+---------------------------------+------+-----------+-------
+ Wajan anti lengket 24 cm        |  540 |      0.61 |  0.99
+ Wajan 28 cm                     |  310 |      0.62 |  0.98
+ Tutup wajan kaca 28 cm          |   40 |      0.61 |  0.83
+ Wajan besi cor 26 cm            |   12 |      0.61 |  0.76
+ Spatula kayu                    |  900 |      0.06 |  0.10</pre>
+<p>Angka penjualannya contoh, dan sebagian baris tidak ditampilkan. <code>ln</code> membuat 900 penjualan tidak bernilai 900 kali lipat, jadi spatula yang paling laris tetap di bawah. Kode kita belum memakai rumus ini. Ukur dulu apakah urutannya memang jadi masalah, karena produk baru dengan penjualan nol akan terdorong turun.</p>
+<div class="quote"><b>Bu Ratna <span>Pemilik toko</span></b>Kalau suatu hari ada produk yang membayar supaya tampil di atas, tulis "iklan" di situ. Saya tidak mau pembeli merasa dibohongi.</div>
+
+<h3 id="k-facet">Filter dan facet: mempersempit hasil</h3>
+<p><b>Filter</b> membuang yang tidak sesuai: hanya "Alat masak", paling mahal Rp150.000. Filter tidak ikut menentukan relevansi, hanya ya atau tidak. <b>Facet</b> adalah daftar filter beserta jumlahnya, misalnya "Alat masak (4), Kebersihan (1)". Angka itu membuat pembeli tidak memilih filter yang hasilnya kosong.</p>
+<p>Ada satu aturan yang sering terlewat: <b>jumlah sebuah facet tidak ikut disaring oleh pilihannya sendiri</b>. Jika "Alat masak" sudah dipilih dan hitungan kategori ikut disaring, semua kategori lain menjadi 0, dan pembeli tidak bisa pindah. Filter harga tetap berlaku untuk hitungan kategori, dan sebaliknya.</p>
+<p>Ini <code>src/catalog/search.ts</code> yang baru. Bagian pertama adalah satu query yang menemukan sekali, lalu memakai hasilnya untuk halaman dan kedua facet:</p>
+<pre>import { catalogDb } from "../db.ts";
+import { invalidInput } from "../http.ts";
+import { parseChoice } from "../list-query.ts";
+
+type Product = {
+  id: number; name: string; category: string; price: number;
+};
+type Facets = {
+  categories: { name: string; count: number }[];
+  prices: { from: number; count: number }[];
+};
+type Answer = { data: Product[]; total: number; facets: Facets };
+
+// Kiri: yang boleh diminta. Kanan: SQL yang kita tulis sendiri.
+const SORTS: Record&lt;string, string&gt; = {
+  "relevance": "score DESC, id",
+  "price": "price, id",
+  "-price": "price DESC, id",
+};
+
+const findSql = (order: string) =&gt; `
+  WITH wanted AS MATERIALIZED (SELECT search_query($1) AS query),
+  hits AS MATERIALIZED (
+    SELECT id, name, category, price,
+           ts_rank(search, query) AS score,
+           ($2::text IS NULL OR category = $2) AS in_category,
+           ($3::integer IS NULL OR price &lt;= $3) AS in_price
+    FROM products, wanted
+    WHERE is_listed AND search @@ query
+  ),
+  page AS (
+    SELECT id, name, category, price,
+           row_number() OVER (ORDER BY ${order}) AS place
+    FROM hits WHERE in_category AND in_price
+    ORDER BY place LIMIT 20
+  ),
+  by_category AS (
+    SELECT category AS name, count(*) FROM hits
+    WHERE in_price GROUP BY category
+  ),
+  by_price AS (
+    SELECT price / 100000 * 100000 AS "from", count(*) FROM hits
+    WHERE in_category GROUP BY 1
+  )
+  SELECT
+    (SELECT count(*)::integer FROM hits
+     WHERE in_category AND in_price) AS total,
+    (SELECT coalesce(json_agg(json_build_object('id', id,
+       'name', name, 'category', category, 'price', price)
+       ORDER BY place), '[]') FROM page) AS data,
+    json_build_object(
+      'categories', (SELECT coalesce(json_agg(c
+         ORDER BY count DESC, name), '[]') FROM by_category AS c),
+      'prices', (SELECT coalesce(json_agg(p
+         ORDER BY "from"), '[]') FROM by_price AS p)
+    ) AS facets`;</pre>
+<p>Baca dari atas ke bawah. <code>wanted</code> menyusun pertanyaannya. <code>hits</code> menemukan semua produk yang cocok, dan mencatat apakah ia lolos setiap filter. <code>page</code> mengambil 20 teratas, dan dua bagian lain menghitung facet. Bagian kedua file menjalankannya, dan mencoba lagi dengan ejaan yang diperbaiki jika hasilnya kosong:</p>
+<pre>export async function searchProducts(query: URLSearchParams) {
+  const q = parseText(query, "q", 100);
+  const category = parseText(query, "category", 50) || null;
+  const maxPrice = parsePrice(query, "max_price");
+  const sort = parseChoice(query, "sort", Object.keys(SORTS));
+  const sql = findSql(SORTS[sort ?? "relevance"]!);
+
+  const find = async (words: string): Promise&lt;Answer&gt; =&gt; {
+    const found = await catalogDb.query&lt;Answer&gt;(
+      sql, [words, category, maxPrice]);
+    return found.rows[0]!;
+  };
+  const answer = await find(q);
+  if (answer.total &gt; 0) return { ...answer, corrected_to: null };
+
+  const fixed = await catalogDb.query&lt;{ words: string }&gt;(
+    "SELECT fix_typos($1) AS words", [q],
+  );
+  const words = fixed.rows[0]?.words ?? q;
+  if (words === q.toLowerCase()) {
+    return { ...answer, corrected_to: null };
+  }
+  const second = await find(words);
+  return { ...second, corrected_to: second.total &gt; 0 ? words : null };
+}</pre>
+<p><code>parseText</code> dan <code>parsePrice</code> tetap seperti di pelajaran 36, dan pembagian halaman tidak diulang di sini. Alamatnya masih <code>GET /products?q=...</code>. Jawabannya sudah berbentuk object, jadi <code>facets</code> dan <code>corrected_to</code> bisa ditambah tanpa merusak aplikasi HP. Untuk <code>q=tefln&amp;max_price=150000</code>, isinya:</p>
+<pre>{
+  "total": 5,
+  "data": [
+    { "id": 6, "name": "Wajan anti lengket 24 cm", ... },
+    { "id": 9, "name": "Loyang kue anti lengket", ... },
+    ...
+  ],
+  "facets": {
+    "categories": [{ "name": "Alat masak", "count": 4 },
+                   { "name": "Kebersihan", "count": 1 }],
+    "prices": [{ "from": 0, "count": 4 },
+               { "from": 100000, "count": 2 },
+               { "from": 200000, "count": 1 }]
+  },
+  "corrected_to": "teflon"
+}</pre>
+<p>Jumlah di <code>prices</code> adalah 7, bukan 5, karena facet harga tidak ikut disaring oleh <code>max_price</code>. Itu persis aturan tadi.</p>
+<p>Stok sengaja tidak menjadi filter. Stok milik modul Pesanan (<a href="41-modular-monolith.html">pelajaran 41</a>) dan berubah di setiap pembelian. Halaman hasil menanyakannya untuk 20 produk yang tampil, dan checkout tetap memeriksanya lagi.</p>
+
+<h3 id="k-batas">Seberapa cepat, dan di mana batasnya?</h3>
+<p>Kami menggandakan katalog contoh menjadi 40.000 dan 400.000 produk, lalu menjalankan <code>searchProducts</code> dari Node.js. Waktunya sudah termasuk facet:</p>
+<div class="scroll"><table>
+<tr><th>Pencarian</th><th>Yang cocok, dari 40.000</th><th>40.000 produk</th><th>400.000 produk</th></tr>
+<tr><td>teflon</td><td>7.000</td><td>12 ms</td><td>138 ms</td></tr>
+<tr><td>wajan anti lengket</td><td>4.000</td><td>7 ms</td><td>88 ms</td></tr>
+<tr><td>panci teflon</td><td>1.000</td><td>3 ms</td><td>26 ms</td></tr>
+<tr><td>wajn (diperbaiki dulu)</td><td>7.000</td><td>11 ms</td><td>115 ms</td></tr>
+<tr><td>panci presto seri 512</td><td>1</td><td>0,6 ms</td><td>0,7 ms</td></tr>
+<tr><td><code>ILIKE</code>, kata apa pun</td><td>-</td><td>22-25 ms</td><td>110-133 ms</td></tr>
+</table></div>
+<p>Mencari satu produk tetap cepat di katalog mana pun. Yang mahal adalah kata yang cocok dengan <b>banyak</b> produk: semuanya harus dinilai dan dihitung sebelum 20 teratas diketahui. Untuk toko dengan 40.000 produk, ini lebih dari cukup. Dengan 400.000 produk, kata umum mulai terasa.</p>
+<p>Apakah database sanggup saat ramai? Dengan empat koneksi, database uji menjawab 474 pencarian per detik. Perkiraan puncak promo besar sekitar 100 pencarian per detik.</p>
+<p class="note"><b>Lingkungan uji</b>: satu laptop yang juga dipakai pekerjaan lain, PostgreSQL 17 dengan 2 CPU dan 2 GB memori, nilai tengah dari sembilan kali jalan. Perkiraan puncak: 5.140 permintaan per detik pada promo terakhir, 10 permintaan per kunjungan, dan sekitar satu pencarian di setiap lima kunjungan. Semuanya estimasi cerita.</p>
+<h4>Satu kata yang membuat query seratus kali lebih lambat</h4>
+<p>Versi pertama kode kami tidak memakai <code>MATERIALIZED</code> pada <code>wanted</code>. Hasilnya benar, dan pada 40 produk tidak ada yang terasa aneh. Pada 40.000 produk, "teflon" butuh <b>1.287 ms</b>. PostgreSQL menggabungkan <code>wanted</code> ke query utamanya, sehingga aturan sinonim dibaca ulang untuk setiap produk yang cocok. <code>MATERIALIZED</code> menyuruhnya menghitung sekali, dan waktunya menjadi 12 ms. Uji pencarian dengan jumlah data yang sebenarnya, bukan dengan contoh kecil.</p>
+<h4>Yang tidak dimiliki pencarian teks PostgreSQL</h4>
+<ul>
+<li><b>Kelangkaan kata</b> tidak dihitung, seperti yang sudah dibahas.</li>
+<li><b>Salah ketik dan sinonim</b> harus dirangkai sendiri. Search engine khusus menyediakannya sebagai setelan.</li>
+<li><b>Hasil sambil mengetik</b> bisa dibuat dengan awalan, misalnya <code>to_tsquery('indonesian', 'waj:*')</code>, tetapi jumlah pencariannya berlipat.</li>
+<li><b>Bebannya jatuh ke database yang sama dengan pesanan.</b> Batas dua detik per query pada <code>shop_catalog</code> dari pelajaran 36 menjaga checkout dari pencarian yang macet.</li>
+</ul>
+
+<h3 id="k-coba">Coba sendiri: enam produk sudah cukup</h3>
+<p>Bagian ini boleh dicoba atau dibaca saja. Nyalakan database dari <a href="07-sql-dasar-dengan-postgresql.html">pelajaran 7</a> di folder <code>latihan-sql</code>, lalu buat database terpisah:</p>
+<pre>docker compose up -d --wait
+docker compose exec db psql -U postgres -c 'CREATE DATABASE search_practice'
+docker compose exec db psql -U postgres -d search_practice</pre>
+<p>Buat enam produk:</p>
+<pre>CREATE TABLE products (
+  id          integer PRIMARY KEY,
+  name        text NOT NULL,
+  category    text NOT NULL,
+  description text NOT NULL DEFAULT ''
+);
+INSERT INTO products VALUES
+  (1, 'Wajan 28 cm', 'Alat masak',
+   'Wajan besi untuk menumis dan menggoreng.'),
+  (3, 'Spatula kayu', 'Alat masak',
+   'Tidak menggores wajan anti lengket.'),
+  (6, 'Wajan anti lengket 24 cm', 'Alat masak',
+   'Ringan dan mudah dibersihkan.'),
+  (7, 'Wajan keramik anti lengket 28 cm', 'Alat masak',
+   'Lapisan keramik, gagang tahan panas.'),
+  (8, 'Panci anti-lengket 18 cm', 'Alat masak',
+   'Untuk saus dan bubur, tidak mudah gosong.'),
+  (27, 'Pengupas kentang', 'Pisau',
+   'Bilah berputar, cocok juga untuk wortel.');</pre>
+<p>Tempelkan tiga blok SQL dari bagian sebelumnya, berurutan: fungsi <code>clean_text</code>, kolom <code>search</code> beserta index-nya, lalu tabel sinonim beserta aturannya. Pesan <code>NOTICE</code> tentang "doesn't contain lexemes" berasal dari aturan kosong dan boleh diabaikan. Sekarang cari:</p>
+<pre>SELECT id, name FROM products
+WHERE search @@ search_query('teflon')
+ORDER BY ts_rank(search, search_query('teflon')) DESC, id;</pre>
+<p>Hasilnya:</p>
+<pre> id |               name               
+----+----------------------------------
+  6 | Wajan anti lengket 24 cm
+  7 | Wajan keramik anti lengket 28 cm
+  8 | Panci anti-lengket 18 cm
+  3 | Spatula kayu</pre>
+<p>Hapus aturannya dengan <code>DELETE FROM search_synonyms WHERE term = 'teflon';</code>, lalu cari lagi. Hasilnya kosong, seperti di Kasus. Coba juga kata dari dapurmu sendiri di <code>ts_lexize</code>. Setelah selesai, ketik <code>\q</code>, lalu hapus databasenya:</p>
+<pre>docker compose exec db psql -U postgres -c 'DROP DATABASE search_practice'</pre>
+<p>Jika muncul <code>database "search_practice" already exists</code>, database itu sisa percobaan sebelumnya. Jalankan perintah hapus di atas, lalu mulai lagi.</p>
+
+<h3 id="k-engine">Search engine khusus: mencoba usul Dimas</h3>
+<p>Dimas berhak mendapat jawaban yang diukur. Kami memasukkan 40 produk yang sama ke Meilisearch 1.60, dengan sinonim dan stop word yang sama, lalu menjalankan 25 kata uji yang sama:</p>
+<div class="scroll"><table>
+<tr><th>Cara mencari</th><th>Tanpa hasil</th><th>Hasil pertama benar</th></tr>
+<tr><td>Meilisearch, setelan bawaan</td><td>13</td><td>9</td></tr>
+<tr><td>Meilisearch dengan sinonim dan stop word</td><td>6</td><td>18</td></tr>
+<tr><td><b>PostgreSQL dengan semua lapisan</b></td><td><b>1</b></td><td><b>24</b></td></tr>
+</table></div>
+<p>Dua hal terlihat. Pertama, tanpa sinonim, Meilisearch juga <b>tidak</b> menemukan "teflon". Kedua, sisanya kalah karena imbuhan: "asah pisau" tidak menemukan "Pengasah pisau". Ini bukan bukti bahwa Meilisearch buruk. Kami memakai Bahasa Indonesia, hanya 25 kata, dan setelan yang belum dipoles. "wajn", misalnya, baru ditemukan setelah batas panjang katanya diturunkan dari lima menjadi empat huruf. Kesimpulannya lebih sempit: <b>mengganti mesin tidak menggantikan pekerjaan mengenal kata pembeli</b>.</p>
+<div class="scroll"><table>
+<tr><th></th><th>PostgreSQL</th><th>Meilisearch</th><th>OpenSearch</th></tr>
+<tr><td>Memori tambahan</td><td>Hampir tidak ada; index 5 MB</td><td>104 MB, 40.000 produk</td><td>873 MB, baru 40 produk</td></tr>
+<tr><td>Imbuhan Indonesia</td><td>Ada, tidak sempurna</td><td>Tidak ada</td><td>Ada, tidak sempurna</td></tr>
+<tr><td>Salah ketik</td><td>Dirangkai sendiri</td><td>Bawaan</td><td><code>fuzziness</code></td></tr>
+<tr><td>Data terbaru</td><td>Langsung</td><td>Setelah dikirim</td><td>Setelah dikirim</td></tr>
+</table></div>
+<p>OpenSearch berjalan dengan memori Java yang kami batasi 512 MB, dan sisanya dipakai program itu sendiri. OpenSearch adalah pecahan dari Elasticsearch, sehingga cara kerjanya mirip. Typesense sejenis dengan Meilisearch, dan tidak kami uji.</p>
+
+<h3 id="k-cocok">Menjaga index tetap cocok dengan database</h3>
+<p>Mulai dari sini, kita membahas biaya yang datang bersama sistem kedua. Sudut Dapur <b>belum</b> memasangnya, tetapi kamu akan menemuinya di banyak perusahaan. Kami membangun dan menguji seluruhnya di laptop.</p>
+<p>Cara polosnya, simpan produk lalu kirim ke search engine, punya celah yang sudah kamu kenal dari <a href="42-tabel-antrean-di-postgresql.html#k-outbox">pelajaran 42</a>. Program bisa mati di antaranya, dan harga lama tampil selamanya. Obatnya juga sama: <b>outbox</b>. Catat perubahan dalam transaction yang sama, lalu worker mengirimnya.</p>
+<p>Tabel <code>jobs</code> tidak cocok di sini, karena barisnya milik satu pesanan dan setiap kejadian harus dikerjakan. Untuk pencarian, hanya <b>keadaan terakhir</b> yang penting. Sepuluh perubahan harga cukup dikirim sekali, jadi satu produk cukup satu baris:</p>
+<pre>CREATE TABLE search_targets (name text PRIMARY KEY);
+CREATE SEQUENCE search_version_seq;
+CREATE TABLE search_outbox (
+  target     text NOT NULL
+             REFERENCES search_targets ON DELETE CASCADE,
+  product_id integer NOT NULL,
+  version    bigint NOT NULL
+             DEFAULT nextval('search_version_seq'),
+  changed_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (target, product_id)
+);
+
+CREATE FUNCTION note_product_change() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  INSERT INTO search_outbox (target, product_id)
+  SELECT name, coalesce(NEW.id, OLD.id) FROM search_targets
+  ON CONFLICT (target, product_id)
+  DO UPDATE SET version = excluded.version;
+  RETURN NULL;
+END $$;
+
+CREATE TRIGGER products_search_change
+AFTER INSERT OR UPDATE OR DELETE ON products
+FOR EACH ROW EXECUTE FUNCTION note_product_change();</pre>
+<p><b>Trigger</b> adalah fungsi yang dijalankan database setiap kali baris berubah, termasuk saat seseorang mengubah harga lewat <code>psql</code>. <code>version</code> selalu naik, dan gunanya terlihat di worker:</p>
+<pre>import { db } from "../db.ts";
+import { engine, finishTask } from "./engine.ts";
+
+type Change = { product_id: number; version: string };
+
+// Mengirim satu kelompok. Hasilnya jumlah produk yang dikirim.
+export async function syncOnce(target: string): Promise&lt;number&gt; {
+  const { rows: changes } = await db.query&lt;Change&gt;(
+    `SELECT product_id, version FROM search_outbox
+     WHERE target = $1 ORDER BY version LIMIT 1000`, [target]);
+  if (changes.length === 0) return 0;
+
+  const ids = changes.map((change) =&gt; change.product_id);
+  const { rows: products } = await db.query&lt;{ id: number }&gt;(
+    `SELECT id, name, category, price, description
+     FROM products WHERE id = ANY($1) AND is_listed`, [ids]);
+  const present = new Set(products.map((product) =&gt; product.id));
+  const gone = ids.filter((id) =&gt; !present.has(id));
+
+  const documents = `/indexes/${target}/documents`;
+  if (products.length &gt; 0) await send("PUT", documents, products);
+  if (gone.length &gt; 0) {
+    await send("POST", `${documents}/delete-batch`, gone);
+  }
+
+  // Baris yang berubah lagi selama pengiriman tidak ikut terhapus.
+  await db.query(
+    `DELETE FROM search_outbox AS o
+     USING unnest($2::integer[], $3::bigint[]) AS sent(id, version)
+     WHERE o.target = $1 AND o.product_id = sent.id
+       AND o.version = sent.version`,
+    [target, ids, changes.map((change) =&gt; change.version)]);
+  return changes.length;
+}
+
+async function send(method: string, path: string, body: unknown) {
+  const { taskUid } = await engine&lt;{ taskUid: number }&gt;(
+    method, path, body);
+  await finishTask(taskUid);
+}</pre>
+<p><code>engine</code> adalah pembungkus kecil untuk <code>fetch</code>: ia menambahkan alamat dan kunci, memberi batas waktu, dan melempar error jika jawabannya bukan 2xx. Empat hal membuat kode di atas aman:</p>
+<ol>
+<li><b>Yang dicatat hanya nomor produk.</b> Isinya dibaca saat dikirim, jadi yang terkirim selalu keadaan terbaru, dan urutan kabar tidak lagi penting.</li>
+<li><b>Baris dihapus hanya jika <code>version</code> masih sama.</b> Jika harga berubah lagi saat pengiriman berjalan, barisnya bertahan dan dikirim sekali lagi.</li>
+<li><b>Produk yang disembunyikan ikut dihapus dari index.</b> Tanpa langkah ini, produk yang sudah ditarik masih bisa ditemukan.</li>
+<li><b>Mengirim dua kali tidak merusak apa pun</b>, karena isinya ditimpa dengan nomor produk yang sama. Itulah idempotent.</li>
+</ol>
+<p>Worker-nya hanya satu, dijaga dengan <code>pg_advisory_lock</code>. Dua worker bisa membaca produk yang sama pada waktu berbeda, lalu yang membawa isi lama selesai belakangan.</p>
+<h4>202 bukan berarti selesai</h4>
+<p>Meilisearch menjawab <code>202</code> begitu kiriman <b>diterima</b>, lalu mengerjakannya belakangan. Kami mengirim produk tanpa <code>id</code>. Jawabannya tetap 202, dan kegagalannya hanya terlihat di status tugasnya:</p>
+<pre>{"taskUid":51,"status":"enqueued", ...}
+
+Document doesn't have a `id` attribute: `{"name":"tanpa id"}`.</pre>
+<p>Karena itu <code>finishTask</code> menunggu status <code>succeeded</code> sebelum baris outbox dihapus. Elasticsearch dan OpenSearch punya jebakan serupa: kiriman <code>_bulk</code> bisa menjawab 200 walaupun sebagian barisnya gagal, jadi periksa <code>errors</code> di dalam jawabannya.</p>
+<h4>Pencocokan malam</h4>
+<p>Sebaik apa pun kodenya, dua tempat penyimpanan suatu saat akan berbeda. Sekali semalam, sebuah program membandingkan semua produk dan memasukkan yang berbeda ke outbox. Kami menghapus satu produk dan merusak satu produk langsung di search engine, lalu menjalankannya dua kali:</p>
+<pre>{"event":"search_compared","checked":40000,"wrong":1,"missing":1}
+{"event":"search_compared","checked":40000,"wrong":0,"missing":0}</pre>
+<p>Angka pertama yang tidak nol berarti ada celah yang belum ditemukan. Perbaiki datanya, lalu cari penyebabnya. Pantau juga umur baris tertua di outbox, seperti alert <code>JobsTooOld</code> di pelajaran 42.</p>
+
+<h3 id="k-ulang">Membangun ulang index tanpa mati</h3>
+<p>Setelan seperti cara memecah kata sering hanya berlaku untuk data yang dimasukkan sesudahnya. Mengubahnya berarti mengisi ulang seluruh index. Mengosongkan lalu mengisi index yang sedang dipakai membuat pembeli melihat "Tidak ada produk" selama proses berjalan. Cara amannya: <b>bangun yang baru di sebelahnya, lalu tukar</b>.</p>
+<pre>import { db } from "../db.ts";
+import { log } from "../log.ts";
+import { engine, finishTask } from "./engine.ts";
+import { settings } from "./settings.ts";
+
+const LIVE = "products", NEXT = "products_next";
+type Task = { taskUid: number };
+const run = async (method: string, path: string, body?: unknown) =&gt;
+  finishTask((await engine&lt;Task&gt;(method, path, body)).taskUid);
+
+// 1. Index baru yang kosong, dengan setelan baru.
+await run("POST", "/indexes", { uid: NEXT, primaryKey: "id" });
+await run("PATCH", `/indexes/${NEXT}/settings`, settings);
+
+// 2. Mulai sekarang setiap perubahan dicatat untuk keduanya,
+//    lalu semua produk diantrekan untuk index baru.
+await db.query("INSERT INTO search_targets VALUES ($1)", [NEXT]);
+await db.query(
+  `INSERT INTO search_outbox (target, product_id)
+   SELECT $1, id FROM products ON CONFLICT DO NOTHING`, [NEXT]);
+log("info", "rebuild_started");
+
+// 3. Worker yang mengisi. Tunggu sampai antreannya habis.
+for (;;) {
+  const { rows } = await db.query&lt;{ waiting: number }&gt;(
+    `SELECT count(*)::integer AS waiting FROM search_outbox
+     WHERE target = $1`, [NEXT]);
+  if (rows[0]!.waiting === 0) break;
+  await new Promise((done) =&gt; setTimeout(done, 1000));
+}
+
+// 4. Jumlahnya harus masuk akal sebelum ditukar.
+const listed = await db.query&lt;{ total: number }&gt;(
+  "SELECT count(*)::integer AS total FROM products WHERE is_listed");
+const stats = await engine&lt;{ numberOfDocuments: number }&gt;(
+  "GET", `/indexes/${NEXT}/stats`);
+const difference = Math.abs(
+  stats.numberOfDocuments - listed.rows[0]!.total);
+if (difference &gt; 100) {
+  throw new Error(`Selisih ${difference} produk, tidak ditukar`);
+}
+await run("POST", "/swap-indexes", [{ indexes: [LIVE, NEXT] }]);
+log("info", "rebuild_swapped", { documents: stats.numberOfDocuments });
+await db.end();</pre>
+<p><code>settings</code> berisi sinonim, stop word, dan kolom yang bisa dicari atau disaring. File itu ada di Git, jadi index bisa dibuat lagi dari nol. Kunci programnya ada di langkah 2. Begitu nama index baru masuk <code>search_targets</code>, trigger mencatat setiap perubahan dua kali, satu untuk tiap index. Pengisian awal juga lewat outbox yang sama, jadi tidak ada dua program yang saling menimpa.</p>
+<p>Kami menjalankannya untuk 40.000 produk, sambil empat pengunjung terus mencari dan harga terus berubah:</p>
+<div class="scroll"><table>
+<tr><th>Selama 20 detik</th><th>Hasil</th></tr>
+<tr><td>Pencarian</td><td>3.344</td></tr>
+<tr><td>Pencarian yang gagal atau kosong</td><td><b>0</b></td></tr>
+<tr><td>Perubahan harga</td><td>784</td></tr>
+<tr><td>Produk yang berbeda setelahnya</td><td><b>0</b> dari 40.000</td></tr>
+</table></div>
+<ul>
+<li><b>Index lama jangan langsung dihapus.</b> Setelah ditukar, isinya ada di <code>products_next</code> dan masih menerima perubahan. Jika hasil pencarian ternyata buruk, tukar sekali lagi. Hapus setelah beberapa hari, bersama barisnya di <code>search_targets</code>. Program tadi berhenti dengan error jika <code>products_next</code> dari pembangunan sebelumnya masih ada.</li>
+<li><b>Jangan mengulang penukaran tanpa memeriksa.</b> Permintaan kedua menukarnya kembali ke index lama.</li>
+<li><b>Bandingkan setelah menukar.</b> Kiriman yang sedang di jalan tepat saat penukaran bisa mendarat di index yang salah. Celahnya sempit, dan pencocokan tadi menangkapnya.</li>
+</ul>
+<p>Di Elasticsearch dan OpenSearch, gagasannya sama dengan nama lain. Aplikasi memakai <b>alias</b> <code>products</code>, dan alias itu dipindah dari <code>products_1</code> ke <code>products_2</code> dalam satu perintah.</p>
+
+<h3 id="k-mati">Saat search engine mati</h3>
+<p>Bayu bertanya apakah toko ikut berhenti. Jawabannya tergantung kode kita. Halaman produk, keranjang, checkout, dan daftar kategori tidak boleh menyentuh search engine. Kotak pencarian sendiri punya jalan cadangan:</p>
+<pre>import { searchProducts } from "../catalog/search.ts";
+import { catalogDb } from "../db.ts";
+import { log } from "../log.ts";
+import { engine } from "./engine.ts";
+
+type Product = {
+  id: number; name: string; category: string; price: number;
+};
+let skipUntil = 0;
+
+export async function findProducts(query: URLSearchParams) {
+  if (Date.now() &gt;= skipUntil) {
+    try {
+      const { hits } = await engine&lt;{ hits: { id: number }[] }&gt;(
+        "POST", "/indexes/products/search",
+        { q: query.get("q"), limit: 20,
+          attributesToRetrieve: ["id"] }, 300);
+      return { data: await loadProducts(hits.map((hit) =&gt; hit.id)) };
+    } catch (error) {
+      skipUntil = Date.now() + 10_000;     // jangan coba dulu
+      log("warn", "search_fallback", { error: String(error) });
+    }
+  }
+  return searchProducts(query);            // PostgreSQL
+}
+
+// Harga dan status tampil selalu dari database.
+async function loadProducts(ids: number[]) {
+  const { rows } = await catalogDb.query&lt;Product&gt;(
+    `SELECT p.id, p.name, p.category, p.price
+     FROM unnest($1::integer[]) WITH ORDINALITY AS hit(id, place)
+     JOIN products AS p USING (id)
+     WHERE p.is_listed ORDER BY hit.place`, [ids]);
+  return rows;
+}</pre>
+<p>Tiga keputusan ada di sini:</p>
+<ul>
+<li><b>Timeout 300 ms.</b> Mesin yang mati langsung ditolak, tetapi mesin yang <b>macet</b> tidak menjawab sama sekali. Tanpa batas waktu, setiap pencarian menggantung.</li>
+<li><b>Berhenti mencoba selama 10 detik.</b> Kalau tidak, setiap pembeli membayar 300 ms itu.</li>
+<li><b>Harga selalu dari database.</b> Search engine hanya memberi nomor produk dan urutannya. Kalau index tertinggal, urutannya mungkin sedikit basi, tetapi harga yang tampil tetap benar.</li>
+</ul>
+<div class="scroll"><table>
+<tr><th>Uji kami</th><th>Pencarian</th><th>Gagal</th><th>Paling lama</th></tr>
+<tr><td>Dimatikan di tengah jalan</td><td>1.540</td><td><b>0</b></td><td>80 ms</td></tr>
+<tr><td>Dibekukan, tidak menjawab</td><td>2.815</td><td><b>0</b></td><td>335 ms</td></tr>
+</table></div>
+<p>Selama mesin mati, ratusan perubahan harga menunggu di outbox. Sepuluh detik setelah mesin hidup, antreannya kosong dan tidak ada produk yang berbeda.</p>
+<p>Perhatikan jalan cadangannya: <code>searchProducts</code>, pencarian PostgreSQL yang baru kita buat. Kalau suatu hari toko pindah ke search engine khusus, pekerjaan ini tidak terbuang.</p>
+<div class="quote"><b>Bayu <span>DevOps</span></b>Cadangan yang tidak pernah dipakai biasanya sudah rusak saat dibutuhkan. Kalau nanti kita memasang mesinnya, saya mau ia dimatikan sengaja sebulan sekali, di jam sepi.</div>
+
+<h3 id="k-ukur">Mengukur mutu pencarian</h3>
+<p>"Rasanya lebih baik" tidak bisa dipakai untuk memilih. Ada dua cara mengukur, dan keduanya dibutuhkan.</p>
+<h4>Sebelum rilis: daftar uji</h4>
+<p>Ambil kata yang benar-benar dicari orang. Untuk setiap kata, seseorang yang mengenal barangnya menulis produk mana yang benar. Daftar ini disebut <b>judgment list</b>. Lalu jalankan setiap cara mencari terhadap daftar yang sama:</p>
+<div class="scroll"><table>
+<tr><th>Ukuran</th><th>Pertanyaannya</th><th><code>ILIKE</code></th><th>Trigram</th><th>Semua lapisan</th></tr>
+<tr><td><b>Tanpa hasil</b></td><td>Berapa kata yang berakhir kosong?</td><td>21 dari 25</td><td>14</td><td><b>1</b></td></tr>
+<tr><td><b>Recall@5</b></td><td>Dari produk yang benar, berapa bagian yang masuk lima teratas?</td><td>0,14</td><td>0,44</td><td><b>0,94</b></td></tr>
+<tr><td><b>Precision@5</b></td><td>Dari lima teratas yang tampil, berapa bagian yang benar?</td><td><b>1,00</b></td><td>0,73</td><td>0,75</td></tr>
+</table></div>
+<p>Lihat baris terakhir: <code>ILIKE</code> tampak sempurna. Ia hanya menampilkan sesuatu untuk empat kata, dan yang sedikit itu benar. <b>Satu ukuran saja bisa menipu.</b> Recall dan precision sering tarik-menarik: menampilkan lebih banyak menaikkan yang pertama dan menurunkan yang kedua.</p>
+<p>Daftar uji juga memuat "termos" dan "blender", yang tidak dijual. Jawaban yang benar untuk keduanya adalah kosong. Satu kata yang masih gagal adalah "penanak kukus", dan kami membiarkannya di daftar.</p>
+<p class="note"><b>Batas uji kami</b>: 25 kata dan 40 produk itu sedikit, dan sebagian aturan sinonim ditulis dengan melihat kata yang sama. Angka di toko sungguhan akan lebih rendah. Pakai ratusan kata dari catatan pencarian, dan simpan sebagian yang tidak dilihat saat menulis aturan.</p>
+<h4>Sesudah rilis: catatan pencarian</h4>
+<pre>CREATE TABLE search_log (
+  id            bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  words         text NOT NULL,
+  results       integer NOT NULL,
+  clicked_place integer,
+  searched_at   timestamptz NOT NULL DEFAULT now()
+);
+
+SELECT words, count(*) AS searches
+FROM search_log WHERE results = 0
+GROUP BY words ORDER BY searches DESC LIMIT 20;
+
+   words   | searches 
+-----------+----------
+ teflon    |       64
+ tumbler   |       21
+ box makan |       17</pre>
+<p>Isinya contoh kecil buatan kami. Query ini menjawab pertanyaan Sari, dan hasilnya adalah daftar kerja setiap Senin. Setiap kata masuk ke salah satu dari tiga kelompok: barangnya ada (tambah sinonim), salah ketik (periksa perbaikannya), atau memang tidak dijual (kabari bagian pembelian). Pantau juga berapa persen pencarian yang berakhir dengan klik, dan di urutan ke berapa kliknya.</p>
+<p><b>Klik punya bias.</b> Baris teratas sering diklik karena letaknya, bukan karena paling cocok. Jangan otomatis menaikkan yang sering diklik.</p>
+
+<h3 id="k-aman">Keamanan pencarian</h3>
+<h4>Di PostgreSQL</h4>
+<ul>
+<li><b>Kata pembeli hanya masuk lewat <code>$1</code> dan <code>plainto_tsquery</code>.</b> Fungsi itu menganggap semua tanda sebagai teks biasa. <code>to_tsquery</code> punya bahasa sendiri dan gagal dengan <code>syntax error in tsquery</code> hanya karena pembeli mengetik dua kata. Kami mengirim <code>' OR 1=1 &amp; | ! ( :*</code> ke kode baru, dan jawabannya sekadar kosong.</li>
+<li><b>Hak akses tetap kecil.</b> <code>shop_catalog</code> hanya mendapat <code>SELECT</code> pada <code>products</code>, <code>search_words</code>, dan <code>search_rules</code>.</li>
+<li><b>Batas 100 huruf dan rate limiting</b> dari <a href="36-keamanan-dasar-aplikasi.html#k-batas">pelajaran 36</a> tetap berlaku, karena pencarian termasuk halaman yang paling mahal.</li>
+</ul>
+<h4>Catatan pencarian bisa memuat data pribadi</h4>
+<p>Orang kadang menempel nomor HP atau email di kotak pencarian. Samarkan sebelum disimpan, jangan simpan ID pelanggan di sebelahnya, dan hapus catatan lama secara terjadwal. Kelompok datanya ada di <a href="37-data-sensitif-pelanggan.html">pelajaran 37</a>.</p>
+<pre>// Orang kadang menempel nomor HP atau email di kotak pencarian.
+export function wordsForLog(text: string): string {
+  return text.toLowerCase().trim()
+    .replace(/\S+@\S+/g, "[email]")
+    .replace(/\+?\d[\d\s-]{6,}\d/g, "[nomor]");
+}</pre>
+<pre>0000-0000-0001           =&gt; [nomor]
+wulan@example.com panci  =&gt; [email] panci
+panci 5 liter            =&gt; panci 5 liter</pre>
+<h4>Di search engine khusus</h4>
+<p>Search engine adalah database kedua. Kalau terbuka ke internet tanpa kunci, seluruh isinya bisa disalin atau dihapus orang lain.</p>
+<div class="scroll"><table>
+<tr><th>Penjaga</th><th>Mengapa</th></tr>
+<tr><td>Hanya di jaringan pribadi, tanpa port ke internet</td><td>Pembeli berbicara dengan toko, dan toko berbicara dengan mesinnya</td></tr>
+<tr><td>Kunci utama tidak dipakai aplikasi</td><td>Buat kunci yang hanya boleh mencari di satu index</td></tr>
+<tr><td>Hanya data yang boleh dilihat umum</td><td>Harga beli, catatan pemasok, dan data pelanggan tidak pernah dikirim ke index</td></tr>
+<tr><td>Pasang pembaruan keamanan</td><td>Ini program yang menerima teks dari orang asing</td></tr>
+</table></div>
+<p>Kami membuat kunci yang hanya boleh mencari di <code>products</code>, lalu mencobanya untuk hal lain:</p>
+<pre>POST   /indexes/products/search   200
+DELETE /indexes/products          403 invalid_api_key
+GET    /keys                      403 invalid_api_key
+tanpa kunci                       401</pre>
+<p>Index tidak perlu dibackup seperti database, karena bisa dibangun ulang dari database. Yang perlu disimpan adalah setelan dan sinonimnya, dan tempatnya di Git.</p>
+
+<h3 id="k-biaya">Biaya, dan kapan perlu pindah</h3>
+<div class="scroll"><table>
+<tr><th>Pilihan</th><th>Tagihan tambahan per bulan</th><th>Pekerjaan</th></tr>
+<tr><td><b>PostgreSQL</b></td><td><b>Rp0</b></td><td>Satu developer, empat hari, lalu satu jam per minggu untuk sinonim</td></tr>
+<tr><td>Meilisearch, satu server 2 vCPU/4 GB</td><td>Sekitar Rp443 ribu</td><td>Ditambah outbox, worker, pencocokan, alert, dan pembaruan versi</td></tr>
+<tr><td>OpenSearch, tiga server yang sama</td><td>Sekitar Rp1,3 juta</td><td>Sama, ditambah merawat cluster</td></tr>
+<tr><td>Layanan terkelola yang ditagih per pencarian</td><td>Sekitar Rp33 juta</td><td>Tanpa server, tetapi pengiriman data tetap dibuat sendiri</td></tr>
+</table></div>
+<p>Baris terakhir mengejutkan Bu Ratna. Hitungannya: 120.000 pencarian sehari, atau 3,6 juta sebulan, dikali $0,50 per 1.000 pencarian. Untuk toko dengan 10.000 pencarian sebulan, layanan yang sama bisa gratis. <b>Harga per pemakaian harus dihitung dengan angkamu sendiri.</b></p>
+<p class="note"><b>Asal harga</b>: contoh dari halaman harga <a href="https://www.digitalocean.com/pricing/droplets">DigitalOcean</a> ($24 per server) dan <a href="https://www.algolia.com/pricing">Algolia</a> (paket Grow), dibuka saat halaman ini ditulis, dengan kurs Rp18.442. Harga bisa berubah, dan layanan lain menagih dengan cara lain. Jumlah pencarian dan lama kerja adalah estimasi cerita.</p>
+<p>Jadi jawabannya hari ini: <b>belum perlu</b>. Tim menulis tanda kapan pertanyaan ini dibuka lagi:</p>
+<div class="scroll"><table>
+<tr><th>Tanda, dibuktikan dengan pengukuran</th><th>Langkah</th></tr>
+<tr><td>p99 pencarian melewati target 500 ms walaupun query sudah diperiksa</td><td>Pindahkan pencarian ke replica dulu, lalu pertimbangkan mesin khusus</td></tr>
+<tr><td>Pencarian mengambil CPU yang dibutuhkan checkout</td><td>Sama</td></tr>
+<tr><td>Pembeli butuh hasil sambil mengetik di katalog ratusan ribu produk</td><td>Coba Meilisearch atau Typesense dengan daftar uji</td></tr>
+<tr><td>Ada tim yang setiap minggu mengatur relevansi, dan aturan PostgreSQL membatasinya</td><td>Elasticsearch atau OpenSearch</td></tr>
+</table></div>
+
+<h3 id="k-hasil">Hasil akhir</h3>
+<div class="scroll"><table>
+<tr><th></th><th>Sebelum</th><th>Sesudah</th></tr>
+<tr><td>Pencarian "teflon"</td><td>0 produk</td><td>Wajan anti lengket di urutan pertama</td></tr>
+<tr><td>25 kata uji, hasil pertama benar (diukur)</td><td>4</td><td><b>24</b></td></tr>
+<tr><td>Pencarian terberat yang diuji, 40.000 produk (diukur)</td><td>25 ms</td><td>12 ms, termasuk facet</td></tr>
+<tr><td>Pencarian yang berakhir kosong (estimasi cerita)</td><td>19%</td><td>6%</td></tr>
+<tr><td>Tagihan server</td><td>-</td><td>Tidak naik</td></tr>
+</table></div>
+<ul>
+<li><b>Untuk Bu Ratna:</b> empat hari kerja, tanpa tagihan baru. Sisa 6% sebagian besar barang yang memang tidak dijual, dan daftarnya sekarang dibaca bagian pembelian.</li>
+<li><b>Untuk Dimas:</b> Elasticsearch tetap harus diberi tahu bahwa teflon berarti anti lengket. Pekerjaan itu sudah selesai, dan mesinnya belum dibutuhkan.</li>
+<li><b>Untuk Sari:</b> selain teflon, yang sering kosong adalah tumbler dan box makan. Query-nya siap dijalankan setiap Senin.</li>
+<li><b>Untuk Bayu:</b> tidak ada mesin baru yang bisa mati. Jika nanti ada, pencarian jatuh ke PostgreSQL dalam 0,3 detik, dan checkout tidak pernah bergantung padanya.</li>
+</ul>
+<details class="ref"><summary>Rujukan bagian ini</summary><p class="note">PostgreSQL 17: kekurangan <code>LIKE</code> dan pengertian <code>tsvector</code>, <a href="https://www.postgresql.org/docs/17/textsearch-intro.html">Introduction</a>; bobot dan <code>ts_rank</code>, <a href="https://www.postgresql.org/docs/17/textsearch-controls.html">Controlling Text Search</a>; <code>ts_rewrite</code>, <a href="https://www.postgresql.org/docs/17/textsearch-features.html">Additional Features</a>; kamus <i>synonym</i> dan <i>thesaurus</i>, <a href="https://www.postgresql.org/docs/17/textsearch-dictionaries.html">Dictionaries</a>; <a href="https://www.postgresql.org/docs/17/ddl-generated-columns.html">Generated Columns</a>; <a href="https://www.postgresql.org/docs/17/pgtrgm.html">pg_trgm</a>. Pembuang imbuhan: <a href="https://snowballstem.org/algorithms/indonesian/stemmer.html">Snowball, Indonesian</a>. BM25: <a href="https://www.elastic.co/docs/reference/elasticsearch/index-settings/similarity">Elastic, Similarity settings</a>. Alias: <a href="https://www.elastic.co/docs/manage-data/data-store/aliases">Elastic, Aliases</a>. Analyzer bahasa: <a href="https://www.elastic.co/docs/reference/text-analysis/analysis-lang-analyzer">Elastic, Language analyzers</a>. Mengukur mutu: <a href="https://www.elastic.co/docs/reference/elasticsearch/rest-apis/search-rank-eval">Elastic, Ranking evaluation</a>. Meilisearch: <a href="https://www.meilisearch.com/docs/capabilities/full_text_search/relevancy/typo_tolerance_settings">Typo tolerance</a>, <a href="https://www.meilisearch.com/docs/capabilities/indexing/tasks_and_batches/async_operations">Tasks and asynchronous operations</a>, <a href="https://www.meilisearch.com/docs/reference/api/indexes/swap-indexes">Swap indexes</a>, <a href="https://www.meilisearch.com/docs/resources/self_hosting/security/basic_security">Securing your project</a>. <a href="https://docs.opensearch.org/latest/about/">OpenSearch</a>. <a href="https://typesense.org/docs/overview/what-is-typesense.html">Typesense</a>.</p></details>
+</section>
+
+<section id="kuis"><h2>Kuis</h2>
+<script type="application/json">
+[
+["Mengapa ILIKE '%teflon%' tidak menemukan wajan anti lengket?", ["Kolom name belum punya index untuk pencarian teks", "Hurufnya tidak ada di nama produk itu", "Huruf besar dan kecilnya berbeda"], 1, "ILIKE hanya mencocokkan huruf. Ia tidak tahu bahwa dua kata berbeda bisa berarti sama."],
+["Mengapa trigram juga gagal untuk \"teflon\"?", ["Trigram mengukur kemiripan huruf, bukan arti", "Trigram hanya bekerja untuk kata pendek", "Trigram baru bekerja jika ada search engine khusus"], 0, "Tidak ada satu pun potongan huruf yang sama, jadi nilainya 0."],
+["Mengapa kata \"teflon\" tidak ditulis saja di deskripsi setiap wajan?", ["Deskripsi tidak bisa dimasukkan ke index", "PostgreSQL menolak nama merek di dalam kolom teks biasa", "Harus diulang di setiap produk dan setiap kata baru"], 2, "Hubungan kata cukup disimpan sekali di sisi pencarian. Merek orang lain di deskripsi juga bisa menyesatkan."],
+["Apa yang disimpan inverted index?", ["Setiap kata beserta daftar produk yang memuatnya", "Setiap produk beserta jumlah penjualan dan stoknya", "Setiap pencarian beserta jumlah hasilnya"], 0, "Dengan begitu, pencarian langsung menuju produk yang memuat katanya."],
+["Untuk apa letak kata ikut disimpan di inverted index?", ["Mengurutkan produk menurut abjad", "Menghitung panjang nama produk untuk harga", "Memeriksa apakah dua kata berdampingan"], 2, "Frasa \"anti lengket\" hanya cocok jika letaknya berurutan."],
+["Mengapa kata pembeli harus melewati langkah yang sama dengan teks produk?", ["Agar kata pembeli tersimpan di tabel produk", "Agar bentuk akhirnya bisa sama dan cocok", "Agar pencarian tidak perlu memakai index"], 1, "\"Lengket\" dan \"lengket\" dianggap berbeda sebelum dirapikan."],
+["Apa yang dilakukan stemming?", ["Memecah kalimat menjadi kata yang terpisah satu per satu", "Membuang imbuhan agar bentuk kata yang serumpun sama", "Mengganti kata dengan sinonimnya"], 1, "\"Penggorengan\" dan \"menggoreng\" menjadi \"goreng\"."],
+["Kamus mengubah \"pengupas\" menjadi \"upas\", tetapi \"kupas\" tetap \"kupas\". Apa tindakan yang tepat?", ["Menambah aturan kupas ke pengupas di daftar pencarian", "Mengganti nama semua produk pengupas menjadi \"kupas\" saja", "Mematikan stemming untuk semua kata"], 0, "Pengecualian cukup dicatat, dan kata lain tetap mendapat manfaat stemming."],
+["Apa keuntungan kolom search yang GENERATED ALWAYS?", ["Isinya diperbarui oleh worker setiap malam", "Isinya dihitung saat dicari, jadi tidak memakai ruang database", "Isinya berubah dalam transaction yang sama dengan produk"], 2, "Tidak ada jeda dan tidak ada kode yang bisa lupa memperbaruinya."],
+["Isi fungsi clean_text diubah. Apa yang harus dilakukan pada kolom search?", ["Membuat ulang kolomnya, karena baris lama tidak berubah", "Tidak ada, PostgreSQL menghitung ulang semuanya", "Cukup menghapus index-nya tanpa mengubah kolom"], 0, "Hasil yang tersimpan tetap memakai versi fungsi yang lama."],
+["Mengapa daftar sinonim harus mengenal frasa?", ["PostgreSQL tidak bisa mencari satu kata", "Frasa membuat index lebih kecil", "\"Anti lengket\" adalah dua kata yang harus berdampingan"], 2, "Kamus sinonim biasa hanya mengganti satu kata dengan satu kata."],
+["Apa keuntungan memperluas pertanyaan dengan ts_rewrite dibanding kamus thesaurus?", ["Aturannya ditemukan sendiri oleh database dari isi produk", "Aturan baru langsung berlaku tanpa membangun ulang index", "Pertanyaannya tidak lagi memakai index"], 1, "Aturannya ada di tabel biasa, bukan di file server database."],
+["Aturannya ditulis: teflon berarti \"wajan anti lengket\". Apa yang terjadi pada \"panci teflon\"?", ["Hasilnya semua panci, ditambah semua wajan anti lengket", "Hasilnya kosong, karena harus panci sekaligus wajan", "Hasilnya sama dengan aturan \"anti lengket\""], 1, "Aturan cukup berisi arti kata itu. Jenis barangnya ditentukan pembeli."],
+["Mengapa sinonim punya arah?", ["Yang benar dari A ke B belum tentu benar dari B ke A", "PostgreSQL membaca tabel dari atas ke bawah", "Pembeli biasanya mengetik kata yang lebih panjang dahulu"], 0, "Pencari tumbler mau melihat botol minum. Kebalikannya belum tentu."],
+["Dengan apa kata yang salah ketik dibandingkan?", ["Dengan semua nama produk secara utuh", "Dengan kamus Bahasa Indonesia yang lengkap", "Dengan daftar kata yang dikenal toko"], 2, "Daftarnya kecil, dan memuat kata dari produk serta daftar sinonim."],
+["Kapan kode mencoba memperbaiki ejaan?", ["Hanya jika pencarian pertama tidak menemukan apa pun", "Pada setiap pencarian, sebelum query pertama dijalankan", "Hanya jika pembeli menekan tombol khusus"], 0, "Dengan begitu, ejaan yang sudah benar tidak pernah diubah."],
+["\"Kulkas\" diubah menjadi \"kupas\". Apa cara mencegahnya?", ["Menambah kulkas palsu ke daftar produk", "Menghapus kata kupas dari semua produk", "Mencatat kulkas sebagai kata yang dikenal"], 2, "Kata yang dikenal tidak diganti, sehingga hasilnya kosong dengan jujur."],
+["Mengapa Spatula kayu berada di bawah saat mencari \"teflon\"?", ["Harganya paling murah, dan hasil diurutkan dari yang mahal", "Katanya hanya ada di deskripsi, dengan bobot terkecil", "Produknya tidak punya stok di gudang"], 1, "Nama diberi tanda A dan deskripsi tanda D."],
+["Apa yang tidak dihitung ts_rank, tetapi dihitung BM25?", ["Seberapa sering kata muncul di satu produk", "Seberapa langka sebuah kata di seluruh katalog", "Di bagian mana kata itu ditemukan"], 1, "ts_rank hanya melihat produk itu sendiri."],
+["Mengapa angka penjualan diperkecil dengan ln sebelum dikalikan?", ["Agar produk laris tidak mengalahkan yang lebih cocok", "Agar angka penjualannya tidak terlihat pembeli", "Agar hitungannya bisa memakai index yang sudah terpasang"], 0, "Tanpa itu, spatula dengan 900 penjualan bisa naik di atas wajan."],
+["\"Alat masak\" sudah dipilih. Bagaimana menghitung facet kategori?", ["Dengan semua filter yang sedang dipilih", "Tanpa filter apa pun, termasuk kata pencarian", "Tanpa filter kategori, tetapi filter harga tetap berlaku"], 2, "Kalau ikut disaring pilihannya sendiri, kategori lain selalu 0."],
+["Pencarian mana yang paling berat bagi PostgreSQL?", ["Kata yang cocok dengan ribuan produk", "Kata yang hanya cocok dengan satu produk", "Kata yang tidak ada di katalog"], 0, "Semua yang cocok harus dinilai dan dihitung sebelum 20 teratas diketahui."],
+["Query pencarian cepat pada 40 produk, tetapi 1.287 ms pada 40.000. Apa penyebabnya di cerita ini?", ["Index GIN penuh, sehingga seluruh tabel dibaca dari disk lagi", "Node.js terlalu lambat membaca hasilnya", "Aturan sinonim dibaca ulang untuk setiap produk yang cocok"], 2, "MATERIALIZED membuatnya dihitung sekali, dan waktunya menjadi 12 ms."],
+["Apa yang terjadi saat Meilisearch dipasang tanpa daftar sinonim?", ["\"Teflon\" ditemukan karena mesinnya lebih pintar", "\"Teflon\" tetap tidak menemukan apa pun", "Mesinnya menolak semua pencarian"], 1, "Mesin apa pun harus diberi tahu bahwa kedua kata itu berhubungan."],
+["Harga disimpan, lalu dikirim langsung ke search engine. Apa bahayanya?", ["Harga tersimpan dua kali di tabel produk dengan nilai berbeda", "Program mati di antaranya, dan harga lama tertinggal", "Search engine mengubah harga di database"], 1, "Outbox mencatat perubahannya dalam transaction yang sama."],
+["Mengapa outbox pencarian cukup satu baris per produk?", ["Yang penting hanya keadaan terakhir produknya", "Search engine hanya menerima satu produk sehari", "PostgreSQL melarang nomor produk ditulis dua kali"], 0, "Sepuluh perubahan harga cukup dikirim sekali, dengan isi terbaru."],
+["Mengapa worker mencocokkan version sebelum menghapus baris outbox?", ["Agar worker lain tahu siapa yang mengirim", "Agar jumlah produk yang terkirim bisa dihitung", "Produk bisa berubah lagi selama pengiriman"], 2, "Jika version sudah naik, barisnya bertahan dan dikirim sekali lagi."],
+["Search engine menjawab 202 untuk kiriman produk. Apa artinya?", ["Diterima, tetapi belum tentu berhasil dikerjakan", "Sudah selesai, dan produknya bisa langsung dicari", "Ditolak karena isinya tidak lengkap"], 0, "Periksa status tugasnya sebelum menganggap kiriman itu selesai."],
+["Pencocokan malam menemukan satu produk berbeda. Apa tindakan yang tepat?", ["Menghapus seluruh index saat itu juga", "Mengabaikannya karena hanya satu", "Memperbaikinya, lalu mencari penyebabnya"], 2, "Selisih berarti ada celah di jalur pengiriman."],
+["Bagaimana cara membangun ulang index tanpa hasil kosong?", ["Kosongkan index, lalu isi secepat mungkin", "Isi index baru di sebelahnya, lalu tukar", "Matikan kotak pencarian sampai selesai"], 1, "Pembeli memakai index lama sampai yang baru lengkap."],
+["Mengapa index lama tetap disimpan beberapa hari setelah ditukar?", ["Agar pencarian memakai keduanya sekaligus", "Agar bisa ditukar kembali jika hasilnya buruk", "Agar database utama bisa dipulihkan dari isinya nanti"], 1, "Index lama juga tetap menerima perubahan selama masa itu."],
+["Search engine macet dan tidak menjawab. Apa yang melindungi pembeli?", ["Timeout pendek, lalu pencarian PostgreSQL", "Menunggu sampai mesinnya menjawab", "Mengirim ulang permintaan terus-menerus"], 0, "Mesin yang macet tidak memberi error, jadi harus ada batas waktu."],
+["Mengapa harga di hasil pencarian dibaca dari database?", ["Search engine tidak bisa menyimpan angka", "Database selalu lebih cepat daripada search engine", "Index bisa tertinggal, tetapi harga harus benar"], 2, "Mesin hanya memberi nomor produk dan urutannya."],
+["ILIKE mendapat precision 1,00 di uji kami. Mengapa itu menipu?", ["Ia hampir selalu kosong, dan yang sedikit itu benar", "Ia diuji dengan produk yang lebih sedikit", "Precision hanya berlaku untuk search engine khusus saja"], 0, "Lihat juga recall dan jumlah pencarian tanpa hasil."],
+["Apa itu recall@5?", ["Bagian lima teratas yang diklik pembeli", "Jumlah pencarian dalam lima menit terakhir", "Bagian produk benar yang masuk lima teratas"], 2, "Bagian lima teratas yang benar disebut precision@5."],
+["Mengapa jumlah klik tidak boleh langsung menjadi nilai relevansi?", ["Klik tidak bisa dicatat di database", "Baris teratas sering diklik karena letaknya", "Pembeli tidak pernah mengklik hasil pertama"], 1, "Yang sudah di atas akan makin naik walaupun bukan yang paling cocok."],
+["Mengapa catatan pencarian perlu disamarkan?", ["Kata pencarian adalah rahasia dagang milik perusahaan", "Orang bisa mengetik nomor HP atau email di sana", "Database menolak teks yang terlalu panjang"], 1, "Kotak teks bebas bisa memuat data pribadi."],
+["Mengapa kata pembeli tidak dikirim ke to_tsquery?", ["Dua kata biasa saja sudah bisa membuatnya error", "Fungsi itu tidak mengenal Bahasa Indonesia", "Fungsi itu hanya menerima satu huruf"], 0, "plainto_tsquery menganggap semua tanda sebagai teks biasa."],
+["Kunci mana yang dipakai toko untuk mencari di search engine?", ["Kunci utama yang bisa melakukan semuanya", "Tidak perlu kunci di jaringan pribadi", "Kunci yang hanya boleh mencari di satu index"], 2, "Jika kuncinya bocor, isi index tidak bisa dihapus."],
+["Mengapa layanan terkelola paling mahal di kasus ini?", ["Tagihannya mengikuti jumlah pencarian yang banyak", "Produknya terlalu banyak untuk disimpan", "Layanannya tetap menuntut server tambahan di pihak toko"], 0, "Toko kecil dengan sedikit pencarian bisa mendapat jawaban sebaliknya."],
+["Tanda mana yang membuat tim membuka lagi pilihan search engine khusus?", ["Toko lain yang besar sudah memakainya", "Jumlah aturan sinonim sudah melewati sepuluh baris lebih", "p99 pencarian melewati target setelah query diperiksa"], 2, "Alasannya harus terukur di toko sendiri."],
+["Ulangan pelajaran 26: mengapa B-tree tidak menolong ILIKE '%bumbu%'?", ["B-tree hanya bisa menyimpan angka", "Awal katanya tidak diketahui, padahal isinya urut dari depan", "ILIKE selalu membandingkan huruf besar, sedangkan isinya huruf kecil"], 1, "Index trigram dipakai untuk potongan di tengah kata."],
+["Ulangan pelajaran 26: apa harga yang dibayar untuk setiap index?", ["Semua pembacaan menjadi lebih lambat", "Penulisan sedikit lebih berat, dan ruang bertambah", "Data lama tidak bisa diubah lagi"], 1, "Karena itu index dipasang untuk query yang memang ada."],
+["Ulangan pelajaran 42: apa inti pola outbox?", ["Data dan catatan kirimnya disimpan dalam satu transaction", "Data dikirim dulu, lalu disimpan di database jika berhasil", "Data dan kirimannya disimpan di dua database"], 0, "Keduanya tersimpan bersama, atau tidak sama sekali."],
+["Ulangan pelajaran 42: mengapa penerima harus idempotent?", ["Tugas selalu datang dengan urutan terbalik", "Worker tidak bisa membaca database", "Tugas yang sama bisa dikerjakan lebih dari sekali"], 2, "Worker bisa mati setelah mengirim, tetapi sebelum mencatat selesai."]
+]
+</script>
+</section>
+
+<section id="sumber"><h2>Sumber dan lanjutan</h2>
+<p>Baca <a href="https://www.postgresql.org/docs/17/textsearch-intro.html">PostgreSQL, Full Text Search: Introduction</a>, yang menjelaskan mengapa <code>LIKE</code> tidak cukup, lalu bagian <i>Query Rewriting</i> di <a href="https://www.postgresql.org/docs/17/textsearch-features.html">Additional Features</a>. Untuk melihat search engine khusus dari dekat, mulai dari <a href="https://www.elastic.co/docs/solutions/search/full-text">Elastic, Full-text search</a>. Semuanya berbahasa Inggris.</p>
+<p>Index, trigram, dan <code>EXPLAIN</code> dibahas di <a href="26-index.html">pelajaran 26</a>. Outbox dan worker dibahas di <a href="42-tabel-antrean-di-postgresql.html">pelajaran 42</a>. Jika perubahan produk juga dibutuhkan aplikasi lain, lihat <a href="43-rabbitmq.html">pelajaran 43</a>.</p>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+<nav class="pager" aria-label="Pindah pelajaran">
+<a href="../index.html#p57"><span>Sebelumnya</span>57. NoSQL</a>
+<a href="../index.html#p59"><span>Berikutnya</span>59. Data warehouse</a>
+</nav>
+</div>
+</article>
+</body>
+</html>

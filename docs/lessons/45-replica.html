@@ -92,7 +92,7 @@ ORDER BY 1, 2;</pre>
 
 <h3 id="k-dua">Primary dan replica: satu tempat menulis</h3>
 <p><b>Primary</b> adalah database utama, satu-satunya yang menerima perubahan. <b>Replica</b> adalah database kedua yang terus menyalin perubahan dari primary dan hanya bisa dibaca. Di dokumentasi PostgreSQL, replica disebut <b>standby</b>, dan standby yang bisa dibaca disebut <b>hot standby</b>.</p>
-<p>Di Sudut Dapur, primary bernama <code>db-1</code> dan replica bernama <code>db-2</code>. Keduanya server terpisah di jaringan privat. Satu query memberi tahu kamu sedang berada di mana:</p>
+<p>Di Sudut Dapur, primary bernama <code>db-1</code> dan replica bernama <code>db-2</code>. Keduanya server terpisah yang terhubung lewat alamat pribadi, <code>10.0.0.12</code> dan <code>10.0.0.13</code>. Satu query memberi tahu kamu sedang berada di mana:</p>
 <pre>-- di db-1, primary
 toko=# SELECT pg_is_in_recovery();
  f
@@ -134,7 +134,7 @@ ALTER SYSTEM SET max_slot_wal_keep_size = '20GB';</pre>
 <p><b>Hati-hati dengan slot.</b> Tanpa batas ukuran, replica yang mati berhari-hari membuat WAL menumpuk sampai disk <code>db-1</code> penuh, lalu toko ikut mati. Dengan batas 20 GB, toko tetap hidup, dan replica yang tertinggal terlalu jauh harus dibuat ulang. Pilih angka yang jauh di bawah sisa diskmu. Hapus juga slot milik replica yang tidak dipakai lagi dengan <code>pg_drop_replication_slot</code>.</p>
 <p>Lalu tambahkan satu baris izin di <code>pg_hba.conf</code> milik <code>db-1</code>, dan muat ulang dengan <code>SELECT pg_reload_conf();</code>:</p>
 <pre># hanya db-2, hanya dengan koneksi terenkripsi
-hostssl replication replicator 198.51.100.12/32 scram-sha-256</pre>
+hostssl replication replicator 10.0.0.13/32 scram-sha-256</pre>
 <p>Di <code>db-2</code>, siapkan <code>compose.yaml</code> dengan folder data yang masih kosong:</p>
 <pre>services:
   db:
@@ -145,7 +145,7 @@ hostssl replication replicator 198.51.100.12/32 scram-sha-256</pre>
       -c hot_standby_feedback=on
       -c max_slot_wal_keep_size=20GB
     ports:
-      - "198.51.100.12:5432:5432"   # jaringan privat
+      - "10.0.0.13:5432:5432"       # alamat pribadi
     volumes:
       - db-data:/var/lib/postgresql/data
       - ./ca.crt:/etc/ssl/toko/ca.crt:ro
@@ -510,7 +510,7 @@ toko=# SELECT pg_is_in_recovery();
 </section>
 <p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
 <nav class="pager" aria-label="Pindah pelajaran">
-<a href="../index.html#p44"><span>Sebelumnya</span>44. Pemisahan layanan</a>
+<a href="44-pemisahan-layanan.html"><span>Sebelumnya</span>44. Pemisahan layanan</a>
 <a href="../index.html#p46"><span>Berikutnya</span>46. Keputusan sharding</a>
 </nav>
 </div>
