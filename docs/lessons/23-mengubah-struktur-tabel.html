@@ -262,6 +262,7 @@ fi</pre>
 <p>Kami mencoba langkah 2 dengan migrasi yang pasti gagal, yaitu mewajibkan <code>shipping_fee</code> yang masih kosong. Skrip berhenti dengan exit code 1, dan ke-79 pesanan yang dikirim selama itu tetap diterima:</p>
 <pre>2026-12-26T09:56:36Z migrasi 1.4.75 GAGAL, 1.4.72 tetap berjalan</pre>
 <p>Lihat langkah 2 dan 4. Di keduanya, versi lama berjalan di atas tabel yang baru. Itu bukan kecelakaan, melainkan bagian dari setiap rilis.</p>
+<p class="note"><b>Kalau aplikasinya dua</b>, seperti nanti di <a href="27-load-balancer.html">Load balancer</a>, server pertama menjalankan migrasinya, dan server kedua hanya menemukan <code>0 migrasi baru</code>. Selama pergantian itu, versi lama dan baru sungguh melayani pembeli bersamaan.</p>
 <h4>Test dan image</h4>
 <p>Dua tempat di <a href="22-ci-cd.html">pelajaran 22</a> masih memuat <code>schema.sql</code>. Keduanya kini menjalankan file migrasi, sehingga file yang salah membuat pull request merah:</p>
 <ul>
@@ -279,7 +280,7 @@ compose exec -T db \
 <ul>
 <li>di antara migrasi dan pergantian aplikasi, pada setiap rilis;</li>
 <li>setelah rollback, kadang berjam-jam;</li>
-<li>saat aplikasinya sudah lebih dari satu dan diganti bergantian, seperti di <a href="../index.html#p27">Load balancer</a>;</li>
+<li>saat aplikasinya sudah lebih dari satu dan diganti bergantian, seperti di <a href="27-load-balancer.html">Load balancer</a>;</li>
 <li>pada skrip, laporan, atau worker yang diperbarui belakangan.</li>
 </ul>
 <p>Maka aturannya: <b>setiap keadaan tabel harus cocok untuk versi yang sedang berjalan dan versi sesudahnya</b>. Dengan kata lain, setiap migrasi harus aman untuk kode yang sudah ada di production <i>sebelum</i> migrasi itu.</p>
