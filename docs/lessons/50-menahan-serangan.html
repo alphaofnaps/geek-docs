@@ -1,0 +1,621 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>50. Menahan serangan: ransomware mengunci server</title>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/site.js"></script>
+</head>
+<body>
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Babak 4: Krisis · Pelajaran 50 · Peran Utama: DevOps</div>
+<h1>Menahan serangan: ransomware mengunci server</h1>
+<p class="meta">Buka lagi bila perlu: <a href="25-log-metrik-dan-p99.html">25. Log, metrik, dan p99</a>, <a href="37-data-sensitif-pelanggan.html">37. Data sensitif pelanggan (mengulang alur)</a></p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="kasus"><h2>Kasus</h2>
+<p>Beberapa bulan setelah tahun ke-6. Promo besar tinggal lima hari lagi, hari Sabtu. Senin pukul 01.43, pemantau dari luar mengirim alert: toko tidak bisa dibuka. Dimas yang sedang piket menyalakan ulang aplikasinya. Tidak menolong. Lalu Bayu masuk ke server database dan menemukan ini:</p>
+<pre>$ sudo ls -1 /var/lib/docker/volumes/toko_db-data/_data
+BACA_SAYA.txt
+base.locked
+global.locked
+pg_wal.locked
+...
+
+Isi BACA_SAYA.txt:
+Semua file Anda dikunci.
+Data pelanggan sudah kami salin.
+Bayar Rp750 juta dalam 72 jam,
+atau data itu kami sebarkan.
+Jangan menghubungi polisi.</pre>
+<ul class="talk">
+<li><b>Dimas</b><span>Saya nyalakan ulang semua servernya, ya? Atau langsung restore backup semalam.</span></li>
+<li><b>Bu Ratna</b><span>Kalau dibayar, apakah toko buka lagi sebelum Sabtu?</span></li>
+<li><b>Sari</b><span>Mereka bilang data pelanggan sudah disalin. Benarkah? Siapa yang harus kita kabari?</span></li>
+<li><b>Bayu</b><span>Tunggu. Jangan ada yang menyalakan ulang apa pun. Mereka mungkin masih di dalam.</span></li>
+</ul>
+<p>Tugasmu malam ini: mencatat semua yang terjadi, sementara tim menghentikan penyebarannya, menyimpan bukti, dan menutup pintu yang dipakai penyerang. Membangun toko lagi menunggu sampai itu selesai.</p>
+<p class="note"><b>Ransomware</b>: program jahat yang mengunci file dengan enkripsi, lalu pembuatnya meminta tebusan. Banyak penyerang sekarang juga menyalin datanya lebih dulu, agar punya ancaman kedua. Isi layar di atas adalah karangan untuk cerita. Halaman ini hanya membahas cara bertahan.</p>
+</section>
+
+<section id="pilihan"><h2>Pilihan yang tersedia</h2>
+<p>Ini yang biasa terpikir di menit pertama, diurutkan kira-kira dari yang paling sedikit usaha dan biayanya. Baris hijau adalah pilihan ideal untuk kasus ini.</p>
+<div class="scroll"><table>
+<tr><th>Pilihan</th><th>Alasan dipilih</th><th>Konsekuensi</th><th>Di kasus ini</th></tr>
+<tr><td><b>Menyalakan ulang</b></td><td>Sering menolong saat aplikasi macet, dan hanya satu perintah</td><td>File tetap terkunci. Bukti di memori hilang, dan program penyerang bisa ikut menyala lagi.</td><td>Sudah dicoba Dimas pada satu aplikasi. Tidak menolong.</td></tr>
+<tr><td><b>Mematikan semua server</b></td><td>Penyebaran dan penguncian berhenti saat itu juga</td><td>Memori hilang. Sistem yang sehat ikut mati.</td><td>Hanya untuk server yang jaringannya tidak bisa diputus</td></tr>
+<tr class="ideal"><td><b>Isolasi, simpan bukti, lalu lapor</b></td><td>Menghentikan penyebaran tanpa menghapus jejak. Bukti itu menunjukkan pintu yang harus ditutup.</td><td>Toko tetap mati selama beberapa jam pertama. Butuh orang yang tenang dan pembagian tugas.</td><td><b>Pilihan ideal</b></td></tr>
+<tr><td><b>Membersihkan sambil tetap berjalan</b></td><td>Toko tidak perlu ditutup lama</td><td>Kamu tidak tahu semua yang diubah penyerang. Satu akun yang terlewat cukup untuk kembali.</td><td>Databasenya sudah terkunci, jadi tidak ada yang bisa tetap berjalan</td></tr>
+<tr><td><b>Langsung restore</b></td><td>Terasa seperti jalan tercepat</td><td>Pintu masuk masih terbuka, jadi server baru bisa dikunci lagi. Bukti di server lama tertimpa.</td><td>Dikerjakan nanti, di server baru: <a href="51-memulihkan-sistem.html">Memulihkan sistem</a></td></tr>
+<tr><td><b>Membayar tebusan</b></td><td>Berharap mendapat kunci pembuka</td><td>Tidak ada jaminan data kembali atau tidak disebarkan. Servernya tetap tidak bisa dipercaya.</td><td>Rp750 juta untuk sebuah janji, sementara masih ada <a href="48-backup-sistem.html#k-offline">disk offline</a></td></tr>
+</table></div>
+<p>Saat panik, ajukan empat pertanyaan ini berurutan:</p>
+<ol>
+<li>Apakah ini menghentikan penyebaran sekarang juga?</li>
+<li>Apakah ini menghapus sesuatu yang tidak bisa diambil lagi?</li>
+<li>Apakah penyerang bisa membatalkannya, atau kembali lewat jalan yang sama?</li>
+<li>Siapa yang harus tahu, dan sampai jam berapa?</li>
+</ol>
+</section>
+
+<section id="coba"><h2>Coba yang termurah dulu</h2>
+<h3 id="c-ulang">Yang sudah telanjur: menyalakan ulang</h3>
+<p>Pukul 01.47, Dimas menjalankan ulang container aplikasi di <code>app-1</code>. Tindakan itu wajar untuk gangguan biasa. <code>compose.yaml</code> di sana ternyata ikut terkunci, jadi aplikasinya tidak menyala lagi. Isi memori container lama hilang.</p>
+<p>Seberapa besar kerugiannya? Kami mengujinya di container kosong, dengan program jaringan biasa bernama <code>nc</code> sebagai tiruan. Programnya disalin ke <code>/tmp/upd</code>, dijalankan, lalu filenya dihapus dari disk. Program tetap berjalan, dan isinya masih bisa diambil:</p>
+<pre>$ sudo ls -l /proc/31/exe
+... /proc/31/exe -&gt; /tmp/upd (deleted)
+$ sudo cp /proc/31/exe /mnt/bukti/proses-31.bin
+$ sha256sum /mnt/bukti/proses-31.bin
+5d2e2928e652125db3e7bfd7f8cafbf6...</pre>
+<p>Sidiknya sama persis dengan program aslinya. Setelah container dinyalakan ulang, proses 31 tidak ada lagi, dan tidak ada file di disk yang bisa disalin. Satu perintah menghapus satu-satunya contoh program itu.</p>
+<h3 id="c-putus">Yang benar-benar murah: memutus jaringan</h3>
+<p>Pukul 01.55, Bayu membuka panel penyedia server dari HP. Panel itu memakai verifikasi dua langkah, dan HP Bayu tidak pernah tersambung ke server. Dalam sembilan menit, kelima server berada di belakang firewall tanpa satu pun izin masuk atau keluar. Biayanya Rp0.</p>
+<div class="scroll"><table>
+<tr><th>Tindakan</th><th>Lama</th><th>Hasil</th></tr>
+<tr><td>Menyalakan ulang aplikasi</td><td>3 menit</td><td>Toko tetap mati, sebagian bukti hilang</td></tr>
+<tr><td>Memutus jaringan lima server</td><td>9 menit</td><td>Tidak ada lagi yang bisa menyebar atau keluar. Memori masih utuh.</td></tr>
+</table></div>
+<p>Apakah itu cukup? Untuk menghentikan kerusakan, ya. Tetapi toko masih mati, dan belum ada yang tahu bagaimana penyerang masuk. Memutus jaringan membeli waktu. Sisa halaman ini tentang memakai waktu itu dengan benar.</p>
+<div class="quote"><b>Dimas <span>Developer</span></b>Saya refleks menyalakan ulang, karena seratus kali sebelumnya itu berhasil. Sekarang saya membaca layar dulu: kalau ada file yang namanya aneh, tangan saya angkat dari keyboard.</div>
+<p class="note"><b>Jam, jumlah, dan biaya di Kasus ini</b>: estimasi cerita. Percobaan yang disebut "kami uji" dijalankan di container pada satu laptop.</p>
+</section>
+
+<section id="konsep"><h2>Konsep: menahan serangan</h2>
+<p>Bayangkan pencuri masih berada di dalam ruko. Kamu tidak mulai menyapu lantai atau menata rak. Kamu menutup jalan keluar masuk, membiarkan sidik jari di tempatnya, menelepon yang berwenang, lalu mencari jendela mana yang terbuka. Menata toko datang sesudahnya.</p>
+<p>Urutan di halaman ini mengikuti panduan CISA, lembaga keamanan siber Amerika Serikat, yang ditautkan di <a href="#sumber">Sumber</a>. Langkah hukumnya mengikuti aturan Indonesia.</p>
+
+<h3 id="k-masuk">Cara ransomware masuk dan menyebar</h3>
+<p>Mengunci file adalah langkah <b>terakhir</b>. Sebelumnya penyerang biasanya sudah berjam-jam atau berhari-hari di dalam. Pintu masuk yang paling umum:</p>
+<div class="scroll"><table>
+<tr><th>Pintu</th><th>Contoh</th><th>Yang menutupnya</th></tr>
+<tr><td><b>Password lemah atau bocor</b></td><td>Login SSH atau panel admin yang bisa ditebak dari internet</td><td>Login dengan key, verifikasi dua langkah</td></tr>
+<tr><td><b>Celah yang belum diperbarui</b></td><td>Layanan lama yang terbuka ke internet</td><td>Pembaruan rutin, port ditutup</td></tr>
+<tr><td><b>Phishing</b></td><td>Email yang meminta staf login di halaman palsu atau membuka lampiran</td><td>Verifikasi dua langkah yang tahan phishing, seperti <a href="35-login-dan-session.html#k-passkey">passkey</a>, dan kebiasaan melapor</td></tr>
+<tr><td><b>Pihak ketiga</b></td><td>Akun vendor, atau library dan alat yang disusupi</td><td>Akses vendor dibatasi dan dicabut setelah selesai</td></tr>
+</table></div>
+<p>Sesudah masuk, penyerang mencari <b>rahasia</b>: kunci SSH, token, dan file <code>.env</code>. Satu rahasia membuka server berikutnya. Berpindah dari satu server ke server lain seperti ini disebut <b>pergerakan lateral</b>. Beginilah yang akhirnya diketahui di Sudut Dapur:</p>
+<div class="scroll"><svg width="560" height="286" viewBox="0 0 560 286" role="img" aria-label="Jalur serangan. Penyerang masuk ke uji-1 dengan password. Dari sana ia memakai SSH key provision untuk masuk ke app-1, app-2, db-1, dan db-2. Ia memakai token penyedia untuk menghapus snapshot, dan kunci admin penyimpanan untuk merusak backup online. Disk offline tidak terjangkau." fill="none" stroke="currentColor" stroke-width="1.4" font-size="13">
+<rect x="10" y="110" width="96" height="44" rx="6"></rect>
+<rect x="176" y="110" width="110" height="44" rx="6" stroke-width="2.6"></rect>
+<rect x="386" y="14" width="164" height="44" rx="6"></rect>
+<rect x="386" y="80" width="164" height="44" rx="6"></rect>
+<rect x="386" y="146" width="164" height="44" rx="6"></rect>
+<rect x="386" y="224" width="164" height="44" rx="6" stroke-dasharray="5 4"></rect>
+<path d="M106 132H170M286 124L380 40M286 132L380 104M286 140L380 164"></path>
+<path d="M163 127L171 132L163 137M372 41L381 38L377 47M372 101L381 103L374 110M373 156L381 165L370 166"></path>
+<path d="M286 150L372 236" stroke-dasharray="5 4"></path>
+<path d="M322 184L338 200M338 184L322 200" stroke-width="2.4"></path>
+<g fill="currentColor" stroke="none" text-anchor="middle">
+<text x="58" y="136">Penyerang</text>
+<text x="138" y="122" font-size="12">password</text>
+<text x="231" y="129" font-weight="600">uji-1</text><text x="231" y="146" font-size="12">server uji promo</text>
+<text x="468" y="33">app-1, app-2, db-1, db-2</text><text x="468" y="50" font-size="12">lewat key provision</text>
+<text x="468" y="99">Snapshot server</text><text x="468" y="116" font-size="12">lewat token penyedia</text>
+<text x="468" y="165">Backup online</text><text x="468" y="182" font-size="12">lewat kunci admin</text>
+<text x="468" y="243">Disk offline A dan B</text><text x="468" y="260" font-size="12">tidak tersambung</text>
+</g>
+</svg></div>
+<p>Perhatikan sisi kanan. Penyerang sengaja merusak backup <b>sebelum</b> mengunci server, agar korban merasa tidak punya pilihan selain membayar. Yang selamat hanya salinan yang tidak bisa dijangkau lewat jaringan.</p>
+
+<h3 id="k-tanda">Tanda awal: yang terlihat sebelum terkunci</h3>
+<p>Setiap langkah penyerang meninggalkan jejak di log dan metrik. Kolom terakhir menunjukkan apa yang sebenarnya sudah tercatat minggu itu, tanpa ada yang menyadarinya:</p>
+<div class="scroll"><table>
+<tr><th>Tanda</th><th>Di mana terlihat</th><th>Di Sudut Dapur</th></tr>
+<tr><td>Ribuan login gagal, lalu <b>satu berhasil</b></td><td>Log SSH</td><td>Rabu malam di <code>uji-1</code></td></tr>
+<tr><td>Akun otomatis masuk dari alamat atau jam yang tidak biasa</td><td>Log SSH</td><td>Sabtu pukul 23.18, akun <code>provision</code></td></tr>
+<tr><td>Data keluar jauh lebih banyak</td><td>Grafik jaringan</td><td>Minggu dini hari dari <code>db-1</code></td></tr>
+<tr><td>Akun, key, atau jadwal baru yang tidak ada di Git</td><td>Isi server</td><td>Minggu pukul 22.50, akun <code>svc-update</code></td></tr>
+<tr><td>Snapshot atau backup menghilang, backup tiba-tiba gagal</td><td>Catatan akun penyedia, pemantau backup</td><td>Senin pukul 00.40 dan 01.00</td></tr>
+<tr><td>Tulisan ke disk melonjak, CPU penuh, lalu nama file berubah</td><td>Metrik server</td><td>Senin pukul 01.38</td></tr>
+<tr><td>Log yang mendadak kosong, atau pemantauan yang mati</td><td>Pemantau dari luar</td><td>Log di <code>db-1</code> dihapus, tetapi salinannya selamat</td></tr>
+</table></div>
+<p>Satu tanda saja belum membuktikan serangan. Login gagal terjadi setiap hari, dan disk juga sibuk saat backup. Yang mencurigakan adalah <b>rangkaiannya</b>, atau satu hal yang seharusnya tidak pernah terjadi. Snapshot tidak pernah terhapus sendiri.</p>
+<p>Baris tentang data keluar menunjukkan mengapa tanda mudah terlewat. Dump harian dan backup penuh mingguan memang mengirim banyak data pada jam yang sama. Baru kalau dua Minggu dibandingkan, selisihnya terlihat:</p>
+<div class="scroll"><table>
+<tr><th>Data keluar <code>db-1</code>, WIB</th><th>Minggu lalu</th><th>Minggu ini</th></tr>
+<tr><td>01.00-02.00 (backup penuh)</td><td>6,1 GB</td><td>9,0 GB</td></tr>
+<tr><td>02.00-03.00 (dump harian)</td><td>4,2 GB</td><td>7,8 GB</td></tr>
+<tr><td>03.00-04.00</td><td>0,2 GB</td><td>3,5 GB</td></tr>
+<tr><td>04.00-05.00</td><td>0,2 GB</td><td>2,0 GB</td></tr>
+<tr><td><b>Jumlah</b></td><td><b>10,7 GB</b></td><td><b>22,3 GB</b></td></tr>
+</table></div>
+<p>Selisihnya 11,6 GB. Database sekitar 30 GB bisa muat di sana setelah dipadatkan. Ancaman "data sudah kami salin" harus dianggap benar.</p>
+<p class="note"><b>Angkat tangan dari keyboard</b>: jika kamu melihat salah satu tanda ini, jangan memperbaiki, menghapus, atau menyalakan ulang. Catat jamnya, foto layarnya dengan HP, lalu telepon orang yang memimpin. Alarm palsu jauh lebih murah daripada terlambat satu jam.</p>
+
+<h3 id="k-peran">Siapa memimpin dan siapa memutuskan</h3>
+<p>Lima orang yang masing-masing "membantu" bisa saling merusak pekerjaan. Bagi perannya di menit pertama. Sudut Dapur memakai pembagian dari <a href="48-backup-sistem.html#k-panduan">panduan pemulihan</a>, ditambah pencatat:</p>
+<div class="scroll"><table>
+<tr><th>Peran</th><th>Siapa</th><th>Tugas</th></tr>
+<tr><td><b>Memutuskan</b></td><td>Bu Ratna. Pengganti: Sari</td><td>Hal yang menyangkut uang, hukum, dan pelanggan: menutup toko, tebusan, memanggil ahli, isi kabar</td></tr>
+<tr><td><b>Memimpin</b></td><td>Bayu. Pengganti: Dimas</td><td>Menentukan urutan langkah dan membagi tugas. Tidak ikut mengetik jika ada orang lain yang bisa.</td></tr>
+<tr><td><b>Mengerjakan</b></td><td>Dimas dan satu developer</td><td>Hanya mereka yang menyentuh sistem, dan hanya atas permintaan pemimpin</td></tr>
+<tr><td><b>Mengabari</b></td><td>Sari</td><td>Satu pintu untuk pelanggan, staf, gudang, dan wartawan</td></tr>
+<tr><td><b>Mencatat</b></td><td>Kamu</td><td>Jam, kejadian, siapa, tindakan, hasil</td></tr>
+</table></div>
+<p>Pemimpin memilih jalan teknis tanpa menunggu izin. Memutus jaringan toko yang memang sudah mati tidak perlu rapat. Sebaliknya, pemimpin tidak menjanjikan tebusan atau menulis pengumuman.</p>
+<p>Malam itu Bayu berada di meja sendirian selama lima menit pertama, jadi Bayu memimpin <b>dan</b> mengerjakan. Itu wajar, asalkan peran dibagi begitu orang kedua datang. Gantian juga perlu: orang yang bangun 20 jam membuat kesalahan. Bayu menyerahkan pimpinan ke Dimas pukul 09.00 dengan kalimat yang jelas: "Sekarang kamu yang memimpin." Dimas menjawab, "Saya yang memimpin."</p>
+<p>Semua rilis juga dihentikan. Dua puluh developer yang terbangun dan mulai mendorong perbaikan akan menambah jejak baru di atas jejak penyerang.</p>
+
+<h3 id="k-jalur">Bicara lewat jalur lain</h3>
+<p>Penyerang yang memegang satu akun bisa membaca chat dan email kantor. Kalau ia tahu sudah ketahuan, ia bisa mempercepat penguncian atau memindahkan pintunya. Jadi:</p>
+<ul>
+<li>Pakai telepon, atau grup baru di HP pribadi yang tidak memakai akun kantor.</li>
+<li>Jangan menulis "kita diserang" di chat toko, tiket, atau pesan commit.</li>
+<li>Pastikan lawan bicaramu. Telepon balik ke nomor yang sudah tersimpan, terutama jika seseorang meminta kode atau password dengan alasan darurat.</li>
+<li>Putuskan semua server yang terkena dalam satu gerakan, bukan satu per satu dengan jeda panjang.</li>
+</ul>
+<p>Nomor telepon tim, penyedia server, dan ahli dicetak di kertas. Daftar kontak yang hanya ada di server yang terkunci tidak berguna.</p>
+
+<h3 id="k-isolasi">Isolasi: putuskan dari jaringan, biarkan menyala</h3>
+<p><b>Isolasi</b> berarti server tetap menyala, tetapi tidak bisa menghubungi siapa pun dan tidak bisa dihubungi. Penyerang kehilangan kendali, dan program jahat kehilangan jalan ke server lain. Urutannya penting:</p>
+<ol>
+<li><b>Cabut kendali atas panelnya.</b> Token penyedia yang dicuri bisa membuka lagi firewall yang baru kamu tutup, atau menghapus servernya. Cabut token, lalu keluarkan semua session lain dari akun itu.</li>
+<li><b>Putuskan semua server yang terkena</b> lewat firewall penyedia: tanpa izin masuk, tanpa izin keluar. Aturannya berada di luar server, jadi penyerang yang menguasai server tidak bisa menghapusnya.</li>
+<li><b>Putuskan juga jaringan privat</b> di antara server. Lewat sanalah serangan menyebar.</li>
+<li><b>Tutup akses ke backup.</b> Matikan kunci akses yang bisa menulis atau menghapus.</li>
+<li><b>Buktikan.</b> Coba tersambung dari luar, dan lihat grafik lalu lintasnya turun ke nol.</li>
+</ol>
+<h4>Sambungan lama bisa bertahan</h4>
+<p>Firewall sering hanya memeriksa sambungan <b>baru</b>. Kami membuka satu sambungan SSH yang mengirim jam setiap detik, lalu menutup semua pintu dengan <code>ufw</code>:</p>
+<pre>$ sudo ufw default deny incoming
+$ sudo ufw default deny outgoing
+$ sudo ufw --force enable
+$ sudo ss -tn
+State Local Address:Port Peer Address:Port
+ESTAB 203.0.113.20:22    203.0.113.41:39204</pre>
+<p>Sambungan baru memang ditolak. Tetapi jam di sambungan lama terus berjalan. Penyerang yang sedang login tidak merasakan apa-apa. Firewall penyedia pun bisa bersikap sama: dokumentasi AWS, misalnya, menyebut sambungan yang sudah dilacak tidak langsung terputus saat aturannya diubah. Jadi periksa langkah 5, dan jika perlu lepaskan kartu jaringan server lewat panel.</p>
+<h4>Jika panel tidak bisa dipakai</h4>
+<p>Cadangannya adalah aturan di dalam server, dijalankan dari <b>console</b> penyedia. Lewat SSH, kamu akan ikut terputus. Simpan sebagai <code>isolate.nft</code>:</p>
+<pre>table inet isolate {
+  chain input {
+    type filter hook input priority -300; policy drop;
+    iif lo accept
+  }
+  chain output {
+    type filter hook output priority -300; policy drop;
+    oif lo accept
+  }
+  chain forward {
+    type filter hook forward priority -300; policy drop;
+  }
+}</pre>
+<pre>$ sudo nft -f isolate.nft</pre>
+<p>Angka <code>-300</code> membuat aturan ini diperiksa sebelum pelacakan sambungan. Dalam uji yang sama, jam berhenti di detik yang sama. Proses di dalam server tetap hidup. Bagian <code>forward</code> dibutuhkan karena lalu lintas container Docker lewat jalur itu.</p>
+<p>Ini pilihan kedua. Penyerang dengan hak <code>root</code> bisa menghapus aturan di dalam server, dan aturan ini hilang saat server dinyalakan ulang.</p>
+
+<h3 id="k-matikan">Mematikan server: hanya jika tidak bisa diputus</h3>
+<p>Mematikan server menghentikan penguncian, tetapi menghapus memori. Di sana mungkin ada program yang filenya sudah dihapus, daftar sambungan, dan kadang kunci enkripsinya. Pilih menurut keadaan:</p>
+<div class="scroll"><table>
+<tr><th>Keadaan</th><th>Tindakan</th></tr>
+<tr><td>Jaringan bisa diputus</td><td>Putuskan, biarkan menyala</td></tr>
+<tr><td>Jaringan tidak bisa diputus, dan serangan bisa menyebar</td><td>Matikan. Mencegah server lain terkunci lebih penting daripada memori satu server.</td></tr>
+<tr><td>Sudah diputus, tetapi file yang berharga masih terus dikunci</td><td>Tanyakan apakah penyedia bisa menjeda server beserta memorinya. Kalau tidak bisa, pemimpin memutuskan apakah file itu lebih berharga daripada memorinya.</td></tr>
+<tr><td>Sudah telanjur dimatikan</td><td>Jangan dinyalakan lagi. Ambil snapshot disknya dalam keadaan mati.</td></tr>
+</table></div>
+<p>Di Sudut Dapur, penguncian selesai pukul 01.49, sebelum isolasi. Tidak ada lagi yang diselamatkan dengan mematikan server, jadi kelimanya tetap menyala tanpa jaringan.</p>
+
+<h3 id="k-backup">Lindungi backup sebelum hal lain rusak</h3>
+<p>Backup adalah alasan tim bisa menolak membayar. Pukul 01.58, Bayu mematikan semua kunci akses di penyimpanan backup. Kerusakannya sudah terjadi, tetapi berhenti di situ:</p>
+<div class="scroll"><table>
+<tr><th>Salinan</th><th>Keadaan Senin pukul 02.30</th></tr>
+<tr><td>Snapshot penyedia</td><td>Semua dihapus pukul 00.40, dengan token penyedia</td></tr>
+<tr><td>Base backup dan WAL</td><td>Dihapus mulai pukul 00.52, dengan kunci admin</td></tr>
+<tr><td>Dump harian</td><td>Tinggal dua, bertanggal Sabtu dan Minggu. Keduanya <b>berubah Senin dini hari</b>.</td></tr>
+<tr><td>Foto produk</td><td>Sebagian besar terhapus</td></tr>
+<tr><td>Disk B, di rumah Bu Ratna</td><td>Disalin Kamis pukul 10.00, tidak tersambung</td></tr>
+<tr><td>Disk A, di lemari kantor</td><td>Disalin Senin minggu lalu, tidak tersambung</td></tr>
+</table></div>
+<p>File dump yang tersisa menggoda, karena paling baru. Tetapi dump yang sudah dibuat seharusnya tidak pernah berubah. Dikunci dengan <code>age</code> pun bukan jaminan: siapa pun yang memegang kunci publik bisa membuat file baru yang terkunci dengan benar. Keduanya disimpan untuk diperiksa, bukan untuk dipercaya.</p>
+<p>Ada satu bahaya lagi. Hari ini Senin, dan <a href="48-backup-sistem.html#k-offline">jadwalnya</a> disk A dicolok pukul 10.00. Kalau petugas menjalankan kebiasaannya, disk yang sehat akan tersambung ke laptop yang membaca penyimpanan yang baru saja dirusak. Pukul 02.25, Bayu menelepon Bu Ratna: "Jangan ada disk yang dicolok sampai saya bilang. Yang di rumah Ibu jangan dipindahkan."</p>
+<p class="note"><b>Kalau bucketmu menyimpan versi lama atau memakai object lock</b>, file yang tampak terhapus mungkin masih ada. Periksa versinya sebelum menyimpulkan, tetapi hanya dengan kunci yang bisa membaca.</p>
+
+<h3 id="k-bukti">Menyimpan bukti: mulai dari yang paling cepat hilang</h3>
+<p>Bukti dipakai untuk tiga hal: menemukan pintu masuk, mengetahui data siapa yang terkena, dan laporan ke pihak berwenang. Kumpulkan menurut seberapa cepat ia hilang:</p>
+<div class="scroll"><table>
+<tr><th>Bukti</th><th>Hilang saat</th><th>Cara menyimpannya</th></tr>
+<tr><td><b>Memori</b></td><td>Server dimatikan atau dinyalakan ulang</td><td>Fitur jeda atau snapshot memori dari penyedia, atau alat seperti AVML. Biasanya dikerjakan ahli.</td></tr>
+<tr><td><b>Proses dan sambungan</b></td><td>Sama, atau saat proses berhenti</td><td>Skrip pencatat di bawah</td></tr>
+<tr><td><b>Disk</b></td><td>File ditulis atau dihapus</td><td>Snapshot tiap server dari panel penyedia</td></tr>
+<tr><td><b>Log di tempat lain</b></td><td>Masa simpannya habis</td><td>Salin sekarang: log terpusat, catatan akun penyedia, catatan penyimpanan</td></tr>
+<tr><td><b>Pesan tebusan</b></td><td>Orang membersihkan server</td><td>Foto layar, dan biarkan filenya di tempatnya</td></tr>
+</table></div>
+<p>Snapshot dari panel aman diambil lebih dulu, karena tidak mengubah apa pun di dalam server. Satu perbedaan penting: di <a href="48-backup-sistem.html#k-321">pelajaran 48</a> snapshot disk adalah backup yang lemah. Di sini tujuannya lain, yaitu membekukan keadaan yang <b>rusak</b> untuk dipelajari. Beri nama seperti <code>bukti-db-1-jangan-restore</code>.</p>
+<h4>Mencatat proses dan sambungan</h4>
+<p>Skrip ini hanya membaca. Hasilnya ditulis ke disk kosong yang baru dipasang lewat panel di <code>/mnt/bukti</code>, agar tidak menimpa sisa file yang sudah dihapus di disk server:</p>
+<pre>#!/bin/sh
+# Mencatat keadaan server yang hilang saat dimatikan.
+# Pakai: sudo sh collect-evidence.sh /mnt/bukti
+set -eu
+out="$1/$(hostname)-$(date -u +%Y%m%dT%H%M%SZ)"
+mkdir "$out"
+save() {
+  name=$1; shift
+  "$@" &gt; "$out/$name" 2&gt;&amp;1 || true
+}
+
+save time.txt        date -u
+save uptime.txt      uptime
+save processes.txt   ps -eo pid,ppid,user,lstart,args
+save connections.txt ss -tunap
+save executables.txt sh -c 'ls -l /proc/[0-9]*/exe'
+save containers.txt  docker ps -a --no-trunc
+save modules.txt     cat /proc/modules
+
+cd "$out"
+sha256sum ./*.txt &gt; SHA256SUMS
+echo "Tersimpan di $out"</pre>
+<p>Kami menjalankannya di container tadi. Dua baris langsung menonjol: program yang filenya sudah dihapus, dan proses yang mendengarkan port:</p>
+<pre>$ grep deleted executables.txt
+... /proc/31/exe -&gt; /tmp/upd (deleted)
+$ grep upd connections.txt
+tcp LISTEN 0 1 127.0.0.1:4444 0.0.0.0:* users:(("upd",pid=31,fd=3))</pre>
+<p>Batasnya: penyerang dengan hak <code>root</code> bisa mengganti <code>ps</code> atau <code>ss</code>, sehingga hasilnya bohong. Karena itu ahli membawa alatnya sendiri, dan memori serta snapshot tetap menjadi bukti utama.</p>
+<h4>Menjaga agar bukti bisa dipercaya</h4>
+<ul>
+<li><b>Buat sidiknya.</b> <code>SHA256SUMS</code> dibuat saat file diambil. Nanti <code>sha256sum -c SHA256SUMS</code> membuktikan tidak ada yang berubah.</li>
+<li><b>Kerjakan di salinan.</b> Yang asli disimpan, dan hanya dibaca.</li>
+<li><b>Catat siapa memegangnya</b>, sejak kapan, dan disimpan di mana.</li>
+<li><b>Batasi aksesnya.</b> Memori dan disk berisi data pelanggan dan rahasia. Jangan diunggah ke chat, atau ke situs pemeriksa file milik umum.</li>
+</ul>
+
+<h3 id="k-catatan">Catatan waktu</h3>
+<p>Ingatan tentang pukul tiga pagi tidak bisa diandalkan. Pencatat menulis satu baris per kejadian, saat itu juga, di buku atau dokumen yang tidak bergantung pada server toko. Empat aturan:</p>
+<ul>
+<li>Tulis jam dan <b>zona waktunya</b>. Log server memakai UTC, sedangkan tim memakai WIB. Selisihnya tujuh jam, jadi 14:47 UTC adalah 21.47 WIB.</li>
+<li>Pisahkan yang <b>terlihat</b> dari yang <b>diduga</b>.</li>
+<li>Catat juga tindakan yang salah. Pukul 01.47 Dimas menyalakan ulang aplikasi, dan itu menjelaskan mengapa sebagian bukti tidak ada.</li>
+<li>Jangan menghapus baris. Yang keliru diberi baris pembetulan.</li>
+</ul>
+<pre>Senin (WIB)
+01.43  Terlihat   Alert AppDown dari pemantau luar
+01.47  Tindakan   Dimas: jalankan ulang aplikasi di app-1. Gagal.
+01.50  Terlihat   Bayu: BACA_SAYA.txt di db-1. Ini serangan.
+01.52  Keputusan  Bayu memimpin. Bu Ratna ditelepon.
+01.55  Tindakan   Bayu: token penyedia dicabut
+01.58  Tindakan   Bayu: semua kunci penyimpanan backup dimatikan
+02.04  Tindakan   Bayu: 5 server terputus. Lalu lintas nol.
+02.25  Keputusan  Disk offline tidak boleh dicolok
+02.31  Dugaan     Masuk lewat aplikasi? Belum ada bukti.</pre>
+<p>Dugaan pukul 02.31 ternyata salah. Karena ditulis sebagai dugaan, tidak ada yang membuang waktu memperbaiki hal yang keliru. Catatan ini nanti menjadi bahan <a href="../index.html#p52">postmortem</a>.</p>
+
+<h3 id="k-kritis">Menentukan sistem kritis: apa yang harus hidup dulu?</h3>
+<p>Sambil bukti disalin, buat dua daftar. Pertama, apa yang terkena dan apa yang tidak:</p>
+<div class="scroll"><table>
+<tr><th>Sistem</th><th>Keadaan</th><th>Alasan</th></tr>
+<tr><td><code>uji-1</code>, server uji promo</td><td>Dikuasai, tidak dikunci</td><td>Pintu masuk</td></tr>
+<tr><td><code>app-1</code>, <code>app-2</code></td><td>Terkunci</td><td>Aplikasi, server depan, dan layanan pendukungnya</td></tr>
+<tr><td><code>db-1</code>, <code>db-2</code></td><td>Terkunci</td><td>Database utama dan replica. Replica tersambung dan menerima key yang sama.</td></tr>
+<tr><td><code>pantau-1</code>, pemantauan dan salinan log</td><td>Sehat</td><td>Dipindahkan dari <code>app-1</code> ke server sendiri saat server toko bertambah. Tidak menerima key <code>provision</code>, dan server lain hanya bisa mengirim log ke sana.</td></tr>
+<tr><td>Repository Git dan registry image</td><td>Sehat</td><td>Layanan luar. Catatannya menunjukkan tidak ada perubahan sejak Kamis.</td></tr>
+<tr><td>Penyedia pembayaran</td><td>Sehat</td><td>Layanan luar, tetapi kuncinya ada di <code>app-1</code> dan <code>app-2</code></td></tr>
+</table></div>
+<p>Daftar yang sehat sama berharganya. Ia menunjukkan alat apa yang masih bisa dipakai, dan mencegah tim memeriksa semuanya sekaligus.</p>
+<p>Kedua, urutan layanan yang dibutuhkan bisnis, beserta hal yang <b>ditopangnya</b>. Sari yang menyusunnya bersama gudang dan keuangan:</p>
+<ol>
+<li><b>Kabar ke pelanggan.</b> Halaman darurat, tanpa sistem toko sama sekali.</li>
+<li><b>Pesanan yang sudah dibayar tetapi belum dikirim.</b> Gudang membutuhkan daftarnya. Butuh: database.</li>
+<li><b>Katalog dan checkout.</b> Butuh: database, aplikasi, foto, penyedia pembayaran.</li>
+<li><b>Email dan kabar otomatis.</b> Butuh: aplikasi.</li>
+<li><b>Laporan.</b> Bisa menunggu sampai setelah promo.</li>
+</ol>
+<p>Database muncul di nomor 2 dan 3, jadi ia dibangun paling dulu. Pukul 02.40, DNS sudah diarahkan ke halaman darurat di layanan lain. Karena <a href="48-backup-sistem.html#k-urutan">TTL-nya 300 detik</a>, kebanyakan pelanggan melihatnya sebelum pukul 02.50.</p>
+
+<h3 id="k-pintu">Mencari pintu masuk dan akun yang dipakai</h3>
+<p>Kalau pintunya belum ditemukan, server baru akan dimasuki lewat pintu yang sama. Kerjakan mundur, dari yang terlihat sampai ke awal: kapan terkunci, akun apa yang aktif, dari mana ia masuk, dan bagaimana ia mendapat akses itu.</p>
+<p>Log di <code>db-1</code> sudah dihapus penyerang. Untungnya, setiap server mengirim salinan log SSH ke <code>pantau-1</code>. Log yang hanya ada di server yang diserang adalah bukti yang bisa dihapus oleh orang yang diselidiki.</p>
+<h4>Langkah 1: siapa saja yang berhasil masuk?</h4>
+<p>Ribuan baris gagal mudah menyita perhatian. Mulai dari yang <b>berhasil</b>, kelompokkan per server, cara, akun, dan alamat:</p>
+<pre>$ grep Accepted auth.log | awk '{print $2, $5, $7, $9}' \
+    | sort | uniq -c
+   1 app-1 publickey bayu 203.0.113.77
+   2 app-1 publickey dimas 203.0.113.77
+   1 app-1 publickey provision 203.0.113.41
+   1 app-1 publickey provision 203.0.113.77
+   ...
+   1 db-1 publickey provision 203.0.113.41
+   1 db-1 publickey svc-update 192.0.2.23
+   ...
+   1 uji-1 password uji 192.0.2.23
+   2 uji-1 password uji 203.0.113.77</pre>
+<p><code>203.0.113.77</code> adalah alamat kantor. Keluarkan itu, dan ceritanya muncul sendiri:</p>
+<pre>$ grep Accepted auth.log | grep -v "from 203.0.113.77 " \
+    | awk '{print substr($1,6,14), $2, $7, $9}'
+11-27T14:47:12 uji-1 uji 192.0.2.23
+11-30T16:18:04 app-1 provision 203.0.113.41
+11-30T16:26:37 db-1 provision 203.0.113.41
+11-30T16:31:15 db-2 provision 203.0.113.41
+11-30T16:40:52 app-2 provision 203.0.113.41
+12-01T15:58:20 db-1 svc-update 192.0.2.23</pre>
+<p>Alamat <code>203.0.113.41</code> adalah <code>uji-1</code>. Jadi empat server produksi dimasuki dari server uji, dan server uji dimasuki dari luar dengan password. Berapa kali password itu ditebak?</p>
+<pre>$ grep -c "Failed password" auth.log
+2914
+$ grep "Failed password" auth.log | sed -n '1p;$p' \
+    | awk '{print substr($1,6,14)}'
+11-27T12:03:18
+11-27T14:46:58</pre>
+<p>Hampir tiga jam tebakan pada Rabu malam, lalu empat belas detik kemudian berhasil.</p>
+<p class="note"><b>Log di bagian ini</b> dibuat untuk cerita: bentuk barisnya mengikuti log <code>sshd</code> di Ubuntu 26.04, dan perintahnya dijalankan pada file itu. Tanggalnya UTC.</p>
+<h4>Langkah 2: apa yang ditinggalkan?</h4>
+<p>Penyerang jarang puas dengan satu pintu. Ia membuat jalan pulang, yang disebut <b>persistence</b>: akun baru, SSH key tambahan, jadwal cron, atau service. Cari di <b>salinan</b> snapshot, yang dipasang di server pemeriksa dan hanya bisa dibaca:</p>
+<pre>$ sudo mount -o ro,noload,noexec,nosuid,nodev \
+    /dev/sdb1 /mnt/snapshot
+$ cd /mnt/snapshot
+$ sudo find . -xdev -type f -newermt "2030-11-30" \
+    -printf "%Tm-%Td %TH:%TM %p\n"
+12-01 15:50 ./etc/cron.d/svc-update
+12-01 15:50 ./etc/systemd/system/svc-update.service
+12-01 15:50 ./etc/passwd
+12-01 15:50 ./home/svc-update/.ssh/authorized_keys</pre>
+<p><code>noload</code> mencegah sistem file ext4 menulis perbaikan ke disk, dan <code>noexec</code> mencegah program di sana dijalankan. Dalam uji kami, sidik snapshot sebelum dan sesudah pemeriksaan tetap sama.</p>
+<p>Empat file berubah pada menit yang sama, Minggu pukul 22.50 WIB. Tidak satu pun ada di Git. Periksa juga setiap key yang diizinkan, lalu cocokkan dengan daftar yang resmi:</p>
+<pre>$ for f in home/*/.ssh/authorized_keys; do
+    echo "$f"; sudo ssh-keygen -lf "$f"
+  done</pre>
+<p>Waktu file bisa dipalsukan, jadi hasil kosong bukan bukti bersih. Itu sebabnya server yang pernah dikuasai tidak dibersihkan lalu dipakai lagi. Daftar ini dipakai untuk tahu apa yang dicari di tempat lain.</p>
+<h4>Langkah 3: bagaimana satu server uji membuka semuanya?</h4>
+<p>Pukul 04.40, ceritanya lengkap. <code>uji-1</code> dibuat dengan tangan dua belas hari lalu, untuk menguji beban promo. Karena terburu-buru, ia tidak melewati setelan server yang biasa:</p>
+<ul>
+<li>login dengan password masih menyala, dan password akun <code>uji</code> dipakai bersama tiga orang;</li>
+<li>port SSH-nya terbuka ke seluruh internet, dan tidak ada yang memantau lognya;</li>
+<li>di dalamnya tersimpan SSH key <code>provision</code>, token penyedia server, dan <b>kunci admin</b> penyimpanan backup. Ketiganya disalin ke sana "sementara", agar skrip uji bisa membuat server dan menyimpan hasil.</li>
+</ul>
+<p>Token dan kunci akses tidak menanyakan kode dari HP. Akun panelnya memang memakai verifikasi dua langkah, tetapi token melewatinya. Tidak ada yang berniat buruk, dan mencari siapa yang salah tidak menolong malam ini. Mengapa hal itu bisa terjadi dibahas di <a href="../index.html#p52">Postmortem</a>.</p>
+
+<h3 id="k-cabut">Mencabut akses dan mengganti rahasia: dari perangkat bersih</h3>
+<p>Setelah pintunya diketahui, anggap <b>setiap rahasia yang pernah ada di server terkena</b> sudah dibaca. Menggantinya dari laptop yang mungkin terinfeksi sama saja dengan membacakan rahasia baru kepada penyerang. <b>Perangkat bersih</b> berarti perangkat yang tidak pernah tersambung ke server terkena, atau baru dipasang ulang. Sudut Dapur memakai satu laptop baru dari kemasannya dan jaringan HP.</p>
+<div class="scroll"><table>
+<tr><th>Rahasia</th><th>Pernah ada di</th><th>Tindakan</th></tr>
+<tr><td>Token penyedia server</td><td><code>uji-1</code></td><td>Dicabut 01.55. Token baru dibuat nanti, dengan izin lebih sempit.</td></tr>
+<tr><td>Kunci penyimpanan backup, termasuk admin</td><td><code>uji-1</code>, <code>db-1</code></td><td>Dimatikan 01.58. Password akunnya diganti, session lain dikeluarkan.</td></tr>
+<tr><td>SSH key <code>provision</code>, akun <code>uji</code>, <code>svc-update</code></td><td>Semua server</td><td>Tidak dipakai lagi di server mana pun</td></tr>
+<tr><td>Kunci penyedia pembayaran</td><td><code>app-1</code>, <code>app-2</code></td><td>Dicabut 05.20 di halaman penyedianya, lalu mutasinya diperiksa</td></tr>
+<tr><td>Kunci layanan email</td><td><code>app-1</code>, <code>app-2</code></td><td>Dicabut 05.30, agar tidak dipakai mengirim email palsu atas nama toko</td></tr>
+<tr><td>Token registry dan Git</td><td><code>app-1</code>, <code>app-2</code></td><td>Dicabut 05.40, lalu riwayat aksesnya diperiksa</td></tr>
+<tr><td>Password database, <code>TOTP_KEY</code>, kunci lain di <code>.env</code></td><td>Server terkena</td><td>Diganti saat server baru dibuat di <a href="51-memulihkan-sistem.html">pelajaran 51</a></td></tr>
+<tr><td>Session pelanggan dan staf</td><td>Database</td><td>Semua dihapus setelah database dipulihkan, sebelum toko dibuka</td></tr>
+</table></div>
+<p>Urutannya mengikuti satu pertanyaan: "rahasia mana yang masih bisa dipakai penyerang <b>sekarang</b>, dari luar?" Password database tidak berguna di luar server yang sudah terputus. Kunci penyedia pembayaran berguna di mana saja.</p>
+<h4>Mencabut key tidak mengusir orang yang sudah di dalam</h4>
+<p>Pada server yang belum diisolasi, menghapus key saja memberi rasa aman palsu. Dalam uji kami, <code>authorized_keys</code> dikosongkan ketika satu session masih terbuka. Login baru ditolak:</p>
+<pre>Permission denied (publickey,password).</pre>
+<p>Tetapi session lama terus menjalankan perintahnya. Ia baru berhenti setelah semua prosesnya dihentikan:</p>
+<pre>$ sudo pkill -KILL -u provision</pre>
+<p>Aturan yang sama berlaku di tempat lain. Setelah mengganti password akun, cari tombol "keluar dari semua perangkat". Setelah mencabut staf di toko, <a href="37-data-sensitif-pelanggan.html#k-cabut">hapus session-nya</a>. Lalu buktikan: pakai kunci lama sekali lagi dari perangkat bersih, dan pastikan jawabannya ditolak.</p>
+<p>Pengelola password juga diperiksa. Kalau ada anggota tim yang membukanya di laptop yang dipakai masuk ke <code>uji-1</code>, laptop itu diperiksa dulu, dan rahasia penting di dalamnya ikut diganti.</p>
+
+<h3 id="k-lapor">Melapor: 3 x 24 jam, dan kepada pihak berwenang</h3>
+<p>Ada dua kewajiban yang berbeda. Keduanya berjalan sejak dini hari, bersamaan dengan pekerjaan teknis:</p>
+<div class="scroll"><table>
+<tr><th>Kepada</th><th>Kapan</th><th>Dasarnya</th></tr>
+<tr><td>Pemilik data dan lembaga, tertulis</td><td>Paling lambat 3 x 24 jam</td><td>UU 27/2022 (UU PDP) Pasal 46, dibahas di <a href="37-data-sensitif-pelanggan.html#k-lapor">pelajaran 37</a></td></tr>
+<tr><td>Aparat penegak hukum dan kementerian atau lembaga terkait</td><td>Segera, pada kesempatan pertama</td><td>PP 71/2019 Pasal 24 ayat (3), untuk gangguan serius akibat perbuatan pihak lain. Informasi elektroniknya juga diamankan.</td></tr>
+</table></div>
+<p>Isi pemberitahuan menurut Pasal 46 minimal: data yang terungkap, kapan dan bagaimana, serta upaya penanganan dan pemulihan. Dalam hal tertentu masyarakat juga diberi tahu.</p>
+<p>Pasal 46 tidak menyebut sejak kapan waktunya dihitung. Toko memakai pilihan yang paling hati-hati seperti di pelajaran 37, yaitu saat serangan pertama diketahui: Senin pukul 01.50. <b>Tenggatnya Kamis pukul 01.50.</b> Toko tidak menunggu kepastian data disalin. Orang yang bisa mengunci database juga bisa membacanya.</p>
+<p>Lalu muncul masalah yang tidak terpikir sebelumnya: alamat email 1,5 juta pelanggan ada di database yang terkunci. Rencana Sari:</p>
+<ol>
+<li>Senin pukul 08.30: laporan ke aparat penegak hukum, dengan catatan waktu dan daftar bukti.</li>
+<li>Senin pukul 10.00: pemberitahuan tertulis ke lembaga, berisi yang sudah pasti dan yang belum. Pengumuman umum di halaman darurat dan media sosial toko.</li>
+<li>Begitu database dipulihkan: surat ke setiap pelanggan, sebelum Kamis pukul 01.50.</li>
+<li>Kabar susulan jika ada temuan baru.</li>
+</ol>
+<p>Ancaman "jangan menghubungi polisi" dibuat untuk kepentingan penyerang. Abaikan. Nama lembaga, alamat, dan cara melapor bisa berubah, jadi cari di pengumuman resmi <b>sebelum</b> ada kejadian, lalu cetak bersama daftar kontak.</p>
+<p class="note"><b>Bukan nasihat hukum.</b> Bagian ini meringkas aturan untuk pemula. Dalam kejadian sungguhan, libatkan penasihat hukum sejak hari pertama. Kontrak dengan mitra, penyedia pembayaran, dan asuransi bisa punya tenggat lapor sendiri.</p>
+
+<h3 id="k-pelanggan">Kabar kepada pelanggan</h3>
+<p>Pelanggan akan tahu, dari kamu atau dari orang lain. Kabar yang baik menjawab empat hal: apa yang terjadi, apa artinya untuk saya, apa yang harus saya lakukan, dan kapan ada kabar lagi. Dua kabar yang dipakai Sari:</p>
+<pre>Senin 02.40, halaman darurat
+
+Toko Sudut Dapur sedang tidak bisa dibuka.
+Tim kami sedang menanganinya. Pesanan yang sudah
+dibayar tetap kami catat dan akan kami kabari.
+Mohon tidak membayar ulang.
+Kabar berikutnya: Senin pukul 10.00.</pre>
+<pre>Senin 10.00, halaman darurat dan media sosial
+
+Senin dini hari, sistem kami diserang. Penyerang
+mengunci server, dan kami menduga data pelanggan
+ikut disalin sejak Minggu dini hari.
+
+Data yang mungkin terkena: nama, nomor HP, email,
+alamat, dan riwayat pesanan. Password tersimpan dalam
+bentuk teracak, bukan teks aslinya. Kami tidak
+menyimpan nomor kartu.
+
+Yang sudah kami lakukan: memutus server, mencabut
+akses penyerang, dan melapor ke pihak berwenang.
+
+Yang perlu Anda lakukan:
+- Ganti password di situs lain jika sama dengan
+  password akun Sudut Dapur.
+- Waspadai pesan yang mengaku dari kami. Kami tidak
+  pernah meminta password, OTP, atau transfer ulang.
+
+Kabar berikutnya: Selasa pukul 10.00.</pre>
+<p>Perhatikan yang tidak ada di sana: "data Anda aman", janji jam buka, nama orang, alamat server, dan rincian celah yang belum ditutup. Kalimat "kami menduga" lebih jujur daripada menyangkal lalu meralat.</p>
+<p>Kalimat "tetap kami catat" juga harus benar. Penyedia pembayaran masih menyimpan daftar pembayarannya, dan itulah yang dipakai untuk mencocokkan pesanan nanti. Layanan chat dan gudang menerima teks yang sama, supaya tidak ada tiga versi cerita.</p>
+<div class="quote"><b>Sari <span>System Analyst</span></b>Setiap kabar punya jam kabar berikutnya, dan saya menepatinya walaupun isinya "belum ada perubahan". Chat masuk turun setelah orang tahu kapan harus menengok lagi.</div>
+
+<h3 id="k-tebusan">Risiko membayar tebusan</h3>
+<p>Pertanyaan Bu Ratna wajar. Toko yang mati kehilangan sekitar Rp300 juta untung per hari, jadi Rp750 juta terdengar seperti dua setengah hari. Hitungan itu menganggap membayar pasti berhasil. Kenyataannya:</p>
+<ul>
+<li><b>Tidak ada jaminan.</b> Kunci pembukanya bisa tidak dikirim, tidak bekerja, atau hanya membuka sebagian file.</li>
+<li><b>Data yang sudah disalin tetap ada di tangan mereka.</b> Janji menghapus tidak bisa diperiksa.</li>
+<li><b>Servernya tetap harus dibangun ulang</b>, karena penyerang pernah menguasainya. Jadi waktu yang dihemat sedikit.</li>
+<li><b>Kamu tercatat sebagai pembayar</b>, dan bisa diserang lagi.</li>
+<li><b>Uangnya membiayai serangan berikutnya</b>, dan pembayaran bisa punya akibat hukum. Tanyakan ke penasihat hukum.</li>
+</ul>
+<p>NCSC, pusat keamanan siber Inggris, menulis bahwa penegak hukum tidak menganjurkan, mendukung, atau membenarkan pembayaran. Bu Ratna memutuskan <b>tidak membayar</b> pada pukul 03.10, dengan satu alasan sederhana: disk B masih ada.</p>
+<p>Tidak membayar bukan berarti membuang file terkunci. Simpan salinannya. Kadang peneliti menemukan pembukanya, dan proyek seperti No More Ransom membagikannya gratis. Jangan mencoba "alat pembuka" dari hasil pencarian acak, karena banyak yang palsu. Percakapan dengan penyerang, jika diperlukan, dilakukan bersama ahli dan aparat, bukan oleh staf yang panik.</p>
+
+<h3 id="k-ahli">Kapan memanggil ahli?</h3>
+<p>Panggil <b>lebih awal</b> daripada yang terasa perlu. Ahli yang datang setelah server dibersihkan tidak punya apa pun untuk diperiksa. Hubungi jika salah satu benar:</p>
+<ul>
+<li>penyebaran belum berhenti setelah server diputus, atau kamu tidak yakin mana yang terkena;</li>
+<li>tidak ada anggota tim yang bisa mengambil memori atau menyimpan bukti;</li>
+<li>pintu masuk belum ditemukan dalam beberapa jam;</li>
+<li>data pribadi mungkin disalin, atau kejadian ini akan menjadi perkara hukum;</li>
+<li>tidak ada backup yang selamat.</li>
+</ul>
+<p>Sudut Dapur memenuhi dua syarat. Pukul 02.35 Bayu menelepon perusahaan forensik yang nomornya sudah ada di lembar kontak. Lewat telepon, mereka menuntun penyimpanan memori <code>uji-1</code> dan <code>db-1</code>, selesai pukul 04.10. Biayanya Rp60 juta. Tanyakan sebelum bekerja: siapa yang memegang bukti, bagaimana data pelanggan dilindungi, dan apa yang diserahkan di akhir.</p>
+<p>Penyedia server juga termasuk ahli yang sering dilupakan. Mereka bisa melihat lalu lintas dari luar server, dan kadang masih menyimpan snapshot yang baru dihapus. Tiket darurat dikirim pukul 02.20. Jawabannya kali ini: tidak ada.</p>
+
+<h3 id="k-cegah">Pencegahan: MFA, pembaruan, akses minimal</h3>
+<p>Tiga kebiasaan menghentikan sebagian besar jalur di gambar tadi. Tidak satu pun membutuhkan alat mahal:</p>
+<div class="scroll"><table>
+<tr><th>Kebiasaan</th><th>Artinya</th><th>Yang akan terjadi di kasus ini</th></tr>
+<tr><td><b>MFA</b></td><td>Login butuh dua jenis bukti, yaitu <a href="35-login-dan-session.html#k-dua">verifikasi dua langkah</a> atau lebih. Untuk server: SSH key yang dilindungi, tanpa password.</td><td>2.914 tebakan password tidak menghasilkan apa-apa</td></tr>
+<tr><td><b>Pembaruan</b></td><td>Celah yang sudah diumumkan segera ditambal, terutama di layanan yang terbuka ke internet</td><td>Bukan pintunya kali ini. Tetapi <code>uji-1</code> juga tidak menerima pembaruan otomatis, jadi itu pintu berikutnya.</td></tr>
+<tr><td><b>Akses minimal</b></td><td>Setiap orang, server, dan token hanya bisa melakukan tugasnya, selama dibutuhkan</td><td>Penyerang berhenti di satu server uji yang kosong</td></tr>
+</table></div>
+<p>Token tidak bisa memakai MFA. Lindungi dengan cara lain: izin sesempit mungkin, masa berlaku pendek, dibatasi ke alamat tertentu, dan tidak disimpan di server yang tidak membutuhkannya. Kunci admin backup seharusnya tidak pernah keluar dari pengelola password.</p>
+<p>Beberapa pencegahan lain sudah ada, dan malam ini terbukti berguna: log yang disalin ke tempat lain, pemantau dari luar, akun terpisah untuk <code>pantau-1</code>, dan disk offline. Tambahkan alert untuk hal yang tidak boleh terjadi: login berhasil dari alamat baru, snapshot atau backup terhapus, dan akun baru di server.</p>
+<h4>Latihan 30 menit sebelum terjadi</h4>
+<p>Seperti <a href="48-backup-sistem.html#c-kertas">latihan di atas kertas</a> untuk backup, bacakan skenario ini di rapat: "Pukul 02.00, ada pesan tebusan di server database." Lalu tanyakan:</p>
+<ul>
+<li>Siapa yang ditelepon pertama, dan di mana nomornya kalau chat mati?</li>
+<li>Bisakah orang piket memutus semua server dari panel, malam ini, tanpa Bayu?</li>
+<li>Token dan kunci apa yang bisa menghapus backup, dan di komputer mana saja ia tersimpan?</li>
+<li>Log apa yang tetap ada jika server itu hilang?</li>
+<li>Di mana halaman darurat, dan siapa yang bisa mengubah DNS?</li>
+</ul>
+
+<h3 id="k-hasil">Kembali ke Kasus: keadaan Senin pukul 06.30</h3>
+<p>Inilah garis waktu yang sudah terbukti, dalam WIB. Bagian atasnya disusun dari log, bagian bawahnya dari catatanmu:</p>
+<div class="scroll"><table>
+<tr><th>Waktu</th><th>Kejadian</th><th>Buktinya</th></tr>
+<tr><td>Rabu 19.03-21.46</td><td>2.914 login gagal di <code>uji-1</code></td><td>Log SSH</td></tr>
+<tr><td>Rabu 21.47</td><td><b>Penyerang masuk</b> ke <code>uji-1</code> dengan akun <code>uji</code></td><td>Log SSH</td></tr>
+<tr><td>Kamis 02.00 dan 10.00</td><td>Dump harian dibuat, lalu disalin ke disk B</td><td>Buku catatan disk</td></tr>
+<tr><td>Sabtu 23.18-23.40</td><td><b>Masuk ke produksi</b>: <code>app-1</code>, <code>db-1</code>, <code>db-2</code>, <code>app-2</code></td><td>Log SSH</td></tr>
+<tr><td>Minggu 01.00-05.00</td><td>Sekitar 11,6 GB lebih banyak keluar dari <code>db-1</code></td><td>Grafik jaringan</td></tr>
+<tr><td>Minggu 22.50</td><td>Akun <code>svc-update</code> dibuat di <code>db-1</code>, dipakai masuk pukul 22.58</td><td>Snapshot disk, log SSH</td></tr>
+<tr><td>Senin 00.40</td><td>Snapshot penyedia dihapus</td><td>Catatan akun penyedia</td></tr>
+<tr><td>Senin 00.52</td><td>Backup online mulai dihapus dan diubah. Backup pukul 01.00 gagal.</td><td>Catatan penyimpanan</td></tr>
+<tr><td>Senin 01.38-01.49</td><td>File di empat server dikunci. Pesanan terakhir tersimpan 01.40.</td><td>Metrik, salinan log</td></tr>
+<tr><td>Senin 01.43</td><td>Alert dari luar</td><td>Pemantau luar</td></tr>
+<tr><td>Senin 01.50</td><td><b>Serangan diketahui</b></td><td>Catatan waktu</td></tr>
+<tr><td>Senin 02.04</td><td><b>Semua server terkena terputus</b></td><td>Catatan waktu</td></tr>
+<tr><td>Senin 04.40</td><td>Pintu masuk ditemukan</td><td>Catatan waktu</td></tr>
+<tr><td>Senin 06.20</td><td>Semua akses dari luar sudah dicabut dan diuji</td><td>Catatan waktu</td></tr>
+</table></div>
+<p>Serangan sudah <b>tertahan</b>. Belum <b>pulih</b>. Yang masih mati: katalog, checkout, akun pelanggan, halaman admin, daftar kerja gudang, email otomatis, dan laporan. Pelanggan hanya melihat halaman darurat. Lima server tetap menyala tanpa jaringan sebagai bukti, dan tidak akan dipakai lagi.</p>
+<p>Kapan boleh pindah ke pemulihan? Bayu memakai lima syarat. Semuanya harus "ya":</p>
+<ul>
+<li>Semua sistem yang terkena sudah diketahui dan terputus.</li>
+<li>Bukti dari setiap server sudah disimpan di tempat lain, dengan sidiknya.</li>
+<li>Pintu masuk diketahui, dan tidak akan ada di server baru.</li>
+<li>Rahasia yang bisa dipakai dari luar sudah dicabut dan terbukti ditolak.</li>
+<li>Ada backup yang disalin sebelum penyerang mencapai produksi, dan masih offline.</li>
+</ul>
+<p>Syarat kelima terpenuhi oleh disk B. Tetapi isinya berhenti di Kamis pukul 02.00. Pesanan sesudahnya, hampir empat hari atau sekitar 40.000, tidak ada di sana. Angka itu masih di dalam <a href="48-backup-sistem.html#k-target">batas 5 hari</a> yang disetujui Bu Ratna.</p>
+<p>Sekarang pertanyaan semua orang bisa dijawab:</p>
+<ul>
+<li><b>Dimas:</b> menyalakan ulang menghapus bukti, dan restore di server lama membuka pintu yang sama. Restore dilakukan di server baru.</li>
+<li><b>Bu Ratna:</b> membayar tidak menjamin apa pun. Target 24 jam dari pelajaran 48 berarti toko buka lagi Selasa dini hari, jauh sebelum Sabtu, asalkan disk B sehat.</li>
+<li><b>Sari:</b> anggap data 1,5 juta pelanggan disalin. Aparat dan lembaga dikabari hari ini, setiap pelanggan sebelum Kamis pukul 01.50.</li>
+<li><b>Bayu:</b> mereka memang masih di dalam, lewat dua pintu. Keduanya sudah tertutup.</li>
+</ul>
+<p>Pukul 06.30, Bayu menghapus papan tulis dan menulis satu baris: "Server baru. Kosong. Mulai." Itu <a href="51-memulihkan-sistem.html">pelajaran berikutnya</a>.</p>
+
+<details class="ref"><summary>Rujukan bagian ini</summary>
+<p class="note">Urutan isolasi, snapshot, triage, bukti, dan mencari pintu masuk; mematikan hanya jika tidak bisa diputus; komunikasi lewat telepon; pintu masuk yang umum: <a href="https://www.cisa.gov/stopransomware/ransomware-guide">CISA, #StopRansomware Guide</a>.</p>
+<p class="note">Urutan bukti menurut kecepatan hilangnya, dan mengapa program di server tidak dipercaya: <a href="https://www.rfc-editor.org/rfc/rfc3227.txt">RFC 3227, Evidence Collection and Archiving</a>.</p>
+<p class="note">Sambungan lama setelah aturan firewall diubah: <a href="https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/security-group-connection-tracking.html">AWS, Security group connection tracking</a>.</p>
+<p class="note">Menyimpan memori Linux: <a href="https://github.com/microsoft/avml">AVML</a>. Alat ini tidak kami jalankan.</p>
+<p class="note">Pembagian peran saat gangguan dan serah terima pimpinan: <a href="https://sre.google/sre-book/managing-incidents/">Google SRE, Managing Incidents</a>.</p>
+<p class="note">Tebusan dan pembuka enkripsi: <a href="https://www.ncsc.gov.uk/guidance/mitigating-malware-and-ransomware-attacks">NCSC, Mitigating malware and ransomware attacks</a>, <a href="https://www.nomoreransom.org/">No More Ransom</a>.</p>
+<p class="note">Lapor kebocoran: <a href="https://peraturan.bpk.go.id/Download/224884/UU%20Nomor%2027%20Tahun%202022.pdf">UU 27/2022 Pasal 46</a>. Gangguan serius: <a href="https://peraturan.bpk.go.id/Download/112816/PP%20Nomor%2071%20Tahun%202019.pdf">PP 71/2019 Pasal 24</a>.</p>
+</details>
+</section>
+
+<section id="kuis"><h2>Kuis</h2>
+<script type="application/json">
+[
+["Kapan file biasanya dikunci dalam serangan ransomware?",["Pada menit pertama penyerang masuk","Di langkah terakhir, setelah penyerang cukup lama di dalam","Hanya saat server dinyalakan ulang"],1,"Sebelumnya penyerang mencari rahasia, menyebar, menyalin data, dan merusak backup."],
+["Apa yang dimaksud pergerakan lateral?",["Memakai rahasia dari satu server untuk masuk ke server lain","Memindahkan server ke penyedia lain","Menyalin data dari database ke replica"],0,"Di Sudut Dapur, key di server uji membuka empat server produksi."],
+["Mengapa penyerang merusak backup sebelum mengunci server?",["Agar disk server lebih kosong","Karena backup lebih mudah dikunci","Agar korban merasa harus membayar"],2,"Korban yang punya backup sehat bisa menolak. Itu sebabnya salinan offline sangat berharga."],
+["Tanda mana yang paling mencurigakan?",["Ribuan login gagal, lalu satu berhasil dari alamat yang sama","Beberapa login gagal dari alamat kantor","CPU naik saat jadwal backup"],0,"Login gagal saja terjadi setiap hari. Yang penting adalah keberhasilan sesudahnya."],
+["Mengapa data yang keluar pada Minggu dini hari tidak langsung terlihat?",["Grafik jaringan mati malam itu","Bersamaan dengan backup penuh dan dump harian","Data keluar lewat disk offline"],1,"Selisihnya baru terlihat saat dibandingkan dengan Minggu sebelumnya."],
+["Kamu melihat nama file yang aneh dan pesan tebusan. Apa yang pertama dilakukan?",["Menghapus pesan itu","Menyalakan ulang server","Mencatat jam, memotret layar, menelepon pemimpin"],2,"Memperbaiki sendiri bisa menghapus bukti dan memberi tahu penyerang."],
+["Apa tugas pemimpin penanganan?",["Menentukan urutan langkah dan membagi tugas","Mengetik semua perintah sendiri","Memutuskan membayar tebusan"],0,"Uang, hukum, dan kabar ke pelanggan diputuskan pemilik toko."],
+["Mengapa semua rilis dihentikan selama serangan?",["Registry tidak bisa menerima image","Perubahan baru menimpa jejak dan membingungkan penyelidikan","Developer tidak boleh bekerja malam"],1,"Hanya orang yang diminta pemimpin yang menyentuh sistem."],
+["Mengapa tim memakai telepon, bukan chat kantor?",["Telepon lebih cepat dicatat","Chat kantor tidak bisa dipakai malam hari","Penyerang mungkin ikut membaca chat kantor"],2,"Penyerang yang tahu sudah ketahuan bisa mempercepat serangannya."],
+["Apa arti mengisolasi server?",["Tetap menyala, tetapi terputus dari jaringan","Dimatikan lalu dipindahkan","Dihapus lalu dibuat ulang"],0,"Penyebaran berhenti, sementara memorinya masih utuh."],
+["Mengapa token penyedia dicabut sebelum firewall ditutup?",["Firewall tidak bisa diubah selama token aktif","Dengan token itu penyerang bisa membuka firewall lagi","Token membuat panel menjadi lambat"],1,"Cabut dulu kendali yang bisa membatalkan tindakanmu."],
+["Mengapa firewall penyedia lebih baik daripada aturan di dalam server?",["Lebih murah","Aturannya lebih pendek","Penyerang yang menguasai server tidak bisa menghapusnya"],2,"Aturannya berada di luar server. Aturan di dalam bisa diubah oleh root."],
+["Semua pintu sudah ditutup dengan ufw. Mengapa penyerang mungkin masih bekerja?",["Sambungan yang sudah terbuka tidak ikut terputus","ufw hanya berlaku untuk port 80","ufw baru aktif keesokan hari"],0,"Dalam uji kami, session SSH lama terus berjalan. Periksa sambungannya, jangan hanya aturannya."],
+["Kapan server yang diserang sebaiknya dimatikan?",["Selalu, sebagai langkah pertama","Jika jaringannya tidak bisa diputus dan serangan bisa menyebar","Setelah pelanggan diberi tahu"],1,"Mematikan menghapus memori, jadi itu cadangan ketika isolasi tidak mungkin."],
+["Apa yang hilang ketika server dinyalakan ulang?",["Isi disk","Aturan firewall penyedia","Program yang hanya tersisa di memori"],2,"Dalam uji kami, program yang filenya sudah dihapus tidak bisa diambil lagi setelah dinyalakan ulang."],
+["Mengapa disk A tidak boleh dicolok pada Senin pukul 10.00?",["Penyimpanan online baru saja dirusak penyerang","Disk A sudah penuh","Jadwalnya seharusnya hari Kamis"],0,"Menyambungkan salinan sehat ke keadaan yang rusak mempertaruhkan salinan itu."],
+["Dua dump tersisa di penyimpanan, tetapi berubah Senin dini hari. Bagaimana memperlakukannya?",["Dipulihkan, karena paling baru","Disimpan dan diperiksa, tetapi belum dipercaya","Dihapus agar tidak membingungkan"],1,"Dump yang sudah jadi seharusnya tidak pernah berubah."],
+["Dump terkunci dengan age dan bisa dibuka. Apakah pasti asli?",["Ya, karena enkripsinya benar","Ya, jika ukurannya wajar","Belum tentu, kunci publiknya bisa dipakai siapa saja"],2,"age menjaga kerahasiaan. Ia tidak membuktikan siapa pembuat file itu."],
+["Bukti mana yang disimpan paling awal karena paling cepat hilang?",["Isi memori","File konfigurasi di Git","Pesan tebusan"],0,"Memori hilang begitu server mati. File di disk bertahan lebih lama."],
+["Untuk apa snapshot disk server yang rusak?",["Untuk dipulihkan ke production","Untuk membekukan keadaannya sebagai bahan penyelidikan","Untuk menggantikan backup"],1,"Beri nama yang jelas, agar tidak ada yang memulihkannya."],
+["Apa gunanya SHA256SUMS dibuat saat bukti diambil?",["Mengunci isi bukti","Memperkecil ukuran file","Membuktikan bukti tidak berubah sesudahnya"],2,"Satu huruf yang berubah menghasilkan sidik yang berbeda."],
+["Mengapa hasil ps di server yang dikuasai penyerang belum tentu benar?",["Program itu bisa sudah diganti penyerang","ps hanya menampilkan proses sendiri","ps tidak bekerja tanpa jaringan"],0,"Penyerang dengan hak root bisa mengganti alatnya. Karena itu memori dan snapshot tetap disimpan."],
+["Log menulis 14:47 UTC. Pukul berapa di WIB?",["07.47","21.47","14.47"],1,"WIB tujuh jam lebih maju daripada UTC."],
+["Bagaimana menulis dugaan di catatan waktu?",["Tidak ditulis sama sekali","Ditulis seperti fakta agar cepat","Ditulis dengan tanda bahwa itu dugaan"],2,"Dugaan yang tertulis sebagai fakta mengirim tim ke arah yang salah."],
+["Gudang butuh daftar pesanan, dan checkout butuh pembayaran. Mengapa database dibangun paling dulu?",["Karena keduanya bergantung pada database","Karena database paling kecil","Karena database tidak ikut terkunci"],0,"Urutkan layanan menurut kebutuhan bisnis, lalu dahulukan hal yang menopangnya."],
+["Dari ribuan baris log SSH, mana yang diperiksa lebih dulu?",["Login yang gagal","Login yang berhasil","Baris yang paling panjang"],1,"Yang masuk adalah yang berhasil. Yang gagal menjelaskan bagaimana caranya."],
+["Log di db-1 dihapus penyerang. Mengapa tim masih bisa menyusun ceritanya?",["Log bisa dibaca dari file terkunci","Penyerang mengembalikan log itu","Salinannya dikirim ke server lain sejak awal"],2,"Log yang hanya ada di server itu bisa dihapus oleh orang yang diselidiki."],
+["Apa contoh persistence?",["Akun dan key baru yang dibuat penyerang untuk kembali","Backup harian yang selalu berjalan","Session pelanggan yang kedaluwarsa"],0,"Menutup pintu pertama saja tidak cukup jika pintu kedua masih ada."],
+["Mengapa server yang pernah dikuasai tidak dibersihkan lalu dipakai lagi?",["Lisensinya tidak berlaku lagi","Kamu tidak bisa yakin semua perubahan penyerang sudah ditemukan","Membersihkan membutuhkan internet"],1,"Waktu file dan alat pemeriksanya bisa dipalsukan. Server baru lebih bisa dipercaya."],
+["Mengapa rahasia diganti dari perangkat bersih?",["Perangkat lain tidak punya browser","Penyedia mewajibkan laptop baru","Perangkat terinfeksi bisa mengirim rahasia baru ke penyerang"],2,"Mengganti dari perangkat yang disusupi membuat pekerjaan itu sia-sia."],
+["Rahasia mana yang dicabut lebih dulu?",["Yang masih bisa dipakai penyerang dari luar","Yang paling lama tidak diganti","Password database di server yang terputus"],0,"Kunci penyedia pembayaran berguna di mana saja. Password database tidak berguna di server yang terputus."],
+["SSH key sudah dihapus dari server. Apa yang masih perlu dilakukan?",["Tidak ada, session ikut berakhir","Menghentikan session yang masih terbuka","Mengganti nama server"],1,"Dalam uji kami, session lama tetap menjalankan perintah setelah key-nya dihapus."],
+["Kapan aparat penegak hukum dan lembaga terkait dikabari tentang gangguan serius akibat pihak lain?",["Setelah toko pulih","Dalam satu bulan","Segera, pada kesempatan pertama"],2,"Itu bunyi PP 71/2019 Pasal 24 ayat (3)."],
+["Serangan diketahui Senin pukul 01.50. Sampai kapan pelanggan dan lembaga harus diberi tahu, menurut hitungan toko?",["Kamis pukul 01.50","Selasa pukul 01.50","Setelah penyelidikan selesai"],0,"3 x 24 jam dihitung dari saat pertama diketahui, pilihan yang paling hati-hati."],
+["Kalimat mana yang cocok untuk kabar pertama ke pelanggan?",["Data Anda dijamin aman","Kami sedang menanganinya, kabar berikutnya pukul 10.00","Server db-1 kami dimasuki lewat server uji"],1,"Jangan menjamin yang belum pasti, dan jangan membuka rincian yang membantu penyerang."],
+["Apa alasan utama tidak mengandalkan tebusan?",["Pembayarannya terlalu lama","Tebusan selalu lebih mahal daripada toko mati","Tidak ada jaminan data kembali atau tidak disebarkan"],2,"Servernya pun tetap harus dibangun ulang."],
+["Mengapa file yang terkunci tetap disimpan?",["Pembukanya mungkin ditemukan di kemudian hari","Agar disk tidak kosong","Agar penyerang bisa membukanya"],0,"Peneliti kadang menemukan pembukanya, dan file itu juga bukti."],
+["Kapan ahli forensik sebaiknya dihubungi?",["Setelah server dibersihkan","Di awal, sebelum bukti berubah","Setelah promo selesai"],1,"Ahli tidak bisa memeriksa bukti yang sudah hilang."],
+["Akun panel memakai MFA, tetapi snapshot tetap terhapus. Mengapa?",["MFA hanya berlaku siang hari","MFA dimatikan oleh penyedia","Penyerang memakai token, yang tidak menanyakan MFA"],2,"Batasi izin dan masa berlaku token, dan jangan simpan di server yang tidak membutuhkannya."],
+["Apa yang dilakukan akses minimal di kasus ini?",["Penyerang berhenti di satu server uji","Password menjadi lebih panjang","Backup berjalan lebih cepat"],0,"Tanpa key dan token di sana, server uji tidak membuka apa pun."],
+["Mana yang harus benar sebelum mulai memulihkan?",["Semua pelanggan sudah membalas email","Pintu masuk diketahui dan akses penyerang dicabut","Tebusan sudah ditawar"],1,"Kalau tidak, server baru bisa diserang lewat jalan yang sama."],
+["Ulangan pelajaran 25: mengapa pemeriksaan dari luar tetap dibutuhkan?",["Lebih murah daripada log","Bisa membaca isi database","Tetap mengirim alert saat server toko ikut mati"],2,"Pemantau di server yang sama ikut diam ketika servernya mati."],
+["Ulangan pelajaran 25: apa yang tidak boleh ada di log?",["Password dan token","Request ID","Status code"],0,"Log dibaca banyak orang dan disalin ke banyak tempat. Penyerang juga mencarinya di sana."],
+["Ulangan pelajaran 37: apa isi minimal pemberitahuan menurut Pasal 46 UU PDP?",["Nama penyerang dan jumlah tebusan","Data yang terungkap, kapan dan bagaimana, serta penanganannya","Daftar semua pelanggan toko"],1,"Kirim yang sudah pasti, sebutkan yang belum, lalu susulkan sisanya."],
+["Ulangan pelajaran 37: staf dinonaktifkan. Apa yang ikut dihapus agar ia langsung keluar?",["Riwayat pesanannya","Catatan aksesnya","Session-nya"],2,"Tanpa itu, cookie lama masih berlaku. Prinsipnya sama dengan session SSH penyerang."]
+]
+</script>
+</section>
+
+<section id="sumber"><h2>Sumber dan lanjutan</h2>
+<p>Baca <a href="https://www.cisa.gov/stopransomware/ransomware-guide">CISA, #StopRansomware Guide</a>, bagian "Part 2: Ransomware and Data Extortion Response Checklist". Berbahasa Inggris, dan bisa dicetak sebagai daftar periksa. Kontak di dalamnya khusus Amerika Serikat. Untuk pencegahan dengan bahasa yang lebih ringan, baca <a href="https://www.ncsc.gov.uk/guidance/mitigating-malware-and-ransomware-attacks">panduan NCSC</a>.</p>
+<p>Lembar Ringkasan: <a href="../index.html#l12">Saat server diserang</a>. Cetak sebelum kamu membutuhkannya. Membangun toko dari server kosong dan disk B dilanjutkan di <a href="51-memulihkan-sistem.html">Memulihkan sistem</a>.</p>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+<nav class="pager" aria-label="Pindah pelajaran">
+<a href="49-infrastructure-as-code.html"><span>Sebelumnya</span>49. Infrastructure as Code</a>
+<a href="51-memulihkan-sistem.html"><span>Berikutnya</span>51. Memulihkan sistem</a>
+</nav>
+</div>
+</article>
+</body>
+</html>

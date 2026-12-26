@@ -228,7 +228,7 @@ DEBUG_PAGE=on</pre>
 <tr><td><code>PAYMENT_WEBHOOK_SECRET</code> sama</td><td>Salah. Orang yang membaca <code>.env</code> staging bisa membuat kabar pembayaran palsu untuk production. Minta rahasia baru ke penyedia.</td></tr>
 <tr><td><code>DEBUG_PAGE=on</code></td><td>Salah. Hapus barisnya, dan hapus kodenya.</td></tr>
 </table></div>
-<p><b>Cara mencegah A02:</b> pasang server dengan langkah tertulis yang sama setiap kali, hapus yang tidak dipakai, ganti semua kunci bawaan, pasang header keamanan di satu tempat, jangan tampilkan rincian error, lalu periksa hasilnya secara otomatis. Langkah tertulis akan menjadi kode yang dijalankan komputer di <a href="../index.html#p49">Infrastructure as Code</a>.</p>
+<p><b>Cara mencegah A02:</b> pasang server dengan langkah tertulis yang sama setiap kali, hapus yang tidak dipakai, ganti semua kunci bawaan, pasang header keamanan di satu tempat, jangan tampilkan rincian error, lalu periksa hasilnya secara otomatis. Langkah tertulis akan menjadi kode yang dijalankan komputer di <a href="49-infrastructure-as-code.html">Infrastructure as Code</a>.</p>
 <div class="quote"><b>Bayu <span>DevOps</span></b>Saya menulis "ganti password Grafana" di catatan pemasangan. Yang tidak saya tulis adalah cara memeriksa bahwa itu sudah dikerjakan.</div>
 
 <h3 id="k-pasokan">A03 Software Supply Chain Failures: kode yang tidak kita tulis</h3>
@@ -412,7 +412,7 @@ toko yang diganti orang
 $ docker run --rm \
   registry.example.com/toko-app@sha256:c8db56e5b8a6...
 toko asli</pre>
-<p><code>sha256:...</code> adalah <b>digest</b>, sidik jari yang dihitung dari isi image. Isinya berubah satu byte saja, digest-nya berbeda. Jadi pipeline sebaiknya mengirim digest ke server, bukan hanya nomor versi:</p>
+<p><code>sha256:...</code> adalah <a href="05-docker-dasar.html#k-registry"><b>digest</b></a>, sidik jari yang dihitung dari isi image. Isinya berubah satu byte saja, digest-nya berbeda. Jadi pipeline sebaiknya mengirim digest ke server, bukan hanya nomor versi:</p>
 <ol>
 <li>Setelah image disimpan, <code>push-image.sh</code> mencatat digest-nya. Bacanya dengan <code>docker image inspect NAMA --format '{{index .RepoDigests 0}}'</code>.</li>
 <li><code>deploy.sh</code> mengirimnya bersama nomor versi.</li>
@@ -564,7 +564,7 @@ tests:
 <p>Setelah dipasang, uji jalur lengkapnya sekali: salah login 40 kali di staging dengan email yang berbeda-beda, lalu pastikan pesannya sampai ke HP Bayu. Alert yang berhenti di Prometheus tidak membangunkan siapa pun.</p>
 <h4>Penyerang juga bisa menghapus log</h4>
 <p>Orang yang menguasai server bisa menghapus catatannya. Dua hal membantu. Alert yang sudah terkirim tidak bisa ditarik kembali. Lalu, salinan log keamanan dikirim keluar server setiap malam, lewat jalan yang sama dengan backup di <a href="19-backup-database.html">pelajaran 19</a>, dengan kunci yang tidak bisa menghapus. Log keamanan juga disimpan lebih lama daripada log biasa, misalnya 12 bulan seperti catatan akses, karena pembobolan sering baru ketahuan berbulan-bulan kemudian.</p>
-<p><b>Cara mencegah A09:</b> catat setiap penolakan di satu tempat, buat alert yang punya tindakan, uji alertnya, dan simpan salinan di luar server. Yang dilakukan <i>setelah</i> alert berbunyi dibahas di <a href="../index.html#p50">Menahan serangan</a>.</p>
+<p><b>Cara mencegah A09:</b> catat setiap penolakan di satu tempat, buat alert yang punya tindakan, uji alertnya, dan simpan salinan di luar server. Yang dilakukan <i>setelah</i> alert berbunyi dibahas di <a href="50-menahan-serangan.html">Menahan serangan</a>.</p>
 <div class="quote"><b>Bayu <span>DevOps</span></b>Saya punya alert untuk katalog yang lambat, tetapi tidak untuk orang yang mencoba seribu password. Yang satu membuat pembeli menunggu, yang lain membuat pembeli kehilangan akun.</div>
 
 <h3 id="k-error">A10 Mishandling of Exceptional Conditions: saat ada yang gagal</h3>
@@ -759,7 +759,7 @@ Bu Ratna, Sudut Dapur</pre>
 <tr><th>Pertanyaan</th><th>Jawabannya</th></tr>
 <tr><td>Dimas: jawab saja aman?</td><td>Tidak. Enam dari sepuluh risiko belum punya bukti, dan keenamnya memang ada temuannya.</td></tr>
 <tr><td>Sari: "aman" artinya apa bagi mereka?</td><td>Mereka ingin tahu apakah kita memeriksa dan jujur tentang hasilnya. ASVS memberi ukuran yang sama untuk kedua pihak.</td></tr>
-<tr><td>Bayu: kalau bulan depan dibobol?</td><td>Suratnya tidak menjanjikan itu mustahil. Alert membuat kita tahu lebih cepat, dan langkahnya ada di <a href="../index.html#p50">Menahan serangan</a>.</td></tr>
+<tr><td>Bayu: kalau bulan depan dibobol?</td><td>Suratnya tidak menjanjikan itu mustahil. Alert membuat kita tahu lebih cepat, dan langkahnya ada di <a href="50-menahan-serangan.html">Menahan serangan</a>.</td></tr>
 <tr><td>Bu Ratna: berapa biayanya?</td><td>Sekitar enam hari kerja (estimasi cerita). Tagihan server tidak naik. Penguji dari luar dianggarkan setelah mitra ini setuju.</td></tr>
 </table></div>
 <div class="quote"><b>Bu Ratna <span>Pemilik toko</span></b>Saya sempat khawatir bagian "yang belum" membuat mereka mundur. Mereka justru menelepon untuk membahas bagian itu.</div>

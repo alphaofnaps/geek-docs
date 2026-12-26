@@ -57,7 +57,7 @@ try {
 <tr><td><b>Langsung mengulang</b></td><td>Menolong saat gangguannya hanya sekejap</td><td>Beban penyedia yang sedang sakit berlipat, dan pembeli bisa mendapat dua pembayaran</td><td>Berbahaya untuk membuat pembayaran</td></tr>
 <tr class="ideal"><td><b>Timeout pendek, status "menunggu pembayaran", dan retry terbatas dengan jeda acak</b>, hanya untuk permintaan yang aman diulang</td><td>Toko tetap jalan, pesanan tidak hilang, dan tidak perlu sistem baru</td><td>Ada pembayaran yang hasilnya belum diketahui. Harus ada tugas yang memeriksanya.</td><td><b>Pilihan ideal</b></td></tr>
 <tr><td><b>Circuit breaker</b></td><td>Berhenti memanggil layanan yang jelas sedang rusak, sehingga pembeli tidak menunggu sama sekali</td><td>Satu keadaan lagi yang harus diatur, diuji, dan dipantau. Bisa memperlambat pemulihan.</td><td>Pelengkap nanti, jika timeout saja belum cukup</td></tr>
-<tr><td><b>Memindahkan ke antrean</b></td><td>Checkout tidak menunggu penyedia. Pekerjaan yang gagal dicoba lagi di belakang layar.</td><td>Butuh proses lain, dan pembeli harus menunggu tautan bayarnya muncul</td><td>Cocok untuk email. Untuk pembayaran, pembeli sedang menunggu. Dibahas di <a href="../index.html#p42">pelajaran 42</a>.</td></tr>
+<tr><td><b>Memindahkan ke antrean</b></td><td>Checkout tidak menunggu penyedia. Pekerjaan yang gagal dicoba lagi di belakang layar.</td><td>Butuh proses lain, dan pembeli harus menunggu tautan bayarnya muncul</td><td>Cocok untuk email. Untuk pembayaran, pembeli sedang menunggu. Dibahas di <a href="42-tabel-antrean-di-postgresql.html">pelajaran 42</a>.</td></tr>
 </table></div>
 <p>Untuk memilih, ajukan tiga pertanyaan:</p>
 <ol>
@@ -552,7 +552,7 @@ export async function withSlot&lt;T&gt;(work: () =&gt; Promise&lt;T&gt;) {
   }
 }</pre>
 <p>Kami menjalankan 50 panggilan bersamaan: 20 berjalan dan 30 langsung ditolak. Penolakan itu juga berarti pasti belum terkirim.</p>
-<p>Satu pemisahan lagi yang sering terlewat ada di pemeriksaan kesehatan. <b>Jangan masukkan penyedia pembayaran ke <code>/health</code>.</b> Kalau penyedia mati, load balancer dari <a href="../index.html#p27">pelajaran 27</a> akan menganggap semua aplikasi sakit dan mengeluarkannya. Toko mati total karena layanan orang lain.</p>
+<p>Satu pemisahan lagi yang sering terlewat ada di pemeriksaan kesehatan. <b>Jangan masukkan penyedia pembayaran ke <code>/health</code>.</b> Kalau penyedia mati, load balancer dari <a href="27-load-balancer.html">pelajaran 27</a> akan menganggap semua aplikasi sakit dan mengeluarkannya. Toko mati total karena layanan orang lain.</p>
 
 <h3 id="k-cadangan">Jawaban cadangan: apa yang masih bisa diberikan?</h3>
 <p>Setelah menyerah, aplikasi harus menjawab sesuatu. Pilih cadangan dengan bertanya apakah isinya jujur dan masih berguna:</p>

@@ -1,0 +1,31 @@
+name: praktik-pulih
+
+services:
+  # Tempat memeriksa backup. Tidak punya jaringan sama sekali.
+  check:
+    image: postgres:17
+    network_mode: none
+    environment: &env
+      POSTGRES_PASSWORD: latihan   # hanya untuk latihan
+      POSTGRES_DB: toko
+    volumes:
+      - check-data:/var/lib/postgresql/data
+      - ./backups:/backups:ro
+    healthcheck: &health
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "toko"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # Server database yang baru. Masih kosong.
+  db:
+    image: postgres:17
+    environment: *env
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./backups:/backups:ro
+    healthcheck: *health
+
+volumes:
+  check-data:
+  db-data:
