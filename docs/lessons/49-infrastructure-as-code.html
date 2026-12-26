@@ -508,9 +508,9 @@ resource "digitalocean_firewall" "db" {
     destination_addresses = ["0.0.0.0/0", "::/0"]
   }
 }</pre>
-<p>Firewall <code>app</code> bentuknya sama. Port 22, 80, dan 443 terbuka untuk internet, sedangkan 3000 dan 6379 hanya untuk sesama server aplikasi, karena <a href="27-load-balancer.html">server depan</a> dan Redis dipakai bersama. <code>variables.tf</code> memuat <code>environment</code>, <code>ip_range</code>, <code>servers</code>, <code>provision_key</code>, dan <code>protect_servers</code> yang bawaannya <code>true</code>. Komentar di atas aturan 5432 sama berharganya dengan aturannya: orang berikutnya tahu <b>mengapa</b>.</p>
+<p>Firewall <code>app</code> bentuknya sama. Port 22, 80, dan 443 terbuka untuk internet, sedangkan 3000, 5672, dan 6379 hanya untuk sesama server aplikasi, karena <a href="27-load-balancer.html">server depan</a>, <a href="43-rabbitmq.html">RabbitMQ</a>, dan Redis dipakai bersama. <code>variables.tf</code> memuat <code>environment</code>, <code>ip_range</code>, <code>servers</code>, <code>provision_key</code>, dan <code>protect_servers</code> yang bawaannya <code>true</code>. Komentar di atas aturan 5432 sama berharganya dengan aturannya: orang berikutnya tahu <b>mengapa</b>.</p>
 <p>Jangan terburu-buru membuat modul. Mulailah dengan file biasa, dan buat modul saat susunan yang sama dibutuhkan untuk kedua kalinya. Modul buatan orang lain dari internet diperlakukan seperti library: baca isinya, dan tetapkan versinya.</p>
-<p class="note"><b>Droplet</b>: nama server virtual di DigitalOcean. <b>VPC</b>: jaringan dalam yang tidak terlihat dari internet. <b>Yang tidak ditampilkan</b>: load balancer dan bagian lain yang mengikuti pola yang sama.</p>
+<p class="note"><b>Droplet</b>: nama server virtual di DigitalOcean. <b>VPC</b>: jaringan dalam yang tidak terlihat dari internet. <b>Yang tidak ditampilkan</b>: bagian lain yang mengikuti pola yang sama, misalnya bucket foto dan backup dari <a href="28-menyimpan-file.html">pelajaran 28</a> dengan <a href="https://docs.digitalocean.com/products/spaces/">resource penyimpanannya</a>.</p>
 
 <h3 id="k-lingkungan">Lingkungan terpisah</h3>
 <p>Setiap lingkungan punya folder sendiri yang memanggil modul yang sama. Ini <code>environments/production/main.tf</code>, dengan <code>db-1</code> sebagai database utama dan <code>db-2</code> sebagai <a href="45-replica.html">replica</a>:</p>
@@ -714,7 +714,33 @@ runcmd:
         rule: allow
         port: "{{ item }}"
         proto: tcp
-      loop: ["80", "443"]</pre>
+      loop: ["80", "443"]
+
+    - name: Container di kedua server aplikasi
+      ansible.builtin.copy:
+        src: "{{ ops }}/compose.yaml"
+        dest: /srv/toko/compose.yaml
+        mode: "0644"
+
+    - name: Migrasi, Redis, dan RabbitMQ, hanya di app-1
+      ansible.builtin.copy:
+        src: "{{ ops }}/compose.app-1.yaml"
+        dest: /srv/toko/compose.override.yaml
+        mode: "0644"
+      when: inventory_hostname == "app-1"
+
+    - name: Caddyfile dengan alamat server aplikasi
+      ansible.builtin.template:
+        src: "{{ ops }}/Caddyfile.j2"
+        dest: /etc/caddy/Caddyfile
+        mode: "0644"
+      notify: Muat ulang Caddy
+
+  handlers:
+    - name: Muat ulang Caddy
+      ansible.builtin.service:
+        name: caddy
+        state: reloaded</pre>
 <p>Panjang, tetapi setiap tugas berbentuk sama: nama yang bisa dibaca, modul Ansible, lalu <b>keadaan</b> yang diinginkan. Beberapa hal yang perlu kamu kenali:</p>
 <ul>
 <li>File dari <code>ops/</code> di pelajaran 17 dipakai lagi. Daftar <code>AllowUsers</code> di <code>ops/sshd.conf</code> sekarang memuat semua akun yang boleh masuk, termasuk <code>provision</code> dan <code>bayu</code>. Tanpa <code>provision</code>, Ansible mengunci dirinya sendiri di luar.</li>
@@ -722,9 +748,13 @@ runcmd:
 <li><b><code>validate</code></b> memeriksa file sebelum dipasang. File <code>sudo</code> yang salah ketik bisa menutup semua jalan menjadi admin.</li>
 <li><b><code>exclusive: true</code></b> menghapus key lain dari akun itu. Untuk karyawan yang keluar, hapus akunnya dengan <code>state: absent</code>. Menghapus namanya dari daftar tidak cukup, karena Ansible tidak punya state dan tidak tahu apa yang dulu pernah ada.</li>
 <li><b>Rahasia</b> dibaca dari <code>app.env</code> dan <code>db.env</code>, yang diambil dari pengelola password saat dibutuhkan, lalu dihapus dari laptop. Server aplikasi tidak menerima password admin database. <code>no_log</code> menjaga isinya dari layar.</li>
-<li><b><code>template</code></b> mengisi tulisan dalam kurung kurawal ganda. Baris <code>APP_ADDRESS={{ private_ip }}</code> di <code>app.env</code> menjadi alamat tiap server, jadi satu file cukup untuk <code>app-1</code> dan <code>app-2</code>.</li>
+<li><b><code>template</code></b> mengisi tulisan dalam kurung kurawal ganda. Baris <code>APP_ADDRESS={{ private_ip }}</code> di <code>app.env</code> menjadi alamat tiap server, jadi satu file cukup untuk <code>app-1</code> dan <code>app-2</code>. Alamat yang menunjuk server lain diisi dengan cara yang sama: <code>DB_HOST={{ hostvars["db-1"].private_ip }}</code> dan <code>REDIS_HOST={{ hostvars["app-1"].private_ip }}</code>.</li>
+<li><b><code>Caddyfile</code> dan <code>compose.app-1.yaml</code></b> juga memuat alamat <code>10.0.0.x</code> dari pelajaran 27, padahal server yang dibuat ulang mendapat alamat baru. Di <code>ops/Caddyfile.j2</code>, baris tujuannya dibentuk dari daftar server:
+<pre>reverse_proxy {% for s in groups["app"] -%}
+{{ hostvars[s].private_ip }}:3000 {% endfor %}{</pre>
+Di <code>compose.app-1.yaml</code> dan <code>compose.db.yaml</code>, ganti alamat di depan port dengan <code>${PRIVATE_IP:?}</code>, lalu isi namanya di <code>.env</code> dari <code>{{ private_ip }}</code>.</li>
 </ul>
-<p>Setelan pembaruan Ubuntu, <code>journald</code>, akun <code>admin-tunnel</code> dan <code>deploy</code>, Caddy, <code>compose.yaml</code>, dan skrip <code>ops/</code> dipasang dengan pola yang sama. Semua yang dulu disalin dengan <code>scp</code> sekarang punya tugasnya.</p>
+<p>Setelan pembaruan Ubuntu, <code>journald</code>, akun <code>admin-tunnel</code> dan <code>deploy</code>, paket Caddy, <code>compose.db.yaml</code>, dan skrip <code>ops/</code> dipasang dengan pola yang sama. Semua yang dulu disalin dengan <code>scp</code> sekarang punya tugasnya.</p>
 <p>File <code>ansible.cfg</code> memuat tiga keputusan:</p>
 <pre>[defaults]
 remote_user = provision
@@ -875,7 +905,7 @@ $ tofu destroy</pre>
 <p>Target 4 jam tercapai, dengan sisa setengah jam. Biaya servernya kecil, karena hanya dibayar selama ada:</p>
 <pre>2 x $48 + 2 x $96 = $288 per bulan, sekitar $0,43 per jam
 4 jam x $0,43     = $1,7, sekitar Rp32 ribu</pre>
-<p>Yang mahal adalah lupa menghapusnya. Empat server yang tertinggal sebulan berarti Rp5,3 juta. Jadi <code>tofu destroy</code> adalah langkah latihan, bukan urusan nanti.</p>
+<p>Yang mahal adalah lupa menghapusnya. Empat server yang tertinggal sebulan berarti Rp5,3 juta. Angka Rp9 juta di <a href="48-backup-sistem.html#k-biaya">pelajaran 48</a> lebih besar karena memperkirakan seluruh susunan, termasuk pemantauan, penyimpanan file, dan backup. Jadi <code>tofu destroy</code> adalah langkah latihan, bukan urusan nanti.</p>
 <h4>Yang masih dibutuhkan saat semuanya hilang</h4>
 <ul>
 <li><b>Kode <code>infra/</code></b> ikut di <code>toko.bundle</code> dalam <a href="48-backup-sistem.html#k-daftar">paket pemulihan</a>, dan karena itu ada di disk offline.</li>

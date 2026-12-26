@@ -214,14 +214,14 @@ $ diff a.sql b.sql</pre>
 <div class="scroll"><table>
 <tr><th>Bagian</th><th>Sumber</th><th>Pemeriksaan sesudahnya</th></tr>
 <tr><td><b>Database</b></td><td>Dump Kamis dari disk B</td><td>Jumlah, total, dan pesanan terakhir sama dengan hasil di tempat pemeriksaan</td></tr>
-<tr><td><b>File</b></td><td>Foto produk dari disk B</td><td><code>sha256sum -c</code>, lalu bandingkan dengan daftar foto di database</td></tr>
+<tr><td><b>File</b></td><td>Foto produk dan foto keluhan dari disk B</td><td><code>sha256sum -c</code>, lalu bandingkan dengan daftar foto di database</td></tr>
 <tr><td><b>Konfigurasi</b></td><td>Git: <code>compose.yaml</code>, <code>Caddyfile</code>, firewall, jadwal</td><td>Dipasang Ansible, lalu <code>ops/check-server.sh</code> dari luar</td></tr>
 <tr><td><b>Rahasia</b></td><td>Dibuat baru, tidak dipulihkan</td><td><a href="#k-rahasia">Bagian berikutnya</a></td></tr>
 </table></div>
 <h4>Database</h4>
 <p>Dump dibuka kuncinya di laptop backup, dengan kunci <code>age</code> dari amplop kertas, lalu dikirim ke <code>db-1</code> yang baru. Matikan dulu pengiriman WAL dengan <code>ARCHIVE_MODE=off</code>. Penyimpanan backup yang baru belum siap, dan arsip lama tidak boleh dipakai lagi. Urutan di dalam database:</p>
 <ol>
-<li>Buat pengguna database lebih dulu, seperti <code>shop_app</code>. Dump mengingat izin mereka, tetapi <a href="19-backup-database.html">tidak membuat orangnya</a>.</li>
+<li>Buat pengguna database lebih dulu, seperti <code>shop_app</code>. Dump mengingat izin mereka, tetapi <a href="19-backup-database.html">tidak membuat orangnya</a>. Setelan milik pengguna juga tidak ikut, misalnya <code>ALTER ROLE shop_app SET search_path</code> dari <a href="41-modular-monolith.html#k-skema">pelajaran 41</a> dan <code>statement_timeout</code> milik <code>shop_catalog</code>. Jalankan lagi dari file yang disimpan di Git.</li>
 <li>Pulihkan ke database kosong.</li>
 <li>Hitung ulang, lalu bandingkan dengan catatan dari tempat pemeriksaan.</li>
 </ol>
@@ -231,7 +231,8 @@ $ diff a.sql b.sql</pre>
 <pre>pg_restore: error: cannot specify both --single-transaction and multiple jobs</pre>
 <p>Karena itu dipakai <code>--exit-on-error</code>. Kalau pemulihan berhenti di tengah, database itu berisi separuh. <b>Jangan diteruskan.</b> Hapus databasenya, cari sebabnya, lalu ulangi dari kosong. Pukul 12.30, database 30 GB sudah pulih dan cocok.</p>
 <h4>Foto</h4>
-<p>Foto disalin bersamaan. Daftar foto di database dibandingkan dengan isi folder. Foto yang diunggah antara Kamis dan Senin tidak ada di keduanya: 37 foto, yang diunggah ulang oleh tim katalog dari kamera mereka.</p>
+<p>Foto produk disalin bersamaan ke bucket yang baru, dengan <code>--header-upload</code> dari <a href="28-menyimpan-file.html#k-backup">pelajaran 28</a>, supaya <code>Cache-Control</code>-nya kembali. Daftar foto di database dibandingkan dengan isi bucket. Foto yang diunggah antara Kamis dan Senin tidak ada di keduanya: 37 foto, yang diunggah ulang oleh tim katalog dari kamera mereka.</p>
+<p>Foto keluhan di disk B masih terkunci. Bayu membukanya dengan password <code>rclone crypt</code> dari amplop. Isinya hanya 60 hari terakhir, sesuai batas yang dipilih toko. Foto yang lebih tua hilang bersama salinan onlinenya, dan toko mencatat itu apa adanya. Pelanggan yang keluhannya masih terbuka dan fotonya belum sampai ke disk B dimintai foto lagi.</p>
 <h4>Konfigurasi</h4>
 <p>Setelan dipasang dari Git, bukan dari ingatan atau dari server lama. Kalau seseorang berkata "di server lama ada setelan yang belum masuk Git", tuliskan ulang setelan itu dan minta orang lain membacanya. Jangan menyalin filenya. Bisa jadi baris itu bukan buatan kalian.</p>
 
@@ -276,7 +277,7 @@ ALTER TABLE customer_accounts
 <div class="scroll"><table>
 <tr><th>Jalan penyerang</th><th>Keadaan di lingkungan baru</th><th>Buktinya</th></tr>
 <tr><td>Login password di <code>uji-1</code></td><td>Tidak ada <code>uji-1</code>. Semua server menolak password.</td><td><code>Permission denied (publickey)</code> dari luar</td></tr>
-<tr><td>SSH terbuka ke seluruh internet</td><td>Selama pemulihan, port 22 hanya untuk alamat kantor</td><td>Dicoba dari jaringan HP: tidak tersambung</td></tr>
+<tr><td>SSH terbuka ke seluruh internet</td><td>Selama pemulihan, port 22 hanya untuk alamat kantor. Port itu dibuka lagi untuk rilis Rabu lewat pipeline, dan pembatasannya pindah ke <code>AllowUsers</code>.</td><td>Dicoba dari jaringan HP: tidak tersambung</td></tr>
 <tr><td>Key <code>provision</code> tersimpan di server</td><td>Key baru, hanya di pengelola password</td><td><code>grep -rl "PRIVATE KEY" /home /root /srv</code> di keempat server: kosong</td></tr>
 <tr><td>Token penyedia yang bisa segalanya</td><td>Token baru, dibatasi dan berlaku singkat</td><td>Token lama ditolak</td></tr>
 <tr><td>Kunci admin backup di server uji</td><td>Server hanya memegang kunci untuk tugasnya</td><td>Mencoba menghapus dump: <code>AccessDenied</code></td></tr>
@@ -294,19 +295,21 @@ ALTER TABLE customer_accounts
 <h4>2. Nomor pesanan yang bisa terpakai dua kali</h4>
 <p>Uji dari dalam langsung menemukan masalah. Dimas membuat satu pesanan percobaan, dan pesanan itu mendapat nomor 6.018.401. Nomor itu sudah pernah diberikan kepada seorang pembeli pada Kamis dini hari, dan tercetak di struknya.</p>
 <p>Penyebabnya: penghitung nomor ikut kembali ke hari Kamis. Kami mengulanginya dengan data latihan. Backup berhenti di pesanan 248.536, jadi nomor berikutnya adalah 248.537:</p>
-<pre>SELECT nextval('orders_id_seq');
+<pre>SELECT nextval('ordering.orders_id_seq');
  248537
 -- di data asli, sebelum hilang:
    id   | customer_id | total |     created_at
 --------+-------------+-------+---------------------
  248537 |       52288 | 30000 | 2030-11-27 18:58:48</pre>
 <p>Kalau dibiarkan, akibatnya mahal. Notifikasi pembayaran untuk pesanan lama menempel ke pesanan baru milik orang lain. Kurir dan pelanggan memegang dua paket dengan nomor yang sama. Sebelum menerima pesanan apa pun, lompatkan penghitungnya melewati nomor tertinggi yang <b>pernah dipakai</b>, dengan jarak aman:</p>
-<pre>SELECT setval('orders_id_seq', 6060000);</pre>
+<pre>SELECT setval('ordering.orders_id_seq', 6060000);</pre>
 <p>Nomor tertinggi yang ditemukan di catatan penyedia pembayaran adalah 6.058.272. Lakukan hal yang sama untuk <b>setiap</b> penghitung yang nomornya pernah keluar dari database: pelanggan, pembayaran, pengembalian dana, dan tugas. Nomor pembayaran dan tugas dipakai sebagai <a href="34-idempotency.html#k-provider">idempotency key</a>. Kalau terulang, penyedia mengira permintaan baru itu kiriman lama.</p>
 <h4>3. Keadaan yang sebenarnya sudah berubah</h4>
 <p>Database percaya bahwa hari ini Kamis pukul 02.00. Dunia sudah Senin. Pesanan yang tercatat "sudah dibayar, belum dikirim" sebagian besar sudah sampai di rumah pembeli. Kalau gudang mencetak daftar itu, ribuan barang dikirim dua kali.</p>
-<p>Sumber yang benar adalah kurir. Daftar resi sejak Kamis diminta dari kurir, lalu statusnya diperbarui:</p>
-<pre>UPDATE orders o SET status = 'shipped'
+<p>Sumber yang benar adalah kurir. Daftar resi sejak Kamis diminta dari kurir, lalu status dan nomor resinya diperbarui bersama, karena <a href="11-merancang-tabel.html#k-constraint">pelajaran 11</a> melarang pesanan terkirim tanpa resi:</p>
+<pre>UPDATE ordering.orders o
+SET status = 'shipped', tracking_number = c.tracking_number,
+    version = o.version + 1
 FROM courier c
 WHERE c.order_id = o.id
   AND o.status IN ('paid', 'pending_payment');</pre>
@@ -343,7 +346,9 @@ BEGIN;
 CREATE TEMP TABLE found_orders (
   id bigint PRIMARY KEY, email text NOT NULL,
   total integer NOT NULL,
-  placed_at timestamptz NOT NULL
+  placed_at timestamptz NOT NULL,
+  name text NOT NULL, phone text NOT NULL,
+  address text NOT NULL, region text NOT NULL
 );
 CREATE TEMP TABLE found_items (
   order_id bigint, product_id integer,
@@ -361,19 +366,27 @@ WHERE f.total = (SELECT sum(quantity * unit_price)
 -- Hanya nomor yang belum ada. Aman dijalankan dua kali.
 CREATE TEMP TABLE added (id bigint PRIMARY KEY);
 WITH new AS (
-  INSERT INTO orders
-    (id, customer_id, status, total, created_at)
-  SELECT r.id, c.id, 'pending_payment', r.total, r.placed_at
+  INSERT INTO ordering.orders
+    (id, customer_id, status, total, created_at, recipient_name,
+     recipient_phone, shipping_address, shipping_region)
+  OVERRIDING SYSTEM VALUE
+  SELECT r.id, c.id, 'pending_payment', r.total, r.placed_at,
+         r.name, r.phone, r.address, r.region
   FROM ready r JOIN customers c ON c.email = r.email
   ON CONFLICT (id) DO NOTHING
   RETURNING id)
 INSERT INTO added SELECT id FROM new;
 
-INSERT INTO order_items
+INSERT INTO ordering.order_items
 SELECT i.* FROM found_items i
 JOIN added ON added.id = i.order_id;
 
-UPDATE stock s SET quantity = s.quantity - sold.quantity
+INSERT INTO ordering.order_status_history
+  (order_id, to_status, changed_by, changed_at)
+SELECT added.id, 'pending_payment', 'owner', r.placed_at
+FROM added JOIN ready r ON r.id = added.id;
+
+UPDATE ordering.stock s SET quantity = s.quantity - sold.quantity
 FROM (SELECT product_id, sum(quantity) AS quantity
       FROM found_items i JOIN added ON added.id = i.order_id
       GROUP BY product_id) sold
@@ -395,7 +408,7 @@ COMMIT;</pre>
  found | wrong_total | no_customer | added
 -------+-------------+-------------+-------
   1409 |           1 |           1 |     0</pre>
-<p>Kolom <code>no_customer</code> penting. Tanpa itu, pesanan dari orang yang baru mendaftar hari Jumat akan <b>hilang diam-diam</b>, karena <code>JOIN</code> membuangnya. Akun mereka memang tidak ada di backup, jadi pelanggannya dimasukkan dulu, lalu skrip dijalankan lagi. Di toko, total juga memuat potongan dan ongkir, dan tabelnya berada di skema tiap <a href="41-modular-monolith.html">modul</a>. Hitungannya mengikuti itu.</p>
+<p>Kolom <code>no_customer</code> penting. Tanpa itu, pesanan dari orang yang baru mendaftar hari Jumat akan <b>hilang diam-diam</b>, karena <code>JOIN</code> membuangnya. Akun mereka memang tidak ada di backup, jadi pelanggannya dimasukkan dulu, lalu skrip dijalankan lagi. Nama, nomor HP, alamat, dan wilayah penerima datang dari kurir. Untuk yang belum dikirim, isinya diambil dari profil pembeli dan dicocokkan sebelum paketnya dikirim. Di toko, total juga memuat potongan dan ongkir, jadi hitungannya mengikuti itu.</p>
 <h4>Mengapa statusnya <code>pending_payment</code>?</h4>
 <p>Kita tahu sebagian besar sudah dibayar. Godaannya adalah langsung menulis <code>paid</code>. Jangan. <a href="34-idempotency.html#k-catat"><code>applyPayment</code></a> menganggap uang untuk pesanan yang sudah <code>paid</code> sebagai uang berlebih, lalu menandainya untuk dikembalikan. Jadi urutannya:</p>
 <ol>
@@ -460,7 +473,14 @@ handle @closed {
 <p>Tabel <a href="42-tabel-antrean-di-postgresql.html"><code>jobs</code></a> juga kembali ke hari Kamis, dan mencocokkan pembayaran baru saja menambah puluhan ribu tugas. Lihat dulu isinya:</p>
 <pre>SELECT type, status, count(*), min(created_at)
 FROM jobs GROUP BY type, status ORDER BY type;</pre>
-<p>Tugas email untuk pesanan lama dihapus, karena pelanggannya sudah menerima email itu minggu lalu. Tugas <code>order_picking</code> hanya disisakan untuk pesanan yang belum dicetak gudang. Baru setelah itu worker dinyalakan, satu dulu, lalu dua. RabbitMQ dimulai kosong, dan pesannya terisi dari tabel ini.</p>
+<p>Tugas <code>order_event</code> tidak bisa dihapus untuk satu penerima saja. Sejak <a href="43-rabbitmq.html">pelajaran 43</a>, satu tugas diantar RabbitMQ ke semua penerima. Jadi semua penerima dibiarkan mati dulu, tugasnya diantar sampai habis, lalu setiap queue diperiksa sendiri:</p>
+<div class="scroll"><table>
+<tr><th>Penerima</th><th>Sebelum dinyalakan</th></tr>
+<tr><td>Email, <code>email.orders</code></td><td>Queue dikosongkan dengan <code>rabbitmqctl purge_queue -p shop email.orders</code>. Pelanggan sudah menerima email itu minggu lalu.</td></tr>
+<tr><td>Pemindai Gudang, <code>warehouse.orders</code></td><td>Kabarnya diterima, lalu pesanan yang sudah dicetak ditandai selesai di daftar ambil sebelum petugas membukanya</td></tr>
+<tr><td>Pembukuan, <code>finance.orders</code></td><td>Kabarnya punya <code>id</code> baru, jadi <a href="43-rabbitmq.html#k-idempotent">penjaga kabar ganda</a> tidak mengenalinya. Pesanan yang sudah tercatat sebelum serangan dicocokkan menurut nomor pesanan, lalu kembarannya dibuang.</td></tr>
+</table></div>
+<p>Tugas <code>order_refund</code> tidak disentuh, karena penyedia mengenali key-nya. Tugas <code>order_picking</code> hanya disisakan untuk pesanan yang belum dicetak gudang. Worker dinyalakan satu dulu, lalu dua.</p>
 
 <h3 id="k-pantau">Memantau lebih ketat</h3>
 <p>Penyerang yang kehilangan jalannya sering mencoba lagi. Sistem baru juga punya kesalahan yang belum terlihat. Selama dua minggu, ada orang yang <b>melihat</b> layar, bukan hanya menunggu alert:</p>

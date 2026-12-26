@@ -109,7 +109,7 @@ INSERT INTO customers
 SELECT i,
        coalesce((ARRAY['Wulan','Hendra','Tika'])[i], 'Pelanggan ' || lpad(i::text, 5, '0')),
        coalesce((ARRAY['wulan','hendra','tika'])[i], 'pelanggan' || lpad(i::text, 5, '0')) || '@example.com',
-       '0000-' || lpad((i / 10000)::text, 4, '0') || '-' || lpad((i % 10000)::text, 4, '0'),
+       '0000' || lpad(i::text, 8, '0'),
        'Jalan Contoh ' || 1 + i % 500 || ', Kota Contoh',
        coalesce(f.t, timestamptz '2030-12-01') - interval '5 minutes'
 FROM generate_series(1, :n_customers) i

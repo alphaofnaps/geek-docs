@@ -491,7 +491,7 @@ await consume("email.orders", 10,
 <p>Yang terakhir paling mengejutkan. Kami menghapus baris <code>hostname</code> lalu membuat ulang container dengan volume yang sama. RabbitMQ menyala sehat, dan <b>semua queue hilang dari daftar</b>.</p>
 <p>Kita memakai <b>quorum queue</b> (<code>"x-queue-type": "quorum"</code>). Isinya selalu ditulis ke disk, dan pada tiga server RabbitMQ salinannya ada di beberapa server. Queue lama, <i>classic</i>, lebih ringan tetapi tidak punya salinan dan retry berjeda. Di satu server, quorum queue tidak menambah salinan. Kita tetap memakainya untuk retry-nya, dan supaya tidak perlu pindah jenis nanti.</p>
 <p>Dalam uji kami, 50 kabar menunggu di <code>finance.orders</code> saat RabbitMQ dimulai ulang, dan semuanya masih ada sesudahnya.</p>
-<p>Ini bagian RabbitMQ di <code>compose.yaml</code>:</p>
+<p>RabbitMQ berjalan di <code>app-1</code>, di sebelah Redis, jadi bagiannya ditambahkan ke <code>ops/compose.app-1.yaml</code> dari <a href="27-load-balancer.html#k-susunan">pelajaran 27</a>:</p>
 <pre>  rabbitmq:
     image: rabbitmq:4.3.5-management-alpine
     hostname: rabbitmq             # jangan diubah
@@ -502,6 +502,7 @@ await consume("email.orders", 10,
       RABBITMQ_DEFAULT_PASS: "${RABBITMQ_ADMIN_PASSWORD:?}"
       RABBITMQ_DEFAULT_VHOST: shop
     ports:
+      - "10.0.0.10:5672:5672"      # jaringan dalam saja
       - "127.0.0.1:15672:15672"    # layar pengelola
     volumes:
       - rabbitmq-data:/var/lib/rabbitmq
