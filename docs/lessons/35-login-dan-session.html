@@ -98,7 +98,7 @@
 const orders = await db.query(
   `SELECT id::integer, status, total FROM orders
    WHERE customer_id = $1 ORDER BY id DESC LIMIT 20`, [customer.id]);</pre>
-<p>Pelajaran ini membuktikan siapa yang datang. Mengganti ID di alamat dibahas di <a href="36-keamanan-dasar-aplikasi.html">Keamanan dasar aplikasi</a>, dan siapa boleh melihat data apa di <a href="../index.html#p37">Data sensitif pelanggan</a>.</p>
+<p>Pelajaran ini membuktikan siapa yang datang. Mengganti ID di alamat dibahas di <a href="36-keamanan-dasar-aplikasi.html">Keamanan dasar aplikasi</a>, dan siapa boleh melihat data apa di <a href="37-data-sensitif-pelanggan.html">Data sensitif pelanggan</a>.</p>
 
 <h3 id="k-tabel">Tabel baru: akun, session, dan percobaan</h3>
 <p>Tidak semua pembeli punya akun, jadi password tidak ditaruh di <code>customers</code>. Akun menjadi tabel sendiri, dengan hubungan satu ke satu. Ini <code>db/auth.sql</code>:</p>
@@ -741,7 +741,7 @@ $ curl -sS -X PUT --json @baru.json http://localhost:3000/password
 <tr><td>Staf gudang dinonaktifkan, lalu memakai cookie lamanya</td><td><code>401</code></td></tr>
 </table></div>
 <p>Halaman admin dibuka di <code>http://localhost:3002</code>, bukan HTTPS. Cookie <code>Secure</code> tetap diterima, karena browser memberi pengecualian untuk <code>localhost</code>. Kami mencobanya di Chrome. Perjalanan sampai ke server sudah dienkripsi oleh SSH.</p>
-<p>Data apa yang boleh dilihat tiap peran belum diputuskan di sini. Itu pekerjaan <a href="../index.html#p37">Data sensitif pelanggan</a>.</p>
+<p>Data apa yang boleh dilihat tiap peran belum diputuskan di sini. Itu pekerjaan <a href="37-data-sensitif-pelanggan.html">Data sensitif pelanggan</a>.</p>
 
 <h3 id="k-google">Login dengan Google: meminjam bukti dari pihak lain</h3>
 <p>Tombol "Masuk dengan Google" memindahkan authentication ke Google. Pelanggan login di halaman Google, lalu Google mengirim bukti bertanda tangan ke toko: "ini orang dengan nomor sekian, emailnya sudah diperiksa". Toko tidak pernah melihat passwordnya.</p>

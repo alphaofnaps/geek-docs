@@ -1,0 +1,800 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>41. Modular monolith</title>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/site.js"></script>
+</head>
+<body>
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Babak 3: Penjual nasional · Pelajaran 41 · Peran Utama: Developer</div>
+<h1>Modular monolith</h1>
+<p class="meta">Buka lagi bila perlu: <a href="32-solid-2.html">32. SOLID 2: Liskov, Interface Segregation, Dependency Inversion</a>, <a href="39-domain-driven-design-1.html">39. Domain-Driven Design 1: bahasa bersama, bounded context</a></p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+<section id="kasus"><h2>Kasus</h2>
+<p>Tahun ke-6. Dua puluh empat developer dalam empat tim mengerjakan satu aplikasi, yang dirilis setiap Selasa dan Kamis. Pada hari Senin, Tim Gudang selesai menambahkan letak rak ke daftar ambil barang. Perubahannya kecil, dan staf gudang sudah menunggunya. Perubahan itu baru sampai ke gudang sepuluh hari kemudian.</p>
+<div class="scroll"><table>
+<tr><th>Hari</th><th>Yang terjadi</th></tr>
+<tr><td>Senin</td><td>Selesai. Query-nya membaca tabel pesanan, jadi Tim Pesanan harus ikut memeriksa.</td></tr>
+<tr><td>Rabu</td><td>Tim Pesanan selesai memeriksa</td></tr>
+<tr><td>Kamis</td><td>Rilis ditahan. Tim Pesanan mengganti nama sebuah kolom, lalu laporan Keuangan yang membaca kolom itu gagal di test.</td></tr>
+<tr><td>Selasa berikutnya</td><td>Dirilis, lalu dikembalikan satu jam kemudian karena bug di halaman katalog. Daftar ambil ikut mundur.</td></tr>
+<tr><td>Kamis berikutnya</td><td>Dirilis lagi, dan akhirnya dipakai</td></tr>
+</table></div>
+<ul class="talk">
+<li><b>Bu Ratna</b><span>Satu kolom, sepuluh hari. Kalau saya tambah orang, jadi lebih cepat? Berapa biayanya?</span></li>
+<li><b>Dimas</b><span>Pecah saja jadi lima microservice. Tiap tim merilis sendiri.</span></li>
+<li><b>Sari</b><span>Masalah sebenarnya apa? Rilisnya, atau kodenya yang saling menyentuh?</span></li>
+<li><b>Bayu</b><span>Lima aplikasi berarti lima hal yang bisa mati malam-malam. Siapa yang jaga?</span></li>
+</ul>
+<p>Di <a href="39-domain-driven-design-1.html">pelajaran 39</a> kamu sudah menggambar batasnya: lima bounded context, dipegang empat tim. Namun batas itu baru ada di papan tulis. Di kode, siapa pun masih bisa memakai fungsi dan tabel siapa pun.</p>
+<p class="note"><b>Monolith</b>: satu aplikasi yang dirilis utuh. <b>Test</b> di sini dijalankan otomatis untuk setiap perubahan. Jumlah orang, hari, dan perubahan di halaman ini adalah angka cerita. Hasil perintah dan pengukuran disalin dari uji kami.</p>
+</section>
+<section id="pilihan"><h2>Pilihan yang tersedia</h2>
+<p>Pertanyaannya: bagaimana empat tim bisa bekerja di satu toko tanpa saling menahan? Urutannya kira-kira dari yang paling sedikit pekerjaannya. Baris hijau adalah pilihan ideal untuk kasus ini.</p>
+<div class="scroll"><table>
+<tr><th>Pilihan</th><th>Alasan dipilih</th><th>Konsekuensi</th><th>Di kasus ini</th></tr>
+<tr><td><b>Menambah aturan rapat</b></td><td>Bisa dimulai besok, tanpa mengubah kode</td><td>Memakan waktu semua orang setiap minggu. Yang lupa tidak ketahuan sampai ada yang rusak.</td><td>Dicoba pertama. Mengurangi kejutan, tetapi bukan sentuhannya.</td></tr>
+<tr><td><b>Folder menurut jenis file</b></td><td>Semua query di satu folder, semua halaman di folder lain. Mudah ditebak oleh orang baru.</td><td>Satu fitur menyentuh semua folder, dan semua tim bekerja di folder yang sama</td><td>Tidak dipilih. Menata file, bukan batas tim.</td></tr>
+<tr class="ideal"><td><b>Modul per context dengan batas yang diperiksa otomatis</b></td><td>Tiap tim punya tempat sendiri. Isinya bebas diubah selama pintunya tetap, dan pelanggaran ditolak komputer.</td><td>Kode lama harus dipindah bertahap. Rilisnya tetap bersama.</td><td><b>Pilihan ideal</b>, tanpa server baru</td></tr>
+<tr><td><b>Library terpisah</b></td><td>Batasnya tegas, dan tiap bagian punya nomor versi</td><td>Satu perubahan lintas bagian menjadi beberapa rilis library: terbitkan, naikkan versi, lalu pasang. Aplikasinya tetap satu.</td><td>Cocok untuk kode yang dipakai beberapa aplikasi. Toko hanya punya satu.</td></tr>
+<tr><td><b>Langsung microservices</b></td><td>Tiap tim benar-benar bisa merilis sendiri</td><td>Panggilan lewat jaringan, transaction yang terputus, dan banyak hal baru yang harus dijaga. Batas yang salah menjadi mahal dipindah.</td><td>Terlalu dini. Ditimbang dengan benar di <a href="../index.html#p44">pelajaran 44</a>.</td></tr>
+</table></div>
+<p>Untuk memilih, ajukan tiga pertanyaan:</p>
+<ol>
+<li>Berapa tim yang mengubah kode yang sama? Kalau hanya satu, folder yang rapi sudah cukup.</li>
+<li>Apa yang membuat orang menunggu: kode yang bersentuhan, atau jadwal rilisnya? Modul hanya menjawab yang pertama.</li>
+<li>Sudah yakinkah letak batasnya? Kalau belum, jangan taruh jaringan di atasnya. Memindahkan kode antarfolder jauh lebih murah.</li>
+</ol>
+<p class="note"><b>Microservices</b>: cara membangun sistem dari beberapa aplikasi kecil yang dirilis dan dijalankan sendiri-sendiri. <b>Library</b>: kode yang dipasang ke aplikasi lain sebagai package, dengan nomor versi.</p>
+</section>
+<section id="coba"><h2>Coba yang termurah dulu</h2>
+<p>Sari meminta catatan empat minggu terakhir sebelum memutuskan. Dari 60 perubahan, 38 tertunda. Penyebabnya ditulis satu per satu:</p>
+<div class="scroll"><table>
+<tr><th>Penyebab utama tertunda</th><th>Perubahan</th></tr>
+<tr><td>Menunggu tim lain memeriksa, karena file atau tabelnya dipakai bersama</td><td>14</td></tr>
+<tr><td>Test gagal karena perubahan tim lain</td><td>11</td></tr>
+<tr><td>Rilis bersama ditahan atau dikembalikan karena bug tim lain</td><td>8</td></tr>
+<tr><td>Dua tim mengubah baris yang sama (conflict)</td><td>5</td></tr>
+<tr><td><b>Jumlah</b></td><td><b>38</b></td></tr>
+</table></div>
+<p>Yang termurah adalah kesepakatan. Selama dua minggu, tim mengadakan rapat 30 menit setiap Senin dan menulis satu aturan: "Beri tahu sebelum mengubah tabel yang dipakai tim lain." Kejutannya berkurang. Namun 24 orang kali 30 menit adalah 12 jam kerja per minggu, dan aturan itu punya lubang: orang sering <b>tidak tahu</b> bahwa tabelnya dipakai tim lain.</p>
+<p>Jadi kita tanya kodenya. Dua perintah <code>grep</code> mencari sentuhan itu di kode dari pelajaran-pelajaran sebelumnya. Pertama, file yang mengimpor dari folder lain:</p>
+<pre>$ grep -rnE 'from "\.\./[a-z]+/' src
+src/ordering/orders.ts:3:import { refundableAmount }
+  from "../refunds/refund.ts";
+src/refunds/refund.ts:3:import { lockOrder }
+  from "../orders/lock-order.ts";</pre>
+<p>Kelihatannya hanya dua. Lalu file yang menyebut tabel milik Pesanan:</p>
+<pre>$ grep -rlE '(FROM|JOIN|INTO|UPDATE) (orders|order_items|stock)' src
+src/catalog/product-page.ts
+src/ordering/order-repository.ts
+src/ordering/stock.ts
+src/orders/lock-order.ts
+src/warehouse/picking-list.ts</pre>
+<p>Halaman katalog dan daftar ambil gudang ikut membaca tabel Pesanan, tanpa satu <code>import</code> pun. Hubungan seperti ini tidak terlihat dari daftar impor, tidak diperiksa TypeScript, dan baru ketahuan saat kolomnya berganti nama. Persis kejadian hari Kamis.</p>
+<p><code>grep</code> murah dan berguna untuk melihat keadaan. Yang kurang: ia tidak tahu tabel mana milik siapa, dan harus ada orang yang ingat menjalankannya. Rapat Senin tetap dipertahankan untuk rencana besar. Batasnya sendiri akan dijaga dengan cara lain.</p>
+<p class="note"><b>Tentang hasilnya</b>: contohnya memakai kode pesanan dan pengembalian dana dari pelajaran 16 dan 40, ditambah tiga file kecil untuk halaman katalog, daftar ambil, dan laporan persediaan. Hasil <code>grep</code> pertama dipotong menjadi dua baris agar muat.</p>
+</section>
+<section id="konsep"><h2>Konsep: modular monolith</h2>
+<p><b>Modular monolith</b> adalah satu aplikasi yang bagian dalamnya dibagi menjadi modul dengan batas tegas. Monolith menjawab "bagaimana dirilis?": utuh, satu kali. Modular menjawab "bagaimana disusun?". Keduanya tidak bertentangan. Kata monolith juga bukan berarti kodenya berantakan.</p>
+<div class="scroll"><table>
+<tr><th>Pertanyaan</th><th>Dibahas di</th></tr>
+<tr><td>Mengapa kita saling menunggu?</td><td>Mengapa tim saling menunggu</td></tr>
+<tr><td>Di mana kode tiap tim, dan apa yang boleh dipakai tim lain?</td><td>Modul, Antarmuka publik, Tabel modul lain</td></tr>
+<tr><td>Siapa boleh memakai siapa?</td><td>Arah dependency, Lingkaran</td></tr>
+<tr><td>Siapa yang menjaga aturannya?</td><td>Memeriksa batas otomatis, Skema database, Pemilik kode</td></tr>
+<tr><td>Bagaimana modul berbicara?</td><td>Panggilan langsung atau event</td></tr>
+<tr><td>Bagaimana mengujinya, dan bagaimana sampai ke sana?</td><td>Test per modul, Memindahkan kode lama</td></tr>
+<tr><td>Apa yang tetap tidak beres?</td><td>Yang tidak diselesaikan</td></tr>
+</table></div>
+<h3 id="k-tunggu">Mengapa tim saling menunggu</h3>
+<p>Tim jarang menunggu karena pekerjaannya sulit. Mereka menunggu karena pekerjaannya <b>terhubung</b> dengan pekerjaan orang lain. Hubungan seperti itu disebut <b>coupling</b>: seberapa sering perubahan di satu bagian memaksa perubahan di bagian lain.</p>
+<div class="scroll"><table>
+<tr><th>Yang dipakai bersama</th><th>Akibatnya</th><th>Bisa dikurangi modul?</th></tr>
+<tr><td>File yang sama</td><td>Conflict, dan dua tim harus memeriksa</td><td>Ya</td></tr>
+<tr><td>Tabel yang sama</td><td>Kolom tidak bisa diubah tanpa mencari semua pembacanya</td><td>Ya</td></tr>
+<tr><td>Fungsi dalam yang dipakai dari luar</td><td>Merapikan kode sendiri merusak kode orang lain</td><td>Ya</td></tr>
+<tr><td>Satu rangkaian test</td><td>Test merah milik satu tim menahan semua</td><td>Sebagian</td></tr>
+<tr><td>Satu jadwal rilis</td><td>Satu bug mengembalikan semua perubahan</td><td><b>Tidak</b></td></tr>
+</table></div>
+<p>Dari 38 perubahan tadi, 30 tertunda karena empat baris pertama, dan 8 karena baris terakhir. Ini jawaban untuk Sari: sebagian besar masalahnya ada di kode yang saling menyentuh, bukan di jadwal rilis.</p>
+<p>Ini juga jawaban untuk Bu Ratna. Menambah developer menambah orang yang menyentuh file yang sama, jadi antreannya bisa lebih panjang.</p>
+<h3 id="k-modul">Modul: satu folder per bounded context</h3>
+<p><b>Modul</b> adalah bagian kode dengan satu tanggung jawab, satu pemilik, dan pintu masuk yang jelas. Titik awalnya sudah ada di <a href="39-domain-driven-design-1.html">pelajaran 39</a>: satu modul untuk setiap bounded context, dengan nama yang sama.</p>
+<pre>Sebelum                    Sesudah
+src/                       src/
+  catalog/                   catalog/     Tim Katalog
+  orders/                    ordering/    Tim Pesanan
+  ordering/                  payment/     Tim Pesanan
+  payments/                  warehouse/   Tim Gudang
+  refunds/                   finance/     Tim Keuangan
+  warehouse/                 pages/       halaman gabungan
+  reports/                   connect-modules.ts
+  db.ts                      db.ts</pre>
+<p><code>orders/</code> dan <code>ordering/</code> digabung, begitu juga <code>payments/</code> dan <code>refunds/</code>. Laporan persediaan pindah ke Keuangan, karena merekalah yang tahu artinya.</p>
+<p>Mengapa tidak menurut jenis file, misalnya <code>queries/</code>, <code>pages/</code>, dan <code>services/</code>? Coba bayangkan permintaan "tampilkan letak rak di daftar ambil":</p>
+<div class="scroll"><table>
+<tr><th>Susunan</th><th>Yang disentuh</th><th>Tim lain di folder itu</th></tr>
+<tr><td>Menurut jenis file</td><td><code>queries/</code>, <code>services/</code>, dan <code>pages/</code></td><td>Semua tim, di ketiganya</td></tr>
+<tr><td>Menurut context</td><td><code>warehouse/</code></td><td>Tidak ada</td></tr>
+</table></div>
+<p>Hal yang berubah bersama sebaiknya tinggal bersama. Di dalam modulnya, tim boleh mengelompokkan file menurut jenis kalau memang membantu. Itu urusan dalam mereka.</p>
+<p>Akun, email, dan <code>db.ts</code> adalah bagian umum yang dipakai semua modul. Jaga agar tetap sedikit. Folder bernama <code>shared</code> atau <code>utils</code> yang terus membesar biasanya berisi aturan usaha yang belum menemukan rumahnya.</p>
+<h3 id="k-pintu">Antarmuka publik: satu pintu per modul</h3>
+<p><b>Antarmuka publik</b> adalah daftar hal yang boleh dipakai modul lain. Semua yang tidak ada di daftar adalah urusan dalam dan boleh diubah kapan saja. Di toko, daftarnya selalu di file bernama <code>index.ts</code>. Ini milik Pesanan, <code>src/ordering/index.ts</code>:</p>
+<pre>// Pintu modul Pesanan. Yang tidak ada di sini adalah urusan dalam.
+export {
+  cancelOrder, placeOrder, recordPaid, shipOrder,
+} from "./orders.ts";
+export { getPaidOrders } from "./paid-orders.ts";
+export { getStock } from "./stock.ts";
+export { onOrderEvent } from "./publish.ts";
+export { ShippingAddress } from "./values.ts";
+export type { OrderEvent } from "./events.ts";
+export {
+  OrderChangedError, OrderNotFoundError, OrderRuleError,
+  OrderStatusError, OutOfStockError,
+} from "./errors.ts";</pre>
+<p>File ini hanya meneruskan, tanpa logika. Perhatikan yang <b>tidak</b> ada:</p>
+<ul>
+<li><code>Order</code> dan <code>changeOrder</code>. Kalau modul lain memegang aggregate-nya, setiap perubahan bentuk pesanan harus dirundingkan. Yang diberikan adalah perintah jadi, seperti <code>cancelOrder</code> dan <code>shipOrder</code>.</li>
+<li><code>loadOrder</code>, <code>saveOrder</code>, dan <code>adjustStock</code>. Itu cara menyimpan, bukan kemampuan yang ditawarkan.</li>
+</ul>
+<p>Pintu yang baik kecil. Prinsip Interface Segregation dari <a href="32-solid-2.html#k-isp">pelajaran 32</a> berlaku di sini: mulai dari yang dibutuhkan pemakai, bukan dari semua yang kamu punya. Tambahkan satu nama saat ada yang benar-benar meminta.</p>
+<div class="scroll"><table>
+<tr><th>Boleh keluar lewat pintu</th><th>Tetap di dalam</th></tr>
+<tr><td>Perintah dengan bahasa usaha: <code>placeOrder</code></td><td>Nama tabel dan kolom</td></tr>
+<tr><td>Pertanyaan: <code>getStock</code>, <code>getOffers</code></td><td>Query dan repository</td></tr>
+<tr><td>Bentuk data kecil: <code>Offer</code> {id, name, price}</td><td>Aggregate dan aturan di dalamnya</td></tr>
+<tr><td>Error yang perlu ditangani pemanggil</td><td>Error teknis dari database</td></tr>
+<tr><td>Event yang sudah terjadi: <code>OrderEvent</code></td><td>Cara event disebarkan</td></tr>
+</table></div>
+<p>Pintu adalah janji. Menambah fungsi tidak mengganggu siapa pun, sedangkan mengganti nama atau arti hasilnya bisa merusak pemakai. Bedanya dengan API publik: semua pemakai ada di repo yang sama. TypeScript menunjukkan pemanggil yang rusak dalam hitungan detik, dan semuanya bisa dibetulkan dalam satu pull request. Janji yang tidak terlihat di tipe, seperti kapan sebuah error dilempar, tetap perlu ditulis dan diuji seperti kontrak di <a href="32-solid-2.html#k-kontrak">pelajaran 32</a>.</p>
+<h3 id="k-tabel">Tabel modul lain: jangan disentuh</h3>
+<p>Aturannya satu kalimat: <b>hanya modul pemilik yang boleh membaca dan mengubah tabelnya</b>. Membaca pun dilarang, karena kolom yang dibaca orang lain tidak bisa lagi diganti dengan bebas. Mengubah lebih berbahaya lagi: aturan di dalam aggregate dilewati begitu saja.</p>
+<p>Laporan persediaan dari <a href="39-domain-driven-design-1.html">pelajaran 39</a> masih melanggarnya:</p>
+<pre>`SELECT sum(s.on_hand * c.unit_cost)::float8 AS value
+     FROM stored_items s
+     JOIN inventory_costs c USING (product_id)`,</pre>
+<p>Sekarang Keuangan bertanya kepada Gudang, lalu mengalikannya dengan harga pokok miliknya sendiri. Pintu Gudang menawarkan <code>getOnHand</code>, dan ini <code>src/finance/inventory-value.ts</code>:</p>
+<pre>import { db } from "../db.ts";
+import { getOnHand, type OnHand } from "../warehouse/index.ts";
+
+type Cost = { productId: number; unitCost: number };
+
+export function totalValue(shelves: OnHand[], costs: Cost[]) {
+  const costOf = new Map(costs.map((c) =&gt; [c.productId, c.unitCost]));
+  return shelves.reduce((sum, { productId, onHand }) =&gt; {
+    const unitCost = costOf.get(productId);
+    if (unitCost === undefined) {
+      throw new Error(`Harga pokok produk ${productId} belum diisi`);
+    }
+    return sum + onHand * unitCost;
+  }, 0);
+}
+
+export async function inventoryValue() {
+  const costs = await db.query&lt;Cost&gt;(
+    `SELECT product_id AS "productId", unit_cost AS "unitCost"
+     FROM finance.inventory_costs`,
+  );
+  return totalValue(await getOnHand(), costs.rows);
+}</pre>
+<p>Hasilnya tetap <code>57750000</code>, sama dengan versi <code>JOIN</code>. Bedanya, Gudang sekarang bebas mengganti nama kolom <code>on_hand</code> atau memecah tabelnya. Selama <code>getOnHand</code> menjawab dengan bentuk yang sama, Keuangan tidak perlu tahu.</p>
+<h4>Halaman yang membutuhkan beberapa modul</h4>
+<p>Halaman produk menampilkan nama dan harga milik Katalog, serta stok milik Pesanan. Halaman seperti ini tinggal di <code>src/pages/</code>, bertanya ke setiap pintu, dan tidak punya tabel. Ini <code>src/pages/product-page.ts</code>:</p>
+<pre>import { getOffers } from "../catalog/index.ts";
+import { getStock } from "../ordering/index.ts";
+
+export async function productPage(id: number) {
+  const [offers, stock] =
+    await Promise.all([getOffers([id]), getStock(id)]);
+  const offer = offers.get(id);
+  return offer &amp;&amp; { name: offer.name, price: offer.price, stock };
+}</pre>
+<p>Apakah ini lebih lambat dari satu <code>JOIN</code>? Kami mengukur daftar 50 pesanan terbaru, berisi 106 baris barang beserta namanya, di data latihan toko ramai:</p>
+<div class="scroll"><table>
+<tr><th>Cara</th><th>Nilai tengah</th></tr>
+<tr><td>Satu query dengan <code>JOIN</code></td><td>0,3-0,4 ms</td></tr>
+<tr><td>Dua query: isi pesanan, lalu semua nama sekaligus</td><td>0,4-0,7 ms</td></tr>
+<tr><td>Satu query nama untuk setiap baris</td><td>6-9 ms</td></tr>
+</table></div>
+<p>Dua pertanyaan tidak terasa bedanya. Yang mahal adalah bertanya satu per satu di dalam perulangan. Karena itu buatlah pintu yang menerima banyak ID sekaligus, seperti <code>getOffers(productIds)</code>.</p>
+<p>Ada batasnya. Laporan yang menggabungkan jutaan baris dari tiga modul tidak pantas dikerjakan di aplikasi. Pilihannya, dari yang paling ringan:</p>
+<ol>
+<li>Pemilik data menghitung ringkasannya, lalu memberikan hasilnya lewat pintu.</li>
+<li>Pemilik data menerbitkan sebuah <b>view</b>, yaitu query bernama di database, khusus untuk pembaca luar. View itu dianggap bagian dari antarmuka publik.</li>
+<li>Pembaca menyimpan salinannya sendiri yang diisi dari event.</li>
+</ol>
+<p class="note"><b>Pengukuran</b>: satu laptop, PostgreSQL 17 dengan 250.000 pesanan, satu koneksi, tiga putaran masing-masing 500 kali. Yang tertulis adalah nilai tengah terkecil dan terbesar dari ketiga putaran.</p>
+<h3 id="k-arah">Arah dependency: siapa boleh memakai siapa</h3>
+<p>Kalau semua modul boleh memakai semua modul, batasnya hanya hiasan. Mengubah satu bagian tetap bisa merusak semuanya. Karena itu tentukan arahnya:</p>
+<div class="scroll"><svg width="330" height="286" viewBox="0 0 330 286" role="img" aria-label="Arah pemakaian antarmodul. Keuangan memakai Gudang dan Pesanan. Gudang memakai Pesanan dan Katalog. Pesanan memakai Katalog dan Pembayaran. Tidak ada panah yang kembali ke atas." fill="none" stroke="currentColor" stroke-width="1.4" font-size="13">
+<defs><marker id="panah-modul" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor" stroke="none"></path></marker></defs>
+<rect x="198" y="2" width="130" height="40" rx="6"></rect>
+<text x="263" y="19" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">Keuangan</text>
+<text x="263" y="34" text-anchor="middle" fill="currentColor" stroke="none" font-size="11">finance</text>
+<rect x="2" y="82" width="130" height="40" rx="6"></rect>
+<text x="67" y="99" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">Gudang</text>
+<text x="67" y="114" text-anchor="middle" fill="currentColor" stroke="none" font-size="11">warehouse</text>
+<rect x="100" y="162" width="130" height="40" rx="6"></rect>
+<text x="165" y="179" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">Pesanan</text>
+<text x="165" y="194" text-anchor="middle" fill="currentColor" stroke="none" font-size="11">ordering</text>
+<rect x="2" y="242" width="130" height="40" rx="6"></rect>
+<text x="67" y="259" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">Katalog</text>
+<text x="67" y="274" text-anchor="middle" fill="currentColor" stroke="none" font-size="11">catalog</text>
+<rect x="198" y="242" width="130" height="40" rx="6"></rect>
+<text x="263" y="259" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">Pembayaran</text>
+<text x="263" y="274" text-anchor="middle" fill="currentColor" stroke="none" font-size="11">payment</text>
+<path d="M198 32L122 80" marker-end="url(#panah-modul)"></path>
+<path d="M263 42L205 160" marker-end="url(#panah-modul)"></path>
+<path d="M90 122L132 160" marker-end="url(#panah-modul)"></path>
+<path d="M20 122L20 240" marker-end="url(#panah-modul)"></path>
+<path d="M130 202L90 240" marker-end="url(#panah-modul)"></path>
+<path d="M200 202L240 240" marker-end="url(#panah-modul)"></path>
+</svg></div>
+<p>Panah di sini berarti <b>memakai</b>: kode di pangkal memanggil pintu di ujung. <code>pages</code> tidak digambar, karena boleh memakai semuanya dan tidak boleh dipakai siapa pun.</p>
+<p>Bandingkan dengan peta di <a href="39-domain-driven-design-1.html">pelajaran 39</a>. Di sana panah berarti pengaruh atau data yang lewat, jadi Pesanan dan Gudang saling menunjuk. Di kode, hanya Gudang yang memakai Pesanan. Kabar dari Pesanan ke Gudang tetap ada, tetapi lewat event, sehingga Pesanan tidak perlu mengenal Gudang.</p>
+<p>Cara menentukan arahnya:</p>
+<ul>
+<li><b>Yang lebih jarang berubah dipakai oleh yang lebih sering berubah.</b> Laporan Keuangan sering berganti bentuk, jadi tidak boleh ada yang bergantung padanya.</li>
+<li><b>Tanyakan siapa yang bisa hidup tanpa siapa.</b> Pesanan bisa diterima walaupun gudang tutup. Gudang tidak punya pekerjaan tanpa pesanan.</li>
+<li><b>Dua modul yang selalu berubah bersama</b> mungkin sebenarnya satu modul. Menggabungkannya adalah jawaban yang sah.</li>
+</ul>
+<h3 id="k-lingkaran">Lingkaran: dua modul yang saling membutuhkan</h3>
+<p><b>Lingkaran</b> (circular dependency) terjadi saat A memakai B, dan B memakai A, langsung atau lewat modul lain. Kode toko punya satu, dan <code>grep</code> tadi sudah menunjukkannya:</p>
+<pre>ordering/orders.ts  --&gt; payment/refund.ts
+  (saat batal, hitung uang yang harus dikembalikan)
+payment/refund.ts   --&gt; ordering/lock-order.ts
+  (sebelum mengembalikan dana, kunci pesanannya)</pre>
+<p>Dalam lingkaran, tidak ada yang bisa diuji, dipahami, atau dipisahkan sendirian. Dua modul itu praktis satu modul dengan dua nama. Ada empat cara memutusnya:</p>
+<div class="scroll"><table>
+<tr><th>Cara</th><th>Kapan cocok</th></tr>
+<tr><td>Hilangkan kebutuhannya</td><td>Salah satu arah ternyata tidak perlu</td></tr>
+<tr><td>Pindahkan potongan yang diperebutkan</td><td>Fungsinya memang tinggal di modul yang salah</td></tr>
+<tr><td>Balik satu arah dengan event</td><td>Yang satu cukup mendapat kabar</td></tr>
+<tr><td>Gabungkan keduanya</td><td>Mereka selalu berubah bersama</td></tr>
+</table></div>
+<p>Di sini cara pertama cukup. Pesanan dikunci agar dua pengembalian dana tidak berjalan bersamaan dan melebihi uang yang diterima. Untuk itu, Pembayaran bisa mengunci <b>catatan uangnya sendiri</b>. Ini inti <code>src/payment/refund.ts</code>:</p>
+<pre>export async function addRefund(
+  orderId: number, amount: number, reason: string,
+) {
+  return withTransaction(async (client) =&gt; {
+    if (amount &gt; await refundableAmount(client, orderId)) {
+      throw new RefundError("Melebihi uang yang diterima");
+    }
+    await insertRefund(client, orderId, amount, reason);
+  });
+}
+
+// Ikut transaction pemanggil: pembatalan dan pengembalian
+// dana harus tersimpan bersama.
+export async function refundInFull(
+  client: pg.PoolClient, orderId: number, reason: string,
+) {
+  const amount = await refundableAmount(client, orderId);
+  if (amount &gt; 0) await insertRefund(client, orderId, amount, reason);
+}
+
+// Mengunci catatan uang masuk, bukan pesanannya.
+async function refundableAmount(client: pg.PoolClient, orderId: number) {
+  await client.query(
+    `SELECT id FROM payment.payments
+     WHERE order_id = $1 ORDER BY id FOR UPDATE`,
+    [orderId],
+  );
+  const result = await client.query&lt;{ amount: number }&gt;(
+    `SELECT ((SELECT coalesce(sum(amount), 0)
+              FROM payment.payments WHERE order_id = $1)
+           - (SELECT coalesce(sum(amount), 0)
+              FROM payment.refunds WHERE order_id = $1))::integer
+       AS amount`,
+    [orderId],
+  );
+  return result.rows[0]?.amount ?? 0;
+}</pre>
+<p>Kami mencoba 20 pengembalian dana bersamaan, masing-masing Rp100.000, untuk pembayaran Rp240.000. Dengan kunci itu, tepat dua yang diterima, dalam lima putaran. Saat <code>FOR UPDATE</code> kami hapus dan pembayarannya belum pernah dikembalikan, sembilan yang lolos dan toko mengembalikan Rp900.000. Penjelasan kuncinya ada di <a href="16-transaction-database.html#k-forupdate">pelajaran 16</a>.</p>
+<p>Sekarang Pembayaran tidak mengenal Pesanan. Arahnya tinggal satu: Pesanan memakai Pembayaran. Kabar "uang masuk" dari <a href="34-idempotency.html">pelajaran 34</a> mengikuti arah yang sama. Pesanan menerima kabarnya, meminta Pembayaran mencatat uangnya, lalu memutuskan apakah pesanan menjadi lunas.</p>
+<p>Cara kedua dipakai untuk <code>preparePayment</code> dari <a href="31-solid-1.html">pelajaran 31</a>, yang masih memanggil penghitung total milik Pesanan. Total adalah urusan Pesanan, jadi Pesanan yang menghitungnya, lalu memberikan angkanya saja ke Pembayaran.</p>
+<p class="note"><b>Disederhanakan</b>: key pencegah pengembalian ganda dari <a href="34-idempotency.html">pelajaran 34</a> tidak ditampilkan agar kodenya pendek. Di toko, key itu tetap dipakai. Fungsi <code>insertRefund</code> hanya berisi satu <code>INSERT</code>. Penyedia pembayaran dari pelajaran 32 ikut pindah ke <code>src/payment/providers/</code>, tetapi tidak ikut dalam uji halaman ini.</p>
+<h3 id="k-periksa">Memeriksa batas otomatis di CI</h3>
+<p>Aturan yang hanya ditulis di dokumen akan dilanggar oleh orang baik yang sedang terburu-buru. Maka aturannya ditulis dalam bentuk yang bisa dibaca komputer. Pertama petanya, <code>tools/modules.ts</code>:</p>
+<pre>export type Module = { tables: string[]; uses: string[] };
+
+// tables: hanya modul ini yang boleh membaca dan mengubahnya.
+// uses: modul lain yang boleh dipanggil lewat index.ts-nya.
+export const modules: Record&lt;string, Module&gt; = {
+  catalog: { tables: ["products"], uses: [] },
+  payment: { tables: ["payments", "refunds"], uses: [] },
+  ordering: {
+    tables: ["orders", "order_items", "order_status_history", "stock"],
+    uses: ["catalog", "payment"],
+  },
+  warehouse: {
+    tables: ["stored_items", "picking_items"],
+    uses: ["catalog", "ordering"],
+  },
+  finance: {
+    tables: ["inventory_costs"],
+    uses: ["ordering", "warehouse"],
+  },
+  // Halaman yang menggabungkan beberapa modul. Tanpa tabel.
+  pages: {
+    tables: [],
+    uses: ["catalog", "ordering", "payment", "warehouse", "finance"],
+  },
+};</pre>
+<p>File kecil ini adalah gambar panah tadi, ditambah pemilik setiap tabel. Sari bisa membacanya. Mengubah arah sekarang berarti mengubah satu baris di pull request, sehingga harus dijelaskan alasannya.</p>
+<p>Kedua, pemeriksanya, <code>tools/check-boundaries.ts</code>. Hanya memakai bawaan Node.js:</p>
+<pre>import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { modules } from "./modules.ts";
+
+const IMPORT = /(?:from|import)\s*\(?\s*["'](\.[^"']+)["']/g;
+const TABLE = /\b(?:FROM|JOIN|INTO|UPDATE)\s+(?:\w+\.)?(\w+)/g;
+const KNOWN = "tools/known-violations.txt";
+
+const found = new Set&lt;string&gt;();
+
+const ownerOf = new Map(Object.entries(modules).flatMap(
+  ([name, { tables }]) =&gt; tables.map((table) =&gt; [table, name])));
+
+// "ordering/orders.ts" -&gt; "ordering". File di luar modul: undefined.
+function moduleOf(file: string) {
+  const [folder = ""] = file.split("/");
+  return Object.hasOwn(modules, folder) ? folder : undefined;
+}
+
+function checkFile(file: string) {
+  const own = moduleOf(file);
+  const text = readFileSync(join("src", file), "utf8");
+
+  for (const [, path = ""] of text.matchAll(IMPORT)) {
+    const target = join(dirname(file), path);
+    const other = moduleOf(target);
+    if (!other || other === own) continue;
+    if (target !== `${other}/index.ts`) {
+      found.add(`${file}: melewati pintu, mengimpor ${target}`);
+    }
+    if (own &amp;&amp; !modules[own]?.uses.includes(other)) {
+      found.add(`${file}: ${own} tidak boleh memakai ${other}`);
+    }
+  }
+
+  for (const [, table = ""] of text.matchAll(TABLE)) {
+    const owner = ownerOf.get(table);
+    if (owner &amp;&amp; owner !== own) {
+      found.add(`${file}: memakai tabel ${table} milik ${owner}`);
+    }
+  }
+}
+
+// Lingkaran dilaporkan sekali, dari nama yang paling awal.
+function checkCycles(start: string, path: string[]) {
+  for (const next of modules[path.at(-1) ?? ""]?.uses ?? []) {
+    if (next === start) {
+      found.add(`modules.ts: lingkaran ${path.join(" -&gt; ")} -&gt; ${start}`);
+    } else if (next &gt; start &amp;&amp; !path.includes(next)) {
+      checkCycles(start, [...path, next]);
+    }
+  }
+}
+
+for (const file of readdirSync("src", { recursive: true })) {
+  if (String(file).endsWith(".ts")) checkFile(String(file));
+}
+for (const name of Object.keys(modules)) checkCycles(name, [name]);
+
+const known = existsSync(KNOWN)
+  ? readFileSync(KNOWN, "utf8").split("\n").filter(Boolean)
+  : [];
+const added = [...found].filter((line) =&gt; !known.includes(line));
+const fixed = known.filter((line) =&gt; !found.has(line));
+
+for (const line of added.sort()) console.log(`BARU   ${line}`);
+for (const line of fixed) console.log(`BERES  ${line}`);
+console.log(`${added.length} pelanggaran baru, ` +
+  `${known.length - fixed.length} yang lama`);
+if (fixed.length &gt; 0) console.log(`Hapus baris BERES dari ${KNOWN}`);
+if (added.length + fixed.length &gt; 0) process.exitCode = 1;</pre>
+<p>Ia memeriksa empat hal:</p>
+<ol>
+<li>Impor ke modul lain harus lewat <code>index.ts</code>.</li>
+<li>Modul yang dipakai harus terdaftar di <code>uses</code>.</li>
+<li>Tabel di query harus milik modul itu sendiri.</li>
+<li>Daftar <code>uses</code> tidak boleh membentuk lingkaran.</li>
+</ol>
+<p>Kami memindahkan file ke folder modulnya, hanya menyesuaikan alamat impornya, lalu menjalankannya:</p>
+<pre>$ node tools/check-boundaries.ts
+BARU   catalog/product-page.ts: memakai tabel stock milik ordering
+BARU   finance/inventory-value.ts: memakai tabel stored_items milik warehouse
+BARU   ordering/orders.ts: melewati pintu, mengimpor payment/refund.ts
+BARU   ordering/orders.ts: memakai tabel products milik catalog
+BARU   ordering/orders.ts: memakai tabel refunds milik payment
+BARU   payment/refund.ts: melewati pintu, mengimpor ordering/lock-order.ts
+BARU   payment/refund.ts: payment tidak boleh memakai ordering
+BARU   warehouse/picking-list.ts: memakai tabel order_items milik ordering
+BARU   warehouse/picking-list.ts: memakai tabel orders milik ordering
+9 pelanggaran baru, 0 yang lama</pre>
+<p>Sembilan pelanggaran, enam di antaranya di dalam query. Setelah semuanya diperbaiki dengan cara di halaman ini, hasilnya <code>0 pelanggaran baru, 0 yang lama</code>. Kalau seseorang memberi Pembayaran izin memakai Pesanan, lingkarannya langsung terlihat:</p>
+<pre>BARU   modules.ts: lingkaran ordering -&gt; payment -&gt; ordering</pre>
+<h4>Pasang di CI</h4>
+<p><b>CI</b> (continuous integration) menjalankan pemeriksaan untuk setiap pull request, dan perubahan yang gagal tidak bisa digabung. Cara kerjanya dibahas di <a href="../index.html#p22">pelajaran 22</a>. Toko sudah menjalankan <code>npm run check</code> di sana, jadi cukup tambahkan satu perintah di <code>package.json</code>:</p>
+<pre>"check": "tsc &amp;&amp; node tools/check-boundaries.ts"</pre>
+<p>Skripnya keluar dengan exit code 1 jika ada pelanggaran, dan itulah yang membuat CI berhenti.</p>
+<h4>Yang tidak terlihat oleh pemeriksa</h4>
+<ul>
+<li>Skrip ini mencari pola teks. Dalam uji kami, tabel kedua di <code>FROM inventory_costs c, stored_items s</code> dan nama tabel dari variabel lolos. Untuk itulah ada penjaga kedua di database.</li>
+<li>Tabel yang belum ada di <code>modules.ts</code> tidak diperiksa. Setiap tabel baru harus didaftarkan.</li>
+<li>Ia memeriksa bentuk, bukan makna. Pintu berisi 60 fungsi tetap lulus, padahal batasnya sudah hilang.</li>
+</ul>
+<p>Untuk impor, ada alat jadi seperti dependency-cruiser, yang juga bisa menemukan lingkaran dan menggambar petanya. Pilih alat itu jika aturannya makin banyak. Kami memakai skrip sendiri karena toko juga perlu memeriksa nama tabel di dalam query.</p>
+<div class="quote"><b>Sari <span>System Analyst</span></b>Biasanya gambar arsitektur sudah usang sebulan setelah dibuat. Yang ini tidak bisa usang, karena kodenya ditolak kalau tidak cocok.</div>
+<h3 id="k-panggil">Panggilan langsung atau event</h3>
+<p>Modul punya dua cara berbicara. <b>Panggilan langsung</b> memanggil fungsi di pintu modul lain dan menunggu jawabannya. <b>Event</b> mengumumkan hal yang sudah terjadi, lalu siapa pun yang peduli boleh bereaksi. Event-nya sudah kamu buat di <a href="40-domain-driven-design-2.html#k-event">pelajaran 40</a>.</p>
+<div class="scroll"><table>
+<tr><th></th><th>Panggilan langsung</th><th>Event</th></tr>
+<tr><td>Kalimatnya</td><td>"Tolong lakukan ini" atau "berapa ini?"</td><td>"Ini sudah terjadi"</td></tr>
+<tr><td>Pengirim mengenal penerima?</td><td>Ya</td><td>Tidak</td></tr>
+<tr><td>Butuh jawaban sekarang?</td><td>Ya</td><td>Tidak</td></tr>
+<tr><td>Jika penerima gagal</td><td>Pemanggil ikut gagal</td><td>Pengirim tetap berhasil</td></tr>
+<tr><td>Menelusuri alurnya</td><td>Mudah, ikuti fungsinya</td><td>Lebih sulit, cari siapa yang mendengarkan</td></tr>
+<tr><td>Di toko</td><td>Pesanan bertanya harga ke Katalog</td><td>Pesanan lunas, Gudang menyiapkan barang</td></tr>
+</table></div>
+<p>Mulailah dari panggilan langsung, karena paling mudah dibaca. Pakai event saat pengirim tidak butuh jawabannya, saat penerimanya lebih dari satu, atau saat panggilan langsung akan membentuk lingkaran.</p>
+<h4>Contoh panggilan langsung</h4>
+<p>Pesanan dulu membaca <code>products</code> sendiri. Sekarang ia bertanya kepada Katalog. Ini awal <code>placeOrder</code> yang baru:</p>
+<pre>  const offers = await getOffers(
+    request.items.map((item) =&gt; item.productId));
+  const order = await withTransaction(async (client) =&gt; {
+    const order = Order.place({
+      id: await nextOrderId(client),
+      customerId: request.customerId,
+      source: request.source,
+      address: request.address,
+      items: request.items.map(({ productId, quantity }) =&gt; {
+        const offer = offers.get(productId);
+        if (!offer) {
+          throw new OrderRuleError(`Produk ${productId} tidak dijual`);
+        }
+        return new OrderItem(productId, quantity, offer.price);
+      }),
+    });</pre>
+<p>Dua hal penting di sini. Katalog hanya menjawab produk yang masih ditawarkan, jadi aturan itu tidak perlu disalin ke Pesanan. Pertanyaannya juga diajukan <b>sebelum</b> transaction dimulai. Di dalam transaction, satu pesanan akan memegang satu koneksi sambil meminta koneksi kedua, dan pool bisa habis seperti di <a href="33-timeout-dan-retry.html#k-pool">pelajaran 33</a>.</p>
+<h4>Contoh event</h4>
+<p>Gudang punya tabel sendiri, <code>picking_items</code>, yang diisi dari kabar Pesanan. Sambungannya ditulis di satu file, <code>src/connect-modules.ts</code>, yang dipanggil sekali saat aplikasi menyala:</p>
+<pre>import { onOrderEvent } from "./ordering/index.ts";
+import {
+  addPickingItems, removePickingItems,
+} from "./warehouse/index.ts";
+
+export function connectModules() {
+  onOrderEvent(async (event) =&gt; {
+    if (event.type === "OrderPaid") {
+      await addPickingItems(event.orderId, event.items);
+    }
+    if (event.type === "OrderCancelled") {
+      await removePickingItems(event.orderId);
+    }
+  });
+}</pre>
+<p>Ini tempat menyambung (composition root) yang sama dengan di <a href="32-solid-2.html#k-di">pelajaran 32</a>. Pesanan tidak menyebut Gudang, dan Gudang tidak perlu tahu cara event disebarkan. Lalu daftar ambil hanya memakai tabel Gudang:</p>
+<pre>export async function pickingList() {
+  const found = await warehouseDb.query(
+    `SELECT p.order_id, p.quantity, s.label, s.shelf
+     FROM warehouse.picking_items p
+     JOIN warehouse.stored_items s USING (product_id)
+     ORDER BY s.shelf, p.order_id`,
+  );
+  return found.rows;
+}</pre>
+<pre>[
+  { order_id: '6000231', quantity: 1,
+    label: 'Panci 20 cm', shelf: 'A-07' },
+  { order_id: '6000230', quantity: 2,
+    label: 'Rak bumbu', shelf: 'C-12' }
+]</pre>
+<p>Kolom <code>shelf</code> yang dulu butuh sepuluh hari sekarang hanya menyentuh folder <code>warehouse/</code>. Tim Pesanan tidak perlu memeriksa, dan mereka juga bebas mengganti kolom di <code>orders</code>.</p>
+<p><b>Hati-hati, event ini masih bisa hilang.</b> Kalau aplikasi mati tepat setelah pesanan tersimpan, kabarnya tidak pernah sampai. Barang yang sudah dibayar tidak akan diambil. Jadi untuk sementara Gudang juga bertanya langsung, setiap beberapa menit, lewat <code>getPaidOrders</code> dan menambahkan yang terlewat:</p>
+<pre>// Menyusulkan pesanan yang kabarnya tidak sampai.
+export async function catchUpPickingItems() {
+  for (const { orderId, items } of await getPaidOrders()) {
+    await addPickingItems(orderId, items);
+  }
+}</pre>
+<p>Fungsi ini boleh dijalankan berulang kali, karena <code>addPickingItems</code> memakai <code>ON CONFLICT DO NOTHING</code>. Kami menghapus isi tabelnya, menjalankannya dua kali, dan tiap barang muncul satu kali. Cara menyimpan event agar tidak hilang ada di <a href="../index.html#p42">pelajaran 42</a>.</p>
+<h4>Satu pengecualian yang tertulis</h4>
+<p>Pembatalan dan pengembalian dana harus tersimpan bersama, atau tidak sama sekali. Karena itu <code>refundInFull</code> menerima <code>client</code> milik transaction Pesanan. Ini membocorkan sedikit urusan database lewat pintu, dan hanya mungkin karena keduanya satu aplikasi dan satu database. Kami menerimanya, menuliskannya di komentar, dan membatasinya pada satu fungsi. Setelah <a href="../index.html#p42">pelajaran 42</a>, pengecualian ini bisa diganti event.</p>
+<h3 id="k-skema">Skema database per modul</h3>
+<p>Pemeriksa kode hanya melihat file di repo. Database bisa menjaga dari sisi lain. <b>Skema</b> di PostgreSQL adalah folder untuk tabel. Selama ini semua tabel toko ada di skema bawaan bernama <code>public</code>. Sekarang tiap modul mendapat skema sendiri:</p>
+<pre>CREATE SCHEMA catalog;
+CREATE SCHEMA ordering;
+CREATE SCHEMA payment;
+CREATE SCHEMA warehouse;
+CREATE SCHEMA finance;
+
+GRANT USAGE ON SCHEMA
+  catalog, ordering, payment, warehouse, finance TO shop_app;</pre>
+<p>Nama tabel lalu ditulis lengkap, misalnya <code>warehouse.stored_items</code>. Pemiliknya langsung terlihat di setiap query. Databasenya tetap satu, jadi backup, transaction, dan biayanya tidak berubah.</p>
+<h4>Memindahkan tabel saat toko buka</h4>
+<p>Kode lama masih menulis <code>stored_items</code> tanpa nama skema. PostgreSQL mencari nama seperti itu di daftar <code>search_path</code>. Jadi perlebar dulu daftarnya, baru pindahkan tabelnya:</p>
+<pre>ALTER ROLE shop_app SET search_path =
+  public, catalog, ordering, payment, warehouse, finance;</pre>
+<p><b>Mulai ulang aplikasi setelah perintah ini.</b> Setelan itu hanya dibaca saat koneksi dibuka. Dalam uji kami, koneksi yang dibuka sebelum perintah itu menjawab <code>relation "orders" does not exist</code> setelah tabelnya pindah, sedangkan koneksi baru berhasil. Kemudian, satu tabel setiap kali:</p>
+<pre>BEGIN;
+SET LOCAL lock_timeout = '2s';
+ALTER TABLE stored_items SET SCHEMA warehouse;
+COMMIT;</pre>
+<p>Isi tabel tidak disalin. Index, constraint, dan sequence-nya ikut pindah, dan izin yang sudah diberikan pada tabelnya tetap berlaku. Perintah ini membutuhkan kunci penuh sebentar. <code>lock_timeout</code> membuatnya menyerah setelah dua detik daripada menahan antrean pembeli; alasannya ada di <a href="../index.html#p23">pelajaran 23</a>.</p>
+<p>Kami memindahkan sembilan tabel, lalu menjalankan kode <a href="40-domain-driven-design-2.html">pelajaran 40</a> yang tidak diubah sama sekali. Hasilnya sama seperti sebelum pindah. Artinya, versi aplikasi yang lama tetap bisa dipakai kalau rilisnya harus dikembalikan. Tabel <code>customers</code> dibiarkan di <code>public</code>, karena akun adalah bagian umum.</p>
+<p class="note">Pastikan tidak ada dua tabel bernama sama di skema yang berbeda selama <code>search_path</code> masih lebar. PostgreSQL memakai yang pertama ditemukan, tanpa peringatan.</p>
+<h4>Hak akses: penjaga kedua</h4>
+<p>Skema baru menjadi pagar setelah ada pengguna database yang haknya terbatas. Ini untuk Gudang:</p>
+<pre>CREATE ROLE shop_warehouse LOGIN PASSWORD '...';
+GRANT USAGE ON SCHEMA warehouse TO shop_warehouse;
+GRANT SELECT, INSERT, UPDATE, DELETE
+  ON ALL TABLES IN SCHEMA warehouse TO shop_warehouse;
+
+-- terakhir, setelah tidak ada kode lama yang memakainya
+REVOKE USAGE ON SCHEMA warehouse FROM shop_app;</pre>
+<p>Modul Gudang memakai koneksinya sendiri, <code>warehouseDb</code> di <code>src/db.ts</code>, dengan alamat dari <code>WAREHOUSE_DATABASE_URL</code>. Lihat yang terjadi jika ia mencoba membaca pesanan, atau jika modul lain membaca rak:</p>
+<pre>shop_warehouse=&gt; SELECT status FROM ordering.orders LIMIT 1;
+ERROR:  permission denied for schema ordering
+
+shop_app=&gt; SELECT on_hand FROM warehouse.stored_items;
+ERROR:  permission denied for schema warehouse</pre>
+<p>Penjaga ini tidak bisa ditipu oleh nama tabel di dalam variabel. Katalog sudah punya pengguna terbatas sejak <a href="36-keamanan-dasar-aplikasi.html">pelajaran 36</a>, yaitu <code>shop_catalog</code>. Izinnya membaca <code>stock</code> sekarang dicabut, karena stok ditanyakan ke Pesanan.</p>
+<p>Jangan pasang untuk semua modul sekaligus. Ada dua batas:</p>
+<ul>
+<li><b>Transaction tidak bisa melewati dua pengguna.</b> Pesanan dan Pembayaran masih menyimpan pembatalan bersama, jadi keduanya tetap memakai <code>shop_app</code>. Batas di antara mereka dijaga pemeriksa kode saja.</li>
+<li><b>Setiap pengguna membutuhkan pool sendiri.</b> Hitung ulang jumlah koneksinya, supaya jumlah semuanya tidak melewati batas PostgreSQL.</li>
+</ul>
+<h4>Foreign key antarmodul</h4>
+<p><code>order_items.product_id</code> masih merujuk <code>catalog.products</code>. Foreign key itu tetap bekerja walaupun skemanya berbeda, dan mencegah pesanan menunjuk produk yang tidak ada. Selama databasenya satu, pertahankan yang sudah ada. Catat juga bahwa ini adalah ikatan antarmodul: jika suatu hari datanya dipisah, foreign key inilah yang pertama harus dilepas. Untuk <code>picking_items.order_id</code> kami sengaja tidak memasangnya, karena isinya datang dari event.</p>
+<h3 id="k-pemilik">Pemilik kode: satu tim per modul</h3>
+<p>Setiap modul punya tepat satu tim pemilik. Pemilik memutuskan isi modulnya, menjaga pintunya, dan menjawab saat bagian itu rusak. Tim lain boleh mengusulkan perubahan, tetapi pemilik yang menyetujui.</p>
+<p>GitHub bisa meminta pemilik secara otomatis lewat file <code>.github/CODEOWNERS</code>:</p>
+<pre>/src/catalog/    @sudut-dapur/tim-katalog
+/src/ordering/   @sudut-dapur/tim-pesanan
+/src/payment/    @sudut-dapur/tim-pesanan
+/src/warehouse/  @sudut-dapur/tim-gudang
+/src/finance/    @sudut-dapur/tim-keuangan
+
+# Peta batas: keempat tim diminta, satu persetujuan cukup
+/tools/modules.ts @sudut-dapur/tim-katalog @sudut-dapur/tim-pesanan @sudut-dapur/tim-gudang @sudut-dapur/tim-keuangan</pre>
+<ul>
+<li>Jika beberapa baris cocok, yang <b>terakhir</b> berlaku. Taruh aturan umum di atas dan yang khusus di bawah.</li>
+<li>File ini hanya meminta pemeriksa. Agar persetujuannya wajib, nyalakan "Require review from Code Owners" pada aturan branch <code>main</code>.</li>
+<li>Kalau satu baris berisi beberapa pemilik, persetujuan salah satunya sudah cukup. Perubahan peta tetap perlu dibicarakan di rapat Senin.</li>
+<li>Tim yang disebut harus punya akses tulis ke repo.</li>
+</ul>
+<p>Manfaat terbesarnya justru saat modul <b>tidak</b> disentuh. Perubahan yang hanya berada di <code>src/warehouse/</code> cukup diperiksa Tim Gudang. Pull request yang meminta empat tim sekaligus adalah tanda bahwa batasnya salah, atau pekerjaannya perlu dipecah.</p>
+<p>Jangan sampai pemilik hanya satu orang. Kalau orang itu cuti, seluruh modul ikut menunggu. Aturan pemeriksaan dari <a href="21-code-review.html">pelajaran 21</a> tetap berlaku di dalam tim.</p>
+<h3 id="k-test">Test per modul</h3>
+<p>Batas yang jelas membuat test lebih kecil. Perhitungan <code>totalValue</code> tadi hanya menerima data biasa. Maka Keuangan bisa mengujinya tanpa Gudang dan tanpa database:</p>
+<pre>import assert from "node:assert/strict";
+import { test } from "node:test";
+import { totalValue } from "./inventory-value.ts";
+
+test("nilai persediaan = jumlah di rak x harga pokok", () =&gt; {
+  const shelves = [
+    { productId: 1, onHand: 2 }, { productId: 4, onHand: 240 }];
+  const costs = [
+    { productId: 1, unitCost: 55000 }, { productId: 4, unitCost: 60000 }];
+  assert.equal(totalValue(shelves, costs), 14510000);
+});
+
+test("barang tanpa harga pokok tidak dianggap nol", () =&gt; {
+  assert.throws(
+    () =&gt; totalValue([{ productId: 6, onHand: 5 }], []),
+    /produk 6 belum diisi/,
+  );
+});</pre>
+<pre>$ node --test "src/finance/**/*.test.ts"
+✔ nilai persediaan = jumlah di rak x harga pokok
+✔ barang tanpa harga pokok tidak dianggap nol
+ℹ tests 2
+ℹ pass 2
+ℹ fail 0</pre>
+<p>Ada tiga lapis test, dan masing-masing menjawab pertanyaan yang berbeda:</p>
+<div class="scroll"><table>
+<tr><th>Test</th><th>Yang dibuktikan</th><th>Dijaga oleh</th></tr>
+<tr><td>Di dalam modul</td><td>Aturannya benar. Boleh memakai file dalam modul itu sendiri.</td><td>Tim pemilik</td></tr>
+<tr><td>Di pintu modul</td><td><code>index.ts</code> menepati janji ke pemakainya, dengan database sungguhan</td><td>Tim pemilik, bersama pemakai</td></tr>
+<tr><td>Alur utuh</td><td>Pesan, bayar, ambil, kirim berjalan dari ujung ke ujung. Sedikit saja.</td><td>Semua tim</td></tr>
+</table></div>
+<p>Test modul lain juga harus lewat pintu. Test yang mengintip tabel atau file dalam milik orang lain akan pecah setiap kali pemiliknya merapikan kode. Pemeriksa batas ikut membaca file test, jadi pelanggarannya terlihat.</p>
+<p>Peta yang sama menunjukkan test mana yang perlu dijalankan lebih dulu untuk sebuah perubahan:</p>
+<div class="scroll"><table>
+<tr><th>Yang berubah</th><th>Jalankan test</th></tr>
+<tr><td>Keuangan</td><td>Keuangan, pages</td></tr>
+<tr><td>Gudang</td><td>Gudang, Keuangan, pages</td></tr>
+<tr><td>Pesanan</td><td>Pesanan, Gudang, Keuangan, pages</td></tr>
+<tr><td>Pembayaran</td><td>Pembayaran, lalu semua yang memakai Pesanan</td></tr>
+<tr><td>Katalog</td><td>Katalog, lalu Pesanan dan semua di atasnya</td></tr>
+</table></div>
+<p>Ini mempercepat jawaban saat bekerja. Sebelum digabung ke <code>main</code>, jalankan semuanya. Aplikasinya tetap satu, dan ada hubungan yang tidak tampak di peta, misalnya dua modul yang berebut memori.</p>
+<h3 id="k-pindah">Memindahkan kode lama bertahap</h3>
+<p>Menghentikan pekerjaan sebulan untuk menata ulang seluruh kode hampir selalu gagal. Fitur tetap diminta, dan cabang yang besar tidak pernah selesai digabung. Pindahkan sedikit demi sedikit, dengan aplikasi yang selalu bisa dirilis:</p>
+<ol>
+<li><b>Buat petanya</b> di <code>modules.ts</code> bersama keempat tim.</li>
+<li><b>Pindahkan file ke foldernya</b> tanpa mengubah isinya. Kerjakan dalam pull request tersendiri, agar perubahan nama tidak tercampur perubahan perilaku.</li>
+<li><b>Catat pelanggaran yang sudah ada</b>, lalu nyalakan pemeriksanya di CI. Mulai hari itu tidak ada pelanggaran baru.</li>
+<li><b>Bereskan satu per satu.</b> Mulai dari yang paling sering membuat orang menunggu.</li>
+<li><b>Pindahkan tabel ke skema</b> satu per satu, lalu batasi hak aksesnya.</li>
+</ol>
+<p>Langkah ketiga adalah kuncinya. Tanpa itu, kamu menguras air sementara kerannya masih terbuka. Daftar pelanggaran lama disimpan di <code>tools/known-violations.txt</code>:</p>
+<pre>node tools/check-boundaries.ts \
+  | sed -n 's/^BARU   //p' &gt; tools/known-violations.txt</pre>
+<pre>$ node tools/check-boundaries.ts
+0 pelanggaran baru, 9 yang lama</pre>
+<p>Lalu seseorang di Tim Katalog membaca letak rak langsung dari tabel Gudang. CI menolaknya, walaupun sembilan yang lama masih ada:</p>
+<pre>BARU   catalog/new.ts: memakai tabel stored_items milik warehouse
+1 pelanggaran baru, 9 yang lama</pre>
+<p>Sebaliknya, saat laporan persediaan dibetulkan, pemeriksa meminta barisnya dihapus. Dengan begitu daftarnya hanya bisa menyusut, dan pelanggaran yang sama tidak bisa kembali diam-diam:</p>
+<pre>BERES  finance/inventory-value.ts: memakai tabel stored_items milik warehouse
+0 pelanggaran baru, 8 yang lama
+Hapus baris BERES dari tools/known-violations.txt</pre>
+<p>Kalau file lama dipakai di banyak tempat, sisakan penerus sementara di alamat lamanya. Pemanggil bisa pindah satu per satu:</p>
+<pre>// src/refunds/refund.ts, dihapus setelah semua pindah
+export { addRefund, RefundError } from "../payment/index.ts";</pre>
+<p>Tidak semua harus dipindah. Bagian yang tidak pernah berubah dan tidak membuat siapa pun menunggu boleh tetap di daftar lama. Bu Ratna mendapat angkanya: satu developer dari tiap tim selama enam minggu, dan tagihan server tidak naik. Ini estimasi cerita.</p>
+<h3 id="k-coba">Coba pemeriksanya di komputermu</h3>
+<p>Bagian ini boleh dilewati. Kamu hanya membutuhkan Docker, tanpa database. Buat folder kecil berisi dua modul:</p>
+<pre>mkdir latihan-modul &amp;&amp; cd latihan-modul
+mkdir -p tools src/warehouse src/finance</pre>
+<p>Kalau muncul <code>File exists</code>, foldernya sudah ada dan tidak ada yang berubah. Pakai nama lain. Setelah berhasil, simpan pemeriksa dari bagian <a href="#k-periksa">Memeriksa batas otomatis</a> sebagai <code>tools/check-boundaries.ts</code>. Lalu buat <code>tools/modules.ts</code>:</p>
+<pre>export type Module = { tables: string[]; uses: string[] };
+
+export const modules: Record&lt;string, Module&gt; = {
+  warehouse: { tables: ["stored_items"], uses: [] },
+  finance: { tables: ["inventory_costs"], uses: ["warehouse"] },
+};</pre>
+<p>File <code>src/warehouse/index.ts</code>:</p>
+<pre>export { getOnHand } from "./shelves.ts";</pre>
+<p>File <code>src/warehouse/shelves.ts</code>:</p>
+<pre>export const getOnHand = () =&gt; [{ productId: 4, onHand: 240 }];</pre>
+<p>File <code>src/finance/report.ts</code>, yang sengaja melanggar dua kali:</p>
+<pre>import { getOnHand } from "../warehouse/shelves.ts";
+
+export const sql = "SELECT on_hand FROM stored_items";
+export const report = () =&gt; getOnHand();</pre>
+<p>Jalankan:</p>
+<pre>docker run --rm -v "$PWD":/app -w /app node:24-alpine \
+  node tools/check-boundaries.ts</pre>
+<p>Hasilnya:</p>
+<pre>BARU   finance/report.ts: melewati pintu, mengimpor warehouse/shelves.ts
+BARU   finance/report.ts: memakai tabel stored_items milik warehouse
+2 pelanggaran baru, 0 yang lama</pre>
+<p>Sekarang betulkan. Ganti <code>shelves.ts</code> di baris impor menjadi <code>index.ts</code>, hapus baris <code>sql</code>, lalu jalankan lagi:</p>
+<pre>0 pelanggaran baru, 0 yang lama</pre>
+<p>Terakhir, buat lingkaran. Di <code>modules.ts</code>, ubah <code>uses</code> milik <code>warehouse</code> menjadi <code>["finance"]</code>:</p>
+<pre>BARU   modules.ts: lingkaran finance -&gt; warehouse -&gt; finance
+1 pelanggaran baru, 0 yang lama</pre>
+<p>Kalau hasilmu berbeda:</p>
+<ul>
+<li><code>Cannot find module</code>: salah satu file belum dibuat, atau perintahnya dijalankan di luar <code>latihan-modul</code>.</li>
+<li><code>ENOENT ... scandir 'src'</code>: folder <code>src</code> tidak ada di tempat kamu menjalankan perintah.</li>
+<li>Selalu 0 pelanggaran: periksa nama folder dan nama tabel di <code>modules.ts</code>. Keduanya harus sama persis.</li>
+</ul>
+<p>Selesai mencoba, keluar dari folder itu dengan <code>cd ..</code>, lalu hapus dengan <code>rm -r latihan-modul</code>. Pastikan namanya benar, karena isinya tidak bisa dikembalikan.</p>
+<h3 id="k-batas">Yang tidak diselesaikan: tetap satu unit rilis</h3>
+<p>Delapan minggu kemudian, Sari mencatat lagi 60 perubahan:</p>
+<div class="scroll"><table>
+<tr><th>Penyebab utama tertunda</th><th>Sebelum</th><th>Sesudah</th></tr>
+<tr><td>Menunggu tim lain memeriksa</td><td>14</td><td>4</td></tr>
+<tr><td>Test gagal karena perubahan tim lain</td><td>11</td><td>3</td></tr>
+<tr><td>Rilis bersama ditahan atau dikembalikan</td><td>8</td><td><b>8</b></td></tr>
+<tr><td>Conflict</td><td>5</td><td>1</td></tr>
+<tr><td><b>Jumlah</b></td><td><b>38</b></td><td><b>16</b></td></tr>
+</table></div>
+<p>Lihat baris ketiga. Modul tidak mengubahnya sama sekali. Lima modul tetap satu program, satu image, dan satu nomor versi. Akibatnya:</p>
+<ul>
+<li>Bug di Katalog yang memaksa rollback tetap mengembalikan perubahan Gudang.</li>
+<li>Kode yang menghabiskan memori atau membuat program berhenti tetap mematikan semuanya.</li>
+<li>Semua modul memakai versi Node.js dan library yang sama.</li>
+<li>Satu modul tidak bisa diberi server lebih banyak sendirian.</li>
+</ul>
+<p>Sebagian masih bisa diringankan tanpa memecah aplikasi: rilis lebih sering dengan isi lebih sedikit, dan sembunyikan fitur yang belum siap di balik <a href="../index.html#p22">feature flag</a>. Rilis yang benar-benar terpisah membutuhkan aplikasi yang terpisah, dengan harga yang tidak kecil. Pertimbangannya ada di <a href="../index.html#p44">pelajaran 44</a>.</p>
+<p>Jawaban untuk Dimas: usulnya tidak salah, hanya belum waktunya. Modul dengan pintu yang jelas, tabel sendiri, dan arah yang rapi adalah persiapan yang tetap berguna, baik nanti dipisah maupun tidak. Kalau batasnya salah, sekarang kita cukup memindahkan folder.</p>
+<div class="quote"><b>Bayu <span>DevOps</span></b>Satu aplikasi berarti satu log, satu rilis, dan satu hal yang harus hidup. Selama itu masih cukup, saya tidur lebih nyenyak.</div>
+<h3 id="k-perlu">Kapan belum perlu</h3>
+<div class="scroll"><table>
+<tr><th>Belum perlu</th><th>Mulai masuk akal</th></tr>
+<tr><td>Satu sampai lima developer yang duduk bersama</td><td>Beberapa tim dengan pekerjaan berbeda</td></tr>
+<tr><td>Batas usahanya masih berubah setiap bulan</td><td>Bahasa dan bagiannya sudah stabil</td></tr>
+<tr><td>Aplikasi kecil yang bisa dipahami satu orang</td><td>Tidak ada lagi yang memahami semuanya</td></tr>
+<tr><td>Perubahan jarang bertabrakan</td><td>Orang menunggu pekerjaan yang bukan urusannya</td></tr>
+</table></div>
+<p>Di tahun ke-1, folder yang rapi dari <a href="10-desain-termurah.html">pelajaran 10</a> sudah cukup. Aturan "lewat <code>index.ts</code>" hampir gratis dan boleh dipakai sejak awal. Skema dan pengguna database per modul baru sepadan saat pelanggarannya nyata.</p>
+<p>Tanda bahwa kamu berlebihan:</p>
+<ul>
+<li>Ada dua puluh modul untuk empat tim, dan setiap fitur menyentuh enam di antaranya.</li>
+<li>Pintunya hanya menyalin semua fungsi dari dalam.</li>
+<li>Semua hal menjadi event, sehingga tidak ada yang bisa menelusuri satu pesanan.</li>
+</ul>
+<h3 id="k-daftar">Daftar periksa</h3>
+<ul>
+<li>Bisakah kamu menyebut pemilik setiap folder dan setiap tabel?</li>
+<li>Adakah modul yang dipakai tanpa lewat <code>index.ts</code>?</li>
+<li>Adakah query yang menyebut tabel milik modul lain?</li>
+<li>Apakah arah pemakaiannya tertulis, dan bebas lingkaran?</li>
+<li>Apakah CI menolak pelanggaran baru?</li>
+<li>Apakah daftar pelanggaran lama terus menyusut?</li>
+<li>Apa yang terjadi jika sebuah event hilang?</li>
+<li>Setelah dipisah menjadi modul, apa yang <b>masih</b> membuat orang menunggu?</li>
+</ul>
+<details class="ref"><summary>Rujukan bagian ini</summary>
+<p class="note">Pengertian modular monolith, API publik per bagian, dan pemilik data: <a href="https://shopify.engineering/deconstructing-monolith-designing-software-maximizes-developer-productivity">Shopify, Deconstructing the Monolith</a>. Shopify jauh lebih besar dari Sudut Dapur, jadi ambil polanya, bukan ukurannya.</p>
+<p class="note">Satu unit rilis, modul menurut usaha, dan kontrak modul: <a href="https://www.kamilgrzybek.com/blog/posts/modular-monolith-primer">Kamil Grzybek, Modular Monolith: A Primer</a>.</p>
+<p class="note">Mengapa batas yang salah lebih mahal di antara layanan: <a href="https://martinfowler.com/bliki/MonolithFirst.html">Martin Fowler, Monolith First</a>.</p>
+<p class="note">Kelebihan dan kekurangan satu unit rilis: <a href="https://microservices.io/patterns/monolithic.html">Chris Richardson, Monolithic architecture</a>.</p>
+<p class="note">Skema, <code>search_path</code>, dan hak <code>USAGE</code>: <a href="https://www.postgresql.org/docs/17/ddl-schemas.html">PostgreSQL, Schemas</a>. Setelan yang baru berlaku saat login: <a href="https://www.postgresql.org/docs/17/sql-alterrole.html">ALTER ROLE</a>. Yang ikut pindah dan kuncinya: <a href="https://www.postgresql.org/docs/17/sql-altertable.html">ALTER TABLE</a>.</p>
+<p class="note">Pemilik kode: <a href="https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners">GitHub, About code owners</a>.</p>
+<p class="note">Alat pemeriksa impor: <a href="https://github.com/sverweij/dependency-cruiser">dependency-cruiser</a>.</p>
+<p class="note">Kode toko, pemeriksa batas, dan daftar periksanya adalah susunan kami, bukan kutipan sumber.</p>
+</details>
+</section>
+<section id="kuis"><h2>Kuis</h2>
+<script type="application/json">
+[
+["Apa itu modular monolith?",["Satu aplikasi yang isinya dibagi modul berbatas tegas","Beberapa aplikasi kecil yang memakai satu database","Satu aplikasi yang semua kodenya ada di satu file"],0,"Dirilis utuh, tetapi bagian dalamnya punya batas yang dijaga."],
+["Tim Gudang menunggu Tim Pesanan memeriksa perubahannya. Apa penyebabnya?",["Tim Pesanan memimpin semua tim lain","Aplikasinya berjalan di server yang terlalu kecil","Query daftar ambil membaca tabel milik Pesanan"],2,"Tabel yang dipakai bersama membuat dua tim terikat pada satu perubahan."],
+["Bu Ratna bertanya apakah menambah developer mempercepat. Apa jawabannya?",["Ya, karena pekerjaannya pasti terbagi rata","Belum tentu, karena lebih banyak orang menyentuh kode yang sama","Ya, asalkan semuanya masuk ke satu tim baru"],1,"Yang membuat antre adalah hubungan antarkode, bukan kurangnya orang."],
+["Mengapa rapat dan aturan tertulis saja tidak cukup?",["Rapat dilarang selama masa rilis","Orang sering tidak tahu tabelnya dipakai tim lain","Aturan tertulis tidak bisa disimpan di Git"],1,"Hubungannya tersembunyi di dalam query, jadi tidak ada yang tahu siapa yang harus diberi tahu."],
+["Apa kelemahan folder menurut jenis file?",["TypeScript tidak bisa mengimpor dari folder seperti itu","Nama filenya harus sama di setiap folder","Satu fitur menyentuh semua folder, yang juga dipakai semua tim"],2,"Hal yang berubah bersama malah tinggal terpisah."],
+["Mengapa library terpisah tidak dipilih untuk toko ini?",["Perubahan lintas bagian menjadi beberapa rilis library","Library tidak bisa ditulis dengan TypeScript","Library selalu berjalan di server lain"],0,"Tokonya hanya satu aplikasi, jadi nomor versi tambahan hanya menambah langkah."],
+["Dari mana pembagian modul toko diambil?",["Dari bounded context yang sudah ditentukan","Dari jumlah tabel di database","Dari urutan developer mulai bekerja"],0,"Satu modul per context adalah titik awal yang baik."],
+["Apa isi index.ts sebuah modul?",["Semua fungsi yang ada di dalam modul","Daftar pekerjaan yang belum selesai","Hal yang boleh dipakai modul lain"],2,"Yang tidak ada di sana adalah urusan dalam, jadi bebas diubah."],
+["Mengapa index.ts milik Pesanan tidak mengekspor Order?",["Agar program memakai lebih sedikit memori","Agar bentuk pesanan bebas diubah tanpa berunding","Agar Order hanya dipakai di dalam test"],1,"Modul lain mendapat perintah jadi, bukan aggregate-nya."],
+["Modul Keuangan hanya ingin membaca tabel milik Gudang. Bolehkah?",["Tidak, karena kolomnya jadi sulit diubah pemiliknya","Boleh, karena membaca tidak mengubah data","Boleh, asalkan hanya sekali dalam sebulan"],0,"Pembaca dari luar mengikat bentuk tabel sama kuatnya."],
+["Bagaimana Keuangan menghitung nilai persediaan sekarang?",["Menggabungkan kedua tabel dengan JOIN","Bertanya lewat getOnHand, lalu mengalikan dengan harga pokoknya","Meminta staf gudang mengirim angkanya lewat chat"],1,"Tiap modul membaca tabelnya sendiri, dan hasilnya digabung di kode."],
+["Daftar 50 pesanan membutuhkan nama produk dari Katalog. Cara mana yang baik?",["Bertanya sekali untuk setiap baris barang","Menyalin tabel produk ke dalam browser","Kirim semua ID sekaligus dalam satu pertanyaan"],2,"Dalam uji kami, bertanya satu per satu lebih dari sepuluh kali lebih lambat."],
+["Apa arti panah dari Gudang ke Pesanan pada gambar arah dependency?",["Pesanan mengirim barang ke Gudang","Tim Gudang harus menunggu Tim Pesanan","Kode Gudang memakai pintu Pesanan"],2,"Panah di gambar itu berarti memakai, bukan arah data."],
+["Mengapa tidak ada modul yang boleh bergantung pada Keuangan?",["Laporannya sering berganti bentuk","Datanya disimpan di server lain","Stafnya hanya bekerja di akhir bulan"],0,"Yang jarang berubah sebaiknya dipakai oleh yang sering berubah, bukan sebaliknya."],
+["Apa akibat dua modul yang saling memakai?",["Keduanya berjalan dua kali lebih cepat","Keduanya tidak bisa dipahami atau diuji sendirian","Keduanya otomatis menjadi microservice"],1,"Lingkaran membuat dua modul itu praktis menjadi satu."],
+["Bagaimana lingkaran Pesanan dan Pembayaran diputus?",["Pesanan berhenti mengembalikan dana","Pembayaran mengunci catatan uangnya sendiri","Kedua tabel dihapus lalu dibuat ulang"],1,"Dengan itu Pembayaran tidak lagi membutuhkan fungsi milik Pesanan."],
+["Apa isi uses di modules.ts?",["Tabel yang sudah tidak dipakai lagi","Nama developer yang memakai modul itu","Modul lain yang boleh dipakai modul itu"],2,"Arah yang tidak tertulis di sana ditolak pemeriksa."],
+["Mengapa pemeriksa batas dijalankan di CI?",["Pelanggaran ditolak tanpa mengandalkan ingatan orang","CI membuat aplikasi berjalan lebih cepat","TypeScript hanya bisa dijalankan di CI"],0,"Orang baik yang terburu-buru pun bisa melanggar tanpa sadar."],
+["Pelanggaran mana yang bisa lolos dari skrip pemeriksa?",["Impor langsung ke file dalam modul lain","Lingkaran di daftar uses","Nama tabel yang disusun dari variabel"],2,"Skrip mencari pola teks, jadi hak akses database menjadi penjaga kedua."],
+["Kapan event lebih cocok daripada panggilan langsung?",["Pengirim tidak membutuhkan jawaban","Pemanggil harus tahu harganya sekarang","Alurnya harus paling mudah ditelusuri"],0,"Event mengumumkan yang sudah terjadi, lalu pengirim melanjutkan pekerjaannya."],
+["Pesanan bertanya harga ke Katalog. Mengapa sebelum transaction dimulai?",["Agar harga di katalog ikut terkunci selama pembelian","Agar tidak meminta koneksi kedua sambil memegang yang pertama","Agar Katalog tahu bahwa stoknya berkurang"],1,"Banyak pesanan yang melakukannya bersamaan bisa menghabiskan pool."],
+["Mengapa Gudang masih menanyakan pesanan lunas setiap beberapa menit?",["Event tidak boleh berisi nomor pesanan","Event hanya dikirim di hari kerja","Event bisa hilang kalau aplikasi mati"],2,"Pertanyaan berkala menyusulkan yang terlewat, dan aman diulang."],
+["Apa itu skema di PostgreSQL?",["Salinan database di server yang berbeda","Tempat pengelompokan tabel di dalam satu database","Gambar hubungan antartabel yang bisa dicetak"],1,"Databasenya tetap satu, sehingga transaction dan backup tidak berubah."],
+["search_path sudah diubah dengan ALTER ROLE. Apa yang dilakukan sebelum memindahkan tabel?",["Memulai ulang aplikasi","Menghapus semua index","Membuat ulang semua pengguna"],0,"Setelan itu baru dibaca saat koneksi dibuka."],
+["Apa yang membuat shop_warehouse tidak bisa membaca pesanan?",["Tabel pesanan disembunyikan dari namanya","Pemeriksa di CI memblokir koneksinya","Ia tidak punya hak USAGE di skema ordering"],2,"Database menolak dengan permission denied, apa pun bentuk query-nya."],
+["Mengapa Pesanan dan Pembayaran masih memakai pengguna database yang sama?",["PostgreSQL hanya mengizinkan dua pengguna database","Pembatalan dan pengembalian dana disimpan dalam satu transaction","Keduanya belum punya folder modul masing-masing"],1,"Satu transaction berjalan di satu koneksi, dengan satu pengguna."],
+["Apa yang membuat persetujuan pemilik kode menjadi wajib di GitHub?",["Aturan branch yang mewajibkan persetujuan pemilik","File CODEOWNERS saja sudah cukup","Nama tim yang ditulis di pesan commit"],0,"CODEOWNERS hanya meminta pemeriksa. Kewajibannya diatur di branch."],
+["Perubahan hanya ada di src/warehouse/. Siapa yang perlu memeriksa?",["Keempat tim","Tim Gudang","Tim Pesanan dan Tim Gudang"],1,"Selama pintunya tetap, isi modul adalah urusan pemiliknya."],
+["Test Keuangan memakai daftar rak buatan sendiri. Apa untungnya?",["Berjalan tanpa Gudang dan tanpa database","Membuktikan bahwa query Gudang benar","Menggantikan test alur utuh dari ujung ke ujung"],0,"Yang diuji hanya aturan Keuangan. Pintu Gudang diuji oleh pemiliknya."],
+["Apa guna known-violations.txt?",["Menyimpan nama orang yang melanggar batas","Mematikan pemeriksa sampai semuanya beres","Yang lama dicatat, sehingga yang baru bisa langsung ditolak"],2,"Pemeriksa bisa menyala sejak hari pertama, dan daftarnya hanya menyusut."],
+["Bagaimana sebaiknya kode lama dipindahkan?",["Sekaligus, dengan menghentikan semua fitur sebulan","Bertahap, sambil aplikasi tetap bisa dirilis","Dengan menulis ulang di bahasa lain"],1,"Perubahan besar yang tertahan lama sulit digabung."],
+["Rilis dikembalikan karena bug di Katalog. Apa yang terjadi pada perubahan Gudang?",["Tetap jalan, karena modulnya berbeda","Tetap jalan, karena skemanya berbeda","Ikut kembali, karena aplikasinya satu"],2,"Modul mengurangi sentuhan di kode, tetapi rilisnya tetap satu."],
+["Tiga developer mengerjakan toko kecil. Apa yang cukup untuk mereka?",["Folder yang rapi","Satu pengguna database per tabel","Lima microservice"],0,"Batas yang ketat baru sepadan saat beberapa tim saling menunggu."],
+["Ulangan pelajaran 32: Apa isi Interface Segregation Principle?",["Pemakai tidak dipaksa bergantung pada yang tidak ia pakai","Setiap interface harus berisi tepat satu fungsi","Interface hanya boleh dibuat oleh framework"],0,"Karena itu pintu modul juga dibuat kecil, sesuai kebutuhan pemakai."],
+["Ulangan pelajaran 32: Apa tugas composition root?",["Menyimpan semua aturan usaha","Menghapus kode yang tidak dipakai","Menyambung bagian-bagian di satu tempat"],2,"Di sini tugas itu dipegang connect-modules.ts."],
+["Ulangan pelajaran 39: Mengapa stok menjadi milik Pesanan, bukan Gudang?",["Gudang tidak punya tabel di database","Stok harus berkurang tepat saat pesanan dibuat","Stok sama persis dengan jumlah di rak"],1,"Data yang harus berubah bersama ditaruh di satu context."],
+["Ulangan pelajaran 39: Apakah satu bounded context harus menjadi satu aplikasi?",["Ya, setiap context wajib punya server sendiri","Tidak, beberapa context bisa berjalan di satu aplikasi","Ya, kecuali context yang tidak punya tabel"],1,"Context menentukan arti, sedangkan aplikasi menentukan cara merilis."]
+]
+</script>
+</section>
+<section id="sumber"><h2>Sumber dan lanjutan</h2>
+<p>Mulai dari <a href="https://shopify.engineering/deconstructing-monolith-designing-software-maximizes-developer-productivity">Shopify, Deconstructing the Monolith</a>, cerita toko online besar yang memilih menata ulang satu aplikasinya. Setelah itu baca <a href="https://www.kamilgrzybek.com/blog/posts/modular-monolith-primer">Kamil Grzybek, Modular Monolith: A Primer</a> untuk pengertiannya langkah demi langkah. Keduanya berbahasa Inggris.</p>
+<p>Event yang tidak boleh hilang dibahas di <a href="../index.html#p42">pelajaran 42</a>. Kapan satu modul pantas menjadi aplikasi sendiri dijawab di <a href="../index.html#p44">pelajaran 44</a>.</p>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+<nav class="pager" aria-label="Pindah pelajaran">
+<a href="40-domain-driven-design-2.html"><span>Sebelumnya</span>40. Domain-Driven Design 2: aggregate</a>
+<a href="../index.html#p42"><span>Berikutnya</span>42. Tabel antrean di PostgreSQL</a>
+</nav>
+</div>
+</article>
+</body>
+</html>
