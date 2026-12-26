@@ -426,7 +426,7 @@ BARU   warehouse/picking-list.ts: memakai tabel orders milik ordering
 <p>Sembilan pelanggaran, enam di antaranya di dalam query. Setelah semuanya diperbaiki dengan cara di halaman ini, hasilnya <code>0 pelanggaran baru, 0 yang lama</code>. Kalau seseorang memberi Pembayaran izin memakai Pesanan, lingkarannya langsung terlihat:</p>
 <pre>BARU   modules.ts: lingkaran ordering -&gt; payment -&gt; ordering</pre>
 <h4>Pasang di CI</h4>
-<p><b>CI</b> (continuous integration) menjalankan pemeriksaan untuk setiap pull request, dan perubahan yang gagal tidak bisa digabung. Cara kerjanya dibahas di <a href="../index.html#p22">pelajaran 22</a>. Toko sudah menjalankan <code>npm run check</code> di sana, jadi cukup tambahkan satu perintah di <code>package.json</code>:</p>
+<p><b>CI</b> (continuous integration) menjalankan pemeriksaan untuk setiap pull request, dan perubahan yang gagal tidak bisa digabung. Cara kerjanya dibahas di <a href="22-ci-cd.html">pelajaran 22</a>. Toko sudah menjalankan <code>npm run check</code> di sana, jadi cukup tambahkan satu perintah di <code>package.json</code>:</p>
 <pre>"check": "tsc &amp;&amp; node tools/check-boundaries.ts"</pre>
 <p>Skripnya keluar dengan exit code 1 jika ada pelanggaran, dan itulah yang membuat CI berhenti.</p>
 <h4>Yang tidak terlihat oleh pemeriksa</h4>
@@ -702,7 +702,7 @@ BARU   finance/report.ts: memakai tabel stored_items milik warehouse
 <li>Semua modul memakai versi Node.js dan library yang sama.</li>
 <li>Satu modul tidak bisa diberi server lebih banyak sendirian.</li>
 </ul>
-<p>Sebagian masih bisa diringankan tanpa memecah aplikasi: rilis lebih sering dengan isi lebih sedikit, dan sembunyikan fitur yang belum siap di balik <a href="../index.html#p22">feature flag</a>. Rilis yang benar-benar terpisah membutuhkan aplikasi yang terpisah, dengan harga yang tidak kecil. Pertimbangannya ada di <a href="../index.html#p44">pelajaran 44</a>.</p>
+<p>Sebagian masih bisa diringankan tanpa memecah aplikasi: rilis lebih sering dengan isi lebih sedikit, dan sembunyikan fitur yang belum siap di balik <a href="22-ci-cd.html">feature flag</a>. Rilis yang benar-benar terpisah membutuhkan aplikasi yang terpisah, dengan harga yang tidak kecil. Pertimbangannya ada di <a href="../index.html#p44">pelajaran 44</a>.</p>
 <p>Jawaban untuk Dimas: usulnya tidak salah, hanya belum waktunya. Modul dengan pintu yang jelas, tabel sendiri, dan arah yang rapi adalah persiapan yang tetap berguna, baik nanti dipisah maupun tidak. Kalau batasnya salah, sekarang kita cukup memindahkan folder.</p>
 <div class="quote"><b>Bayu <span>DevOps</span></b>Satu aplikasi berarti satu log, satu rilis, dan satu hal yang harus hidup. Selama itu masih cukup, saya tidur lebih nyenyak.</div>
 <h3 id="k-perlu">Kapan belum perlu</h3>
