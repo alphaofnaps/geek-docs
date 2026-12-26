@@ -1,0 +1,860 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>3. Cara kerja web (HTTP): dari alamat sampai jawaban</title>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/site.js"></script>
+</head>
+<body>
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Pelajaran Dasar · Pelajaran 3</div>
+<h1>Cara kerja web (HTTP): dari alamat sampai jawaban</h1>
+<p class="meta">Buka lagi bila perlu: <a href="01-terminal-linux.html">1. Terminal Linux</a></p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="tujuan"><h2>Tujuan</h2>
+<p>Setiap kali seseorang membuka toko online, menekan "Beli", atau melihat status pesanan, komputernya mengirim pesan ke komputer lain dan menunggu jawaban. Aturan bentuk pesan itu bernama <b>HTTP</b>. Hampir semua yang kamu bangun di kursus ini berbicara lewat HTTP.</p>
+<p>Setelah pelajaran ini, kamu bisa:</p>
+<ul>
+<li>menjelaskan perjalanan satu permintaan, dari alamat yang diketik sampai halaman tampil;</li>
+<li>membaca URL, method, status code, header, dan isi pesan;</li>
+<li>mengirim permintaan sendiri dengan <code>curl</code> dan memeriksanya di tab Network browser;</li>
+<li>menjelaskan apa yang dilindungi HTTPS dan apa yang tidak;</li>
+<li>membedakan masalah di jaringan, di server, dan di aplikasi, lalu tahu apa yang diperiksa lebih dulu.</li>
+</ul>
+<p>Yang terakhir paling sering dipakai saat bekerja. "Website-nya error" bisa berarti lima hal berbeda, dan setiap hal punya langkah pertama yang berbeda.</p>
+</section>
+
+<section id="konsep"><h2>Konsep: perjalanan satu permintaan</h2>
+<p>Contoh di bagian ini memakai toko di alamat <code>toko.example.com</code>, yang berjalan di server <code>203.0.113.10</code>. Keduanya alamat khusus untuk contoh dan tidak bisa kamu buka. Hasilnya disalin dari server uji kami yang memakai alamat itu di jaringan tertutup, dengan <code>curl</code> 8.18 di Ubuntu 26.04. Contoh yang memakai <code>localhost</code> berasal dari server latihan. Tanda <code>...</code> berarti hasilnya dipotong. Kamu mencobanya sendiri di bagian <a href="#coba">Coba sendiri</a>.</p>
+
+<h3 id="k-client">Client dan server</h3>
+<p><b>Client</b> adalah program yang meminta. <b>Server</b> adalah program yang menunggu permintaan, lalu menjawab. Browser adalah client yang paling dikenal, tetapi aplikasi HP dan perintah <code>curl</code> juga client.</p>
+<p>Percakapannya selalu dimulai oleh client:</p>
+<ol>
+<li>Client mengirim <b>request</b> (permintaan): "Minta data produk nomor 1."</li>
+<li>Server mengerjakannya, misalnya dengan membaca database.</li>
+<li>Server mengirim <b>response</b> (jawaban): "Berhasil. Ini datanya."</li>
+</ol>
+<p>Satu halaman biasanya butuh banyak request: satu untuk halamannya, lalu masing-masing satu untuk gambar, gaya tampilan, dan data.</p>
+<p>Kata "server" dipakai untuk dua hal: komputernya, dan program yang menjawab di dalamnya. Satu komputer server bisa menjalankan beberapa program server. Satu program juga bisa menjadi keduanya: aplikasi toko adalah server bagi browser, tetapi menjadi client saat menghubungi database.</p>
+<p class="note"><b>HTTP</b> (Hypertext Transfer Protocol): aturan bentuk request dan response di web. <b>Protocol</b>: kesepakatan cara dua program berbicara.</p>
+
+<h3 id="k-url">URL: alamat lengkap sebuah permintaan</h3>
+<p>URL memberi tahu client ke mana permintaan dikirim dan apa yang diminta:</p>
+<pre>https://toko.example.com:443/products?category=pisau#ulasan</pre>
+<div class="scroll"><table>
+<tr><th>Bagian</th><th>Nama</th><th>Artinya</th></tr>
+<tr><td><code>https</code></td><td>Scheme</td><td>Cara berbicara. <code>http</code> tanpa pengaman, <code>https</code> dengan pengaman.</td></tr>
+<tr><td><code>toko.example.com</code></td><td>Host</td><td>Komputer yang dituju. Bisa berupa nama domain atau alamat IP.</td></tr>
+<tr><td><code>443</code></td><td>Port</td><td>Pintu di komputer itu. Biasanya tidak ditulis.</td></tr>
+<tr><td><code>/products</code></td><td>Path</td><td>Apa yang diminta di server itu</td></tr>
+<tr><td><code>category=pisau</code></td><td>Query string</td><td>Keterangan tambahan, diawali <code>?</code></td></tr>
+<tr><td><code>ulasan</code></td><td>Fragment</td><td>Bagian halaman yang dituju, diawali <code>#</code>. Hanya dipakai browser dan <b>tidak dikirim ke server</b>.</td></tr>
+</table></div>
+<p>Path di URL mirip path di <a href="01-terminal-linux.html#k-path">Terminal Linux</a>, tetapi belum tentu menunjuk sebuah file. Aplikasi bebas menentukan apa yang dijawab untuk <code>/products</code>.</p>
+
+<h3 id="k-query">Query string: keterangan tambahan di URL</h3>
+<p>Query string berisi pasangan <code>nama=nilai</code>. Tanda <code>?</code> memulainya, dan <code>&amp;</code> memisahkan tiap pasangan:</p>
+<pre>/products?category=pisau&amp;sort=price&amp;page=2</pre>
+<p>Biasanya dipakai untuk menyaring, mengurutkan, mencari, dan memilih halaman daftar.</p>
+<h4>Tanda khusus harus diubah dulu</h4>
+<p>Bagaimana jika pembeli mencari "alat &amp; masak"? Tanda <code>&amp;</code> di dalam nilai akan dikira pemisah. Karena itu, tanda khusus diganti dengan <code>%</code> dan dua angka atau huruf. Cara ini disebut <b>percent-encoding</b>.</p>
+<div class="scroll"><table>
+<tr><th>Tanda</th><th>Menjadi</th></tr>
+<tr><td>Spasi</td><td><code>%20</code>, atau <code>+</code> di dalam query string</td></tr>
+<tr><td><code>&amp;</code></td><td><code>%26</code></td></tr>
+<tr><td><code>#</code></td><td><code>%23</code></td></tr>
+<tr><td><code>%</code></td><td><code>%25</code></td></tr>
+</table></div>
+<p>Jangan merangkainya dengan tangan. Browser melakukannya untuk formulir, dan <code>curl</code> bisa melakukannya untukmu:</p>
+<pre>$ curl -v --get --data-urlencode "category=alat &amp; masak" \
+    http://203.0.113.10:8000/
+...
+&gt; GET /?category=alat+%26+masak HTTP/1.1
+...</pre>
+<p>Tanda <code>\</code> di akhir baris berarti perintahnya bersambung ke baris berikut.</p>
+<h4>Bahaya: rahasia di URL</h4>
+<p>URL tersimpan di riwayat browser, di log server, dan ikut tersalin saat seseorang membagikan tautan. <b>Jangan pernah menaruh password, token, nomor HP, atau data pribadi lain di URL</b>, termasuk di query string. Data seperti itu dikirim di body, lewat HTTPS.</p>
+
+<h3 id="k-ip">IP, port, dan localhost</h3>
+<h4>Alamat IP: nomor komputer di jaringan</h4>
+<p>Komputer saling menemukan lewat <b>alamat IP</b>. Bentuk yang paling sering kamu lihat adalah IPv4, yaitu empat angka seperti <code>203.0.113.10</code>. IPv6 lebih panjang, misalnya <code>2606:4700:10::6814:179a</code>, karena jumlah alamat IPv4 terbatas.</p>
+<div class="scroll"><table>
+<tr><th>Alamat</th><th>Artinya</th></tr>
+<tr><td>IP publik</td><td>Bisa dituju dari internet. Server website membutuhkannya.</td></tr>
+<tr><td>IP privat: <code>10.x.x.x</code>, <code>172.16.x.x</code> sampai <code>172.31.x.x</code>, <code>192.168.x.x</code></td><td>Hanya berlaku di dalam satu jaringan, misalnya Wi-Fi rumah atau kantor</td></tr>
+<tr><td><code>127.0.0.1</code>, atau <code>::1</code> di IPv6</td><td>Komputer ini sendiri</td></tr>
+</table></div>
+<p>Jika rekan memberimu alamat <code>http://192.168.1.20:3000</code> dan kamu berada di jaringan lain, alamat itu tidak sampai ke komputernya.</p>
+<h4>Port: pintu untuk tiap program</h4>
+<p>Satu komputer punya satu alamat, tetapi menjalankan banyak program. <b>Port</b> adalah nomor pintu, dari 1 sampai 65535, yang menentukan program mana yang menerima. Satu pintu di alamat yang sama hanya bisa dipakai satu program. Itulah asal pesan "Address already in use".</p>
+<div class="scroll"><table>
+<tr><th>Port</th><th>Biasanya dipakai</th></tr>
+<tr><td>80</td><td>HTTP</td></tr>
+<tr><td>443</td><td>HTTPS</td></tr>
+<tr><td>22</td><td>SSH</td></tr>
+<tr><td>5432</td><td>PostgreSQL, database di kursus ini</td></tr>
+<tr><td>3000</td><td>Aplikasi yang sedang dikembangkan. Hanya kebiasaan, boleh angka lain.</td></tr>
+</table></div>
+<p>Untuk <code>https://</code>, client memakai 443 jika port tidak ditulis. Untuk <code>http://</code>, client memakai 80. Karena itu, <code>https://toko.example.com</code> sama dengan <code>https://toko.example.com:443</code>.</p>
+<h4><code>localhost</code>: komputer ini sendiri</h4>
+<p><code>localhost</code> adalah nama untuk <code>127.0.0.1</code>. Alamat <code>http://localhost:3000</code> berarti: program di komputer <b>ini</b> yang menunggu di port 3000.</p>
+<p>Artinya bergantung pada siapa yang membukanya. Di laptopmu, <code>localhost</code> adalah laptopmu. Di server, <code>localhost</code> adalah server itu. Mengirim tautan <code>http://localhost:3000</code> kepada rekan tidak berguna, karena ia akan membuka komputernya sendiri.</p>
+<h4>Menunggu di <code>127.0.0.1</code> atau <code>0.0.0.0</code></h4>
+<p>Program server juga memilih dari mana ia mau dihubungi. Perintah <code>ss -ltn</code> <span class="linux-only">Linux</span> menampilkan pintu yang sedang ditunggu:</p>
+<pre>$ ss -ltn
+State  Recv-Q Send-Q Local Address:Port  Peer Address:Port
+LISTEN 0      5          127.0.0.1:3000       0.0.0.0:*
+LISTEN 0      5            0.0.0.0:8000       0.0.0.0:*
+...</pre>
+<div class="scroll"><table>
+<tr><th>Menunggu di</th><th>Siapa yang bisa menghubungi</th></tr>
+<tr><td><code>127.0.0.1:3000</code></td><td>Hanya program di komputer yang sama</td></tr>
+<tr><td><code>0.0.0.0:8000</code></td><td>Siapa pun yang bisa mencapai komputer itu lewat jaringan</td></tr>
+</table></div>
+<p>Dari laptop lain di jaringan yang sama, port 8000 menjawab, tetapi port 3000 menolak:</p>
+<pre>$ curl http://203.0.113.10:3000/
+curl: (7) Failed to connect to 203.0.113.10 port 3000 after 0 ms: Could not connect to server</pre>
+<p>Gejala "di server jalan, dari luar tidak bisa" sering berasal dari sini. Sebaliknya, <code>0.0.0.0</code> yang tidak sengaja membuat database atau halaman admin terbuka bagi orang luar. Untuk latihan di laptop, pakai <code>127.0.0.1</code>. Di macOS, padanan perintah tadi adalah <code>lsof -nP -iTCP -sTCP:LISTEN</code>.</p>
+
+<h3 id="k-dns">DNS: dari nama ke alamat IP</h3>
+<p>Manusia mengingat nama, sedangkan komputer butuh alamat IP. <b>DNS</b> (Domain Name System) menerjemahkan nama domain menjadi alamat IP:</p>
+<pre>$ dig +short toko.example.com
+203.0.113.10</pre>
+<p>Komputermu bertanya kepada server DNS, biasanya milik penyedia internet atau kantor. Jika belum tahu jawabannya, server itu bertanya berurutan: siapa yang mengurus <code>.com</code>, siapa yang mengurus <code>example.com</code>, lalu apa alamat <code>toko.example.com</code>.</p>
+<p>Pemilik domain mengatur jawabannya lewat catatan DNS, yang disebut <b>record</b>:</p>
+<div class="scroll"><table>
+<tr><th>Record</th><th>Isinya</th></tr>
+<tr><td><code>A</code></td><td>Alamat IPv4 untuk sebuah nama</td></tr>
+<tr><td><code>AAAA</code></td><td>Alamat IPv6 untuk sebuah nama</td></tr>
+<tr><td><code>CNAME</code></td><td>Nama lain yang harus dicari, misalnya <code>www</code> menunjuk ke nama utama</td></tr>
+</table></div>
+<h4>Perubahan DNS tidak langsung terlihat semua orang</h4>
+<p>Jawaban DNS disimpan sementara supaya tidak ditanyakan terus. Lamanya ditulis pemilik domain sebagai <b>TTL</b> (time to live), dalam detik:</p>
+<pre>$ dig +noall +answer example.com
+example.com.  258  IN  A  172.66.147.243
+example.com.  258  IN  A  104.20.23.154</pre>
+<p>Angka 258 berarti jawaban ini masih boleh dipakai 258 detik lagi. Saat toko pindah server, sebagian pembeli masih menuju server lama sampai waktunya habis. Jadi server lama jangan langsung dimatikan.</p>
+<p>Nama juga bisa ditulis langsung di file <code>/etc/hosts</code>, yang biasanya diperiksa sebelum bertanya ke DNS. Kalau satu komputer membuka alamat yang berbeda sendiri, lihat isi file itu.</p>
+<p class="note"><b>Domain</b>: nama yang disewa per tahun, misalnya <code>example.com</code>. Pemiliknya bebas membuat nama di bawahnya, seperti <code>toko.example.com</code>, yang disebut <b>subdomain</b>. Di Ubuntu, <code>dig</code> dipasang dengan <code>sudo apt install bind9-dnsutils</code>. Di macOS sudah ada.</p>
+
+<h3 id="k-pesan">Request dan response: isi kedua pesan</h3>
+<p>Setelah tahu alamat IP dan port, client membuka koneksi lalu mengirim request. Pilihan <code>-v</code> pada <code>curl</code> menampilkan percakapannya:</p>
+<pre>$ curl -v http://localhost:3000/products/1
+...
+&gt; GET /products/1 HTTP/1.1
+&gt; Host: localhost:3000
+&gt; User-Agent: curl/8.18.0
+&gt; Accept: */*
+&gt;
+...
+&lt; HTTP/1.1 200 OK
+&lt; Server: TokoLatihan
+&lt; Date: Sat, 26 Dec 2026 07:15:19 GMT
+&lt; Content-Type: application/json
+&lt; Content-Length: 75
+&lt; Set-Cookie: last_viewed=1; Path=/; Max-Age=3600; HttpOnly; SameSite=Lax
+&lt;
+...
+{"id": 1, "name": "Wajan 28 cm", "price": 85000, "category": "alat-masak"}</pre>
+<p>Baris <code>&gt;</code> dikirim client, dan baris <code>&lt;</code> dikirim server. Keduanya punya susunan yang sama:</p>
+<div class="scroll"><table>
+<tr><th>Bagian</th><th>Di request</th><th>Di response</th></tr>
+<tr><td>Baris pertama</td><td>Method dan path: <code>GET /products/1</code></td><td>Status code: <code>200 OK</code></td></tr>
+<tr><td>Header</td><td>Keterangan dari client</td><td>Keterangan dari server</td></tr>
+<tr><td>Baris kosong</td><td colspan="2">Tanda bahwa header selesai</td></tr>
+<tr><td>Body</td><td>Data yang dikirim. <code>GET</code> biasanya tidak punya.</td><td>Isi jawabannya</td></tr>
+</table></div>
+<p>Kamu juga akan melihat <code>HTTP/2</code> atau <code>HTTP/3</code>. Cara pengirimannya lebih efisien, tetapi method, status code, header, dan body artinya tetap sama.</p>
+
+<h3 id="k-method">Method: apa yang ingin dilakukan</h3>
+<p>Path menunjuk <b>bendanya</b>, sedangkan method menyebut <b>tindakannya</b>.</p>
+<div class="scroll"><table>
+<tr><th>Method</th><th>Gunanya</th><th>Contoh</th><th>Aman diulang?</th></tr>
+<tr><td><code>GET</code></td><td>Mengambil data, tanpa mengubah apa pun</td><td>Melihat produk</td><td>Ya</td></tr>
+<tr><td><code>POST</code></td><td>Mengirim data untuk diproses, sering kali membuat hal baru</td><td>Membuat pesanan</td><td><b>Tidak</b>, bisa membuat dua pesanan</td></tr>
+<tr><td><code>PUT</code></td><td>Mengganti seluruh isi</td><td>Mengganti data produk</td><td>Ya, hasil akhirnya sama</td></tr>
+<tr><td><code>PATCH</code></td><td>Mengubah sebagian</td><td>Mengubah harga saja</td><td>Belum tentu</td></tr>
+<tr><td><code>DELETE</code></td><td>Menghapus</td><td>Menghapus produk</td><td>Ya, tetap terhapus</td></tr>
+</table></div>
+<p>Dua method lain dipakai alat dan browser: <code>HEAD</code> seperti <code>GET</code> tetapi hanya meminta header, dan <code>OPTIONS</code> bertanya apa yang diizinkan.</p>
+<h4>Bahaya: <code>GET</code> yang mengubah data</h4>
+<p>Browser dan mesin pencari menganggap <code>GET</code> aman, sehingga bisa membukanya lebih awal atau berulang kali. Jika tautan <code>/products/1/delete</code> menghapus produk lewat <code>GET</code>, mesin pencari yang mengikuti tautan itu bisa menghapus isi toko. Pakai <code>GET</code> hanya untuk membaca.</p>
+<h4>Bahaya: <code>POST</code> yang terkirim dua kali</h4>
+<p>Pembeli yang tidak sabar menekan "Beli" dua kali. Browser juga bertanya apakah formulir mau dikirim ulang saat halaman dimuat lagi. HTTP tidak mencegah pesanan ganda; aplikasinya yang harus mencegah. Caranya dibahas di <a href="../index.html#p34">Idempotency</a>.</p>
+<p>Method hanyalah kesepakatan. Server tetap menjalankan apa yang ditulis di kodenya, jadi pembuat aplikasi yang harus menepatinya. Aturan memilih path dan method untuk aplikasimu ada di <a href="../index.html#p12">Merancang API</a>.</p>
+
+<h3 id="k-status">Status code: hasilnya bagaimana</h3>
+<p>Setiap response punya angka tiga digit. Digit pertama sudah memberi tahu banyak:</p>
+<div class="scroll"><table>
+<tr><th>Kelompok</th><th>Artinya</th><th>Yang perlu bertindak</th></tr>
+<tr><td><b>2xx</b></td><td>Berhasil</td><td>Tidak ada</td></tr>
+<tr><td><b>3xx</b></td><td>Pindah, atau pakai salinan yang ada</td><td>Client, biasanya otomatis</td></tr>
+<tr><td><b>4xx</b></td><td>Permintaannya ditolak</td><td>Pengirim memperbaiki permintaan</td></tr>
+<tr><td><b>5xx</b></td><td>Server gagal mengerjakan permintaan</td><td>Pengelola server memeriksa log</td></tr>
+</table></div>
+<p>Ini yang paling sering muncul:</p>
+<div class="scroll"><table>
+<tr><th>Kode</th><th>Arti</th><th>Contoh di toko</th></tr>
+<tr><td><code>200</code> OK</td><td>Berhasil</td><td>Daftar produk tampil</td></tr>
+<tr><td><code>201</code> Created</td><td>Berhasil, dan sesuatu dibuat</td><td>Pesanan tercatat</td></tr>
+<tr><td><code>204</code> No Content</td><td>Berhasil, tanpa isi jawaban</td><td>Produk dihapus</td></tr>
+<tr><td><code>301</code>, <code>308</code></td><td>Pindah selamanya</td><td>Alamat lama produk</td></tr>
+<tr><td><code>302</code>, <code>303</code>, <code>307</code></td><td>Pindah sementara, atau lihat hasilnya di alamat lain</td><td>Dibawa ke halaman "Terima kasih" setelah memesan</td></tr>
+<tr><td><code>304</code> Not Modified</td><td>Salinan di browser masih berlaku</td><td>Gambar tidak diunduh ulang</td></tr>
+<tr><td><code>400</code> Bad Request</td><td>Bentuk atau isi permintaan salah</td><td>Jumlah barang berisi -2</td></tr>
+<tr><td><code>401</code> Unauthorized</td><td>Belum terbukti siapa kamu</td><td>Belum login</td></tr>
+<tr><td><code>403</code> Forbidden</td><td>Permintaan dipahami, tetapi tidak diizinkan</td><td>Pembeli membuka halaman admin</td></tr>
+<tr><td><code>404</code> Not Found</td><td>Tidak ada di alamat itu</td><td>Salah ketik, atau produk sudah dihapus</td></tr>
+<tr><td><code>405</code> Method Not Allowed</td><td>Alamatnya ada, tetapi method-nya tidak didukung</td><td><code>DELETE /products</code></td></tr>
+<tr><td><code>409</code> Conflict</td><td>Bertabrakan dengan keadaan sekarang</td><td>Stok baru saja habis</td></tr>
+<tr><td><code>422</code> Unprocessable Content</td><td>Bentuknya benar, isinya tidak bisa diterima</td><td>Tanggal kirim sudah lewat</td></tr>
+<tr><td><code>429</code> Too Many Requests</td><td>Terlalu sering meminta</td><td>Ratusan percobaan per menit</td></tr>
+<tr><td><code>500</code> Internal Server Error</td><td>Aplikasi mengalami error yang tidak ditangani</td><td>Bug di kode</td></tr>
+<tr><td><code>502</code> Bad Gateway</td><td>Server depan tidak mendapat jawaban yang benar dari aplikasi di belakangnya</td><td>Aplikasi mati</td></tr>
+<tr><td><code>503</code> Service Unavailable</td><td>Sedang tidak bisa melayani</td><td>Terlalu penuh, atau sedang dirawat</td></tr>
+<tr><td><code>504</code> Gateway Timeout</td><td>Aplikasi di belakang terlalu lama menjawab</td><td>Query database sangat lambat</td></tr>
+</table></div>
+<p><code>401</code> dan <code>403</code> sering tertukar. Dengan <code>401</code>, login bisa menyelesaikan masalah. Dengan <code>403</code>, login ulang dengan akun yang sama tidak membantu.</p>
+<p>Untuk pindah alamat, server menyertakan alamat barunya di header <code>Location</code>. Browser mengikutinya sendiri. <code>curl</code> tidak, kecuali diberi <code>-L</code>.</p>
+<h4>Bahaya: "berhasil" yang sebenarnya gagal</h4>
+<p>Status code ditentukan oleh kode aplikasi, jadi bisa saja salah. Aplikasi yang menjawab <code>200</code> dengan isi "pembayaran gagal" menipu semua program yang hanya melihat angkanya. Periksa isinya juga, dan saat menulis server, kirim kode yang sesuai kenyataan.</p>
+<p class="note"><b>Server depan</b> (reverse proxy): program yang menerima permintaan dari internet lalu meneruskannya ke aplikasi. Kamu memasangnya di <a href="../index.html#p17">Menyiapkan server</a>.</p>
+
+<h3 id="k-header">Header: keterangan tentang pesan</h3>
+<p>Header adalah pasangan <code>Nama: nilai</code>. Huruf besar dan kecil di namanya tidak dibedakan, sehingga <code>Content-Type</code> sama dengan <code>content-type</code>.</p>
+<div class="scroll"><table>
+<tr><th>Header</th><th>Dikirim oleh</th><th>Gunanya</th></tr>
+<tr><td><code>Host</code></td><td>Client</td><td>Nama website yang dituju. Satu server bisa melayani beberapa website di alamat IP yang sama.</td></tr>
+<tr><td><code>User-Agent</code></td><td>Client</td><td>Nama program client. Bisa diisi apa saja, jadi jangan dipercaya untuk keamanan.</td></tr>
+<tr><td><code>Accept</code></td><td>Client</td><td>Jenis isi yang diharapkan</td></tr>
+<tr><td><code>Authorization</code></td><td>Client</td><td>Bukti izin, misalnya token. <b>Rahasia.</b></td></tr>
+<tr><td><code>Cookie</code></td><td>Client</td><td>Cookie yang dulu diberikan server. <b>Bisa rahasia.</b></td></tr>
+<tr><td><code>Content-Type</code></td><td>Keduanya</td><td>Jenis isi body, misalnya <code>application/json</code></td></tr>
+<tr><td><code>Content-Length</code></td><td>Keduanya</td><td>Ukuran body dalam byte</td></tr>
+<tr><td><code>Set-Cookie</code></td><td>Server</td><td>Meminta browser menyimpan cookie</td></tr>
+<tr><td><code>Location</code></td><td>Server</td><td>Alamat baru saat pindah</td></tr>
+<tr><td><code>Cache-Control</code></td><td>Server</td><td>Berapa lama jawaban boleh disimpan. Dibahas di <a href="29-cache.html">Cache</a>.</td></tr>
+</table></div>
+<p>Semua yang dikirim client bisa dipalsukan, termasuk header. Server harus memeriksa sendiri setiap hal penting, misalnya harga dan izin.</p>
+
+<h3 id="k-body">Body dan JSON: data yang dibawa</h3>
+<p>Body adalah isi pesan. Header <code>Content-Type</code> memberi tahu cara membacanya:</p>
+<div class="scroll"><table>
+<tr><th><code>Content-Type</code></th><th>Isinya</th></tr>
+<tr><td><code>text/html</code></td><td>Halaman web</td></tr>
+<tr><td><code>application/json</code></td><td>Data dalam bentuk JSON</td></tr>
+<tr><td><code>application/x-www-form-urlencoded</code></td><td>Isian formulir biasa, bentuknya seperti query string</td></tr>
+<tr><td><code>multipart/form-data</code></td><td>Formulir yang membawa file</td></tr>
+<tr><td><code>image/png</code>, <code>image/jpeg</code></td><td>Gambar</td></tr>
+</table></div>
+<p><b>JSON</b> adalah cara menulis data sebagai teks yang bisa dibaca hampir semua bahasa pemrograman. Contoh pesanan:</p>
+<pre>{
+  "product_id": 1,
+  "quantity": 2,
+  "gift": false,
+  "note": null,
+  "colors": ["hitam", "merah"],
+  "delivery": { "city": "Semarang" }
+}</pre>
+<div class="scroll"><table>
+<tr><th>Jenis</th><th>Contoh</th></tr>
+<tr><td>Teks (string)</td><td><code>"Semarang"</code>, selalu dengan kutip dua</td></tr>
+<tr><td>Angka (number)</td><td><code>85000</code>, tanpa kutip dan tanpa titik pemisah ribuan</td></tr>
+<tr><td>Benar atau salah (boolean)</td><td><code>true</code>, <code>false</code></td></tr>
+<tr><td>Kosong</td><td><code>null</code></td></tr>
+<tr><td>Daftar (array)</td><td><code>["hitam", "merah"]</code></td></tr>
+<tr><td>Kumpulan nama dan nilai (object)</td><td><code>{ "city": "Semarang" }</code></td></tr>
+</table></div>
+<p>JSON ketat. Kesalahan ini paling sering terjadi:</p>
+<div class="scroll"><table>
+<tr><th>Salah</th><th>Benar</th></tr>
+<tr><td><code>{quantity: 2}</code></td><td><code>{"quantity": 2}</code>, karena nama harus dikutip</td></tr>
+<tr><td><code>{'quantity': 2}</code></td><td><code>{"quantity": 2}</code>, karena kutip satu tidak berlaku</td></tr>
+<tr><td><code>{"quantity": 2,}</code></td><td><code>{"quantity": 2}</code>, tanpa koma di akhir</td></tr>
+<tr><td><code>{"price": 85.000}</code></td><td><code>{"price": 85000}</code>, karena titik berarti desimal: 85, bukan 85 ribu</td></tr>
+</table></div>
+<p>Angka <code>2</code> dan teks <code>"2"</code> adalah dua hal berbeda di JSON. Server latihan di halaman ini menolak <code>"2"</code> sebagai jumlah barang.</p>
+
+<h3 id="k-cookie">Cookie: ingatan kecil di browser</h3>
+<p>HTTP tidak punya ingatan. Setiap request berdiri sendiri, dan server tidak otomatis tahu bahwa dua request datang dari orang yang sama. Sifat ini disebut <b>stateless</b>.</p>
+<p><b>Cookie</b> mengatasinya:</p>
+<ol>
+<li>Server mengirim header <code>Set-Cookie: last_viewed=1</code>.</li>
+<li>Browser menyimpannya untuk website itu.</li>
+<li>Di setiap request berikutnya ke website itu, browser menambahkan <code>Cookie: last_viewed=1</code>.</li>
+</ol>
+<p>Dengan cara ini toko bisa mengingat produk terakhir yang dilihat, isi keranjang, dan siapa yang sudah login. Setelah nama dan nilainya, cookie bisa punya aturan:</p>
+<div class="scroll"><table>
+<tr><th>Aturan</th><th>Artinya</th></tr>
+<tr><td><code>Max-Age=3600</code></td><td>Berlaku 3.600 detik. Tanpa <code>Max-Age</code> atau <code>Expires</code>, cookie hilang saat sesi browser berakhir.</td></tr>
+<tr><td><code>Path=/</code></td><td>Dikirim untuk semua path</td></tr>
+<tr><td><code>HttpOnly</code></td><td>Tidak bisa dibaca kode JavaScript di halaman</td></tr>
+<tr><td><code>Secure</code></td><td>Hanya dikirim lewat HTTPS</td></tr>
+<tr><td><code>SameSite=Lax</code></td><td>Umumnya tidak ikut dikirim pada request yang dipicu website lain, kecuali saat orang membuka tautan ke website ini</td></tr>
+</table></div>
+<p>Cookie bukan tempat aman bagi server. Pemilik browser bisa melihat dan mengubah isinya, jadi jangan menyimpan <code>role=admin</code> lalu mempercayainya.</p>
+<p>Cookie login adalah rahasia. Siapa pun yang mendapatkannya bisa masuk sebagai pemiliknya, tanpa password. Jangan mengirimnya di chat, tiket, atau tangkapan layar. Cara kerja login dibahas di <a href="../index.html#p35">Login dan session</a>.</p>
+
+<h3 id="k-https">HTTPS dan apa yang dilindunginya</h3>
+<p>HTTP biasa terkirim sebagai teks yang bisa dibaca. Siapa pun yang mengendalikan jaringan di antara client dan server, misalnya pemilik Wi-Fi kafe, bisa membaca dan mengubahnya. <b>HTTPS</b> adalah HTTP yang dibungkus pengaman bernama <b>TLS</b>. Ada tiga perlindungan:</p>
+<ul>
+<li><b>Tidak bisa dibaca</b> di perjalanan, karena isinya dienkripsi.</li>
+<li><b>Tidak bisa diubah diam-diam</b> di perjalanan.</li>
+<li><b>Server terbukti menguasai domain itu</b>, lewat sertifikat.</li>
+</ul>
+<div class="scroll"><table>
+<tr><th>Dilindungi di perjalanan</th><th>Tidak dilindungi</th></tr>
+<tr><td>Path dan query string</td><td>Alamat IP server, dan umumnya nama domainnya</td></tr>
+<tr><td>Header, termasuk cookie dan token</td><td>Waktu dan perkiraan jumlah data yang dikirim</td></tr>
+<tr><td>Body, misalnya alamat dan password</td><td>Data setelah sampai: di log, di database, atau di laptop yang terkena virus</td></tr>
+</table></div>
+<p><b>Ikon gembok bukan tanda bahwa tokonya jujur.</b> Penipu bisa memiliki domain sendiri dan mendapat sertifikat yang sah untuk domain itu. HTTPS hanya memastikan kamu benar-benar terhubung ke domain yang tertulis. Baca nama domainnya.</p>
+<h4>Sertifikat</h4>
+<p>Sertifikat adalah keterangan bahwa pemegangnya menguasai sebuah domain. Penerbitnya disebut <b>certificate authority</b>, dan browser sudah menyimpan daftar penerbit yang dipercaya. Sertifikat punya masa berlaku. Jika lewat, client menolak terhubung:</p>
+<pre>$ curl https://expired.badssl.com
+curl: (60) SSL certificate OpenSSL verify result: certificate has expired (10)
+...</pre>
+<p>Pesan serupa muncul jika nama domainnya tidak cocok atau penerbitnya tidak dikenal. Pilihan <code>curl -k</code> melewati pemeriksaan ini. Jangan memakainya untuk "memperbaiki" error, karena kamu tidak lagi tahu siapa yang menjawab. Perbaiki sertifikatnya. Memasang sertifikat gratis yang diperpanjang otomatis dibahas di <a href="../index.html#p17">Menyiapkan server</a>.</p>
+<h4>HTTP diarahkan ke HTTPS</h4>
+<p>Website biasanya tetap menerima HTTP di port 80, hanya untuk memindahkan pengunjung:</p>
+<pre>$ curl -i http://toko.example.com/products
+HTTP/1.1 301 Moved Permanently
+Location: https://toko.example.com/products
+...</pre>
+<p>Permintaan pertama itu masih terkirim tanpa pengaman. Karena itu, tulis <code>https://</code> langsung di tautan dan kode.</p>
+<p>Untuk latihan di <code>localhost</code>, HTTP biasa sudah cukup, karena datanya tidak meninggalkan komputermu.</p>
+
+<h3 id="k-api">API: pintu untuk program</h3>
+<p>Halaman web dibuat untuk dibaca orang. <b>API</b> (application programming interface) adalah cara satu program meminta sesuatu kepada program lain, dengan aturan yang sudah disepakati.</p>
+<p>Di web, API biasanya berupa kumpulan URL yang menjawab dengan JSON:</p>
+<div class="scroll"><table>
+<tr><th>Permintaan</th><th>Jawaban</th></tr>
+<tr><td><code>GET /products</code></td><td>Daftar produk</td></tr>
+<tr><td><code>GET /products/1</code></td><td>Satu produk</td></tr>
+<tr><td><code>POST /orders</code></td><td>Pesanan yang baru dibuat</td></tr>
+</table></div>
+<p>API yang sama bisa dipakai oleh halaman web, aplikasi HP, dan program toko lain. Pemakainya tidak perlu tahu bahasa pemrograman atau database di belakangnya; cukup tahu alamat, method, isi yang dikirim, dan bentuk jawabannya. Satu alamat dan method seperti <code>GET /products</code> sering disebut <b>endpoint</b>.</p>
+<p>Kata API juga dipakai di luar web, misalnya untuk kumpulan fungsi yang disediakan sebuah library.</p>
+
+<h3 id="k-curl">curl: mengirim request dari terminal</h3>
+<p><code>curl</code> mengirim satu request dan menampilkan jawabannya apa adanya. Tidak ada gambar, tampilan, atau salinan lama yang mengganggu, sehingga cocok untuk memeriksa API.</p>
+<div class="scroll"><table>
+<tr><th>Pilihan</th><th>Gunanya</th></tr>
+<tr><td><code>-i</code></td><td>Menampilkan status dan header bersama isinya</td></tr>
+<tr><td><code>-I</code></td><td>Hanya meminta header, memakai method <code>HEAD</code></td></tr>
+<tr><td><code>-v</code></td><td>Menampilkan seluruh percakapan, termasuk koneksinya</td></tr>
+<tr><td><code>-L</code></td><td>Mengikuti perpindahan alamat</td></tr>
+<tr><td><code>--json '{...}'</code></td><td>Mengirim JSON dengan <code>POST</code>, lengkap dengan header-nya</td></tr>
+<tr><td><code>-X DELETE</code></td><td>Memilih method</td></tr>
+<tr><td><code>-H "Nama: nilai"</code></td><td>Menambah header</td></tr>
+<tr><td><code>-d 'isi'</code></td><td>Mengirim body dengan <code>POST</code>. Tanpa header tambahan, jenisnya dianggap formulir, bukan JSON.</td></tr>
+<tr><td><code>-o hasil.json</code></td><td>Menyimpan isi jawaban ke file. File lama ditimpa.</td></tr>
+<tr><td><code>--max-time 5</code></td><td>Menyerah setelah 5 detik</td></tr>
+<tr><td><code>--fail</code></td><td>Menganggap status 400 ke atas sebagai kegagalan</td></tr>
+<tr><td><code>-sS</code></td><td>Menyembunyikan penanda kemajuan, tetapi tetap menampilkan error. Cocok untuk skrip.</td></tr>
+</table></div>
+<p>Dua perintah ini mengirim hal yang hampir sama. Yang kedua berguna saat <code>curl</code>-nya lebih lama dari versi 7.82 dan belum mengenal <code>--json</code>:</p>
+<pre>curl --json '{"product_id": 1, "quantity": 2}' \
+  http://localhost:3000/orders
+
+curl -X POST -H 'Content-Type: application/json' \
+  -d '{"product_id": 1, "quantity": 2}' \
+  http://localhost:3000/orders</pre>
+<h4>Selalu beri kutip pada URL yang punya <code>?</code> atau <code>&amp;</code></h4>
+<p>Bagi shell, <code>&amp;</code> berarti <a href="01-terminal-linux.html#k-proses">jalankan di belakang layar</a>, dan <code>?</code> bisa berarti pola nama file. Di macOS, akibatnya langsung terlihat:</p>
+<pre>$ curl http://localhost:3000/products?category=pisau
+zsh: no matches found: http://localhost:3000/products?category=pisau</pre>
+<p>Dengan <code>&amp;</code> akibatnya lebih licik: perintah tetap berjalan, tetapi semua yang ada setelah <code>&amp;</code> hilang dari URL.</p>
+<h4>Bahaya: <code>curl</code> menganggap 500 berhasil</h4>
+<p>Bagi <code>curl</code>, "berhasil" berarti mendapat jawaban, apa pun isinya. <a href="01-terminal-linux.html#k-exit">Exit code</a>-nya tetap 0 walaupun server menjawab 500. Skrip yang memeriksa toko harus memakai <code>--fail</code>:</p>
+<pre>$ curl http://localhost:3000/average-order
+{"error": "Terjadi kesalahan"}
+$ echo $?
+0
+$ curl --fail http://localhost:3000/average-order
+curl: (22) The requested URL returned error: 500
+$ echo $?
+22</pre>
+
+<h3 id="k-network">Tab Network: melihat request di browser</h3>
+<p>Browser punya alat bawaan untuk melihat setiap request yang dikirim halaman. Buka dengan klik kanan di halaman, pilih "Inspect" atau "Periksa", lalu pilih tab <b>Network</b> atau <b>Jaringan</b>. Pencatatan baru dimulai setelah alat ini terbuka, jadi muat ulang halamannya.</p>
+<div class="scroll"><table>
+<tr><th>Kolom</th><th>Yang dilihat</th></tr>
+<tr><td>Name</td><td>Apa yang diminta</td></tr>
+<tr><td>Status</td><td>Status code. Yang gagal berwarna merah.</td></tr>
+<tr><td>Type</td><td><code>document</code> untuk halaman, <code>fetch</code> untuk data yang diminta kode, lalu gambar, gaya, dan skrip</td></tr>
+<tr><td>Size</td><td>Ukuran, atau tanda bahwa isinya diambil dari salinan di browser</td></tr>
+<tr><td>Time, Waterfall</td><td>Lamanya, dan urutan request</td></tr>
+</table></div>
+<p>Klik satu baris untuk membuka rinciannya: <b>Headers</b> (URL, method, status, header), <b>Payload</b> (data yang dikirim), <b>Response</b> (isi jawaban), <b>Cookies</b>, dan <b>Timing</b>. Di Timing, "Waiting for server response" adalah waktu menunggu server mulai menjawab.</p>
+<div class="scroll"><table>
+<tr><th>Pengaturan</th><th>Dipakai saat</th></tr>
+<tr><td>Preserve log</td><td>Halaman berpindah, dan catatan sebelumnya masih dibutuhkan</td></tr>
+<tr><td>Disable cache</td><td>Kamu curiga melihat salinan lama. Hanya berlaku selama alat ini terbuka.</td></tr>
+<tr><td>Fetch/XHR</td><td>Hanya ingin melihat permintaan data</td></tr>
+<tr><td>Klik kanan, Copy as cURL</td><td>Ingin mengulang request yang sama di terminal</td></tr>
+</table></div>
+<p><b>Hati-hati saat membagikan.</b> Hasil "Copy as cURL" dan tangkapan layar tab Headers bisa memuat cookie login dan token. Begitu juga ekspor file HAR yang memuat data sensitif. Hapus nilainya sebelum mengirimnya ke rekan.</p>
+<p class="note">Nama menu di atas dari Chrome. Firefox dan Edge punya tab serupa. Di Safari, aktifkan dulu fitur untuk pengembang web di pengaturannya.</p>
+
+<h3 id="k-gagal">Gagal di jaringan, server, atau aplikasi</h3>
+<p>Satu permintaan melewati beberapa tahap berurutan. Tahap terakhir yang berhasil menunjukkan di mana harus mencari:</p>
+<div class="scroll"><table>
+<tr><th>Tahap</th><th>Jika gagal, <code>curl</code> menampilkan</th><th>Letak masalah</th><th>Periksa dulu</th></tr>
+<tr><td>1. Mencari alamat IP</td><td><code>(6) Could not resolve host</code></td><td>Jaringan atau DNS</td><td>Ejaan nama, koneksi internet, <code>dig</code></td></tr>
+<tr><td>2. Menghubungi komputernya</td><td><code>(28) Connection timed out</code></td><td>Jaringan: alamat salah, komputer mati, atau diblokir firewall</td><td>Alamat IP dan firewall</td></tr>
+<tr><td>3. Mengetuk port</td><td><code>(7) Could not connect to server</code></td><td>Server: umumnya tidak ada program di port itu</td><td>Apakah programnya berjalan, port, <code>127.0.0.1</code> atau <code>0.0.0.0</code></td></tr>
+<tr><td>4. Memeriksa sertifikat</td><td><code>(60) SSL certificate ...</code></td><td>Server: sertifikat</td><td>Tanggal, nama domain, penerbit</td></tr>
+<tr><td>5. Menunggu jawaban</td><td><code>(28) Operation timed out</code></td><td>Aplikasi terlalu lambat atau macet</td><td>Log, beban server</td></tr>
+<tr><td>6. Membaca status</td><td><code>502</code>, <code>503</code>, <code>504</code></td><td>Aplikasi mati, penuh, atau lambat, sementara server depannya hidup</td><td>Apakah aplikasinya berjalan</td></tr>
+<tr><td></td><td><code>500</code></td><td>Aplikasi: ada error di kode</td><td>Log aplikasi</td></tr>
+<tr><td></td><td><code>4xx</code></td><td>Permintaan, atau aturan aplikasi</td><td>URL, method, header, body</td></tr>
+<tr><td>7. Membaca isi</td><td><code>200</code>, tetapi datanya salah</td><td>Aplikasi: logikanya salah</td><td>Isi body dan data di database</td></tr>
+</table></div>
+<p>Aturan singkatnya: <b>jika ada status code, jaringannya sampai</b> ke sebuah server HTTP. Masalahnya ada di permintaan, di aplikasi, atau di antara server depan dan aplikasi. Jika tidak ada status code, mulai dari jaringan, port, atau sertifikat.</p>
+<p>Di versi <code>curl</code> yang lebih lama, kalimat nomor 7 berbunyi "Connection refused". Kalimat itu masih terlihat jika kamu menambahkan <code>-v</code>.</p>
+<h4>Timeout tidak berarti batal</h4>
+<p>Saat client menyerah menunggu, server bisa saja tetap bekerja. Pesanan mungkin sudah tercatat walaupun pembeli melihat "gagal". Karena itu, jangan langsung mengulang <code>POST</code> yang timeout tanpa memeriksa. Cara menanganinya ada di <a href="../index.html#p33">Timeout dan retry</a>.</p>
+<h4>Bandingkan dari dua tempat</h4>
+<ul>
+<li><b>Gagal di browser, berhasil di <code>curl</code>:</b> curigai cookie, salinan lama, kode halaman, atau CORS.</li>
+<li><b>Gagal dari laptop, berhasil dari dalam server:</b> curigai DNS, firewall, atau program yang hanya menunggu di <code>127.0.0.1</code>.</li>
+<li><b>Gagal dari mana pun:</b> periksa aplikasi dan log-nya.</li>
+</ul>
+
+<h3 id="k-cors">CORS: izin antarwebsite di browser</h3>
+<p>Browser memisahkan website berdasarkan <b>origin</b>, yaitu gabungan scheme, host, dan port. <code>http://localhost:3000</code> dan <code>http://localhost:3001</code> berbeda origin karena port-nya berbeda.</p>
+<p>Secara bawaan, kode di satu origin tidak boleh membaca jawaban dari origin lain. Tanpa aturan ini, website jahat yang kamu buka berpeluang membaca data dari website lain tempat kamu sedang login. Jika kode mencobanya, console browser menampilkan:</p>
+<pre>Access to fetch at 'http://localhost:3001/products'
+from origin 'http://localhost:3000' has been blocked by
+CORS policy: No 'Access-Control-Allow-Origin' header is
+present on the requested resource.</pre>
+<p><b>CORS</b> (Cross-Origin Resource Sharing) adalah cara server memberi izin. Server yang <b>dituju</b> menambahkan header:</p>
+<pre>Access-Control-Allow-Origin: http://localhost:3000</pre>
+<p>Empat hal yang sering disalahpahami:</p>
+<ul>
+<li>Izinnya diatur di server yang dituju, bukan di kode halaman.</li>
+<li>Yang memblokir adalah browser. <code>curl</code> tidak terpengaruh, jadi "di <code>curl</code> bisa, di browser tidak" adalah gejala khasnya.</li>
+<li>Request-nya bisa saja sudah sampai dan dikerjakan; yang ditahan adalah jawabannya. Untuk request tertentu, misalnya yang mengirim JSON atau memakai <code>DELETE</code>, browser bertanya dulu dengan <code>OPTIONS</code>. Pertanyaan ini disebut <b>preflight</b>.</li>
+<li>CORS bukan pengganti login. Siapa pun tetap bisa memanggil API-mu dengan <code>curl</code>.</li>
+</ul>
+<p>Jangan mengisi <code>*</code> (semua origin) hanya agar error hilang. Sebutkan origin yang memang perlu. Yang lebih sederhana lagi: layani halaman dan API dari origin yang sama, sehingga CORS tidak dibutuhkan.</p>
+
+<details class="ref"><summary>Rujukan bagian ini</summary><p class="note">Gambaran umum: <a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Overview">MDN, Overview of HTTP</a>. URL: <a href="https://developer.mozilla.org/en-US/docs/Learn_web_development/Howto/Web_mechanics/What_is_a_URL">What is a URL?</a> dan <a href="https://developer.mozilla.org/en-US/docs/Glossary/Percent-encoding">Percent-encoding</a>. IP: <a href="https://www.rfc-editor.org/rfc/rfc1918.html">RFC 1918</a> (IP privat) dan <a href="https://www.rfc-editor.org/rfc/rfc5737.html">RFC 5737</a> (IP untuk contoh). Port: <a href="https://developer.mozilla.org/en-US/docs/Glossary/Port">MDN, Port</a> dan <a href="https://man7.org/linux/man-pages/man8/ss.8.html">ss</a>. DNS: <a href="https://developer.mozilla.org/en-US/docs/Learn_web_development/Howto/Web_mechanics/What_is_a_domain_name">What is a domain name?</a> dan <a href="https://man7.org/linux/man-pages/man5/hosts.5.html">hosts</a>. Method, status, dan header: <a href="https://www.rfc-editor.org/rfc/rfc9110.html">RFC 9110, HTTP Semantics</a>, serta daftar MDN untuk <a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Methods">method</a>, <a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status">status code</a>, dan <a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers">header</a>. JSON: <a href="https://www.rfc-editor.org/rfc/rfc8259.html">RFC 8259</a>. Cookie: <a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Cookies">Using HTTP cookies</a> dan <a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie">Set-Cookie</a>. HTTPS: <a href="https://web.dev/articles/why-https-matters">web.dev, Why HTTPS matters</a>, <a href="https://letsencrypt.org/how-it-works/">Let's Encrypt, How it works</a>, dan <a href="https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Secure_Contexts">Secure contexts</a>. API: <a href="https://developer.mozilla.org/en-US/docs/Glossary/API">MDN, API</a>. <code>curl</code>: <a href="https://curl.se/docs/manpage.html">halaman panduan resmi</a>. Tab Network: <a href="https://developer.chrome.com/docs/devtools/network/reference">Chrome DevTools, Network features reference</a>. CORS: <a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS">MDN, CORS</a> dan <a href="https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Same-origin_policy">Same-origin policy</a>. Hasil perintah: dijalankan untuk materi ini di Ubuntu 26.04, kecuali contoh zsh yang dijalankan di macOS.</p></details>
+</section>
+
+<section id="coba"><h2>Coba sendiri</h2>
+<p>Kamu akan menjalankan toko kecil di laptopmu, lalu mengirim request kepadanya dan membuatnya gagal dengan sengaja. Server ini hanya menunggu di <code>127.0.0.1</code>, jadi komputer lain tidak bisa membukanya. Hanya langkah 10 yang memakai internet.</p>
+<p>Siapkan dua terminal. <b>Terminal server</b> menjalankan toko, dan <b>terminal client</b> mengirim request.</p>
+
+<h3 id="c-siap">1. Siapkan alat dan folder</h3>
+<p>Di terminal server:</p>
+<pre>python3 --version
+curl --version
+cd ~
+mkdir latihan-web &amp;&amp; cd latihan-web
+pwd</pre>
+<p>Dua perintah pertama menampilkan nomor versi. Baris terakhir berakhir dengan nama folder yang baru, misalnya:</p>
+<pre>/home/budi/latihan-web</pre>
+<p>Python adalah bahasa pemrograman yang biasanya sudah ada di Ubuntu. Versi 3.9 ke atas cukup. Jika <code>python3</code> atau <code>curl</code> belum ada, jalankan <code>sudo apt install python3 curl</code>. Di macOS, <code>python3</code> bisa memunculkan tawaran memasang "Command Line Tools"; terima tawaran itu.</p>
+<p><b>Jika muncul "File exists"</b>, folder lamamu tidak berubah. Pakai nama lain, misalnya <code>mkdir latihan-web-2 &amp;&amp; cd latihan-web-2</code>. Lanjutkan hanya jika <code>pwd</code> menampilkan folder yang baru kamu buat.</p>
+
+<h3 id="c-server">2. Buat dan jalankan server</h3>
+<p>Buka editor dengan <code>nano server.py</code>, tempelkan seluruh isi ini, lalu simpan dan keluar. <b>Kamu tidak perlu memahami kodenya.</b> Python hanya dipakai di latihan ini; di kursus ini kamu menulis server dengan TypeScript, mulai <a href="../index.html#p6">pelajaran 6</a>.</p>
+<pre>import json
+import sys
+import time
+import traceback
+from http.server import BaseHTTPRequestHandler
+from http.server import ThreadingHTTPServer
+from urllib.parse import parse_qs, urlsplit
+
+PORT = int(sys.argv[1]) if len(sys.argv) &gt; 1 else 3000
+ALLOWED_ORIGIN = sys.argv[2] if len(sys.argv) &gt; 2 else ""
+
+PRODUCTS = [
+    {"id": 1, "name": "Wajan 28 cm", "price": 85000,
+     "category": "alat-masak"},
+    {"id": 2, "name": "Panci 20 cm", "price": 120000,
+     "category": "alat-masak"},
+    {"id": 5, "name": "Set pisau dapur", "price": 150000,
+     "category": "pisau"},
+]
+ORDERS = []
+
+PAGE = """&lt;!doctype html&gt;
+&lt;html lang="id"&gt;&lt;meta charset="utf-8"&gt;
+&lt;title&gt;Toko latihan&lt;/title&gt;
+&lt;h1&gt;Toko latihan&lt;/h1&gt;
+&lt;button onclick="load('/products')"&gt;Muat produk&lt;/button&gt;
+&lt;button onclick="load('http://localhost:3001/products')"&gt;
+Muat dari port 3001&lt;/button&gt;
+&lt;pre id="result"&gt;Belum ada data.&lt;/pre&gt;
+&lt;script&gt;
+async function load(url) {
+  const result = document.getElementById("result");
+  try {
+    const response = await fetch(url);
+    result.textContent = await response.text();
+  } catch (error) {
+    result.textContent = "Gagal: " + error.message;
+  }
+}
+&lt;/script&gt;&lt;/html&gt;
+"""
+
+
+class Shop(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+    server_version = "TokoLatihan"
+    sys_version = ""
+
+    def reply(self, status, data, headers={}):
+        kind = "application/json"
+        if isinstance(data, str):
+            kind = "text/html; charset=utf-8"
+        else:
+            data = json.dumps(data) + "\n"
+        body = data.encode()
+        self.send_response(status)
+        self.send_header("Content-Type", kind)
+        self.send_header("Content-Length", str(len(body)))
+        if ALLOWED_ORIGIN:
+            self.send_header("Access-Control-Allow-Origin",
+                             ALLOWED_ORIGIN)
+        for name, value in headers.items():
+            self.send_header(name, value)
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
+
+    def do_GET(self):
+        self.run(self.read)
+
+    def do_HEAD(self):
+        self.run(self.read)
+
+    def do_POST(self):
+        self.run(self.create)
+
+    def run(self, action):
+        try:
+            action()
+        except ConnectionError:
+            print("Client sudah pergi sebelum jawaban terkirim")
+        except Exception:
+            traceback.print_exc()
+            self.reply(500, {"error": "Terjadi kesalahan"})
+
+    def read(self):
+        url = urlsplit(self.path)
+        query = parse_qs(url.query)
+        if url.path == "/":
+            self.reply(200, PAGE)
+        elif url.path == "/products":
+            wanted = query.get("category", [None])[0]
+            self.reply(200, [p for p in PRODUCTS
+                             if wanted in (None, p["category"])])
+        elif url.path == "/products/1":
+            cookie = "last_viewed=1; Path=/; Max-Age=3600"
+            cookie += "; HttpOnly; SameSite=Lax"
+            self.reply(200, PRODUCTS[0],
+                       {"Set-Cookie": cookie})
+        elif url.path == "/last-viewed":
+            sent = self.headers.get("Cookie")
+            self.reply(200, {"cookie": sent})
+        elif url.path == "/catalog":
+            self.reply(301, {}, {"Location": "/products"})
+        elif url.path == "/average-order":
+            total = sum(o["total"] for o in ORDERS)
+            self.reply(200, {"average": total // len(ORDERS)})
+        elif url.path == "/slow":
+            time.sleep(5)
+            self.reply(200, {"message": "Akhirnya selesai"})
+        else:
+            self.reply(404, {"error": "Tidak ditemukan"})
+
+    def create(self):
+        length = int(self.headers.get("Content-Length", 0))
+        body = self.rfile.read(length)
+        if self.path != "/orders":
+            self.reply(404, {"error": "Tidak ditemukan"})
+            return
+        try:
+            data = json.loads(body)
+            product_id = data["product_id"]
+            quantity = data["quantity"]
+            price = next(p["price"] for p in PRODUCTS
+                         if p["id"] == product_id)
+            if type(quantity) is not int or quantity &lt; 1:
+                raise ValueError
+        except (ValueError, KeyError, TypeError,
+                StopIteration):
+            self.reply(400, {"error": "Isi permintaan salah"})
+            return
+        order = {"id": 101 + len(ORDERS),
+                 "product_id": product_id,
+                 "quantity": quantity,
+                 "total": price * quantity}
+        ORDERS.append(order)
+        self.reply(201, order)
+
+
+print("Server berjalan di http://localhost:" + str(PORT))
+try:
+    ThreadingHTTPServer(("127.0.0.1", PORT), Shop).serve_forever()
+except KeyboardInterrupt:
+    print("Server berhenti")</pre>
+<p>Jalankan di terminal server:</p>
+<pre>python3 server.py</pre>
+<p>Hasilnya:</p>
+<pre>Server berjalan di http://localhost:3000</pre>
+<p>Prompt tidak muncul lagi, karena server terus menunggu. Biarkan terbuka; setiap request akan tercatat di sini.</p>
+
+<h3 id="c-get">3. Kirim request pertama</h3>
+<p>Buka terminal client dan masuk ke folder latihanmu, agar file yang nanti kamu simpan tidak tercecer. Jika foldermu bernama lain, sesuaikan namanya. Lanjutkan hanya jika <code>pwd</code> menampilkan folder latihan itu:</p>
+<pre>cd ~/latihan-web
+pwd</pre>
+<p>Lalu kirim dua request:</p>
+<pre>curl http://localhost:3000/products/1
+curl -i http://localhost:3000/products/1</pre>
+<p>Yang pertama hanya menampilkan isi. Yang kedua juga menampilkan status dan header:</p>
+<pre>{"id": 1, "name": "Wajan 28 cm", "price": 85000, "category": "alat-masak"}
+HTTP/1.1 200 OK
+Server: TokoLatihan
+Date: Sat, 26 Dec 2026 07:15:19 GMT
+Content-Type: application/json
+Content-Length: 75
+Set-Cookie: last_viewed=1; Path=/; Max-Age=3600; HttpOnly; SameSite=Lax
+
+{"id": 1, "name": "Wajan 28 cm", "price": 85000, "category": "alat-masak"}</pre>
+<p>Lihat terminal server. Ada satu baris untuk setiap request, berisi method, path, dan status:</p>
+<pre>127.0.0.1 - - [26/Dec/2026 07:15:19] "GET /products/1 HTTP/1.1" 200 -
+127.0.0.1 - - [26/Dec/2026 07:15:19] "GET /products/1 HTTP/1.1" 200 -</pre>
+<p>Ganti <code>-i</code> dengan <code>-v</code>, lalu temukan baris <code>&gt;</code> yang dikirim dan baris <code>&lt;</code> yang diterima. Kamu mungkin melihat <code>::1</code> ditolak lebih dulu. Itu wajar: <code>curl</code> mencoba IPv6, lalu berhasil lewat <code>127.0.0.1</code>.</p>
+
+<h3 id="c-query">4. Saring dengan query string</h3>
+<pre>curl "http://localhost:3000/products?category=pisau"
+curl "http://localhost:3000/products?category=sapu"</pre>
+<p>Hasilnya:</p>
+<pre>[{"id": 5, "name": "Set pisau dapur", "price": 150000, "category": "pisau"}]
+[]</pre>
+<p>Kategori yang tidak punya produk menghasilkan daftar kosong, bukan error. Tidak ada yang salah dengan permintaannya.</p>
+
+<h3 id="c-status">5. Temui 404, 301, dan 500</h3>
+<pre>curl -i http://localhost:3000/wajan
+curl -i http://localhost:3000/catalog
+curl -L http://localhost:3000/catalog</pre>
+<p>Hasilnya, baris yang penting saja:</p>
+<pre>HTTP/1.1 404 Not Found
+...
+{"error": "Tidak ditemukan"}
+HTTP/1.1 301 Moved Permanently
+...
+Location: /products
+...
+[{"id": 1, "name": "Wajan 28 cm", ...</pre>
+<p>Tanpa <code>-L</code>, <code>curl</code> hanya menampilkan pemberitahuan pindah. Dengan <code>-L</code>, <code>curl</code> mengirim request kedua ke <code>/products</code>. Terminal server mencatat keduanya.</p>
+<p>Sekarang minta rata-rata nilai pesanan:</p>
+<pre>curl -i http://localhost:3000/average-order</pre>
+<p>Hasilnya:</p>
+<pre>HTTP/1.1 500 Internal Server Error
+...
+{"error": "Terjadi kesalahan"}</pre>
+<p>Client tidak diberi tahu penyebabnya, dan memang seharusnya begitu: rincian error bisa membocorkan isi sistem. Penyebabnya ada di terminal server:</p>
+<pre>Traceback (most recent call last):
+...
+ZeroDivisionError: division by zero
+127.0.0.1 - - [26/Dec/2026 07:16:34] "GET /average-order HTTP/1.1" 500 -</pre>
+<p>Kode membagi total dengan jumlah pesanan, padahal belum ada pesanan. Ini bug di aplikasi, bukan masalah jaringan. Kalimat error-nya bisa sedikit berbeda di versi Python lain.</p>
+
+<h3 id="c-post">6. Buat pesanan dengan <code>POST</code></h3>
+<p>Kirim perintah yang sama dua kali:</p>
+<pre>curl -i --json '{"product_id": 1, "quantity": 2}' http://localhost:3000/orders
+curl -i --json '{"product_id": 1, "quantity": 2}' http://localhost:3000/orders</pre>
+<p>Hasilnya, masing-masing diawali <code>201 Created</code>:</p>
+<pre>HTTP/1.1 201 Created
+...
+{"id": 101, "product_id": 1, "quantity": 2, "total": 170000}
+HTTP/1.1 201 Created
+...
+{"id": 102, "product_id": 1, "quantity": 2, "total": 170000}</pre>
+<p>Dua request yang sama menghasilkan dua pesanan, 101 dan 102. Inilah sebabnya <code>POST</code> tidak aman diulang. Perhatikan juga bahwa harga dihitung oleh server, bukan dikirim oleh client.</p>
+<p>Sekarang kirim JSON yang rusak, lalu jumlah yang tidak masuk akal:</p>
+<pre>curl -i --json '{"product_id": 1, quantity: 2}' http://localhost:3000/orders
+curl -i --json '{"product_id": 1, "quantity": -2}' http://localhost:3000/orders</pre>
+<p>Hasilnya sama untuk keduanya:</p>
+<pre>HTTP/1.1 400 Bad Request
+...
+{"error": "Isi permintaan salah"}</pre>
+<p>Terakhir, ulangi permintaan yang tadi menghasilkan 500:</p>
+<pre>curl http://localhost:3000/average-order</pre>
+<p>Hasilnya sekarang <code>{"average": 170000}</code>. Kodenya tidak berubah; yang berubah adalah datanya. Bug yang "hilang sendiri" sering kali hanya menunggu keadaan yang sama terulang.</p>
+
+<h3 id="c-cookie">7. Simpan dan kirim cookie</h3>
+<p><code>-c</code> menyimpan cookie ke file, dan <code>-b</code> mengirimkannya kembali. Alamat <code>/last-viewed</code> menampilkan cookie yang diterima server:</p>
+<pre>curl -c cookie.txt http://localhost:3000/products/1
+curl -b cookie.txt http://localhost:3000/last-viewed
+curl http://localhost:3000/last-viewed</pre>
+<p>Hasilnya:</p>
+<pre>{"id": 1, "name": "Wajan 28 cm", "price": 85000, "category": "alat-masak"}
+{"cookie": "last_viewed=1"}
+{"cookie": null}</pre>
+<p>Tanpa cookie, server tidak ingat apa pun tentang request sebelumnya. Browser melakukan <code>-c</code> dan <code>-b</code> secara otomatis.</p>
+
+<h3 id="c-browser">8. Lihat di tab Network, lalu temui CORS</h3>
+<ol>
+<li>Buka <code>http://localhost:3000</code> di browser, lalu buka tab Network dan muat ulang halamannya.</li>
+<li>Temukan baris <code>localhost</code> dengan status 200. Mungkin ada <code>favicon.ico</code> dengan status 404. Browser otomatis meminta ikon untuk tab, dan toko ini tidak punya ikon.</li>
+<li>Tekan "Muat produk". Muncul baris <code>products</code> dengan type <code>fetch</code>. Klik, lalu buka Headers dan Response.</li>
+<li>Klik kanan baris itu, pilih Copy, lalu "Copy as cURL". Tempelkan di terminal client dan jalankan. Jawabannya sama dengan di browser.</li>
+</ol>
+<p>Sekarang jalankan toko kedua di port lain. Buka terminal ketiga, masuk ke folder latihanmu, lalu:</p>
+<pre>cd ~/latihan-web
+python3 server.py 3001</pre>
+<p>Tekan "Muat dari port 3001" di browser. Hasilnya muncul di halaman:</p>
+<pre>Gagal: Failed to fetch</pre>
+<p>Kalimatnya berbeda di browser lain. Tab Console menampilkan pesan "blocked by CORS policy", tetapi terminal ketiga mencatat bahwa server <b>sudah menjawab 200</b>:</p>
+<pre>127.0.0.1 - - [26/Dec/2026 14:16:23] "GET /products HTTP/1.1" 200 -</pre>
+<p>Jadi request-nya sampai, dan browser yang menahan jawabannya. Hentikan server di terminal ketiga dengan Ctrl+C, lalu jalankan lagi dengan izin untuk halaman di port 3000:</p>
+<pre>python3 server.py 3001 http://localhost:3000</pre>
+<p>Tekan tombol yang sama. Kali ini daftar produk tampil. Hentikan server ketiga dengan Ctrl+C.</p>
+
+<h3 id="c-gagal">9. Buat kegagalan jaringan, aplikasi, dan server</h3>
+<p>Pertama, nama yang tidak ada. Akhiran <code>.invalid</code> disediakan khusus agar tidak pernah ada:</p>
+<pre>curl http://toko.invalid</pre>
+<p>Hasilnya:</p>
+<pre>curl: (6) Could not resolve host: toko.invalid</pre>
+<p>Kedua, aplikasi yang lambat. Alamat <code>/slow</code> baru menjawab setelah 5 detik, sedangkan kamu hanya mau menunggu 2 detik:</p>
+<pre>curl --max-time 2 http://localhost:3000/slow
+curl -o hasil.json -sS -w "%{http_code} %{time_total}\n" http://localhost:3000/slow</pre>
+<p>Hasilnya, dengan angka yang sedikit berbeda:</p>
+<pre>curl: (28) Operation timed out after 2004 milliseconds with 0 bytes received
+200 5.007294</pre>
+<p><code>-w</code> menampilkan status dan lamanya dalam detik. Di terminal server, permintaan pertama tetap dikerjakan sampai selesai walaupun client sudah pergi.</p>
+<p>Ketiga, server yang mati. Tekan Ctrl+C di terminal server, lalu di terminal client:</p>
+<pre>curl http://localhost:3000/products
+echo $?</pre>
+<p>Hasilnya:</p>
+<pre>curl: (7) Failed to connect to localhost port 3000 after 0 ms: Could not connect to server
+7</pre>
+<p>Tidak ada status code sama sekali, karena tidak ada program yang menjawab. Bandingkan dengan 500 di langkah 5, saat programnya hidup tetapi kodenya gagal.</p>
+
+<h3 id="c-internet">10. Periksa website sungguhan</h3>
+<p><code>example.com</code> adalah domain yang disediakan untuk contoh. Lewati baris <code>dig</code> jika belum terpasang:</p>
+<pre>dig +short example.com
+curl -I https://example.com
+curl https://expired.badssl.com</pre>
+<p>Hasilnya, dengan alamat IP dan sebagian header yang bisa berbeda:</p>
+<pre>104.20.23.154
+172.66.147.243
+HTTP/2 200
+...
+content-type: text/html; charset=utf-8
+...
+curl: (60) SSL certificate OpenSSL verify result: certificate has expired (10)
+...</pre>
+<p>Di macOS kalimat terakhir berbunyi "SSL certificate problem: certificate has expired". Situs <code>badssl.com</code> sengaja memasang sertifikat yang salah untuk latihan. Buka alamat yang sama di browser, dan kamu akan melihat halaman peringatan. Tutup saja, jangan dilanjutkan.</p>
+
+<h3 id="c-hapus">11. Bersihkan</h3>
+<p>Pastikan semua server sudah dihentikan dengan Ctrl+C. Di terminal server, lihat nama foldermu, lalu naik satu folder:</p>
+<pre>pwd
+cd ..</pre>
+<p>Ganti <code>NAMA-FOLDER</code> dengan bagian terakhir dari hasil <code>pwd</code>. Lihat dulu isinya, baru hapus:</p>
+<pre>ls NAMA-FOLDER
+rm -r NAMA-FOLDER</pre>
+<p>Isinya seharusnya hanya <code>server.py</code> dan file yang kamu buat di latihan ini:</p>
+<pre>cookie.txt
+hasil.json
+server.py</pre>
+<p>Terminal client masih berada di folder yang baru dihapus. Tutup saja terminal itu, atau jalankan <code>cd ~</code>.</p>
+
+<h3 id="c-beda">Kalau hasilmu berbeda</h3>
+<div class="scroll"><table>
+<tr><th>Yang kamu lihat</th><th>Yang bisa dicoba</th></tr>
+<tr><td>"Address already in use" saat menjalankan server</td><td>Port 3000 sudah dipakai, mungkin oleh server latihan yang belum dihentikan. Cari terminalnya dan tekan Ctrl+C. Jika dipakai program lain, jalankan <code>python3 server.py 3100</code>, lalu ganti 3000 menjadi 3100 di semua perintah.</td></tr>
+<tr><td>"Could not connect to server" di langkah 3 sampai 8</td><td>Server belum berjalan atau sudah berhenti. Periksa terminal server.</td></tr>
+<tr><td><code>SyntaxError</code> atau <code>IndentationError</code></td><td>Ada bagian <code>server.py</code> yang tidak ikut tersalin. Hapus file itu, lalu tempelkan lagi dari baris pertama sampai terakhir.</td></tr>
+<tr><td>"option --json: is unknown"</td><td>Versi <code>curl</code>-mu lama. Pakai bentuk <code>-X POST -H ... -d ...</code> dari bagian <a href="#k-curl">curl</a>.</td></tr>
+<tr><td>Nomor pesanan bukan 101</td><td>Kamu sudah membuat pesanan sebelumnya. Pesanan hanya disimpan di memori, jadi hentikan dan jalankan ulang server untuk mulai dari 101.</td></tr>
+<tr><td><code>/average-order</code> langsung berhasil di langkah 5</td><td>Sebabnya sama: sudah ada pesanan. Jalankan ulang server.</td></tr>
+<tr><td>Prompt berubah menjadi <code>&gt;</code> atau <code>quote&gt;</code></td><td>Ada tanda kutip yang belum ditutup. Tekan Ctrl+C, lalu salin ulang.</td></tr>
+</table></div>
+</section>
+
+<section id="kuis"><h2>Kuis</h2>
+<script type="application/json">
+[
+["Kamu membuka toko di browser. Siapa yang menjadi client?",["Database milik toko","Browser di laptopmu","Komputer tempat toko berjalan"],1,"Client adalah program yang meminta. Program toko menjadi server karena menunggu dan menjawab."],
+["Aplikasi toko meminta data ke database. Apa peran aplikasi toko saat itu?",["Server","Protocol","Client"],2,"Peran bergantung pada siapa yang meminta. Aplikasi yang sama adalah server bagi browser."],
+["Pada https://toko.example.com/products?category=pisau, mana yang disebut path?",["/products","toko.example.com","category=pisau"],0,"toko.example.com adalah host, dan category=pisau adalah query string."],
+["Bagian URL mana yang tidak dikirim ke server?",["Fragment, setelah tanda #","Query string, setelah tanda ?","Path, setelah nama host"],0,"Fragment hanya dipakai browser untuk menuju bagian halaman."],
+["Pembeli mencari \"alat & masak\". Mengapa tanda & perlu diubah menjadi %26?",["Karena & tidak bisa diketik di browser","Karena & membuat URL terenkripsi","Karena & dikira pemisah antar-nilai"],2,"Di query string, & memisahkan pasangan nama dan nilai."],
+["Mengapa token tidak boleh ditaruh di query string?",["Query string hanya menerima angka","URL tersimpan di riwayat dan log","Server tidak bisa membaca query string"],1,"URL juga ikut tersalin saat dibagikan. Kirim data rahasia di body atau header, lewat HTTPS."],
+["Rekan di kantor lain mengirim http://192.168.1.20:3000 dan kamu tidak bisa membukanya. Mengapa?",["Port 3000 hanya untuk database","Itu IP privat di jaringan rekanmu","Alamat IP harus diawali https"],1,"IP privat hanya berlaku di dalam satu jaringan."],
+["Apa gunanya nomor port?",["Menentukan program mana yang menerima","Menentukan kecepatan koneksi","Menentukan negara letak server"],0,"Satu komputer menjalankan banyak program, dan setiap program menunggu di port sendiri."],
+["Kamu membuka https://toko.example.com tanpa menulis port. Port berapa yang dipakai?",["80","3000","443"],2,"443 untuk HTTPS dan 80 untuk HTTP."],
+["Rekan membuka http://localhost:3000 di laptopnya, padahal aplikasi berjalan di laptopmu. Apa yang ia tuju?",["Laptopmu","Laptopnya sendiri","Server toko"],1,"localhost selalu berarti komputer yang sedang dipakai."],
+["Aplikasi di server menunggu di 127.0.0.1:3000. Siapa yang bisa menghubunginya langsung?",["Hanya program di server itu","Semua komputer di internet","Semua komputer di jaringan kantor"],0,"Untuk menerima dari jaringan, program harus menunggu di alamat lain, misalnya 0.0.0.0."],
+["Apa tugas DNS?",["Mengenkripsi isi permintaan","Menyimpan halaman agar cepat dibuka","Menerjemahkan nama domain ke alamat IP"],2,"Komputer butuh alamat IP, sedangkan manusia lebih mudah mengingat nama."],
+["Toko pindah server dan record DNS sudah diubah. Mengapa sebagian pembeli masih ke server lama?",["Jawaban DNS lama masih disimpan sampai TTL habis","Browser mereka belum mendukung HTTPS","Status code dari server baru salah"],0,"Biarkan server lama tetap hidup sampai masa simpannya lewat."],
+["Di hasil curl -v, apa arti baris yang diawali tanda >?",["Dikirim oleh server","Pesan error dari shell","Dikirim oleh client"],2,"Baris yang diawali < berasal dari server."],
+["Method mana yang dipakai untuk melihat daftar produk?",["POST","GET","DELETE"],1,"GET mengambil data tanpa mengubah apa pun."],
+["Mengapa tautan GET /products/1/delete yang menghapus produk berbahaya?",["GET tidak bisa membaca nomor produk","Mesin pencari bisa membukanya dan menghapus produk","Browser menolak semua kata delete"],1,"GET dianggap aman, sehingga bisa dibuka otomatis dan berulang kali."],
+["Kamu mengirim POST /orders yang sama dua kali. Apa yang bisa terjadi?",["Dua pesanan dibuat","Pesanan kedua selalu ditolak HTTP","Pesanan pertama otomatis diganti"],0,"HTTP tidak mencegah pengulangan. Aplikasinya yang harus mencegah pesanan ganda."],
+["Status code dimulai dengan 4. Apa artinya secara umum?",["Server mengalami error di kodenya","Alamatnya pindah ke tempat lain","Permintaannya ditolak dan perlu diperbaiki"],2,"Kelompok 5xx yang berarti server gagal, dan 3xx berarti pindah."],
+["Pesanan berhasil dibuat. Status code mana yang paling tepat?",["301","404","201"],2,"201 Created berarti berhasil dan sesuatu yang baru dibuat."],
+["Pembeli sudah login, lalu membuka halaman admin dan ditolak. Status mana yang tepat?",["401","403","500"],1,"401 berarti belum terbukti siapa kamu. 403 berarti permintaannya dipahami, tetapi tidak diizinkan."],
+["Server depan hidup, tetapi aplikasi di belakangnya mati. Status mana yang biasanya muncul?",["502","400","304"],0,"502 Bad Gateway berarti server depan tidak mendapat jawaban yang benar dari aplikasi."],
+["Sebuah alamat menjawab 301. Di mana alamat barunya ditulis?",["Di header Location","Di header Host","Di header Accept"],0,"Browser mengikuti Location secara otomatis. curl butuh -L."],
+["API menjawab 200, tetapi isinya \"pembayaran gagal\". Apa yang keliru?",["Client salah memilih port","Status code tidak sesuai kenyataan","DNS menunjuk ke alamat lama"],1,"Program yang hanya melihat angka akan mengira pembayaran berhasil."],
+["Apa yang diberitahukan header Content-Type?",["Lama jawaban boleh disimpan","Nama komputer yang mengirim","Cara membaca isi body"],2,"Misalnya application/json untuk JSON dan text/html untuk halaman web."],
+["Client mengirim harga barang di dalam request. Mengapa server tidak boleh langsung memakainya?",["Harga tidak bisa ditulis dalam JSON","Header harga selalu dihapus browser","Semua yang dikirim client bisa diubah"],2,"Server mengambil harga dari datanya sendiri dan memeriksa setiap hal penting."],
+["Mana JSON yang benar?",["{\"quantity\": 2}","{quantity: 2}","{'quantity': 2,}"],0,"Nama harus memakai kutip dua, dan tidak boleh ada koma setelah nilai terakhir."],
+["Harga delapan puluh lima ribu ditulis 85.000 di JSON. Apa yang terbaca?",["Angka 85000","Angka 85","Teks \"85.000\""],1,"Titik berarti desimal. Tulis 85000 tanpa pemisah ribuan."],
+["HTTP tidak mengingat request sebelumnya. Bagaimana toko mengenali browser yang sama?",["Server membaca riwayat browser","Browser mengirim kembali cookie dari server","DNS mencatat setiap pengunjung"],1,"Server memberi Set-Cookie, lalu browser menyertakan Cookie di request berikutnya."],
+["Apa guna HttpOnly pada cookie?",["Cookie hanya dikirim lewat HTTP tanpa pengaman","Cookie langsung hilang setelah satu request","Kode JavaScript di halaman tidak bisa membacanya"],2,"Agar cookie hanya dikirim lewat HTTPS, aturannya bernama Secure."],
+["Rekan meminta tangkapan layar tab Headers saat kamu login. Apa yang harus disamarkan?",["Nilai Cookie dan Authorization","Nilai Content-Type dan Date","Angka status dan method"],0,"Siapa pun yang mendapat cookie login atau token bisa masuk sebagai kamu."],
+["Apa yang masih bisa terlihat oleh pemilik Wi-Fi saat kamu memakai HTTPS?",["Alamat IP server yang dituju","Isi formulir yang dikirim","Cookie login yang dikirim"],0,"Path, header, dan body terenkripsi. Alamat IP dan umumnya nama domain tetap terlihat."],
+["Sebuah toko tak dikenal punya ikon gembok. Apa yang pasti?",["Pemilik tokonya sudah diperiksa","Koneksimu ke domain itu terenkripsi","Datamu aman di database mereka"],1,"Penipu juga bisa mendapat sertifikat untuk domainnya sendiri."],
+["curl gagal karena sertifikat kedaluwarsa. Apa perbaikan yang benar?",["Selalu menambahkan -k pada curl","Mengganti https menjadi http","Memperbarui sertifikat di server"],2,"-k mematikan pemeriksaan, sehingga kamu tidak tahu siapa yang menjawab."],
+["Apa itu API di web?",["Bagian browser yang menampilkan gambar","Kumpulan alamat dan aturan agar program bisa meminta data","Program yang mengubah nama menjadi alamat IP"],1,"Halaman web, aplikasi HP, dan program lain bisa memakai API yang sama."],
+["Kamu ingin melihat status dan header bersama isinya. Pilihan curl mana yang dipakai?",["-i","-o","-L"],0,"-o menyimpan isi ke file, dan -L mengikuti perpindahan alamat."],
+["Mengapa URL dengan tanda & harus diberi kutip di terminal?",["curl tidak mengenal URL tanpa kutip","Server menolak URL tanpa kutip","Shell mengira & berarti jalankan di belakang layar"],2,"Tanpa kutip, bagian setelah & tidak ikut dikirim."],
+["Skrip memeriksa toko dengan curl, tetapi tidak pernah melaporkan 500. Apa yang kurang?",["Pilihan -v","Pilihan --fail","Pilihan -L"],1,"Tanpa --fail, curl memberi exit code 0 selama mendapat jawaban."],
+["Tab Network kosong saat baru dibuka. Apa yang dilakukan?",["Memuat ulang halamannya","Memasang ulang browser","Menghapus semua cookie"],0,"Pencatatan baru dimulai setelah alat itu terbuka."],
+["Kamu ingin melihat data yang dikirim halaman saat tombol Beli ditekan. Bagian mana yang dibuka?",["Timing","Response","Payload"],2,"Payload berisi data yang dikirim, sedangkan Response berisi jawabannya."],
+["curl menampilkan \"Could not resolve host\". Di mana mulai mencari?",["Log error aplikasi","Ejaan nama dan DNS","Isi JSON yang dikirim"],1,"Client belum menemukan alamat IP, jadi permintaannya belum sampai ke server."],
+["curl menampilkan \"Could not connect to server\" untuk localhost:3000. Apa yang paling mungkin?",["Ada bug di kode aplikasi","Sertifikatnya kedaluwarsa","Tidak ada program di port itu"],2,"Bug di kode menghasilkan status 500, artinya programnya hidup dan sempat menjawab."],
+["Kamu menerima status 500. Apa yang sudah pasti?",["Permintaanmu sampai ke sebuah server","DNS untuk domain itu salah","Port yang kamu tuju tertutup"],0,"Status code hanya ada jika server menjawab. Langkah berikutnya adalah membaca log aplikasi."],
+["POST /orders berakhir dengan timeout. Apa yang harus dilakukan sebelum mengulang?",["Menghapus cookie di browser","Mengganti POST menjadi GET","Memeriksa apakah pesanan sudah tercatat"],2,"Client berhenti menunggu, tetapi server bisa saja tetap menyelesaikan pekerjaannya."],
+["Request berhasil di curl, tetapi browser menampilkan \"blocked by CORS policy\". Di mana izinnya diatur?",["Di server yang dituju","Di kode halaman yang meminta","Di pengaturan DNS domain"],0,"Server yang dituju mengirim Access-Control-Allow-Origin. Browser yang memeriksanya."],
+["Mana yang berbeda origin dari http://localhost:3000?",["http://localhost:3000/products","http://localhost:3001","http://localhost:3000/#ulasan"],1,"Origin adalah gabungan scheme, host, dan port. Path tidak dihitung."],
+["Ulangan pelajaran 1: Server latihan berjalan di terminal yang sedang terbuka. Bagaimana menghentikannya?",["Menekan Ctrl+C","Menekan Ctrl+O","Mengetik chmod 000"],0,"Ctrl+C meminta program di terminal itu berhenti."],
+["Ulangan pelajaran 1: Setelah curl, kamu menjalankan echo $? dan muncul 7. Apa artinya?",["curl berhasil","curl masih berjalan","curl gagal"],2,"Exit code 0 berarti berhasil, selain itu gagal. Pada curl, 7 berarti tidak bisa terhubung."],
+["Ulangan pelajaran 1: Server gagal menyala dengan \"Address already in use\". Apa langkah pertama?",["Menjalankan server dengan sudo","Mencari program lama yang masih memakai port itu","Menghapus folder latihannya"],1,"Sering kali itu aplikasimu sendiri yang belum berhenti."]
+]
+</script>
+</section>
+
+<section id="sumber"><h2>Sumber dan lanjutan</h2>
+<p>Baca <a href="https://developer.mozilla.org/en-US/docs/Learn_web_development/Getting_started/Web_standards/How_the_web_works">MDN, How the web works</a>, yang menjelaskan perjalanan satu halaman dari nol. Untuk lebih dalam: <a href="https://everything.curl.dev/http/index.html">Everything curl, HTTP</a>, dari pembuat <code>curl</code>, dan <a href="https://developer.chrome.com/docs/devtools/network">Chrome DevTools, Inspect network activity</a>, dengan latihan tab Network. Ketiganya berbahasa Inggris.</p>
+<p>Ringkasan untuk dibuka sambil bekerja: <a href="../index.html#l3">Lembar Ringkasan HTTP dan API</a>.</p>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+<nav class="pager" aria-label="Pindah pelajaran">
+<a href="02-git.html"><span>Sebelumnya</span>2. Git</a>
+<a href="../index.html#p4"><span>Berikutnya</span>4. HTML dan CSS dasar</a>
+</nav>
+</div>
+</article>
+</body>
+</html>
