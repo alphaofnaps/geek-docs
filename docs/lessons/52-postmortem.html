@@ -1,0 +1,770 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>52. Postmortem (mengulang alur): belajar dari serangan, lalu promo besar</title>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/site.js"></script>
+</head>
+<body>
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Babak 4: Krisis · Pelajaran 52 · Peran Utama: System Analyst</div>
+<h1>Postmortem (mengulang alur): belajar dari serangan, lalu promo besar</h1>
+<p class="meta">Buka lagi bila perlu: <a href="50-menahan-serangan.html">50. Menahan serangan</a>, <a href="51-memulihkan-sistem.html">51. Memulihkan sistem</a></p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="kasus"><h2>Kasus</h2>
+<p>Kamis pukul 08.30. Toko sudah buka sejak Senin malam, dan pemulihan <a href="51-memulihkan-sistem.html#k-selesai">dinyatakan selesai</a> kemarin. Promo besar dimulai hari Sabtu: sekitar 50.000 pesanan dalam satu hari, lima kali hari biasa. Pintu yang dipakai penyerang sudah tertutup. Tetapi belum ada yang bisa menjawab mengapa pintu itu pernah ada, dan kemarin sore seorang developer bertanya di grup: "Uji beban promo belum selesai. Boleh saya buat server uji sebentar?"</p>
+<ul class="talk">
+<li><b>Bu Ratna</b><span>Siapa yang menaruh kunci di server uji itu? Dan berapa biayanya supaya ini tidak terulang?</span></li>
+<li><b>Dimas</b><span>Saya punya daftar 14 perbaikan. Kita kerjakan semuanya sebelum Sabtu.</span></li>
+<li><b>Bayu</b><span>Dua hari lagi promo. Kalau salah satu perbaikan itu merusak toko, bagaimana?</span></li>
+<li><b>Sari</b><span>Masalah sebenarnya bukan siapa. Mengapa menaruh kunci di sana terasa masuk akal hari itu?</span></li>
+</ul>
+<p>Tugasmu bersama Sari: menyusun <b>postmortem</b>, mencari akar masalahnya, lalu membantu tim memilih dan merilis perbaikan yang benar-benar perlu sebelum Sabtu.</p>
+<p class="note"><b>Postmortem</b>: catatan tertulis setelah gangguan. Isinya apa yang terjadi, dampaknya, penyebabnya, dan tindakan supaya tidak terulang. Nama lainnya <i>post-incident review</i>.</p>
+</section>
+
+<section id="pilihan"><h2>Pilihan yang tersedia</h2>
+<p>Setelah gangguan selesai, tim biasanya mengambil salah satu jalan ini, diurutkan kira-kira dari yang paling sedikit usahanya. Baris hijau adalah pilihan ideal untuk kasus ini.</p>
+<div class="scroll"><table>
+<tr><th>Pilihan</th><th>Alasan dipilih</th><th>Konsekuensi</th><th>Di kasus ini</th></tr>
+<tr><td><b>Tidak dibahas karena sibuk</b></td><td>Toko sudah hidup, dan promo menunggu</td><td>Penyebabnya tetap ada. Ingatan orang memudar, dan kejadian berikutnya dimulai dari nol.</td><td>Kemarin sudah ada yang hampir membuat server uji kedua dengan cara yang sama</td></tr>
+<tr><td><b>Mencari yang salah</b></td><td>Cepat, dan terasa adil bagi yang dirugikan</td><td>Orang berhenti bercerita jujur. Yang diganti orangnya, sedangkan jalannya tetap terbuka.</td><td>Orang berikutnya, dengan tenggat yang sama, akan mengambil jalan yang sama</td></tr>
+<tr><td><b>Menunggu setelah promo</b></td><td>Tidak ada perubahan yang berisiko pada minggu promo</td><td>Hari dengan uang dan perhatian terbanyak dijalani dengan lubang yang sama</td><td>Cocok untuk perbaikan besar, tidak untuk semuanya</td></tr>
+<tr class="ideal"><td><b>Postmortem tanpa menyalahkan, dengan sedikit tindakan prioritas</b></td><td>Penyebabnya ditemukan karena orang berani jujur. Yang dirilis sebelum promo hanya yang kecil dan paling berguna.</td><td>Butuh satu pagi seluruh tim, dan disiplin untuk menunda sisanya dengan tanggal</td><td><b>Pilihan ideal</b>: lima tindakan, sekitar 18 jam kerja</td></tr>
+<tr><td><b>Memperbaiki semuanya sebelum promo</b></td><td>Terasa paling aman, karena tidak ada yang tersisa</td><td>Banyak perubahan sekaligus, dikerjakan orang yang lelah, tanpa waktu menguji</td><td>Dimas memperkirakan 34 hari kerja. Yang tersedia dua hari.</td></tr>
+</table></div>
+<p>Untuk memilih, ajukan empat pertanyaan:</p>
+<ol>
+<li>Apakah keadaan yang memungkinkan gangguan itu masih ada hari ini?</li>
+<li>Kalau orangnya diganti, apakah hal yang sama masih bisa terjadi?</li>
+<li>Perbaikan mana yang mengurangi risiko paling banyak, dengan perubahan paling kecil?</li>
+<li>Apa yang terjadi jika perbaikan itu sendiri yang rusak?</li>
+</ol>
+</section>
+
+<section id="coba"><h2>Coba yang termurah dulu</h2>
+<h3 id="c-ingat">Mengingatkan semua orang: lima menit</h3>
+<p>Cara termurah adalah satu pesan di grup: "Jangan menaruh kunci di server uji." Kamu membuka catatan lama untuk melihat apakah pesan seperti itu pernah ada. Ternyata ada, dan lebih baik daripada pesan. Aturannya sudah tertulis di <a href="49-infrastructure-as-code.html#k-drift">pelajaran 49</a>: siapa pun yang butuh server membuatnya lewat <code>infra/</code>, dan token penyedia tidak pernah disalin ke server.</p>
+<p>Jadi pengingat <b>sudah dicoba</b>, dan tidak cukup. Buktinya pertanyaan di grup kemarin sore. Orangnya tahu ada serangan, dan tetap membutuhkan server uji sebelum Sabtu.</p>
+<h3 id="c-lima">Lima kali "mengapa": 30 menit</h3>
+<p>Dimas berdiri di papan tulis dan mulai bertanya. Metode <b>5 mengapa</b> ini murah, dan kamu sudah memakainya di <a href="37-data-sensitif-pelanggan.html#k-alur">pelajaran 37</a>:</p>
+<ol>
+<li><b>Mengapa server terkunci?</b> Penyerang masuk dengan SSH key <code>provision</code>.</li>
+<li><b>Mengapa ia punya key itu?</b> Key-nya tersimpan di <code>uji-1</code>.</li>
+<li><b>Mengapa ada di sana?</b> Skrip uji membutuhkannya untuk membuat server.</li>
+<li><b>Mengapa tidak dihapus sesudahnya?</b> Lupa.</li>
+<li><b>Mengapa lupa?</b> Kurang teliti.</li>
+</ol>
+<p>Tindakan yang keluar dari sana: "Lebih teliti." Uji dengan satu pertanyaan: <b>kalau tindakan ini sudah berlaku bulan lalu, apakah serangannya berhenti?</b> Tidak. Password yang bisa ditebak tetap ada, log tetap tidak dibaca, dan satu orang yang lelah cukup untuk mengulangnya.</p>
+<div class="scroll"><table>
+<tr><th>Percobaan</th><th>Biaya</th><th>Hasil</th></tr>
+<tr><td>Mengingatkan di grup</td><td>5 menit</td><td>Aturannya sudah ada sebelum serangan, dan tidak mencegahnya</td></tr>
+<tr><td>5 mengapa dalam satu garis</td><td>30 menit</td><td>Berhenti pada orang. Tidak ada yang bisa dirilis.</td></tr>
+</table></div>
+<p>Dua percobaan ini <b>belum cukup</b>, tetapi memberi petunjuk. Aturan yang benar ternyata bisa kalah oleh sesuatu. Sisa halaman ini mencari apa sesuatu itu.</p>
+<div class="quote"><b>Dimas <span>Developer</span></b>Jawaban nomor lima itu terasa seperti ketemu. Padahal saya hanya berhenti bertanya.</div>
+<p class="note"><b>Angka di halaman ini</b>: jam, jumlah pesanan, biaya, dan hasil promo adalah estimasi cerita, melanjutkan pelajaran 50 dan 51. Skrip dan hasil perintahnya disalin dari uji kami di satu laptop.</p>
+</section>
+
+<section id="konsep"><h2>Konsep: postmortem</h2>
+<p>Bayangkan seorang kasir terpeleset di dapur. Kamu bisa menyuruhnya berjalan lebih hati-hati. Kamu juga bisa bertanya mengapa lantainya basah, mengapa tidak ada yang melihat, dan mengapa jalan yang kering lebih jauh. Hanya jawaban kedua yang menolong kasir berikutnya.</p>
+
+<h3 id="k-tujuan">Tujuan: supaya tidak terulang, dan supaya orang belajar</h3>
+<p>Google SRE menyebut tiga tujuan utama postmortem: kejadiannya tercatat, semua penyebab yang berperan dipahami, dan ada tindakan yang mengurangi kemungkinan atau dampaknya. Ada satu ukuran sederhana untuk hasilnya: <b>apa yang berubah di sistem setelah rapat ini?</b> Jika tidak ada, kalian hanya bercerita.</p>
+<p>Postmortem bukan laporan untuk mencari hukuman, dan bukan juga laporan hukum. Laporan ke lembaga dan aparat punya isi dan tenggatnya sendiri di <a href="50-menahan-serangan.html#k-lapor">pelajaran 50</a>. Bukti dan catatan waktunya boleh sama.</p>
+
+<h3 id="k-blameless">Tanpa menyalahkan: mengapa itu masuk akal saat itu?</h3>
+<p><b>Tanpa menyalahkan</b> (<i>blameless</i>) berarti kamu menganggap setiap orang berniat baik, dan bertindak sesuai yang ia ketahui saat itu. Ini bukan sekadar sopan santun. Orang yang takut dihukum akan menyembunyikan bagian cerita yang paling kamu butuhkan.</p>
+<p>Contohnya terjadi pada menit kesepuluh. Dimas berkata, "Yang menyalakan ulang aplikasi pukul 01.47 itu saya." Sari menjawab, "Terima kasih. Di dokumen kita tulis <i>petugas piket</i>. Apa yang kamu lihat di layar waktu itu?" Lalu keluar fakta yang tidak ada di log: panduan jaga malam memang menyuruh menyalakan ulang aplikasi yang tidak menjawab, dan tidak menyebut satu pun pengecualian. Petugas itu mengikuti panduan. Yang kurang adalah panduannya.</p>
+<div class="scroll"><table>
+<tr><th>Kalimat yang menyalahkan</th><th>Kalimat yang bisa diperbaiki</th></tr>
+<tr><td>"Petugas piket ceroboh dan menghapus bukti."</td><td>"Panduan menyuruh menyalakan ulang, dan tidak menyebut tanda serangan."</td></tr>
+<tr><td>"Seseorang membuat server sembarangan."</td><td>"Server di luar <code>infra/</code> bisa dibuat, dan tidak ada yang memberi tahu selama 12 hari."</td></tr>
+<tr><td>"Harusnya kunci itu tidak ditaruh di sana."</td><td>"Tiga kunci tanpa batas waktu bisa dipakai dari server mana pun."</td></tr>
+<tr><td>"Yang menyetujui terlalu lambat."</td><td>"Hanya dua orang yang bisa menjalankan <code>apply</code>, dan rata-rata menunggunya dua hari."</td></tr>
+</table></div>
+<p>Kata seperti "harusnya", "ceroboh", dan "jelas-jelas" adalah tanda untuk menulis ulang. Kata "harusnya" menceritakan dunia yang tidak terjadi. Waktu itu tidak ada yang tahu akhir ceritanya, sedangkan kita sudah tahu. Kecenderungan menilai masa lalu dengan pengetahuan hari ini disebut <b>hindsight bias</b>.</p>
+<p>Ada dua batas yang perlu jelas:</p>
+<ul>
+<li><b>Tanpa menyalahkan bukan tanpa tanggung jawab.</b> Nama orang muncul di kolom <i>pemilik tindakan</i>, bukan di kolom <i>penyebab</i>.</li>
+<li><b>Perbuatan sengaja merusak</b> ditangani lewat jalur lain, bukan di rapat ini. Tim memeriksa kemungkinan itu lebih dulu. Log dan catatan akun tidak menunjukkannya.</li>
+</ul>
+<div class="quote"><b>Sari <span>System Analyst</span></b>Bu Ratna bertanya "siapa". Saya jawab: tiga kunci itu ditaruh setelah dibahas di grup kerja. Lima orang membaca pesannya, termasuk saya, dan tidak ada yang keberatan. Kalau lima orang tidak melihat bahayanya, masalahnya bukan satu orang.</div>
+
+<h3 id="k-kapan">Kapan dibuat: tentukan sebelum gangguan</h3>
+<p>Kalau kriterianya baru dibahas setelah kejadian, selalu ada alasan untuk melewatkannya. Tulis lebih dulu. Ini daftar Sudut Dapur, disesuaikan dari contoh Google SRE:</p>
+<ul class="checklist">
+<li>Pembeli tidak bisa memesan lebih dari 15 menit.</li>
+<li>Ada data yang hilang, berubah tanpa izin, atau terbaca orang yang tidak berhak, berapa pun jumlahnya.</li>
+<li>Orang piket harus turun tangan: mundur ke versi lama, memindahkan lalu lintas, atau mengubah data dengan tangan.</li>
+<li>Gangguan diketahui dari pelanggan, bukan dari alert.</li>
+<li>Hampir terjadi, dan hanya selamat karena beruntung.</li>
+<li>Siapa pun di tim memintanya.</li>
+</ul>
+<p>Waktunya <b>setelah pulih, paling lambat lima hari kerja</b>. Terlalu cepat, orang masih lelah dan bukti belum lengkap. Terlalu lama, ingatannya sudah berubah. Untuk gangguan kecil, setengah halaman dan 20 menit sudah cukup. Tentukan juga <b>satu pemilik dokumen</b>. Di sini Sari, karena tidak memimpin penanganannya dan terbiasa bertanya ke semua pihak.</p>
+
+<h3 id="k-rapat">Rapatnya: 90 menit dengan naskah yang sudah ada</h3>
+<p>Rapat yang dimulai dari kertas kosong habis untuk menyusun jam. Karena itu kamu mengirim garis waktu dan dampaknya semalam sebelumnya. Yang diundang delapan orang: semua yang terlibat, satu orang gudang, satu orang layanan chat, dan satu developer yang tidak ikut menangani.</p>
+<div class="scroll"><table>
+<tr><th>Menit</th><th>Isi</th><th>Hasilnya</th></tr>
+<tr><td>0-5</td><td>Sari membacakan aturan: kita mencari penyebab, bukan orang</td><td>Semua setuju</td></tr>
+<tr><td>5-30</td><td>Membaca garis waktu bersama, dan membetulkan yang keliru</td><td>Fakta yang disepakati</td></tr>
+<tr><td>30-60</td><td>Mencari penyebab, dimulai dari "apa yang kamu lihat saat itu?"</td><td>Pohon penyebab</td></tr>
+<tr><td>60-70</td><td>Yang berjalan baik, dan yang hanya beruntung</td><td>Hal yang harus dijaga</td></tr>
+<tr><td>70-90</td><td>Memilih tindakan, pemilik, dan tenggat</td><td>Tiket, bukan niat</td></tr>
+</table></div>
+<p>Orang gudang membawa fakta yang tidak diketahui siapa pun di tim teknis: file cetak yang <a href="51-memulihkan-sistem.html#k-pesanan">menyelamatkan isi 34.560 pesanan</a> biasanya dihapus setiap Senin pagi. Hari itu belum sempat, karena halaman admin mati.</p>
+
+<h3 id="k-garis">Garis waktu dari bukti</h3>
+<p>Garis waktu adalah tulang punggung postmortem. Setiap baris menyebut <b>buktinya</b>. Baris tanpa bukti boleh ada, asalkan ditandai sebagai ingatan. Dimulai sebelum gangguan, bukan saat alert berbunyi, karena penyebabnya selalu lebih tua daripada gejalanya:</p>
+<div class="scroll"><table>
+<tr><th>Waktu (WIB)</th><th>Kejadian</th><th>Bukti</th></tr>
+<tr><td>Rabu, 12 hari sebelum serangan diketahui</td><td><code>uji-1</code> dibuat lewat panel penyedia. Tiga kunci ditaruh di sana.</td><td>Catatan akun penyedia, pesan di grup</td></tr>
+<tr><td>Rabu 21.47</td><td>Password akun <code>uji</code> tertebak, penyerang masuk ke <code>uji-1</code></td><td>Log SSH</td></tr>
+<tr><td>Kamis 10.00</td><td>Dump disalin ke disk B, lalu disk dicabut</td><td>Buku catatan disk</td></tr>
+<tr><td>Sabtu 23.18</td><td>Masuk ke produksi dengan key <code>provision</code></td><td>Log SSH</td></tr>
+<tr><td>Minggu 01.00-05.00</td><td>11,6 GB lebih banyak keluar dari <code>db-1</code></td><td>Grafik jaringan</td></tr>
+<tr><td>Senin 00.40 dan 00.52</td><td>Snapshot dihapus, backup online dirusak</td><td>Catatan penyedia dan penyimpanan</td></tr>
+<tr><td>Senin 01.38-01.49</td><td>File dikunci. Pesanan terakhir 01.40.</td><td>Metrik, salinan log</td></tr>
+<tr><td>Senin 01.43</td><td>Alert <code>AppDown</code></td><td>Pemantau luar</td></tr>
+<tr><td>Senin 01.47</td><td>Petugas piket menyalakan ulang satu aplikasi, sesuai panduan</td><td>Catatan waktu</td></tr>
+<tr><td>Senin 01.50</td><td>Pesan tebusan ditemukan. Serangan diketahui.</td><td>Catatan waktu</td></tr>
+<tr><td>Senin 02.04</td><td>Lima server terputus</td><td>Catatan waktu</td></tr>
+<tr><td>Senin 04.40</td><td>Pintu masuk ditemukan</td><td>Catatan waktu</td></tr>
+<tr><td>Senin 11.10</td><td>Dump Kamis dipilih</td><td>Catatan keputusan</td></tr>
+<tr><td>Senin 21.10</td><td>Checkout terbuka lagi</td><td>Metrik pesanan</td></tr>
+<tr><td>Rabu 21.10</td><td>Pemulihan dinyatakan selesai</td><td>Catatan keputusan</td></tr>
+</table></div>
+<p>Garis waktu lengkapnya ada di <a href="50-menahan-serangan.html#k-hasil">pelajaran 50</a> dan <a href="51-memulihkan-sistem.html#k-hasil">pelajaran 51</a>. Dokumen postmortem menautkannya, dan hanya memuat baris yang dibutuhkan untuk memahami penyebab.</p>
+<h4>Menghitung jarak, bukan mengira-ngira</h4>
+<p>Log server memakai UTC dan catatanmu memakai WIB. Menguranginya di kepala gampang meleset tujuh jam. Tulis zona waktunya, lalu biarkan komputer menghitung. Simpan sebagai <code>durations.ts</code>:</p>
+<pre>// Jam di log memakai UTC, jam di catatan memakai WIB.
+const at = (text: string) =&gt; new Date(text).getTime();
+const moments = {
+  masukUji:      at("2030-11-27T14:47:12Z"),      // log SSH
+  masukProduksi: at("2030-11-30T16:18:04Z"),      // log SSH
+  pesananAkhir:  at("2030-12-02T01:40:00+07:00"), // database
+  diketahui:     at("2030-12-02T01:50:00+07:00"), // catatan
+  terputus:      at("2030-12-02T02:04:00+07:00"), // catatan
+  tokoBuka:      at("2030-12-02T21:10:00+07:00"), // catatan
+};
+function span(from: number, to: number): string {
+  const minutes = Math.floor((to - from) / 60_000);
+  const days = Math.floor(minutes / 1440);
+  const hours = Math.floor((minutes % 1440) / 60);
+  return `${days} hari ${hours} jam ${minutes % 60} menit`;
+}
+const m = moments;
+console.log("Tak terlihat sejak masuk uji-1 ", span(m.masukUji, m.diketahui));
+console.log("Tak terlihat di produksi       ", span(m.masukProduksi, m.diketahui));
+console.log("Diketahui sampai terputus      ", span(m.diketahui, m.terputus));
+console.log("Toko mati                      ", span(m.pesananAkhir, m.tokoBuka));</pre>
+<pre>$ node durations.ts
+Tak terlihat sejak masuk uji-1  4 hari 4 jam 2 menit
+Tak terlihat di produksi        1 hari 2 jam 31 menit
+Diketahui sampai terputus       0 hari 0 jam 14 menit
+Toko mati                       0 hari 19 jam 30 menit</pre>
+<p>Bandingkan baris pertama dan ketiga. Setelah tahu, tim bergerak dalam 14 menit. Sebelum tahu, empat hari lewat tanpa siapa pun melihat. <b>Memperbaiki kecepatan bereaksi hampir tidak berguna di sini. Yang perlu diperbaiki adalah kapan kita tahu.</b> Garis waktu sering menunjukkan prioritas sebelum rapatnya dimulai.</p>
+<p class="note"><b>Tanggal di skrip</b> mengikuti data latihan, sama seperti di log pelajaran 50. Selisihnya dibulatkan ke bawah ke menit penuh.</p>
+
+<h3 id="k-dampak">Dampak dalam angka</h3>
+<p>"Toko sempat terganggu" tidak membantu siapa pun memutuskan. Tulis siapa yang terkena, berapa banyak, dan berapa lama. Sebutkan juga yang tidak diketahui:</p>
+<div class="scroll"><table>
+<tr><th>Dampak</th><th>Angka</th><th>Asalnya</th></tr>
+<tr><td>Pembeli tidak bisa memesan</td><td>19 jam 30 menit</td><td>Metrik pesanan</td></tr>
+<tr><td>Pesanan yang tidak pernah dibuat</td><td>Sekitar 8.100, untungnya sekitar Rp244 juta</td><td>19,5 jam x 417 pesanan x Rp30.000</td></tr>
+<tr><td>Pesanan yang catatannya hilang</td><td>39.872. Dimasukkan lagi 38.465.</td><td>Nomor pesanan dan catatan pihak luar</td></tr>
+<tr><td>Uang yang dikembalikan</td><td>513 pesanan, sekitar Rp77 juta</td><td>Daftar pengembalian dana</td></tr>
+<tr><td>Pesanan tanpa jejak</td><td>44, mungkin tidak pernah ada</td><td>Nomor pesanan yang berlubang</td></tr>
+<tr><td>Data pelanggan yang dianggap tersalin</td><td>1,5 juta orang: nama, HP, email, alamat, riwayat pesanan, hash password</td><td>Isi database, grafik jaringan</td></tr>
+<tr><td>Biaya langsung</td><td>Ahli Rp60 juta, dua susunan server sebulan Rp9 juta</td><td>Tagihan</td></tr>
+<tr><td>Belum diketahui</td><td>Pelanggan yang tidak akan kembali</td><td>Diukur sebulan lagi</td></tr>
+</table></div>
+<p>Jumlahkan dengan hati-hati. Untung yang hilang, ahli, dan server menjadi sekitar <b>Rp313 juta</b>. Pengembalian dana Rp77 juta tidak ikut dijumlah, karena itu uang pembeli, bukan milik toko. Jam kerja tim juga belum dihitung, jadi tulislah begitu.</p>
+<p>Baris data pelanggan tidak punya nilai rupiah, dan justru yang paling berat. Jangan menaruhnya di bawah hanya karena sulit dihitung.</p>
+
+<h3 id="k-akar">Akar masalah, pemicu, dan faktor pendukung</h3>
+<p>Tiga hal ini sering tertukar:</p>
+<div class="scroll"><table>
+<tr><th>Istilah</th><th>Artinya</th><th>Di kasus ini</th></tr>
+<tr><td><b>Pemicu</b></td><td>Kejadian yang memulai gangguan</td><td>Password akun <code>uji</code> tertebak</td></tr>
+<tr><td><b>Akar masalah</b></td><td>Keadaan di sistem yang membuat pemicu itu menjadi gangguan besar. Bisa lebih dari satu.</td><td>Tiga hal di bawah</td></tr>
+<tr><td><b>Faktor pendukung</b></td><td>Hal yang memperparah atau memperlambat, tetapi tidak cukup untuk menyebabkannya sendiri</td><td>Panduan jaga tanpa tanda serangan, dan beberapa lainnya</td></tr>
+</table></div>
+<p>Menutup pemicunya saja berarti menunggu pemicu lain. Besok bisa berupa celah di library, atau laptop yang hilang. Sari mengajak tim bertanya mundur dari setiap akibat, dan menerima lebih dari satu jawaban. Hasilnya bukan garis, melainkan pohon:</p>
+<div class="scroll"><svg width="580" height="330" viewBox="0 0 580 330" role="img" aria-label="Pohon penyebab. Toko mati dan data tersalin disebabkan empat hal: password uji-1 tertebak, uji-1 memegang tiga kunci, empat hari tidak terlihat, dan backup online bisa dihapus. Di bawahnya ada tiga akar masalah. A, jalan aman lebih lambat daripada jalan pintas, menyebabkan dua hal pertama. B, aturan tidak dijaga mesin, menyebabkan password tertebak dan empat hari tidak terlihat. C, satu kunci bisa segalanya, menyebabkan tiga kunci dan backup yang bisa dihapus." fill="none" stroke="currentColor" stroke-width="1.4" font-size="12.5">
+<rect x="190" y="10" width="200" height="44" rx="6"></rect>
+<rect x="8" y="118" width="130" height="50" rx="6"></rect>
+<rect x="152" y="118" width="130" height="50" rx="6"></rect>
+<rect x="298" y="118" width="130" height="50" rx="6"></rect>
+<rect x="442" y="118" width="130" height="50" rx="6"></rect>
+<rect x="20" y="256" width="164" height="60" rx="6" stroke-width="2.6"></rect>
+<rect x="208" y="256" width="164" height="60" rx="6" stroke-width="2.6"></rect>
+<rect x="396" y="256" width="164" height="60" rx="6" stroke-width="2.6"></rect>
+<path d="M73 118V86H507V118M217 118V86M363 118V86M290 86V56"></path>
+<path d="M285 64L290 55L295 64"></path>
+<path d="M80 256L64 172M124 256L200 172M250 256L88 172M306 256L352 172M440 256L236 172M500 256L508 172"></path>
+<g fill="currentColor" stroke="none" text-anchor="middle">
+<text x="290" y="37">Toko mati, data tersalin</text>
+<text x="73" y="139">Password uji-1</text><text x="73" y="156">tertebak</text>
+<text x="217" y="139">uji-1 memegang</text><text x="217" y="156">tiga kunci</text>
+<text x="363" y="139">Empat hari</text><text x="363" y="156">tidak terlihat</text>
+<text x="507" y="139">Backup online</text><text x="507" y="156">bisa dihapus</text>
+<text x="102" y="281" font-weight="600">A. Jalan aman lebih</text><text x="102" y="299" font-weight="600">lambat</text>
+<text x="290" y="281" font-weight="600">B. Aturan tidak</text><text x="290" y="299" font-weight="600">dijaga mesin</text>
+<text x="478" y="281" font-weight="600">C. Satu kunci bisa</text><text x="478" y="299" font-weight="600">segalanya</text>
+</g>
+</svg></div>
+<h4>A. Jalan yang aman lebih lambat daripada jalan pintas</h4>
+<p>Uji beban promo harus selesai minggu itu. Lewat <code>infra/</code>, hanya ada lingkungan <code>production</code> dan <code>drill</code>. Lingkungan baru butuh pull request dan <code>apply</code> oleh salah satu dari dua orang yang memegang kunci state, rata-rata dua hari. Lewat panel, sebuah server menyala dalam dua menit. Orang yang dikejar tenggat memilih dua menit. <b>Kamu juga akan begitu.</b></p>
+<h4>B. Aturan hanya tertulis, tidak dijaga mesin</h4>
+<p>Aturan "server yang tidak ada di Git tidak boleh ada" diperiksa sebulan sekali, dari tagihan. <code>uji-1</code> berumur 12 hari dan belum pernah diperiksa. Log SSH-nya bahkan sudah tersalin rapi ke <code>pantau-1</code>. Login dari alamat asing pada Rabu malam ada di sana, tetapi tidak ada alert yang membacanya. Alert keamanan dari <a href="38-owasp-top-10.html#k-catat">pelajaran 38</a> hanya mengawasi aplikasi. <b>Data yang dikumpulkan belum tentu dilihat.</b></p>
+<h4>C. Satu kunci bisa melakukan segalanya, selamanya</h4>
+<p>Token penyedia bisa menghapus semua server. Kunci admin bisa menghapus semua backup online. Key <code>provision</code> setara <code>root</code> di empat server. Ketiganya tidak punya tanggal kedaluwarsa, dan tidak menanyakan kode verifikasi. Siapa pun yang membawanya, dari mana pun, langsung menjadi admin.</p>
+<h4>Faktor pendukung</h4>
+<ul>
+<li>Data yang keluar pada Minggu dini hari tertutup oleh jadwal backup.</li>
+<li>Peringatan backup menunggu dua jam. Backup pukul 01.00 yang gagal baru akan berbunyi pukul 03.00.</li>
+<li>Penyimpanan backup belum punya object lock. Ini sudah <a href="48-backup-sistem.html#k-offline">dicatat</a> sebagai alasan meninjau penyedia, tetapi tanpa tanggal.</li>
+<li>Panduan jaga menyuruh menyalakan ulang, sehingga sebagian isi memori hilang.</li>
+<li>Latihan pemulihan selalu dimulai dari backup yang sehat. Mencocokkan pesanan, 3 jam 35 menit, belum pernah dilatih.</li>
+</ul>
+<p>Perhatikan baris ketiga. Risiko itu <b>sudah diketahui</b> sebelum serangan. Catatan tanpa pemilik dan tanggal tidak mengubah apa pun, dan sebentar lagi kita bisa mengulang kesalahan yang sama di dokumen ini.</p>
+
+<h3 id="k-lima">Batas metode "5 mengapa"</h3>
+<p>Metode ini berguna untuk mulai bergerak dari gejala. GitLab memakainya di postmortem mereka yang terkenal, dengan dua rantai terpisah: mengapa situsnya mati, dan mengapa pemulihannya lama. Tetapi percobaan di papan tulis tadi menunjukkan batasnya:</p>
+<div class="scroll"><table>
+<tr><th>Batas</th><th>Yang terjadi di papan tulis</th><th>Cara mengatasinya</th></tr>
+<tr><td>Hanya satu jalur</td><td>Log yang tidak dibaca dan backup yang bisa dihapus tidak pernah muncul</td><td>Tulis semua jawaban di setiap tingkat, dan buat rantai terpisah untuk akibat yang berbeda</td></tr>
+<tr><td>Bergantung pada penanya</td><td>Bayu akan sampai ke token, Dimas sampai ke skrip uji</td><td>Tanyakan ke orang dengan peran berbeda</td></tr>
+<tr><td>Berhenti di tempat yang nyaman</td><td>Berhenti di "kurang teliti"</td><td>Jangan berhenti pada orang. Tanyakan "apa yang membuat itu mudah terjadi?"</td></tr>
+<tr><td>Terdengar seperti tuduhan</td><td>"Mengapa kamu menaruhnya di sana?"</td><td>Ganti dengan "bagaimana": "Bagaimana cara membuat server uji hari itu?"</td></tr>
+<tr><td>Angka lima tidak punya arti</td><td>Kadang tiga cukup, kadang perlu delapan</td><td>Berhenti saat jawabannya bisa diubah dan diperiksa</td></tr>
+</table></div>
+<p>John Allspaw, yang ikut memopulerkan postmortem tanpa menyalahkan, bahkan menyarankan meninggalkan metode ini dan bertanya "bagaimana". Kamu tidak harus sejauh itu. Cukup jangan memperlakukan jawaban kelima sebagai kebenaran.</p>
+<p>Untuk setiap calon akar masalah, ajukan dua uji. <b>Kalau ini tidak ada, apakah dampaknya jauh lebih kecil?</b> Dan <b>apa buktinya?</b> Tanpa server uji yang terlupakan (A dan B), penyerang tidak punya pintu. Tanpa kunci serbabisa (C), ia berhenti di satu server kosong. Ketiganya lulus. "Password kurang panjang" tidak lulus sendirian, karena password yang lebih panjang tetap menyisakan pintu ke semua server.</p>
+
+<h3 id="k-baik">Yang berjalan baik, dan yang hanya beruntung</h3>
+<p>Bagian ini bukan hiburan. Hal yang menolong dan tidak dicatat akan dipotong pada penghematan berikutnya. Bu Ratna pernah bertanya apakah disk offline itu masih perlu.</p>
+<div class="scroll"><table>
+<tr><th>Yang berjalan baik</th><th>Akibatnya</th></tr>
+<tr><td>Disk offline (pelajaran 48)</td><td>Satu-satunya backup yang selamat</td></tr>
+<tr><td>Setelan server sebagai kode (pelajaran 49)</td><td>Server baru dalam 45 menit, bukan 3 jam 15 menit</td></tr>
+<tr><td><code>pantau-1</code> terpisah, dengan akun dan key sendiri</td><td>Log tidak bisa dihapus, dan pintu masuk ditemukan 2 jam 36 menit setelah server terputus</td></tr>
+<tr><td>Pemantau dari luar (pelajaran 25)</td><td>Alert tetap berbunyi saat semua server terkunci</td></tr>
+<tr><td>Satu pemimpin, satu pencatat</td><td>Terputus 14 menit setelah diketahui, dan garis waktu ini bisa ditulis</td></tr>
+<tr><td>Kabar jujur dengan jam kabar berikutnya</td><td>Semua surat terkirim sebelum tenggat 3 x 24 jam</td></tr>
+</table></div>
+<p>Lalu bagian yang lebih tidak nyaman: <b>keberuntungan</b>. Keberuntungan adalah risiko yang belum menagih.</p>
+<ul>
+<li>Dump Kamis disalin ke disk B sebelum penyerang mencapai produksi. Dump itu sempat delapan jam di penyimpanan yang kuncinya sudah dicuri, dan tidak disentuh.</li>
+<li>Serangan diketahui Senin dini hari. Kalau penguncian terjadi Senin siang, disk A sudah telanjur tercolok pukul 10.00.</li>
+<li>File cetak gudang belum dihapus.</li>
+</ul>
+<p>Setiap baris keberuntungan menghasilkan satu pertanyaan: apa yang harus berubah supaya lain kali kita tidak membutuhkannya?</p>
+
+<h3 id="k-tindakan">Tindakan dengan pemilik dan tenggat</h3>
+<p>Tindakan yang baik bisa dibuktikan selesai oleh orang lain. Bandingkan:</p>
+<div class="scroll"><table>
+<tr><th>Tidak bisa dipakai</th><th>Bisa dipakai</th></tr>
+<tr><td>Lebih berhati-hati dengan kunci</td><td>Token baru berlaku paling lama 7 hari. Bukti: halaman token penyedia.</td></tr>
+<tr><td>Tingkatkan pemantauan</td><td>Server di luar Git memicu alert dalam 5 menit. Bukti: server percobaan dibuat, dan HP piket berbunyi.</td></tr>
+<tr><td>Tim akan meninjau backup</td><td>Bayu memindahkan backup online ke penyedia dengan object lock, paling lambat tiga minggu setelah promo</td></tr>
+</table></div>
+<p>Setiap tindakan punya lima isian: masalah yang dijawab, hasil yang bisa diperiksa, <b>satu</b> pemilik, tenggat, dan prioritas. "Tim" bukan pemilik. Kalau semua orang memilikinya, tidak ada yang mengerjakannya. Pemilik juga harus hadir dan setuju. Tugas yang dibagikan kepada orang yang sedang cuti hanyalah harapan.</p>
+<p>Tindakan bisa bekerja di tiga tempat. Periksa agar tidak semuanya menumpuk di satu kolom:</p>
+<div class="scroll"><table>
+<tr><th>Jenis</th><th>Pertanyaannya</th><th>Contoh</th></tr>
+<tr><td><b>Mencegah</b></td><td>Bagaimana supaya tidak terjadi?</td><td>Lingkungan uji beban yang siap pakai</td></tr>
+<tr><td><b>Mengetahui</b></td><td>Bagaimana supaya lebih cepat tahu?</td><td>Alert untuk server dan login asing</td></tr>
+<tr><td><b>Mengurangi dampak</b></td><td>Bagaimana supaya kerugiannya kecil?</td><td>Salinan offline setiap hari</td></tr>
+</table></div>
+<p>Tindakan yang mengubah sistem lebih kuat daripada yang mengubah orang. Kalau pelatihan dan pengingat adalah satu-satunya tindakan, cari lagi.</p>
+
+<h3 id="k-pilih">Memprioritaskan sebelum promo besar</h3>
+<p>Rapat menghasilkan 14 usulan. Dimas menaksir 34 hari kerja untuk semuanya. Sampai Jumat sore tersedia dua hari. Aturan memilih dari <a href="20-memecah-dan-memprioritaskan-pekerjaan.html#k-bandingkan">pelajaran 20</a> dipakai lagi, dengan satu tambahan: <b>risiko dari perubahan itu sendiri</b>. Sebuah tindakan dikerjakan sebelum promo hanya jika keempat jawabannya "ya":</p>
+<ol>
+<li>Apakah ini memutus atau memperlihatkan jalan serangan yang sama?</li>
+<li>Apakah bisa selesai dan <b>diuji</b> sebelum Jumat pukul 17.00?</li>
+<li>Kalau rusak, apakah toko tetap berjalan?</li>
+<li>Apakah bisa dibatalkan dalam beberapa menit?</li>
+</ol>
+<p>Lima yang lolos:</p>
+<div class="scroll"><table>
+<tr><th>No</th><th>Tindakan</th><th>Menjawab</th><th>Pemilik</th><th>Tenggat</th><th>Taksiran</th></tr>
+<tr><td>T1</td><td>Lingkungan <code>loadtest</code> di <code>infra/</code>, dengan akun, token, dan key sendiri. Uji beban promo diulang di sana.</td><td>A, C</td><td>Dimas</td><td>Kamis 21.00</td><td>7 jam</td></tr>
+<tr><td>T2</td><td>Alert untuk server di luar Git dan login dari alamat yang tidak terdaftar</td><td>B</td><td>Dimas</td><td>Jumat 12.00</td><td>6 jam</td></tr>
+<tr><td>T3</td><td>Salinan offline setiap hari, paling sedikit sampai promo selesai, dengan satu disk tambahan</td><td>C</td><td>Bayu</td><td>Mulai Kamis 15.00</td><td>2 jam</td></tr>
+<tr><td>T4</td><td>Memeriksa semua server dan laptop kerja: tidak ada token, kunci admin, atau private key <code>provision</code> yang tertinggal</td><td>C</td><td>Bayu</td><td>Jumat 12.00</td><td>1 jam</td></tr>
+<tr><td>T5</td><td>Satu halaman panduan piket: tanda serangan, siapa ditelepon, dan kapan <b>tidak</b> menyalakan ulang. Dilatih 30 menit.</td><td>Pendukung</td><td>Sari</td><td>Jumat 15.00</td><td>2 jam</td></tr>
+</table></div>
+<p>T1 tampak bukan urusan keamanan. Tetapi kebutuhan yang melahirkan <code>uji-1</code> <b>masih ada</b>. Kalau uji beban tidak punya rumah yang aman hari ini, akan ada <code>uji-2</code> pada Jumat malam. Menghapus jalan pintas tanpa memperbaiki jalan utamanya hanya memindahkan jalan pintas itu.</p>
+<p>T3 sengaja sederhana. Object lock jauh lebih baik, tetapi berarti memindahkan semua backup dua hari sebelum promo. Dengan salinan harian, keadaan terburuknya turun dari 5 hari menjadi sekitar 1 hari 8 jam: dump pukul 02.00 disalin pukul 10.00, lalu semuanya rusak tepat sebelum salinan berikutnya. Disk B tetap disimpan apa adanya, jadi disk A bergantian dengan disk C yang baru, Rp1,5 juta.</p>
+<h4>Sisanya mendapat tanggal, bukan janji</h4>
+<div class="scroll"><table>
+<tr><th>No</th><th>Tindakan</th><th>Menjawab</th><th>Pemilik</th><th>Tenggat setelah promo</th></tr>
+<tr><td>T6</td><td>Isi pesanan ikut ditulis di email konfirmasi, supaya ada salinannya di luar database</td><td>Pendukung</td><td>Dimas</td><td>2 minggu</td></tr>
+<tr><td>T7</td><td>Token yang bisa mengubah server berlaku paling lama 7 hari, dengan izin sesempit tugasnya. Daftar rahasia punya pemilik.</td><td>C</td><td>Bayu</td><td>2 minggu</td></tr>
+<tr><td>T8</td><td>Backup online pindah ke penyedia dengan object lock 14 hari</td><td>C</td><td>Bayu</td><td>3 minggu</td></tr>
+<tr><td>T9</td><td>Alert data keluar dari <code>db-1</code>, dibandingkan dengan hari yang sama minggu lalu</td><td>B</td><td>Dimas</td><td>3 minggu</td></tr>
+<tr><td>T10</td><td>Dua orang lagi bisa menyetujui dan menjalankan <code>apply</code> untuk lingkungan uji. Target menunggu: di bawah dua jam.</td><td>A</td><td>Bayu</td><td>3 minggu</td></tr>
+<tr><td>T11</td><td>SSH hanya lewat VPN dengan verifikasi dua langkah. Sampai saat itu, akun orang hanya diterima dari kantor.</td><td>C</td><td>Bayu</td><td>4 minggu</td></tr>
+<tr><td>T12</td><td>Latihan pemulihan yang dimulai dari backup rusak dan memuat pencocokan pesanan</td><td>Pendukung</td><td>Dimas</td><td>4 minggu</td></tr>
+</table></div>
+<p>Dua usulan ditolak, dengan alasannya:</p>
+<ul>
+<li><b>Melarang semua server uji.</b> Kebutuhannya nyata. Larangan akan melahirkan server uji yang disembunyikan.</li>
+<li><b>Berlangganan layanan pemantauan keamanan penuh waktu.</b> Belum perlu. Log yang dibutuhkan sudah ada, hanya belum dibaca. Ditinjau lagi jika T2 dan T9 tidak cukup.</li>
+</ul>
+<p>Terakhir, tim menyepakati <b>rilis dibekukan</b> dari Jumat pukul 17.00 sampai Senin. Hanya perbaikan untuk gangguan yang boleh lewat, dengan persetujuan pemimpin jaga.</p>
+<div class="quote"><b>Bu Ratna <span>Pemilik toko</span></b>Jadi sebelum Sabtu saya hanya membayar satu disk dan dua hari kerja kalian? Yang sembilan lagi jangan hilang. Tanggalnya saya catat juga.</div>
+<p>Bayu membetulkan dengan halus: yang dijadwalkan tujuh, dan dua lagi ditolak. Bu Ratna mencoret angkanya.</p>
+
+<h3 id="k-alur">Dari identifikasi hingga rilis: satu alur, sekali lagi</h3>
+<p>Setiap tindakan melewati alur yang sama seperti fitur. Kecil bukan alasan untuk melewatinya, terutama pada minggu promo. Ini alurnya untuk T2:</p>
+<div class="scroll"><table>
+<tr><th>Langkah</th><th>Yang dikerjakan untuk T2</th><th>Dipelajari di</th></tr>
+<tr><td>1. Identifikasi</td><td>Empat hari tidak terlihat, padahal datanya ada</td><td><a href="08-menggali-kebutuhan.html">8</a></td></tr>
+<tr><td>2. Spesifikasi</td><td>Dua aturan yang bisa diuji, dengan contoh yang harus diam</td><td><a href="09-menulis-spesifikasi.html">9</a></td></tr>
+<tr><td>3. Desain</td><td>Satu skrip di server yang sudah ada, bukan sistem baru</td><td><a href="10-desain-termurah.html">10</a></td></tr>
+<tr><td>4. Tiket</td><td>Satu pemilik, satu tenggat, definisi selesai</td><td><a href="20-memecah-dan-memprioritaskan-pekerjaan.html">20</a></td></tr>
+<tr><td>5. Test, lalu kode</td><td>Merah dulu, lalu hijau</td><td><a href="14-red-green-refactor.html">14</a></td></tr>
+<tr><td>6. Review</td><td>Orang lain mencari kasus yang terlewat</td><td><a href="21-code-review.html">21</a></td></tr>
+<tr><td>7. Rilis</td><td>Pull request, pemeriksaan otomatis, lalu Ansible ke <code>pantau-1</code></td><td><a href="22-ci-cd.html">22</a>, <a href="49-infrastructure-as-code.html">49</a></td></tr>
+<tr><td>8. Buktikan</td><td>Alert dipicu dengan sengaja</td><td><a href="25-log-metrik-dan-p99.html#k-alert">25</a></td></tr>
+</table></div>
+<h4>Spesifikasi: dua aturan</h4>
+<ul>
+<li>Setiap login berhasil harus cocok dengan daftar akun dan alamat. Yang tidak cocok dilaporkan.</li>
+<li>Setiap server di akun penyedia harus ada di inventory Git. Yang tidak ada dilaporkan.</li>
+<li>Paling lama 5 menit. Hari biasa tidak berbunyi. Jika penyedia tidak bisa ditanya, hasilnya <b>bukan</b> "aman".</li>
+</ul>
+<h4>Desain: tempat dan izinnya</h4>
+<p>Skrip berjalan di <code>pantau-1</code>, karena log SSH semua server sudah terkumpul di sana dan server itu tidak menerima key toko. Token di sana hanya boleh <b>membaca daftar server</b>. Kalau dicuri, pencurinya melihat nama server dan tidak bisa mengubah apa pun. Memberi token admin kepada skrip pengaman akan mengulang akar masalah C.</p>
+<p>Yang membunyikan HP piket adalah layanan yang sudah dipakai backup di <a href="19-backup-database.html">pelajaran 19</a>. Skrip mengirim kabar setiap 5 menit. Kabar gagal langsung menjadi peringatan. Kabar yang <b>tidak datang</b> selama 15 menit juga menjadi peringatan, jadi skrip yang dimatikan penyerang tidak menjadi sunyi yang menenangkan.</p>
+<h4>Test dulu</h4>
+<p>Test memberi skrip sebuah log kecil dan daftar server tiruan, lalu memeriksa hasil akhirnya. Simpan sebagai <code>ops/watch-access.test.sh</code>:</p>
+<pre>#!/usr/bin/env bash
+# Tiap contoh: isi log, daftar server di penyedia, hasil yang diharapkan
+cd "$(dirname "$0")/.."
+work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
+export READ_TOKEN=uji PROVIDER_API="file://$work"
+failed=0
+check() { # nama, exit yang diharapkan, server, baris login
+  mkdir -p "$work"
+  jq -n --arg s "$3" '{droplets: ($s | split(" ") | map({name: .}))}' \
+    &gt; "$work/droplets"
+  printf '%s\n' "$4" &gt; "$work/auth.log"
+  bash ops/watch-access.sh "$work/auth.log" 2030-11-20 \
+    &gt; "$work/out" 2&gt;&amp;1
+  if [ "$?" = "$2" ]; then echo "OK     $1"
+  else echo "GAGAL  $1"; sed 's/^/       /' "$work/out"; failed=1; fi
+}
+
+shop="app-1 app-2 db-1 db-2"
+line() { # waktu server akun alamat
+  echo "2030-$1+00:00 $2 sshd-session[812]: Accepted publickey" \
+    "for $3 from $4 port 50122 ssh2"
+}
+check "hari biasa diam" 0 "$shop" \
+  "$(line 11-27T02:10:00 app-1 dimas 203.0.113.77)"
+check "server di luar Git ketahuan" 1 "$shop uji-1" \
+  "$(line 11-27T02:10:00 app-1 dimas 203.0.113.77)"
+check "akun benar dari alamat asing ketahuan" 1 "$shop" \
+  "$(line 11-30T16:18:04 app-1 provision 203.0.113.41)"
+check "akun yang tidak dikenal ketahuan" 1 "$shop" \
+  "$(line 12-01T15:58:20 db-1 svc-update 192.0.2.23)"
+exit "$failed"</pre>
+<p><code>PROVIDER_API</code> menunjuk ke file di laptop, jadi test tidak menyentuh akun sungguhan. Skripnya belum ada, jadi semuanya merah:</p>
+<pre>$ bash ops/watch-access.test.sh
+GAGAL  hari biasa diam
+       bash: ops/watch-access.sh: No such file or directory
+GAGAL  server di luar Git ketahuan
+       bash: ops/watch-access.sh: No such file or directory
+...</pre>
+<h4>Kode secukupnya</h4>
+<p>Daftar yang diizinkan ada di Git, sebagai <code>ops/logins.txt</code>. Satu baris per akun dan alamat:</p>
+<pre>bayu 203.0.113.77
+dimas 203.0.113.77
+provision 203.0.113.77</pre>
+<p>Daftar server tidak ditulis dua kali. Skrip membaca inventory Ansible yang sudah ada:</p>
+<pre>#!/usr/bin/env bash
+# Di pantau-1, tiap 5 menit. Exit 1 jika ada yang perlu dilihat orang.
+# Pakai: watch-access.sh LOG SEJAK   (SEJAK dalam UTC)
+set -euo pipefail
+cd "$(dirname "$0")/.."
+log="${1:?tulis file log}" since="${2:?tulis waktu awal}"
+api="${PROVIDER_API:-https://api.digitalocean.com/v2}"
+found=0
+
+# 1. Login berhasil yang tidak ada di daftar akun dan alamat
+strange=$(awk -v since="$since" '
+  FILENAME == ARGV[1] { ok[$1, $2] = 1; next }
+  $4 == "Accepted" &amp;&amp; $1 &gt;= since &amp;&amp;
+    !(($7, $9) in ok) &amp;&amp; !(($7, "*") in ok) {
+      print "LOGIN ASING", substr($1, 1, 16), $2, $7, $9
+  }' ops/logins.txt "$log")
+[ -z "$strange" ] || { echo "$strange"; found=1; }
+
+# 2. Server yang ada di penyedia, tetapi tidak ada di Git
+actual=$(curl -fsS -m 20 "$api/droplets?per_page=200" \
+  -H "Authorization: Bearer $READ_TOKEN" |
+  jq -r '.droplets[].name' | sort)
+known=$(awk '/ansible_host=/ { print $1 }' \
+  infra/ansible/inventory/recovery.ini | sort)
+unknown=$(comm -23 &lt;(echo "$actual") &lt;(echo "$known"))
+[ -z "$unknown" ] ||
+  { echo "$unknown" | sed 's/^/SERVER ASING /'; found=1; }
+
+exit "$found"</pre>
+<ul>
+<li>Baris <code>FILENAME == ARGV[1]</code> membaca daftar izin lebih dulu. Baris lainnya berasal dari log.</li>
+<li><code>curl -f</code> gagal jika penyedia menjawab error, dan <code>pipefail</code> menghentikan skrip. Kami mencobanya dengan alamat yang salah, dan skrip keluar dengan kode 37, bukan 0.</li>
+<li><code>comm -23</code> mencetak nama yang hanya ada di daftar pertama: ada di penyedia, tidak ada di Git.</li>
+<li>Batasnya: daftar dibaca paling banyak 200 server, dan satu alamat kantor dianggap satu tempat yang dipercaya.</li>
+</ul>
+<pre>$ bash ops/watch-access.test.sh
+OK     hari biasa diam
+OK     server di luar Git ketahuan
+OK     akun benar dari alamat asing ketahuan
+OK     akun yang tidak dikenal ketahuan</pre>
+<h4>Review menemukan satu kasus</h4>
+<p>Bayu membaca pull request-nya dan bertanya: "Pipeline rilis masuk sebagai <code>deploy</code>, dan alamatnya berganti setiap kali. Bukankah setiap rilis akan membunyikan HP saya?" Alert yang berbunyi setiap rilis akan diabaikan pada minggu kedua. Pertanyaannya menjadi test baru, dan testnya merah:</p>
+<pre>GAGAL  rilis dari alamat yang berganti diam
+       LOGIN ASING 2030-11-26T02:05 app-1 deploy 198.51.100.24</pre>
+<p>Akun <code>deploy</code> dan <code>admin-tunnel</code> boleh datang dari mana saja, karena key-nya hanya bisa menjalankan satu tugas. Dua baris ditambahkan ke <code>ops/logins.txt</code>, dan kelima test hijau:</p>
+<pre>deploy *
+admin-tunnel *</pre>
+<p>Mengapa pipeline masih bisa masuk, padahal selama pemulihan port 22 hanya terbuka untuk kantor? Sejak rilis hari Rabu, port itu dibuka lagi, dan pembatasannya dipindah ke <code>AllowUsers</code> di setelan SSH. Akun orang diikat ke alamat kantor, akun yang hanya punya satu tugas tidak:</p>
+<pre>AllowUsers dimas@203.0.113.77 bayu@203.0.113.77
+AllowUsers provision@203.0.113.77 deploy admin-tunnel</pre>
+<p>Dalam uji kami, akun yang diikat ditolak dari alamat lain dengan <code>Permission denied</code>, sedangkan <code>deploy</code> tetap masuk. Jadi skrip tadi adalah lapisan kedua: ia berbunyi jika setelan ini suatu hari berubah, atau jika sebuah server tidak pernah menerimanya, seperti <code>uji-1</code>.</p>
+<h4>Uji yang sebenarnya: minggu serangan itu</h4>
+<p>Test kecil membuktikan aturannya. Pertanyaan postmortem lebih besar: <b>kalau skrip ini sudah ada, kapan kita akan tahu?</b> Kami menjalankannya pada log 2.926 baris dengan bentuk seperti di pelajaran 50, dan daftar server yang memuat <code>uji-1</code>:</p>
+<pre>$ bash ops/watch-access.sh auth.log 2030-11-20
+LOGIN ASING 2030-11-21T03:12 uji-1 uji 203.0.113.77
+LOGIN ASING 2030-11-25T06:40 uji-1 uji 203.0.113.77
+LOGIN ASING 2030-11-27T14:47 uji-1 uji 192.0.2.23
+LOGIN ASING 2030-11-30T16:18 app-1 provision 203.0.113.41
+LOGIN ASING 2030-11-30T16:26 db-1 provision 203.0.113.41
+LOGIN ASING 2030-11-30T16:31 db-2 provision 203.0.113.41
+LOGIN ASING 2030-11-30T16:40 app-2 provision 203.0.113.41
+LOGIN ASING 2030-12-01T15:58 db-1 svc-update 192.0.2.23
+SERVER ASING uji-1
+$ echo $?
+1</pre>
+<div class="scroll"><table>
+<tr><th>Alert yang akan muncul</th><th>Kapan</th><th>Sebelum file dikunci</th></tr>
+<tr><td><code>uji-1</code> tidak ada di Git</td><td>Beberapa menit setelah dibuat</td><td>Sekitar 12 hari</td></tr>
+<tr><td>Login ke <code>uji-1</code> dari luar kantor</td><td>Rabu 21.47</td><td>4 hari 3 jam</td></tr>
+<tr><td><code>provision</code> masuk dari alamat yang salah</td><td>Sabtu 23.18</td><td>26 jam</td></tr>
+</table></div>
+<p>Baris pertama yang paling berharga. Pada hari itu belum ada penyerang. Yang ada hanya orang yang butuh server uji, dan masih bisa ditolong. Baca hasil ini dengan rendah hati. Kita menguji skrip pada serangan yang sudah kita kenal, dan serangan berikutnya akan berbeda.</p>
+<p class="note"><b>Log untuk uji ini</b> kami susun ulang mengikuti waktu dan akun di pelajaran 50, jadi bukan log asli sebuah serangan. Kami memakai 198.51.100.24 sebagai alamat pipeline karangan.</p>
+<h4>Rilis dan pembuktian</h4>
+<p>Pembungkus kecil dipanggil cron. Ia membaca enam menit terakhir, supaya tidak ada celah di antara dua jadwal, lalu mengirim kode hasilnya:</p>
+<pre>#!/usr/bin/env bash
+# Dipanggil cron di pantau-1 tiap 5 menit.
+set -uo pipefail
+cd "$(dirname "$0")/.."
+etc="${WATCH_ETC:-/etc/toko}"
+export READ_TOKEN; READ_TOKEN=$(cat "$etc/provider-read-token")
+since=$(date -u -d '6 minutes ago' +%FT%T)
+ops/watch-access.sh /var/log/toko/auth.log "$since" 2&gt;&amp;1 |
+  tee -a /var/log/toko/watch-access.log
+curl -fsS -m 10 -o /dev/null \
+  "$(cat "$etc/watch-ping-url")/${PIPESTATUS[0]}"</pre>
+<pre>*/5 * * * * root /srv/watch/ops/run-watch.sh</pre>
+<p>Yang dikirim ke layanan luar hanya angka 0 atau 1, bukan isi log. Rinciannya dibaca di <code>pantau-1</code>. Cara membatalkannya: hapus satu baris cron. Toko tidak bergantung pada skrip ini.</p>
+<p>Skrip dirilis Jumat pukul 09.20. Pukul 09.26 Dimas sengaja membuat server bernama <code>coba-alarm</code> lewat panel, dan pukul 09.30 HP Bayu berbunyi. Server itu langsung dihapus. Baru saat itu T2 boleh disebut selesai.</p>
+<p>Pukul 10.40 HP itu berbunyi lagi, kali ini tanpa rencana:</p>
+<pre>SERVER ASING app-3
+SERVER ASING app-4</pre>
+<p>Dua server tambahan untuk promo baru saja dibuat lewat <code>infra/</code>, tetapi inventory-nya belum digabungkan. Alarm palsu? Tidak sepenuhnya. Selama beberapa menit, memang ada server yang tidak dikenal Git. Urutan di panduan diubah: inventory digabungkan bersama perubahan servernya.</p>
+
+<h4>T1: jalan aman yang sama cepatnya</h4>
+<p>Lingkungan uji beban memakai modul yang sama dengan production. Selain <code>versions.tf</code> dan <code>backend.tf</code> yang mengikuti <code>drill</code>, isinya satu file pendek:</p>
+<pre># Uji beban. Akun penyedia, token, dan key sendiri.
+# Hapus dengan tofu destroy pada hari yang sama.
+provider "digitalocean" {}
+
+module "shop" {
+  source = "../../modules/shop"
+
+  environment     = "loadtest"
+  ip_range        = "10.30.0.0/24"
+  provision_key   = trimspace(file("../../loadtest.pub"))
+  protect_servers = false
+  servers = {
+    test-app-1 = { role = "app", size = "s-4vcpu-8gb" }
+    test-app-2 = { role = "app", size = "s-4vcpu-8gb" }
+    test-app-3 = { role = "app", size = "s-4vcpu-8gb" }
+    test-app-4 = { role = "app", size = "s-4vcpu-8gb" }
+    test-db-1  = { role = "db", size = "s-8vcpu-16gb" }
+    test-load  = { role = "app", size = "s-4vcpu-8gb" }
+  }
+}
+
+output "inventory" {
+  value = module.shop.inventory
+}</pre>
+<p>Pemeriksaan dan rencananya kami jalankan tanpa akun, seperti di pelajaran 49:</p>
+<pre>$ cd infra/environments/loadtest
+$ tofu validate
+Success! The configuration is valid.
+$ tofu plan
+...
+Plan: 10 to add, 0 to change, 0 to destroy.</pre>
+<ul>
+<li><b>Akun penyedia sendiri.</b> Token dari sini tidak bisa menyentuh production.</li>
+<li><b>Setelan SSH dan firewall sama</b>, karena modulnya sama. <code>test-load</code>, tempat alat uji berjalan, memakai peran <code>app</code> supaya ikut mendapat firewall.</li>
+<li><b>Tidak ada kunci production.</b> Data karangan, dan penyedia pembayaran palsu.</li>
+<li><b>Umurnya satu hari.</b> Enam jam untuk enam server ini sekitar $3, atau Rp55 ribu. <code>tofu destroy</code> adalah bagian dari tiketnya.</li>
+</ul>
+<p>Kamis malam, uji beban promo akhirnya selesai. Dengan dua server aplikasi, p99 melewati batas pada 4.300 request per detik, di bawah perkiraan puncak 5.600. Dengan empat, toko bertahan sampai 6.720. Jadi <code>app-3</code> dan <code>app-4</code> disewa selama seminggu, sekitar Rp440 ribu. Cara menguji beban ada di <a href="../index.html#p30">Load testing</a>.</p>
+<p class="note"><b>Asal angka</b>: hasil uji beban adalah estimasi cerita. Harga memakai harga daftar yang sama dengan pelajaran 49: $48 dan $96 per bulan, 672 jam, kurs Rp18.442.</p>
+
+<h3 id="k-dokumen">Dokumennya: singkat, dan bisa dibaca orang yang tidak hadir</h3>
+<p>Semua bahan tadi menjadi satu file di Git, <code>docs/postmortems/ransomware-uji-1.md</code>. Bentuk ini bisa kamu salin untuk gangguan lain:</p>
+<pre># Ransomware lewat server uji
+
+Status   : disetujui, 5 dari 12 tindakan selesai
+Pemilik  : Sari
+Ditinjau : tim teknis, gudang, layanan chat
+
+## Ringkasan
+Penyerang menebak password sebuah server uji, lalu
+memakai kunci di sana untuk masuk ke empat server toko.
+Toko mati 19 jam 30 menit. Data 1,5 juta pelanggan
+dianggap tersalin. Toko dibangun ulang dari disk offline.
+
+## Dampak
+(angka, asalnya, dan yang belum diketahui)
+
+## Garis waktu
+(waktu dengan zona, kejadian, bukti)
+
+## Pemicu
+Password akun uji tertebak, Rabu 21.47 WIB.
+
+## Akar masalah
+A. Jalan aman untuk server uji butuh dua hari,
+   jalan pintas dua menit.
+B. Aturan server dan log SSH tidak diperiksa mesin.
+C. Satu kunci bisa segalanya, tanpa batas waktu.
+
+## Faktor pendukung
+## Yang berjalan baik
+## Yang hanya beruntung
+
+## Tindakan
+| No | Tindakan | Jenis | Pemilik | Tenggat | Bukti |
+
+## Yang belum kami ketahui</pre>
+<p>Orang yang sibuk hanya membaca Ringkasan, jadi bagian itu harus cukup sendirian. Bagian terakhir menjaga kejujuran. Di sini isinya dua: siapa penyerangnya, dan apa yang akan dilakukan dengan datanya.</p>
+
+<h3 id="k-bagikan">Membagikan hasil</h3>
+<p>Postmortem yang hanya dibaca penulisnya tidak mengajari siapa pun. Tetapi tidak semua orang membutuhkan versi yang sama:</p>
+<div class="scroll"><table>
+<tr><th>Pembaca</th><th>Yang diterima</th><th>Yang tidak ikut</th></tr>
+<tr><td>Semua karyawan</td><td>Dokumen lengkap, ditambah cerita 15 menit di rapat bulanan</td><td>Isi rahasia dan data pelanggan</td></tr>
+<tr><td>Bu Ratna</td><td>Ringkasan, dampak, biaya, dan daftar tindakan bertanggal</td><td>Rincian perintah</td></tr>
+<tr><td>Pelanggan</td><td>Apa yang terjadi, apa artinya bagi mereka, apa yang sudah berubah</td><td>Nama server, celah yang belum ditutup, nama karyawan</td></tr>
+<tr><td>Lembaga dan aparat</td><td>Laporan resmi menurut aturan, ditinjau penasihat hukum</td><td>Dugaan yang ditulis sebagai fakta</td></tr>
+</table></div>
+<p>Versi pelanggan, terbit Jumat pukul 10.00:</p>
+<pre>Yang kami pelajari dari serangan Senin lalu
+
+Penyerang masuk lewat sebuah server uji yang tidak
+mengikuti standar kami. Server itu menyimpan kunci yang
+seharusnya tidak bisa dipakai dari sana.
+
+Yang sudah berubah:
+- Semua server dibuat ulang, dan semua kunci diganti.
+- Server uji kini terpisah dari data pelanggan.
+- Kami diberi tahu dalam hitungan menit jika ada server
+  atau login yang tidak dikenal.
+- Salinan data di luar jaringan dibuat setiap hari.
+
+Pekerjaan ini belum selesai. Kami akan menulis lagi
+sebulan setelah promo.</pre>
+<p>Kalimat "belum selesai" membuat Bu Ratna ragu. Sari mempertahankannya, karena kalimat itu benar. Menjanjikan "tidak akan terjadi lagi" tidak bisa dibuktikan siapa pun.</p>
+<p>Dokumen lengkap tetap memuat rincian yang berguna bagi penyerang. Simpan di repository tertutup, dan jangan menempelkan isi <code>.env</code>, alamat pelanggan, atau potongan log yang memuat data pribadi. GitLab, setelah postmortem mereka, juga memutuskan untuk menghapus nama karyawan dari dokumen seperti ini.</p>
+
+<h3 id="k-tindaklanjut">Menindaklanjuti: di sinilah kebanyakan postmortem mati</h3>
+<p>Object lock sudah dicatat sebagai risiko di pelajaran 48, lalu tenggelam. Supaya tidak terulang:</p>
+<ul>
+<li><b>Satu tempat.</b> Setiap tindakan menjadi tiket di backlog yang sama dengan fitur, bukan daftar di dokumen. Dokumen menautkannya.</li>
+<li><b>Jatah.</b> Satu dari lima hari kerja tim dipakai untuk tindakan ini sampai habis. Tanpa jatah, fitur selalu menang.</li>
+<li><b>Jadwal tetap.</b> Setiap Senin, Sari membacakan yang terlambat selama lima menit. Terlambat boleh, asalkan ada tanggal baru dan alasannya.</li>
+<li><b>Selesai berarti terbukti.</b> Kolom Bukti diisi sebelum tiket ditutup, dan diperiksa orang lain.</li>
+<li><b>Berhenti juga keputusan.</b> Tindakan yang tidak lagi masuk akal ditutup dengan alasan tertulis, disetujui Bu Ratna.</li>
+</ul>
+<p>Sebulan kemudian, tim bertemu sekali lagi selama 30 menit dengan satu pertanyaan: apakah tindakan ini bekerja? Yang diukur bukan jumlah tiket, tetapi akibatnya:</p>
+<div class="scroll"><table>
+<tr><th>Ukuran</th><th>Saat serangan</th><th>Target sebulan setelah promo</th></tr>
+<tr><td>Lama menunggu server uji lewat jalan aman</td><td>2 hari</td><td>Di bawah 2 jam</td></tr>
+<tr><td>Server di luar Git sampai diketahui</td><td>12 hari</td><td>5 menit</td></tr>
+<tr><td>Token yang bisa menghapus semua server, berlaku tanpa batas</td><td>1</td><td>0</td></tr>
+<tr><td>Kunci yang bisa menghapus semua backup online</td><td>1</td><td>0, setelah object lock</td></tr>
+<tr><td>Data yang hilang jika semua yang online rusak</td><td>Hampir 4 hari</td><td>Paling lama 1 hari 8 jam</td></tr>
+</table></div>
+<p>Baris terakhir baru bertahan jika salinan harian diteruskan, atau object lock sudah terpasang. Itu sebabnya T3 baru boleh dihentikan setelah T8 selesai.</p>
+
+<h3 id="k-panduan">Memperbarui panduan</h3>
+<p>Dokumen postmortem dibaca sekali. Panduan dibuka pukul dua pagi. Jadi setiap pelajaran yang mengubah tindakan orang dipindahkan ke panduan yang mereka buka:</p>
+<div class="scroll"><table>
+<tr><th>Panduan</th><th>Yang berubah</th></tr>
+<tr><td>Jaga malam (pelajaran 25)</td><td>Halaman pertama baru dari T5. Sebelum menyalakan ulang, lihat nama file dan pesan aneh. Jika ada, jangan sentuh apa pun, lalu telepon.</td></tr>
+<tr><td>Pemulihan (pelajaran 48)</td><td>Tambah tahap memeriksa backup dengan saksi dari luar, melompatkan nomor pesanan, dan mencocokkan pesanan. Taksiran waktunya memakai angka nyata.</td></tr>
+<tr><td>Membuat server (pelajaran 49)</td><td>Cara membuat dan menghapus <code>loadtest</code>. Inventory digabungkan bersama perubahannya.</td></tr>
+<tr><td>Saat diserang (pelajaran 50)</td><td>Nomor telepon dicek ulang, dan kalimat kabar pertama siap disalin</td></tr>
+<tr><td>Gudang</td><td>File cetak disimpan 14 hari, lalu dihapus, karena memuat data pembeli</td></tr>
+</table></div>
+<p>Panduan yang belum dicoba hanyalah dugaan. Jumat pukul 14.00, seorang developer yang tidak ikut menangani serangan membaca halaman piket keras-keras, dan tim memainkan skenario dari <a href="50-menahan-serangan.html#k-cegah">pelajaran 50</a>. Satu nomor telepon ternyata sudah tidak aktif. Lebih baik ketahuan hari Jumat.</p>
+
+<h3 id="k-promo">Keadaan sistem saat promo besar</h3>
+<p>Jumat pukul 17.00, kelima tindakan selesai dan rilis dibekukan. Bu Ratna mendapat satu pertanyaan terakhir dari Sari: tetap jalan, dikecilkan, atau ditunda? Kapasitas sudah diuji, backup terbaru sudah pernah dipulihkan, dan toko bisa menutup promo dengan satu flag. Bu Ratna memilih jalan. Inilah sistem yang menyambut hari itu:</p>
+<div class="scroll"><table>
+<tr><th>Bagian</th><th>Keadaan</th></tr>
+<tr><td>Server toko</td><td><code>app-1</code> sampai <code>app-4</code>, <code>db-1</code>, dan replica <code>db-2</code>. Semuanya dari kode, di lingkungan baru.</td></tr>
+<tr><td>Aplikasi</td><td>Tetap satu <a href="41-modular-monolith.html">modular monolith</a>, dengan pekerja latar dan RabbitMQ</td></tr>
+<tr><td>Pemantauan</td><td><code>pantau-1</code> terpisah, pemantau luar, dan alert server serta login asing</td></tr>
+<tr><td>Akses</td><td>Akun orang hanya bisa SSH dari kantor. Semua rahasia baru. Tidak ada kunci admin di server.</td></tr>
+<tr><td>Backup</td><td>WAL dan backup penuh di bucket baru, dump harian, disk A dan C bergantian setiap hari, disk B disimpan</td></tr>
+<tr><td>Orang</td><td>Dua orang jaga bergantian setiap delapan jam. Pemimpin dan penggantinya tertulis.</td></tr>
+<tr><td>Yang belum selesai</td><td>Tujuh tindakan bertanggal. Lima server lama masih disimpan sebagai bukti.</td></tr>
+</table></div>
+<p>Baris terakhir sama pentingnya dengan yang lain. Sistem yang siap bukan sistem tanpa kekurangan. Ia adalah sistem yang kekurangannya diketahui.</p>
+<h4>Hasilnya</h4>
+<div class="scroll"><table>
+<tr><th>Ukuran</th><th>Perkiraan atau batas</th><th>Hari promo</th></tr>
+<tr><td>Pesanan</td><td>50.000</td><td>48.720</td></tr>
+<tr><td>Puncak request per detik</td><td>5.600</td><td>5.140, pukul 20.05</td></tr>
+<tr><td>p99 katalog dan produk</td><td>500 ms</td><td>310 ms</td></tr>
+<tr><td>Checkout yang gagal karena sistem</td><td>Paling banyak 0,1%</td><td>0,04%</td></tr>
+<tr><td>Omzet</td><td>Rp7,5 miliar</td><td>Sekitar Rp7,3 miliar</td></tr>
+<tr><td>Pesanan hilang atau ganda</td><td>0</td><td>0</td></tr>
+</table></div>
+<p>Hari itu tidak sempurna. Pukul 20.14 alert <code>JobsTooOld</code> berbunyi: email konfirmasi terlambat sampai 22 menit, karena dua pekerja latar tidak cukup. Petugas piket membuka panduannya, menambah menjadi empat, dan antrean habis pukul 20.41. Checkout tidak terganggu, karena email sudah lama <a href="42-tabel-antrean-di-postgresql.html">dipisahkan dari checkout</a>. Dulu, layanan email yang bermasalah pernah menggagalkan 412 pesanan.</p>
+<p>Pukul 13.40, kunci penyedia pembayaran yang lama dicoba seseorang dari alamat asing. Jawabannya ditolak. Penyerangnya masih ada, dan pintunya tidak.</p>
+<p>Senin pagi, kamu membuka file baru: <code>docs/postmortems/email-promo-terlambat.md</code>. Setengah halaman, 20 menit, satu tindakan. Tidak ada yang perlu menyuruh.</p>
+
+<h3 id="k-perjalanan">Perjalananmu, dari satu server sampai hari ini</h3>
+<p>Di awal, kamu membuka terminal dan belajar memakai <code>ls</code>. Lihat apa yang terjadi sesudahnya:</p>
+<div class="scroll"><table>
+<tr><th>Babak</th><th>Toko saat itu</th><th>Yang kamu kuasai</th></tr>
+<tr><td>Pelajaran Dasar</td><td>Belum ada toko</td><td><a href="01-terminal-linux.html">Terminal</a>, <a href="02-git.html">Git</a>, <a href="03-cara-kerja-web.html">web</a>, <a href="05-docker-dasar.html">Docker</a>, <a href="06-typescript-dasar.html">TypeScript</a>, dan <a href="07-sql-dasar-dengan-postgresql.html">SQL</a></td></tr>
+<tr><td>1. Toko kecil</td><td>20 pesanan sehari, satu server, satu developer</td><td>Mengubah keluhan menjadi <a href="09-menulis-spesifikasi.html">spesifikasi</a>, menulis <a href="14-red-green-refactor.html">test lebih dulu</a>, menjaga data dengan <a href="16-transaction-database.html">transaction</a>, merilis, dan <a href="19-backup-database.html">membuat backup</a></td></tr>
+<tr><td>2. Toko ramai</td><td>500 pesanan sehari, promo 280 request per detik</td><td>Mengukur sebelum memperbaiki dengan <a href="25-log-metrik-dan-p99.html">p99</a>, <a href="26-index.html">index</a>, dan <a href="29-cache.html">cache</a>, menangani <a href="34-idempotency.html">pesanan ganda</a>, dan menjaga <a href="37-data-sensitif-pelanggan.html">data pelanggan</a></td></tr>
+<tr><td>3. Penjual nasional</td><td>10.000 pesanan sehari, 24 developer</td><td>Membagi kode dengan <a href="41-modular-monolith.html">batas modul</a>, menahan <a href="../index.html#p46">sharding</a> sampai dibutuhkan, dan menjadikan server sebagai <a href="49-infrastructure-as-code.html">kode</a></td></tr>
+<tr><td>4. Krisis</td><td>19 jam 30 menit mati, lalu 48.720 pesanan sehari</td><td><a href="50-menahan-serangan.html">Menahan</a>, <a href="51-memulihkan-sistem.html">memulihkan</a>, dan belajar tanpa mencari kambing hitam</td></tr>
+</table></div>
+<p>Teknologinya akan berganti. Lima kebiasaan ini dipakai di setiap babak, dan akan tetap berguna di tempat kerjamu:</p>
+<ol>
+<li><b>Tanya masalahnya dulu.</b> Permintaan pertama jarang berupa masalah yang sebenarnya.</li>
+<li><b>Coba yang termurah, lalu ukur.</b> Kadang jawabannya "belum perlu".</li>
+<li><b>Buktikan.</b> Backup yang belum dipulihkan, alert yang belum dipicu, dan kode yang belum diuji hanyalah dugaan.</li>
+<li><b>Tanyakan "kalau ini mati, bagaimana?"</b> sebelum benar-benar mati.</li>
+<li><b>Tulis alasannya.</b> Orang berikutnya, termasuk kamu tahun depan, tidak ikut rapat ini.</li>
+</ol>
+<p>Kamu belum menjadi ahli di semua hal itu, dan tidak perlu berpura-pura. Yang kamu punya sekarang adalah peta: ketika masalahnya muncul, kamu tahu namanya, tahu pilihan yang ada, dan tahu harus mulai dari mana.</p>
+
+<h3 id="k-hasil">Kembali ke Kasus</h3>
+<p>Empat pertanyaan Kamis pagi sekarang terjawab:</p>
+<ul>
+<li><b>Bu Ratna:</b> bukan siapa, tetapi tiga hal: jalan aman yang lambat, aturan yang tidak dijaga, dan kunci yang terlalu kuat. Biaya sebelum promo: satu disk Rp1,5 juta, dua server seminggu Rp440 ribu, uji beban Rp55 ribu, dan sekitar 18 jam kerja.</li>
+<li><b>Dimas:</b> lima dari 14 dikerjakan sebelum Sabtu, tujuh mendapat tanggal, dua ditolak.</li>
+<li><b>Bayu:</b> tidak satu pun dari lima perbaikan itu mengubah kode checkout. Kalau rusak, toko tetap berjalan. Dua server tambahan bisa dikeluarkan lagi dari daftar di Caddy.</li>
+<li><b>Sari:</b> menaruh kunci di sana masuk akal, karena jalan yang benar butuh dua hari. Sekarang jalan yang benar juga cepat.</li>
+</ul>
+<p>Minggu pagi, kantor hampir kosong. Dimas menempelkan cetakan grafik pesanan di dinding, di samping daftar tujuh tindakan yang belum selesai. Bayu mencabut disk A dan mencatat jamnya di buku. Lalu Bu Ratna datang membawa sarapan, melihat grafiknya lama-lama, dan bertanya kepadamu.</p>
+<div class="quote"><b>Bu Ratna <span>Pemilik toko</span></b>Dulu kita mulai dengan pesanan yang tercecer di chat. Kemarin hampir lima puluh ribu, dan tidak ada yang tercecer. Jadi, minggu depan kita perbaiki apa? Dan berapa biayanya?</div>
+<p>Kali ini, kamu yang membuka laptop dan menjawab.</p>
+<p><b>Cerita utama selesai di sini.</b></p>
+
+<details class="ref"><summary>Rujukan bagian ini</summary>
+<p class="note">Tujuan, kriteria sebelum kejadian, dan tanpa menyalahkan: <a href="https://sre.google/sre-book/postmortem-culture/">Google SRE, Postmortem Culture</a>. Satu pemilik dokumen, tindakan yang bisa diperiksa, memperbaiki sistem daripada orang, dan membagikan hasil: <a href="https://sre.google/workbook/postmortem-culture/">Google SRE Workbook, Postmortem Culture</a>. Bentuk dokumen, pemicu, dan bagian "Where we got lucky": <a href="https://sre.google/sre-book/example-postmortem/">Example Postmortem</a>.</p>
+<p class="note">Postmortem nyata dengan dua rantai "5 mengapa", dan keputusan tidak memuat nama karyawan: <a href="https://about.gitlab.com/blog/postmortem-of-database-outage-of-january-31/">GitLab</a>. Kritik terhadap metode itu: <a href="https://www.kitchensoap.com/2014/11/14/the-infinite-hows-or-the-dangers-of-the-five-whys/">John Allspaw, The Infinite Hows</a>.</p>
+<p class="note">Mengirim kode hasil skrip ke pemantau jadwal: <a href="https://healthchecks.io/docs/signaling_failures/">Healthchecks.io, Signaling failures</a>. Token dengan izin sempit, misalnya <code>droplet:read</code>: <a href="https://docs.digitalocean.com/reference/api/scopes/">DigitalOcean, API scopes</a>.</p>
+<p class="note">Batas waktu lima hari kerja, batas 15 menit, dan jatah satu dari lima hari adalah pilihan Sudut Dapur, bukan standar. Yang diuji: skrip pemeriksa, testnya, dan <code>AllowUsers</code> di Ubuntu 26.04 dengan jawaban penyedia tiruan, <code>durations.ts</code> di Node.js 24, serta <code>validate</code> dan <code>plan</code> di OpenTofu 1.13.13. Pemanggilan API penyedia sungguhan, cron, dan <code>apply</code> tidak dijalankan.</p>
+</details>
+</section>
+
+<section id="kuis"><h2>Kuis</h2>
+<script type="application/json">
+[
+["Apa ukuran sederhana bahwa sebuah postmortem berhasil?",["Dokumennya lebih dari lima halaman","Ada yang berubah di sistem sesudahnya","Orang yang keliru sudah ditegur"],1,"Kalau tidak ada yang berubah, keadaan yang menyebabkan gangguan masih ada."],
+["Mengapa pengingat \"jangan menaruh kunci di server uji\" tidak cukup?",["Grup kerja tidak dibaca siapa pun","Pengingat hanya berlaku untuk DevOps","Aturannya sudah tertulis sebelum serangan, dan tetap kalah"],2,"Jalan yang benar butuh dua hari, sedangkan tenggatnya minggu itu juga."],
+["Apa arti tanpa menyalahkan?",["Menganggap orang bertindak masuk akal dengan yang diketahuinya saat itu","Tidak ada yang bertanggung jawab atas apa pun","Nama pelaku hanya disebut kepada pemilik toko"],0,"Dengan begitu orang berani menceritakan bagian yang paling dibutuhkan."],
+["Di mana nama orang boleh muncul dalam postmortem?",["Di kolom penyebab","Di versi untuk pelanggan","Di kolom pemilik tindakan"],2,"Bertanggung jawab atas perbaikan berbeda dari disalahkan atas kejadian."],
+["Kalimat mana yang paling membantu perbaikan?",["Petugas piket ceroboh","Panduan menyuruh menyalakan ulang dan tidak menyebut tanda serangan","Petugas piket harusnya tahu ada serangan"],1,"Panduan bisa diubah. Kata \"harusnya\" hanya menilai dengan pengetahuan hari ini."],
+["Apa itu hindsight bias?",["Menilai keputusan lama dengan pengetahuan yang baru ada sekarang","Mengingat kejadian lebih buruk daripada kenyataannya","Menunda rapat sampai semua bukti lengkap"],0,"Saat itu tidak ada yang tahu akhir ceritanya."],
+["Kapan kriteria \"gangguan ini perlu postmortem\" ditulis?",["Sebelum ada gangguan","Setelah penyebabnya ditemukan","Saat pelanggan mengeluh"],0,"Kalau dibahas sesudahnya, selalu ada alasan untuk melewatkannya."],
+["Kejadian mana yang tetap perlu postmortem walaupun pembeli tidak merasakannya?",["Grafik CPU naik selama backup","Rilis biasa yang selesai tepat waktu","Data pelanggan terbaca orang yang tidak berhak"],2,"Data yang bocor masuk kriteria berapa pun jumlahnya. Hal yang hampir terjadi juga."],
+["Mengapa postmortem dibuat paling lambat beberapa hari setelah pulih?",["Supaya selesai sebelum gajian","Ingatan berubah, dan bukti makin sulit dikumpulkan","Karena log selalu dihapus setelah 24 jam"],1,"Tetapi jangan juga di tengah pemulihan, saat orang masih lelah."],
+["Mengapa garis waktu dikirim sebelum rapat?",["Agar peserta tidak perlu datang","Agar rapat dipakai mencari penyebab, bukan menyusun jam","Agar pelanggan bisa membacanya"],1,"Fakta disepakati di awal, lalu waktunya dipakai untuk hal yang lebih sulit."],
+["Baris garis waktu tidak punya bukti, hanya ingatan seseorang. Apa yang dilakukan?",["Dibuang agar dokumennya rapi","Ditulis seperti fakta","Ditulis dan ditandai sebagai ingatan"],2,"Pembaca harus bisa membedakan yang terbukti dari yang diduga."],
+["Dari mana garis waktu sebaiknya dimulai?",["Dari kejadian sebelum gejala, seperti saat uji-1 dibuat","Dari saat alert berbunyi","Dari saat toko buka lagi"],0,"Penyebab selalu lebih tua daripada gejalanya."],
+["Serangan tak terlihat 4 hari, lalu server terputus 14 menit setelah diketahui. Apa yang paling perlu diperbaiki?",["Seberapa cepat server diputus","Seberapa cepat rapat dimulai","Seberapa cepat serangan diketahui"],2,"Empat hari jauh lebih besar daripada 14 menit."],
+["Log memakai UTC, catatan memakai WIB. Bagaimana menghitung jaraknya?",["Anggap keduanya sama karena selisihnya kecil","Tulis zona waktu di setiap jam, lalu biarkan program menghitung","Pakai jam yang lebih awal"],1,"Selisihnya tujuh jam, cukup untuk membalik urutan kejadian."],
+["Mengapa pengembalian dana Rp77 juta tidak dijumlahkan sebagai kerugian toko?",["Itu uang pembeli yang pesanannya tidak dikirim","Jumlahnya terlalu kecil","Penyedia pembayaran yang menanggungnya"],0,"Mencampurnya membuat kerugian tampak lebih besar daripada kenyataan."],
+["Dampak mana yang tetap ditulis di atas walaupun tidak punya nilai rupiah?",["Data 1,5 juta pelanggan yang dianggap tersalin","Jumlah peserta rapat","Umur server lama"],0,"Yang sulit dihitung belum tentu ringan."],
+["Password akun uji tertebak. Itu termasuk apa?",["Akar masalah","Tindakan","Pemicu"],2,"Pemicu memulai gangguan. Akar masalah membuatnya menjadi besar."],
+["Mengapa menutup pemicunya saja tidak cukup?",["Pemicu tidak pernah bisa ditutup","Pemicu lain bisa memakai keadaan yang sama","Pemicu selalu berasal dari dalam tim"],1,"Besok bisa berupa celah library atau laptop yang hilang."],
+["Mengapa orang membuat server uji lewat panel, bukan lewat infra/?",["Mereka tidak tahu ada aturan","Jalan yang benar butuh dua hari, sedangkan panel dua menit","Panel lebih murah"],1,"Jalan aman yang lambat akan dikalahkan jalan pintas saat ada tenggat."],
+["Log SSH Rabu malam sudah tersalin ke pantau-1. Mengapa serangan tetap tidak diketahui?",["Log-nya ditulis dalam UTC","Penyerang menghapusnya dari sana","Tidak ada yang membaca atau memeriksa log itu"],2,"Mengumpulkan data berbeda dari melihatnya."],
+["Apa bahaya kunci yang bisa segalanya dan tidak pernah kedaluwarsa?",["Siapa pun yang membawanya langsung menjadi admin, dari mana saja","Kunci itu lebih lambat dipakai","Kunci itu tidak bisa disimpan di pengelola password"],0,"Izin sempit dan masa berlaku pendek membatasi kerugiannya."],
+["Apa batas utama \"5 mengapa\" dalam satu garis?",["Selalu butuh lebih dari sehari","Hanya bisa dipakai untuk serangan","Hanya mengikuti satu jalur, sehingga penyebab lain tidak terlihat"],2,"Tulis semua jawaban di setiap tingkat. Hasilnya pohon, bukan garis."],
+["Jawaban \"mengapa\" berakhir di \"kurang teliti\". Apa langkah berikutnya?",["Mencatatnya sebagai akar masalah","Bertanya apa yang membuat kekeliruan itu mudah terjadi","Mengadakan pelatihan ketelitian"],1,"Berhenti pada orang tidak menghasilkan sesuatu yang bisa diperbaiki."],
+["Mengapa \"bagaimana\" sering lebih baik daripada \"mengapa kamu\"?",["Orang menceritakan keadaan, bukan membela diri","Jawabannya selalu lebih pendek","Kata itu lebih mudah dicatat"],0,"\"Mengapa kamu\" terdengar seperti tuduhan."],
+["Bagaimana menguji calon akar masalah?",["Tanyakan apakah dampaknya jauh lebih kecil tanpa hal itu, dan apa buktinya","Pilih yang paling sering disebut di rapat","Pilih yang paling murah diperbaiki"],0,"Dugaan yang lolos uji ini layak mendapat tindakan."],
+["Mengapa yang berjalan baik juga ditulis?",["Agar rapat berakhir menyenangkan","Agar dokumennya lebih panjang","Agar hal yang menolong tidak dipotong saat berhemat"],2,"Disk offline pernah dipertanyakan, padahal itulah yang menyelamatkan toko."],
+["File cetak gudang kebetulan belum dihapus. Bagaimana mencatatnya?",["Sebagai bukti bahwa sistemnya aman","Sebagai keberuntungan yang perlu diganti dengan rencana","Tidak perlu dicatat"],1,"Lain kali kebetulan itu mungkin tidak ada."],
+["Tindakan mana yang ditulis dengan baik?",["Tim akan lebih memperhatikan backup","Bayu memasang object lock, tiga minggu setelah promo, dengan bukti hapus ditolak","Backup perlu ditingkatkan secepatnya"],1,"Ada satu pemilik, tenggat, dan hasil yang bisa diperiksa."],
+["Mengapa \"tim\" bukan pemilik tindakan yang baik?",["Tim tidak punya akses ke tiket","Tim terlalu mahal","Tidak ada satu orang yang merasa harus mengerjakannya"],2,"Satu nama boleh meminta bantuan, tetapi tetap satu yang menjawab."],
+["Alert untuk server asing termasuk tindakan jenis apa?",["Mengetahui lebih cepat","Mencegah","Mengganti kerugian"],0,"Alert tidak mencegah server dibuat, tetapi membuatnya terlihat dalam menit."],
+["Mengapa object lock ditunda sampai setelah promo?",["Object lock tidak berguna melawan ransomware","Bu Ratna menolak biayanya","Memindahkan semua backup dua hari sebelum promo terlalu berisiko"],2,"Sementara itu, salinan offline harian mengurangi risiko yang sama."],
+["Syarat mana yang harus dipenuhi perbaikan sebelum promo?",["Menyelesaikan semua akar masalah sekaligus","Bisa diuji, dan toko tetap berjalan jika perbaikan itu rusak","Diusulkan oleh orang paling senior"],1,"Perbaikan juga perubahan, dan perubahan bisa merusak."],
+["Mengapa uji beban termasuk lima tindakan prioritas?",["Kebutuhan yang melahirkan uji-1 masih ada, dan akan mencari jalan pintas lagi","Uji beban membuat password lebih kuat","Semua uji harus dilakukan hari Kamis"],0,"Jalan aman harus tersedia sebelum orang membutuhkannya."],
+["Mengapa usul melarang semua server uji ditolak?",["Kebutuhannya nyata, sehingga server uji akan disembunyikan","Penyedia server tidak mengizinkannya","Server uji tidak pernah berbahaya"],0,"Lebih baik jalan resminya dibuat cepat dan aman."],
+["Apa gunanya membekukan rilis sebelum promo?",["Server menjadi lebih cepat","Backup tidak perlu dibuat","Tidak ada perubahan baru yang bisa merusak toko pada jam tersibuk"],2,"Perbaikan untuk gangguan tetap boleh, dengan persetujuan pemimpin jaga."],
+["Apa yang dikerjakan sebelum menulis kode skrip pemeriksa?",["Jadwal cron","Aturan yang bisa diuji, lalu test yang gagal","Pengumuman ke pelanggan"],1,"Alurnya sama dengan fitur: identifikasi, spesifikasi, desain, test, kode."],
+["Penyedia server tidak bisa dihubungi. Apa yang harus dilaporkan skrip?",["Aman, karena tidak ada server asing","Gagal, karena keadaannya tidak diketahui","Tidak melaporkan apa pun"],1,"Tidak bisa memeriksa berbeda dari tidak ada masalah."],
+["Mengapa token di pantau-1 hanya boleh membaca daftar server?",["Agar skrip lebih cepat","Karena pantau-1 tidak punya internet","Kalau dicuri, tidak ada yang bisa diubah dengannya"],2,"Memberinya token admin mengulang salah satu akar masalah."],
+["Mengapa review menambahkan test untuk akun deploy?",["Tanpa itu, setiap rilis membunyikan alert dan akhirnya diabaikan","Akun deploy tidak boleh dipakai lagi","Akun deploy adalah milik penyerang"],0,"Alamat pipeline berganti, sedangkan key-nya hanya bisa menjalankan satu tugas."],
+["Kapan tindakan T2 boleh disebut selesai?",["Setelah kodenya digabungkan","Setelah tiketnya dibuat","Setelah alert dipicu dengan sengaja dan HP piket berbunyi"],2,"Selesai berarti terbukti, bukan hanya terpasang."],
+["Apa yang tidak dimasukkan ke versi untuk pelanggan?",["Apa yang sudah berubah","Celah yang belum ditutup dan nama karyawan","Apa artinya bagi mereka"],1,"Rincian itu membantu penyerang, dan tidak membantu pelanggan."],
+["Risiko tanpa object lock sudah tercatat sebelum serangan. Mengapa tidak menolong?",["Catatannya tidak punya pemilik dan tanggal","Catatannya terlalu panjang","Object lock belum ditemukan"],0,"Karena itu tindakan masuk ke backlog dan dibaca setiap Senin."],
+["Mengapa isi postmortem dipindahkan juga ke panduan?",["Orang piket membuka panduan pukul dua pagi, bukan dokumen postmortem","Panduan lebih mudah dihapus","Postmortem tidak boleh disimpan di Git"],0,"Pelajaran harus berada di tempat orang bertindak."],
+["Tujuh tindakan belum selesai saat promo dimulai. Apakah sistemnya siap?",["Tidak, semua tindakan harus selesai","Ya, karena tindakan itu tidak penting","Bisa siap, karena kekurangannya diketahui, bertanggal, dan ada penggantinya"],2,"Siap bukan berarti tanpa kekurangan."],
+["Email promo terlambat 22 menit. Mengapa pesanan tetap masuk?",["Email dimatikan selama promo","Email dikerjakan pekerja latar, terpisah dari checkout","Pembeli memesan lewat chat"],1,"Yang menumpuk adalah tugas email, bukan pesanan."],
+["Ulangan pelajaran 50: mengapa server yang diserang tidak langsung dinyalakan ulang?",["Server akan menjadi lebih lambat","Bukti di memorinya hilang, dan filenya tetap terkunci","Alert akan berhenti berbunyi"],1,"Karena itu panduan piket diubah: lihat dulu, lalu telepon."],
+["Ulangan pelajaran 50: apa yang dilakukan sebelum memutus server lewat firewall penyedia?",["Mengabari semua pelanggan","Menghapus pesan tebusan","Mencabut token penyedia yang dicuri"],2,"Dengan token itu, penyerang bisa membuka firewall lagi."],
+["Ulangan pelajaran 51: mengapa dump yang bisa dipulihkan belum tentu benar?",["Isinya bisa tidak lengkap atau sudah diubah","Dump selalu memuat pesanan ganda","Dump hanya berlaku satu minggu"],0,"Cocokkan dengan saksi dari luar, seperti penyedia pembayaran."],
+["Ulangan pelajaran 51: mengapa server lama tidak dibersihkan lalu dipakai lagi?",["Server lama terlalu mahal","Ubuntu tidak bisa dipasang dua kali","Tidak bisa dibuktikan bahwa semua perubahan penyerang sudah ditemukan"],2,"Server baru dari kode punya asal yang bisa diperiksa."]
+]
+</script>
+</section>
+
+<section id="sumber"><h2>Sumber dan lanjutan</h2>
+<p>Baca <a href="https://sre.google/workbook/postmortem-culture/">Google SRE Workbook, Postmortem Culture</a>. Bab itu menaruh postmortem yang buruk dan yang baik untuk kejadian yang sama, bersebelahan. Lalu baca <a href="https://about.gitlab.com/blog/postmortem-of-database-outage-of-january-31/">postmortem GitLab</a> sebagai contoh nyata dari tim yang memilih terbuka. Keduanya berbahasa Inggris.</p>
+<p>Lembar Ringkasan: <a href="../index.html#l12">Saat server diserang</a>, dari menahan sampai postmortem. Cetak dan simpan di dekat meja jaga.</p>
+<p>Lanjutannya bukan halaman berikutnya. Pilih satu gangguan kecil yang pernah kamu alami, di pekerjaan atau proyekmu sendiri, lalu tulis postmortem setengah halaman untuknya: dampak, garis waktu, satu akar masalah, dan satu tindakan dengan tanggal.</p>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+<nav class="pager" aria-label="Pindah pelajaran">
+<a href="51-memulihkan-sistem.html"><span>Sebelumnya</span>51. Memulihkan sistem</a>
+<a href="../index.html"><span>Berikutnya</span>Daftar pelajaran</a>
+</nav>
+</div>
+</article>
+</body>
+</html>

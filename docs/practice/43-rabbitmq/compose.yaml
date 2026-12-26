@@ -1,0 +1,60 @@
+name: praktik-rabbitmq
+
+# Setelan yang sama untuk semua program Node.js di bawah.
+x-app: &app
+  build: .
+  image: praktik-rabbitmq-app
+  init: true
+  environment:
+    AMQP_URL: amqp://latihan:latihan@rabbitmq
+  volumes:
+    - ./src:/app/src:ro
+  depends_on:
+    rabbitmq:
+      condition: service_healthy
+  healthcheck:                         # penerima sudah mendengarkan
+    test: ["CMD", "test", "-f", "/tmp/ready"]
+    interval: 1s
+    retries: 60
+
+services:
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: latihan
+      RABBITMQ_DEFAULT_PASS: latihan   # hanya untuk latihan
+    ports:
+      - "127.0.0.1:15672:15672"        # layar pengelola
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "nc", "-z", "127.0.0.1", "5672"]
+      interval: 2s
+      timeout: 3s
+      retries: 60
+
+  warehouse:
+    <<: *app
+    command: node src/receive.ts warehouse
+
+  finance:
+    <<: *app
+    command: node src/receive.ts finance
+
+  email:
+    <<: *app
+    command: node src/receive.ts email
+
+  support:
+    <<: *app
+    command: node src/receive.ts support
+    profiles: ["extra"]                # hanya jalan saat dipanggil
+
+  send:
+    <<: *app
+    entrypoint: ["node", "src/send.ts"]
+    profiles: ["extra"]
+
+volumes:
+  rabbitmq-data:
