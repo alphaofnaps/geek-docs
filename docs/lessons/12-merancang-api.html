@@ -128,7 +128,7 @@ console.log(body.success
 <tr><td><code>POST /orders</code></td><td>Membuat pesanan</td><td>201</td></tr>
 <tr><td><code>GET /health</code></td><td>Memeriksa apakah aplikasi dan database hidup</td><td>200</td></tr>
 </table></div>
-<p>Halaman admin butuh lebih banyak. Semuanya diawali <code>/admin</code>, agar bisa ditutup sekaligus. Dua yang pertama dibuat di halaman ini. Sisanya baru rancangan, dan mengikuti pola yang sama:</p>
+<p>Halaman admin butuh lebih banyak. Semuanya diawali <code>/admin</code> dan dilayani di port lain, 3002, agar tidak tercampur dengan alamat pembeli. Dua yang pertama dibuat di halaman ini. Sisanya baru rancangan, dan mengikuti pola yang sama:</p>
 <div class="scroll"><table>
 <tr><th>Alamat</th><th>Isi yang dikirim</th><th>Berhasil</th></tr>
 <tr><td><code>GET /admin/orders</code></td><td>Saring dengan <code>?status=paid</code></td><td>200</td></tr>
@@ -146,7 +146,7 @@ console.log(body.success
 <p>Membatalkan pesanan bisa saja ditulis <code>PATCH /admin/orders/1042</code> dengan <code>{"status":"cancelled"}</code>. Masalahnya, setiap perpindahan status di <a href="09-menulis-spesifikasi.html">spesifikasi</a> punya syarat dan data sendiri. Pengiriman butuh nomor resi, pembatalan butuh peminta dan mengembalikan stok. Karena itu setiap tindakan diberi alamat sendiri, dengan kata benda: <code>cancellation</code>, bukan <code>cancel</code>.</p>
 <h4>Bahaya: alamat yang isinya bisa ditebak</h4>
 <p>Tidak ada <code>GET /orders/1042</code> untuk pembeli. Nomor pesanan berurutan, dan toko belum punya akun. Siapa pun bisa mengganti angkanya menjadi 1041, lalu membaca nama dan alamat orang lain. Sebelum membuat alamat baru, tanyakan: siapa yang boleh membacanya, dan bagaimana server tahu itu benar orangnya?</p>
-<p>Alamat <code>/admin</code> juga <b>belum terlindung oleh kode ini</b>. Pengamannya adalah server depan yang menolak <code>/admin</code> dari internet, sehingga hanya terbuka lewat SSH. Itu dipasang di <a href="../index.html#p17">Menyiapkan server</a>. Sampai saat itu, jalankan hanya di laptop.</p>
+<p>Alamat <code>/admin</code> juga <b>belum meminta bukti apa pun</b>, padahal isinya nama pembeli. Karena itu programnya membuka dua port: 3000 untuk pembeli, 3002 untuk admin. Di <a href="17-menyiapkan-server.html">Menyiapkan server</a>, hanya 3000 yang diteruskan ke internet, sedangkan 3002 hanya terbuka lewat SSH. Meminta <code>/admin/orders</code> di port 3000 menghasilkan 404.</p>
 
 <h3 id="k-method">Memilih method: apa yang terjadi pada bendanya?</h3>
 <p>Arti setiap method sudah ada di <a href="03-cara-kerja-web.html#k-method">pelajaran 3</a>. Saat merancang, pilih dengan urutan pertanyaan ini:</p>
@@ -337,7 +337,7 @@ export async function readJson(
 import type { FieldError } from "../http.ts";
 
 export type OrderItemRequest = { productId: number; quantity: number };
-export type OrderRequest = {
+export type NewOrder = {
   name: string;
   phone: string;
   address: string;
@@ -346,7 +346,7 @@ export type OrderRequest = {
 
 const MAX_ID = 2_147_483_647; // batas integer di PostgreSQL
 
-export function parseOrderRequest(value: unknown): OrderRequest {
+export function parseNewOrder(value: unknown): NewOrder {
   const body = isObject(value) ? value : {};
   const errors: FieldError[] = [];
 
@@ -488,7 +488,7 @@ export function parseChoice(
 }</pre>
 <p><code>limit=500</code> ditolak, bukan diam-diam dikecilkan menjadi 100. Pemakai yang mengira menerima 500 baris akan kehilangan data tanpa tahu. Nama yang tidak dikenal diabaikan, karena tautan dari media sosial sering membawa tambahan seperti <code>utm_source</code>.</p>
 <p>Lalu <code>src/catalog/products.ts</code>:</p>
-<pre>import { db } from "../db.ts";
+<pre>import { pool } from "../db.ts";
 import { notFound } from "../http.ts";
 import { parseChoice, parsePaging } from "../list-query.ts";
 
@@ -516,7 +516,7 @@ export async function listProducts(query: URLSearchParams) {
   const sort = parseChoice(query, "sort", Object.keys(SORTS)) ?? "name";
   const category = query.get("category");
 
-  const found = await db.query&lt;Product&gt;(
+  const found = await pool.query&lt;Product&gt;(
     `SELECT ${COLUMNS}
      FROM products p JOIN stock s ON s.product_id = p.id
      WHERE p.is_active
@@ -525,7 +525,7 @@ export async function listProducts(query: URLSearchParams) {
      LIMIT $2 OFFSET $3`,
     [category, limit, offset],
   );
-  const counted = await db.query&lt;{ total: number }&gt;(
+  const counted = await pool.query&lt;{ total: number }&gt;(
     `SELECT count(*)::integer AS total
      FROM products p JOIN stock s ON s.product_id = p.id
      WHERE p.is_active
@@ -538,7 +538,7 @@ export async function listProducts(query: URLSearchParams) {
 }
 
 export async function getProduct(id: number): Promise&lt;Product&gt; {
-  const found = await db.query&lt;Product&gt;(
+  const found = await pool.query&lt;Product&gt;(
     `SELECT ${COLUMNS}
      FROM products p JOIN stock s ON s.product_id = p.id
      WHERE p.is_active AND p.id = $1`,
@@ -571,8 +571,8 @@ GET /admin/orders?limit=2&amp;page=2   1048, 1047</pre>
     { "product_id": 3, "name": "Spatula kayu",
       "quantity": 2, "unit_price": 25000 }
   ],
-  "created_at": "2026-12-26T08:20:13.590Z",
-  "payment_due_at": "2026-12-27T08:20:13.590Z"
+  "created_at": "2026-12-26T08:23:19.162Z",
+  "payment_due_at": "2026-12-27T08:23:19.162Z"
 }</pre>
 <div class="scroll"><table>
 <tr><th>Hal</th><th>Aturan toko</th><th>Yang dihindari</th></tr>
@@ -584,13 +584,13 @@ GET /admin/orders?limit=2&amp;page=2   1048, 1047</pre>
 <tr><td>Kosong</td><td>Daftar kosong adalah <code>[]</code>; nilai yang diketahui tidak ada adalah <code>null</code></td><td><code>""</code>, <code>0</code>, atau <code>"-"</code> sebagai pengganti "tidak ada"</td></tr>
 </table></div>
 <p>Huruf <code>Z</code> di akhir berarti UTC. Angka itu tidak perlu dibaca pembeli. Halaman yang mengubahnya menjadi waktu setempat:</p>
-<pre>const createdAt = "2026-12-26T08:20:13.590Z";
+<pre>const createdAt = "2026-12-26T08:23:19.162Z";
 new Date(createdAt).toLocaleString("id-ID", {
   dateStyle: "long",
   timeStyle: "short",
   timeZone: "Asia/Jakarta",
 });</pre>
-<pre>26 Desember 2026 pukul 15.20</pre>
+<pre>26 Desember 2026 pukul 15.23</pre>
 <p>API mengirim data, dan halaman mengatur tampilannya. Karena itu rupiah juga dikirim sebagai angka, lalu ditulis "Rp170.000" di halaman.</p>
 <p><b>Kirim hanya yang dibutuhkan.</b> Jawaban di atas tidak mengulang nama, HP, dan alamat Tika. Jangan mengirim <code>SELECT *</code>: kolom baru yang rahasia akan ikut terkirim tanpa ada yang sadar. Sebutkan kolomnya satu per satu.</p>
 
@@ -603,14 +603,14 @@ table: customers</pre>
 <pre>{
   "error": "Terjadi gangguan",
   "code": "internal_error",
-  "request_id": "5f018bb7-9507-4618-981c-19f7d63bee55"
+  "request_id": "92901fb8-e64d-4a2e-b9e1-1e8745f6990a"
 }</pre>
 <p>Rinciannya tidak hilang. Developer menemukannya di log dengan kode yang sama:</p>
-<pre>5f018bb7-9507-4618-981c-19f7d63bee55 Error: getaddrinfo ENOTFOUND db
+<pre>92901fb8-e64d-4a2e-b9e1-1e8745f6990a Error: getaddrinfo ENOTFOUND db
     at /app/node_modules/pg-pool/index.js:45:11
     ...
-    at async priceItems (file:///app/src/orders/orders.ts:70:17)
-    at async createOrder (file:///app/src/orders/orders.ts:16:17)</pre>
+    at async priceItems (file:///app/src/orders/create-order.ts:70:17)
+    at async createOrder (file:///app/src/orders/create-order.ts:16:17)</pre>
 <ul>
 <li><b>Yang tidak boleh keluar</b>: stack trace, SQL, nama tabel, path file, versi program, dan data orang lain.</li>
 <li><b>Log juga dibaca orang.</b> <code>sendError</code> hanya menulis <code>error.stack</code>. Field <code>detail</code> yang memuat nomor HP tidak ikut. Log yang lebih rapi dibahas di <a href="25-log-metrik-dan-p99.html">pelajaran 25</a>.</li>
@@ -622,13 +622,13 @@ table: customers</pre>
 <p>Tiga file pendek lebih dulu. <code>src/db.ts</code> membuka koneksi ke database:</p>
 <pre>import pg from "pg";
 
-export const db = new pg.Pool({
+export const pool = new pg.Pool({
   connectionString: process.env.DATABASE_URL,
-  connectionTimeoutMillis: 3000,
+  connectionTimeoutMillis: 5000,
 });
 
 // Tanpa ini, koneksi menganggur yang putus mematikan aplikasi.
-db.on("error", (error) =&gt; console.error("Koneksi putus:", error.message));</pre>
+pool.on("error", (error) =&gt; console.error("Koneksi putus:", error.message));</pre>
 <p><code>src/orders/price.ts</code> menghitung uang, dan tidak mengenal HTTP maupun database. Karena terpisah, fungsi ini mudah diuji di <a href="../index.html#p14">pelajaran 14</a>:</p>
 <pre>export type PricedLine = { unitPrice: number; quantity: number };
 
@@ -639,7 +639,7 @@ export function calculateTotal(lines: PricedLine[]): number {
   );
 }</pre>
 <p><code>src/admin/orders.ts</code> memberi daftar pesanan untuk halaman admin:</p>
-<pre>import { db } from "../db.ts";
+<pre>import { pool } from "../db.ts";
 import { parseChoice, parsePaging } from "../list-query.ts";
 
 const STATUSES = [
@@ -649,7 +649,7 @@ const STATUSES = [
 export async function listOrders(query: URLSearchParams) {
   const { page, limit, offset } = parsePaging(query);
   const status = parseChoice(query, "status", STATUSES);
-  const found = await db.query(
+  const found = await pool.query(
     `SELECT id::integer, source, status, total,
             recipient_name, created_at
      FROM orders
@@ -658,7 +658,7 @@ export async function listOrders(query: URLSearchParams) {
      LIMIT $2 OFFSET $3`,
     [status, limit, offset],
   );
-  const counted = await db.query&lt;{ total: number }&gt;(
+  const counted = await pool.query&lt;{ total: number }&gt;(
     `SELECT count(*)::integer AS total FROM orders
      WHERE $1::text IS NULL OR status = $1`,
     [status],
@@ -667,11 +667,11 @@ export async function listOrders(query: URLSearchParams) {
     data: found.rows, page, limit, total: counted.rows[0]?.total ?? 0,
   };
 }</pre>
-<p>Lalu <code>src/orders/orders.ts</code>, tempat pesanan dibuat:</p>
-<pre>import { db } from "../db.ts";
+<p>Lalu <code>src/orders/create-order.ts</code>, tempat pesanan dibuat:</p>
+<pre>import { pool } from "../db.ts";
 import { ApiError, invalidInput } from "../http.ts";
 import type { FieldError } from "../http.ts";
-import type { OrderRequest } from "./order-request.ts";
+import type { NewOrder } from "./order-request.ts";
 import { calculateTotal } from "./price.ts";
 
 const PAYMENT_HOURS = 24; // aturan A5 di spesifikasi
@@ -681,15 +681,15 @@ type ProductRow = {
 };
 
 export async function createOrder(
-  request: OrderRequest, source: "website" | "chat",
+  order: NewOrder, source: "website" | "chat",
 ) {
-  const lines = await priceItems(request);
+  const lines = await priceItems(order);
   const total = calculateTotal(lines);
 
   // Belum aman: jika gagal di tengah, sebagian sudah tersimpan,
   // dan dua pembeli bisa lolos bersamaan. Dibereskan di pelajaran 16.
-  const customerId = await findOrCreateCustomer(request);
-  const saved = await db.query&lt;{
+  const customerId = await findOrCreateCustomer(order);
+  const saved = await pool.query&lt;{
     id: string; status: string; created_at: Date;
   }&gt;(
     `INSERT INTO orders (customer_id, source, total, recipient_name,
@@ -697,33 +697,33 @@ export async function createOrder(
      VALUES ($1, $2, $3, $4, $5, $6)
      RETURNING id, status, created_at`,
     [customerId, source, total,
-      request.name, request.phone, request.address],
+      order.name, order.phone, order.address],
   );
-  const order = saved.rows[0]!;
+  const row = saved.rows[0]!;
   for (const line of lines) {
-    await db.query(
+    await pool.query(
       `INSERT INTO order_items
          (order_id, product_id, quantity, unit_price)
        VALUES ($1, $2, $3, $4)`,
-      [order.id, line.productId, line.quantity, line.unitPrice],
+      [row.id, line.productId, line.quantity, line.unitPrice],
     );
-    await db.query(
+    await pool.query(
       `UPDATE stock SET quantity = quantity - $2
        WHERE product_id = $1`,
       [line.productId, line.quantity],
     );
   }
-  await db.query(
+  await pool.query(
     `INSERT INTO order_status_history (order_id, to_status, changed_by)
      VALUES ($1, 'pending_payment', $2)`,
-    [order.id, source === "website" ? "customer" : "owner"],
+    [row.id, source === "website" ? "customer" : "owner"],
   );
 
-  const dueAt = new Date(order.created_at);
+  const dueAt = new Date(row.created_at);
   dueAt.setUTCHours(dueAt.getUTCHours() + PAYMENT_HOURS);
   return {
-    id: Number(order.id), // bigint datang sebagai teks
-    status: order.status,
+    id: Number(row.id), // bigint datang sebagai teks
+    status: row.status,
     total,
     items: lines.map((line) =&gt; ({
       product_id: line.productId,
@@ -731,13 +731,13 @@ export async function createOrder(
       quantity: line.quantity,
       unit_price: line.unitPrice,
     })),
-    created_at: order.created_at,
+    created_at: row.created_at,
     payment_due_at: dueAt,
   };
 }
 
-async function priceItems({ items }: OrderRequest) {
-  const found = await db.query&lt;ProductRow&gt;(
+async function priceItems({ items }: NewOrder) {
+  const found = await pool.query&lt;ProductRow&gt;(
     `SELECT p.id, p.name, p.price, s.quantity AS stock
      FROM products p JOIN stock s ON s.product_id = p.id
      WHERE p.is_active AND p.id = ANY($1)`,
@@ -776,13 +776,13 @@ async function priceItems({ items }: OrderRequest) {
 }
 
 async function findOrCreateCustomer(
-  { name, phone, address }: OrderRequest,
+  { name, phone, address }: NewOrder,
 ): Promise&lt;number&gt; {
-  const known = await db.query&lt;{ id: number }&gt;(
+  const known = await pool.query&lt;{ id: number }&gt;(
     "SELECT id FROM customers WHERE phone = $1", [phone],
   );
   if (known.rows[0]) return known.rows[0].id;
-  const created = await db.query&lt;{ id: number }&gt;(
+  const created = await pool.query&lt;{ id: number }&gt;(
     `INSERT INTO customers (name, phone, address)
      VALUES ($1, $2, $3) RETURNING id`,
     [name, phone, address],
@@ -791,30 +791,28 @@ async function findOrCreateCustomer(
 }</pre>
 <p><code>priceItems</code> memeriksa semua barang sebelum apa pun ditulis. Jadi pesanan yang ditolak tidak meninggalkan sisa, sesuai aturan A1: semua stok cukup, atau seluruh pesanan ditolak. <code>payment_due_at</code> berasal dari aturan A5, batas transfer 24 jam.</p>
 <p><b>Dua kelemahan sengaja dibiarkan</b>, dan ditandai di komentarnya. Kalau server mati setelah pesanan ditulis, isinya bisa tidak lengkap. Kalau dua pembeli memeriksa stok pada saat yang sama, keduanya bisa lolos. Bentuk API-nya tidak berubah saat ini diperbaiki di <a href="../index.html#p16">Transaction database</a>.</p>
-<p>Terakhir, <code>src/server.ts</code> mencocokkan alamat dan method:</p>
+<p>Terakhir, <code>src/server.ts</code> mencocokkan alamat dan method. Satu program membuka dua port, dan masing-masing hanya mengenal alamatnya sendiri:</p>
 <pre>import { createServer } from "node:http";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { listOrders } from "./admin/orders.ts";
 import { getProduct, listProducts } from "./catalog/products.ts";
-import { db } from "./db.ts";
+import { pool } from "./db.ts";
 import {
   ApiError, notFound, readJson, sendError, sendJson,
 } from "./http.ts";
-import { parseOrderRequest } from "./orders/order-request.ts";
-import { createOrder } from "./orders/orders.ts";
+import { createOrder } from "./orders/create-order.ts";
+import { parseNewOrder } from "./orders/order-request.ts";
 
-const port = Number(process.env.PORT ?? 3000);
+type Handler = (
+  request: IncomingMessage, response: ServerResponse, url: URL,
+) =&gt; Promise&lt;void&gt;;
 
-async function handle(
-  request: IncomingMessage, response: ServerResponse,
-): Promise&lt;void&gt; {
-  const url = URL.parse(request.url ?? "/", "http://localhost");
-  if (!url) throw notFound("Alamat tidak ditemukan");
+const handleShop: Handler = async (request, response, url) =&gt; {
   const path = url.pathname;
 
   if (path === "/health") {
     allow(request, response, "GET");
-    await db.query("SELECT 1").catch(() =&gt; {
+    await pool.query("SELECT 1").catch(() =&gt; {
       throw new ApiError(503, "unavailable", "Toko sedang bermasalah");
     });
     sendJson(response, 200, { status: "ok" });
@@ -833,21 +831,25 @@ async function handle(
   }
   if (path === "/orders") {
     allow(request, response, "POST");
-    const input = parseOrderRequest(await readJson(request));
-    sendJson(response, 201, await createOrder(input, "website"));
+    const order = parseNewOrder(await readJson(request));
+    sendJson(response, 201, await createOrder(order, "website"));
     return;
   }
-  if (path === "/admin/orders") {
+  throw notFound("Alamat tidak ditemukan");
+};
+
+const handleAdmin: Handler = async (request, response, url) =&gt; {
+  if (url.pathname === "/admin/orders") {
     if (allow(request, response, "GET", "POST") === "GET") {
       sendJson(response, 200, await listOrders(url.searchParams));
       return;
     }
-    const input = parseOrderRequest(await readJson(request));
-    sendJson(response, 201, await createOrder(input, "chat"));
+    const order = parseNewOrder(await readJson(request));
+    sendJson(response, 201, await createOrder(order, "chat"));
     return;
   }
   throw notFound("Alamat tidak ditemukan");
-}
+};
 
 function allow(
   request: IncomingMessage, response: ServerResponse,
@@ -861,13 +863,21 @@ function allow(
     `Alamat ini hanya menerima ${methods.join(", ")}`);
 }
 
-const server = createServer((request, response) =&gt; {
-  handle(request, response).catch((error: unknown) =&gt; {
-    sendError(response, error);
+function listen(name: string, port: number, handle: Handler): void {
+  const server = createServer(async (request, response) =&gt; {
+    try {
+      const url = URL.parse(request.url ?? "/", "http://localhost");
+      if (!url) throw notFound("Alamat tidak ditemukan");
+      await handle(request, response, url);
+    } catch (error) {
+      sendError(response, error);
+    }
   });
-});
+  server.listen(port, () =&gt; console.log(`${name} siap di port ${port}`));
+}
 
-server.listen(port, () =&gt; console.log(`Toko siap di port ${port}`));</pre>
+listen("Toko", Number(process.env.PORT ?? 3000), handleShop);
+listen("Admin", Number(process.env.ADMIN_PORT ?? 3002), handleAdmin);</pre>
 <p>Baca satu cabang, misalnya <code>/orders</code>: periksa method, baca JSON, periksa isinya, buat pesanan, jawab 201. Kalau salah satu langkah gagal, langkah berikutnya tidak dijalankan, dan semua kegagalan berakhir di <code>sendError</code>. Tidak ada lagi jalan yang menjawab 200 setelah gagal.</p>
 <p>201 biasanya disertai header <code>Location</code> berisi alamat benda baru. Di sini tidak, karena pembeli memang belum punya alamat untuk melihat pesanannya.</p>
 
@@ -1166,7 +1176,7 @@ pwd</pre>
 <tr><td><code>src/http.ts</code></td><td><a href="#k-error">Format error</a></td></tr>
 <tr><td><code>src/orders/order-request.ts</code></td><td><a href="#k-validasi">Validasi input</a></td></tr>
 <tr><td><code>src/list-query.ts</code>, <code>src/catalog/products.ts</code></td><td><a href="#k-daftar">Pagination</a></td></tr>
-<tr><td><code>src/db.ts</code>, <code>src/orders/price.ts</code>, <code>src/admin/orders.ts</code>, <code>src/orders/orders.ts</code>, <code>src/server.ts</code></td><td><a href="#k-rangkai">Merangkai server</a></td></tr>
+<tr><td><code>src/db.ts</code>, <code>src/orders/price.ts</code>, <code>src/admin/orders.ts</code>, <code>src/orders/create-order.ts</code>, <code>src/server.ts</code></td><td><a href="#k-rangkai">Merangkai server</a></td></tr>
 <tr><td><code>src/checkout.ts</code></td><td><a href="#k-pemakai">Di sisi pemakai</a></td></tr>
 <tr><td><code>docs/openapi.yaml</code></td><td><a href="#k-openapi">OpenAPI</a></td></tr>
 <tr><td><code>db/schema.sql</code></td><td>Tiga blok <code>CREATE TABLE</code> di <a href="11-merancang-tabel.html#k-skema">pelajaran 11</a>, berurutan</td></tr>
@@ -1232,6 +1242,7 @@ services:
       DATABASE_URL: postgres://postgres:latihan@db:5432/toko
     ports:
       - "127.0.0.1:3000:3000"
+      - "127.0.0.1:3002:3002"
     depends_on:
       db:
         condition: service_healthy
@@ -1276,8 +1287,8 @@ Content-Type: application/json; charset=utf-8
 
 {"id":1042,"status":"pending_payment","total":170000,
  "items":[...],
- "created_at":"2026-12-26T08:20:13.590Z",
- "payment_due_at":"2026-12-27T08:20:13.590Z"}</pre>
+ "created_at":"2026-12-26T08:23:19.162Z",
+ "payment_due_at":"2026-12-27T08:23:19.162Z"}</pre>
 <h4>4. Ulangi pesanan Bu Ratna</h4>
 <p>Dua set pisau, padahal stoknya satu:</p>
 <pre>curl -i --json '{"name":"Bu Ratna","phone":"0000-0000-0009",
@@ -1322,19 +1333,21 @@ Allow: GET
 <p>Semuanya memakai bentuk yang sama. Kiriman pertama mendapat empat kesalahan sekaligus.</p>
 <h4>6. Jalankan sebagai halaman checkout</h4>
 <pre>docker compose exec app node src/checkout.ts
-curl "http://localhost:3000/admin/orders?status=pending_payment"</pre>
+curl http://localhost:3000/admin/orders
+curl "http://localhost:3002/admin/orders?status=pending_payment"</pre>
 <pre>Pesanan 1043 dibuat. Transfer Rp85000.
 Stok tidak cukup. Stok Set pisau dapur tinggal 1
 Ada isian yang perlu diperbaiki. Jumlah harus bilangan bulat 1 sampai 20
+{"error":"Alamat tidak ditemukan","code":"not_found"}
 {"data":[
   {"id":1043,"source":"website","status":"pending_payment",
    "total":85000,"recipient_name":"Bu Ratna",
-   "created_at":"2026-12-26T08:20:13.982Z"},
+   "created_at":"2026-12-26T08:23:19.530Z"},
   {"id":1042,"source":"website","status":"pending_payment",
    "total":170000,"recipient_name":"Tika",
-   "created_at":"2026-12-26T08:20:13.590Z"}],
+   "created_at":"2026-12-26T08:23:19.162Z"}],
  "page":1,"limit":20,"total":2}</pre>
-<p>Baris kedua adalah Kasus kita: gagal, disebut gagal, beserta alasannya. Jawaban terakhir, daftar admin, berisi dua pesanan yang benar, tanpa sisa dari pesanan yang ditolak.</p>
+<p>Baris kedua adalah Kasus kita: gagal, disebut gagal, beserta alasannya. Baris keempat menunjukkan bahwa port pembeli tidak mengenal alamat admin. Jawaban terakhir, daftar admin di port 3002, berisi dua pesanan yang benar, tanpa sisa dari pesanan yang ditolak.</p>
 <h4>7. Matikan database</h4>
 <pre>docker compose stop db
 curl -i http://localhost:3000/products/1
@@ -1347,7 +1360,7 @@ docker compose start db</pre>
 <p>Simpan foldernya. Kode ini berguna sebagai pembanding di pelajaran berikutnya.</p>
 <h4>Kalau hasilmu berbeda</h4>
 <ul>
-<li><b>"port is already allocated"</b>: port 3000 dipakai latihan lain. Hentikan jika itu milikmu, atau ganti bagian depannya di <code>compose.yaml</code> menjadi <code>127.0.0.1:3001:3000</code>, lalu buka port 3001.</li>
+<li><b>"port is already allocated"</b>: port 3000 dipakai latihan lain. Hentikan jika itu milikmu, atau ganti bagian depannya di <code>compose.yaml</code> menjadi <code>127.0.0.1:3001:3000</code>, lalu buka port 3001. Untuk 3002, caranya sama.</li>
 <li><b><code>relation "products" does not exist</code></b> di log, atau <code>db</code> berhenti sendiri: <code>schema.sql</code> belum benar saat pertama kali dinyalakan. Perbaiki, jalankan <code>docker compose down -v</code>, lalu nyalakan lagi. Penyebabnya ada di <code>docker compose logs db</code>.</li>
 <li><b>Perubahan kode tidak terlihat</b>: kodenya disalin ke image. Ulangi <code>docker compose up -d --build --wait</code>.</li>
 <li><b><code>Cannot find module</code></b>: nama atau folder filenya berbeda dari tabel di langkah 1.</li>
