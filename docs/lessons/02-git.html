@@ -1,0 +1,1029 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>2. Git: menyimpan riwayat perubahan</title>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/site.js"></script>
+</head>
+<body>
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Pelajaran Dasar · Pelajaran 2</div>
+<h1>Git: menyimpan riwayat perubahan</h1>
+<p class="meta">Buka lagi bila perlu: <a href="01-terminal-linux.html">1. Terminal Linux</a></p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="tujuan"><h2>Tujuan</h2>
+<p>Git adalah program yang mencatat setiap perubahan pada file: apa yang berubah, siapa yang mengubah, kapan, dan mengapa. Dengan catatan itu, kamu bisa melihat isi lama, membatalkan kesalahan, dan bekerja bersama orang lain tanpa saling menimpa.</p>
+<p>Setelah pelajaran ini, kamu bisa:</p>
+<ul>
+<li>menyimpan perubahan dengan pesan yang jelas, lalu membaca riwayatnya;</li>
+<li>menjaga agar rahasia dan file sementara tidak ikut tersimpan;</li>
+<li>mengerjakan perubahan di branch, menggabungkannya, dan menyelesaikan conflict;</li>
+<li>berbagi kode lewat remote dan pull request;</li>
+<li>memilih cara membatalkan yang aman untuk tiap keadaan;</li>
+<li>tahu apa yang harus dilakukan jika rahasia telanjur tersimpan.</li>
+</ul>
+<p>Perintah yang dipakai setiap hari hanya sekitar sepuluh. Sisanya cukup kamu kenali, lalu buka lagi halaman ini saat butuh.</p>
+</section>
+
+<section id="konsep"><h2>Konsep: Git</h2>
+<p>Contoh di bagian ini memakai satu folder kecil berisi keterangan toko. Cukup dibaca dulu. Di bagian <a href="#coba">Coba sendiri</a> kamu mengetik perintahnya.</p>
+<p>Hasilnya disalin dari Git 2.53 di Ubuntu 26.04. Seperti di pelajaran 1, <code>$</code> adalah prompt dan tidak ikut diketik. Server GitHub di contoh ini ditiru dengan server Git lain, jadi GitHub sungguhan bisa menampilkan beberapa baris tambahan yang diawali <code>remote:</code>. Baris kemajuan seperti "Enumerating objects" tidak ditampilkan.</p>
+
+<h3 id="k-guna">Mengapa butuh riwayat</h3>
+<p>Tanpa Git, orang menyimpan salinan seperti ini:</p>
+<pre>info-toko.txt
+info-toko-baru.txt
+info-toko-baru-FIX.txt
+info-toko-baru-FIX-2.txt</pre>
+<p>Beberapa minggu kemudian, tidak ada yang tahu apa beda keempatnya dan mana yang dipakai. Jika dua orang mengubah file yang sama, salah satu hasil kerja hilang.</p>
+<p>Dengan Git, filenya tetap satu. Versi lamanya ada di riwayat, dan riwayat itu bisa menjawab pertanyaan yang sering muncul di pekerjaan:</p>
+<div class="scroll"><table>
+<tr><th>Pertanyaan</th><th>Dijawab dengan</th></tr>
+<tr><td>Apa saja yang berubah sejak kemarin?</td><td><code>git log</code> dan <code>git diff</code></td></tr>
+<tr><td>Siapa yang menambah baris ini, dan mengapa?</td><td><code>git show</code> dan pesan commit</td></tr>
+<tr><td>Perubahan kemarin merusak sesuatu. Bagaimana membatalkannya?</td><td><code>git revert</code></td></tr>
+<tr><td>Versi mana yang sekarang dipakai pembeli?</td><td>Tag</td></tr>
+</table></div>
+<p>Git dan GitHub adalah dua hal berbeda. <b>Git</b> adalah program di komputermu dan bisa bekerja tanpa internet. <b>GitHub</b> adalah layanan untuk menyimpan salinannya secara online dan bekerja bersama. GitLab dan Bitbucket adalah layanan lain yang serupa.</p>
+<p class="note"><b>Git bukan pengganti backup data.</b> Git cocok untuk kode dan teks. Isi database, foto pelanggan, dan file besar disimpan dan dicadangkan dengan cara lain.</p>
+
+<h3 id="k-siap">Memasang dan mengatur identitas</h3>
+<p>Periksa dulu apakah Git sudah ada. Di Ubuntu, pasang jika belum:</p>
+<pre>$ git --version
+git version 2.53.0
+$ sudo apt install git</pre>
+<p>Setiap simpanan mencatat nama dan email pembuatnya. Karena itu, atur identitasmu sekali di setiap komputer:</p>
+<pre>$ git config --global user.name "Budi"
+$ git config --global user.email "budi@example.com"
+$ git config --global init.defaultBranch main
+$ git config --global core.editor nano
+$ git config --global --list
+user.name=Budi
+user.email=budi@example.com
+init.defaultbranch=main
+core.editor=nano</pre>
+<div class="scroll"><table>
+<tr><th>Pengaturan</th><th>Gunanya</th></tr>
+<tr><td><code>user.name</code>, <code>user.email</code></td><td>Identitas yang tercatat di setiap commit</td></tr>
+<tr><td><code>init.defaultBranch main</code></td><td>Branch pertama bernama <code>main</code>, seperti di GitHub</td></tr>
+<tr><td><code>core.editor nano</code></td><td>Git membuka <code>nano</code> saat butuh kamu menulis pesan</td></tr>
+</table></div>
+<p><code>--global</code> berarti berlaku untuk semua folder di akunmu. Tanpa <code>--global</code>, pengaturan hanya berlaku di folder proyek itu. Ini berguna jika email kerja dan email pribadimu berbeda.</p>
+<p>Identitas ini hanya catatan, bukan login. Git tidak memeriksa kebenarannya. Emailnya juga terlihat oleh semua orang yang bisa membuka riwayat, jadi pakai email yang memang boleh dilihat. GitHub menyediakan alamat pengganti untuk menyembunyikan email asli; lihat <a href="https://docs.github.com/en/account-and-profile/how-tos/email-preferences/setting-your-commit-email-address">panduannya</a>.</p>
+
+<h3 id="k-init">Repository: folder yang punya riwayat</h3>
+<p><b>Repository</b> (sering disingkat repo) adalah folder yang riwayatnya dicatat Git. Ada dua cara memilikinya: membuat baru dengan <code>git init</code>, atau menyalin yang sudah ada dengan <code>git clone</code>. Clone dibahas di bagian <a href="#k-remote">Remote</a>.</p>
+<pre>$ mkdir toko-web
+$ cd toko-web
+$ git init
+Initialized empty Git repository in /home/budi/toko-web/.git/
+$ ls -a
+.
+..
+.git</pre>
+<p>Seluruh riwayat disimpan di folder tersembunyi <code>.git</code>. Jangan mengubah isinya dengan tangan. Jika <code>.git</code> dihapus, file terakhirmu tetap ada, tetapi <b>semua riwayat di komputer itu hilang</b>.</p>
+<p>Jalankan <code>git init</code> di dalam folder proyek, bukan di folder utama <code>~</code>. Kalau tidak, Git menganggap semua file pribadimu bagian dari proyek.</p>
+<p>Perintah yang paling sering dipakai adalah <code>git status</code>. Perintah ini aman, tidak mengubah apa pun, dan biasanya menyebut langkah berikutnya:</p>
+<pre>$ git status
+On branch main
+
+No commits yet
+
+nothing to commit (create/copy files and use "git add" to track)</pre>
+
+<h3 id="k-staging">Staging dan commit: menyimpan dalam dua langkah</h3>
+<p><b>Commit</b> adalah satu simpanan: keadaan semua file yang dicatat pada satu saat, beserta pesan, pembuat, dan waktunya. Sebelum menjadi commit, perubahan melewati tiga tempat:</p>
+<div class="scroll"><table>
+<tr><th>Tempat</th><th>Isinya</th><th>Cara pindah ke sana</th></tr>
+<tr><td><b>Working directory</b></td><td>File yang kamu lihat dan ubah</td><td>Mengedit file</td></tr>
+<tr><td><b>Staging area</b></td><td>Perubahan yang dipilih untuk commit berikutnya</td><td><code>git add</code></td></tr>
+<tr><td><b>Riwayat</b></td><td>Commit yang sudah tersimpan</td><td><code>git commit</code></td></tr>
+</table></div>
+<p>Bayangkan mengemas paket. Kamu memilih barang yang masuk kardus (<code>add</code>), memeriksanya, lalu menutup kardus dan memberi label (<code>commit</code>).</p>
+<p>Ini file pertama di repository:</p>
+<pre>$ cat store-info.txt
+Sudut Dapur
+Buka: Senin-Jumat, 08.00-16.00
+Kota: Semarang
+$ git status
+On branch main
+
+No commits yet
+
+Untracked files:
+  (use "git add &lt;file&gt;..." to include in what will be committed)
+	store-info.txt
+
+nothing added to commit but untracked files present (use "git add" to track)</pre>
+<p><b>Untracked</b> berarti Git melihat file itu, tetapi belum mencatatnya. Pilih filenya, lalu simpan:</p>
+<pre>$ git add store-info.txt
+$ git status
+On branch main
+
+No commits yet
+
+Changes to be committed:
+  (use "git rm --cached &lt;file&gt;..." to unstage)
+	new file:   store-info.txt
+
+$ git commit -m "Tambah info toko"
+[main (root-commit) b387daf] Tambah info toko
+ 1 file changed, 3 insertions(+)
+ create mode 100644 store-info.txt
+$ git status
+On branch main
+nothing to commit, working tree clean</pre>
+<p><code>-m</code> diikuti pesannya. Tanpa <code>-m</code>, Git membuka editor. Kode <code>b387daf</code> adalah awal dari <b>hash</b>, yaitu nomor pengenal commit. Setiap commit punya hash sendiri, jadi milikmu akan berbeda.</p>
+<p>"Working tree clean" berarti tidak ada perubahan yang belum disimpan. Ini keadaan paling aman sebelum pindah pekerjaan.</p>
+
+<h4>Mengapa tidak langsung disimpan saja?</h4>
+<p>Karena kamu sering mengubah beberapa hal sekaligus. Dengan staging, tiap commit bisa berisi satu perubahan yang utuh:</p>
+<pre>$ echo "Kirim: 1-3 hari" &gt;&gt; store-info.txt
+$ git status --short
+ M store-info.txt
+?? README.md</pre>
+<p>Ada dua perubahan yang tidak berhubungan. Keduanya disimpan terpisah:</p>
+<pre>$ git add store-info.txt
+$ git status --short
+M  store-info.txt
+?? README.md
+$ git commit -m "Tambah lama pengiriman"
+[main 2c25df6] Tambah lama pengiriman
+ 1 file changed, 1 insertion(+)
+$ git add README.md
+$ git commit -m "Tambah README"
+[main 7ed54f3] Tambah README
+ 1 file changed, 1 insertion(+)
+ create mode 100644 README.md</pre>
+<p><code>git status --short</code> memakai dua kolom. Kolom pertama untuk staging, kolom kedua untuk file yang belum dipilih. <code>M</code> berarti diubah, <code>A</code> file baru, <code>D</code> dihapus, dan <code>??</code> untracked. Perhatikan huruf <code>M</code> yang pindah ke kolom pertama setelah <code>git add</code>.</p>
+<div class="scroll"><table>
+<tr><th>Perintah</th><th>Yang dipilih</th></tr>
+<tr><td><code>git add store-info.txt</code></td><td>Satu file</td></tr>
+<tr><td><code>git add -p</code></td><td>Potongan tertentu di dalam file. Git bertanya satu per satu; jawab <code>y</code> atau <code>n</code>.</td></tr>
+<tr><td><code>git add .</code></td><td>Semua perubahan di folder ini, termasuk file baru. Periksa <code>git status</code> dulu.</td></tr>
+<tr><td><code>git commit -am "pesan"</code></td><td>Semua file yang <b>sudah dicatat</b>, langsung menjadi commit. File baru tidak ikut.</td></tr>
+</table></div>
+<p>Staging menyimpan isi file <b>pada saat</b> <code>git add</code> dijalankan. Jika file diubah lagi sesudahnya, jalankan <code>git add</code> lagi. Kalau tidak, commit berisi versi sebelumnya.</p>
+
+<h3 id="k-diff">Diff: melihat apa yang berubah</h3>
+<p><code>git diff</code> menunjukkan isi perubahan, baris demi baris. Untuk perubahan "Kirim" tadi, sebelum <code>git add</code>:</p>
+<pre>$ git diff
+diff --git a/store-info.txt b/store-info.txt
+index de055e0..194928a 100644
+--- a/store-info.txt
++++ b/store-info.txt
+@@ -1,3 +1,4 @@
+ Sudut Dapur
+ Buka: Senin-Jumat, 08.00-16.00
+ Kota: Semarang
++Kirim: 1-3 hari</pre>
+<p>Baris yang diawali <code>+</code> ditambahkan, dan <code>-</code> dihapus. Baris yang diubah tampil sebagai satu <code>-</code> dan satu <code>+</code>. Tulisan <code>@@ -1,3 +1,4 @@</code> berarti potongan ini dulu 3 baris mulai baris 1, dan sekarang 4 baris.</p>
+<p>Setelah <code>git add</code>, <code>git diff</code> menjadi kosong. Perubahannya tidak hilang, hanya sudah pindah ke staging:</p>
+<div class="scroll"><table>
+<tr><th>Perintah</th><th>Membandingkan</th></tr>
+<tr><td><code>git diff</code></td><td>File sekarang dengan staging: apa yang belum dipilih</td></tr>
+<tr><td><code>git diff --staged</code></td><td>Staging dengan commit terakhir: apa yang akan disimpan</td></tr>
+<tr><td><code>git diff main payment-info</code></td><td>Dua branch atau dua commit</td></tr>
+</table></div>
+<p>Biasakan membaca <code>git diff --staged</code> sebelum setiap commit. Di sinilah kamu menemukan baris percobaan yang lupa dihapus, atau password yang hampir ikut tersimpan.</p>
+
+<h3 id="k-log">Log: membaca riwayat</h3>
+<pre>$ git log
+commit 7ed54f33e8598dcd8825c52342f84a99f8ba4e23
+Author: Budi &lt;budi@example.com&gt;
+Date:   Sat Dec 26 14:15:03 2026 +0700
+
+    Tambah README
+
+commit 2c25df6052afcbe0b522b72e4d5e3663dcb0a5a6
+Author: Budi &lt;budi@example.com&gt;
+Date:   Sat Dec 26 14:15:03 2026 +0700
+
+    Tambah lama pengiriman
+...</pre>
+<p>Yang terbaru ada di atas. Hash lengkapnya panjang, tetapi tujuh huruf pertama biasanya cukup. Jika riwayatnya panjang, Git membukanya di <code>less</code>, yang sudah kamu kenal dari <a href="01-terminal-linux.html#k-baca">pelajaran 1</a>. Tekan <code>q</code> untuk keluar.</p>
+<div class="scroll"><table>
+<tr><th>Perintah</th><th>Gunanya</th></tr>
+<tr><td><code>git log --oneline</code></td><td>Satu baris per commit</td></tr>
+<tr><td><code>git log --oneline --graph --all</code></td><td>Semua branch, digambar sebagai garis</td></tr>
+<tr><td><code>git log --oneline -- store-info.txt</code></td><td>Hanya commit yang mengubah file itu</td></tr>
+<tr><td><code>git log -p</code></td><td>Riwayat beserta isi perubahannya</td></tr>
+<tr><td><code>git show 2c25df6</code></td><td>Isi satu commit</td></tr>
+</table></div>
+<pre>$ git log --oneline
+7ed54f3 Tambah README
+2c25df6 Tambah lama pengiriman
+b387daf Tambah info toko
+$ git log --oneline -- store-info.txt
+2c25df6 Tambah lama pengiriman
+b387daf Tambah info toko</pre>
+<p class="note"><b>HEAD</b>: commit tempat kamu berada sekarang, biasanya commit terakhir di branch ini. <b>HEAD~1</b> berarti satu commit sebelumnya, <b>HEAD~2</b> dua commit sebelumnya.</p>
+
+<h3 id="k-pesan">Pesan commit yang baik</h3>
+<p>Pesan dibaca orang lain, atau kamu sendiri, berbulan-bulan kemudian saat mencari penyebab masalah. Diff sudah menunjukkan <i>apa</i> yang berubah. Pesan menjelaskan <i>maksudnya</i>.</p>
+<div class="scroll"><table>
+<tr><th>Kurang membantu</th><th>Lebih baik</th></tr>
+<tr><td>update</td><td>Tambah lama pengiriman</td></tr>
+<tr><td>fix bug</td><td>Tolak pesanan dengan jumlah nol</td></tr>
+<tr><td>perbaikan jam, ongkir, dan warna tombol</td><td>Tiga commit terpisah</td></tr>
+</table></div>
+<ul>
+<li>Baris pertama singkat, sekitar 50 huruf, dan dimulai dengan kata kerja.</li>
+<li>Satu commit berisi satu perubahan. Jika pesannya butuh kata "dan", mungkin commit itu perlu dipecah.</li>
+<li>Jika alasannya tidak jelas dari kode, tambahkan penjelasan setelah satu baris kosong.</li>
+</ul>
+<p>Untuk pesan panjang, jalankan <code>git commit</code> tanpa <code>-m</code>, lalu tulis di editor:</p>
+<pre>Tolak pesanan dengan jumlah nol
+
+Pembeli bisa mengosongkan jumlah barang, lalu pesanan
+Rp0 masuk ke gudang. Sekarang jumlah minimal satu.</pre>
+<p>Tim bisa punya aturan sendiri, misalnya memakai bahasa Inggris atau awalan seperti <code>fix:</code>. Lihat <code>git log</code> proyeknya, lalu ikuti kebiasaan di sana.</p>
+
+<h3 id="k-ignore">.gitignore: file yang tidak ikut</h3>
+<p>Tidak semua file pantas disimpan. File <code>.gitignore</code> berisi daftar nama yang harus diabaikan Git:</p>
+<pre>$ git status --short
+?? .env
+?? app.log
+?? node_modules/
+$ cat .gitignore
+# Rahasia
+.env
+
+# Dibuat otomatis
+node_modules/
+*.log
+$ git status --short
+?? .gitignore
+$ git add .gitignore
+$ git commit -m "Abaikan rahasia dan file buatan"
+[main 421cd24] Abaikan rahasia dan file buatan
+ 1 file changed, 6 insertions(+)
+ create mode 100644 .gitignore</pre>
+<div class="scroll"><table>
+<tr><th>Yang diabaikan</th><th>Mengapa</th></tr>
+<tr><td><code>.env</code>, private key</td><td>Berisi rahasia. Siapa pun yang mendapat repository bisa membacanya.</td></tr>
+<tr><td><code>node_modules/</code>, hasil build</td><td>Besar, dan bisa dibuat ulang dengan satu perintah</td></tr>
+<tr><td><code>*.log</code></td><td>Berubah terus dan bisa memuat data pelanggan</td></tr>
+</table></div>
+<p>Garis miring di akhir berarti folder, dan <code>*</code> berarti nama apa saja. File <code>.gitignore</code> sendiri ikut di-commit, agar aturannya berlaku untuk semua orang. Agar rekan tahu pengaturan apa yang dibutuhkan, simpan <code>.env.example</code> yang berisi nama variable tanpa nilai rahasianya.</p>
+<p>Jika sebuah file tidak muncul di <code>git status</code> dan kamu tidak tahu sebabnya, tanyakan:</p>
+<pre>$ git check-ignore -v app.log
+.gitignore:6:*.log	app.log</pre>
+<h4>File yang sudah telanjur dicatat</h4>
+<p><code>.gitignore</code> hanya berlaku untuk file yang <b>belum</b> dicatat. Menulis nama file yang sudah ada di riwayat tidak berpengaruh. Hentikan pencatatannya dulu:</p>
+<pre>$ git rm --cached notes.txt
+rm 'notes.txt'
+$ ls notes.txt
+notes.txt</pre>
+<p><code>--cached</code> menghapusnya dari catatan Git saja, dan filenya tetap ada di komputermu. Setelah commit ini diambil rekan, file itu <b>terhapus dari folder mereka</b>, jadi beri tahu dulu. Isi lamanya juga masih ada di riwayat. Jika isinya rahasia, lanjutkan ke bagian <a href="#k-rahasia">Rahasia yang telanjur ter-commit</a>.</p>
+
+<h3 id="k-branch">Branch dan merge: bekerja tanpa mengganggu yang lain</h3>
+<p><b>Branch</b> adalah jalur kerja terpisah. Branch utama, <code>main</code>, berisi versi yang dianggap siap. Perubahan baru dikerjakan di branch lain, lalu digabungkan setelah selesai.</p>
+<pre>$ git switch -c payment-info
+Switched to a new branch 'payment-info'
+$ git branch
+  main
+* payment-info
+$ echo "Bayar: transfer bank" &gt;&gt; store-info.txt
+$ git commit -am "Tambah cara bayar"
+[payment-info 69ac63d] Tambah cara bayar
+ 1 file changed, 1 insertion(+)</pre>
+<p><code>-c</code> (create) membuat branch baru dari tempatmu berada. Tanda <code>*</code> menunjukkan branch yang aktif. Saat kembali ke <code>main</code>, isi file ikut berganti:</p>
+<pre>$ git switch main
+Switched to branch 'main'
+$ tail -n 1 store-info.txt
+Kirim: 1-3 hari</pre>
+<p>Baris "Bayar" tidak hilang. Baris itu ada di branch <code>payment-info</code>. Untuk membawanya ke <code>main</code>, berdirilah di branch <b>tujuan</b>, lalu gabungkan:</p>
+<pre>$ git merge payment-info
+Updating 421cd24..69ac63d
+Fast-forward
+ store-info.txt | 1 +
+ 1 file changed, 1 insertion(+)
+$ tail -n 1 store-info.txt
+Bayar: transfer bank
+$ git branch -d payment-info
+Deleted branch payment-info (was 69ac63d).</pre>
+<p>Branch yang sudah digabung boleh dihapus. Commit-nya tetap ada di <code>main</code>. <code>-d</code> menolak jika branch belum digabung:</p>
+<pre>$ git branch -d trial
+error: the branch 'trial' is not fully merged
+hint: If you are sure you want to delete it, run 'git branch -D trial'
+...</pre>
+<p>Penolakan itu pengaman. <code>-D</code> menghapus tanpa peduli, sehingga commit yang hanya ada di branch tersebut ikut lepas.</p>
+<p class="note"><b>git checkout</b>: perintah lama yang masih banyak dipakai di tulisan lain. <code>git checkout main</code> sama dengan <code>git switch main</code>, dan <code>git checkout -b nama</code> sama dengan <code>git switch -c nama</code>. Hati-hati: <code>git checkout -- file</code> membuang perubahan di file, seperti <code>git restore</code>.</p>
+
+<h4>Dua jenis hasil merge</h4>
+<p>Di contoh tadi, <code>main</code> tidak berubah sejak branch dibuat. Git cukup memajukan <code>main</code> ke commit terbaru. Ini disebut <b>fast-forward</b>.</p>
+<p>Jika kedua branch sama-sama punya commit baru, riwayatnya bercabang:</p>
+<pre>$ git log --oneline --graph --all -n 4
+* 56abff4 Jelaskan isi folder
+| * 35cc25f Tambah panduan pesan
+|/  
+* 69ac63d Tambah cara bayar
+* 421cd24 Abaikan rahasia dan file buatan</pre>
+<p>Git lalu membuat <b>merge commit</b>, yaitu commit yang menyatukan dua jalur:</p>
+<pre>$ git merge --no-edit order-guide
+Merge made by the 'ort' strategy.
+ order-guide.txt | 1 +
+ 1 file changed, 1 insertion(+)
+ create mode 100644 order-guide.txt
+$ git log --oneline --graph -n 5
+*   41b87dc Merge branch 'order-guide'
+|\  
+| * 35cc25f Tambah panduan pesan
+* | 56abff4 Jelaskan isi folder
+|/  
+* 69ac63d Tambah cara bayar
+* 421cd24 Abaikan rahasia dan file buatan</pre>
+<p>Tanpa <code>--no-edit</code>, Git membuka editor dengan pesan yang sudah terisi. Di <code>nano</code>, cukup tekan Ctrl+X untuk menerimanya.</p>
+
+<h3 id="k-conflict">Conflict: dua perubahan di baris yang sama</h3>
+<p>Git bisa menggabungkan perubahan di file berbeda, atau di bagian berbeda dari satu file. Jika dua branch mengubah <b>baris yang sama</b> dengan isi berbeda, Git tidak menebak. Kamu yang memutuskan. Keadaan ini disebut <b>conflict</b>.</p>
+<p>Misalnya, di <code>main</code> jam tutup diubah menjadi 17.00. Di branch <code>open-saturday</code>, hari buka ditambah sampai Sabtu:</p>
+<pre>$ git merge open-saturday
+Auto-merging store-info.txt
+CONFLICT (content): Merge conflict in store-info.txt
+Automatic merge failed; fix conflicts and then commit the result.
+$ cat store-info.txt
+Sudut Dapur
+&lt;&lt;&lt;&lt;&lt;&lt;&lt; HEAD
+Buka: Senin-Jumat, 08.00-17.00
+=======
+Buka: Senin-Sabtu, 08.00-16.00
+&gt;&gt;&gt;&gt;&gt;&gt;&gt; open-saturday
+Kota: Semarang
+Kirim: 1-3 hari
+Bayar: transfer bank</pre>
+<p>Conflict bukan kerusakan. Git hanya menandai tempat yang perlu keputusan:</p>
+<div class="scroll"><table>
+<tr><th>Tanda</th><th>Artinya</th></tr>
+<tr><td><code>&lt;&lt;&lt;&lt;&lt;&lt;&lt; HEAD</code> sampai <code>=======</code></td><td>Isi di branch tempatmu berada, yaitu <code>main</code></td></tr>
+<tr><td><code>=======</code> sampai <code>&gt;&gt;&gt;&gt;&gt;&gt;&gt;</code></td><td>Isi dari branch yang digabungkan</td></tr>
+</table></div>
+<h4>Langkah menyelesaikannya</h4>
+<ol>
+<li>Jalankan <code>git status</code>. File yang bermasalah tertulis "both modified".</li>
+<li>Cari tahu maksud kedua perubahan. Jika salah satunya bukan milikmu, tanyakan kepada pembuatnya.</li>
+<li>Buka filenya, tulis isi yang benar, lalu hapus ketiga baris tanda.</li>
+<li>Pastikan aplikasinya masih berjalan.</li>
+<li>Jalankan <code>git add</code> pada file itu, lalu <code>git commit</code>.</li>
+</ol>
+<p>Di contoh ini, memilih salah satu saja akan membuang keputusan yang lain. Yang benar adalah gabungannya:</p>
+<pre>Buka: Senin-Sabtu, 08.00-17.00</pre>
+<pre>$ git add store-info.txt
+$ git status
+On branch main
+All conflicts fixed but you are still merging.
+  (use "git commit" to conclude merge)
+
+Changes to be committed:
+	modified:   store-info.txt
+
+$ git commit --no-edit
+[main 6fc0340] Merge branch 'open-saturday'</pre>
+<p>Git tidak memeriksa isinya. Jika tanda <code>&lt;&lt;&lt;&lt;&lt;&lt;&lt;</code> tertinggal dan kamu menjalankan <code>git add</code>, tanda itu ikut tersimpan dan bisa merusak aplikasi. Cari dulu dengan <code>grep -n "&lt;&lt;&lt;&lt;&lt;&lt;&lt;" store-info.txt</code>. Hasilnya harus kosong.</p>
+<p>Jika bingung di tengah jalan, <code>git merge --abort</code> mengembalikan keadaan sebelum merge. Pastikan semua pekerjaan sudah di-commit sebelum memulai merge, agar pembatalan ini tidak menyentuh pekerjaan lain.</p>
+<p>Conflict lebih jarang dan lebih kecil jika branch berumur pendek dan sering mengambil perubahan terbaru dari <code>main</code>.</p>
+
+<h3 id="k-remote">Remote: berbagi lewat server</h3>
+<p>Sejauh ini semuanya hanya ada di laptopmu. <b>Remote</b> adalah repository yang sama di tempat lain, biasanya di GitHub. Nama yang lazim dipakai adalah <code>origin</code>.</p>
+<h4>Menyiapkan akses ke GitHub</h4>
+<p>GitHub mengenalimu lewat SSH key yang dibuat di <a href="01-terminal-linux.html#k-ssh">pelajaran 1</a>:</p>
+<ol>
+<li>Tampilkan public key dengan <code>cat ~/.ssh/id_ed25519.pub</code>, lalu salin. Jangan salin file tanpa <code>.pub</code>.</li>
+<li>Di GitHub, buka Settings, pilih "SSH and GPG keys", lalu "New SSH key". Tempelkan di sana.</li>
+<li>Coba dengan <code>ssh -T git@github.com</code>. Pada koneksi pertama, cocokkan fingerprint dengan <a href="https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/githubs-ssh-key-fingerprints">daftar resmi GitHub</a> sebelum menjawab <code>yes</code>.</li>
+</ol>
+<p>Jika berhasil, GitHub menyapa dengan nama akunmu dan memberi tahu bahwa akses shell tidak disediakan. Itu normal.</p>
+<h4>Mengirim pertama kali</h4>
+<p>Buat repository kosong di GitHub, lalu hubungkan. Ganti alamat contoh ini dengan alamat milikmu:</p>
+<pre>$ git remote add origin git@github.com:sudut-dapur/toko.git
+$ git remote -v
+origin	git@github.com:sudut-dapur/toko.git (fetch)
+origin	git@github.com:sudut-dapur/toko.git (push)
+$ git push -u origin main
+To github.com:sudut-dapur/toko.git
+ * [new branch]      main -&gt; main
+branch 'main' set up to track 'origin/main'.</pre>
+<p><code>-u</code> mengingat pasangan branch ini. Sesudahnya, cukup <code>git push</code> dan <code>git pull</code>. Sebelum push pertama, periksa apakah repository di GitHub bersifat private atau public. Isi repository public, beserta seluruh riwayatnya, bisa dibaca siapa saja.</p>
+<h4>Mengambil repository yang sudah ada</h4>
+<pre>$ git clone git@github.com:sudut-dapur/toko.git
+Cloning into 'toko'...
+$ cd toko
+$ ls
+README.md
+order-guide.txt
+store-info.txt</pre>
+<p><code>git clone</code> membuat folder baru berisi file terakhir dan seluruh riwayat. Remote <code>origin</code> langsung terpasang, jadi tidak perlu <code>git init</code>.</p>
+<h4><code>fetch</code> dan <code>pull</code></h4>
+<div class="scroll"><table>
+<tr><th>Perintah</th><th>Yang terjadi</th></tr>
+<tr><td><code>git fetch</code></td><td>Mengambil kabar terbaru dari remote. File kerjamu <b>tidak berubah</b>.</td></tr>
+<tr><td><code>git pull</code></td><td><code>git fetch</code>, lalu langsung menggabungkannya ke branch-mu</td></tr>
+<tr><td><code>git push</code></td><td>Mengirim commit-mu ke remote</td></tr>
+</table></div>
+<p>Seorang rekan, Rina, baru saja mengirim satu commit. <code>git fetch</code> membuatmu bisa melihatnya sebelum menggabungkan:</p>
+<pre>$ git fetch
+From github.com:sudut-dapur/toko
+   6fc0340..8c01b05  main       -&gt; origin/main
+$ git status
+On branch main
+Your branch is behind 'origin/main' by 1 commit, and can be fast-forwarded.
+  (use "git pull" to update your local branch)
+
+nothing to commit, working tree clean
+$ git log --oneline main..origin/main
+8c01b05 Tambah alamat gudang
+$ git pull
+Updating 6fc0340..8c01b05
+Fast-forward
+ order-guide.txt | 1 +
+ 1 file changed, 1 insertion(+)</pre>
+<p><code>origin/main</code> adalah catatan di laptopmu tentang keadaan <code>main</code> di remote, menurut fetch terakhir. <code>main..origin/main</code> berarti "commit yang ada di <code>origin/main</code> tetapi belum ada di <code>main</code>".</p>
+<h4>Push ditolak</h4>
+<p>Jika rekan mengirim lebih dulu, push milikmu ditolak agar commit mereka tidak tertimpa:</p>
+<pre>$ git push
+To github.com:sudut-dapur/toko.git
+ ! [rejected]        main -&gt; main (fetch first)
+error: failed to push some refs to 'github.com:sudut-dapur/toko.git'
+hint: Updates were rejected because the remote contains work that you do not
+hint: have locally. ...</pre>
+<p>Ambil dulu perubahan mereka, lalu push lagi. Karena kedua sisi punya commit baru, Git bertanya cara menggabungkannya:</p>
+<pre>$ git pull
+...
+fatal: Need to specify how to reconcile divergent branches.
+$ git pull --no-rebase --no-edit
+Merge made by the 'ort' strategy.
+ order-guide.txt | 1 +
+ 1 file changed, 1 insertion(+)
+$ git push
+To github.com:sudut-dapur/toko.git
+   0948850..c64a1a8  main -&gt; main</pre>
+<p><code>--no-rebase</code> berarti memakai merge. Pilihan lainnya, <code>--rebase</code>, dijelaskan di bagian <a href="#k-rebase">Rebase</a>. Agar tidak ditanya lagi, simpan pilihanmu, misalnya <code>git config --global pull.rebase false</code>.</p>
+<p><b>Jangan mengatasi penolakan ini dengan <code>git push --force</code>.</b> Perintah itu mengganti riwayat di remote dengan milikmu, sehingga commit rekan hilang dari sana.</p>
+
+<h3 id="k-pr">Pull request: meminta perubahan digabung</h3>
+<p>Di sebagian besar tim, orang tidak mengirim langsung ke <code>main</code>. Mereka mengirim branch, lalu membuka <b>pull request</b> (PR) di GitHub: permintaan agar branch itu dibaca, dibahas, lalu digabung. GitLab menyebutnya merge request.</p>
+<p>Pull request adalah fitur layanan seperti GitHub, bukan perintah Git. Urutannya:</p>
+<ol>
+<li>Mulai dari <code>main</code> yang terbaru: <code>git switch main</code>, lalu <code>git pull</code>.</li>
+<li>Buat branch, kerjakan, lalu commit.</li>
+<li>Kirim branch-nya:
+<pre>$ git push -u origin return-policy
+To github.com:sudut-dapur/toko.git
+ * [new branch]      return-policy -&gt; return-policy
+branch 'return-policy' set up to track 'origin/return-policy'.</pre></li>
+<li>Di GitHub, buka pull request dari <code>return-policy</code> ke <code>main</code>. Tulis apa yang berubah, mengapa, dan cara mencobanya.</li>
+<li>Jawab komentar. Untuk memperbaiki, buat commit baru di branch yang sama lalu <code>git push</code>. Pull request ikut diperbarui.</li>
+<li>Setelah disetujui, gabungkan lewat tombol di GitHub dan hapus branch-nya di sana.</li>
+<li>Rapikan laptopmu:
+<pre>$ git switch main
+Switched to branch 'main'
+Your branch is up to date with 'origin/main'.
+$ git pull --prune
+From github.com:sudut-dapur/toko
+ - [deleted]         (none)     -&gt; origin/return-policy
+   c64a1a8..7da1df3  main       -&gt; origin/main
+Updating c64a1a8..7da1df3
+Fast-forward
+ return-policy.txt | 1 +
+ 1 file changed, 1 insertion(+)
+ create mode 100644 return-policy.txt
+$ git branch -d return-policy
+Deleted branch return-policy (was d00b248).</pre></li>
+</ol>
+<p>Pesan "up to date" di baris kedua hanya membandingkan dengan fetch terakhir. Karena itu, tetap jalankan <code>git pull</code>. <code>--prune</code> menghapus catatan tentang branch yang sudah tidak ada di remote.</p>
+<p>GitHub menawarkan beberapa cara menggabungkan. "Merge commit" menyimpan semua commit, sedangkan "Squash and merge" melebur semuanya menjadi satu. Ikuti kebiasaan tim. Aturan kerja tim dan pemeriksaan otomatis dibahas di <a href="../index.html#p22">CI/CD</a>, dan cara membaca pull request orang lain di <a href="../index.html#p21">Code review</a>.</p>
+
+<h3 id="k-batal">Membatalkan: pilih menurut keadaannya</h3>
+<p>Git punya beberapa cara membatalkan, dan sebagian bisa menghapus pekerjaan. Sebelum memilih, jawab dua pertanyaan: <b>apakah perubahannya sudah di-commit?</b> Dan jika sudah, <b>apakah sudah di-push?</b></p>
+<div class="scroll"><table>
+<tr><th>Keadaan</th><th>Perintah</th><th>Bahayanya</th></tr>
+<tr><td>File diubah, belum di-<code>add</code></td><td><code>git restore README.md</code></td><td><b>Perubahan hilang selamanya</b></td></tr>
+<tr><td>Sudah di-<code>add</code>, batal dipilih</td><td><code>git restore --staged README.md</code></td><td>Aman, isi file tidak berubah</td></tr>
+<tr><td>Commit terakhir salah, belum di-push</td><td><code>git commit --amend</code></td><td>Mengganti commit terakhir</td></tr>
+<tr><td>Beberapa commit salah, belum di-push</td><td><code>git reset</code></td><td>Tergantung pilihannya, lihat di bawah</td></tr>
+<tr><td>Sudah di-push</td><td><code>git revert</code></td><td>Aman, riwayat tidak diubah</td></tr>
+</table></div>
+
+<h4><code>restore</code>: membuang perubahan di file</h4>
+<pre>$ echo "Salah ketik" &gt; README.md
+$ git status --short
+ M README.md
+$ git restore README.md
+$ git status --short
+$ head -n 1 README.md
+# Website Sudut Dapur</pre>
+<p>Isi "Salah ketik" belum pernah disimpan, jadi Git tidak bisa mengembalikannya. Baca <code>git diff</code> sebelum memakai <code>git restore</code>, dan sebutkan nama filenya. <code>git restore .</code> membuang perubahan di semua file dalam folder ini.</p>
+<p><code>git restore</code> juga mengembalikan file yang tidak sengaja dihapus dengan <code>rm</code>, selama file itu pernah di-commit:</p>
+<pre>$ rm order-guide.txt
+$ git restore order-guide.txt
+$ ls order-guide.txt
+order-guide.txt</pre>
+
+<h4><code>commit --amend</code>: memperbaiki commit terakhir</h4>
+<pre>$ git commit -am "Tambah kontk"
+[main 9c02f13] Tambah kontk
+ 1 file changed, 1 insertion(+)
+$ git commit --amend -m "Tambah kontak"
+[main 6417ebc] Tambah kontak
+...</pre>
+<p>Hash-nya berubah dari <code>9c02f13</code> menjadi <code>6417ebc</code>. Artinya commit lama <b>diganti</b> dengan commit baru, bukan diedit. Ada file yang lupa ikut? Jalankan <code>git add</code> dulu, lalu <code>git commit --amend --no-edit</code>. Pakai hanya untuk commit yang belum di-push.</p>
+
+<h4><code>revert</code>: membatalkan dengan commit baru</h4>
+<p><code>git revert</code> membuat commit baru yang isinya kebalikan dari commit lama. Riwayat hanya bertambah, jadi aman untuk commit yang sudah dipakai orang lain:</p>
+<pre>$ git revert --no-edit HEAD
+[main 79e8267] Revert "Tambah kontak"
+ Date: Sat Dec 26 14:15:13 2026 +0700
+ 1 file changed, 1 deletion(-)
+$ git log --oneline -n 3
+79e8267 Revert "Tambah kontak"
+6417ebc Tambah kontak
+7da1df3 Merge pull request #1 from sudut-dapur/return-policy</pre>
+<p>Untuk commit yang lebih lama, tulis hash-nya: <code>git revert 6417ebc</code>. Jika baris yang sama sudah diubah lagi sesudahnya, muncul conflict yang diselesaikan seperti biasa. Untuk merge commit, Git meminta <code>-m 1</code>, yang berarti "pertahankan sisi <code>main</code>".</p>
+<p><code>git revert</code> hanya mengubah kode. Aplikasi yang sudah berjalan di server dan isi database tidak ikut kembali. Itu dibahas di <a href="../index.html#p18">Rilis dan rollback</a>.</p>
+
+<h4><code>reset</code>: memundurkan branch</h4>
+<p><code>git reset</code> memindahkan branch ke commit lama, sehingga commit sesudahnya lepas dari branch. Nasib isi perubahannya tergantung pilihan yang dipakai:</p>
+<div class="scroll"><table>
+<tr><th>Perintah</th><th>Commit terakhir</th><th>Isi perubahannya</th></tr>
+<tr><td><code>git reset --soft HEAD~1</code></td><td>Dilepas</td><td>Tetap ada, di staging</td></tr>
+<tr><td><code>git reset HEAD~1</code></td><td>Dilepas</td><td>Tetap ada di file, belum di-<code>add</code></td></tr>
+<tr><td><code>git reset --hard HEAD~1</code></td><td>Dilepas</td><td><b>Dibuang</b></td></tr>
+</table></div>
+<p>Dua yang pertama berguna untuk menyusun ulang commit yang belum di-push. Yang ketiga berbahaya karena dua hal:</p>
+<ul>
+<li>Perubahan yang <b>belum di-commit</b> pada file yang dicatat ikut hilang, dan tidak bisa dikembalikan.</li>
+<li>Git tidak bertanya dulu.</li>
+</ul>
+<pre>$ git log --oneline -n 4
+f979906 Draf tiga
+4411255 Draf dua
+28d9d87 Draf satu
+79e8267 Revert "Tambah kontak"
+$ git reset --hard HEAD~1
+HEAD is now at 4411255 Draf dua
+$ cat draft.txt
+satu
+dua</pre>
+<h4><code>reflog</code>: mencari commit yang terlepas</h4>
+<p>Commit "Draf tiga" sudah tidak tampak di <code>git log</code>, tetapi belum langsung dihapus. <code>git reflog</code> mencatat setiap tempat yang pernah ditunjuk HEAD:</p>
+<pre>$ git reflog -n 3
+4411255 HEAD@{0}: reset: moving to HEAD~1
+f979906 HEAD@{1}: commit: Draf tiga
+...
+$ git reset --hard HEAD@{1}
+HEAD is now at f979906 Draf tiga
+$ cat draft.txt
+satu
+dua
+tiga</pre>
+<p>Ini penyelamat, dengan tiga batas: hanya berlaku untuk yang <b>pernah di-commit</b>, hanya ada di komputer tempat kejadiannya, dan catatannya dibersihkan setelah beberapa waktu. Karena itu, sering-seringlah commit.</p>
+<h4>Mengapa <code>reset</code> tidak dipakai setelah push</h4>
+<p>Rekan sudah punya commit yang kamu lepas. Push berikutnya ditolak, dan satu-satunya cara memaksanya adalah menimpa riwayat bersama. Untuk yang sudah di-push, pakai <code>git revert</code>.</p>
+<p class="note"><b>git clean</b>: menghapus file untracked, yang tidak bisa dikembalikan Git. Jalankan <code>git clean -n</code> dulu untuk melihat daftarnya, baru <code>git clean -f</code>.</p>
+
+<h3 id="k-stash">Stash: menyimpan pekerjaan setengah jadi</h3>
+<p>Kamu sedang mengubah file, lalu diminta memperbaiki hal lain di branch berbeda, misalnya <code>b1</code>. Git bisa menolak pindah branch agar perubahanmu tidak tertimpa:</p>
+<pre>$ git switch b1
+error: Your local changes to the following files would be overwritten by checkout:
+	README.md
+Please commit your changes or stash them before you switch branches.
+Aborting</pre>
+<p><b>Stash</b> menyimpan perubahan itu sementara, lalu mengembalikan folder ke commit terakhir:</p>
+<pre>$ git status --short
+ M store-info.txt
+?? ideas.txt
+$ git stash push -u -m "Cara bayar COD"
+Saved working directory and index state On main: Cara bayar COD
+$ git status --short
+$ git stash list
+stash@{0}: On main: Cara bayar COD
+$ git stash pop
+...
+Dropped refs/stash@{0} (5a37c298d520e09e9ca34dd49d7cfd5dd2d2026d)</pre>
+<div class="scroll"><table>
+<tr><th>Perintah</th><th>Gunanya</th></tr>
+<tr><td><code>git stash push -m "pesan"</code></td><td>Menyimpan perubahan pada file yang sudah dicatat</td></tr>
+<tr><td><code>-u</code></td><td>Ikut menyimpan file untracked. Tanpa ini, file baru tetap tertinggal di folder.</td></tr>
+<tr><td><code>git stash show -p</code></td><td>Melihat isi stash terbaru</td></tr>
+<tr><td><code>git stash pop</code></td><td>Mengembalikan yang terbaru, lalu menghapusnya dari daftar</td></tr>
+<tr><td><code>git stash drop</code></td><td>Membuang yang terbaru. <b>Isinya hilang.</b></td></tr>
+</table></div>
+<p>Jika <code>pop</code> menimbulkan conflict, selesaikan seperti conflict biasa. Git menyimpan stash-nya, jadi hapus sendiri dengan <code>git stash drop</code> setelah hasilnya benar.</p>
+<p>Stash hanya ada di laptopmu, tidak ikut <code>push</code>, dan mudah terlupa. Untuk pekerjaan lebih dari beberapa jam, lebih baik commit di branch sendiri.</p>
+
+<h3 id="k-rebase">Rebase: memindahkan commit ke pangkal baru</h3>
+<p>Kamu bekerja di branch <code>gift-wrap</code>. Sementara itu, <code>main</code> bertambah satu commit:</p>
+<pre>$ git log --oneline --graph --all -n 4
+* 854b575 Tambah hari libur
+| * e342d32 Tambah kartu ucapan
+| * ef61835 Tambah bungkus kado
+|/  
+* 4a43bff ...</pre>
+<p><b>Rebase</b> mengulang commit-commit di branch-mu, satu per satu, di atas <code>main</code> yang terbaru:</p>
+<pre>$ git rebase main
+Successfully rebased and updated refs/heads/gift-wrap.
+$ git log --oneline --graph --all -n 4
+* 8b4584d Tambah kartu ucapan
+* 160f9b9 Tambah bungkus kado
+* 854b575 Tambah hari libur
+* 4a43bff ...</pre>
+<p>Riwayatnya menjadi satu garis lurus. Tetapi lihat hash-nya: <code>e342d32</code> menjadi <code>8b4584d</code>. Rebase membuat commit <b>baru</b> dan meninggalkan yang lama.</p>
+<div class="scroll"><table>
+<tr><th></th><th>Merge</th><th>Rebase</th></tr>
+<tr><td>Riwayat</td><td>Apa adanya, dengan percabangan</td><td>Lurus, lebih mudah dibaca</td></tr>
+<tr><td>Commit lama</td><td>Tidak berubah</td><td>Diganti commit baru</td></tr>
+<tr><td>Conflict</td><td>Diselesaikan sekali</td><td>Bisa muncul di setiap commit</td></tr>
+<tr><td>Aman untuk branch bersama</td><td>Ya</td><td><b>Tidak</b></td></tr>
+</table></div>
+<h4>Kapan dihindari</h4>
+<p><b>Jangan rebase commit yang sudah di-push dan mungkin dipakai orang lain</b>, terutama <code>main</code>. Rekan masih memegang commit lama, sehingga perubahan yang sama muncul dua kali saat mereka menggabungkan, dan riwayatnya kusut.</p>
+<p>Rebase cocok untuk commit yang masih ada di laptopmu, atau branch yang hanya kamu pakai. Jika branch pribadi itu sudah pernah di-push, push biasa ditolak setelah rebase. Pakai:</p>
+<pre>$ git push --force-with-lease
+To github.com:sudut-dapur/toko.git
+ + 8b4584d...8333fc8 gift-wrap -&gt; gift-wrap (forced update)</pre>
+<p><code>--force-with-lease</code> menolak jika di remote ada commit yang belum pernah kamu ambil. <code>--force</code> biasa tidak memeriksa itu. Perlindungannya melemah jika kamu baru menjalankan <code>git fetch</code> tanpa membaca hasilnya. Jangan pernah memakai keduanya ke <code>main</code>.</p>
+<p>Saat conflict, perbaiki filenya, jalankan <code>git add</code>, lalu <code>git rebase --continue</code>. Untuk membatalkan semuanya, jalankan <code>git rebase --abort</code>.</p>
+<p>Kalau ragu, pakai merge. Riwayatnya kurang rapi, tetapi tidak ada yang diganti.</p>
+
+<h3 id="k-tag">Tag: memberi nama pada satu versi</h3>
+<p>Branch terus bergerak setiap ada commit baru. <b>Tag</b> menempel pada satu commit, biasanya untuk menandai versi yang dirilis:</p>
+<pre>$ git tag -a v1.0.0 -m "Rilis pertama"
+$ git tag
+v1.0.0
+$ git push origin v1.0.0
+To github.com:sudut-dapur/toko.git
+ * [new tag]         v1.0.0 -&gt; v1.0.0
+$ git log --oneline v1.0.0..main
+a6f39af Siapkan versi berikutnya</pre>
+<p><code>-a</code> membuat tag yang mencatat pembuat, waktu, dan pesan. <code>git push</code> biasa <b>tidak</b> mengirim tag, jadi kirim dengan menyebut namanya. Perintah terakhir menjawab pertanyaan yang sering muncul: apa saja yang berubah sejak versi 1.0.0?</p>
+<p>Jangan memindahkan tag yang sudah dibagikan. Orang lain akan mengira memakai kode yang sama, padahal berbeda. Buat tag baru, misalnya <code>v1.0.1</code>.</p>
+<h4>Melihat isi versi lama</h4>
+<pre>$ git switch --detach v1.0.0
+HEAD is now at 8333fc8 Tambah kartu ucapan gratis
+$ git status
+HEAD detached at v1.0.0
+nothing to commit, working tree clean
+$ git switch main</pre>
+<p><b>Detached HEAD</b> berarti kamu berada di sebuah commit, bukan di branch. Aman untuk melihat-lihat. Jika ingin menyimpan perubahan dari sini, buat branch dulu dengan <code>git switch -c nama</code>, agar commit-nya tidak terlepas saat kamu pindah.</p>
+
+<h3 id="k-rahasia">Rahasia yang telanjur ter-commit</h3>
+<p>Password, token, atau private key masuk ke commit. Reaksi pertama biasanya menghapus filenya lalu commit lagi. Itu tidak cukup:</p>
+<pre>$ ls db.env
+ls: cannot access 'db.env': No such file or directory
+$ git log --oneline -- db.env
+fd01e0f Hapus file rahasia
+a3e6b90 Tambah koneksi database</pre>
+<p>Filenya sudah tidak ada, tetapi commit <code>a3e6b90</code> masih menyimpannya. Siapa pun yang punya repository bisa membacanya dengan <code>git show a3e6b90:db.env</code>. Jika sudah di-push, salinannya juga ada di setiap clone dan bisa tersimpan di GitHub.</p>
+<p>Karena itu aturannya: <b>rahasia yang telanjur ter-commit dianggap bocor dan harus diganti.</b> Urutannya:</p>
+<ol>
+<li><b>Ganti rahasianya sekarang.</b> Buat password atau token baru, pasang di aplikasi, lalu matikan yang lama.</li>
+<li><b>Beri tahu tim</b>, terutama yang bertanggung jawab atas layanan itu. Kecepatan lebih penting daripada rasa malu.</li>
+<li><b>Periksa pemakaian.</b> Lihat catatan akses layanan itu: apakah ada yang memakai rahasia lama?</li>
+<li><b>Hentikan pencatatannya.</b> Jalankan <code>git rm --cached</code>, tambahkan ke <code>.gitignore</code>, lalu commit.</li>
+</ol>
+<p>Setelah rahasia lama tidak berlaku, riwayat biasanya tidak perlu dibersihkan. Itu juga <a href="https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository">anjuran GitHub</a>. Membersihkan riwayat mengubah hash banyak commit, butuh kerja sama semua orang yang punya clone, dan tidak menjangkau salinan yang sudah diambil orang lain. Cara itu dipakai untuk hal yang tidak bisa diganti, misalnya data pribadi pelanggan. Jangan lakukan sendirian.</p>
+<p>Belum di-push? Tetap ganti rahasianya. Keluarkan juga dari commit sebelum push, misalnya dengan <code>git reset --soft HEAD~1</code>, lalu <code>git restore --staged db.env</code>, lalu commit ulang tanpa file itu.</p>
+<p>Pencegahannya lebih murah: tulis <code>.gitignore</code> sejak commit pertama, hindari <code>git add .</code> tanpa membaca <code>git status</code>, dan baca <code>git diff --staged</code>. GitHub juga bisa <a href="https://docs.github.com/en/code-security/concepts/secret-security/push-protection">menolak push</a> yang memuat jenis rahasia tertentu, tetapi tidak semua jenis dikenali.</p>
+
+<h3 id="k-error">Membaca pesan error Git</h3>
+<p>Baca baris yang diawali <code>fatal:</code> atau <code>error:</code>, lalu baris <code>hint:</code> yang sering menyebut jalan keluarnya.</p>
+<div class="scroll"><table>
+<tr><th>Pesan</th><th>Arti dan langkah pertama</th></tr>
+<tr><td><code>not a git repository</code></td><td>Kamu berada di folder yang salah. Periksa dengan <code>pwd</code>.</td></tr>
+<tr><td><code>Please tell me who you are</code></td><td>Identitas belum diatur. Isi <code>user.name</code> dan <code>user.email</code>.</td></tr>
+<tr><td><code>pathspec '...' did not match any files</code></td><td>Nama file salah ketik. Periksa dengan <code>ls</code>.</td></tr>
+<tr><td><code>invalid reference</code></td><td>Branch dengan nama itu tidak ada. Periksa dengan <code>git branch</code>.</td></tr>
+<tr><td><code>src refspec ... does not match any</code></td><td>Branch yang di-push tidak ada, atau belum punya commit</td></tr>
+<tr><td><code>has no upstream branch</code></td><td>Branch ini belum pernah di-push. Pakai <code>git push -u origin nama-branch</code>.</td></tr>
+<tr><td><code>Permission denied (publickey)</code></td><td>GitHub tidak mengenali key-mu. Periksa apakah public key sudah ditambahkan.</td></tr>
+<tr><td><code>index.lock: File exists</code></td><td>Ada perintah Git lain yang masih berjalan, atau editor yang belum ditutup. Tutup dulu. Hapus file itu hanya jika yakin tidak ada yang berjalan.</td></tr>
+</table></div>
+<p>Kalau keadaannya membingungkan, berhenti dan jalankan <code>git status</code>. Jangan mencoba perintah acak dari internet, terutama yang memuat <code>--hard</code> atau <code>--force</code>.</p>
+</section>
+
+<section id="coba"><h2>Coba sendiri</h2>
+<p>Semua latihan berlangsung di satu folder baru dan tidak butuh akun GitHub. Server ditiru dengan folder di komputermu sendiri. Pengaturan Git milikmu yang sudah ada tidak diubah.</p>
+<p>Latihan ini mengulang contoh dari bagian Konsep, dan hasil yang ditampilkan disalin dari sana. Kode commit dan waktunya pasti berbeda di komputermu. Jalankan satu baris setiap kali. Seperti di pelajaran 1, perintah di sini ditulis tanpa <code>$</code>.</p>
+
+<h3 id="c-siap">1. Siapkan folder</h3>
+<pre>git --version</pre>
+<p>Jika muncul "command not found", pasang dulu. Di Ubuntu atau WSL2, jalankan <code>sudo apt update</code> lalu <code>sudo apt install git</code>. Di macOS, ikuti petunjuk pemasangan yang muncul di layar.</p>
+<pre>cd ~
+mkdir latihan-git &amp;&amp; cd latihan-git
+pwd</pre>
+<p>Hasilnya, dengan nama penggunamu:</p>
+<pre>/home/budi/latihan-git</pre>
+<p><b>Jika muncul "File exists"</b>, pakai nama lain, misalnya <code>mkdir latihan-git-2 &amp;&amp; cd latihan-git-2</code>. Lanjutkan hanya jika <code>pwd</code> berakhir dengan nama folder yang baru kamu buat.</p>
+
+<h3 id="c-init">2. Buat repository</h3>
+<pre>git init -b main toko
+cd toko
+git config user.name "Budi"
+git config user.email "budi@example.com"
+git status</pre>
+<p><code>-b main</code> menamai branch pertamanya. Karena tanpa <code>--global</code>, identitas Budi hanya berlaku di folder ini. Hasil perintah terakhir:</p>
+<pre>On branch main
+
+No commits yet
+
+nothing to commit (create/copy files and use "git add" to track)</pre>
+
+<h3 id="c-commit">3. Simpan commit pertama</h3>
+<pre>echo "Sudut Dapur" &gt; store-info.txt
+echo "Buka: Senin-Jumat, 08.00-16.00" &gt;&gt; store-info.txt
+echo "Kota: Semarang" &gt;&gt; store-info.txt
+git add store-info.txt
+git commit -m "Tambah info toko"
+git status</pre>
+<p>Hasilnya:</p>
+<pre>[main (root-commit) b387daf] Tambah info toko
+ 1 file changed, 3 insertions(+)
+ create mode 100644 store-info.txt
+On branch main
+nothing to commit, working tree clean</pre>
+
+<h3 id="c-staging">4. Pisahkan dua perubahan</h3>
+<pre>echo "Kirim: 1-3 hari" &gt;&gt; store-info.txt
+echo "# Website Sudut Dapur" &gt; README.md
+git add store-info.txt
+git status --short
+git diff --staged</pre>
+<p>Hasilnya:</p>
+<pre>M  store-info.txt
+?? README.md
+diff --git a/store-info.txt b/store-info.txt
+index de055e0..194928a 100644
+--- a/store-info.txt
++++ b/store-info.txt
+@@ -1,3 +1,4 @@
+ Sudut Dapur
+ Buka: Senin-Jumat, 08.00-16.00
+ Kota: Semarang
++Kirim: 1-3 hari</pre>
+<p>Simpan keduanya terpisah, lalu lihat riwayatnya:</p>
+<pre>git commit -m "Tambah lama pengiriman"
+git add README.md
+git commit -m "Tambah README"
+git log --oneline</pre>
+<p>Hasil perintah terakhir:</p>
+<pre>7ed54f3 Tambah README
+2c25df6 Tambah lama pengiriman
+b387daf Tambah info toko</pre>
+
+<h3 id="c-ignore">5. Abaikan file</h3>
+<pre>echo "isi log" &gt; app.log
+git status --short
+echo "*.log" &gt; .gitignore
+git status --short
+git add .gitignore
+git commit -m "Abaikan file log"</pre>
+<p>Status pertama menampilkan <code>?? app.log</code>. Status kedua hanya menampilkan <code>?? .gitignore</code>, karena file log sudah diabaikan.</p>
+
+<h3 id="c-branch">6. Buat branch, lalu gabungkan</h3>
+<pre>git switch -c payment-info
+echo "Bayar: transfer bank" &gt;&gt; store-info.txt
+git commit -am "Tambah cara bayar"
+git switch main
+tail -n 1 store-info.txt</pre>
+<p>Baris terakhirnya masih <code>Kirim: 1-3 hari</code>, karena kamu kembali ke <code>main</code>. Sekarang gabungkan:</p>
+<pre>git merge payment-info
+tail -n 1 store-info.txt
+git branch -d payment-info</pre>
+<p>Merge-nya bertuliskan "Fast-forward", dan baris terakhirnya menjadi <code>Bayar: transfer bank</code>.</p>
+
+<h3 id="c-conflict">7. Buat conflict, lalu selesaikan</h3>
+<p>Buat branch dan buka filenya:</p>
+<pre>git switch -c open-saturday
+nano store-info.txt</pre>
+<p>Ganti <code>Senin-Jumat</code> menjadi <code>Senin-Sabtu</code>. Simpan dengan Ctrl+O lalu Enter, dan keluar dengan Ctrl+X. Lanjutkan:</p>
+<pre>git commit -am "Buka sampai Sabtu"
+git switch main
+nano store-info.txt</pre>
+<p>Di <code>main</code>, barisnya masih yang lama. Kali ini ganti <code>16.00</code> menjadi <code>17.00</code>, lalu simpan dan keluar:</p>
+<pre>git commit -am "Tutup pukul 17.00"
+git merge open-saturday
+cat store-info.txt</pre>
+<p>Hasil dua perintah terakhir:</p>
+<pre>Auto-merging store-info.txt
+CONFLICT (content): Merge conflict in store-info.txt
+Automatic merge failed; fix conflicts and then commit the result.
+Sudut Dapur
+&lt;&lt;&lt;&lt;&lt;&lt;&lt; HEAD
+Buka: Senin-Jumat, 08.00-17.00
+=======
+Buka: Senin-Sabtu, 08.00-16.00
+&gt;&gt;&gt;&gt;&gt;&gt;&gt; open-saturday
+Kota: Semarang
+Kirim: 1-3 hari
+Bayar: transfer bank</pre>
+<p>Buka lagi dengan <code>nano store-info.txt</code>. Hapus lima baris dari <code>&lt;&lt;&lt;&lt;&lt;&lt;&lt;</code> sampai <code>&gt;&gt;&gt;&gt;&gt;&gt;&gt;</code>, lalu tulis satu baris ini di tempatnya:</p>
+<pre>Buka: Senin-Sabtu, 08.00-17.00</pre>
+<p>Simpan, keluar, periksa, lalu selesaikan merge-nya:</p>
+<pre>cat store-info.txt
+git add store-info.txt
+git commit --no-edit
+git log --oneline --graph
+git branch -d open-saturday</pre>
+<p>Di gambar riwayat, dua garis bercabang lalu bertemu di "Merge branch 'open-saturday'".</p>
+
+<h3 id="c-remote">8. Kirim dan ambil lewat remote</h3>
+<p>Buat pengganti GitHub: repository khusus penyimpanan, tanpa file kerja. Itulah arti <code>--bare</code>:</p>
+<pre>git init --bare -b main ../server.git
+git remote add origin ../server.git
+git push -u origin main</pre>
+<p>Hasil push memuat <code>* [new branch]      main -&gt; main</code>. Sekarang berperanlah sebagai Rina, yang bekerja di salinannya sendiri:</p>
+<pre>cd ..
+git clone server.git rina
+cd rina
+git config user.name "Rina"
+git config user.email "rina@example.com"
+echo "Kemasan: kardus" &gt;&gt; store-info.txt
+git commit -am "Tambah jenis kemasan"
+git push</pre>
+<p>Kembali sebagai Budi. Lihat dulu, baru ambil:</p>
+<pre>cd ../toko
+git fetch
+git status
+git log --oneline main..origin/main
+git pull
+tail -n 1 store-info.txt</pre>
+<p>Status menampilkan "Your branch is behind 'origin/main' by 1 commit". Log menampilkan commit Rina. Setelah <code>git pull</code>, baris terakhirnya <code>Kemasan: kardus</code>.</p>
+
+<h3 id="c-batal">9. Batalkan dengan dua cara</h3>
+<p>Perubahan yang belum di-commit dibuang dengan <code>restore</code>:</p>
+<pre>echo "Salah ketik" &gt; README.md
+git status --short
+git restore README.md
+cat README.md</pre>
+<p>Hasilnya:</p>
+<pre> M README.md
+# Website Sudut Dapur</pre>
+<p>Commit Rina sudah ada di remote, jadi dibatalkan dengan <code>revert</code>:</p>
+<pre>git revert --no-edit HEAD
+git log --oneline -n 2
+tail -n 1 store-info.txt
+git push</pre>
+<p>Riwayat bertambah satu commit bernama <code>Revert "Tambah jenis kemasan"</code>. Commit Rina tetap tercatat, tetapi baris terakhirnya kembali menjadi <code>Bayar: transfer bank</code>.</p>
+
+<h3 id="c-reflog">10. Hilangkan commit, lalu selamatkan</h3>
+<p>Pastikan <code>git status</code> menampilkan "working tree clean", karena <code>--hard</code> membuang perubahan yang belum disimpan.</p>
+<pre>echo "satu" &gt; draft.txt
+git add draft.txt
+git commit -m "Draf satu"
+echo "dua" &gt;&gt; draft.txt
+git commit -am "Draf dua"
+git reset --hard HEAD~1
+cat draft.txt
+git reflog -n 2</pre>
+<p>Isi <code>draft.txt</code> tinggal <code>satu</code>. Di reflog, baris <code>HEAD@{1}</code> bertuliskan "commit: Draf dua". Kembalikan:</p>
+<pre>git reset --hard "HEAD@{1}"
+cat draft.txt</pre>
+<p>Kedua barisnya ada lagi. Ini berhasil karena "Draf dua" pernah di-commit.</p>
+
+<h3 id="c-stash">11. Simpan pekerjaan setengah jadi</h3>
+<pre>echo "Bayar juga: COD" &gt;&gt; store-info.txt
+git stash push -m "Cara bayar COD"
+git status --short
+git stash list
+git stash pop
+git status --short
+git restore store-info.txt</pre>
+<p>Setelah <code>push</code>, status kosong dan daftar stash berisi satu baris. Setelah <code>pop</code>, <code>M store-info.txt</code> muncul lagi. Baris terakhir membuang perubahan percobaan ini.</p>
+
+<h3 id="c-rebase">12. Luruskan riwayat dengan rebase</h3>
+<pre>git switch -c gift-wrap
+echo "Bungkus kado: Rp5.000" &gt; gift-wrap.txt
+git add gift-wrap.txt
+git commit -m "Tambah bungkus kado"
+git switch main
+echo "Libur: 1 Januari" &gt;&gt; store-info.txt
+git commit -am "Tambah hari libur"
+git switch gift-wrap
+git log --oneline --graph --all -n 3
+git rebase main
+git log --oneline --graph --all -n 3</pre>
+<p>Sebelum rebase, garisnya bercabang. Sesudahnya lurus, dan hash "Tambah bungkus kado" berubah. Branch ini belum pernah di-push, jadi rebase aman. Gabungkan:</p>
+<pre>git switch main
+git merge gift-wrap
+git branch -d gift-wrap</pre>
+
+<h3 id="c-tag">13. Tandai versi</h3>
+<pre>git tag -a v1.0.0 -m "Rilis pertama"
+git push
+git push origin v1.0.0
+git tag</pre>
+<p>Push kedua menampilkan <code>* [new tag]         v1.0.0 -&gt; v1.0.0</code>. Push pertama tidak mengirim tag.</p>
+
+<h3 id="c-rahasia">14. Buktikan bahwa menghapus file tidak cukup</h3>
+<p>Isi file ini palsu. Jangan pernah memakai rahasia sungguhan untuk latihan.</p>
+<pre>echo "KUNCI=palsu-untuk-latihan" &gt; db.env
+git add db.env
+git commit -m "Tambah koneksi database"
+git rm db.env
+git commit -m "Hapus file rahasia"
+ls db.env
+git show HEAD~1:db.env</pre>
+<p><code>ls</code> melaporkan bahwa filenya tidak ada, tetapi <code>git show</code> masih menampilkan isinya. Karena itu, rahasia sungguhan harus diganti.</p>
+
+<h3 id="c-hapus">15. Bersihkan dengan aman</h3>
+<p>Naik ke folder latihan, dan catat namanya:</p>
+<pre>cd ..
+pwd
+ls</pre>
+<p>Hasil <code>pwd</code> harus berakhir dengan <code>latihan-git</code>, atau nama lain yang kamu pilih di langkah 1. Isinya hanya <code>rina</code>, <code>server.git</code>, dan <code>toko</code>. Jika berbeda, berhenti dan jangan menghapus.</p>
+<p>File di dalam <code>.git</code> hanya boleh dibaca, sehingga <code>rm -r</code> biasa bertanya untuk setiap file. Di sini <code>-f</code> dipakai agar tidak ditanya. Karena <code>-f</code> juga menghilangkan pengaman, periksa lagi namanya sebelum menekan Enter. Ganti <code>NAMA-FOLDER</code>:</p>
+<pre>cd ..
+ls NAMA-FOLDER
+rm -rf NAMA-FOLDER</pre>
+
+<h3 id="c-beda">Kalau hasilmu berbeda</h3>
+<div class="scroll"><table>
+<tr><th>Yang kamu lihat</th><th>Yang bisa dicoba</th></tr>
+<tr><td>Layar penuh teks, dan prompt tidak muncul</td><td>Kamu berada di <code>less</code>. Tekan <code>q</code>.</td></tr>
+<tr><td>Editor terbuka tiba-tiba</td><td>Git meminta pesan commit. Di <code>nano</code>, tekan Ctrl+X. Di <code>vim</code>, tekan Esc, ketik <code>:wq</code>, lalu Enter.</td></tr>
+<tr><td>"not a git repository"</td><td>Pindah ke folder <code>toko</code> di dalam folder latihanmu.</td></tr>
+<tr><td>"Please tell me who you are"</td><td>Ulangi dua baris <code>git config</code> di langkah 2.</td></tr>
+<tr><td>Merge di langkah 7 tidak conflict</td><td>Salah satu perubahan belum di-commit, atau barisnya tidak sama. Periksa dengan <code>git log --oneline --graph --all</code>.</td></tr>
+<tr><td>Kamu tidak yakin sedang berada di mana</td><td>Jalankan <code>git status</code>. Untuk mengulang dari awal, hapus folder latihan seperti di langkah 15.</td></tr>
+</table></div>
+</section>
+
+<section id="kuis"><h2>Kuis</h2>
+<script type="application/json">
+[
+["Apa yang dicatat Git untuk setiap simpanan?",["Hanya isi file yang terakhir","Isi, pembuat, waktu, dan pesannya","Hanya nama file yang berubah"],1,"Dengan catatan itu, kamu bisa tahu apa yang berubah, siapa yang mengubah, dan mengapa."],
+["Apa beda Git dan GitHub?",["Git untuk Linux, GitHub untuk Windows","Git versi gratis, GitHub versi berbayar","Git program di komputermu, GitHub layanan online"],2,"Git bisa bekerja tanpa internet. GitHub menyimpan salinannya dan membantu kerja bersama."],
+["Mengapa user.name dan user.email diatur di awal?",["Keduanya tercatat di setiap commit","Keduanya dipakai untuk login ke GitHub","Keduanya mengunci repository dari orang lain"],0,"Identitas ini hanya catatan. Akses ke GitHub diatur lewat SSH key."],
+["Kamu memakai email kerja hanya di satu proyek. Apa yang kamu jalankan di folder itu?",["git config --global user.email","git init dengan nama email itu","git config user.email tanpa --global"],2,"Tanpa --global, pengaturan hanya berlaku di repository itu."],
+["Apa akibat menghapus folder .git?",["Riwayat di komputer itu hilang","Semua file proyek ikut hilang","Repository di GitHub ikut terhapus"],0,"File kerjamu tetap ada, tetapi catatan perubahannya hilang."],
+["Kamu mendapat alamat repository tim yang sudah berjalan. Perintah mana yang dipakai?",["git init","git clone","git commit"],1,"Clone menyalin file dan seluruh riwayat, serta langsung memasang origin."],
+["git status menampilkan \"Untracked files\". Apa artinya?",["Git melihat file itu, tetapi belum mencatatnya","File itu rusak dan perlu dibuat ulang","File itu sudah siap masuk commit"],0,"Jalankan git add agar file itu masuk ke commit berikutnya."],
+["Apa gunanya staging area?",["Mengirim perubahan ke GitHub","Menyimpan cadangan file yang dihapus","Memilih perubahan untuk commit berikutnya"],2,"Dengan staging, beberapa perubahan bisa disimpan dalam commit yang terpisah."],
+["Kamu menjalankan git add, lalu mengubah file itu lagi, lalu git commit. Versi mana yang tersimpan?",["Versi terakhir di folder","Versi saat git add dijalankan","Kedua versi, sebagai dua commit"],1,"Staging menyimpan isi saat itu juga. Jalankan git add lagi untuk memasukkan perubahan baru."],
+["File baru notes.txt belum pernah di-add. Apa yang terjadi dengan git commit -am \"Catatan\"?",["notes.txt ikut tersimpan","notes.txt tidak ikut tersimpan","notes.txt dihapus dari folder"],1,"-a hanya mengambil file yang sudah dicatat Git."],
+["Di git status --short tertulis \" M README.md\", dengan spasi di depan M. Apa artinya?",["Sudah di-add dan siap di-commit","File baru yang belum dicatat","Diubah, tetapi belum di-add"],2,"Kolom kedua untuk perubahan yang belum dipilih. Setelah git add, M pindah ke kolom pertama."],
+["Perintah mana yang menunjukkan isi yang akan masuk ke commit berikutnya?",["git diff --staged","git diff","git log"],0,"git diff tanpa tambahan hanya menunjukkan perubahan yang belum di-add."],
+["Setelah git add, git diff tidak menampilkan apa pun. Mengapa?",["Perubahannya sudah terhapus","Perubahannya sudah dikirim ke remote","Perubahannya sudah pindah ke staging"],2,"Pakai git diff --staged untuk melihatnya."],
+["Kamu ingin melihat hanya commit yang mengubah store-info.txt. Perintah mana yang dipakai?",["git log --oneline -- store-info.txt","git status store-info.txt","git show --all"],0,"Nama file setelah -- menyaring riwayat."],
+["Apa arti HEAD~1?",["Commit pertama di repository","Satu commit sebelum tempatmu sekarang","Branch yang dibuat paling akhir"],1,"HEAD adalah commit tempatmu berada, dan ~1 mundur satu."],
+["Pesan commit mana yang paling membantu?",["Tolak pesanan dengan jumlah nol","Perbaikan","Update file order dan lain-lain"],0,"Pesan itu menyebut maksud perubahannya, dan hanya satu perubahan."],
+["File mana yang sebaiknya masuk .gitignore?",[".env.example berisi nama variable","README.md berisi cara memakai",".env berisi password database"],2,"Rahasia tidak boleh masuk repository. Contoh tanpa nilai rahasia justru berguna bagi rekan."],
+["app.log sudah pernah di-commit, lalu ditulis di .gitignore. Apa yang terjadi?",["Git langsung mengabaikannya","Git tetap mencatat perubahannya","Git menghapusnya dari riwayat"],1,".gitignore hanya berlaku untuk file yang belum dicatat. Jalankan git rm --cached dulu."],
+["Mengapa perubahan baru dikerjakan di branch lain?",["Agar file proyek menjadi lebih kecil","Agar main tetap berisi versi yang siap","Agar commit tidak butuh pesan"],1,"Perubahan digabung ke main setelah selesai."],
+["Kamu ingin membawa isi branch payment-info ke main. Apa urutannya?",["Pindah ke payment-info, lalu git merge main","Hapus main, lalu ganti nama payment-info","Pindah ke main, lalu git merge payment-info"],2,"Merge membawa perubahan ke branch tempatmu berada."],
+["git branch -d menolak karena branch \"not fully merged\". Apa artinya?",["Ada commit yang belum digabung","Nama branch-nya salah ketik","Branch itu sedang dipakai rekan"],0,"Periksa dulu commit-nya. -D tetap menghapus dan bisa membuat commit itu terlepas."],
+["Kapan Git membuat merge commit?",["Setiap kali git merge dijalankan","Saat hanya satu branch yang berubah","Saat kedua branch punya commit baru"],2,"Jika branch tujuan tidak berubah, Git cukup memajukannya. Itu disebut fast-forward."],
+["Kapan conflict terjadi?",["Dua branch mengubah baris yang sama","Dua orang membuka repository yang sama","Dua branch mengubah file berbeda"],0,"Git tidak menebak isi mana yang benar, jadi kamu yang memutuskan."],
+["Apa langkah yang benar setelah memperbaiki isi file yang conflict?",["Biarkan tanda, lalu git push","Hapus tanda, git add, lalu git commit","Hapus file, lalu git merge lagi"],1,"Git tidak memeriksa apakah tanda <<<<<<< masih tertinggal, jadi periksa sendiri."],
+["Kamu bingung di tengah conflict dan ingin kembali ke keadaan sebelum merge. Apa yang dipakai?",["git merge --abort","git push --force","git stash drop"],0,"--abort membatalkan merge yang belum selesai."],
+["Apa beda git fetch dan git pull?",["fetch mengirim commit, pull mengambil commit","fetch untuk main, pull untuk branch lain","fetch hanya mengambil kabar, pull juga menggabungkan"],2,"Setelah fetch, file kerjamu tidak berubah, jadi kamu bisa melihat dulu."],
+["Push ditolak dengan pesan \"fetch first\". Apa yang kamu lakukan?",["git push --force","git pull, lalu push lagi","Menghapus repository, lalu clone"],1,"Rekan mengirim lebih dulu. --force akan membuang commit mereka dari remote."],
+["Apa gunanya -u pada git push -u origin main?",["Mengirim file yang belum dicatat","Mengingat pasangan branch di remote","Menimpa riwayat di remote"],1,"Setelah itu cukup git push dan git pull."],
+["Apa itu pull request?",["Perintah Git untuk mengambil commit","Cara menghapus branch di remote","Permintaan agar branch dibaca lalu digabung"],2,"Pull request adalah fitur layanan seperti GitHub, bukan perintah Git."],
+["Reviewer meminta perbaikan di pull request. Apa yang kamu lakukan?",["Commit di branch yang sama, lalu push","Buka pull request baru untuk tiap komentar","Kirim perbaikannya langsung ke main"],0,"Pull request ikut diperbarui saat branch-nya di-push."],
+["Apa bahaya git restore README.md?",["Riwayat README.md ikut terhapus","README.md di remote ikut berubah","Perubahan yang belum di-commit hilang selamanya"],2,"Isi yang belum pernah disimpan tidak bisa dikembalikan Git. Baca git diff dulu."],
+["Kamu salah memilih file dengan git add. Perintah mana yang membatalkannya tanpa mengubah isi file?",["git restore --staged","git restore","git reset --hard"],0,"--staged hanya mengeluarkan file dari staging."],
+["Commit yang salah sudah di-push ke main. Bagaimana membatalkannya?",["git reset --hard","git revert","git commit --amend"],1,"Revert menambah commit baru dan tidak mengubah riwayat yang dipegang orang lain."],
+["Pesan commit terakhir salah ketik dan belum di-push. Apa yang dipakai?",["git commit --amend","git revert","git stash"],0,"Amend mengganti commit terakhir, jadi hanya aman sebelum push."],
+["Kamu ingin melepas commit terakhir, tetapi perubahannya tetap di staging. Perintah mana yang dipakai?",["git reset --hard HEAD~1","git revert HEAD","git reset --soft HEAD~1"],2,"--soft mempertahankan perubahan di staging. --hard membuangnya."],
+["Apa yang tidak bisa diselamatkan setelah git reset --hard?",["Commit yang baru saja terlepas","Perubahan yang belum pernah di-commit","File yang ada di commit tujuan"],1,"Commit yang terlepas masih bisa dicari lewat git reflog. Yang belum di-commit tidak tercatat."],
+["Commit hilang karena reset, dan belum di-push. Di mana mencarinya?",["git log di komputer rekan","git reflog di komputer yang sama","git status setelah git fetch"],1,"Reflog mencatat tempat yang pernah ditunjuk HEAD, hanya di komputer itu."],
+["Kamu harus pindah branch, tetapi pekerjaanmu belum layak di-commit. Apa yang dipakai?",["git reset --hard","git branch -D","git stash push"],2,"Stash menyimpan perubahan sementara. git stash pop mengembalikannya."],
+["Apa yang terjadi pada file baru yang untracked jika git stash push dijalankan tanpa -u?",["Tetap tertinggal di folder","Ikut tersimpan di stash","Dihapus tanpa disimpan"],0,"Tambahkan -u agar file untracked ikut disimpan."],
+["Mengapa hash commit berubah setelah rebase?",["Rebase mengacak isi file","Rebase mengganti nama pembuatnya","Rebase membuat commit baru"],2,"Commit diulang di atas pangkal baru, dan yang lama ditinggalkan."],
+["Kapan rebase harus dihindari?",["Saat commit-nya sudah dipakai orang lain","Saat branch hanya ada di laptopmu","Saat main punya commit baru"],0,"Rekan masih memegang commit lama, sehingga perubahan yang sama bisa muncul dua kali."],
+["Apa kelebihan --force-with-lease dibanding --force?",["Menyimpan cadangan sebelum menimpa","Menolak jika ada commit yang belum kamu ambil","Hanya mengirim file yang berubah"],1,"Meski begitu, keduanya tetap tidak dipakai ke main."],
+["Kamu membuat tag v1.0.0 lalu menjalankan git push. Mengapa rekan tidak melihat tag itu?",["Tag harus dikirim dengan menyebut namanya","Tag hanya terlihat oleh pembuatnya","Tag baru muncul setelah branch dihapus"],0,"Jalankan git push origin v1.0.0."],
+["git status menampilkan \"HEAD detached\". Apa yang dilakukan sebelum membuat commit di sana?",["Menjalankan git reset --hard","Menghapus tag yang sedang dilihat","Membuat branch dengan git switch -c"],2,"Tanpa branch, commit baru mudah terlepas saat kamu pindah."],
+["Password database telanjur di-push. Apa yang dilakukan pertama?",["Menghapus filenya, lalu commit","Mengganti password itu","Membersihkan riwayat Git"],1,"Password dianggap bocor. Menghapus file atau riwayat tidak menjangkau salinan yang sudah diambil."],
+["Mengapa menghapus file rahasia lalu commit tidak cukup?",["File itu akan muncul lagi sendiri","Isinya masih ada di commit lama","Git menolak commit yang menghapus file"],1,"Siapa pun yang punya repository bisa membuka commit lama."],
+["Muncul \"fatal: not a git repository\". Apa yang diperiksa dulu?",["Koneksi internet, dengan ssh","Isi .gitignore, dengan cat","Folder tempatmu berada, dengan pwd"],2,"Pesan itu berarti folder ini dan folder di atasnya tidak punya .git."],
+["Ulangan pelajaran 1: Folder .git tidak terlihat saat menjalankan ls. Apa yang perlu ditambahkan?",["-a","-l","-r"],0,"Nama yang diawali titik disembunyikan kecuali ada -a."],
+["Ulangan pelajaran 1: File mana yang ditempelkan ke pengaturan SSH key di GitHub?",["id_ed25519","known_hosts","id_ed25519.pub"],2,"Hanya public key, yang berakhiran .pub, yang boleh dibagikan."],
+["Ulangan pelajaran 1: Apa beda tanda > dan >> saat menulis ke store-info.txt?",[">> menambah di akhir, > mengganti seluruh isi",">> mengganti seluruh isi, > menambah di akhir","Keduanya sama-sama menambah di akhir"],0,"Satu tanda > yang tidak sengaja bisa menghapus isi file. Jika file itu pernah di-commit, git restore mengembalikannya."]
+]
+</script>
+</section>
+
+<section id="sumber"><h2>Sumber dan lanjutan</h2>
+<p>Baca buku gratis <a href="https://git-scm.com/book/en/v2">Pro Git</a>, terutama bab 2 dan 3. Untuk penjelasan singkat tentang cara kerja di dalamnya: <a href="https://missing.csail.mit.edu/2026/version-control/">MIT, The Missing Semester: Version Control and Git</a>. Untuk alur kerja dengan pull request: <a href="https://docs.github.com/en/get-started/using-github/github-flow">GitHub flow</a>. Semuanya berbahasa Inggris.</p>
+<p>Saat ragu tentang perintah yang bisa menghapus pekerjaan, buka dokumentasi resminya: <a href="https://git-scm.com/docs/git-restore">git restore</a>, <a href="https://git-scm.com/docs/git-revert">git revert</a>, <a href="https://git-scm.com/docs/git-reset">git reset</a>, dan <a href="https://git-scm.com/book/en/v2/Git-Branching-Rebasing">bab Rebasing di Pro Git</a>.</p>
+<p>Ringkasan perintah untuk dibuka sambil bekerja: <a href="../index.html#l2">Lembar Ringkasan Perintah Git</a>.</p>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+<nav class="pager" aria-label="Pindah pelajaran">
+<a href="01-terminal-linux.html"><span>Sebelumnya</span>1. Terminal Linux</a>
+<a href="03-cara-kerja-web.html"><span>Berikutnya</span>3. Cara kerja web (HTTP)</a>
+</nav>
+</div>
+</article>
+</body>
+</html>
