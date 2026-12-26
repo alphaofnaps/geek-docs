@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Backup dan pemulihan database · Lembar Ringkasan</title>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/site.js"></script>
+</head>
+<body class="sheet">
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Lembar Ringkasan · Dari pelajaran <a href="../lessons/19-backup-database.html">19. Backup database</a>, <a href="../lessons/48-backup-sistem.html">48. Backup sistem</a></div>
+<h1>Backup dan pemulihan database</h1>
+<p class="meta">Dipakai saat membuat, menguji, dan memulihkan backup. Jalankan di server, di folder /srv/toko, kecuali disebut lain. Ganti NAMA dan waktunya. Klik judul bagian untuk membuka penjelasannya.</p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="pilih"><h2><span class="number">1.</span> <a href="../lessons/48-backup-sistem.html#k-target">Pilih sumber pemulihan</a></h2>
+<ul class="checklist">
+<li>Data salah terhapus, server masih hidup: dump (tahap 6), atau kembali ke detik sebelum kesalahan (tahap 7).</li>
+<li>Server hilang: base backup dan WAL dari penyedia lain (tahap 9). Target: 4 jam, data hilang paling banyak 5 menit.</li>
+<li>Backup online juga rusak: buka dump dari disk offline (tahap 6). Target: 24 jam, data hilang paling banyak 5 hari.<span class="warning"><b>Hati-hati:</b> Jika server mungkin dibobol, jangan pakai salinan online sebelum diperiksa.</span></li>
+</ul>
+</section>
+
+<section id="siap"><h2><span class="number">2.</span> <a href="../lessons/19-backup-database.html#k-uji">Siapkan terminal</a></h2>
+<table class="commands">
+<tr><td><code>db() { sudo docker compose exec -T db "$@"; }</code></td><td>Singkatan untuk perintah berawalan db. Ketik di setiap terminal baru</td></tr>
+<tr><td><code>pgbr() { sudo docker compose exec -T --user postgres db pgbackrest --stanza=toko "$@"; }</code></td><td>Singkatan untuk <a href="../lessons/48-backup-sistem.html#k-wal">pgBackRest</a>, dengan cara yang sama</td></tr>
+</table>
+</section>
+
+<section id="buat"><h2><span class="number">3.</span> <a href="../lessons/19-backup-database.html#k-dump">Buat dan uji dump</a></h2>
+<table class="commands">
+<tr><td><code>db pg_dump -U postgres -Fc toko &gt; toko.dump</code></td><td>Buat backup, juga sebelum <a href="../lessons/19-backup-database.html#k-hilang">pekerjaan berisiko</a><span class="warning"><b>Hati-hati:</b> Isinya data semua pembeli. Hapus setelah dipakai.</span></td></tr>
+<tr><td><code>db pg_dumpall -U postgres --globals-only &gt; roles.sql</code></td><td>Simpan pengguna database, yang tidak ikut di dump<span class="warning"><b>Hati-hati:</b> Memuat hash password. Perlakukan sebagai rahasia.</span></td></tr>
+<tr><td><code>db pg_restore -f /dev/null &lt; toko.dump</code></td><td>Baca seluruh isinya. Diam berarti <a href="../lessons/19-backup-database.html#k-uji">filenya utuh</a></td></tr>
+<tr><td><code>sudo /usr/local/sbin/backup-toko.sh</code></td><td><a href="../lessons/19-backup-database.html#k-cron">Skrip harian</a>: buat, periksa, kunci, lalu kirim ke luar</td></tr>
+<tr><td><code>sudo rclone ls offsite:sudut-dapur-backup</code></td><td>Lihat salinan <a href="../lessons/19-backup-database.html#k-luar">di luar server</a>: satu untuk setiap malam</td></tr>
+<tr><td><code>sudo /usr/local/sbin/check-restore.sh</code></td><td><a href="../lessons/19-backup-database.html#k-uji">Uji restore</a> mingguan. Hasilnya harus COCOK</td></tr>
+<tr><td><code>sudo tail /var/log/toko-backup.log</code></td><td>Baca hasil <a href="../lessons/19-backup-database.html#k-cron">jadwal cron</a>. 19:00 UTC berarti 02:00 WIB</td></tr>
+</table>
+</section>
+
+<section id="wal"><h2><span class="number">4.</span> <a href="../lessons/48-backup-sistem.html#k-wal">Periksa base backup dan WAL</a></h2>
+<table class="commands">
+<tr><td><code>pgbr check</code></td><td>Pastikan WAL sampai. Ulangi setelah pengaturan berubah</td></tr>
+<tr><td><code>pgbr info</code></td><td>Lihat daftar backup dan rentang WAL</td></tr>
+<tr><td><code>pgbr --type=full backup</code></td><td>Buat backup penuh. Jadwal harian hanya menyalin selisihnya</td></tr>
+<tr><td><code>pgbr --output=text verify</code></td><td>Cari <code>status: error</code>. Exit code-nya tetap 0 walaupun rusak</td></tr>
+</table>
+<ul class="checklist">
+<li>Beri peringatan ke dua orang jika <a href="../lessons/19-backup-database.html#k-gagal">kabar berhasil tidak datang</a> atau WAL terakhir <a href="../lessons/48-backup-sistem.html#k-pantau">lebih dari 15 menit</a>.</li>
+</ul>
+</section>
+
+<section id="cegah"><h2><span class="number">5.</span> <a href="../lessons/19-backup-database.html#k-cegah">Cegah salah hapus</a></h2>
+<table class="commands">
+<tr><td><code>sudo docker compose exec db psql -U shop_read toko</code></td><td>Lihat data dengan pengguna yang hanya bisa membaca</td></tr>
+<tr><td><code>BEGIN;</code></td><td>Di psql, sebelum mengubah data. Lalu cocokkan jumlah barisnya</td></tr>
+<tr><td><code>ROLLBACK;</code></td><td>Batalkan. Jika sudah benar, ketik <code>COMMIT;</code></td></tr>
+</table>
+</section>
+
+<section id="dump"><h2><span class="number">6.</span> <a href="../lessons/19-backup-database.html#k-pulih">Pulihkan dari dump</a></h2>
+<table class="commands">
+<tr><td><code>sudo docker compose stop app</code></td><td>Hentikan penulisan. Toko tutup sebentar</td></tr>
+<tr><td><code>db pg_dump -U postgres -Fc toko &gt; now.dump</code></td><td>Simpan keadaan sekarang, untuk mencari pesanan tertinggal</td></tr>
+<tr><td><code>sudo ls /var/backups/toko</code></td><td>Pilih yang terbaru dari sebelum kesalahan. Jamnya UTC</td></tr>
+<tr><td><code>sudo install -m 600 -o dimas /var/backups/toko/NAMA.dump toko.dump</code></td><td>Ambil salinannya. File aslinya hanya bisa dibaca root</td></tr>
+<tr><td><code>rclone copyto offsite:sudut-dapur-backup/NAMA.dump.age toko.dump.age</code></td><td>Jika salinan di server hilang: unduh ke laptop, atau pakai disk offline</td></tr>
+<tr><td><code>age -d -i backup-key.txt -o toko.dump toko.dump.age</code></td><td>Di laptop: <a href="../lessons/19-backup-database.html#k-kunci">buka dengan kunci rahasia</a>, lalu kirim ke server<span class="warning"><b>Hati-hati:</b> Kunci hilang berarti backup hilang. Simpan di dua tempat.</span></td></tr>
+<tr><td><code>db createdb -U postgres toko_restored</code></td><td>Buat database baru</td></tr>
+<tr><td><code>db pg_restore -U postgres -d toko_restored --single-transaction &lt; toko.dump</code></td><td><a href="../lessons/19-backup-database.html#k-restore">Pulihkan</a>: berhasil semua, atau tidak sama sekali<span class="warning"><b>Hati-hati:</b> Jangan menimpa yang rusak. Backupnya bisa bermasalah.</span></td></tr>
+<tr><td><code>db psql -U postgres -d toko_restored -c "SELECT count(*), sum(total), max(created_at) FROM orders"</code></td><td>Cocokkan jumlah, total, dan pesanan terakhir. Jika tidak wajar, berhenti</td></tr>
+<tr><td><code>db psql -U postgres -c 'ALTER DATABASE toko RENAME TO toko_broken'</code></td><td>Sisihkan yang rusak. Jika ditolak, tutup psql yang masih terbuka</td></tr>
+<tr><td><code>db psql -U postgres -c 'ALTER DATABASE toko_restored RENAME TO toko'</code></td><td>Alihkan toko ke database yang pulih</td></tr>
+<tr><td><code>sudo docker compose start app</code></td><td>Nyalakan, buka halaman pesanan, lalu <a href="../lessons/19-backup-database.html#k-hilang">lengkapi yang hilang</a></td></tr>
+</table>
+</section>
+
+<section id="pitr"><h2><span class="number">7.</span> <a href="../lessons/48-backup-sistem.html#k-pulih">Kembali ke detik sebelum kesalahan</a></h2>
+<table class="commands">
+<tr><td><code>sudo docker compose stop app db</code></td><td>Hentikan aplikasi dan database</td></tr>
+<tr><td><code>sudo docker compose run --rm --user postgres db pgbackrest --stanza=toko --delta --type=time --target='2026-12-26 08:52:14+00' --target-action=promote restore</code></td><td>Pulihkan ke waktu itu. Tulis zona waktunya: +00 atau +07<span class="warning"><b>Hati-hati:</b> Isi sekarang hilang, juga pesanan sesudah waktu itu. Jika ada tempat, pulihkan ke server lain.</span></td></tr>
+<tr><td><code>sudo docker compose up -d --wait db</code></td><td>Nyalakan, lalu cocokkan seperti di tahap 6, di database toko</td></tr>
+<tr><td><code>pgbr --type=full backup</code></td><td>Segera buat backup penuh lagi, lalu nyalakan aplikasi</td></tr>
+</table>
+</section>
+
+<section id="offline"><h2><span class="number">8.</span> <a href="../lessons/48-backup-sistem.html#k-offline">Salin ke disk offline</a></h2>
+<ul class="checklist">
+<li>Senin disk A, Kamis disk B, pukul 10.00 WIB, di laptop khusus backup. Jangan pernah mencolok keduanya bersamaan.</li>
+</ul>
+<table class="commands">
+<tr><td><code>sudo mount /dev/disk/by-label/BACKUP-A /mnt/backup-a</code></td><td>Pasang disk A</td></tr>
+<tr><td><code>sudo ./offline-copy.sh /mnt/backup-a</code></td><td>Salin tanpa menimpa, lalu periksa. Harus berakhir OK<span class="warning"><b>Hati-hati:</b> Jangan pakai rclone sync. Kerusakan ikut tersalin.</span></td></tr>
+<tr><td><code>sudo umount /mnt/backup-a</code></td><td>Lepas, simpan di tempat terkunci, lalu isi buku catatan</td></tr>
+</table>
+</section>
+
+<section id="server"><h2><span class="number">9.</span> <a href="../lessons/48-backup-sistem.html#k-urutan">Server hilang: bangun ulang berurutan</a></h2>
+<ul class="checklist">
+<li>Buka <a href="../lessons/48-backup-sistem.html#k-panduan">panduan tercetak</a>, pegang akses akun dan kunci, lalu siapkan server dengan firewall masih tertutup.</li>
+<li>Isi /srv/toko dari Git dan .env dari pengelola password. Jika Git atau registry mati, pakai <a href="../lessons/48-backup-sistem.html#k-daftar">paket pemulihan</a>.</li>
+</ul>
+<table class="commands">
+<tr><td><code>sudo docker compose run --rm --user postgres db pgbackrest --stanza=toko restore</code></td><td><a href="../lessons/48-backup-sistem.html#k-pulih">Pulihkan database</a> terbaru ke volume yang masih kosong</td></tr>
+<tr><td><code>sudo docker compose up -d --wait db</code></td><td>Nyalakan database saja, lalu cocokkan seperti di tahap 7</td></tr>
+</table>
+<ul class="checklist">
+<li>Ulangi <a href="../lessons/48-backup-sistem.html#k-hapus">penghapusan data pelanggan</a> yang tercatat sesudah backup dibuat.</li>
+<li>Kembalikan foto. Nyalakan Redis dan RabbitMQ kosong, lalu aplikasi. Uji satu pesanan dari dalam.</li>
+<li>Buka server depan dan ubah DNS. Nyalakan pekerja latar paling akhir.<span class="warning"><b>Hati-hati:</b> Periksa daftar tugasnya dulu. Email dan pengiriman barang bisa terulang.</span></li>
+</ul>
+</section>
+
+<section id="latihan"><h2><span class="number">10.</span> <a href="../lessons/48-backup-sistem.html#k-latihan">Latihan pemulihan</a></h2>
+<ul class="checklist">
+<li>pgBackRest tiap bulan, disk offline tiap tiga bulan, seluruh toko dua kali setahun. Catat waktunya.</li>
+<li>Di server latihan, isi <code>ARCHIVE_MODE=off</code> di .env sebelum memulihkan, dan pakai <a href="../lessons/48-backup-sistem.html#k-akun">kunci yang hanya bisa membaca</a>.<span class="warning"><b>Hati-hati:</b> Tanpa itu, server latihan mengirim WAL ke backup asli.</span></li>
+<li>Jangan pakai kunci pembayaran dan email yang asli. Hapus server, dump, dan kuncinya setelah selesai.</li>
+</ul>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+</div>
+</article>
+</body>
+</html>
