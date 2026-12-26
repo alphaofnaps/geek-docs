@@ -47,7 +47,7 @@ info-toko-baru-FIX-2.txt</pre>
 <div class="scroll"><table>
 <tr><th>Pertanyaan</th><th>Dijawab dengan</th></tr>
 <tr><td>Apa saja yang berubah sejak kemarin?</td><td><code>git log</code> dan <code>git diff</code></td></tr>
-<tr><td>Siapa yang menambah baris ini, dan mengapa?</td><td><code>git show</code> dan pesan commit</td></tr>
+<tr><td>Siapa yang menambah baris ini, dan mengapa?</td><td><code>git log -p</code> dan pesan commit</td></tr>
 <tr><td>Perubahan kemarin merusak sesuatu. Bagaimana membatalkannya?</td><td><code>git revert</code></td></tr>
 <tr><td>Versi mana yang sekarang dipakai pembeli?</td><td>Tag</td></tr>
 </table></div>
@@ -401,6 +401,7 @@ $ git commit --no-edit
 <li>Coba dengan <code>ssh -T git@github.com</code>. Pada koneksi pertama, cocokkan fingerprint dengan <a href="https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/githubs-ssh-key-fingerprints">daftar resmi GitHub</a> sebelum menjawab <code>yes</code>.</li>
 </ol>
 <p>Jika berhasil, GitHub menyapa dengan nama akunmu dan memberi tahu bahwa akses shell tidak disediakan. Itu normal.</p>
+<p class="note">Langkah di situs GitHub, di sini dan di bagian <a href="#k-pr">Pull request</a>, tidak kami jalankan. Sumbernya dokumentasi GitHub: <a href="https://docs.github.com/en/authentication/connecting-to-github-with-ssh/adding-a-new-ssh-key-to-your-github-account">menambah SSH key</a>, <a href="https://docs.github.com/en/authentication/connecting-to-github-with-ssh/testing-your-ssh-connection">menguji koneksi SSH</a>, <a href="https://docs.github.com/en/pull-requests/how-tos/create-pull-requests/creating-a-pull-request">membuat pull request</a>, dan <a href="https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/about-merge-methods-on-github">cara menggabungkannya</a>.</p>
 <h4>Mengirim pertama kali</h4>
 <p>Buat repository kosong di GitHub, lalu hubungkan. Ganti alamat contoh ini dengan alamat milikmu:</p>
 <pre>$ git remote add origin git@github.com:sudut-dapur/toko.git
@@ -711,7 +712,7 @@ a3e6b90 Tambah koneksi database</pre>
 
 <section id="coba"><h2>Coba sendiri</h2>
 <p>Semua latihan berlangsung di satu folder baru dan tidak butuh akun GitHub. Server ditiru dengan folder di komputermu sendiri. Pengaturan Git milikmu yang sudah ada tidak diubah.</p>
-<p>Latihan ini mengulang contoh dari bagian Konsep, dan hasil yang ditampilkan disalin dari sana. Kode commit dan waktunya pasti berbeda di komputermu. Jalankan satu baris setiap kali. Seperti di pelajaran 1, perintah di sini ditulis tanpa <code>$</code>.</p>
+<p>Latihan ini mengulang contoh dari bagian Konsep, dan blok hasilnya disalin dari sana. Rangkaian lengkapnya belum kami jalankan dari awal sampai akhir, jadi hasil yang ditulis sebagai kalimat adalah yang seharusnya terjadi, bukan salinan layar. Kode commit dan waktunya pasti berbeda di komputermu. Jalankan satu baris setiap kali. Seperti di pelajaran 1, perintah di sini ditulis tanpa <code>$</code>.</p>
 
 <h3 id="c-siap">1. Siapkan folder</h3>
 <pre>git --version</pre>
@@ -939,7 +940,7 @@ git show HEAD~1:db.env</pre>
 pwd
 ls</pre>
 <p>Hasil <code>pwd</code> harus berakhir dengan <code>latihan-git</code>, atau nama lain yang kamu pilih di langkah 1. Isinya hanya <code>rina</code>, <code>server.git</code>, dan <code>toko</code>. Jika berbeda, berhenti dan jangan menghapus.</p>
-<p>File di dalam <code>.git</code> hanya boleh dibaca, sehingga <code>rm -r</code> biasa bertanya untuk setiap file. Di sini <code>-f</code> dipakai agar tidak ditanya. Karena <code>-f</code> juga menghilangkan pengaman, periksa lagi namanya sebelum menekan Enter. Ganti <code>NAMA-FOLDER</code>:</p>
+<p>Banyak file di dalam <code>.git</code> hanya boleh dibaca, sehingga <code>rm -r</code> biasa bertanya untuk masing-masing file itu. Di sini <code>-f</code> dipakai agar tidak ditanya. Karena <code>-f</code> juga menghilangkan pengaman, periksa lagi namanya sebelum menekan Enter. Ganti <code>NAMA-FOLDER</code>:</p>
 <pre>cd ..
 ls NAMA-FOLDER
 rm -rf NAMA-FOLDER</pre>

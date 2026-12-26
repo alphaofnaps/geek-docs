@@ -235,7 +235,7 @@ ERROR:  null value in column "unit_cost" of relation
 <p>Sudut Dapur menetapkan lima context:</p>
 <div class="scroll"><table>
 <tr><th>Context</th><th>Di kode</th><th>Memutuskan</th><th>Pemilik data</th></tr>
-<tr><td>Katalog</td><td><code>catalog</code></td><td>Apa yang ditawarkan, dan berapa harganya</td><td>Nama, foto, kategori, harga jual</td></tr>
+<tr><td>Katalog</td><td><code>catalog</code></td><td>Apa yang ditawarkan, dan berapa harganya</td><td>Nama, foto, kategori, harga jual, berat bersih</td></tr>
 <tr><td>Pesanan</td><td><code>ordering</code></td><td>Apakah pesanan bisa diterima, diubah, atau dibatalkan</td><td>Pesanan, isi pesanan, stok yang bisa dipesan</td></tr>
 <tr><td>Pembayaran</td><td><code>payment</code></td><td>Apakah uangnya sudah diterima atau dikembalikan</td><td>Pembayaran, pengembalian dana</td></tr>
 <tr><td>Gudang</td><td><code>warehouse</code></td><td>Di mana barang disimpan, dan apa yang diambil</td><td>Rak, jumlah di rak, berat paket</td></tr>
@@ -444,6 +444,7 @@ function toPickingTask(order: Order): PickingTask {
 }</pre>
 <p>Untuk pesanan berisi dua Rak bumbu, hasilnya:</p>
 <pre>{"orderId":6000213,"lines":[{"productId":4,"quantity":2}]}</pre>
+<p>Contoh ini untuk pesanan yang dibayar di muka. Pesanan COD, yang dibayar saat barang tiba, diambil sebelum uangnya diterima, jadi syaratnya perlu ditambah.</p>
 <p>Total, harga, dan nomor HP tidak ikut. Selain rapi, ini mengurangi data pribadi yang beredar, sejalan dengan <a href="37-data-sensitif-pelanggan.html">pelajaran 37</a>. Alamat baru dibutuhkan saat membuat label kirim, jadi diminta di langkah itu saja.</p>
 <p>Penerjemah punya biaya: kode tambahan, dan field baru harus ditambahkan di dua sisi. Kalau kedua sisi memang memaksudkan hal yang sama, pakai langsung saja tanpa penerjemah.</p>
 
