@@ -800,10 +800,10 @@ Rollback was a success! Happy Helming!</pre>
 <p>Bagian ini <b>tidak kami jalankan</b>, karena butuh akun cloud. Isinya dari dokumentasi resmi DigitalOcean, penyedia yang dipakai sebagai contoh di pelajaran 49, dibaca 26 Desember 2026. Penyedia lain punya pembagian yang mirip, dengan angka dan nama berbeda.</p>
 <div class="scroll"><table>
 <tr><th>Pekerjaan</th><th>Penyedia</th><th>Kamu</th></tr>
-<tr><td>Control plane</td><td>Menjalankan dan menjaganya. Tanpa pilihan <a href="https://docs.digitalocean.com/products/kubernetes/how-to/enable-high-availability/">high availability</a>, setiap bagiannya hanya satu.</td><td>Memutuskan apakah membeli high availability. Setelah dinyalakan, tidak bisa dimatikan lagi.</td></tr>
+<tr><td>Control plane</td><td>Menjalankan dan menjaganya. Tanpa pilihan <a href="https://docs.digitalocean.com/products/kubernetes/how-to/enable-high-availability/">high availability</a>, setiap bagiannya hanya satu.</td><td>Memutuskan apakah membayarnya. Sejak versi 1.36, pilihan ini <a href="https://docs.digitalocean.com/products/kubernetes/details/limits/">menyala sendiri</a> jika kodemu tidak menyebutnya. Setelah menyala, tidak bisa dimatikan lagi.</td></tr>
 <tr><td>Versi kecil, misalnya 1.37.3 ke 1.37.4</td><td><a href="https://docs.digitalocean.com/products/kubernetes/how-to/upgrade-cluster/">Otomatis</a>, dalam jendela perawatan empat jam, jika kamu menyalakannya</td><td>Memilih jamnya</td></tr>
 <tr><td>Versi minor, misalnya 1.36 ke 1.37</td><td>Menyediakannya, dan <a href="https://docs.digitalocean.com/products/kubernetes/details/supported-releases/">memaksanya</a> 30 hari setelah versi lama tidak didukung</td><td>Menguji di cluster lain, lalu menaikkannya sendiri sebelum dipaksa</td></tr>
-<tr><td>Node</td><td>Mengganti yang rusak, dan mengosongkannya saat pembaruan</td><td>Menyediakan cadangan, probe, dan PodDisruptionBudget agar layanan selamat</td></tr>
+<tr><td>Node</td><td>Mengosongkan dan menggantinya saat pembaruan. Mengganti yang rusak secara <a href="https://docs.digitalocean.com/products/kubernetes/how-to/configure-automatic-node-remediation/">otomatis</a> masih berupa pratinjau.</td><td>Menulis aturan penggantian itu jika ingin memakainya. Menyediakan cadangan, probe, dan PodDisruptionBudget agar layanan selamat</td></tr>
 <tr><td>Pintu masuk</td><td>Membuat <a href="https://docs.digitalocean.com/products/kubernetes/how-to/configure-load-balancers/">load balancer</a> untuk setiap Service <code>LoadBalancer</code></td><td>Memberi tanda <code>INTERNAL</code> jika hanya untuk jaringan pribadi. Jenisnya tidak bisa ditukar setelah dibuat.</td></tr>
 <tr><td>Layanan, hak akses, data, tagihan</td><td>-</td><td>Semuanya tetap milikmu</td></tr>
 </table></div>
@@ -815,12 +815,15 @@ Rollback was a success! Happy Helming!</pre>
 }
 
 resource "digitalocean_kubernetes_cluster" "shop" {
-  name         = "toko"
-  region       = "sgp1"
-  vpc_uuid     = var.vpc_id
-  version      = data.digitalocean_kubernetes_versions.shop.latest_version
-  ha           = true
-  auto_upgrade = true
+  name     = "toko"
+  region   = "sgp1"
+  vpc_uuid = var.vpc_id
+  # Pod dan Service: jangan sama dengan jaringan lain
+  cluster_subnet = "10.100.0.0/16"
+  service_subnet = "10.101.0.0/19"
+  version        = data.digitalocean_kubernetes_versions.shop.latest_version
+  ha             = true
+  auto_upgrade   = true
 
   maintenance_policy {
     day        = "tuesday"
@@ -837,7 +840,7 @@ resource "digitalocean_kubernetes_cluster" "shop" {
     prevent_destroy = true
   }
 }</pre>
-<p><code>tofu validate</code> dengan provider 2.115 menerimanya. Tidak ada <code>plan</code> atau <code>apply</code> yang kami jalankan. Batasnya: OpenTofu membuat cluster, dan <code>kubectl apply</code> mengisi cluster. Jangan mencampur keduanya dalam satu folder, karena mengganti cluster lalu ikut menyeret semua isinya. Pintu masuknya juga berganti nama: di sana <code>gatewayClassName</code> adalah <a href="https://docs.digitalocean.com/products/kubernetes/how-to/use-gateway-api/"><code>cilium</code></a>, bukan <code>traefik</code>.</p>
+<p><code>tofu validate</code> dengan provider 2.115 menerimanya. Tidak ada <code>plan</code> atau <code>apply</code> yang kami jalankan. Batasnya: OpenTofu membuat cluster, dan <code>kubectl apply</code> mengisi cluster. Jangan mencampur keduanya dalam satu folder, karena mengganti cluster lalu ikut menyeret semua isinya. Pintu masuknya juga berganti nama: di sana <code>gatewayClassName</code> adalah <a href="https://docs.digitalocean.com/products/kubernetes/how-to/use-gateway-api/"><code>cilium</code></a>, bukan <code>traefik</code>. Gateway itu hanya ada di cluster dengan jaringan <a href="https://docs.digitalocean.com/products/kubernetes/how-to/create-clusters/">VPC-native</a>. Lewat kode, jaringan ini baru dipakai jika <code>cluster_subnet</code> dan <code>service_subnet</code> ditulis, dan cluster yang sudah jadi tidak bisa diubah.</p>
 
 <h3 id="k-biaya">Biaya dan beban operasi</h3>
 <p>Jawaban untuk Bu Ratna, dengan harga daftar DigitalOcean dan kurs Rp18.442 dari pelajaran 49:</p>
@@ -1083,7 +1086,7 @@ docker compose exec control-1 kubectl rollout undo deployment/katalog -n latihan
 </section>
 
 <section id="sumber"><h2>Sumber dan lanjutan</h2>
-<p>Mulai dari <a href="https://kubernetes.io/docs/tutorials/kubernetes-basics/">Learn Kubernetes Basics</a>, tutorial resmi yang menjalankan satu aplikasi dari awal sampai pembaruan. Lalu baca <a href="https://kubernetes.io/docs/concepts/overview/">Overview</a>, terutama bagian tentang apa yang <b>bukan</b> tugas Kubernetes, dan <a href="https://kubernetes.io/docs/concepts/configuration/overview/">Configuration Good Practices</a> sebelum menulis manifest sendiri. Semuanya gratis dan berbahasa Inggris. Versi bahasa Indonesianya tertinggal jauh, jadi pakai versi Inggris.</p>
+<p>Mulai dari <a href="https://kubernetes.io/docs/tutorials/kubernetes-basics/">Learn Kubernetes Basics</a>, tutorial resmi yang menjalankan satu aplikasi dari awal sampai pembaruan. Lalu baca <a href="https://kubernetes.io/docs/concepts/overview/">Overview</a>, terutama bagian tentang apa yang <b>bukan</b> tugas Kubernetes, dan <a href="https://kubernetes.io/blog/2025/11/25/configuration-good-practices/">Configuration Good Practices</a> sebelum menulis manifest sendiri. Semuanya gratis dan berbahasa Inggris. Versi bahasa Indonesianya tertinggal jauh, jadi pakai versi Inggris.</p>
 <p>Lembar Ringkasan: <a href="../sheets/13-perintah-kubernetes.html">Perintah Kubernetes</a>, untuk menjalankan <code>kubectl</code>, merilis, dan mencari masalah Pod.</p>
 <p>Satu node mati kini bukan masalah besar. Kalau seluruh pusat datanya yang mati, cluster ini ikut mati. Itu bahan <a href="62-multi-region.html">Multi-region</a>.</p>
 </section>
