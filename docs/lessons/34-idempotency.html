@@ -619,7 +619,7 @@ WHERE created_at &lt; now() - interval '7 days';</pre>
 
 <h3 id="k-refund">Pengembalian dana ganda</h3>
 <p>Satu dari dua panci Tika tiba penyok. Staf keuangan mengembalikan Rp40.000 dan menekan tombolnya dua kali karena halamannya lambat. Aturan A14 dari pelajaran 9, "total pengembalian tidak melebihi uang yang diterima", tidak menahannya: Rp80.000 masih di bawah Rp240.000. Dalam uji kami, dua klik tanpa key yang sama mengirim uang dua kali.</p>
-<p>Obatnya sama. Formulir membawa UUID yang dibuat saat dibuka, dan tabel <code>refunds</code> dari <a href="11-merancang-tabel.html">pelajaran 11</a> mendapat satu kolom:</p>
+<p>Obatnya sama. Formulir membawa UUID yang dibuat saat dibuka, dan tabel <code>refunds</code> dari <a href="11-merancang-tabel.html">pelajaran 11</a> mendapat satu kolom. Data latihan belum punya tabel itu, jadi salin dulu <code>CREATE TABLE</code>-nya kalau kamu mencoba di sana:</p>
 <pre>ALTER TABLE refunds ADD COLUMN request_key uuid;
 ALTER TABLE refunds ADD CONSTRAINT refunds_request_key_key
   UNIQUE (request_key);</pre>
