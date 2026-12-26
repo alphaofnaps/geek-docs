@@ -1,0 +1,859 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>11. Merancang tabel: satu fakta, satu tempat</title>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/site.js"></script>
+</head>
+<body>
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Babak 1: Toko kecil · Pelajaran 11 · Peran Utama: System Analyst</div>
+<h1>Merancang tabel: satu fakta, satu tempat</h1>
+<p class="meta">Buka lagi bila perlu: <a href="07-sql-dasar-dengan-postgresql.html">7. SQL dasar dengan PostgreSQL</a>, <a href="09-menulis-spesifikasi.html">9. Menulis spesifikasi</a></p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="kasus"><h2>Kasus</h2>
+<p>Dimas sudah membuat rancangan tabel pertama dan halaman admin sederhana di laptopnya. Untuk mencobanya, Bu Ratna memasukkan pesanan lama milik Hendra: 1 Wajan 28 cm dan 1 Spatula kayu, sudah dibayar Rp110.000. Lalu pemasok menaikkan harga, dan Bu Ratna mencoba mengubah harga wajan dari Rp85.000 menjadi Rp90.000. Pesanan Hendra ikut berubah menjadi Rp115.000.</p>
+<ul class="talk">
+<li><b>Bu Ratna</b><span>Hendra sudah bayar Rp110.000. Kenapa sekarang kurang Rp5.000?</span></li>
+<li><b>Dimas</b><span>Totalnya dihitung dari harga produk, jadi selalu yang terbaru. Kalau begitu, seluruh pesanan saya simpan sebagai JSON saja.</span></li>
+<li><b>Bu Ratna</b><span>Berapa biayanya kalau dibetulkan sekarang, dan kalau dibetulkan nanti?</span></li>
+<li><b>Dimas</b><span>Sekarang beberapa jam. Kalau nanti, saya tidak tahu harga lamanya harus diambil dari mana.</span></li>
+</ul>
+<p>Belum ada pembeli yang dirugikan, karena websitenya belum dirilis. Dimas memintamu memeriksa rancangan itu terhadap spesifikasi sebelum menulis kode berikutnya. Kode yang salah bisa diganti besok. Data yang tidak pernah disimpan tidak bisa dicari kembali.</p>
+<p class="note"><b>Merancang tabel</b>: menentukan tabel apa saja yang ada, apa arti satu baris di setiap tabel, bagaimana tabel saling menunjuk, dan isi apa yang harus ditolak. Hasilnya sering disebut <b>skema</b> (schema).</p>
+</section>
+
+<section id="pilihan"><h2>Pilihan yang tersedia</h2>
+<p>Pertanyaannya: dari mana sebuah pesanan tahu harga barangnya? Ini empat cara yang biasa dipakai. Baris hijau adalah pilihan ideal untuk kasus ini.</p>
+<div class="scroll"><table>
+<tr><th>Pilihan</th><th>Alasan dipilih</th><th>Konsekuensi</th><th>Di kasus ini</th></tr>
+<tr><td><b>Membaca harga dari produk</b></td><td>Paling sedikit tabel dan kode. Harga hanya ada di satu tempat.</td><td>Setiap perubahan harga mengubah semua pesanan lama, dan harga aslinya hilang</td><td>Rancangan pertama Dimas, penyebab masalahnya</td></tr>
+<tr class="ideal"><td><b>Menyalin harga ke isi pesanan</b></td><td>Pesanan membawa harganya sendiri. Query-nya tetap sederhana.</td><td>Satu kolom tambahan, dan harga harus disalin pada saat pesanan dibuat</td><td><b>Pilihan ideal</b>: sesuai aturan A3, total tidak berubah</td></tr>
+<tr><td><b>Tabel riwayat harga</b></td><td>Semua harga dan tanggal berlakunya tersimpan</td><td>Setiap total harus mencari harga yang berlaku saat itu. Satu tanggal yang salah mengubah banyak pesanan.</td><td>Berguna untuk pertanyaan lain, terlalu rumit untuk menghitung total</td></tr>
+<tr><td><b>Menyimpan seluruh pesanan sebagai JSON</b></td><td>Pesanan membeku apa adanya, tanpa memikirkan tabel</td><td>Database tidak memeriksa isinya, dan laporan penjualan menjadi sulit</td><td>Harganya aman, tetapi jumlah terjual dan stok tidak lagi terjaga</td></tr>
+</table></div>
+<p>Untuk memilih, ajukan tiga pertanyaan:</p>
+<ol>
+<li>Fakta apa yang sebenarnya dibutuhkan: harga <b>sekarang</b>, atau harga <b>pada saat itu</b>? Keduanya fakta yang berbeda.</li>
+<li>Kalau sumbernya berubah besok, apakah catatan lama harus ikut berubah? Jika tidak, salin nilainya.</li>
+<li>Apakah isinya akan dicari, dijumlahkan, atau diperiksa? Jika ya, beri kolom sendiri.</li>
+</ol>
+</section>
+
+<section id="coba"><h2>Coba yang termurah dulu</h2>
+<p>Pilihan pertama tidak perlu kolom baru, jadi ukur dulu seberapa besar salahnya. Data latihan dari <a href="07-sql-dasar-dengan-postgresql.html#c-unduh">pelajaran 7</a> berisi 7.000 pesanan, kira-kira pesanan toko kecil selama setahun. Di sana setiap pesanan punya kolom <code>total</code> yang benar. Kami menaikkan harga wajan, lalu membandingkannya dengan total yang dihitung dari <code>products</code>:</p>
+<pre>UPDATE products SET price = 90000 WHERE id = 1;
+
+WITH calculated AS (
+  SELECT oi.order_id, sum(oi.quantity * p.price) AS total
+  FROM order_items oi
+  JOIN products p ON p.id = oi.product_id
+  GROUP BY oi.order_id
+)
+SELECT count(*) AS changed, sum(c.total - o.total) AS difference
+FROM orders o
+JOIN calculated c ON c.order_id = o.id
+WHERE c.total &lt;&gt; o.total;
+
+ changed | difference 
+---------+------------
+     539 |    2960000
+(1 row)</pre>
+<p>Satu perubahan harga membuat 539 pesanan salah, dengan selisih Rp2.960.000. Hitungan ini mencakup 14 pesanan yang batal. Itu baru satu produk dari 120, dan baru naik sekali. Kalau kamu ikut mencoba, kembalikan harganya dengan <code>UPDATE products SET price = 85000 WHERE id = 1;</code>.</p>
+<p>Bisakah diakali tanpa kolom baru? Dua cara yang sering diusulkan:</p>
+<ul>
+<li><b>Harga dilarang berubah.</b> Tidak masuk akal bagi toko: pemasok tetap menaikkan harganya.</li>
+<li><b>Buat produk baru setiap harga naik.</b> Pesanan lama aman, tetapi "Wajan 28 cm" menjadi dua produk. Stoknya terbelah, dan jumlah terjualnya harus digabung lagi dengan tangan.</li>
+</ul>
+<p>Sebaliknya, biaya pilihan ideal kecil. Kolom harga di setiap isi pesanan menambah paling banyak 8 byte per baris, jadi sekitar 0,1 MB untuk 13.880 baris setahun. Biaya server tidak naik.</p>
+<div class="quote"><b>Bu Ratna <span>Pemilik toko</span></b>Harga di nota lama tidak pernah saya coret waktu harga naik. Kenapa di komputer harus begitu?</div>
+</section>
+
+<section id="konsep"><h2>Konsep: merancang tabel</h2>
+<p>Harga wajan hanya satu dari banyak keputusan. Rancangan Dimas juga harus menampung status, pembatalan, dan pengembalian dana dari <a href="09-menulis-spesifikasi.html">spesifikasi di pelajaran 9</a>. Kamu akan menyusunnya bertahap, lalu mengujinya dengan pesanan Tika.</p>
+<div class="scroll"><table>
+<tr><th>Pertanyaan</th><th>Dibahas di</th></tr>
+<tr><td>Tabel apa saja yang dibutuhkan?</td><td>Dari spesifikasi ke tabel, relasi, ERD</td></tr>
+<tr><td>Apakah satu fakta tersimpan di dua tempat?</td><td>Normalisasi, harga saat dibeli</td></tr>
+<tr><td>Bagaimana baris dikenali dan saling menunjuk?</td><td>Primary key, foreign key</td></tr>
+<tr><td>Isi apa yang harus ditolak?</td><td>Constraint, tipe data</td></tr>
+<tr><td>Bagaimana dengan data yang dihapus dan berubah?</td><td>Soft delete, riwayat perubahan</td></tr>
+<tr><td>Bagaimana semuanya digabung dan diperiksa?</td><td>Rancangan lengkap</td></tr>
+</table></div>
+<p>Semua contoh dijalankan di PostgreSQL 17. Untuk ikut mencoba, buka folder latihan pelajaran 7, lalu buat database terpisah agar data latihannya tidak tersentuh:</p>
+<pre>docker compose up -d --wait
+docker compose exec db psql -U postgres -c 'CREATE DATABASE table_design'
+docker compose exec db psql -U postgres -d table_design</pre>
+<p>Database baru ini kosong. Isinya kamu salin dari bagian <a href="#k-skema">Rancangan lengkap</a>. Contoh lain di bawah cukup dibaca dulu.</p>
+
+<h3 id="k-langkah">Dari spesifikasi ke tabel: benda, hubungan, aturan</h3>
+<p>Mulailah dari kalimat, bukan dari kolom. Beri tanda pada tiga hal di spesifikasi:</p>
+<ol>
+<li><b>Benda atau kejadian yang perlu diingat</b> menjadi calon tabel: produk, pembeli, pesanan, pembayaran, pengembalian dana.</li>
+<li><b>Kata yang menghubungkan</b> menjadi relasi: pesanan <i>milik</i> satu pembeli, pesanan <i>berisi</i> beberapa produk.</li>
+<li><b>Kata "wajib", "hanya", dan "paling banyak"</b> menjadi aturan, yang sebagian bisa dijaga database.</li>
+</ol>
+<p>Istilah yang sudah disepakati di pelajaran 9 langsung menjadi nama tabel. Lalu tulis satu kalimat untuk setiap tabel: <b>satu baris berarti apa?</b></p>
+<div class="scroll"><table>
+<tr><th>Dari spesifikasi</th><th>Tabel</th><th>Satu baris berarti</th></tr>
+<tr><td>Produk di katalog</td><td><code>products</code></td><td>Satu produk yang dijual</td></tr>
+<tr><td>Stok, jumlah yang masih bisa dipesan</td><td><code>stock</code></td><td>Stok satu produk</td></tr>
+<tr><td>Pembeli</td><td><code>customers</code></td><td>Satu pembeli, dikenali dari nomor HP</td></tr>
+<tr><td>Pesanan</td><td><code>orders</code></td><td>Satu pesanan</td></tr>
+<tr><td>Isi pesanan</td><td><code>order_items</code></td><td>Satu jenis barang di dalam satu pesanan</td></tr>
+<tr><td>Uang yang terlihat di mutasi (A6)</td><td><code>payments</code></td><td>Satu transfer yang masuk</td></tr>
+<tr><td>Pengembalian dana (A12 sampai A15)</td><td><code>refunds</code></td><td>Satu pengembalian dana</td></tr>
+<tr><td>Siapa membatalkan, kapan, mengapa (A11)</td><td><code>order_status_history</code></td><td>Satu perpindahan status</td></tr>
+</table></div>
+<p>Kalau kalimatnya butuh kata "atau", tabelnya mungkin mencampur dua hal. "Satu baris berarti satu pembayaran <i>atau</i> satu pengembalian dana" adalah tanda untuk memecahnya.</p>
+<p>Tidak semua kata benda menjadi tabel. "Total" dan "alamat" adalah keterangan tentang pesanan, jadi cukup menjadi kolom. "Tombol" dan "halaman admin" tidak perlu diingat database sama sekali. Uji dengan pertanyaan: apakah benda ini punya beberapa keterangan sendiri, dan perlu ditunjuk dari tempat lain?</p>
+<p>Periksa juga ukuran keberhasilan dari <a href="08-menggali-kebutuhan.html">pelajaran 8</a>. Targetnya separuh pesanan lewat website, sedangkan pesanan dari chat tetap dimasukkan Bu Ratna. Tanpa kolom yang mencatat asal pesanan, target itu tidak bisa diukur. Karena itu <code>orders</code> punya kolom <code>source</code>.</p>
+<div class="quote"><b>Dimas <span>Developer</span></b>Kolom asal pesanan tidak ada di rancangan saya, karena tidak ada layar yang menampilkannya. Saya hanya melihat layar, bukan pertanyaan yang nanti ditanyakan.</div>
+
+<h3 id="k-relasi">Relasi: satu-ke-banyak dan banyak-ke-banyak</h3>
+<p>Relasi ditemukan dengan bertanya dua kali, sekali dari setiap arah:</p>
+<div class="scroll"><table>
+<tr><th>Pertanyaan pertama</th><th>Pertanyaan kedua</th><th>Relasi</th></tr>
+<tr><td>Satu pembeli punya berapa pesanan? <b>Banyak</b></td><td>Satu pesanan milik berapa pembeli? <b>Satu</b></td><td>Satu-ke-banyak</td></tr>
+<tr><td>Satu pesanan berisi berapa produk? <b>Banyak</b></td><td>Satu produk ada di berapa pesanan? <b>Banyak</b></td><td>Banyak-ke-banyak</td></tr>
+<tr><td>Satu produk punya berapa catatan stok? <b>Satu</b></td><td>Satu catatan stok milik berapa produk? <b>Satu</b></td><td>Satu-ke-satu</td></tr>
+</table></div>
+<h4>Satu-ke-banyak: penunjuknya di sisi "banyak"</h4>
+<p>Setiap pesanan menyimpan <code>customer_id</code>. Bukan sebaliknya. Kalau pembeli yang menyimpan daftar pesanan, kamu butuh kolom <code>order_1</code>, <code>order_2</code>, dan seterusnya, tanpa tahu kapan berhenti.</p>
+<h4>Banyak-ke-banyak: butuh tabel di tengah</h4>
+<p>Pesanan dan produk tidak bisa saling menunjuk langsung dengan satu kolom. Buat <b>tabel penghubung</b> di antaranya. Satu relasi banyak-ke-banyak lalu berubah menjadi dua relasi satu-ke-banyak:</p>
+<pre>orders  1 ---- banyak  order_items  banyak ---- 1  products</pre>
+<p>Tabel penghubung juga menjadi tempat untuk keterangan tentang <b>pertemuan</b> keduanya. Jumlah barang bukan milik pesanan, karena satu pesanan berisi beberapa barang. Jumlah itu juga bukan milik produk. Jumlah adalah milik "produk ini di pesanan ini". Begitu pula harga saat dibeli.</p>
+<h4>Satu-ke-satu: mengapa tidak digabung saja?</h4>
+<p>Stok bisa menjadi kolom di <code>products</code>, dan itu tidak salah. Di sini dipisah karena cara berubahnya berbeda. Nama dan harga jarang berubah, sedangkan stok berubah setiap ada pesanan. Dengan tabel terpisah, pesanan yang mengurangi stok tidak mengunci baris yang sedang diubah Bu Ratna di katalog.</p>
+
+<h3 id="k-erd">ERD: gambar tabel dan relasinya</h3>
+<p><b>ERD</b> (entity relationship diagram) menggambarkan tabel sebagai kotak dan relasi sebagai garis. Ujung garis menunjukkan jumlahnya:</p>
+<div class="scroll"><svg width="260" height="190" viewBox="0 0 260 190" role="img" aria-label="Arti ujung garis. Dua garis tegak: tepat satu. Lingkaran dan satu garis: nol atau satu. Garis dan kaki bercabang tiga: satu atau banyak. Lingkaran dan kaki bercabang tiga: nol atau banyak." fill="none" stroke="currentColor" stroke-width="1.4" font-size="13">
+<path d="M2 20H52"></path>
+<rect x="52" y="2" width="30" height="36" rx="4"></rect>
+<path d="M45 26L45 14"></path>
+<path d="M40 26L40 14"></path>
+<text x="92" y="24.5" text-anchor="start" fill="currentColor" stroke="none">tepat satu</text>
+<path d="M2 68H52"></path>
+<rect x="52" y="50" width="30" height="36" rx="4"></rect>
+<path d="M45 74L45 62"></path>
+<circle cx="38" cy="68" r="4"></circle>
+<text x="92" y="72.5" text-anchor="start" fill="currentColor" stroke="none">nol atau satu</text>
+<path d="M2 116H52"></path>
+<rect x="52" y="98" width="30" height="36" rx="4"></rect>
+<path d="M41 116L52 123"></path>
+<path d="M41 116L52 109"></path>
+<path d="M37 122L37 110"></path>
+<text x="92" y="120.5" text-anchor="start" fill="currentColor" stroke="none">satu atau banyak</text>
+<path d="M2 164H52"></path>
+<rect x="52" y="146" width="30" height="36" rx="4"></rect>
+<path d="M41 164L52 171"></path>
+<path d="M41 164L52 157"></path>
+<circle cx="37" cy="164" r="4"></circle>
+<text x="92" y="168.5" text-anchor="start" fill="currentColor" stroke="none">nol atau banyak</text>
+</svg></div>
+<p>Rancangan toko menjadi seperti ini. Di bawah nama tabel hanya ditulis kolom kunci dan penunjuknya, agar gambarnya tetap mudah dibaca. Di HP, geser gambarnya ke samping:</p>
+<div class="scroll"><svg width="446" height="426" viewBox="0 0 446 426" role="img" aria-label="ERD toko. Satu produk punya nol atau satu catatan stok. Satu pembeli punya nol atau banyak pesanan. Satu pesanan punya satu atau banyak isi pesanan. Satu produk ada di nol atau banyak isi pesanan. Satu pesanan punya nol atau banyak pembayaran, nol atau banyak pengembalian dana, dan satu atau banyak riwayat status." fill="none" stroke="currentColor" stroke-width="1.4" font-size="13">
+<rect x="246" y="2" width="198" height="46" rx="6"></rect>
+<text x="345.0" y="22" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">stock</text>
+<text x="345.0" y="38" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">product_id</text>
+<rect x="2" y="112" width="198" height="46" rx="6"></rect>
+<text x="101.0" y="132" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">customers</text>
+<text x="101.0" y="148" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">id</text>
+<rect x="246" y="112" width="198" height="46" rx="6"></rect>
+<text x="345.0" y="132" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">products</text>
+<text x="345.0" y="148" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">id</text>
+<rect x="2" y="222" width="198" height="46" rx="6"></rect>
+<text x="101.0" y="242" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">orders</text>
+<text x="101.0" y="258" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">id, customer_id</text>
+<rect x="246" y="222" width="198" height="46" rx="6"></rect>
+<text x="345.0" y="242" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">order_items</text>
+<text x="345.0" y="258" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">order_id, product_id</text>
+<rect x="2" y="360" width="96" height="62" rx="6"></rect>
+<text x="50.0" y="380" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">payments</text>
+<text x="50.0" y="396" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">id</text>
+<text x="50.0" y="412" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">order_id</text>
+<rect x="110" y="360" width="96" height="62" rx="6"></rect>
+<text x="158.0" y="380" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">refunds</text>
+<text x="158.0" y="396" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">id</text>
+<text x="158.0" y="412" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">order_id</text>
+<rect x="218" y="360" width="226" height="62" rx="6"></rect>
+<text x="331.0" y="380" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">order_status_history</text>
+<text x="331.0" y="396" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">id</text>
+<text x="331.0" y="412" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">order_id</text>
+<path d="M345 112L345 48"></path>
+<path d="M339 105L351 105"></path>
+<path d="M339 100L351 100"></path>
+<path d="M351 55L339 55"></path>
+<circle cx="345" cy="62" r="4"></circle>
+<path d="M101 158L101 222"></path>
+<path d="M107 165L95 165"></path>
+<path d="M107 170L95 170"></path>
+<path d="M101 211L94 222"></path>
+<path d="M101 211L108 222"></path>
+<circle cx="101" cy="207" r="4"></circle>
+<path d="M345 158L345 222"></path>
+<path d="M351 165L339 165"></path>
+<path d="M351 170L339 170"></path>
+<path d="M345 211L338 222"></path>
+<path d="M345 211L352 222"></path>
+<circle cx="345" cy="207" r="4"></circle>
+<path d="M200 245L246 245"></path>
+<path d="M207 239L207 251"></path>
+<path d="M212 239L212 251"></path>
+<path d="M235 245L246 252"></path>
+<path d="M235 245L246 238"></path>
+<path d="M231 251L231 239"></path>
+<path d="M50 268L50 360"></path>
+<path d="M56 275L44 275"></path>
+<path d="M56 280L44 280"></path>
+<path d="M50 349L43 360"></path>
+<path d="M50 349L57 360"></path>
+<circle cx="50" cy="345" r="4"></circle>
+<path d="M140 268L140 360"></path>
+<path d="M146 275L134 275"></path>
+<path d="M146 280L134 280"></path>
+<path d="M140 349L133 360"></path>
+<path d="M140 349L147 360"></path>
+<circle cx="140" cy="345" r="4"></circle>
+<path d="M180 268L180 312L331 312L331 360"></path>
+<path d="M186 275L174 275"></path>
+<path d="M186 280L174 280"></path>
+<path d="M331 349L324 360"></path>
+<path d="M331 349L338 360"></path>
+<path d="M325 345L337 345"></path>
+</svg></div>
+<p>Baca setiap garis dua kali, sekali dari setiap ujung: "Satu pembeli punya nol atau banyak pesanan. Satu pesanan milik tepat satu pembeli." Bacakan kalimatnya kepada Bu Ratna, bukan gambarnya. Kalau jawabannya "kadang satu pesanan dibayar dua kali transfer", garis ke <code>payments</code> memang harus "banyak".</p>
+<p>Ada satu hal di gambar yang <b>tidak</b> dijaga database: pesanan harus punya minimal satu isi. Foreign key memastikan setiap isi punya pesanan, tetapi tidak memastikan setiap pesanan punya isi. Aplikasi yang harus menyimpannya bersamaan.</p>
+
+<h3 id="k-normal">Normalisasi: satu fakta di satu tempat</h3>
+<p><b>Normalisasi</b> adalah cara memecah tabel agar setiap fakta hanya disimpan sekali. Mulailah dari buku pesanan Bu Ratna yang disalin apa adanya:</p>
+<div class="scroll"><table>
+<tr><th>order_id</th><th>buyer</th><th>buyer_address</th><th>items</th></tr>
+<tr><td>1041</td><td>Hendra</td><td>Jalan Contoh 3</td><td>1 Wajan 28 cm, 1 Spatula kayu</td></tr>
+<tr><td>1042</td><td>Tika</td><td>Jalan Contoh 4</td><td>1 Panci 20 cm, 2 Spatula kayu</td></tr>
+</table></div>
+<h4>Bentuk pertama: satu kotak, satu nilai</h4>
+<p>Kolom <code>items</code> berisi beberapa barang sekaligus. Untuk menghitung spatula yang terjual, kamu harus membongkar teks. Membuat kolom <code>item_1</code>, <code>item_2</code>, <code>item_3</code> juga tidak menolong, karena pesanan keempat barangnya tidak muat. Pecah menjadi satu baris per barang:</p>
+<div class="scroll"><table>
+<tr><th>order_id</th><th>product_id</th><th>product_name</th><th>quantity</th><th>buyer</th><th>buyer_address</th></tr>
+<tr><td>1041</td><td>1</td><td>Wajan 28 cm</td><td>1</td><td>Hendra</td><td>Jalan Contoh 3</td></tr>
+<tr><td>1041</td><td>3</td><td>Spatula kayu</td><td>1</td><td>Hendra</td><td>Jalan Contoh 3</td></tr>
+<tr><td>1042</td><td>2</td><td>Panci 20 cm</td><td>1</td><td>Tika</td><td>Jalan Contoh 4</td></tr>
+<tr><td>1042</td><td>3</td><td>Spatula kayu</td><td>2</td><td>Tika</td><td>Jalan Contoh 4</td></tr>
+</table></div>
+<p>Kuncinya sekarang dua kolom, <code>(order_id, product_id)</code>. Namun banyak isi yang berulang, dan pengulangan menimbulkan tiga masalah:</p>
+<ul>
+<li><b>Saat mengubah</b>: nama "Spatula kayu" harus diganti di semua baris. Satu yang terlewat membuat satu produk punya dua nama.</li>
+<li><b>Saat menambah</b>: produk baru yang belum pernah dipesan tidak punya tempat.</li>
+<li><b>Saat menghapus</b>: menghapus satu-satunya pesanan wajan ikut menghapus nama wajan.</li>
+</ul>
+<h4>Bentuk kedua: bergantung pada seluruh kunci</h4>
+<p>Tanyakan setiap kolom: <b>apa yang harus saya ketahui untuk menentukan nilainya?</b> Untuk <code>quantity</code>, kamu butuh nomor pesanan <i>dan</i> produknya. Untuk <code>product_name</code>, cukup nomor produknya. Jadi nama produk hanya bergantung pada separuh kunci, dan pindah ke <code>products</code>. Nama dan alamat pembeli cukup ditentukan nomor pesanan, jadi pindah ke <code>orders</code>.</p>
+<h4>Bentuk ketiga: tidak bergantung pada kolom lain</h4>
+<p>Sekarang <code>orders</code> berisi pembeli beserta HP dan alamatnya:</p>
+<div class="scroll"><table>
+<tr><th>id</th><th>customer_id</th><th>customer_name</th><th>customer_phone</th></tr>
+<tr><td>1042</td><td>3</td><td>Tika</td><td>0000-0000-0003</td></tr>
+<tr><td>1050</td><td>3</td><td>Tika</td><td>0000-0000-0003</td></tr>
+</table></div>
+<p>Nama dan nomor HP sebenarnya ditentukan <code>customer_id</code>, yang bukan kunci tabel ini. Kalau nomor Tika berganti, dua baris harus diubah. Pindahkan data pembeli ke <code>customers</code>, dan sisakan <code>customer_id</code> saja.</p>
+<p>Ketiga bentuk ini bisa diingat sebagai satu kalimat: setiap kolom bergantung pada <b>kunci, seluruh kunci, dan hanya kunci</b>. Bentuk yang lebih tinggi memang ada, tetapi jarang dibutuhkan untuk aplikasi seperti ini.</p>
+<h4>Kapan berhenti memecah?</h4>
+<p>Tulisan "Alat masak" berulang di puluhan produk. Apakah perlu tabel <code>categories</code>? Belum. Yang tersimpan hanya namanya, dan tidak ada fakta lain tentang kategori. Begitu kategori punya keterangan sendiri, misalnya gambar atau urutan tampil, barulah kategori pantas menjadi tabel.</p>
+
+<h3 id="k-harga">Harga saat dibeli: salinan yang bukan pengulangan</h3>
+<p>Dimas bertanya: "Bukankah menyalin harga melanggar normalisasi?" Tidak, karena keduanya fakta yang berbeda:</p>
+<div class="scroll"><table>
+<tr><th>Kolom</th><th>Faktanya</th><th>Kapan berubah</th></tr>
+<tr><td><code>products.price</code></td><td>Harga wajan <b>sekarang</b></td><td>Saat Bu Ratna mengubahnya</td></tr>
+<tr><td><code>order_items.unit_price</code></td><td>Harga wajan <b>di pesanan ini</b></td><td>Tidak pernah</td></tr>
+</table></div>
+<p>Pakai pertanyaan dari bentuk kedua. Untuk mengetahui <code>unit_price</code>, kamu harus tahu nomor pesanan <i>dan</i> produknya. Jadi kolom itu memang milik <code>order_items</code>. Pada hari pesanan dibuat, angkanya kebetulan sama dengan harga produk.</p>
+<p>Harga disalin oleh server, langsung dari <code>products</code>. Jangan memakai harga yang dikirim browser, karena isinya bisa diubah siapa saja:</p>
+<pre>INSERT INTO order_items (order_id, product_id, quantity, unit_price)
+SELECT 1042, p.id, wanted.quantity, p.price
+FROM (VALUES (2, 1), (3, 2)) AS wanted (product_id, quantity)
+JOIN products p ON p.id = wanted.product_id
+RETURNING product_id, quantity, unit_price;
+
+ product_id | quantity | unit_price 
+------------+----------+------------
+          2 |        1 |     120000
+          3 |        2 |      25000
+(2 rows)</pre>
+<p><code>VALUES</code> di sini menjadi tabel sementara berisi barang yang diminta: produk 2 sebanyak 1, dan produk 3 sebanyak 2. Harganya tidak pernah diketik.</p>
+<h4>Fakta lain yang harus ikut membeku</h4>
+<p>Cari semua hal yang punya masalah sama dengan harga wajan. Kalau Tika pindah rumah, pesanan bulan lalu tetap dikirim ke alamat lama. Jadi nama penerima, HP, dan alamat pengiriman juga disalin ke <code>orders</code>:</p>
+<pre>UPDATE customers SET address = 'Jalan Contoh 77, Kota Contoh'
+WHERE id = 1;
+
+SELECT c.address          AS current_address,
+       o.shipping_address AS order_address
+FROM orders o
+JOIN customers c ON c.id = o.customer_id;
+
+       current_address        |        order_address        
+------------------------------+-----------------------------
+ Jalan Contoh 77, Kota Contoh | Jalan Contoh 4, Kota Contoh
+(1 row)</pre>
+<p>Salinan ini juga menjawab aturan A4: alamat <i>pesanan</i> boleh diubah sebelum dikirim, tanpa mengubah data pembeli. Ada alasan keamanan pula. Toko belum punya akun, jadi siapa pun bisa mengetik nomor HP orang lain di formulir. Kalau nomornya sudah dikenal, website memakai baris <code>customers</code> yang ada <b>tanpa mengubah isinya</b> dan tanpa menampilkannya. Data yang baru diketik hanya masuk ke pesanan itu.</p>
+<h4>Bagaimana dengan nama produk?</h4>
+<p>Nama tidak disalin, dengan satu syarat: baris produk tidak boleh dipakai ulang untuk barang lain. Memperjelas nama menjadi "Wajan 28 cm anti lengket" masih wajar. Mengubah wajan menjadi panci tidak, karena semua pesanan lama ikut menjadi pesanan panci. Barang baru berarti baris baru. Kalau nota harus selalu tercetak persis seperti dulu, salin juga namanya.</p>
+<h4>Total: boleh disimpan walaupun bisa dihitung</h4>
+<p>Total bisa dihitung dari isi pesanan, jadi menyimpannya adalah pengulangan yang <b>disengaja</b>. Alasannya, total adalah angka yang disepakati dan ditransfer pembeli (A5), dan isi pesanan tidak bisa diubah (A4). Risikonya: dua angka itu bisa berbeda karena bug. Jadi siapkan pemeriksaannya:</p>
+<pre>SELECT o.id, o.total,
+       sum(oi.quantity * oi.unit_price) AS from_items
+FROM orders o
+LEFT JOIN order_items oi ON oi.order_id = o.id
+GROUP BY o.id
+HAVING o.total IS DISTINCT FROM
+       sum(oi.quantity * oi.unit_price);
+
+ id | total | from_items 
+----+-------+------------
+(0 rows)</pre>
+<p>Nol baris berarti semuanya cocok. <code>LEFT JOIN</code> dan <code>IS DISTINCT FROM</code> membuat pesanan tanpa isi ikut tertangkap. Setiap kali menyimpan nilai yang bisa dihitung, tulis alasannya dan cara memeriksanya. Kalau tidak punya keduanya, hitung saja saat dibutuhkan.</p>
+<h4>Kapan tabel riwayat harga berguna?</h4>
+<p>Saat pertanyaannya tentang <b>harga itu sendiri</b>, misalnya "kapan harga wajan terakhir naik?". Harga yang berlaku pada satu tanggal dicari seperti ini:</p>
+<pre>SELECT price FROM price_history
+WHERE product_id = 1
+  AND valid_from &lt;= '2030-11-20 10:00+07'
+ORDER BY valid_from DESC
+LIMIT 1;
+
+ price 
+-------
+ 85000
+(1 row)</pre>
+<p>Bayangkan langkah itu diulang untuk setiap barang di setiap laporan. Kalau suatu hari ada harga khusus untuk satu pembeli, tabel riwayat pun tidak tahu. Toko belum menanyakan riwayat harga, jadi tabel ini belum dibuat.</p>
+
+<h3 id="k-primary">Primary key: angka atau UUID?</h3>
+<p>Primary key harus unik, selalu ada, dan <b>tidak pernah berubah</b>. Data dari dunia nyata sering gagal di syarat terakhir. Nomor HP bisa berganti, bahkan bisa berpindah ke orang lain. Nama produk bisa diperbaiki. Karena itu biasanya dibuat pengenal yang tidak punya arti lain, yaitu <code>id</code>. Nomor HP tetap diberi <code>UNIQUE</code>, tetapi bukan primary key.</p>
+<p>Dua bentuk <code>id</code> yang umum:</p>
+<div class="scroll"><table>
+<tr><th></th><th>Angka berurutan</th><th>UUID acak</th></tr>
+<tr><td>Contoh</td><td><code>1042</code></td><td><code>676a2668-7464-409c-bc4f-833da2b40669</code></td></tr>
+<tr><td>Dibuat oleh</td><td>Database, saat baris disimpan</td><td>Siapa saja, sebelum baris disimpan</td></tr>
+<tr><td>Disebutkan lewat telepon atau chat</td><td>Mudah</td><td>Hampir mustahil</td></tr>
+<tr><td>Bisa ditebak</td><td>Ya, sesudah 1042 ada 1043</td><td>Tidak</td></tr>
+<tr><td>Membocorkan jumlah pesanan</td><td>Ya, dua pesanan yang berjarak sebulan menunjukkan kira-kira jumlahnya</td><td>Tidak</td></tr>
+<tr><td>Ukuran satu juta baris, tabel dan index-nya</td><td>42 MB + 21 MB</td><td>50 MB + 38 MB</td></tr>
+<tr><td>Memasukkan satu juta baris</td><td>0,8 detik</td><td>3,0 detik</td></tr>
+</table></div>
+<p class="note"><b>Dua baris terakhir</b>: diukur sekali di satu laptop dengan tabel dua kolom, <code>bigint</code> dibanding <code>gen_random_uuid()</code>. Pada 20 pesanan per hari, selisihnya tidak akan terasa.</p>
+<p>Toko memilih angka, karena Bu Ratna mencocokkan "pesanan 1042" lewat chat. UUID cocok kalau ID harus dibuat di banyak tempat tanpa bertanya ke satu database, atau kalau ID menjadi bagian tautan yang tidak boleh ditebak.</p>
+<p><b>ID yang sulit ditebak bukan pengganti pemeriksaan izin.</b> Tautan bisa diteruskan dan muncul di log. Dengan angka maupun UUID, website tetap harus memeriksa apakah orang yang meminta boleh melihat pesanan itu.</p>
+<ul>
+<li><b><code>integer</code> atau <code>bigint</code>?</b> <code>integer</code> berhenti di sekitar 2,1 miliar. Untuk tabel yang terus tumbuh, seperti pesanan dan riwayat, pakai <code>bigint</code> sejak awal. Mengubahnya nanti jauh lebih mahal daripada selisih empat byte.</li>
+<li><b>Nomor yang terlompat itu wajar.</b> Pesanan yang gagal disimpan tetap memakai nomor. Jangan memakai ID sebagai nomor nota yang harus berurutan tanpa celah.</li>
+<li><b>UUID versi 7</b> berurutan menurut waktu, sehingga penyimpanannya lebih rapi daripada UUID acak. Fungsi <code>uuidv7()</code> ada mulai PostgreSQL 18. Di versi 17, UUID versi 7 dibuat oleh aplikasi.</li>
+<li><b>Kunci gabungan</b>, seperti <code>(order_id, product_id)</code>, cocok untuk tabel penghubung. Sekaligus mencegah produk yang sama muncul dua kali di satu pesanan.</li>
+</ul>
+
+<h3 id="k-foreign">Foreign key dan <code>ON DELETE</code></h3>
+<p>Foreign key memastikan yang ditunjuk selalu ada. <code>ON DELETE</code> menentukan apa yang terjadi pada baris yang menunjuk, saat baris yang ditunjuk dihapus:</p>
+<div class="scroll"><table>
+<tr><th>Aturan</th><th>Saat induknya dihapus</th><th>Cocok untuk</th></tr>
+<tr><td><code>NO ACTION</code> (bawaan)</td><td>Penghapusan ditolak</td><td>Data yang penting: pesanan, pembayaran</td></tr>
+<tr><td><code>RESTRICT</code></td><td>Ditolak juga, dan pemeriksaannya tidak bisa ditunda</td><td>Sama seperti di atas</td></tr>
+<tr><td><code>CASCADE</code></td><td>Baris yang menunjuk <b>ikut terhapus</b></td><td>Bagian yang tidak berarti tanpa induknya, dan boleh hilang</td></tr>
+<tr><td><code>SET NULL</code></td><td>Penunjuknya dikosongkan, barisnya tetap ada</td><td>Hubungan yang tidak wajib, dan kolomnya memang boleh <code>NULL</code></td></tr>
+</table></div>
+<p>Dengan aturan bawaan, pesanan yang punya isi tidak bisa dihapus:</p>
+<pre>DELETE FROM orders WHERE id = 1042;
+
+ERROR:  update or delete on table "orders" violates foreign key constraint "order_items_order_id_fkey" on table "order_items"
+DETAIL:  Key (id)=(1042) is still referenced from table "order_items".</pre>
+<p><code>CASCADE</code> menghapus tanpa memberi tahu. Contohnya keranjang belanja yang berisi tiga barang:</p>
+<pre>CREATE TABLE cart_items (
+  cart_id    integer NOT NULL REFERENCES carts ON DELETE CASCADE,
+  product_id integer NOT NULL REFERENCES products,
+  quantity   integer NOT NULL,
+  PRIMARY KEY (cart_id, product_id)
+);
+
+DELETE FROM carts WHERE id = 1;
+
+DELETE 1
+
+SELECT count(*) FROM cart_items;
+
+ count 
+-------
+     0
+(1 row)</pre>
+<p><b>Hasilnya hanya menyebut <code>DELETE 1</code>, padahal empat baris hilang.</b> Untuk keranjang, itu yang diinginkan. Kalau dipasang di pesanan, satu <code>DELETE</code> yang salah ikut membuang isi, pembayaran, dan riwayatnya. Jadi seluruh rancangan toko memakai aturan bawaan. Kalau ragu, biarkan database menolak.</p>
+<p>PostgreSQL <b>tidak</b> membuat index untuk kolom penunjuk secara otomatis. Di toko kecil belum terasa. Kapan index itu diperlukan dibahas di <a href="../index.html#p26">Index</a>.</p>
+
+<h3 id="k-constraint">Constraint: <code>NOT NULL</code>, <code>UNIQUE</code>, <code>CHECK</code></h3>
+<p>Aplikasi memang memeriksa isian. Namun data juga masuk lewat halaman admin, skrip perbaikan, dan <code>psql</code>. Constraint berlaku untuk semuanya, termasuk kode yang belum ditulis.</p>
+<div class="scroll"><table>
+<tr><th>Constraint</th><th>Contoh di toko</th><th>Yang ditolak</th></tr>
+<tr><td><code>NOT NULL</code></td><td><code>orders.shipping_address</code></td><td>Pesanan tanpa alamat</td></tr>
+<tr><td><code>UNIQUE</code></td><td><code>products.slug</code>, <code>customers.phone</code></td><td>Dua produk dengan alamat halaman yang sama</td></tr>
+<tr><td><code>CHECK</code></td><td><code>price &gt; 0</code></td><td>Harga nol atau negatif</td></tr>
+<tr><td><code>CHECK</code> beberapa kolom</td><td>Status <code>shipped</code> harus punya nomor resi</td><td>"Dikirim" tanpa resi</td></tr>
+</table></div>
+<pre>UPDATE orders SET status = 'shipped' WHERE id = 1042;
+
+ERROR:  new row for relation "orders" violates check constraint "orders_tracking_number_check"
+DETAIL:  Failing row contains (1042, 1, website, shipped, 170000, Tika, 0000-0000-0003, ...</pre>
+<p><b>Hati-hati dengan <code>DETAIL</code>.</b> Baris itu memuat nama, HP, dan alamat pembeli; di sini akhirnya kami potong. Jangan menampilkan pesan error database kepada pembeli, dan jangan menyalinnya ke chat. Cara menjawab error dengan aman dibahas di <a href="../index.html#p12">pelajaran 12</a>.</p>
+<h4>Mulai dari <code>NOT NULL</code></h4>
+<p>Anggap semua kolom wajib, lalu tanyakan mana yang memang bisa <b>belum diketahui</b>. Nomor resi belum ada sebelum dikirim, jadi boleh <code>NULL</code>. Alamat selalu ada, jadi tidak boleh. Perlu diingat, <code>NOT NULL</code> tidak menolak teks kosong <code>''</code>. Itu diperiksa aplikasi saat menerima isian.</p>
+<h4>Jebakan <code>NULL</code> di dalam <code>CHECK</code></h4>
+<p>Aturan A11 meminta alasan jika toko yang membatalkan. Pembeli boleh tidak memberi alasan. Rancangan pertama kami terlihat benar:</p>
+<pre>CREATE TABLE cancel_draft (
+  order_id     bigint PRIMARY KEY,
+  requested_by text,
+  reason       text,
+  CHECK (requested_by = 'customer'
+         OR (requested_by = 'store'
+             AND reason IS NOT NULL))
+);
+
+INSERT INTO cancel_draft VALUES (1042, 'store', NULL);
+
+ERROR:  new row for relation "cancel_draft" violates check constraint "cancel_draft_check"
+DETAIL:  Failing row contains (1042, store, null).
+
+INSERT INTO cancel_draft VALUES (1043, NULL, NULL);
+
+INSERT 0 1</pre>
+<p>Pembatalan tanpa peminta malah lolos. Seperti di <a href="07-sql-dasar-dengan-postgresql.html#k-null">pelajaran 7</a>, membandingkan sesuatu dengan <code>NULL</code> menghasilkan <code>NULL</code>, bukan salah. <b><code>CHECK</code> hanya menolak hasil yang salah; <code>NULL</code> dianggap lulus.</b> Tambahkan <code>NOT NULL</code> pada kolomnya, atau tulis <code>requested_by IS NOT NULL</code> di dalam aturannya. Uji setiap <code>CHECK</code> dengan baris yang harus ditolak, termasuk yang kosong.</p>
+<p><code>UNIQUE</code> punya jebakan serupa: beberapa baris berisi <code>NULL</code> tidak dianggap kembar. Untuk kolom yang harus unik dan selalu terisi, pasang juga <code>NOT NULL</code>.</p>
+<h4>Yang tidak bisa dijaga <code>CHECK</code></h4>
+<p><code>CHECK</code> hanya melihat satu baris yang sedang disimpan. "Total pengembalian dana tidak boleh melebihi uang yang diterima" melibatkan banyak baris di dua tabel, jadi tidak bisa ditulis sebagai <code>CHECK</code>.</p>
+<p>Batas bisnis yang mudah berganti juga lebih baik di aplikasi. Formulir membatasi 20 barang per produk, tetapi angka itu bisa berubah bulan depan. Database cukup menjaga yang <b>selalu</b> benar: jumlah lebih dari nol.</p>
+
+<h3 id="k-tipe">Tipe untuk uang, waktu, dan status</h3>
+<h4>Uang: bilangan bulat rupiah</h4>
+<div class="scroll"><table>
+<tr><th>Tipe</th><th>Untuk uang?</th><th>Alasan</th></tr>
+<tr><td><code>integer</code> atau <code>bigint</code></td><td><b>Dipakai toko</b></td><td>Tepat, sederhana, dan sama dengan cara <a href="06-typescript-dasar.html#k-uang">TypeScript menyimpan uang</a></td></tr>
+<tr><td><code>numeric(12,2)</code></td><td>Ya</td><td>Tepat, cocok untuk mata uang bersen. Library <code>pg</code> mengirimnya sebagai teks.</td></tr>
+<tr><td><code>real</code>, <code>double precision</code></td><td><b>Jangan</b></td><td>Hanya perkiraan, jadi hitungan bisa meleset</td></tr>
+<tr><td><code>money</code></td><td>Hindari</td><td>Mata uangnya ikut setelan server, tidak tersimpan bersama angkanya</td></tr>
+</table></div>
+<p>Setelan <code>lc_monetary</code> di container latihan adalah <code>en_US.utf8</code>. Akibatnya:</p>
+<pre>SELECT 85000::money;
+
+   money    
+------------
+ $85,000.00
+(1 row)</pre>
+<p>Rupiah di website tidak memakai sen, jadi bilangan bulat cukup. Tulis satuannya di dokumentasi. Satu pesanan jauh di bawah batas <code>integer</code>, Rp2,1 miliar. Hasil <code>sum()</code> otomatis menjadi <code>bigint</code>. Untuk toko dengan beberapa mata uang, simpan juga kode mata uangnya di kolom terpisah.</p>
+<h4>Waktu: <code>timestamptz</code></h4>
+<p>Kami menyimpan pukul 09.10 WIB ke dua kolom, lalu membacanya dari koneksi yang memakai UTC:</p>
+<pre>    without_zone     |       with_zone        
+---------------------+------------------------
+ 2030-12-02 09:10:00 | 2030-12-02 02:10:00+00
+(1 row)</pre>
+<p>Kolom <code>timestamptz</code> menunjuk saat yang sama, pukul 02.10 UTC. Kolom <code>timestamp</code> hanya menyimpan tulisan "09.10" tanpa tahu itu jam di mana. Untuk aturan "bayar paling lambat 24 jam" (A5), akibatnya nyata. Dihitung sampai pukul 09.10 WIB keesokan harinya:</p>
+<pre> from_without | from_with 
+--------------+-----------
+ 17:00:00     | 1 day
+(1 row)</pre>
+<p>Jarak 24 jam terbaca 17 jam. Pakai <code>timestamptz</code> untuk semua kejadian, dan <code>date</code> untuk hal yang memang hanya punya tanggal, seperti hari libur.</p>
+<p>Bedakan juga <b>kapan terjadi</b> dari <b>kapan dicatat</b>. Tika mentransfer pukul 09.32, tetapi Bu Ratna baru mencatatnya pukul 10.05. Batas 24 jam dihitung dari yang pertama. Karena itu <code>payments</code> punya <code>received_at</code> dan <code>created_at</code>.</p>
+<h4>Status: teks dengan daftar yang diizinkan</h4>
+<div class="scroll"><table>
+<tr><th>Cara</th><th>Kelebihan</th><th>Kekurangan</th></tr>
+<tr><td>Angka: 1, 2, 3</td><td>Kecil</td><td>Tidak ada yang tahu artinya tanpa membuka kode</td></tr>
+<tr><td>Teks bebas</td><td>Mudah</td><td><code>dibayar</code>, <code>Paid</code>, dan <code>paid</code> bisa bercampur</td></tr>
+<tr><td><b>Teks dengan <code>CHECK</code></b></td><td>Terbaca, dan daftarnya bisa diganti</td><td>Mengganti daftar berarti mengubah tabel</td></tr>
+<tr><td><code>ENUM</code></td><td>Terbaca dan ringkas</td><td>Nilai bisa ditambah, tetapi tidak bisa dihapus</td></tr>
+<tr><td>Tabel daftar status</td><td>Bisa diberi keterangan, dan ditambah tanpa mengubah tabel</td><td>Satu tabel dan satu foreign key lagi</td></tr>
+</table></div>
+<pre>UPDATE orders SET status = 'dibayar' WHERE id = 1042;
+
+ERROR:  new row for relation "orders" violates check constraint "orders_status_check"</pre>
+<p>Baris <code>DETAIL</code>-nya tidak kami salin. Jangan memecah status menjadi beberapa kolom seperti <code>is_paid</code>, <code>is_shipped</code>, dan <code>is_cancelled</code>. Tiga kolom ya-tidak punya delapan kombinasi, termasuk "belum dibayar, sudah dikirim, sudah batal". Satu kolom status hanya bisa berisi satu keadaan.</p>
+
+<h3 id="k-nama">Penamaan: bisa ditebak tanpa membuka tabel</h3>
+<div class="scroll"><table>
+<tr><th>Kebiasaan</th><th>Contoh</th></tr>
+<tr><td>Huruf kecil dan garis bawah</td><td><code>order_items</code>, bukan <code>OrderItems</code></td></tr>
+<tr><td>Tabel berbentuk jamak, dipakai di semua tabel</td><td><code>products</code>, <code>orders</code></td></tr>
+<tr><td>Penunjuk: nama benda ditambah <code>_id</code></td><td><code>customer_id</code> menunjuk <code>customers.id</code></td></tr>
+<tr><td>Waktu berakhiran <code>_at</code></td><td><code>created_at</code>, <code>received_at</code></td></tr>
+<tr><td>Ya atau tidak berawalan <code>is_</code></td><td><code>is_active</code></td></tr>
+<tr><td>Nama menyebut perbedaannya</td><td><code>unit_price</code> di isi pesanan, <code>price</code> di produk</td></tr>
+</table></div>
+<p>Kata yang sudah dipakai SQL menyusahkan sebagai nama tabel, misalnya <code>order</code> dan <code>user</code>:</p>
+<pre>CREATE TABLE order (id bigint);
+
+ERROR:  syntax error at or near "order"
+LINE 1: CREATE TABLE order (id bigint);
+                     ^</pre>
+<p>Constraint juga punya nama. PostgreSQL membuatnya sendiri dari nama tabel dan kolom, misalnya <code>orders_status_check</code> dan <code>products_slug_key</code>. Untuk aturan yang melibatkan beberapa kolom, beri nama sendiri dengan <code>CONSTRAINT</code>. Nama itulah yang muncul di pesan error, dan yang dipakai saat aturannya diubah nanti.</p>
+<p>Pilihan bahasanya bebas, asalkan satu. Toko memakai istilah Inggris yang sudah disepakati di pelajaran 9. Mengganti nama kolom setelah dipakai aplikasi tidak semudah kelihatannya, dan menjadi Kasus di <a href="../index.html#p23">pelajaran 23</a>.</p>
+
+<h3 id="k-hapus">Soft delete: disembunyikan, bukan dihapus</h3>
+<p>Bu Ratna berhenti menjual Wajan 28 cm. Produknya tidak bisa dihapus karena pesanan lama masih menunjuknya. <b>Soft delete</b> berarti menandai baris sebagai tidak dipakai lagi, tanpa membuangnya:</p>
+<pre>UPDATE products SET is_active = false WHERE id = 1;
+
+SELECT id, name FROM products WHERE is_active ORDER BY id;
+
+ id |     name     
+----+--------------
+  2 | Panci 20 cm
+  3 | Spatula kayu
+(2 rows)</pre>
+<p>Wajan hilang dari katalog, sedangkan pesanan lama tetap lengkap. Sebagian tim memakai kolom <code>deleted_at</code> bertipe <code>timestamptz</code>, agar waktunya ikut tercatat. Ada tiga hal yang harus diingat:</p>
+<ul>
+<li><b>Setiap query harus menyaringnya.</b> Satu halaman yang lupa <code>WHERE is_active</code> akan menawarkan barang yang sudah dihentikan. Checkout pun harus memeriksanya.</li>
+<li><b><code>UNIQUE</code> masih menghitung baris yang disembunyikan.</b> Produk baru dengan slug <code>wajan-28-cm</code> tetap ditolak. Untuk toko itu baik, karena tautan lama tidak berpindah ke barang lain. Kalau memang harus boleh, PostgreSQL bisa membatasi keunikan hanya pada baris aktif, lewat partial index di <a href="../index.html#p26">Index</a>.</li>
+<li><b>Datanya masih ada.</b> Soft delete bukan jawaban untuk pembeli yang meminta datanya dihapus. Itu dibahas di <a href="../index.html#p47">pelajaran 47</a>.</li>
+</ul>
+<p>Jangan memasang soft delete di semua tabel. Pesanan tidak membutuhkannya, karena pesanan yang batal sudah punya status <code>cancelled</code>. Isi keranjang yang ditinggalkan boleh benar-benar dihapus. Tentukan juga artinya dengan jelas: <code>is_active</code> di sini berarti "ditawarkan di katalog", bukan "barangnya ada di gudang".</p>
+
+<h3 id="k-json">JSONB: untuk bentuk yang tidak bisa ditebak</h3>
+<p><code>jsonb</code> menyimpan data JSON di dalam satu kolom, dan isinya bisa dicari dengan SQL. Usul Dimas untuk menyimpan seluruh pesanan sebagai JSON terlihat seperti ini:</p>
+<pre>INSERT INTO order_documents (data) VALUES
+  ('{"name": "Tika", "items": [
+     {"product_id": 2, "quantity": 1, "unit_price": 120000}]}'),
+  ('{"name": "Hendra", "items": [
+     {"product_id": 2, "qty": 3, "unit_price": "120.000"}]}');
+
+INSERT 0 2
+
+SELECT sum((item -&gt;&gt; 'quantity')::integer) AS sold
+FROM order_documents,
+     jsonb_array_elements(data -&gt; 'items') AS item
+WHERE item -&gt;&gt; 'product_id' = '2';
+
+ sold 
+------
+    1
+(1 row)</pre>
+<p>Empat panci terjual, tetapi laporannya menyebut satu. Baris Hendra memakai <code>qty</code>, bukan <code>quantity</code>, dan harganya berupa teks. Database menerima keduanya tanpa keluhan. Dengan tabel <code>order_items</code>, kedua kesalahan itu ditolak saat disimpan.</p>
+<p class="note"><b>Membaca JSON</b>: <code>-&gt;</code> mengambil isinya sebagai JSON, <code>-&gt;&gt;</code> mengambilnya sebagai teks, dan <code>jsonb_array_elements</code> memecah daftar menjadi baris. Ada juga tipe <code>json</code>, yang menyimpan tulisan aslinya. Untuk hampir semua kebutuhan, pilih <code>jsonb</code>.</p>
+<div class="scroll"><table>
+<tr><th>Cocok untuk <code>jsonb</code></th><th>Lebih baik menjadi kolom</th></tr>
+<tr><td>Jawaban asli dari sistem luar, disimpan sebagai bukti</td><td>Yang dicari, diurutkan, atau dijumlahkan</td></tr>
+<tr><td>Keterangan yang berbeda di tiap jenis barang, misalnya diameter wajan dan jumlah pisau, dan hanya ditampilkan</td><td>Yang wajib ada di setiap baris</td></tr>
+<tr><td>Setelan tampilan milik satu pengguna</td><td>Yang menunjuk tabel lain, karena JSON tidak bisa diberi foreign key</td></tr>
+</table></div>
+<p>Keduanya boleh dipakai bersama: kolom biasa untuk yang penting, satu kolom <code>jsonb</code> untuk sisanya. Toko kecil belum punya data seperti itu, jadi rancangannya belum memakai <code>jsonb</code>.</p>
+
+<h3 id="k-riwayat">Riwayat perubahan: apa yang terjadi sebelumnya?</h3>
+<p>Kolom <code>orders.status</code> hanya menyimpan keadaan <b>sekarang</b>. Begitu menjadi <code>cancelled</code>, kapan pesanan itu ditandai dibayar, dan oleh siapa, sudah tidak terlihat. Pilih cara mencatat menurut pertanyaan yang harus dijawab:</p>
+<div class="scroll"><table>
+<tr><th>Cara</th><th>Pertanyaan yang terjawab</th><th>Batasnya</th></tr>
+<tr><td>Kolom <code>updated_at</code></td><td>Kapan terakhir berubah?</td><td>Tidak tahu apa yang berubah, dan oleh siapa</td></tr>
+<tr><td><b>Tabel riwayat untuk satu hal</b></td><td>Siapa memindahkan status, kapan, dari apa ke apa, dan mengapa?</td><td>Aplikasi harus menulisnya bersama perubahan</td></tr>
+<tr><td>Catatan semua perubahan lewat trigger</td><td>Apa saja yang pernah berubah di tabel ini?</td><td>Tabelnya cepat besar, alasannya tidak tercatat, dan data pribadi ikut tersalin</td></tr>
+</table></div>
+<p>Aturan A11 meminta waktu, peminta, dan alasan pembatalan. Cara kedua menjawabnya. Setiap perpindahan menambah satu baris di <code>order_status_history</code>:</p>
+<pre>SELECT to_char(changed_at, 'HH24:MI') AS time,
+       from_status, to_status, changed_by, requested_by
+FROM order_status_history
+WHERE order_id = 1042
+ORDER BY id;
+
+ time  |   from_status   |    to_status    | changed_by | requested_by 
+-------+-----------------+-----------------+------------+--------------
+ 09:10 | (null)          | pending_payment | customer   | (null)
+ 10:05 | pending_payment | paid            | owner      | (null)
+ 13:10 | paid            | cancelled       | owner      | customer
+(3 rows)</pre>
+<p>Pembatalan dijalankan Bu Ratna (<code>changed_by</code>), tetapi diminta pembeli (<code>requested_by</code>). Dua hal itu berbeda, dan menentukan apakah alasan wajib diisi.</p>
+<p>Karena setiap baris memuat status lama dan baru, enam perpindahan dari pelajaran 9 bisa dijaga dengan <code>CHECK</code>. Mencatat <code>pending_payment</code> ke <code>shipped</code> langsung ditolak. Jaga tiga kebiasaan:</p>
+<ul>
+<li><b>Riwayat hanya ditambah</b>, tidak diubah atau dihapus. Kalau salah, tambahkan catatan yang membetulkan.</li>
+<li><b>Tulis riwayat dan statusnya bersamaan.</b> Kalau hanya salah satu yang tersimpan, keduanya bertentangan. Caranya ada di <a href="../index.html#p16">pelajaran 16</a>.</li>
+<li><b>Ketahui batasnya.</b> Staf belum punya akun, jadi <code>owner</code> dan <code>warehouse</code> hanya sebaik pilihan orang di halaman admin. Itu catatan kerja, bukan bukti siapa orangnya.</li>
+</ul>
+
+<h3 id="k-skema">Rancangan lengkap: dibuat, lalu diuji</h3>
+<p>Semua keputusan di atas menjadi delapan tabel. Urutannya penting: tabel yang ditunjuk dibuat lebih dulu. Salin tiga blok ini ke <code>psql</code> yang sudah kamu buka di <code>table_design</code>. Setiap tabel yang berhasil dijawab <code>CREATE TABLE</code>.</p>
+<p>Katalog dan pembeli:</p>
+<pre>CREATE TABLE products (
+  id        integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  slug      text NOT NULL UNIQUE,
+  name      text NOT NULL,
+  category  text NOT NULL,
+  price     integer NOT NULL CHECK (price &gt; 0),
+  is_active boolean NOT NULL DEFAULT true
+);
+
+CREATE TABLE stock (
+  product_id integer PRIMARY KEY REFERENCES products,
+  quantity   integer NOT NULL
+);
+
+CREATE TABLE customers (
+  id         integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  name       text NOT NULL,
+  phone      text NOT NULL UNIQUE,
+  address    text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);</pre>
+<p>Pesanan dan isinya:</p>
+<pre>CREATE TABLE orders (
+  id               bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  customer_id      integer NOT NULL REFERENCES customers,
+  source           text NOT NULL DEFAULT 'website'
+                   CHECK (source IN ('website', 'chat')),
+  status           text NOT NULL DEFAULT 'pending_payment'
+                   CHECK (status IN ('pending_payment', 'paid',
+                          'shipped', 'completed', 'cancelled')),
+  total            integer NOT NULL CHECK (total &gt; 0),
+  recipient_name   text NOT NULL,
+  recipient_phone  text NOT NULL,
+  shipping_address text NOT NULL,
+  tracking_number  text,
+  created_at       timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT orders_tracking_number_check
+    CHECK (status NOT IN ('shipped', 'completed')
+           OR tracking_number IS NOT NULL)
+);
+
+CREATE TABLE order_items (
+  order_id   bigint NOT NULL REFERENCES orders,
+  product_id integer NOT NULL REFERENCES products,
+  quantity   integer NOT NULL CHECK (quantity &gt; 0),
+  unit_price integer NOT NULL CHECK (unit_price &gt; 0),
+  PRIMARY KEY (order_id, product_id)
+);</pre>
+<p>Uang dan riwayat:</p>
+<pre>CREATE TABLE payments (
+  id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  order_id    bigint NOT NULL REFERENCES orders,
+  amount      integer NOT NULL CHECK (amount &gt; 0),
+  received_at timestamptz NOT NULL,
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE refunds (
+  id         bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  order_id   bigint NOT NULL REFERENCES orders,
+  amount     integer NOT NULL CHECK (amount &gt; 0),
+  reason     text NOT NULL,
+  status     text NOT NULL DEFAULT 'pending'
+             CHECK (status IN ('pending', 'sent')),
+  bank_ref   text,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  sent_at    timestamptz,
+  CONSTRAINT refunds_sent_check
+    CHECK (status = 'pending'
+           OR (sent_at IS NOT NULL AND bank_ref IS NOT NULL))
+);
+
+CREATE TABLE order_status_history (
+  id           bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  order_id     bigint NOT NULL REFERENCES orders,
+  from_status  text,
+  to_status    text NOT NULL,
+  changed_by   text NOT NULL
+               CHECK (changed_by IN ('customer', 'owner', 'warehouse')),
+  requested_by text CHECK (requested_by IN ('customer', 'store')),
+  reason       text,
+  changed_at   timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT order_status_history_transition_check CHECK (
+    CASE WHEN from_status IS NULL
+         THEN to_status = 'pending_payment'
+         ELSE (from_status, to_status) IN (
+                ('pending_payment', 'paid'),
+                ('pending_payment', 'cancelled'),
+                ('paid', 'shipped'),
+                ('paid', 'cancelled'),
+                ('shipped', 'completed'))
+    END),
+  CONSTRAINT order_status_history_cancel_check CHECK (
+    to_status &lt;&gt; 'cancelled'
+    OR (requested_by IS NOT NULL
+        AND (requested_by = 'customer'
+             OR reason IS NOT NULL)))
+);</pre>
+<p><code>CASE</code> di aturan terakhir berarti "jika, maka, selain itu". Pesanan baru belum punya status lama, jadi satu-satunya tujuan yang boleh adalah <code>pending_payment</code>. Bentuk ini juga menghindari jebakan <code>NULL</code> tadi.</p>
+<p>Dimas menyimpan ketiga blok itu di Git sebagai <code>db/schema.sql</code>, bersama kode aplikasinya. Keputusan "harga disalin ke isi pesanan" sulit diubah nanti, jadi pantas ditulis sebagai <a href="10-desain-termurah.html#k-adr">ADR</a>.</p>
+<h4>Uji 1: buat pesanan Tika</h4>
+<p>Isi dulu katalognya. Baris terakhir hanya agar nomor pesanannya sama dengan contoh:</p>
+<pre>INSERT INTO products (slug, name, category, price) VALUES
+  ('wajan-28-cm',  'Wajan 28 cm',  'Alat masak',  85000),
+  ('panci-20-cm',  'Panci 20 cm',  'Alat masak', 120000),
+  ('spatula-kayu', 'Spatula kayu', 'Alat masak',  25000);
+
+INSERT INTO stock (product_id, quantity)
+VALUES (1, 8), (2, 5), (3, 12);
+
+ALTER TABLE orders ALTER COLUMN id RESTART WITH 1042;</pre>
+<p>Lalu pembeli, pesanan, isi pesanan, stok, dan riwayatnya:</p>
+<pre>INSERT INTO customers (name, phone, address)
+VALUES ('Tika', '0000-0000-0003', 'Jalan Contoh 4, Kota Contoh')
+RETURNING id;
+
+INSERT INTO orders (customer_id, total, recipient_name,
+                    recipient_phone, shipping_address)
+VALUES (1, 170000, 'Tika', '0000-0000-0003',
+        'Jalan Contoh 4, Kota Contoh')
+RETURNING id, status, source;
+
+INSERT INTO order_items (order_id, product_id, quantity, unit_price)
+SELECT 1042, p.id, wanted.quantity, p.price
+FROM (VALUES (2, 1), (3, 2)) AS wanted (product_id, quantity)
+JOIN products p ON p.id = wanted.product_id
+RETURNING product_id, quantity, unit_price;
+
+UPDATE stock SET quantity = quantity - 1 WHERE product_id = 2;
+UPDATE stock SET quantity = quantity - 2 WHERE product_id = 3;
+
+INSERT INTO order_status_history
+  (order_id, to_status, changed_by, changed_at)
+VALUES (1042, 'pending_payment', 'customer', '2030-12-02 09:10+07');</pre>
+<p>Perintah kedua menjawab:</p>
+<pre>  id  |     status      | source  
+------+-----------------+---------
+ 1042 | pending_payment | website
+(1 row)</pre>
+<p>Status dan asalnya terisi dari <code>DEFAULT</code>. Di aplikasi, keenam langkah ini harus berhasil semua atau batal semua. Kalau listrik padam setelah langkah kedua, tersisa pesanan tanpa isi. Itu tugas <a href="../index.html#p16">transaction</a>.</p>
+<h4>Uji 2: ulangi Kasusnya</h4>
+<p>Naikkan harga panci, lalu bandingkan rancangan baru dengan cara hitung yang lama:</p>
+<pre>UPDATE products SET price = 130000 WHERE id = 2;
+
+SELECT o.id, o.total,
+       sum(oi.quantity * oi.unit_price) AS from_items,
+       sum(oi.quantity * p.price)       AS from_products
+FROM orders o
+JOIN order_items oi ON oi.order_id = o.id
+JOIN products p     ON p.id = oi.product_id
+GROUP BY o.id;
+
+  id  | total  | from_items | from_products 
+------+--------+------------+---------------
+ 1042 | 170000 |     170000 |        180000
+(1 row)</pre>
+<p>Pesanan tetap Rp170.000. Cara lama akan menagih Rp180.000. Masalah di Kasus selesai.</p>
+<h4>Uji 3: langgar aturannya</h4>
+<p>Ketiga perintah ini harus ditolak. Kalau ada yang berhasil, aturannya bolong:</p>
+<pre>INSERT INTO products (slug, name, category, price)
+VALUES ('teko', 'Teko', 'Alat masak', 0);
+
+INSERT INTO order_items VALUES (1042, 2, 1, 120000);
+
+INSERT INTO order_status_history
+  (order_id, from_status, to_status, changed_by)
+VALUES (1042, 'pending_payment', 'shipped', 'warehouse');</pre>
+<pre>ERROR:  new row for relation "products" violates check constraint "products_price_check"
+ERROR:  duplicate key value violates unique constraint "order_items_pkey"
+ERROR:  new row for relation "order_status_history" violates check constraint "order_status_history_transition_check"</pre>
+<p>Baris <code>DETAIL</code> di bawah setiap error tidak kami salin.</p>
+<h4>Selesai mencoba</h4>
+<p>Keluar dengan <code>\q</code>. Hapus database percobaan ini dengan perintah berikut. Data latihan di database <code>toko</code> tidak ikut terhapus:</p>
+<pre>docker compose exec db psql -U postgres -c 'DROP DATABASE table_design'</pre>
+<ul>
+<li><b><code>database "table_design" already exists</code></b>: sisa percobaan sebelumnya. Hapus dengan perintah di atas, lalu buat lagi.</li>
+<li><b><code>database "table_design" is being accessed by other users</code></b>: masih ada <code>psql</code> yang terbuka di terminal lain. Keluar dulu dari sana.</li>
+<li><b><code>relation "products" already exists</code></b>: tabelnya sudah ada. Pastikan prompt-nya <code>table_design=#</code>, bukan <code>toko=#</code>.</li>
+<li><b><code>no configuration file provided</code></b>: terminalmu tidak berada di folder latihan pelajaran 7. Kalau foldernya sudah dihapus, ulangi <a href="07-sql-dasar-dengan-postgresql.html#c-unduh">langkah 1 di sana</a>.</li>
+</ul>
+
+<h3 id="k-periksa">Cocokkan dengan spesifikasi: siapa menjaga aturan mana?</h3>
+<p>Terakhir, telusuri aturan di pelajaran 9 satu per satu. Setiap aturan harus punya penjaga, dan kolom yang dibutuhkannya harus ada:</p>
+<div class="scroll"><table>
+<tr><th>Aturan</th><th>Dijaga database</th><th>Dijaga aplikasi</th></tr>
+<tr><td>A1, A2, A10: stok</td><td>Belum ada larangan stok negatif</td><td>Memeriksa dan mengubah stok bersama pesanan (<a href="../index.html#p16">16</a>)</td></tr>
+<tr><td>A3: total tidak berubah</td><td>Harga dan total tersimpan di pesanan</td><td>Menyalin harga, lalu tidak mengubahnya</td></tr>
+<tr><td>A4: alamat bisa diubah sebelum dikirim</td><td>Alamat milik pesanan</td><td>Memeriksa status sebelum mengubah</td></tr>
+<tr><td>A5, A6: bayar penuh dalam 24 jam</td><td>Waktu dan jumlah setiap transfer</td><td>Menjumlahkan dan membandingkan</td></tr>
+<tr><td>A7 sampai A9: kapan boleh batal</td><td><code>CHECK</code> perpindahan di riwayat</td><td>Memeriksa status dan batas waktu</td></tr>
+<tr><td>A11: waktu, peminta, alasan</td><td><code>CHECK</code> pembatalan di riwayat</td><td>Mengisi catatannya</td></tr>
+<tr><td>A12 sampai A15: pengembalian dana</td><td><code>sent</code> wajib punya waktu dan nomor referensi</td><td>Total pengembalian tidak melebihi uang diterima (<a href="../index.html#p16">16</a>)</td></tr>
+<tr><td>A16: barang bermasalah</td><td><code>refunds</code> bisa diisi tanpa mengubah status pesanan</td><td>Memeriksa batas lapor</td></tr>
+</table></div>
+<p>Perhatikan baris pertama. Stok dua pembeli yang datang bersamaan adalah masalah tersendiri, jadi aturannya sengaja belum dipasang dan menjadi Kasus di pelajaran 16.</p>
+<p>Nomor rekening pembeli tidak punya kolom. Spesifikasi memutuskan tidak menyimpannya, dan rancangan harus ikut. Setiap kolom berisi data pribadi perlu alasan, karena data itu harus dijaga selama disimpan.</p>
+<div class="quote"><b>Dimas <span>Developer</span></b>Tadinya saya mau langsung menulis kode checkout. Setelah tabel ini, saya jadi tahu bagian mana yang harus saya jaga sendiri, dan bagian mana yang sudah dijaga database.</div>
+<h4>Mengapa berbeda dari data latihan?</h4>
+<p>Data latihan di pelajaran 7 dipakai sampai toko jauh lebih ramai, jadi isinya tidak persis sama dengan rancangan versi pertama ini:</p>
+<div class="scroll"><table>
+<tr><th>Hanya di rancangan ini</th><th>Hanya di data latihan</th></tr>
+<tr><td><code>refunds</code> dan <code>order_status_history</code></td><td><code>customers.email</code>, karena dipakai sampai Babak 2. Formulir toko kecil tidak memintanya.</td></tr>
+<tr><td><code>products.is_active</code></td><td><code>orders.discount</code>, selalu 0. Versi pertama belum punya diskon.</td></tr>
+<tr><td>Di <code>orders</code>: <code>source</code>, data penerima, dan <code>tracking_number</code></td><td><code>payments.method</code>, <code>status</code>, dan <code>provider_ref</code>. Versi pertama hanya menerima transfer dan mencatat uang yang sudah masuk.</td></tr>
+<tr><td><code>payments.received_at</code>, status <code>pending_payment</code>, dan aturan <code>CHECK</code></td><td>ID yang diisi skrip, bukan dibuat database</td></tr>
+</table></div>
+<p>Rancangan memang akan terus berubah. Menambah kolom ke tabel yang sudah berisi pesanan, tanpa mematikan toko, dibahas di <a href="../index.html#p23">Mengubah struktur tabel</a>.</p>
+<p>Sekarang pertanyaan Bu Ratna punya jawaban. Dibetulkan hari ini, biayanya beberapa jam kerja Dimas. Dibetulkan setahun lagi, 539 pesanan wajan sudah kehilangan harga aslinya, dan tidak ada jumlah jam kerja yang bisa mengembalikannya. Berikutnya, <a href="../index.html#p12">pelajaran 12</a> menentukan cara browser meminta dan mengirim data ini.</p>
+<details class="ref"><summary>Rujukan bagian ini</summary><p class="note">Relasi, tabel penghubung, dan tiga bentuk normal: <a href="https://support.microsoft.com/en-us/access/database-design-basics">Microsoft, Database design basics</a>; halaman itu juga menyarankan untuk tidak menyimpan hasil hitungan. <code>CHECK</code> yang meluluskan <code>NULL</code>, <code>CHECK</code> yang hanya melihat satu baris, dan <code>ON DELETE</code>: <a href="https://www.postgresql.org/docs/17/ddl-constraints.html">PostgreSQL, Constraints</a>. Tipe uang: <a href="https://www.postgresql.org/docs/17/datatype-numeric.html">Numeric Types</a> dan <a href="https://www.postgresql.org/docs/17/datatype-money.html">Monetary Types</a>. Nilai <code>ENUM</code> yang tidak bisa dihapus: <a href="https://www.postgresql.org/docs/17/datatype-enum.html">Enumerated Types</a>. <code>uuidv7()</code>: <a href="https://www.postgresql.org/docs/18/functions-uuid.html">PostgreSQL 18, UUID Functions</a>. JSON: <a href="https://www.postgresql.org/docs/17/datatype-json.html">JSON Types</a>. Alasan menyalin harga dan total adalah kesimpulan kami dari aturan toko, bukan kutipan sumber.</p></details>
+</section>
+
+<section id="kuis"><h2>Kuis</h2>
+<script type="application/json">
+[
+["Mengapa pesanan lama Hendra berubah menjadi Rp115.000?",["Totalnya dihitung dari harga produk sekarang","Bu Ratna salah mengetik harga pesanannya","PostgreSQL membulatkan jumlahnya ke atas"],0,"Pesanan tidak menyimpan harganya sendiri, jadi ikut setiap perubahan harga."],
+["Apa kerugian terbesar jika masalah itu baru dibetulkan setahun kemudian?",["Biaya servernya telanjur berlipat dua","Semua produknya harus dihapus dulu","Harga aslinya tidak bisa diketahui lagi"],2,"Kode bisa diperbaiki kapan saja, tetapi data yang tidak pernah disimpan tidak bisa dicari kembali."],
+["Pilihan mana yang ideal agar total pesanan tidak berubah?",["Membaca harga terbaru dari produk","Menyalin harga ke isi pesanan","Melarang perubahan harga produk"],1,"Setiap pesanan membawa harganya sendiri, dan query-nya tetap sederhana."],
+["Mengapa produk baru setiap harga naik bukan jalan keluar yang baik?",["Pesanan lamanya ikut memakai harga baru","PostgreSQL membatasi jumlah barisnya","Stok dan jumlah terjual satu barang terpecah"],2,"Barang yang sama menjadi dua produk, sehingga hitungannya harus digabung dengan tangan."],
+["Apa yang ditulis untuk setiap tabel sebelum memikirkan kolomnya?",["Satu baris berarti apa","Berapa besar ukurannya nanti","Siapa yang membuat tabelnya"],0,"Kalau kalimatnya butuh kata \"atau\", tabelnya mungkin mencampur dua hal."],
+["Mengapa orders punya kolom source?",["Untuk menyimpan kode program checkout","Untuk mengukur berapa pesanan lewat website","Untuk menunjukkan asal pemasok barangnya"],1,"Targetnya separuh pesanan lewat website, jadi asal setiap pesanan harus tercatat."],
+["Satu pembeli punya banyak pesanan. Di mana penunjuknya disimpan?",["Di pembeli, sebagai daftar nomor pesanan","Di pembeli, sebagai order_1 dan order_2","Di setiap pesanan, sebagai customer_id"],2,"Penunjuk selalu di sisi \"banyak\", karena setiap pesanan hanya punya satu pembeli."],
+["Satu pesanan berisi banyak produk, dan satu produk ada di banyak pesanan. Apa yang dibutuhkan?",["Kolom product_id di tabel pesanan","Tabel penghubung di antara keduanya","Kolom order_id di tabel produk"],1,"Satu kolom hanya bisa menunjuk satu baris, jadi pertemuannya butuh tabel sendiri."],
+["Mengapa quantity disimpan di order_items?",["Jumlah itu milik satu produk di satu pesanan","Jumlah itu sama untuk semua pesanan","Tabel pesanan tidak bisa menyimpan angka"],0,"Keterangan tentang pertemuan pesanan dan produk disimpan di tabel penghubungnya."],
+["Di ERD, ujung garis berupa lingkaran dan kaki bercabang tiga. Apa artinya?",["Tepat satu","Nol atau banyak","Nol atau satu"],1,"Lingkaran berarti boleh tidak ada, kaki bercabang berarti boleh banyak."],
+["Apa yang tidak dijamin foreign key di order_items?",["Setiap pesanan punya minimal satu isi","Setiap isi menunjuk produk yang ada","Setiap isi menunjuk pesanan yang ada"],0,"Foreign key hanya memeriksa dari sisi yang menunjuk. Aplikasi yang memastikan isinya ikut tersimpan."],
+["Kolom berisi \"1 Panci, 2 Spatula\". Apa masalahnya?",["Teksnya terlalu panjang untuk PostgreSQL","Kolomnya belum punya primary key sendiri","Beberapa nilai berada dalam satu kotak"],2,"Bentuk pertama meminta satu nilai per kotak, agar barangnya bisa dihitung dan diperiksa."],
+["Kunci tabelnya (order_id, product_id). Mengapa product_name tidak cocok di sana?",["Namanya harus ditulis dalam bahasa Inggris","Namanya terlalu sering dipakai pembeli","Namanya cukup ditentukan oleh product_id"],2,"Nama hanya bergantung pada separuh kunci, jadi tempatnya di products."],
+["orders berisi customer_id dan customer_phone milik pembeli itu. Bentuk mana yang dilanggar?",["Kedua: nomornya bergantung pada separuh kunci","Ketiga: nomornya bergantung pada kolom bukan kunci","Pertama: satu kotak berisi beberapa nomor HP"],1,"Nomor pembeli ditentukan customer_id. Lain halnya dengan nomor penerima, yang memang fakta tentang pesanan."],
+["\"Alat masak\" berulang di banyak produk. Kapan kategori perlu tabel sendiri?",["Saat kategori punya keterangan lain","Saat namanya lebih dari satu kata","Saat produknya lebih dari seratus"],0,"Selama hanya nama yang disimpan, tidak ada fakta lain yang perlu dijaga di satu tempat."],
+["Mengapa unit_price bukan pelanggaran normalisasi?",["Normalisasi tidak berlaku untuk kolom angka","Kolomnya kecil sehingga boleh diulang","Harga saat dibeli adalah fakta yang berbeda"],2,"Harga sekarang dan harga di pesanan ini kebetulan sama hanya pada hari pesanan dibuat."],
+["Dari mana unit_price diambil saat pesanan dibuat?",["Dari products, dibaca oleh server","Dari pesanan terakhir pembeli itu","Dari harga yang dikirim browser"],0,"Isi yang dikirim browser bisa diubah siapa saja."],
+["Tika pindah rumah. Mengapa alamat di pesanan lama tidak berubah?",["Alamat pembeli tidak bisa diperbarui","Alamatnya disalin ke pesanan saat dibuat","Pesanan lama tidak punya data pembeli"],1,"Alamat pengiriman adalah fakta tentang pesanan itu, sama seperti harganya."],
+["Seseorang memesan dengan nomor HP milik Tika. Apa yang dilakukan website?",["Mengganti alamat Tika dengan yang baru","Menyimpan isian di pesanan, data Tika tetap","Menampilkan alamat Tika agar bisa diperiksa"],1,"Tanpa akun, tidak ada bukti bahwa orang itu Tika. Datanya tidak boleh diubah atau ditampilkan."],
+["Toko berhenti menjual wajan dan mulai menjual teko. Apa yang benar?",["Menghapus wajan beserta pesanannya","Mengganti nama wajan menjadi teko","Menambah baris baru untuk teko"],2,"Baris yang dipakai ulang membuat semua pesanan wajan berubah menjadi pesanan teko."],
+["orders.total bisa dihitung dari isinya. Kapan menyimpannya masuk akal?",["Saat ada alasan dan cara memeriksanya","Selalu, karena menghitung itu lambat","Saat kolomnya masih cukup di layar"],0,"Total adalah angka yang disepakati pembeli, dan ada query untuk menemukan yang tidak cocok."],
+["Pertanyaan mana yang membutuhkan tabel riwayat harga?",["Kapan harga wajan terakhir naik?","Berapa wajan yang terjual?","Berapa total pesanan Hendra?"],0,"Itu pertanyaan tentang harganya sendiri. Dua lainnya terjawab dari isi pesanan."],
+["Mengapa nomor HP tidak dijadikan primary key?",["Nomornya selalu diawali angka nol","Nomornya bisa berganti atau berpindah orang","Nomornya tidak bisa diberi UNIQUE"],1,"Primary key sebaiknya tidak pernah berubah, karena ditunjuk dari tabel lain."],
+["Mengapa toko memilih nomor pesanan berupa angka?",["Tidak pernah ada nomor yang terlompat","Tidak bisa ditebak oleh pembeli yang lain","Mudah disebutkan saat mencocokkan lewat chat"],2,"UUID sulit disebutkan. Angka memang bisa ditebak dan bisa terlompat."],
+["Pesanan memakai UUID. Apakah pemeriksaan izin masih perlu?",["Tidak, karena UUID menyimpan izinnya","Tidak, karena ID-nya mustahil ditebak","Perlu, karena tautannya bisa tersebar"],2,"ID yang sulit ditebak bukan bukti bahwa orang yang memintanya berhak."],
+["Pesanan 1042 punya isi, lalu kamu menghapusnya dengan aturan bawaan. Apa yang terjadi?",["Penghapusannya ditolak database","Isi pesanannya ikut terhapus","Isinya tetap ada tanpa penunjuk"],0,"NO ACTION menolak selama masih ada baris yang menunjuk."],
+["Apa bahaya ON DELETE CASCADE pada pesanan?",["Pesanannya tidak bisa dihapus lagi","Pembayaran dan riwayat bisa ikut hilang","Nomor pesanannya diulang dari awal"],1,"Hasilnya hanya menyebut DELETE 1, walaupun baris di tabel lain ikut terhapus."],
+["Aplikasi sudah memeriksa isian. Mengapa constraint tetap dipasang?",["Constraint membuat halaman lebih cepat","Data juga masuk lewat skrip dan psql","Constraint menggantikan backup harian"],1,"Aturan di database berlaku untuk semua jalan masuk, termasuk kode yang belum ditulis."],
+["Apa yang ditolak NOT NULL?",["Kolom yang tidak diisi","Teks kosong ''","Angka nol"],0,"Teks kosong dan nol adalah nilai. Keduanya butuh aturan lain."],
+["CHECK (requested_by = 'customer') diberi NULL pada requested_by. Apa hasilnya?",["NULL diganti 'customer'","Barisnya ditolak","Barisnya diterima"],2,"Perbandingannya menghasilkan NULL, dan CHECK hanya menolak hasil yang salah."],
+["Aturan mana yang tidak bisa dijaga CHECK?",["Status dikirim harus punya nomor resi","Total pengembalian tidak melebihi uang diterima","Harga produk harus lebih besar dari nol"],1,"CHECK hanya melihat satu baris, sedangkan aturan itu menjumlahkan baris dari dua tabel."],
+["Mengapa pesan DETAIL dari database tidak boleh ditampilkan ke pembeli?",["Bisa memuat nama, HP, dan alamat","Selalu berisi password database","Selalu ditulis dalam bahasa Inggris"],0,"Baris yang ditolak ditampilkan beserta isinya, termasuk data pribadi."],
+["Tipe mana yang dipakai toko untuk rupiah?",["money","double precision","integer"],2,"Rupiah di website tidak memakai sen. money ikut setelan server, dan double precision hanya perkiraan."],
+["Mengapa waktu pesanan memakai timestamptz?",["Mengubah waktu mengikuti jam pembeli","Menunjuk saat yang sama di zona mana pun","Menyimpan tanggal saja tanpa jamnya"],1,"Tanpa zona, jarak 24 jam di uji halaman ini terbaca 17 jam."],
+["Mengapa payments punya received_at dan created_at?",["Satu untuk pembeli, satu untuk gudang","PostgreSQL mewajibkan dua kolom waktu","Uang masuk dan dicatat pada waktu berbeda"],2,"Batas 24 jam dihitung dari saat uang masuk, bukan dari saat Bu Ratna mencatatnya."],
+["Apa kelemahan is_paid, is_shipped, dan is_cancelled dibanding satu kolom status?",["Bisa menghasilkan gabungan yang mustahil","Tidak bisa diberi nilai awal","Memerlukan satu tabel untuk tiap kolom"],0,"Pesanan bisa tercatat belum dibayar, sudah dikirim, dan batal sekaligus."],
+["Apa batas ENUM yang perlu diketahui?",["Nilainya tidak bisa dibaca orang","Nilainya bisa ditambah, tidak bisa dihapus","Nilainya hanya boleh berupa angka"],1,"Untuk membuang satu nilai, tipenya harus dibuat ulang."],
+["Nama kolom mana yang paling mudah ditebak artinya?",["tgl2","dataWaktu","received_at"],2,"Akhiran _at selalu berarti waktu, dan namanya menyebut kejadiannya."],
+["Produk dihentikan dengan is_active = false. Apa yang harus diingat?",["Setiap query katalog harus menyaringnya","Slug-nya otomatis bebas dipakai lagi","Pesanan lamanya langsung ikut terhapus"],0,"Barisnya masih ada, jadi halaman yang lupa menyaring tetap menampilkannya."],
+["Pembeli meminta datanya dihapus. Apakah soft delete cukup?",["Cukup, asalkan ada kolom deleted_at","Tidak, karena datanya masih tersimpan","Cukup, karena tidak tampil di layar"],1,"Soft delete hanya menyembunyikan. Datanya masih bisa dibaca dan masih bisa bocor."],
+["Mengapa laporan dari pesanan JSON menyebut 1 panci, bukan 4?",["Satu baris memakai nama qty, dan tidak ditolak","Panci Hendra sudah dihapus dari databasenya","JSONB hanya menyimpan satu barang per pesanan"],0,"Database tidak memeriksa nama maupun tipe di dalam JSON, kecuali kamu membuat aturannya."],
+["Data mana yang cocok disimpan sebagai jsonb?",["Penunjuk ke pembeli yang harus selalu ada","Harga yang dijumlahkan di setiap laporan","Jawaban asli dari sistem luar, sebagai bukti"],2,"Bentuknya ditentukan pihak lain, dan isinya tidak dijumlahkan atau dihubungkan."],
+["Pesanan sudah cancelled. Dari mana kamu tahu kapan pesanan itu ditandai dibayar?",["Dari order_status_history","Dari orders.created_at","Dari orders.status"],0,"Kolom status hanya menyimpan keadaan sekarang. Riwayat menyimpan setiap perpindahan."],
+["Catatan riwayat ternyata salah. Apa yang dilakukan?",["Menghapus seluruh riwayatnya","Mengubah baris yang salah itu","Menambah catatan yang membetulkan"],2,"Riwayat yang boleh diubah tidak bisa lagi dipercaya."],
+["Mengapa rancangan tidak punya kolom nomor rekening pembeli?",["PostgreSQL tidak punya tipe yang cocok","Spesifikasi memutuskan tidak menyimpannya","Nomor rekening selalu sama dengan HP"],1,"Data yang tidak disimpan tidak bisa bocor, dan nomor rekening asal terlihat di mutasi."],
+["Ulangan pelajaran 7: Pesanan punya 2 isi. Berapa baris hasil INNER JOIN orders dengan order_items untuk pesanan itu?",["Satu","Empat","Dua"],2,"Satu baris untuk setiap pasangan yang cocok, jadi total pesanan muncul dua kali."],
+["Ulangan pelajaran 7: UPDATE menjawab UPDATE 0. Apa artinya?",["Tidak ada baris yang cocok","Perintahnya salah ketik","Semua baris menjadi nol"],0,"Itu bukan error. Periksa apakah ID di WHERE benar."],
+["Ulangan pelajaran 9: Pesanan paid dibatalkan, tetapi uangnya belum ditransfer. Bagaimana dicatat?",["Pesanan refunded, tanpa catatan lain","Pesanan cancelled, pengembalian dana pending","Pesanan tetap paid sampai uangnya dikirim"],1,"Pengembalian dana punya catatan dan status sendiri, jadi keduanya bisa berjalan pada waktu berbeda."],
+["Ulangan pelajaran 9: Perpindahan mana yang diizinkan?",["shipped ke cancelled","paid ke shipped","completed ke paid"],1,"Pesanan yang sudah dikirim tidak bisa dibatalkan, dan completed adalah status akhir."]
+]
+</script>
+</section>
+
+<section id="sumber"><h2>Sumber dan lanjutan</h2>
+<p>Baca <a href="https://support.microsoft.com/en-us/access/database-design-basics">Microsoft, Database design basics</a>. Layarnya memakai Access, tetapi cara berpikirnya berlaku untuk semua database, dan contohnya juga toko. Setelah itu, <a href="https://www.postgresql.org/docs/17/ddl-constraints.html">PostgreSQL, Constraints</a> untuk aturan yang bisa dijaga database, dan <a href="https://wiki.postgresql.org/wiki/Don%27t_Do_This">PostgreSQL Wiki, Don't Do This</a> untuk pilihan tipe yang sebaiknya dihindari. Ketiganya berbahasa Inggris.</p>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+<nav class="pager" aria-label="Pindah pelajaran">
+<a href="10-desain-termurah.html"><span>Sebelumnya</span>10. Desain termurah</a>
+<a href="../index.html#p12"><span>Berikutnya</span>12. Merancang API</a>
+</nav>
+</div>
+</article>
+</body>
+</html>
