@@ -1,0 +1,119 @@
+# Standar penulisan kode dan halaman
+
+Berlaku untuk semua isi `docs/` dan `alat/`. Susunan folder dan cara menambah halaman ada di [README.md](README.md); arti istilah ada di [GLOSSARY.md](GLOSSARY.md).
+
+Aturan bertanda **[otomatis]** dijaga `just periksa`. Aturan lain diperiksa saat review.
+
+## Prinsip
+
+- Situs statis: HTML, CSS, dan JavaScript biasa. Tanpa generator, langkah build, server, akun, atau analitik.
+- Tanpa font, skrip, gaya, atau gambar dari pihak lain. **[otomatis]** untuk aset yang dimuat halaman dan CSS.
+- Semua tautan internal relatif, karena GitHub Pages dapat menaruh situs di subfolder. **[otomatis]**
+- Tampilan dan perilaku diubah di satu tempat: `docs/aset/situs.css` dan `docs/aset/situs.js`. Tag `<style>` dan `<script>` tidak ditulis di halaman, kecuali JSON kuis. **[otomatis]**
+- Pilih cara paling sederhana yang cukup. Jangan menambah pilihan atau lapisan untuk kebutuhan yang belum ada.
+
+## Penamaan
+
+- Nama fungsi, variabel, dan class memakai bahasa Inggris, misalnya `setupQuiz`, `check_links`, `.warning`. Kode yang ditulis sebelum aturan ini masih memakai nama Indonesia.
+- Yang terlihat Murid tetap bahasa Indonesia: teks, nama berkas halaman, dan `id` bagian yang muncul di alamat, misalnya `#sumber`.
+- Istilah di teks mengikuti GLOSSARY.md, termasuk daftar _Avoid_.
+- Nama menjelaskan isinya. Satu huruf hanya untuk lingkup beberapa baris yang jelas artinya.
+- Nama berkas halaman diambil dari `alat/silabus.json`, bukan dikarang. **[otomatis]**
+
+## HTML
+
+Halaman baru disalin dari kerangka yang disebut di README, lalu diisi.
+
+**Semua pelajaran dan lembar**
+
+- Setiap `<section>` punya `id` dan `<h2>`, dan setiap `<h3>` punya `id`. Daftar isi dibentuk dari situ; teks sesudah titik dua di `<h3>` tidak ikut tampil. **[otomatis]** untuk `id` dan `<h2>`.
+- `id` tidak kembar dalam satu halaman. **[otomatis]**
+- `<header>` hanya memuat tautan Prasyarat, atau pelajaran asal pada lembar. **[otomatis]**
+- Halaman yang belum ditulis dirujuk ke barisnya di daftar, misalnya `../index.html#p16` atau `../index.html#l1`. Begitu halamannya ada, rujukan itu diganti. **[otomatis]**
+- Tabel di pelajaran dibungkus `<div class="scroll">`, agar di HP hanya tabelnya yang bergeser.
+- Pakai elemen yang bermakna: `<button>` untuk aksi, `<a>` untuk pindah, `<table>` hanya untuk data. Semua yang bisa diklik harus bisa dipakai dengan keyboard.
+
+**Pelajaran**
+
+- `<h1>` berisi judul di silabus, boleh diikuti ": penjelasan". `<title>` berisi nomor, titik, lalu isi `<h1>`. **[otomatis]**
+- Bagian wajib, berurutan **[otomatis]**:
+  - Pelajaran Dasar: Tujuan, Konsep, Coba sendiri, Kuis, Sumber dan lanjutan.
+  - Pelajaran dengan Kasus: Kasus, Pilihan yang tersedia, Coba yang termurah dulu, Konsep, Kuis, Sumber dan lanjutan.
+- Bagian tambahan seperti Praktik boleh ada, asalkan urutan bagian wajib tetap.
+- Selalu ada dua tautan pindah. Jika tidak ada pelajaran sebelum atau sesudahnya, tautkan daftar pelajaran. **[otomatis]**
+- Cerita utama tidak menautkan ke Cerita Tambahan. **[otomatis]**
+
+**Lembar Ringkasan**
+
+- Memakai `<body class="lembar">` dan `<table class="perintah">`, satu baris per perintah.
+- Di kolom pertama: `<code>` untuk perintah (mendapat ikon salin), `<kbd>` untuk tombol, `<samp>` untuk pesan error.
+- `<span class="lin">Linux</span>` menandai perintah yang tidak berlaku di macOS. `<span class="awas">` hanya untuk hal yang merusak atau membocorkan.
+- Hanya memuat hal yang sudah diajarkan. Tiap bagian menautkan pelajaran asalnya, dan pelajaran asal menautkan lembarnya. **[otomatis]** untuk tautan dari pelajaran asal.
+- Paling banyak dua halaman A4. Jika lebih, kurangi isinya, jangan kecilkan hurufnya.
+
+## Kuis
+
+Ditulis sebagai JSON di dalam `<section id="kuis">`:
+
+```
+[pertanyaan, [pilihan, ...], indeks jawaban benar, penjelasan]
+```
+
+- Indeks dimulai dari 0. **[otomatis]** untuk bentuk soal.
+- Teks tampil apa adanya, jadi tulis `<p>` tanpa `&lt;`. Hanya `</script>` yang ditulis `<\/script>`.
+- Tiap Prasyarat punya minimal satu soal yang diawali "Ulangan pelajaran N:". **[otomatis]**
+- Soal menguji setiap hal penting, dan bisa dijawab hanya dengan membaca halamannya.
+- Letak jawaban benar bervariasi, dan penjelasannya menyebut alasan.
+
+## CSS
+
+- Warna yang berbeda antara mode terang dan gelap memakai variabel di `:root`. Nilai gelap ditulis di dua tempat, jadi ubah keduanya.
+- Satu aturan per baris, dikelompokkan dengan komentar pendek.
+- Periksa setiap perubahan di mode terang, mode gelap, lebar HP, dan cetak.
+
+## JavaScript
+
+- Tanpa library dan tanpa variabel global.
+- Satu fungsi per perilaku. Fungsi itu berhenti dengan tenang jika elemennya tidak ada di halaman.
+- Teks dari halaman atau kuis dimasukkan lewat `textContent`. `innerHTML` hanya untuk ikon yang ditulis di dalam skrip.
+- Halaman tetap bisa dibaca jika `localStorage` atau clipboard ditolak browser.
+
+## Python
+
+- Python 3.9 ke atas, hanya library bawaan.
+- Satu fungsi per aturan, dengan docstring yang menyebut aturannya.
+- Pesan kesalahan menyebut apa yang salah dan apa yang seharusnya.
+- Nomor, judul, dan Prasyarat dibaca dari `alat/silabus.json`, tidak ditulis ulang di kode.
+
+## Test
+
+- Aturan baru di pemeriksa dimulai dari test yang gagal, di `alat/uji/test_periksa.py`.
+- Test merusak salinan `situs-mini`, menjalankan perintah pemeriksa, lalu membaca hasilnya. Fungsi internal tidak diuji langsung.
+- Sertakan juga contoh yang mirip kesalahan tetapi harus lulus.
+- Test gagal hanya jika Murid dirugikan, bukan karena nama class atau susunan kode berubah.
+- Alat pengendali browser tidak masuk git.
+
+## Isi dan contoh kode
+
+- Bahasa Indonesia sederhana, istilah teknis bahasa Inggris, dan Murid disapa "kamu". Istilah baru dijelaskan di bagian tempat ia muncul.
+- Satu hal dibahas lengkap di satu pelajaran. Pelajaran lain mengingatkan dalam satu sampai tiga kalimat, dengan tautan.
+- Setiap perintah dan kode dijalankan sebelum ditulis, dan hasilnya disalin dari situ. Yang tidak bisa dijalankan dicatat di tiket.
+- Di Konsep, `$` menandai perintah dan baris di bawahnya adalah hasil. Di Coba sendiri, perintah ditulis tanpa `$` agar bisa disalin, lalu diikuti hasilnya.
+- Latihan tidak boleh mengubah file Murid di luar folder latihan, termasuk jika folder dengan nama yang sama sudah ada.
+- Perintah yang merusak atau membocorkan selalu diberi peringatan.
+- Setiap angka kinerja menyebut asalnya: diukur (beserta lingkungannya) atau estimasi cerita.
+- Tautan sumber dibuka dulu sebelum dicantumkan, dan sumbernya gratis serta tepercaya.
+
+## Data dan keamanan
+
+- Semua orang dan data fiktif. Email memakai `example.com` dan nomor HP berpola `0000-0000-0001`, termasuk di berkas unduhan. **[otomatis]**
+- Alamat IP server contoh memakai rentang dokumentasi, misalnya `203.0.113.10`.
+- Password, OTP, token, nomor kartu lengkap, dan CVV tidak muncul di contoh layar, respons API, atau log. Nomor HP dan email di log disamarkan atau diganti ID pelanggan.
+- Hapus nama pengguna dan nama komputer asli dari hasil yang disalin.
+
+## Sebelum commit
+
+1. `just cek` lulus.
+2. Halaman yang berubah dibuka di browser: lebar HP, mode gelap, kuis, dan ikon salin jika ada.
+3. Lembar yang berubah dicetak ke PDF dan tetap paling banyak dua halaman.
+4. Pesan commit berbentuk `feat: ...`, `fix: ...`, atau `chore: ...`, dalam bahasa Inggris.
