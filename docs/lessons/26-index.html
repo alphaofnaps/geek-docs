@@ -1,0 +1,820 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>26. Index: menemukan sedikit baris di tabel besar</title>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/site.js"></script>
+</head>
+<body>
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Babak 2: Toko ramai · Pelajaran 26 · Peran Utama: Developer</div>
+<h1>Index: menemukan sedikit baris di tabel besar</h1>
+<p class="meta">Buka lagi bila perlu: <a href="07-sql-dasar-dengan-postgresql.html">7. SQL dasar dengan PostgreSQL</a>, <a href="25-log-metrik-dan-p99.html">25. Log, metrik, dan p99</a></p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="kasus"><h2>Kasus</h2>
+<p>Beberapa hari setelah malam yang lambat itu, katalog masih cepat, tetapi tulisan "Terjual" masih disembunyikan. Pelanggan mulai bertanya lewat chat produk mana yang paling banyak dibeli. Tugasmu: mengembalikan angka itu tanpa membuat katalog lambat lagi.</p>
+<ul class="talk">
+<li><b>Bu Ratna</b><span>Kapan angkanya kembali? Dan berapa biayanya?</span></li>
+<li><b>Dimas</b><span>Pasang index di semua kolom saja, sekalian. Setelah itu tidak ada yang lambat lagi.</span></li>
+<li><b>Sari</b><span>Angkanya dipakai di mana saja? Katalog, halaman produk, atau keduanya?</span></li>
+<li><b>Bayu</b><span>Kalau index-nya banyak, apakah pesanan jadi lebih lama disimpan?</span></li>
+</ul>
+<p>Angka itu muncul satu kali di halaman produk, dan 20 kali di setiap halaman katalog. Dari <a href="25-log-metrik-dan-p99.html#k-query">pelajaran 25</a>, tim sudah tahu query mana yang membebani database:</p>
+<pre>SELECT sum(quantity)::int AS sold
+FROM order_items WHERE product_id = $1</pre>
+<p>Toko ini <b>read-heavy</b>: jauh lebih banyak membaca daripada menulis. Untuk setiap satu pesanan, ada lebih dari 600 permintaan halaman. Perbaikan di sisi baca akan terasa oleh semua pengunjung.</p>
+<p class="note"><b>Asal angka</b>: 333.000 permintaan dan 500 pesanan sehari, estimasi cerita dari pelajaran 25. "Terjual" menghitung semua pesanan, termasuk yang batal, sama seperti sebelumnya.</p>
+</section>
+
+<section id="pilihan"><h2>Pilihan yang tersedia</h2>
+<p>Ini yang biasa dilakukan tim saat satu query membaca terlalu banyak, diurutkan kira-kira dari yang paling sedikit menambah biaya dan pekerjaan. Baris hijau adalah pilihan ideal untuk kasus ini.</p>
+<div class="scroll"><table>
+<tr><th>Pilihan</th><th>Alasan dipilih</th><th>Konsekuensi</th><th>Di kasus ini</th></tr>
+<tr><td><b>Memperbaiki query</b></td><td>Tanpa biaya dan tanpa tambahan di database. Pekerjaan yang diulang langsung hilang.</td><td>Kode harus diubah dan diuji. Setiap query yang tersisa tetap membaca seluruh tabel.</td><td>Dicoba pertama: 20 hitungan menjadi satu</td></tr>
+<tr class="ideal"><td><b>Index pada kolom yang dicari</b></td><td>Satu perintah, tanpa mengubah kode. Hanya baris yang cocok yang dibaca.</td><td>Setiap penulisan sedikit lebih berat, dan index memakai ruang</td><td><b>Pilihan ideal</b>: yang dicari kurang dari 1% tabel</td></tr>
+<tr><td><b>Index di semua kolom</b></td><td>Terasa aman, dan tidak perlu berpikir query mana yang butuh</td><td>Semua penulisan jauh lebih lambat, banyak index tidak pernah dipakai, dan index per kolom tetap tidak cocok untuk banyak query</td><td>Tidak. Pasang untuk query yang ada.</td></tr>
+<tr><td><b>Cache</b></td><td>Jawaban yang sama tidak dihitung ulang</td><td>Data bisa basi, ada sistem atau kode tambahan yang dijaga, dan permintaan pertama tetap lambat</td><td>Belum perlu, dan menyembunyikan query yang bisa diperbaiki</td></tr>
+<tr><td><b>Partisi tabel</b></td><td>Tabel dipecah menurut tanggal, sehingga data lama mudah dilepas</td><td>Tabel harus dibuat ulang, dan query tanpa tanggal tetap membuka semua pecahannya</td><td>Tidak cocok: "Terjual" menghitung sepanjang waktu. Dibahas di <a href="../index.html#p46">pelajaran 46</a>.</td></tr>
+<tr><td><b>Server lebih besar</b></td><td>Cepat dilakukan tanpa mengubah kode</td><td>Tagihan naik setiap bulan, dan setiap hitungan tetap membaca 500.000 baris</td><td>Dalam uji, CPU dua kali lipat menurunkan p99 katalog dari 3,8 menjadi 1,0 detik. Masih dua kali di atas target.</td></tr>
+</table></div>
+<p>Untuk memilih, ajukan tiga pertanyaan:</p>
+<ol>
+<li>Apakah halaman ini menjalankan query yang sama berulang-ulang? Jika ya, gabungkan dulu.</li>
+<li>Apakah query membaca jauh lebih banyak baris daripada yang dipakainya? Jika ya, index bisa menolong.</li>
+<li>Apakah query memang membutuhkan sebagian besar tabel? Jika ya, index tidak menolong. Pikirkan untuk menyimpan hasilnya.</li>
+</ol>
+</section>
+
+<section id="coba"><h2>Coba yang termurah dulu</h2>
+<p>Ada dua masalah di halaman katalog: hitungannya diulang 20 kali, dan setiap hitungan membaca seluruh tabel. Yang pertama bisa diperbaiki tanpa menambah apa pun di database. Kumpulkan 20 nomor produk, lalu hitung semuanya dalam satu query:</p>
+<pre>SELECT product_id, sum(quantity)::int AS sold
+FROM order_items
+WHERE product_id = ANY($1)
+GROUP BY product_id</pre>
+<div class="scroll"><table>
+<tr><th>p99, 19 permintaan/detik</th><th>Katalog</th><th>Halaman produk</th></tr>
+<tr><td>20 hitungan terpisah</td><td>3.814 ms</td><td>358 ms</td></tr>
+<tr><td>Satu hitungan untuk 20 produk</td><td>35 ms</td><td>26 ms</td></tr>
+</table></div>
+<p>Jauh di bawah target 500 ms, tanpa biaya. Halaman produk ikut membaik karena tidak lagi berebut CPU dengan katalog. Untuk malam biasa, ini sudah cukup.</p>
+<p>Namun, Sari mengingatkan bahwa sebentar lagi ada promo kecil. Pada puncaknya toko menerima 280 permintaan per detik. Kami menguji kode yang sudah diperbaiki itu dengan beban tersebut:</p>
+<div class="scroll"><table>
+<tr><th>p99, 280 permintaan/detik</th><th>Katalog</th><th>Halaman produk</th></tr>
+<tr><td>Satu hitungan untuk 20 produk</td><td>30 detik</td><td>30 detik</td></tr>
+</table></div>
+<p>Query-nya lebih sedikit, tetapi setiap query masih membaca 500.300 baris. Halaman produk bahkan tidak bisa digabung lagi, karena query-nya memang hanya satu. Sekarang tambahkan satu perintah:</p>
+<pre>CREATE INDEX order_items_product_id_idx
+ON order_items (product_id);</pre>
+<div class="scroll"><table>
+<tr><th>p99, 280 permintaan/detik</th><th>Katalog</th><th>Halaman produk</th></tr>
+<tr><td>Satu hitungan, tanpa index</td><td>30 detik</td><td>30 detik</td></tr>
+<tr><td><b>Satu hitungan, dengan index</b></td><td><b>21 ms</b></td><td><b>9 ms</b></td></tr>
+</table></div>
+<p>Index menyelesaikan masalah karena query ini hanya mencari <b>sedikit baris</b>. Bahkan Wajan 28 cm, produk terlaris, hanya ada di 0,3% isi pesanan. Bagian Konsep menjelaskan mengapa itu menentukan.</p>
+<div class="quote"><b>Sari <span>System Analyst</span></b>Jadi target 500 ms tetap terpenuhi saat promo, dan pelanggan mendapat angkanya kembali di kedua halaman. Itu yang saya catat di tiketnya, bukan "sudah pakai index".</div>
+<p class="note"><b>Angka di halaman ini</b>: diukur di satu laptop dengan data latihan. Lingkungannya dijelaskan di bagian "Mengukur sebelum dan sesudah". Angka di komputermu akan berbeda.</p>
+</section>
+
+<section id="konsep"><h2>Konsep: index di database</h2>
+<p>Index di belakang buku resep memuat kata "wajan" beserta nomor halamannya. Tanpa index itu, kamu harus membuka setiap halaman untuk menemukan semua resep yang memakai wajan. Index database bekerja dengan cara yang sama. Bukunya tidak berubah, hanya ada daftar tambahan yang terurut dan menunjuk ke tempat datanya.</p>
+
+<h3 id="k-baca">Membaca seluruh tabel dibanding index</h3>
+<p>PostgreSQL menyimpan baris dalam potongan 8 kB yang disebut <b>page</b> atau blok. Tabel <code>order_items</code> di toko ramai berisi 500.300 baris dalam 3.187 blok, sekitar 25 MB. Hanya 1.652 baris yang berisi Wajan 28 cm, produk nomor 1.</p>
+<p>Baris wajan tidak berkumpul di satu tempat. Pesanan disimpan menurut waktu datangnya, jadi wajan tersebar di seluruh tabel. Tanpa petunjuk, hanya ada satu cara: baca semua blok, periksa setiap baris, lalu buang yang bukan wajan. Itu disebut <b>sequential scan</b>.</p>
+<div class="scroll"><table>
+<tr><th>Untuk menghitung "Terjual"</th><th>Tanpa index</th><th>Dengan index</th></tr>
+<tr><td>Wajan 28 cm, 1.652 baris</td><td>3.187 blok, sekitar 9 ms</td><td>1.325 blok, sekitar 0,8 ms</td></tr>
+<tr><td>Produk 02500, 94 baris</td><td>3.187 blok, sekitar 9 ms</td><td>95 blok, sekitar 0,08 ms</td></tr>
+</table></div>
+<p class="note"><b>Waktu per query di halaman ini</b>: nilai tengah dari sembilan kali jalan, satu query pada satu waktu, kecuali disebut lain. Diukur di satu laptop yang juga dipakai pekerjaan lain, dengan PostgreSQL 17 (2 CPU) dan data latihan toko ramai yang sudah ada di memori.</p>
+<p>Baca tabel itu dari atas ke bawah. Tanpa index, produk yang jarang dibeli sama mahalnya dengan produk terlaris, karena yang dibaca selalu seluruh tabel. Dengan index, pekerjaannya mengikuti <b>jumlah baris yang dicari</b>. Itu juga berarti toko yang datanya berlipat dua akan membaca dua kali lebih banyak tanpa index.</p>
+<p>Wajan tetap membaca 1.325 blok karena barisnya memang tersebar di sana. Index memberi tahu tempatnya, tetapi PostgreSQL masih harus datang ke setiap tempat untuk mengambil <code>quantity</code>.</p>
+
+<h3 id="k-btree">B-tree: daftar terurut yang bertingkat</h3>
+<p><code>CREATE INDEX</code> tanpa keterangan lain membuat <b>B-tree</b>. Isinya nilai kolom yang sudah diurutkan, dan setiap nilai menunjuk ke letak barisnya. Di atas daftar itu ada beberapa tingkat penunjuk, seperti papan nama rak di gudang:</p>
+<pre>               [ 1 ... 5000 ]                  akar
+          /          |           \
+   [1-1200]     [1201-2900]     [2901-5000]    tengah
+     /  \           /  \            /  \
+  [1,1,1,1..]  [..2499,2500,2500..]  [..5000]  daun
+        |                |
+   letak baris      letak baris                tabel</pre>
+<p>Untuk mencari produk 2500, database mulai dari akar, memilih satu cabang di setiap tingkat, lalu tiba di daun yang tepat. Index kita pada setengah juta baris hanya punya tiga tingkat. Gambarnya disederhanakan: satu blok akar atau tengah sebenarnya bisa menunjuk ke ratusan blok, sehingga tabel jutaan baris pun biasanya cukup dengan tiga atau empat tingkat.</p>
+<p>Karena isinya terurut, B-tree menolong lebih dari sekadar "sama dengan":</p>
+<div class="scroll"><table>
+<tr><th>Kebutuhan</th><th>Contoh</th><th>Mengapa bisa</th></tr>
+<tr><td>Nilai yang sama</td><td><code>product_id = 1</code>, <code>IN (1, 2)</code></td><td>Turun langsung ke nilainya</td></tr>
+<tr><td>Rentang</td><td><code>created_at &gt;= '2030-11-30'</code></td><td>Turun ke awal rentang, lalu berjalan ke samping</td></tr>
+<tr><td>Urutan</td><td><code>ORDER BY created_at DESC</code></td><td>Daftarnya sudah urut dan bisa dibaca dari dua arah</td></tr>
+<tr><td>Terkecil dan terbesar</td><td><code>max(created_at)</code></td><td>Tinggal lihat ujungnya</td></tr>
+</table></div>
+<p>PostgreSQL punya jenis lain untuk kebutuhan khusus, misalnya GIN untuk isi teks dan array, serta BRIN untuk tabel sangat besar yang isinya urut waktu. Mulailah dari B-tree. GIN akan kamu temui di bagian "Pencarian teks".</p>
+<h4>Index yang sudah ada tanpa kamu minta</h4>
+<p>Primary key dan <code>UNIQUE</code> otomatis membuat index, karena database harus cepat memeriksa apakah nilainya sudah ada. Lihat bagian bawah <code>\d order_items</code>:</p>
+<pre>Indexes:
+    "order_items_pkey" PRIMARY KEY, btree (order_id, product_id)
+Foreign-key constraints:
+    "order_items_order_id_fkey" FOREIGN KEY (order_id) ...
+    "order_items_product_id_fkey" FOREIGN KEY (product_id) ...</pre>
+<p><code>product_id</code> sudah ada di index primary key, tetapi sebagai kolom <b>kedua</b>. Mengapa itu tidak menolong dijelaskan di bagian "Index gabungan".</p>
+
+<h3 id="k-explain">EXPLAIN ANALYZE: melihat cara kerja query</h3>
+<p>Kamu menulis <b>apa</b> yang dicari. Bagian PostgreSQL yang bernama <b>planner</b> memutuskan <b>bagaimana</b> mencarinya. <code>EXPLAIN</code> menampilkan rencana itu tanpa menjalankan query. <code>EXPLAIN ANALYZE</code> menjalankannya, lalu menampilkan waktu dan jumlah baris yang sebenarnya.</p>
+<pre>EXPLAIN ANALYZE
+SELECT sum(quantity)::int AS sold
+FROM order_items WHERE product_id = 1;
+
+Finalize Aggregate  (cost=6794.33..6794.35 rows=1 width=4) (actual time=7.678..9.751 rows=1 loops=1)
+  -&gt;  Gather  (cost=6794.12..6794.33 rows=2 width=8) (actual time=7.583..9.746 rows=3 loops=1)
+        Workers Planned: 2
+        Workers Launched: 2
+        -&gt;  Partial Aggregate  (cost=5794.12..5794.13 rows=1 width=8) (actual time=6.031..6.031 rows=1 loops=3)
+              -&gt;  Parallel Seq Scan on order_items  (cost=0.00..5792.73 rows=556 width=4) (actual time=0.022..6.004 rows=551 loops=3)
+                    Filter: (product_id = 1)
+                    Rows Removed by Filter: 166216
+Planning Time: 0.190 ms
+Execution Time: 9.799 ms</pre>
+<p>Baca dari baris yang paling menjorok, karena hasil di dalam diteruskan ke luar:</p>
+<ol>
+<li><b>Parallel Seq Scan on order_items</b>: seluruh tabel dibaca. "Parallel" berarti dibagi ke tiga proses, yaitu satu proses utama dan dua pembantu (<code>Workers Launched: 2</code>).</li>
+<li><b>Rows Removed by Filter: 166216</b>: baris yang dibaca lalu dibuang. Inilah tanda utama index yang kurang.</li>
+<li><b>Partial Aggregate</b>, <b>Gather</b>, dan <b>Finalize Aggregate</b>: tiap proses menjumlahkan bagiannya, lalu hasilnya dikumpulkan dan dijumlahkan sekali lagi.</li>
+<li><b>Execution Time</b>: waktu seluruhnya di database.</li>
+</ol>
+<div class="scroll"><table>
+<tr><th>Bagian</th><th>Artinya</th></tr>
+<tr><td><code>cost=0.00..5792.73</code></td><td>Perkiraan biaya sampai baris pertama dan sampai selesai. Ini satuan milik planner, <b>bukan milidetik</b>.</td></tr>
+<tr><td><code>rows=556</code> di dalam <code>cost</code></td><td>Perkiraan jumlah baris</td></tr>
+<tr><td><code>actual time=0.022..6.004</code></td><td>Waktu sebenarnya dalam milidetik, sampai baris pertama dan sampai selesai</td></tr>
+<tr><td><code>rows=551 loops=3</code></td><td>Rata-rata per putaran, dan jumlah putarannya. Kalikan keduanya: 551 x 3 = sekitar 1.652 baris. Hal yang sama berlaku untuk baris yang dibuang: 166.216 x 3 = sekitar 498.600.</td></tr>
+</table></div>
+<p>Setelah index dipasang, rencananya berubah:</p>
+<pre>EXPLAIN (ANALYZE, BUFFERS)
+SELECT sum(quantity)::int AS sold
+FROM order_items WHERE product_id = 1;
+
+Aggregate  (cost=2505.45..2505.46 rows=1 width=4) (actual time=0.812..0.812 rows=1 loops=1)
+  Buffers: shared hit=1325
+  -&gt;  Bitmap Heap Scan on order_items  (cost=18.76..2502.11 rows=1334 width=4) (actual time=0.208..0.735 rows=1652 loops=1)
+        Recheck Cond: (product_id = 1)
+        Heap Blocks: exact=1321
+        Buffers: shared hit=1325
+        -&gt;  Bitmap Index Scan on order_items_product_id_idx  (cost=0.00..18.43 rows=1334 width=0) (actual time=0.094..0.094 rows=1652 loops=1)
+              Index Cond: (product_id = 1)
+              Buffers: shared hit=4
+Planning Time: 0.028 ms
+Execution Time: 0.820 ms</pre>
+<p><b>Bitmap Index Scan</b> mengumpulkan letak semua baris wajan dari index. <b>Bitmap Heap Scan</b> lalu mendatangi blok-blok itu menurut urutan letaknya, sehingga satu blok tidak dibaca dua kali. "Heap" adalah sebutan PostgreSQL untuk tabelnya. <code>BUFFERS</code> menambahkan jumlah blok yang dibaca.</p>
+<p>Nama yang sering muncul:</p>
+<div class="scroll"><table>
+<tr><th>Langkah</th><th>Yang dilakukan</th><th>Biasanya dipilih saat</th></tr>
+<tr><td>Seq Scan</td><td>Membaca seluruh tabel</td><td>Tabel kecil, atau sebagian besar baris dibutuhkan</td></tr>
+<tr><td>Index Scan</td><td>Index, lalu langsung ke barisnya satu per satu</td><td>Sedikit baris, atau butuh urutan index</td></tr>
+<tr><td>Bitmap Heap Scan</td><td>Mengumpulkan letak dari index, lalu membaca blok berurutan</td><td>Jumlahnya di tengah-tengah</td></tr>
+<tr><td>Index Only Scan</td><td>Semua yang dibutuhkan sudah ada di index</td><td>Covering index</td></tr>
+<tr><td>Nested Loop, Hash Join, Merge Join</td><td>Tiga cara menggabungkan tabel</td><td>Tergantung jumlah baris di kedua sisi</td></tr>
+<tr><td>Sort</td><td>Mengurutkan hasil</td><td>Tidak ada index yang sudah berurutan</td></tr>
+</table></div>
+<p><b>Hati-hati:</b> <code>EXPLAIN ANALYZE</code> sungguh menjalankan query-nya, termasuk <code>DELETE</code> dan <code>UPDATE</code>. Untuk query yang mengubah data, bungkus dengan transaction dan batalkan. Kunci barisnya tetap terpasang sampai <code>ROLLBACK</code>, jadi pakai salinan data, bukan database toko.</p>
+<pre>BEGIN;
+EXPLAIN ANALYZE DELETE FROM products WHERE id = 5001;
+ROLLBACK;</pre>
+<p>Mencari penyebab dengan rencana itu cukup dengan tiga pertanyaan. Langkah mana yang paling lama? Apakah ia membuang jauh lebih banyak baris daripada yang dipakai? Apakah perkiraan <code>rows</code> jauh dari kenyataan?</p>
+
+<h3 id="k-pakai">Mengapa index kadang tidak dipakai?</h3>
+<p>Planner memilih rencana dengan perkiraan biaya terkecil, bukan yang memakai index. Ada dua kelompok penyebab: index memang tidak menguntungkan, atau cara menulis query membuatnya tidak bisa dipakai.</p>
+<h4>Index tidak menguntungkan</h4>
+<p>Kami memasang index di <code>orders (status)</code>, lalu menghitung total dua status:</p>
+<div class="scroll"><table>
+<tr><th>Status</th><th>Jumlah</th><th>Bagian tabel</th><th>Rencana yang dipilih</th></tr>
+<tr><td><code>paid</code></td><td>955</td><td>0,4%</td><td>Index Scan, 0,1 ms</td></tr>
+<tr><td><code>completed</code></td><td>236.638</td><td>95%</td><td>Seq Scan, 18 ms</td></tr>
+</table></div>
+<p>Untuk 95% baris, membuka index hanya menambah pekerjaan. Saat kami melarang seq scan, query yang sama tidak menjadi lebih cepat: sekitar 32 ms dengan index dan 29 ms tanpa index, keduanya tanpa proses pembantu. Planner benar. Perhatikan juga bahwa index yang sama berguna untuk satu nilai dan sia-sia untuk nilai lain.</p>
+<p>Seberapa kecil bagian yang dicari dibanding seluruh tabel disebut <b>selectivity</b>. Tabel yang sangat kecil juga dibaca langsung. Pada tabel 20 baris, PostgreSQL mengabaikan index karena semuanya muat dalam satu blok.</p>
+<h4>Cara menulis query menghalanginya</h4>
+<div class="scroll"><table>
+<tr><th>Ditulis seperti ini</th><th>Mengapa index tidak terpakai</th><th>Perbaikan</th></tr>
+<tr><td><code>created_at::date = '2030-11-30'</code></td><td>Index berisi waktu lengkap, bukan hasil hitungannya. 12 ms.</td><td><code>created_at &gt;= '2030-11-30' AND created_at &lt; '2030-12-01'</code>. 0,06 ms.</td></tr>
+<tr><td><code>lower(email) = 'wulan@example.com'</code></td><td>Index berisi <code>email</code>, bukan <code>lower(email)</code>. 24 ms.</td><td>Index pada hasilnya: <code>CREATE INDEX ON customers (lower(email))</code>. 0,01 ms.</td></tr>
+<tr><td><code>product_id + 0 = 1</code></td><td>Kolom ikut dihitung dulu</td><td>Biarkan kolomnya sendirian di satu sisi</td></tr>
+<tr><td><code>product_id = 1.0</code></td><td>Tipe berbeda, jadi setiap <code>product_id</code> diubah ke <code>numeric</code></td><td>Kirim bilangan bulat</td></tr>
+<tr><td><code>name LIKE '%bumbu%'</code></td><td>Awal katanya tidak diketahui, padahal B-tree urut dari huruf pertama</td><td>Index trigram, di bagian "Pencarian teks"</td></tr>
+</table></div>
+<p>Aturan singkatnya: <b>index hanya menolong jika kolomnya berdiri sendiri, dan yang dicari bisa ditemukan dalam urutannya</b>.</p>
+<p>Index pada hasil hitungan seperti <code>lower(email)</code> disebut <b>expression index</b>. Query harus memakai hitungan yang sama persis.</p>
+<p>Pencarian awalan seperti <code>slug LIKE 'wajan%'</code> juga bisa mengejutkan. Di database kami, index biasa tidak dipakai karena urutan teksnya mengikuti aturan bahasa (<code>en_US.utf8</code>). Index dengan <code>text_pattern_ops</code> menyelesaikannya:</p>
+<pre>CREATE INDEX ON products (slug text_pattern_ops);</pre>
+
+<h3 id="k-gabungan">Index gabungan: urutan kolom menentukan</h3>
+<p>Bu Ratna ingin melihat pesanan yang batal sejak awal tahun. Query-nya menyaring dua kolom:</p>
+<pre>SELECT id, customer_id, created_at FROM orders
+WHERE status = 'cancelled' AND created_at &gt;= '2030-01-01';</pre>
+<p><b>Index gabungan</b> memuat beberapa kolom. Isinya diurutkan menurut kolom pertama, lalu kolom kedua di dalam nilai pertama yang sama. Bayangkan buku telepon yang diurutkan menurut nama keluarga, lalu nama depan. Mencari semua "Santoso" mudah. Mencari semua orang bernama depan "Wulan" berarti membaca seluruh buku.</p>
+<div class="scroll"><table>
+<tr><th>Index</th><th>Rencana</th><th>Blok dibaca</th><th>Waktu</th></tr>
+<tr><td>Tanpa index</td><td>Seq Scan</td><td>2.084</td><td>12,7 ms</td></tr>
+<tr><td><code>(created_at, status)</code></td><td>Seq Scan, index diabaikan</td><td>2.084</td><td>12,1 ms</td></tr>
+<tr><td><b><code>(status, created_at)</code></b></td><td>Bitmap Index Scan</td><td>1.171</td><td>1,5 ms</td></tr>
+</table></div>
+<p>Dua index berisi kolom yang sama, tetapi hanya satu yang berguna. Dengan <code>status</code> di depan, semua pesanan batal berkumpul dan di dalamnya sudah urut waktu. Dengan <code>created_at</code> di depan, pesanan batal tersebar di antara semua pesanan sejak Januari.</p>
+<p>Dua aturan awal untuk memilih urutannya:</p>
+<ol>
+<li><b>Kolom yang dibandingkan dengan <code>=</code> di depan, rentang atau urutan di belakang.</b></li>
+<li><b>Index <code>(a, b)</code> juga melayani query yang hanya menyaring <code>a</code></b>, tetapi biasanya tidak menolong query yang hanya menyaring <code>b</code>. Jadi, <code>(status, created_at)</code> membuat index <code>(status)</code> tersendiri biasanya tidak perlu.</li>
+</ol>
+<p>Kami memeriksa aturan kedua: mencari pesanan sejak 25 November dengan index <code>(status, created_at)</code> tetap membaca seluruh tabel. Itulah jawaban untuk primary key <code>(order_id, product_id)</code> tadi. Ia cepat untuk "isi pesanan ini", tetapi tidak untuk "semua pesanan dengan produk ini".</p>
+<p class="note"><b>Versi lebih baru</b>: PostgreSQL 18 kadang bisa melompati kolom depan yang nilainya hanya sedikit macam (<i>skip scan</i>). Sudut Dapur memakai versi 17, dan urutan yang tepat tetap lebih baik di kedua versi.</p>
+
+<h3 id="k-urut">Index untuk <code>ORDER BY</code> dan <code>LIMIT</code></h3>
+<p>Halaman admin menampilkan 20 pesanan terbaru:</p>
+<pre>SELECT id, created_at, total FROM orders
+ORDER BY created_at DESC, id DESC
+LIMIT 20;</pre>
+<p>Tanpa index, database membaca 250.000 pesanan dan mencari 20 yang terbaru, lalu membuang sisanya: 25 ms. <code>LIMIT 20</code> tidak mengurangi pekerjaan itu, karena database belum tahu mana yang terbaru sebelum melihat semuanya.</p>
+<pre>CREATE INDEX ON orders (created_at, id);</pre>
+<p>Dengan index ini, database mulai dari ujung daftar, mengambil 20, lalu <b>berhenti</b>. Waktunya sekitar 0,01 ms dan hanya empat blok yang dibaca. Di rencananya tidak ada lagi <code>Sort</code>, melainkan <code>Index Scan Backward</code>. Index yang urut naik bisa dibaca mundur, jadi <code>DESC</code> tidak perlu ditulis di index selama semua kolom berbalik arah bersama.</p>
+<p>Jika ada saringan, gabungkan dengan aturan tadi: kolom <code>=</code> di depan, kolom urutan di belakang. Katalog yang diurutkan dari termurah memakai <code>products (category, price, id)</code>. Kami mencobanya: dari 0,4 ms menjadi 0,02 ms. Tim tidak memasangnya, karena 5.000 produk memang sudah cepat dibaca dan 0,4 ms bukan masalah siapa pun.</p>
+
+<h3 id="k-jenis">Unique, partial, dan covering index</h3>
+<h4>Unique: index yang juga menjaga aturan</h4>
+<p><b>Unique index</b> menolak nilai yang sudah ada. Di <a href="07-sql-dasar-dengan-postgresql.html#k-kunci">pelajaran 7</a> kamu melihatnya pada primary key dan <code>UNIQUE</code>. Aturannya bisa mencakup beberapa kolom. Primary key <code>(order_id, product_id)</code> berarti satu produk hanya boleh muncul satu kali di setiap pesanan.</p>
+<p>Pasang unique untuk kebenaran data, bukan untuk kecepatan. Dan ingat, beberapa baris berisi <code>NULL</code> tetap diterima, karena <code>NULL</code> dianggap berbeda satu sama lain.</p>
+<h4>Partial: hanya sebagian baris</h4>
+<p>Gudang membuka daftar pesanan yang harus dikirim, dari yang paling lama menunggu. Hanya 955 dari 250.000 pesanan yang berstatus <code>paid</code>. Untuk apa mengindeks sisanya?</p>
+<pre>CREATE INDEX orders_to_ship_idx
+ON orders (created_at) WHERE status = 'paid';</pre>
+<div class="scroll"><table>
+<tr><th>Index</th><th>Ukuran</th><th>Daftar kirim, 20 terlama</th></tr>
+<tr><td>Tanpa index</td><td>0</td><td>7,7 ms</td></tr>
+<tr><td>Semua pesanan, <code>(created_at)</code></td><td>5.512 kB</td><td>18 ms, lebih lambat</td></tr>
+<tr><td><b>Partial, hanya <code>paid</code></b></td><td><b>40 kB</b></td><td>0,02 ms</td></tr>
+</table></div>
+<p>Baris tengah mengejutkan: index memperlambat query. Planner mengira pesanan <code>paid</code> tersebar merata, jadi 20 yang pertama akan cepat ditemukan dengan menelusuri waktu dari yang terlama. Kenyataannya, semua pesanan <code>paid</code> ada di ujung yang terbaru, sehingga hampir seluruh index ditelusuri dulu. Itulah mengapa hasil akhirnya harus diukur, bukan hanya diperiksa apakah index-nya dipakai.</p>
+<p>Index kecil ini tidak ikut membesar bersama riwayat pesanan. Query harus memuat syarat yang sama. Untuk <code>status = 'shipped'</code>, index ini tidak bisa dipakai.</p>
+<p>Partial dan unique bisa digabung untuk aturan yang hanya berlaku pada sebagian baris. Contohnya, satu produk boleh punya banyak foto, tetapi hanya satu foto utama:</p>
+<pre>CREATE UNIQUE INDEX product_photos_main_idx
+ON product_photos (product_id) WHERE is_main;</pre>
+<pre>ERROR:  duplicate key value violates unique constraint
+  "product_photos_main_idx"
+DETAIL:  Key (product_id)=(1) already exists.</pre>
+<h4>Covering: jawabannya sudah ada di index</h4>
+<p>Wajan masih membaca 1.325 blok karena <code>quantity</code> hanya ada di tabel. <b>Covering index</b> menitipkan kolom itu di index:</p>
+<pre>CREATE INDEX ON order_items (product_id)
+INCLUDE (quantity);</pre>
+<div class="scroll"><table>
+<tr><th>Index</th><th>Ukuran</th><th>Blok untuk Wajan</th><th>Waktu</th></tr>
+<tr><td><code>(product_id)</code></td><td>3,4 MB</td><td>1.325</td><td>0,8 ms</td></tr>
+<tr><td><code>(product_id) INCLUDE (quantity)</code></td><td>11 MB</td><td>8</td><td>0,2 ms</td></tr>
+</table></div>
+<p>Rencananya berubah menjadi <code>Index Only Scan</code>. Ukurannya tiga kali lipat, sebagian karena B-tree biasa bisa meringkas nilai yang berulang, sedangkan index dengan <code>INCLUDE</code> tidak.</p>
+<p>Kecepatannya juga bergantung pada perawatan. PostgreSQL menyimpan catatan blok mana yang semua barisnya sudah terlihat oleh semua orang. Untuk blok yang baru diubah, ia tetap harus menengok tabelnya, dan jumlahnya muncul sebagai <code>Heap Fetches</code>. <code>VACUUM</code>, yang biasanya berjalan otomatis, memperbarui catatan itu.</p>
+<p>Tim memilih index biasa. Hasilnya sudah jauh di bawah target 500 ms, dan ukurannya sepertiga. Covering index disimpan untuk nanti, jika halaman produk terlaris menjadi masalah.</p>
+
+<h3 id="k-fk">Index pada foreign key: tidak otomatis</h3>
+<p>Banyak orang mengira foreign key sudah punya index. Yang otomatis hanya sisi yang <b>dituju</b>, karena itu primary key atau unique. Sisi yang <b>menunjuk</b>, seperti <code>order_items.product_id</code>, tidak. Itulah asal masalah kita.</p>
+<p>Ada dua akibatnya. Pertama, membaca dari arah sebaliknya lambat: semua isi pesanan untuk satu produk, semua pesanan satu pelanggan. Kedua, menghapus baris yang dituju ikut lambat. Database harus memastikan tidak ada yang masih menunjuk ke sana. Kami menghapus satu produk uji yang belum pernah dibeli:</p>
+<pre>-- tanpa index
+Trigger for constraint order_items_product_id_fkey: time=17.734 calls=1
+Execution Time: 17.994 ms
+
+-- dengan index
+Trigger for constraint order_items_product_id_fkey: time=0.183 calls=1
+Execution Time: 0.261 ms</pre>
+<p>Menghapus 1.000 produk berarti mengulanginya 1.000 kali. Query ini mencari foreign key yang kolom pertamanya belum menjadi awal index mana pun:</p>
+<pre>SELECT c.conrelid::regclass AS "table",
+       a.attname AS "column",
+       c.confrelid::regclass AS "references"
+FROM pg_constraint c
+JOIN pg_attribute a ON a.attrelid = c.conrelid
+                   AND a.attnum = c.conkey[1]
+WHERE c.contype = 'f'
+  AND NOT EXISTS (
+    SELECT 1 FROM pg_index i
+    WHERE i.indrelid = c.conrelid
+      AND i.indkey[0] = c.conkey[1]
+      AND i.indpred IS NULL)
+ORDER BY 1, 2;</pre>
+<pre>  table   |   column    | references
+----------+-------------+------------
+ orders   | customer_id | customers
+ payments | order_id    | orders</pre>
+<p>Hasil ini daftar untuk <b>diperiksa</b>, bukan daftar untuk dipasang semuanya. <code>payments.order_id</code> layak: staf membuka pembayaran sebuah pesanan setiap hari, dan tanpa index butuh 7 ms untuk membaca 250.000 pembayaran. <code>orders.customer_id</code> dibutuhkan begitu ada halaman "pesanan saya". Jika baris yang dituju tidak pernah dihapus dan tidak ada query dari arah itu, index-nya hanya menjadi beban.</p>
+
+<h3 id="k-teks">Pencarian teks: trigram dan kata</h3>
+<p>Kotak pencarian katalog memakai <code>name ILIKE '%bumbu%'</code>. B-tree tidak bisa dipakai, karena kata itu ada di tengah. PostgreSQL menyediakan tambahan resmi, <code>pg_trgm</code>, yang memecah teks menjadi potongan tiga huruf yang disebut <b>trigram</b>:</p>
+<pre>CREATE EXTENSION pg_trgm;
+SELECT show_trgm('rak bumbu');</pre>
+<pre>{"  b","  r"," bu"," ra","ak ","bu ",bum,mbu,rak,umb}</pre>
+<p>Index GIN mencatat setiap potongan beserta baris yang memuatnya. Mencari "bumbu" berarti mencari baris yang punya <code>bum</code>, <code>umb</code>, dan <code>mbu</code>, lalu memeriksa hasilnya sekali lagi.</p>
+<pre>CREATE INDEX products_name_trgm_idx
+ON products USING gin (name gin_trgm_ops);</pre>
+<div class="scroll"><table>
+<tr><th>Pencarian</th><th>Baris di tabel</th><th>Tanpa index</th><th>Dengan trigram</th></tr>
+<tr><td>Produk, <code>'%bumbu%'</code></td><td>5.000</td><td>1,7 ms</td><td>0,01 ms</td></tr>
+<tr><td>Produk, <code>'%bu%'</code></td><td>5.000</td><td>1,7 ms</td><td>1,7 ms, index tidak dipakai</td></tr>
+<tr><td>Pelanggan, <code>'%nggan 0421%'</code></td><td>80.000</td><td>32 ms</td><td>1,3 ms</td></tr>
+</table></div>
+<p>Dua huruf tidak cukup membentuk satu trigram utuh, jadi baris kedua tetap membaca semuanya. Perhatikan juga ukurannya: untuk 5.000 produk, 1,7 ms sudah cukup cepat. Trigram baru terasa pada tabel yang besar.</p>
+<p>Trigram juga memaafkan salah ketik, karena sebagian potongannya masih sama. Operator <code>%</code> mencari teks yang mirip, dan <code>similarity</code> memberi nilainya:</p>
+<pre>SELECT name, similarity(name, 'spatla kayu')
+FROM products
+WHERE name % 'spatla kayu';
+
+     name     | similarity
+--------------+------------
+ Spatula kayu |  0.6666667</pre>
+<p>Untuk satu kata yang salah di dalam nama yang panjang, pakai <code>&lt;%</code> dan <code>word_similarity</code>. "wajn" menemukan "Wajan 28 cm" dengan cara itu, tetapi tidak dengan <code>%</code>.</p>
+<h4>Mencari kata, bukan potongan huruf</h4>
+<p>Untuk deskripsi yang panjang, PostgreSQL punya <b>full text search</b>. Teks dipecah menjadi kata, lalu imbuhannya dibuang sesuai bahasanya:</p>
+<pre>SELECT to_tsvector('indonesian',
+  'Set pisau dapur untuk memotong sayuran dan daging');
+
+ 'daging':8 'dan':7 'dapur':3 'pisau':2 'potong':5
+ 'sayur':6 'set':1 'untuk':4</pre>
+<pre>CREATE INDEX ON products
+USING gin (to_tsvector('indonesian', name));
+
+SELECT name FROM products
+WHERE to_tsvector('indonesian', name)
+  @@ websearch_to_tsquery('indonesian', 'dapur pisau');</pre>
+<p>Pencarian ini menemukan "Set pisau dapur" walaupun urutan katanya dibalik. Sebaliknya, mengetik "pis" tidak menemukan apa pun, karena yang dicocokkan adalah kata utuh.</p>
+<div class="scroll"><table>
+<tr><th>Kebutuhan</th><th>Yang cocok</th></tr>
+<tr><td>Nilai yang tepat, atau awalannya</td><td>B-tree</td></tr>
+<tr><td>Potongan kata, salah ketik, nama pendek</td><td>Trigram</td></tr>
+<tr><td>Kata di dalam deskripsi panjang, dengan imbuhan</td><td>Full text search</td></tr>
+</table></div>
+
+<h3 id="k-biaya">Biaya index: penulisan dan ruang</h3>
+<p>Kalau index begitu cepat, mengapa tidak memasangnya di semua kolom, seperti usul Dimas? Setiap baris baru harus dimasukkan ke <b>setiap</b> index, di tempat yang urut. Kami memasukkan 200.000 baris isi pesanan ke tabel kosong:</p>
+<div class="scroll"><table>
+<tr><th>Index di tabel</th><th>Waktu memasukkan, nilai tengah dari 5 kali</th></tr>
+<tr><td>Tidak ada</td><td>70 ms</td></tr>
+<tr><td>Primary key saja</td><td>175 ms</td></tr>
+<tr><td>Primary key dan <code>(product_id)</code></td><td>373 ms</td></tr>
+<tr><td>Primary key dan index di keempat kolom</td><td>858 ms</td></tr>
+</table></div>
+<p>Primary key membuatnya 2,5 kali lebih lama, dan index di semua kolom 12 kali. Index kita sendiri menambah 198 ms untuk 200.000 baris, atau sekitar seperseribu milidetik per baris. Satu pesanan berisi sekitar dua baris, jadi pembeli tidak merasakannya. Itulah jawaban untuk Bayu: satu index yang dipakai itu murah, belasan index yang tidak dipakai tidak.</p>
+<p>Ada tiga biaya lain:</p>
+<ul>
+<li><b>Ruang.</b> Pada uji dengan lima index itu, index-nya 15 MB, lebih besar daripada tabelnya yang 10 MB. Semuanya ikut memakai memori, padahal memori yang sama dipakai untuk menyimpan data yang sering dibaca.</li>
+<li><b>Perubahan data.</b> Jika kolom yang diubah tidak ada di index mana pun dan bloknya masih punya ruang, PostgreSQL tidak perlu menyentuh index. Ini disebut <b>HOT update</b>. Memasang index di <code>stock.quantity</code>, yang berubah di setiap pesanan, menghilangkan keuntungan itu.</li>
+<li><b>Pilihan.</b> Setiap index menambah hal yang harus dipertimbangkan planner, dan yang harus dipahami orang berikutnya.</li>
+</ul>
+<div class="quote"><b>Bayu <span>DevOps</span></b>Pertanyaan saya bukan "apakah index ini cepat?", tetapi "query mana yang memakainya?" Kalau tidak ada yang bisa menyebut query-nya, saya tidak memasangnya.</div>
+
+<h3 id="k-nganggur">Index yang tidak terpakai</h3>
+<p>Index yang tidak dipakai tetap menanggung semua biaya tadi. PostgreSQL menghitung berapa kali setiap index dipakai sejak catatannya terakhir dikosongkan:</p>
+<pre>SELECT indexrelname AS index, idx_scan,
+       pg_size_pretty(pg_relation_size(indexrelid)) AS size
+FROM pg_stat_user_indexes
+ORDER BY idx_scan, pg_relation_size(indexrelid) DESC;</pre>
+<pre>           index            | idx_scan |  size
+----------------------------+----------+---------
+ order_items_pkey           |        0 | 15 MB
+ payments_pkey              |        0 | 5496 kB
+ orders_pkey                |        0 | 5496 kB
+ customers_pkey             |        0 | 1768 kB
+ products_slug_key          |        0 | 176 kB
+ stock_pkey                 |        0 | 128 kB
+ customers_email_key        |        1 | 3904 kB
+ products_pkey              |      537 | 128 kB
+ order_items_product_id_idx |     1662 | 3464 kB</pre>
+<p>Jangan langsung menghapus semua yang bernilai 0. Hasil ini diambil setelah setengah menit membuka halaman toko saja. Enam index teratas belum pernah dipakai untuk mencari, tetapi semuanya menjaga agar nomor pesanan, nomor pembayaran, atau slug tidak kembar. Sebelum menghapus, periksa empat hal:</p>
+<ol>
+<li><b>Apakah ia menjaga aturan?</b> Index milik primary key dan unique tidak dihapus karena angka ini.</li>
+<li><b>Sudah berapa lama dihitung?</b> Laporan bulanan belum tentu terlihat dalam seminggu.</li>
+<li><b>Apakah database lain memakainya?</b> Kalau suatu saat ada salinan database untuk laporan, hitungannya terpisah.</li>
+<li><b>Apakah ada index lain yang sudah mencakupnya?</b> <code>(status)</code> biasanya sudah dicakup <code>(status, created_at)</code>.</li>
+</ol>
+<p>Simpan perintah pembuatnya sebelum menghapus, sehingga index bisa dipasang lagi. Perintahnya bisa dilihat dengan <code>\d nama_tabel</code>. Menghapus juga butuh kunci tabel; <code>DROP INDEX CONCURRENTLY</code> tidak menghentikan pembacaan dan penulisan yang sedang berjalan.</p>
+
+<h3 id="k-statistik">Statistik dan <code>ANALYZE</code>: dari mana planner tahu?</h3>
+<p>Planner tidak menghitung ulang isi tabel untuk setiap query. Ia memakai <b>statistik</b>: contoh baris yang diambil acak, lalu diringkas. Kamu bisa melihatnya:</p>
+<pre>SELECT most_common_vals, most_common_freqs
+FROM pg_stats
+WHERE tablename = 'orders' AND attname = 'status';</pre>
+<pre>most_common_vals  | {completed,cancelled,shipped,paid}
+most_common_freqs | {0.94733334,0.03973333,0.0094,0.0035333333}</pre>
+<p>Dari sini planner tahu <code>paid</code> hanya sekitar 0,35% dan <code>completed</code> 95%, lalu memilih rencana yang berbeda. <code>ANALYZE</code> memperbaruinya. Biasanya itu otomatis: autovacuum menjalankannya setelah sekitar 10% baris berubah, dengan pengaturan bawaan.</p>
+<p>Masalah muncul saat banyak data berubah sekaligus dan statistiknya belum menyusul, misalnya setelah impor atau pemulihan backup. Kami membuat tabel pesanan tanpa status <code>paid</code>, menjalankan <code>ANALYZE</code>, lalu memasukkan 250.000 pesanan <code>paid</code> dengan perawatan otomatis dimatikan:</p>
+<pre>EXPLAIN ANALYZE
+SELECT c.name, o.total
+FROM imported_orders o
+JOIN customers c ON c.id = o.customer_id
+WHERE o.status = 'paid'
+ORDER BY o.total DESC LIMIT 5;</pre>
+<div class="scroll"><table>
+<tr><th></th><th>Statistik lama</th><th>Setelah <code>ANALYZE</code></th></tr>
+<tr><td>Perkiraan baris <code>paid</code></td><td>1</td><td>sekitar 250.000</td></tr>
+<tr><td>Baris sebenarnya</td><td>250.000</td><td>250.000</td></tr>
+<tr><td>Cara menggabungkan</td><td>Nested Loop, pelanggan dicari 250.000 kali</td><td>Hash Join, tabel pelanggan dibaca sekali</td></tr>
+<tr><td>Waktu, dua kali jalan</td><td>324 dan 448 ms</td><td>65 dan 69 ms</td></tr>
+</table></div>
+<p>Untuk satu baris, Nested Loop memang pilihan yang tepat. Planner tidak salah memilih; ia menerima informasi yang salah.</p>
+<p>Tandanya selalu sama: <b>perkiraan <code>rows</code> jauh dari yang sebenarnya</b>. Setelah mengimpor banyak data, jalankan sendiri:</p>
+<pre>ANALYZE orders;</pre>
+<p><code>ANALYZE</code> berbeda dari <code>EXPLAIN ANALYZE</code>. Yang pertama memperbarui statistik tabel. Yang kedua menjalankan query dan menampilkan rencananya.</p>
+
+<h3 id="k-n1">Query N+1: satu halaman, puluhan query</h3>
+<p>Katalog menjalankan satu query untuk 20 produk, lalu 20 query lagi untuk angka "Terjual". Pola ini disebut <b>N+1</b>: satu query untuk daftar, ditambah satu untuk setiap isinya. Kodenya tampak wajar:</p>
+<pre>const { rows: products } = await query(
+  `SELECT id, name, price FROM products
+   WHERE category = $1 ORDER BY id LIMIT 20`,
+  [category]);
+for (const product of products) {
+  product.sold = await countSold(product.id); // 1 query
+}</pre>
+<p>Tidak ada error, dan di laptop dengan data sedikit semuanya cepat. Jumlah query-nya baru terasa saat daftarnya panjang atau database ada di server lain, karena setiap query menambah satu perjalanan bolak-balik.</p>
+<p>Perbaikannya: kumpulkan semua ID, lalu bertanya satu kali.</p>
+<pre>const { rows } = await query(
+  `SELECT product_id, sum(quantity)::int AS sold
+   FROM order_items
+   WHERE product_id = ANY($1)
+   GROUP BY product_id`,
+  [products.map((product) =&gt; product.id)]);
+
+const sold = new Map(
+  rows.map((row) =&gt; [row.product_id, row.sold]));
+return products.map((product) =&gt; ({
+  ...product,
+  sold: sold.get(product.id) ?? 0,
+}));</pre>
+<p><code>?? 0</code> penting. Produk yang belum pernah dibeli tidak muncul di hasil <code>GROUP BY</code>, jadi angkanya harus diisi sendiri. Kesalahan yang biasa terjadi di sini adalah mengandalkan urutan hasil; cocokkan selalu lewat ID.</p>
+<h4>ORM menyembunyikannya</h4>
+<p><b>ORM</b> adalah library yang membuat SQL dari kode, misalnya Prisma, Drizzle, atau TypeORM. Dengan ORM, N+1 lebih mudah terjadi karena query-nya tidak terlihat. Sebuah pemanggilan yang tampak seperti membaca properti bisa menjadi satu query:</p>
+<pre>// contoh bentuk, bukan library tertentu
+for (const order of orders) {
+  const customer = await order.getCustomer(); // query lagi
+}</pre>
+<p>Hampir semua ORM punya cara meminta data terkait sekaligus, biasanya bernama <code>include</code>, <code>with</code>, atau <i>eager loading</i>. Yang tidak berubah adalah tanggung jawabmu untuk tahu berapa query yang keluar. Dua kebiasaan yang membantu: nyalakan log query di laptop, dan awasi <code>db_calls</code> di log request dari <a href="25-log-metrik-dan-p99.html#k-cari">pelajaran 25</a>. Angka yang bertambah mengikuti panjang daftar adalah tanda N+1.</p>
+<p>Kebalikannya juga ada. Meminta semua data terkait sekaligus bisa menarik ribuan baris yang tidak ditampilkan. Ambil hanya kolom dan baris yang dipakai halaman itu.</p>
+
+<h3 id="k-halaman">Pagination: <code>OFFSET</code> dibanding keyset</h3>
+<p>Di <a href="07-sql-dasar-dengan-postgresql.html#k-select">pelajaran 7</a>, halaman ketiga diambil dengan <code>LIMIT 20 OFFSET 40</code>. Database tidak bisa melompat ke baris ke-41. Ia membaca 60 baris, lalu membuang 40. Pada halaman yang jauh, pekerjaan itu membesar, <b>bahkan dengan index yang tepat</b>:</p>
+<div class="scroll"><table>
+<tr><th>Mengambil 20 pesanan</th><th>Baris dibaca</th><th>Waktu</th></tr>
+<tr><td><code>OFFSET 0</code></td><td>20</td><td>0,01 ms</td></tr>
+<tr><td><code>OFFSET 20000</code></td><td>20.020</td><td>2,7 ms</td></tr>
+<tr><td><code>OFFSET 200000</code></td><td>200.020</td><td>28 ms</td></tr>
+<tr><td><b>Keyset, di tempat yang sama</b></td><td><b>20</b></td><td><b>0,01 ms</b></td></tr>
+</table></div>
+<p><b>Keyset pagination</b> tidak menghitung baris yang dilewati. Ia mengingat baris terakhir di halaman sebelumnya, lalu meminta yang sesudahnya:</p>
+<pre>SELECT id, created_at, total FROM orders
+WHERE (created_at, id) &lt; ('2029-05-10 00:28:03.477289+07',
+                          50001)
+ORDER BY created_at DESC, id DESC
+LIMIT 20;</pre>
+<p>Index <code>(created_at, id)</code> langsung turun ke tempat itu. <code>id</code> ikut dibandingkan karena dua pesanan bisa punya waktu yang sama. Tanpa pembeda yang unik, sebagian baris bisa terlewat.</p>
+<p><code>OFFSET</code> punya masalah kedua: hasilnya bergeser saat data bertambah. Kami membuka halaman pertama, memasukkan satu pesanan baru, lalu membuka halaman kedua:</p>
+<pre>halaman 1:                          250000, 249999, 249998, 249997
+(satu pesanan baru masuk)
+halaman 2 dengan LIMIT 4 OFFSET 4:  249997, 249996, 249995, 249994
+halaman 2 dengan keyset:            249996, 249995, 249994, 249993</pre>
+<p>Pesanan 249997 muncul dua kali dengan <code>OFFSET</code>. Jika ini ekspor data, satu pesanan terhitung ganda. Jika ada baris yang terhapus, sebaliknya, ada pesanan yang terlewat.</p>
+<div class="scroll"><table>
+<tr><th></th><th><code>OFFSET</code></th><th>Keyset</th></tr>
+<tr><td>Halaman jauh</td><td>Makin lambat</td><td>Tetap cepat</td></tr>
+<tr><td>Data bertambah saat dibaca</td><td>Baris bisa terulang atau terlewat</td><td>Lanjut dari baris terakhir</td></tr>
+<tr><td>Lompat ke halaman 57</td><td>Bisa</td><td>Tidak bisa, hanya maju dan mundur</td></tr>
+<tr><td>Ganti urutan</td><td>Mudah</td><td>Butuh pembanding dan index yang sesuai</td></tr>
+</table></div>
+<p><code>OFFSET</code> tetap wajar untuk daftar pendek, seperti 50 halaman produk dalam satu kategori. Pakai keyset untuk daftar panjang yang terus tumbuh: riwayat pesanan, ekspor data, dan tombol "muat lagi".</p>
+<p>Satu hal lagi: jangan mengirim waktu lewat <code>Date</code> JavaScript untuk pembanding ini. <code>Date</code> hanya menyimpan milidetik, sedangkan waktu di atas punya mikrodetik, sehingga batasnya meleset. Dalam uji kami, saat membaca dari yang terlama, pesanan terakhir muncul sekali lagi di halaman berikutnya. Ambil dan kirim sebagai teks: <code>SELECT ..., created_at::text</code>.</p>
+
+<h3 id="k-ukur">Mengukur sebelum dan sesudah</h3>
+<p>Index yang masuk akal di kepala belum tentu menolong. Ukur dengan urutan yang sama, setiap kali:</p>
+<ol>
+<li><b>Catat angka awal.</b> p99 halaman, <code>calls</code>, dan rata-rata dari <code>pg_stat_statements</code>.</li>
+<li><b>Lihat rencananya</b> dengan <code>EXPLAIN (ANALYZE, BUFFERS)</code>, pada data sebesar data toko. Di data kecil, planner memilih rencana lain.</li>
+<li><b>Ubah satu hal.</b> Dua perubahan sekaligus tidak memberi tahu mana yang menolong.</li>
+<li><b>Lihat rencananya lagi.</b> Apakah index-nya dipakai? Apakah bloknya berkurang?</li>
+<li><b>Ukur dengan banyak pengunjung sekaligus</b>, bukan satu kali di <code>psql</code>.</li>
+<li><b>Bandingkan, lalu putuskan.</b> Jika tidak ada bedanya, hapus index itu.</li>
+</ol>
+<p>Jumlah blok lebih bisa dipercaya daripada milidetik. Waktunya berubah tergantung kesibukan mesin, dan query pertama lebih lambat karena datanya belum ada di memori. Dari 3.187 blok menjadi 95 blok adalah perbaikan di mesin mana pun.</p>
+<p>Langkah kelima bisa memakai <code>pgbench</code>, alat uji yang ikut terpasang bersama PostgreSQL. Kamu mencobanya di <a href="#praktik">Praktik</a>. Alat itu menguji database saja. Halaman utuh diuji di <a href="../index.html#p30">pelajaran 30</a>.</p>
+<h4>Hasil untuk toko</h4>
+<p>Kami mengirim campuran halaman yang sama ke empat keadaan: halaman depan, halaman produk, dan katalog. Beban 19 permintaan per detik adalah malam biasa. Beban 280 per detik adalah puncak promo kecil.</p>
+<div class="scroll"><table>
+<tr><th>Keadaan</th><th>Query per katalog</th><th>p99 katalog, 19/detik</th><th>p99 katalog, 280/detik</th><th>p99 produk, 280/detik</th></tr>
+<tr><td>Awal</td><td>21</td><td>3.814 ms</td><td>229 detik</td><td>38 detik</td></tr>
+<tr><td>Query digabung</td><td>2</td><td>35 ms</td><td>30 detik</td><td>30 detik</td></tr>
+<tr><td>Index saja</td><td>21</td><td>38 ms</td><td>42 ms</td><td>6 ms</td></tr>
+<tr class="ideal"><td><b>Query digabung dan index</b></td><td>2</td><td><b>13 ms</b></td><td><b>21 ms</b></td><td><b>9 ms</b></td></tr>
+</table></div>
+<p>Index-lah yang membuat toko tahan promo. Selisih antara 6 dan 9 ms, atau 42 dan 21 ms, terlalu kecil untuk diperdebatkan pada satu laptop. Menggabungkan query tetap disimpan, karena mengurangi 20 perjalanan ke database di setiap halaman. Dalam uji ini aplikasi dan database ada di satu mesin; di toko, keduanya di server berbeda, sehingga setiap perjalanan lebih mahal.</p>
+<p>Di <code>pg_stat_statements</code>, dengan kode lama dan beban 19 per detik, query yang sama turun dari rata-rata 43 ms menjadi 0,3 ms. Total waktunya selama tiga menit turun dari 530 detik menjadi 3,7 detik.</p>
+<p class="note"><b>Asal angka</b>: diukur di satu laptop yang juga dipakai pekerjaan lain. PostgreSQL 17 dibatasi 2 CPU, dan aplikasinya Node.js 24 dengan 10 koneksi. Setiap keadaan diuji dua kali, tiga menit pada 19 per detik dan 20 detik pada 280 per detik; tabel memuat hasil yang lebih buruk. Angka awal lebih tinggi daripada 2.757 ms di pelajaran 25 karena laptopnya lebih sibuk, jadi bandingkan baris di dalam tabel ini saja. Pada beban yang melewati batas, p99 terus naik selama ujinya diperpanjang.</p>
+
+<h3 id="k-pasang">Memasang index di toko yang sedang buka</h3>
+<p>Di laptop, membuat index ini selesai dalam sekitar 0,1 detik. Di toko sungguhan, <code>CREATE INDEX</code> biasa menahan semua penulisan ke tabel itu sampai selesai: pembaca tetap jalan, tetapi pesanan baru menunggu. Untuk tabel yang ramai, pakai cara yang tidak menahan penulisan:</p>
+<pre>CREATE INDEX CONCURRENTLY order_items_product_id_idx
+ON order_items (product_id);</pre>
+<p>Pembuatannya lebih lama, tidak bisa dijalankan di dalam transaction, dan jika gagal meninggalkan index <code>INVALID</code> yang harus dihapus. Cara merilis perubahan seperti ini lewat file migrasi dibahas di <a href="../index.html#p23">pelajaran 23</a>.</p>
+
+<h3 id="k-jawab">Jawaban untuk tim</h3>
+<ul>
+<li><b>Bu Ratna: kapan kembali, dan berapa biayanya?</b> Malam ini, dan tagihan tidak naik. Index-nya memakai 3,4 MB disk. Biaya sebenarnya adalah waktu mengubah dan menguji kode katalog.</li>
+<li><b>Dimas: index di semua kolom?</b> Tidak. Itu membuat penulisan isi pesanan jauh lebih lambat, dan sebagian besar index-nya tidak dipakai. Index dipasang untuk query yang ada.</li>
+<li><b>Sari: angkanya dipakai di mana?</b> Di katalog dan halaman produk. Satu index melayani keduanya.</li>
+<li><b>Bayu: apakah pesanan lebih lama disimpan?</b> Sedikit, sekitar seperseribu milidetik per baris. Pembeli tidak merasakannya.</li>
+</ul>
+<p>Index punya batas yang jelas: ia mempercepat <b>menemukan</b> baris, bukan mengolahnya. Kotak "Terlaris 30 hari" di halaman katalog menjumlahkan penjualan semua produk. Kami memeriksa query-nya setelah index ini dipasang, dan rencananya tidak berubah: seluruh <code>order_items</code> tetap dibaca, sekitar 43 ms setiap kali. Saat promo, itulah masalah berikutnya, dan jawabannya ada di <a href="29-cache.html">pelajaran 29</a>.</p>
+<details class="ref"><summary>Rujukan bagian ini</summary><p class="note">Semua dari dokumentasi PostgreSQL 17, kecuali disebut lain. Dasar index: <a href="https://www.postgresql.org/docs/17/indexes-intro.html">Introduction</a>, <a href="https://www.postgresql.org/docs/17/indexes-types.html">Index Types</a>, dan <a href="https://www.postgresql.org/docs/17/btree.html">B-Tree Indexes</a>. Rencana query: <a href="https://www.postgresql.org/docs/17/using-explain.html">Using EXPLAIN</a>. Index yang tidak dipakai: <a href="https://www.postgresql.org/docs/17/indexes-examine.html">Examining Index Usage</a> dan <a href="https://www.postgresql.org/docs/17/monitoring-stats.html">Cumulative Statistics System</a>. Hasil hitungan dan awalan teks: <a href="https://www.postgresql.org/docs/17/indexes-expressional.html">Indexes on Expressions</a> dan <a href="https://www.postgresql.org/docs/17/indexes-opclass.html">Operator Classes</a>. Urutan kolom: <a href="https://www.postgresql.org/docs/17/indexes-multicolumn.html">Multicolumn Indexes</a>, serta <i>skip scan</i> di <a href="https://www.postgresql.org/docs/18/indexes-multicolumn.html">versi 18</a>. <code>ORDER BY</code>: <a href="https://www.postgresql.org/docs/17/indexes-ordering.html">Indexes and ORDER BY</a>. Jenis lain: <a href="https://www.postgresql.org/docs/17/indexes-unique.html">Unique</a>, <a href="https://www.postgresql.org/docs/17/indexes-partial.html">Partial</a>, dan <a href="https://www.postgresql.org/docs/17/indexes-index-only-scans.html">Covering Indexes</a>. Foreign key: <a href="https://www.postgresql.org/docs/17/ddl-constraints.html">Constraints</a>. Teks: <a href="https://www.postgresql.org/docs/17/pgtrgm.html">pg_trgm</a> dan <a href="https://www.postgresql.org/docs/17/textsearch-intro.html">Full Text Search</a>. Biaya perubahan: <a href="https://www.postgresql.org/docs/17/storage-hot.html">Heap-Only Tuples</a>. Statistik: <a href="https://www.postgresql.org/docs/17/planner-stats.html">Statistics Used by the Planner</a> dan <a href="https://www.postgresql.org/docs/17/routine-vacuuming.html">Routine Vacuuming</a>. Partisi: <a href="https://www.postgresql.org/docs/17/ddl-partitioning.html">Table Partitioning</a>. Memasang tanpa menahan penulisan: <a href="https://www.postgresql.org/docs/17/sql-createindex.html">CREATE INDEX</a>. N+1: <a href="https://use-the-index-luke.com/sql/join/nested-loops-join-n1-problem">Use The Index, Luke, Nested Loops</a> dan contoh di <a href="https://www.prisma.io/docs/orm/prisma-client/queries/query-optimization-performance">Prisma, Query optimization</a>. Pagination: <a href="https://use-the-index-luke.com/no-offset">Use The Index, Luke, No Offset</a> dan <a href="https://www.postgresql.org/docs/17/queries-limit.html">LIMIT and OFFSET</a>. Alat uji: <a href="https://www.postgresql.org/docs/17/pgbench.html">pgbench</a>. Angka uji: hasil uji materi ini.</p></details>
+</section>
+
+
+<section id="praktik"><h2>Praktik: percepat "Terjual" di laptopmu</h2>
+<p>Kamu akan memuat data toko ramai, melihat database membaca setengah juta baris untuk satu angka, lalu memperbaikinya dengan satu perintah. Datanya karangan, dan hanya ada di laptopmu.</p>
+<p>Docker harus sudah terpasang dari <a href="05-docker-dasar.html">pelajaran 5</a>, juga untuk Windows dengan WSL2. Praktik ini boleh dilewati. Kamu bisa mengikutinya dengan membaca hasilnya, dan kuis tidak menanyakan hal yang hanya diketahui dengan menjalankannya.</p>
+<p class="note"><b>Kebutuhan, diukur di satu laptop</b>: container databasenya memakai sekitar 145 MB memori, di luar Docker sendiri. Image <code>postgres:17</code> diunduh sekitar 170 MB dan memakai 700 MB disk, atau tidak sama sekali jika sudah ada dari pelajaran 7. Datanya sekitar 380 MB, termasuk catatan perubahan milik PostgreSQL.</p>
+
+<h3 id="c-unduh">1. Unduh folder Praktik</h3>
+<pre>cd ~</pre>
+<pre>mkdir 26-index &amp;&amp; curl -fsSL <span class="site-address">ALAMAT-SITUS</span>/practice/26-index.tar.gz | tar xz &amp;&amp; cd 26-index</pre>
+<noscript><p class="note">JavaScript di browsermu mati, jadi ganti <code>ALAMAT-SITUS</code> dengan alamat halaman ini, dari <code>https://</code> sampai sebelum <code>/lessons/</code>.</p></noscript>
+<pre>ls</pre>
+<p>Hasilnya:</p>
+<pre>compose.yaml
+data-fiktif.sql
+reset.sh
+sold.sql</pre>
+<p><code>compose.yaml</code> menyalakan satu database, tanpa membuka port:</p>
+<pre>name: praktik-index
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_PASSWORD: latihan   # hanya untuk latihan
+      POSTGRES_DB: toko
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./sold.sql:/practice/sold.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "toko"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  db-data:</pre>
+<p><code>data-fiktif.sql</code> berisi data toko yang sama dengan pelajaran 7, kali ini versi toko ramai. <code>sold.sql</code> berisi query "Terjual" untuk alat uji di langkah 4. Baris <code>./sold.sql:/practice/sold.sql:ro</code> membuatnya bisa dibaca dari dalam container.</p>
+
+<h3 id="c-mulai">2. Nyalakan dan isi database</h3>
+<p>Satu skrip menyiapkan semuanya. <b>Ini juga tombol ulangmu</b>: jalankan lagi kapan pun kamu ingin mulai dari awal.</p>
+<pre>./reset.sh</pre>
+<p>Isinya:</p>
+<pre>#!/bin/sh
+# Mengulang Praktik dari awal: database latihan dihapus, lalu data toko
+# ramai dimuat lagi, tanpa index tambahan. File lain tidak disentuh.
+set -eu
+cd "$(dirname "$0")"
+
+docker compose down -v
+docker compose up -d --wait
+docker compose exec -T db \
+  psql -q -U postgres -d toko &lt; data-fiktif.sql
+echo "Siap. Database toko berisi data awal."</pre>
+<p><b>Hati-hati:</b> <code>down -v</code> menghapus database. Di sini aman karena hanya mengenai database latihan bernama <code>praktik-index</code>. Jangan pernah menjalankannya di server toko. Setelah beberapa baris dari Docker dan sekitar 13 detik, hasil terakhirnya:</p>
+<pre>Siap. Database toko berisi data awal.</pre>
+<p>Periksa jumlah isi pesanannya:</p>
+<pre>docker compose exec db psql -U postgres -d toko -c 'SELECT count(*) FROM order_items'</pre>
+<p>Hasilnya:</p>
+<pre> count
+--------
+ 500300
+(1 row)</pre>
+
+<h3 id="c-lihat">3. Lihat cara database mencari</h3>
+<p>Masuk ke <code>psql</code>:</p>
+<pre>docker compose exec db psql -U postgres -d toko</pre>
+<p>Ketik query "Terjual" untuk Wajan 28 cm, produk nomor 1, lalu lihat rencananya:</p>
+<pre>\pset pager off
+SELECT sum(quantity)::int AS sold
+FROM order_items WHERE product_id = 1;
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT sum(quantity)::int AS sold
+FROM order_items WHERE product_id = 1;</pre>
+<p>Hasilnya:</p>
+<pre> sold
+------
+ 1841
+(1 row)
+
+ QUERY PLAN
+ ----------
+ Finalize Aggregate  (cost=6794.82..6794.83 rows=1 width=4) (actual time=7.713..10.415 rows=1 loops=1)
+   Buffers: shared hit=3187
+   -&gt;  Gather  (cost=6794.60..6794.81 rows=2 width=8) (actual time=7.617..10.411 rows=3 loops=1)
+         Workers Planned: 2
+         Workers Launched: 2
+         Buffers: shared hit=3187
+         -&gt;  Partial Aggregate  (cost=5794.60..5794.61 rows=1 width=8) (actual time=6.156..6.156 rows=1 loops=3)
+               Buffers: shared hit=3187
+               -&gt;  Parallel Seq Scan on order_items  (cost=0.00..5792.73 rows=750 width=4) (actual time=0.020..6.127 rows=551 loops=3)
+                     Filter: (product_id = 1)
+                     Rows Removed by Filter: 166216
+                     Buffers: shared hit=3187
+ Planning Time: 0.056 ms
+ Execution Time: 10.434 ms
+(14 rows)</pre>
+<p>Temukan tiga hal di rencana milikmu: <code>Parallel Seq Scan</code>, <code>Rows Removed by Filter</code>, dan jumlah <code>Buffers</code>. Angka 1841 dan 3187 blok harus sama dengan di sini. Waktunya boleh berbeda, begitu juga perkiraan <code>cost</code> dan <code>rows</code> di kurung pertama, karena statistik diambil dari contoh acak. Garis pembatas di bawah "QUERY PLAN" kami pendekkan agar muat. Keluar dari <code>psql</code>:</p>
+<pre>\q</pre>
+
+<h3 id="c-ukur">4. Ukur dengan banyak pengunjung</h3>
+<p>Satu query butuh beberapa milidetik saja. Sekarang bayangkan delapan pengunjung yang terus-menerus membuka produk acak. Isi <code>sold.sql</code>:</p>
+<pre>\set id random(1, 5000)
+SELECT sum(quantity)::int AS sold
+FROM order_items WHERE product_id = :id;</pre>
+<p><code>\set</code> memilih nomor produk acak untuk setiap putaran. Jalankan selama 15 detik:</p>
+<pre>docker compose exec db pgbench -n -c 8 -T 15 -f /practice/sold.sql -U postgres toko</pre>
+<p><code>-c 8</code> berarti delapan koneksi, <code>-T 15</code> berarti 15 detik, dan <code>-n</code> melewati persiapan tabel bawaan <code>pgbench</code>. Hasilnya:</p>
+<pre>pgbench (17.12 (Debian 17.12-1.pgdg13+1))
+transaction type: /practice/sold.sql
+scaling factor: 1
+query mode: simple
+number of clients: 8
+number of threads: 1
+maximum number of tries: 1
+duration: 15 s
+number of transactions actually processed: 4587
+number of failed transactions: 0 (0.000%)
+latency average = 26.176 ms
+initial connection time = 9.922 ms
+tps = 305.624348 (without initial connection time)</pre>
+<p>Catat dua angka: <b>latency average</b>, lama rata-rata satu query, dan <b>tps</b>, jumlah query yang selesai per detik. <code>pgbench</code> tidak menampilkan p99 di ringkasannya. Di sini rata-rata cukup, karena semua query-nya sejenis.</p>
+
+<h3 id="c-pasang">5. Pasang index</h3>
+<pre>docker compose exec db psql -U postgres -d toko</pre>
+<pre>\pset pager off
+CREATE INDEX order_items_product_id_idx
+ON order_items (product_id);
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT sum(quantity)::int AS sold
+FROM order_items WHERE product_id = 1;</pre>
+<p>Hasilnya:</p>
+<pre>CREATE INDEX
+ QUERY PLAN
+ ----------
+ Aggregate  (cost=2870.77..2870.78 rows=1 width=4) (actual time=1.494..1.495 rows=1 loops=1)
+   Buffers: shared hit=1321 read=4
+   -&gt;  Bitmap Heap Scan on order_items  (cost=22.38..2866.27 rows=1801 width=4) (actual time=0.226..1.400 rows=1652 loops=1)
+         Recheck Cond: (product_id = 1)
+         Heap Blocks: exact=1321
+         Buffers: shared hit=1321 read=4
+         -&gt;  Bitmap Index Scan on order_items_product_id_idx  (cost=0.00..21.93 rows=1801 width=0) (actual time=0.121..0.121 rows=1652 loops=1)
+               Index Cond: (product_id = 1)
+               Buffers: shared read=4
+ Planning:
+   Buffers: shared hit=64 read=1
+ Planning Time: 0.279 ms
+ Execution Time: 1.523 ms
+(13 rows)</pre>
+<p>Tidak ada lagi baris yang dibuang, dan jumlah bloknya turun. <code>read</code> berarti blok yang belum ada di memori PostgreSQL; jika query diulang, semuanya menjadi <code>hit</code>. Sekarang coba produk yang jarang dibeli:</p>
+<pre>EXPLAIN (ANALYZE, BUFFERS)
+SELECT sum(quantity)::int AS sold
+FROM order_items WHERE product_id = 2500;
+\q</pre>
+<pre> QUERY PLAN
+ ----------
+ Aggregate  (cost=330.90..330.91 rows=1 width=4) (actual time=0.148..0.148 rows=1 loops=1)
+   Buffers: shared hit=93 read=2
+   -&gt;  Bitmap Heap Scan on order_items  (cost=5.15..330.67 rows=94 width=4) (actual time=0.039..0.141 rows=94 loops=1)
+         Recheck Cond: (product_id = 2500)
+         Heap Blocks: exact=92
+         Buffers: shared hit=93 read=2
+         -&gt;  Bitmap Index Scan on order_items_product_id_idx  (cost=0.00..5.13 rows=94 width=0) (actual time=0.029..0.030 rows=94 loops=1)
+               Index Cond: (product_id = 2500)
+               Buffers: shared hit=1 read=2
+ Planning Time: 0.043 ms
+ Execution Time: 0.161 ms
+(11 rows)</pre>
+
+<h3 id="c-ukurlagi">6. Ukur lagi dengan cara yang sama</h3>
+<pre>docker compose exec db pgbench -n -c 8 -T 15 -f /practice/sold.sql -U postgres toko</pre>
+<p>Hasilnya:</p>
+<pre>pgbench (17.12 (Debian 17.12-1.pgdg13+1))
+transaction type: /practice/sold.sql
+scaling factor: 1
+query mode: simple
+number of clients: 8
+number of threads: 1
+maximum number of tries: 1
+duration: 15 s
+number of transactions actually processed: 403899
+number of failed transactions: 0 (0.000%)
+latency average = 0.297 ms
+initial connection time = 10.576 ms
+tps = 26944.911762 (without initial connection time)</pre>
+<div class="scroll"><table>
+<tr><th>Laptop kami</th><th>Tanpa index</th><th>Dengan index</th></tr>
+<tr><td>Rata-rata satu query</td><td>26 ms</td><td>0,3 ms</td></tr>
+<tr><td>Query per detik</td><td>306</td><td>26.945</td></tr>
+</table></div>
+<p>Kami mengulang keduanya setelah <code>./reset.sh</code>, dan hasilnya hampir sama: 309 dan 25.894 query per detik. Tulis juga angkamu sendiri. Yang penting adalah perbandingannya. Database di Praktik ini boleh memakai semua CPU laptop, sedangkan uji di bagian Konsep dibatasi 2 CPU, jadi angkanya tidak bisa dibandingkan langsung.</p>
+
+<h3 id="c-biaya">7. Lihat harganya</h3>
+<pre>docker compose exec db psql -U postgres -d toko -c "SELECT indexrelname AS index, idx_scan, pg_size_pretty(pg_relation_size(indexrelid)) AS size FROM pg_stat_user_indexes WHERE relname = 'order_items'"</pre>
+<p>Hasilnya:</p>
+<pre>           index            | idx_scan |  size
+----------------------------+----------+---------
+ order_items_pkey           |        0 | 15 MB
+ order_items_product_id_idx |   403901 | 3464 kB
+(2 rows)</pre>
+<p>Index barumu memakai sekitar 3,4 MB. Kolom <code>idx_scan</code> menunjukkan ia sungguh dipakai; jumlahnya di laptopmu akan berbeda.</p>
+<h4>Coba sendiri</h4>
+<p>Cari pembayaran untuk satu pesanan, dan lihat rencananya. Index apa yang kurang? Pasang, lalu bandingkan.</p>
+<pre>docker compose exec db psql -P pager=off -U postgres -d toko -c "EXPLAIN (ANALYZE, BUFFERS) SELECT status, amount FROM payments WHERE order_id = 251"</pre>
+<p>Jawabannya: <code>CREATE INDEX ON payments (order_id);</code> Di laptop kami, jumlah bloknya turun dari 2.676 menjadi 4 saat query diulang.</p>
+
+<h3 id="c-ulang">8. Ulangi, atau bersihkan</h3>
+<p>Coba sekali lagi tanpa membaca petunjuk. Mulai dari awal dengan <code>./reset.sh</code>, yang juga membuang index buatanmu, lalu lanjutkan dari langkah 3.</p>
+<p>Kalau sudah selesai, pastikan kamu berada di folder Praktik:</p>
+<pre>pwd</pre>
+<p>Lanjutkan hanya jika hasilnya berakhir dengan <code>26-index</code>:</p>
+<pre>docker compose down -v
+cd ..
+rm -r 26-index</pre>
+<p>Image <code>postgres:17</code> tidak ikut terhapus, karena dipakai lagi nanti.</p>
+
+<h3 id="c-beda">Kalau hasilmu berbeda</h3>
+<ul>
+<li><b><code>mkdir: 26-index: File exists</code></b> (di Linux: <code>mkdir: cannot create directory '26-index': File exists</code>): folder itu sudah ada, jadi tidak ada yang diunduh atau diubah. Ganti nama yang lama dengan <code>mv 26-index 26-index-lama</code>, lalu ulangi langkah 1.</li>
+<li><b>Unduhan gagal atau terputus</b>: foldernya telanjur dibuat, tetapi kosong atau tidak lengkap. Jalankan <code>cd ~</code>, ganti namanya seperti di atas, lalu ulangi.</li>
+<li><b><code>Cannot connect to the Docker daemon</code></b> atau <code>failed to connect to the docker API</code>: Docker belum menyala. Lihat <a href="05-docker-dasar.html#k-masalah-pasang">masalah pemasangan</a>.</li>
+<li><b><code>no configuration file provided</code></b>: terminalmu tidak berada di folder Praktik.</li>
+<li><b><code>relation "order_items" does not exist</code></b>: datanya belum dimuat. Jalankan <code>./reset.sh</code>.</li>
+<li><b>Langsung <code>Bitmap Heap Scan</code> di langkah 3</b>: index dari percobaan sebelumnya masih ada. Jalankan <code>./reset.sh</code>.</li>
+<li><b><code>relation "order_items_product_id_idx" already exists</code></b>: index-nya sudah terpasang, jadi lanjutkan saja.</li>
+<li><b>Tidak ada kata "Parallel", atau hanya satu worker</b>: Docker-mu memakai lebih sedikit CPU, atau prosesnya sedang sibuk. Yang penting tetap <code>Seq Scan</code> dan jumlah bloknya.</li>
+<li><b>Waktu dan tps berbeda jauh</b>: wajar, karena laptopnya lain. Yang dibandingkan adalah sebelum dan sesudah di laptop yang sama. Tutup program berat, lalu ukur keduanya lagi.</li>
+<li><b><code>No space left on device</code></b>: ruang Docker penuh. Lihat pemakaiannya dengan <code>docker system df</code>.</li>
+<li><b>Semua sudah kacau</b>: <code>./reset.sh</code>.</li>
+</ul>
+</section>
+
+<section id="kuis"><h2>Kuis</h2>
+<script type="application/json">
+[
+["Apa yang dilakukan sequential scan?",["Melompat ke baris lewat daftar terurut","Membaca seluruh tabel dan memeriksa setiap baris","Membaca baris yang terakhir disimpan"],1,"Tanpa petunjuk letak, semua blok harus dibaca, termasuk baris yang akhirnya dibuang."],
+["Tabel punya 500.300 baris. Tanpa index, mengapa produk yang jarang dibeli sama mahalnya dengan yang terlaris?",["Keduanya membaca seluruh tabel","Keduanya punya jumlah baris yang sama","Keduanya disimpan di blok pertama"],0,"Jumlah blok yang dibaca tidak bergantung pada berapa baris yang cocok."],
+["Bagaimana B-tree menemukan satu nilai?",["Memeriksa daun satu per satu dari kiri","Menghitung letaknya dari nomor barisnya","Turun dari akar, memilih cabang di setiap tingkat"],2,"Isinya terurut dan bertingkat, jadi hanya beberapa blok yang dibuka."],
+["Kebutuhan mana yang bisa ditolong B-tree?",["Rentang tanggal dan urutan","Potongan huruf di tengah kata","Kata yang salah ketik"],0,"Nilai yang terurut bisa dibaca dari awal rentang, atau dari ujungnya."],
+["Apa beda EXPLAIN dan EXPLAIN ANALYZE?",["EXPLAIN lebih teliti","EXPLAIN ANALYZE menjalankan query-nya","EXPLAIN ANALYZE memperbarui statistik"],1,"Karena sungguh dijalankan, waktunya nyata. DELETE di dalamnya juga nyata."],
+["Rencana memuat \"Rows Removed by Filter: 166216\" dan rows=551. Apa artinya?",["166.216 baris dihapus dari tabel","Index-nya rusak dan harus dibuat ulang","Banyak baris dibaca lalu dibuang"],2,"Membuang jauh lebih banyak daripada yang dipakai adalah tanda utama index yang kurang."],
+["Di rencana tertulis rows=551 loops=3. Berapa baris yang diproses?",["Sekitar 1.650","Tepat 551","Sekitar 184"],0,"rows adalah rata-rata per putaran, jadi dikalikan dengan loops."],
+["Apa satuan angka cost di rencana query?",["Milidetik","Satuan perkiraan milik planner","Jumlah blok di disk"],1,"cost hanya untuk membandingkan rencana. Waktu sebenarnya ada di actual time."],
+["Index di orders (status) ada, tetapi query untuk status completed memakai Seq Scan. Mengapa?",["Index tidak bisa menyimpan teks","Index belum diaktifkan","95% baris berstatus completed"],2,"Kalau hampir semua baris dibutuhkan, membaca tabel langsung lebih murah."],
+["WHERE created_at::date = '2030-11-30' lambat padahal created_at punya index. Apa perbaikannya?",["Memakai rentang created_at >= dan <","Menambah LIMIT 20","Mengganti kolomnya menjadi teks"],0,"Kolom yang diubah dulu tidak cocok dengan isi index. Dengan rentang, kolomnya berdiri sendiri."],
+["Query memakai WHERE lower(email) = $1. Index mana yang menolong?",["Index pada email","Index pada lower(email)","Index pada name dan email"],1,"Expression index menyimpan hasil hitungan yang sama dengan yang ditulis di query."],
+["Query menyaring status = 'cancelled' dan created_at >= awal tahun. Index mana yang cocok?",["(created_at, status)","(created_at)","(status, created_at)"],2,"Kolom yang dibandingkan dengan = di depan, rentang di belakang."],
+["Ada primary key (order_id, product_id). Mengapa mencari semua baris satu produk tetap lambat?",["product_id bukan kolom pertama","Primary key tidak punya index","Produknya tidak punya stok"],0,"Isinya urut menurut order_id, jadi satu produk tersebar di seluruh index."],
+["Mengapa ORDER BY created_at DESC LIMIT 20 menjadi cepat dengan index yang sesuai?",["LIMIT dijalankan di browser","Database mengambil dari ujung daftar, lalu berhenti","Hasilnya disimpan dari query sebelumnya"],1,"Tanpa index, semua baris harus dilihat dulu untuk tahu mana yang terbaru."],
+["Apa gunanya unique index selain mempercepat pencarian?",["Mengenkripsi isinya","Mengurutkan tabelnya","Menolak nilai kembar"],2,"Unique menjaga aturan data, juga saat dua permintaan datang bersamaan."],
+["Gudang hanya membuka pesanan paid, kurang dari 1% tabel. Index mana yang paling hemat?",["Partial index dengan WHERE status = 'paid'","Index di semua kolom orders","Index pada status dan total"],0,"Hanya baris yang memenuhi syarat yang masuk index. Dalam uji, 40 kB dibanding 5.512 kB."],
+["Apa ciri covering index?",["Memuat semua tabel","Semua kolom yang dibutuhkan query ada di index","Berlaku untuk semua query"],1,"Database cukup membaca index, sehingga blok tabel tidak perlu didatangi."],
+["Foreign key order_items.product_id dibuat. Apakah index-nya ikut dibuat?",["Ya, selalu","Ya, jika tabelnya besar","Tidak, harus dibuat sendiri"],2,"Yang otomatis hanya sisi yang dituju, karena berupa primary key atau unique."],
+["Menghapus satu produk lambat, padahal WHERE id = ... memakai primary key. Apa penyebab yang mungkin?",["Tabel yang menunjuk ke produk tidak punya index","Kolom nama produk terlalu panjang","DELETE tidak bisa memakai index"],0,"Database memeriksa apakah masih ada baris yang menunjuk ke produk itu."],
+["Kotak pencarian memakai ILIKE '%bumbu%' pada tabel besar. Apa yang menolong?",["B-tree biasa pada name","Index trigram dengan pg_trgm","Primary key pada name"],1,"Trigram mencatat potongan tiga huruf, jadi kata di tengah pun bisa ditemukan."],
+["Deskripsi produk panjang, dan \"memotong\" harus ditemukan lewat kata \"potong\". Apa yang cocok?",["Index pada panjang teks","Partial index","Full text search berbahasa Indonesia"],2,"Full text search membuang imbuhan sebelum mencocokkan kata."],
+["Dimas ingin index di semua kolom. Apa kerugian utamanya?",["Setiap penulisan memperbarui lebih banyak index","Primary key berhenti bekerja","SELECT tidak bisa dijalankan"],0,"Dalam uji, memasukkan baris menjadi beberapa kali lebih lama, dan index-nya lebih besar daripada tabelnya."],
+["idx_scan milik payments_pkey bernilai 0. Apa yang harus dilakukan?",["Langsung menghapusnya","Membiarkannya, karena ia menjaga nomor yang unik","Mengubahnya menjadi partial index"],1,"Index milik primary key dan unique menjaga aturan data, walaupun jarang dipakai mencari."],
+["Setelah impor besar, planner memperkirakan 1 baris padahal ada 250.000. Apa langkah pertama?",["Membeli server lebih besar","Menghapus semua index","Menjalankan ANALYZE pada tabelnya"],2,"Planner memakai statistik lama. ANALYZE memperbaruinya."],
+["Satu halaman daftar menghasilkan 21 query: satu untuk daftar dan satu untuk setiap isinya. Apa perbaikannya?",["Mengumpulkan ID, lalu satu query dengan = ANY($1)","Menjalankan 21 query itu dua kali","Menambah OFFSET pada setiap query"],0,"Ini query N+1. Satu query bisa menjawab untuk semua ID sekaligus."],
+["Mengapa N+1 lebih mudah terlewat saat memakai ORM?",["ORM tidak bisa memakai index","Query-nya tersembunyi di balik pemanggilan biasa","ORM selalu mengambil seluruh tabel"],1,"Hitung query per request, misalnya lewat db_calls di log."],
+["Mengapa OFFSET 200000 lambat walaupun index-nya tepat?",["OFFSET mengunci tabel","OFFSET mengabaikan ORDER BY","Baris yang dilewati tetap dibaca, lalu dibuang"],2,"Pekerjaannya sebanding dengan jumlah baris yang dilewati."],
+["Apa yang diingat keyset pagination?",["Baris terakhir dari halaman sebelumnya","Nomor halaman yang sedang dibuka","Jumlah semua baris di tabel"],0,"Halaman berikutnya dimulai tepat sesudah baris itu, lewat index."],
+["Mengapa id ikut dipakai bersama created_at pada keyset?",["Agar query lebih mudah dibaca","Agar baris dengan waktu yang sama tetap punya urutan pasti","Karena created_at tidak boleh diindeks"],1,"Tanpa pembeda yang unik, baris berwaktu sama bisa terlewat."],
+["Dua perubahan dipasang bersamaan dan halaman menjadi cepat. Apa masalahnya?",["Perubahan kedua pasti dibatalkan database","p99 tidak bisa diukur lagi","Tidak diketahui mana yang menolong"],2,"Ubah satu hal, ukur, lalu putuskan. Yang tidak menolong bisa dihapus."],
+["Index dipasang di toko yang sedang ramai. Mengapa memakai CONCURRENTLY?",["Agar pesanan baru tidak tertahan","Agar index lebih kecil","Agar query lama dibatalkan"],0,"CREATE INDEX biasa menahan penulisan ke tabel itu sampai selesai."],
+["Ulangan pelajaran 7: apa hasil GROUP BY product_id dengan sum(quantity)?",["Satu baris untuk seluruh tabel","Satu baris per produk, dengan jumlah terjualnya","Satu baris per pesanan"],1,"GROUP BY mengumpulkan baris yang nilainya sama, lalu agregat menghitung per kelompok."],
+["Ulangan pelajaran 7: mengapa nilai dikirim lewat $1, bukan disambung ke teks SQL?",["Agar query lebih pendek","Agar hasilnya selalu terurut","Agar isinya dibaca sebagai data, bukan perintah"],2,"Nilai yang memuat tanda kutip tidak bisa mengubah arti query."],
+["Ulangan pelajaran 25: query mana yang paling pantas diperbaiki lebih dulu?",["Yang total_exec_time-nya terbesar","Yang teksnya paling panjang","Yang terakhir dijalankan"],0,"Query cepat yang dijalankan puluhan ribu kali bisa menjadi beban terbesar."],
+["Ulangan pelajaran 25: log katalog menunjukkan db_calls 21. Apa petunjuknya?",["Ada 21 pengunjung sekaligus","Ada query yang diulang di dalam satu halaman","Database dinyalakan ulang 21 kali"],1,"db_calls menghitung query dalam satu request, jadi puluhan berarti ada perulangan."]
+]
+</script>
+</section>
+
+<section id="sumber"><h2>Sumber dan lanjutan</h2>
+<p>Mulai dari <a href="https://www.postgresql.org/docs/17/indexes-intro.html">PostgreSQL, Indexes: Introduction</a>. Untuk lebih dalam, <a href="https://use-the-index-luke.com/sql/anatomy">Use The Index, Luke</a> menjelaskan isi index dengan gambar. Untuk membaca rencana query: <a href="https://www.postgresql.org/docs/17/using-explain.html">Using EXPLAIN</a>. Semuanya berbahasa Inggris dan gratis.</p>
+<p>Lembar Ringkasan untuk dibuka sambil bekerja: <a href="../index.html#l7">Mencari masalah</a>.</p>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+<nav class="pager" aria-label="Pindah pelajaran">
+<a href="25-log-metrik-dan-p99.html"><span>Sebelumnya</span>25. Log, metrik, dan p99</a>
+<a href="../index.html#p27"><span>Berikutnya</span>27. Load balancer</a>
+</nav>
+</div>
+</article>
+</body>
+</html>
