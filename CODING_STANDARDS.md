@@ -1,24 +1,25 @@
 # Standar penulisan kode dan halaman
 
-Berlaku untuk semua isi `docs/` dan `alat/`. Susunan folder dan cara menambah halaman ada di [README.md](README.md); arti istilah ada di [GLOSSARY.md](GLOSSARY.md).
+Berlaku untuk semua isi `docs/` dan `tools/`. Susunan folder dan cara menambah halaman ada di [README.md](README.md); arti istilah ada di [GLOSSARY.md](GLOSSARY.md).
 
-Aturan bertanda **[otomatis]** dijaga `just periksa`. Aturan lain diperiksa saat review.
+Aturan bertanda **[otomatis]** dijaga `just check`. Aturan lain diperiksa saat review.
 
 ## Prinsip
 
 - Situs statis: HTML, CSS, dan JavaScript biasa. Tanpa generator, langkah build, server, akun, atau analitik.
 - Tanpa font, skrip, gaya, atau gambar dari pihak lain. **[otomatis]** untuk aset yang dimuat halaman dan CSS.
 - Semua tautan internal relatif, karena GitHub Pages dapat menaruh situs di subfolder. **[otomatis]**
-- Tampilan dan perilaku diubah di satu tempat: `docs/aset/situs.css` dan `docs/aset/situs.js`. Tag `<style>` dan `<script>` tidak ditulis di halaman, kecuali JSON kuis. **[otomatis]**
+- Tampilan dan perilaku diubah di satu tempat: `docs/assets/site.css` dan `docs/assets/site.js`. Tag `<style>` dan `<script>` tidak ditulis di halaman, kecuali JSON kuis. **[otomatis]**
 - Pilih cara paling sederhana yang cukup. Jangan menambah pilihan atau lapisan untuk kebutuhan yang belum ada.
 
 ## Penamaan
 
 - Nama fungsi, variabel, dan class memakai bahasa Inggris, misalnya `setupQuiz`, `check_links`, `.warning`.
-- Yang terlihat Murid tetap bahasa Indonesia: teks, nama berkas halaman, dan `id` bagian yang muncul di alamat, misalnya `#sumber`.
+- Nama folder dan berkas juga bahasa Inggris, misalnya `docs/lessons/` dan `tools/check.py`.
+- Yang terlihat Murid tetap bahasa Indonesia: teks, nama halaman seperti `01-perintah-linux.html`, dan `id` bagian yang muncul di alamat, misalnya `#sumber`.
 - Istilah di teks mengikuti GLOSSARY.md, termasuk daftar _Avoid_.
 - Nama menjelaskan isinya. Satu huruf hanya untuk lingkup beberapa baris yang jelas artinya.
-- Nama berkas halaman diambil dari `alat/silabus.json`, bukan dikarang. **[otomatis]**
+- Nama berkas halaman diambil dari `tools/syllabus.json`, bukan dikarang. **[otomatis]**
 
 ## HTML
 
@@ -83,12 +84,12 @@ Ditulis sebagai JSON di dalam `<section id="kuis">`:
 - Python 3.9 ke atas, hanya library bawaan.
 - Satu fungsi per aturan, dengan docstring yang menyebut aturannya.
 - Pesan kesalahan menyebut apa yang salah dan apa yang seharusnya.
-- Nomor, judul, dan Prasyarat dibaca dari `alat/silabus.json`, tidak ditulis ulang di kode.
+- Nomor, judul, dan Prasyarat dibaca dari `tools/syllabus.json`, tidak ditulis ulang di kode.
 
 ## Test
 
-- Aturan baru di pemeriksa dimulai dari test yang gagal, di `alat/uji/test_periksa.py`.
-- Test merusak salinan `situs-mini`, menjalankan perintah pemeriksa, lalu membaca hasilnya. Fungsi internal tidak diuji langsung.
+- Aturan baru di pemeriksa dimulai dari test yang gagal, di `tools/tests/test_check.py`.
+- Test merusak salinan `mini-site`, menjalankan perintah pemeriksa, lalu membaca hasilnya. Fungsi internal tidak diuji langsung.
 - Sertakan juga contoh yang mirip kesalahan tetapi harus lulus.
 - Test gagal hanya jika Murid dirugikan, bukan karena nama class atau susunan kode berubah.
 - Alat pengendali browser tidak masuk git.
@@ -113,7 +114,7 @@ Ditulis sebagai JSON di dalam `<section id="kuis">`:
 
 ## Sebelum commit
 
-1. `just cek` lulus.
+1. `just verify` lulus.
 2. Halaman yang berubah dibuka di browser: lebar HP, mode gelap, kuis, dan ikon salin jika ada.
 3. Lembar yang berubah dicetak ke PDF dan tetap paling banyak dua halaman.
 4. Pesan commit berbentuk `feat: ...`, `fix: ...`, atau `chore: ...`, dalam bahasa Inggris.

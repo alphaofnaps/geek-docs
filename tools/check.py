@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Memeriksa folder situs yang siap terbit, lewat server HTTP lokal.
 
-    python3 alat/periksa.py
+    python3 tools/check.py
 
 Tanpa library tambahan. Keluar dengan kode 1 jika ada kesalahan.
 """
@@ -294,7 +294,7 @@ def check_row(site, li, item):
 def check_syllabus(site, syllabus):
     """Nama berkas, nomor, judul, Prasyarat, dan tautan sebelumnya/berikutnya sesuai silabus."""
     for name in site.pages:
-        if name not in syllabus.by_file and name != 'index.html' and not name.startswith('praktik/'):
+        if name not in syllabus.by_file and name != 'index.html' and not name.startswith('practice/'):
             site.report(name, 'nama berkas tidak ada di silabus')
     for name, page, item in syllabus.pages(site):
         report = partial(site.report, name)
@@ -479,12 +479,12 @@ def check_shared_assets(site, syllabus):
         report = partial(site.report, name)
         loaded = {site.resolve_link(name, e.attributes.get('href') or e.attributes.get('src') or '')
                   for e in page.find_all('link', 'script')}
-        for asset in ('aset/situs.css', 'aset/situs.js'):
+        for asset in ('assets/site.css', 'assets/site.js'):
             if Target(asset) not in loaded:
                 report(f'{asset} tidak dimuat')
         for e in page.find_all():
             if e.tag == 'style' or e.tag == 'script' and 'src' not in e.attributes and e.attributes.get('type') != 'application/json':
-                report(f'<{e.tag}> tidak boleh ditulis di halaman; pindahkan ke folder aset')
+                report(f'<{e.tag}> tidak boleh ditulis di halaman; pindahkan ke folder assets')
             for url in urls_in(e, 'src', 'srcset', 'poster', 'data', *(['href'] if e.tag == 'link' else [])):
                 if re.match(r'(https?:)?//', url):
                     report(f'aset dari pihak lain: {url}')
@@ -511,7 +511,7 @@ RULES = [check_links, check_lesson_list, check_syllabus, check_stale_references,
 def main():
     parser = argparse.ArgumentParser(description='Memeriksa folder situs yang siap terbit.')
     parser.add_argument('site', metavar='situs', nargs='?', type=Path, default=ROOT / 'docs')
-    parser.add_argument('--silabus', dest='syllabus', type=Path, default=ROOT / 'alat/silabus.json')
+    parser.add_argument('--silabus', dest='syllabus', type=Path, default=ROOT / 'tools/syllabus.json')
     arguments = parser.parse_args()
     syllabus = Syllabus(arguments.syllabus)
     site = Site(arguments.site.resolve())

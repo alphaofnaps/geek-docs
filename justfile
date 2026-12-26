@@ -1,22 +1,24 @@
+default_port := "8000"
+
 # Tampilkan semua perintah
 default:
     @just --list
 
-# Jalankan situs di http://localhost:8000 (port lain: just jalan 9000)
-jalan port="8000":
+# Jalankan situs di komputer ini (port lain: just serve 9000)
+serve port=default_port:
     python3 -m http.server {{port}} --bind 127.0.0.1 -d docs
 
-# Buka situs di browser macOS; jalankan `just jalan` lebih dulu
-buka port="8000":
+# Buka situs di browser macOS; jalankan `just serve` lebih dulu
+open port=default_port:
     open http://localhost:{{port}}
 
 # Periksa seluruh situs
-periksa:
-    python3 alat/periksa.py
+check:
+    python3 tools/check.py
 
-# Uji pemeriksanya
-uji:
-    python3 -m unittest discover -s alat/uji
+# Uji pemeriksa situs
+test:
+    python3 -m unittest discover -s tools/tests
 
-# Periksa situs dan uji pemeriksanya, sebelum commit
-cek: periksa uji
+# Jalankan check dan test, sebelum commit
+verify: check test
