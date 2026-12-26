@@ -549,7 +549,7 @@ export async function getProduct(id: number): Promise&lt;Product&gt; {
   return product;
 }</pre>
 <h4>Bahaya: memasukkan <code>sort</code> langsung ke SQL</h4>
-<p>Tanda <code>$1</code> hanya bisa menggantikan nilai, bukan nama kolom. Orang lalu tergoda menulis <code>ORDER BY ${query.get("sort")}</code>. Itu membiarkan siapa pun menulis potongan SQL di server kita. Yang aman adalah daftar seperti <code>SORTS</code>: kiriman dari luar hanya memilih, dan SQL-nya kita tulis sendiri. Serangannya dibahas di <a href="../index.html#p36">Keamanan dasar aplikasi</a>.</p>
+<p>Tanda <code>$1</code> hanya bisa menggantikan nilai, bukan nama kolom. Orang lalu tergoda menulis <code>ORDER BY ${query.get("sort")}</code>. Itu membiarkan siapa pun menulis potongan SQL di server kita. Yang aman adalah daftar seperti <code>SORTS</code>: kiriman dari luar hanya memilih, dan SQL-nya kita tulis sendiri. Serangannya dibahas di <a href="36-keamanan-dasar-aplikasi.html">Keamanan dasar aplikasi</a>.</p>
 <p>Setiap urutan diakhiri <code>p.id</code>. Tanpa itu, urutan dua produk dengan harga sama tidak dijamin, sehingga satu produk bisa muncul di dua halaman dan produk lain tidak muncul sama sekali.</p>
 <h4>Halaman yang bergeser</h4>
 <p>Nomor halaman punya kelemahan. Kami membuka halaman 1 daftar pesanan, lalu satu pesanan baru masuk, lalu kami membuka halaman 2:</p>
