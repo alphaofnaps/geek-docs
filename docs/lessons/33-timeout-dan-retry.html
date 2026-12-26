@@ -320,7 +320,7 @@ ORDER BY xact_start LIMIT 3;
 <p>Mengapa menunggu 10 menit sebelum menyatakan <code>failed</code>? Penyedia kita berjanji di dokumentasinya bahwa permintaan yang belum selesai dalam lima menit dibatalkan. Sepuluh menit memberi ruang dua kali lipat. Setelah itu, "tidak ada" benar-benar berarti tidak ada, dan pembeli boleh membuat pembayaran baru. Tanpa janji seperti itu, tanyakan ke penyedia dan jangan menebak.</p>
 <p>Syarat <code>status = 'pending' AND provider_ref IS NULL</code> di setiap <code>UPDATE</code> membuat tugas ini aman walaupun berjalan di dua aplikasi sekaligus. Yang terlambat hanya mengubah 0 baris.</p>
 <div class="quote"><b>Bayu <span>DevOps</span></b>Kalau penyedia masih sakit, tugas ini berhenti di pesanan pertama dan mencoba lagi 30 detik kemudian. Jadi kita tidak ikut menyerbu mereka saat sedang memulihkan diri.</div>
-<p>Pembeli baru membayar setelah halaman bayarnya terbuka. Kabar "sudah dibayar" datang dari penyedia lewat notifikasi, dan itu bahan <a href="../index.html#p34">pelajaran 34</a>.</p>
+<p>Pembeli baru membayar setelah halaman bayarnya terbuka. Kabar "sudah dibayar" datang dari penyedia lewat notifikasi, dan itu bahan <a href="34-idempotency.html">pelajaran 34</a>.</p>
 
 <h3 id="k-ulang">Error mana yang boleh diulang?</h3>
 <p><b>Retry</b> berarti mencoba lagi permintaan yang gagal. Ada dua syarat, dan keduanya harus terpenuhi:</p>
@@ -336,7 +336,7 @@ ORDER BY xact_start LIMIT 3;
 <tr><td>500, 502, 503, 504</td><td>Ulangi</td><td><b>Jangan.</b> Tanyakan statusnya.</td></tr>
 <tr><td>400, 401, 403, 404, 422</td><td>Jangan</td><td>Jangan. Perbaiki permintaannya.</td></tr>
 </table></div>
-<p>Permintaan yang akibatnya sama walaupun dikirim berkali-kali disebut <b>idempotent</b>. <code>GET</code> seharusnya selalu begitu, sedangkan <code>POST</code> tidak. Di <a href="../index.html#p34">pelajaran 34</a>, kamu membuat <code>POST</code> pembayaran aman diulang dengan kunci khusus. Sampai saat itu, baris "Jangan" di tabel ini berlaku penuh.</p>
+<p>Permintaan yang akibatnya sama walaupun dikirim berkali-kali disebut <b>idempotent</b>. <code>GET</code> seharusnya selalu begitu, sedangkan <code>POST</code> tidak. Di <a href="34-idempotency.html">pelajaran 34</a>, kamu membuat <code>POST</code> pembayaran aman diulang dengan kunci khusus. Sampai saat itu, baris "Jangan" di tabel ini berlaku penuh.</p>
 <p>Di kode, bedanya hanya satu fungsi kecil:</p>
 <pre>export async function createPayment(
   orderId: number, amount: number, totalMs = 3000,
@@ -673,12 +673,12 @@ docker stop fake-provider     # mati, tidak bisa disambung</pre>
 
 <section id="sumber"><h2>Sumber dan lanjutan</h2>
 <p>Baca <a href="https://builder.aws.com/content/3EumjoZascWd1oZiEgL8ORlv3qE/timeouts-retries-and-backoff-with-jitter">AWS, Timeouts, retries, and backoff with jitter</a>. Untuk pool: <a href="https://node-postgres.com/apis/pool">node-postgres, Pool</a>. Keduanya berbahasa Inggris.</p>
-<p>Lanjutannya ada di <a href="../index.html#p34">pelajaran 34</a>: membuat pembayaran aman diulang, dan menangani notifikasi yang datang dua kali.</p>
+<p>Lanjutannya ada di <a href="34-idempotency.html">pelajaran 34</a>: membuat pembayaran aman diulang, dan menangani notifikasi yang datang dua kali.</p>
 </section>
 <p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
 <nav class="pager" aria-label="Pindah pelajaran">
 <a href="../index.html#p32"><span>Sebelumnya</span>32. SOLID 2: Liskov, Interface Segregation, Dependency Inversion</a>
-<a href="../index.html#p34"><span>Berikutnya</span>34. Idempotency</a>
+<a href="34-idempotency.html"><span>Berikutnya</span>34. Idempotency</a>
 </nav>
 </div>
 </article>
