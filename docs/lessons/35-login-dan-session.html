@@ -98,7 +98,7 @@
 const orders = await db.query(
   `SELECT id::integer, status, total FROM orders
    WHERE customer_id = $1 ORDER BY id DESC LIMIT 20`, [customer.id]);</pre>
-<p>Pelajaran ini membuktikan siapa yang datang. Mengganti ID di alamat dibahas di <a href="../index.html#p36">Keamanan dasar aplikasi</a>, dan siapa boleh melihat data apa di <a href="../index.html#p37">Data sensitif pelanggan</a>.</p>
+<p>Pelajaran ini membuktikan siapa yang datang. Mengganti ID di alamat dibahas di <a href="36-keamanan-dasar-aplikasi.html">Keamanan dasar aplikasi</a>, dan siapa boleh melihat data apa di <a href="../index.html#p37">Data sensitif pelanggan</a>.</p>
 
 <h3 id="k-tabel">Tabel baru: akun, session, dan percobaan</h3>
 <p>Tidak semua pembeli punya akun, jadi password tidak ditaruh di <code>customers</code>. Akun menjadi tabel sendiri, dengan hubungan satu ke satu. Ini <code>db/auth.sql</code>:</p>
@@ -449,7 +449,7 @@ LIMIT 3;</pre>
  203.0.113.3 |       21 |       21 |       1
  203.0.113.4 |       21 |       21 |       1</pre>
 <p><code>correct</code> menunjukkan akun yang passwordnya diketahui penyerang. Pemiliknya harus dihubungi. Email disimpan sebagai hash di sini, karena orang kadang salah mengetik password di kotak email. Hash cepat cukup untuk mengelompokkan, tetapi email masih bisa ditebak dari situ, jadi catatannya tetap dihapus setelah 30 hari.</p>
-<p>Batasan permintaan untuk alamat selain login dibahas di <a href="../index.html#p36">pelajaran 36</a>.</p>
+<p>Batasan permintaan untuk alamat selain login dibahas di <a href="36-keamanan-dasar-aplikasi.html">pelajaran 36</a>.</p>
 
 <h3 id="k-session">Session: ingatan di server, tanda di browser</h3>
 <p>HTTP tidak punya ingatan. Setelah Wulan login, request berikutnya terlihat seperti dari orang asing. Mengirim password di setiap request bukan jawaban, karena password lalu harus disimpan di browser.</p>
@@ -522,7 +522,7 @@ $ curl -sS -b jar http://localhost:3100/account
 <tr><td><code>Lax</code></td><td>Hanya saat orang pindah halaman dengan <code>GET</code>, misalnya mengklik tautan</td><td>Pelanggan: tautan di email langsung terbuka dalam keadaan login</td></tr>
 <tr><td><code>None</code></td><td>Ya, dan wajib <code>Secure</code></td><td>Tidak dipakai toko</td></tr>
 </table></div>
-<p>Aturan cookie tidak mencegah segalanya. <code>HttpOnly</code> mencegah cookie dibaca, tetapi kode jahat di halaman tetap bisa mengirim request atas nama Wulan. Serangan itu (XSS) dan permintaan palsu dari situs lain (CSRF) dibahas di <a href="../index.html#p36">Keamanan dasar aplikasi</a>.</p>
+<p>Aturan cookie tidak mencegah segalanya. <code>HttpOnly</code> mencegah cookie dibaca, tetapi kode jahat di halaman tetap bisa mengirim request atas nama Wulan. Serangan itu (XSS) dan permintaan palsu dari situs lain (CSRF) dibahas di <a href="36-keamanan-dasar-aplikasi.html">Keamanan dasar aplikasi</a>.</p>
 <p>Halaman akun juga dikirim dengan <code>Cache-Control: no-store</code>, agar data Wulan tidak tersimpan di perantara atau tampil lagi lewat tombol kembali.</p>
 
 <h3 id="k-baru">ID session baru: jangan memakai yang dibawa pengunjung</h3>
@@ -823,7 +823,7 @@ $ curl -sS -X PUT --json @baru.json http://localhost:3000/password
 <p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
 <nav class="pager" aria-label="Pindah pelajaran">
 <a href="../index.html#p34"><span>Sebelumnya</span>34. Idempotency</a>
-<a href="../index.html#p36"><span>Berikutnya</span>36. Keamanan dasar aplikasi</a>
+<a href="36-keamanan-dasar-aplikasi.html"><span>Berikutnya</span>36. Keamanan dasar aplikasi</a>
 </nav>
 </div>
 </article>
