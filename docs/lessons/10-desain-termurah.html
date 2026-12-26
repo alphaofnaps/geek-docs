@@ -239,8 +239,8 @@ Target     0,7 x 3           = 2,2</pre>
 <p>Database toko kecil di data latihan kursus ini, berisi 7.000 pesanan, berukuran 11 MB. Jumlah itu kira-kira pesanan selama setahun. Untuk rencana, pakai angka yang lebih longgar, 5 KB per pesanan, karena nanti ada kolom tambahan, riwayat, dan ruang kosong di dalam tabel:</p>
 <pre>Pesanan, per tahun
 20 x 365 x 5 KB         = 0,04 GB
-Foto, 4 per produk
-120 x 4 x 200 KB        = 0,1 GB
+Foto, 1 per produk
+120 x 200 KB            = 0,02 GB
 Log, per tahun
 13.333 x 500 byte x 365 = 2,4 GB</pre>
 <p>Hasilnya mungkin mengejutkan. Yang memenuhi disk bukan pesanan, melainkan <b>log</b>. Disk server kecil yang kita pilih 50 GB, jadi masih lama penuhnya, asalkan log lama dibuang. Caranya ada di <a href="../index.html#p17">pelajaran 17</a>.</p>
@@ -284,13 +284,13 @@ Log, per tahun
 <p>Monolith bukan berarti kodenya berantakan. Bagian-bagiannya tetap dipisah di dalam folder:</p>
 <pre>toko-web/
   src/
-    server.ts          menerima request
-    catalog/           daftar dan rincian produk
-    orders/            membuat, membatalkan, status
-    refunds/           pengembalian dana
-    admin/             halaman untuk toko
+    server.ts  menerima request
+    catalog/   produk dan stok
+    orders/    pesanan dan status
+    refunds/   pengembalian dana
+    admin/     halaman untuk toko
   docs/
-    adr/               catatan keputusan</pre>
+    adr/       catatan keputusan</pre>
 <p>Mengapa ini cocok untuk Sudut Dapur?</p>
 <div class="scroll"><table>
 <tr><th>Hal</th><th>Monolith</th><th>Lima microservices</th></tr>
@@ -300,7 +300,7 @@ Log, per tahun
 <tr><td>Mencari penyebab error</td><td>Satu log</td><td>Lima log yang harus dicocokkan</td></tr>
 <tr><td>Beberapa tim merilis sendiri-sendiri</td><td>Harus bergantian</td><td>Bisa</td></tr>
 </table></div>
-<p>Baris ketiga paling penting di sini. Spesifikasi meminta status, stok, dan catatan pengembalian dana berubah semuanya atau tidak sama sekali. Dalam satu database, itu sudah tersedia dan tinggal dipakai, seperti yang kamu pelajari di <a href="../index.html#p16">pelajaran 16</a>.</p>
+<p>Baris ketiga paling penting di sini. Spesifikasi meminta status, stok, dan catatan pengembalian dana berubah semuanya atau tidak sama sekali. Dalam satu database, kemampuan itu sudah tersedia. Cara memakainya ada di <a href="../index.html#p16">pelajaran 16</a>.</p>
 <p>Baris terakhir adalah alasan utama orang memilih microservices, dan itu masalah tim, bukan masalah kecepatan. Toko ini punya satu developer. Martin Fowler menyarankan agar microservices tidak dipertimbangkan kecuali sistemnya sudah terlalu rumit untuk dikelola sebagai monolith.</p>
 <p>Kerugian monolith juga nyata. Satu bug yang membuat program berhenti akan mematikan semuanya sekaligus, dan setiap perubahan kecil berarti merilis seluruh program. Saat toko punya puluhan developer, <a href="../index.html#p41">pelajaran 41</a> menunjukkan cara membuat batas yang tegas di dalam monolith. Folder yang rapi dari sekarang membuat langkah itu lebih mudah.</p>
 <h4>Bagaimana dengan "nanti pasti butuh"?</h4>
