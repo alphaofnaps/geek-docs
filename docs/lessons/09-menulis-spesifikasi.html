@@ -1,0 +1,634 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>9. Menulis spesifikasi: sepakati aturannya sebelum menulis kode</title>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/site.js"></script>
+</head>
+<body>
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Babak 1: Toko kecil · Pelajaran 9 · Peran Utama: System Analyst</div>
+<h1>Menulis spesifikasi: sepakati aturannya sebelum menulis kode</h1>
+<p class="meta">Buka lagi bila perlu: <a href="08-menggali-kebutuhan.html">8. Menggali kebutuhan</a></p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="kasus"><h2>Kasus</h2>
+<p>Website sudah disetujui, tetapi belum dibuat. Pesanan masih datang lewat chat. Pagi ini Tika memesan 1 Panci 20 cm dan 2 Spatula kayu, lalu mentransfer Rp170.000. Siangnya Tika mengirim chat lagi: "Maaf, saya batal. Uangnya bisa kembali?" Paketnya sudah dibungkus, tetapi kurir belum datang.</p>
+<ul class="talk">
+<li><b>Staf gudang</b><span>Sudah saya bungkus. Jadi dikirim atau tidak?</span></li>
+<li><b>Dimas</b><span>Nanti di website saya tambahkan tombol "Batalkan". Satu jam selesai.</span></li>
+<li><b>Bu Ratna</b><span>Uangnya kembali penuh? Lalu berapa biayanya buat kita?</span></li>
+<li><b>Staf gudang</b><span>Minggu lalu Hendra batal, dan uangnya dipotong. Yang sekarang bagaimana?</span></li>
+</ul>
+<p>Tidak ada yang bisa menjawab. Tombol "Batalkan" memang bisa dibuat dalam satu jam, tetapi apa yang harus terjadi saat tombol itu ditekan? Bu Ratna meminta Tika menunggu, dan kamu diminta menuliskan aturannya sebelum Dimas mulai membuat website.</p>
+<p class="note"><b>Spesifikasi</b>: tulisan yang menjelaskan apa yang harus dilakukan sistem dalam setiap keadaan, cukup jelas sehingga orang yang berbeda membayangkan hasil yang sama.</p>
+</section>
+
+<section id="pilihan"><h2>Pilihan yang tersedia</h2>
+<p>Ini cara yang biasa dipakai tim untuk menyepakati aturan, diurutkan dari yang paling sedikit pekerjaannya. Baris hijau adalah pilihan ideal untuk kasus ini.</p>
+<div class="scroll"><table>
+<tr><th>Pilihan</th><th>Alasan dipilih</th><th>Konsekuensi</th><th>Di kasus ini</th></tr>
+<tr><td><b>Penjelasan lisan</b></td><td>Paling cepat, dan salah paham bisa langsung ditanyakan</td><td>Tiap orang mengingat versi yang berbeda. Orang yang tidak hadir tidak tahu apa-apa.</td><td>Dicoba pertama, ternyata tidak cukup</td></tr>
+<tr><td><b>Daftar fitur</b></td><td>Mudah ditulis, dan semua orang melihat apa saja yang akan dibuat</td><td>"Pembatalan pesanan" hanya nama. Aturannya tetap ditebak oleh yang membuat.</td><td>Berguna untuk lingkup, tidak untuk aturan</td></tr>
+<tr class="ideal"><td><b>Spesifikasi singkat dengan contoh dan tabel status</b></td><td>Aturan bisa diperiksa satu per satu, dan contohnya bisa dibaca Bu Ratna maupun dijadikan test oleh Dimas</td><td>Butuh beberapa jam untuk menulis, dan harus ikut diubah saat aturannya berubah</td><td><b>Pilihan ideal</b>: menyangkut uang, stok, dan tiga orang</td></tr>
+<tr><td><b>Prototipe layar</b></td><td>Orang lebih mudah menilai gambar daripada tulisan. Bagus untuk memeriksa urutan layar dan kata-katanya.</td><td>Hanya menunjukkan yang terlihat. Stok yang kembali atau uang yang terlambat masuk tidak ada di layar.</td><td>Pelengkap nanti, saat formulirnya dibuat</td></tr>
+<tr><td><b>Dokumen lengkap di awal</b></td><td>Cocok jika kesalahannya sangat mahal, atau jika dikerjakan perusahaan lain dengan kontrak</td><td>Lama ditulis, jarang dibaca sampai habis, dan sebagian sudah basi sebelum kodenya jadi</td><td>Terlalu besar untuk satu developer dan dua bulan</td></tr>
+</table></div>
+<p>Untuk memilih, ajukan tiga pertanyaan:</p>
+<ol>
+<li>Kalau aturannya salah ditebak, apa yang rusak? Makin mahal akibatnya, makin perlu ditulis.</li>
+<li>Berapa orang yang harus memahaminya dengan cara yang sama?</li>
+<li>Apakah yang belum jelas itu tampilannya atau aturannya? Tampilan diperiksa dengan prototipe, aturan dengan contoh dan tabel.</li>
+</ol>
+<p>Pilihan ini bisa digabung. Bicarakan dulu, lalu tulis hasilnya. Untuk mengganti warna tombol, satu kalimat di chat sudah cukup.</p>
+<p class="note"><b>Prototipe layar</b>: gambar atau halaman tiruan untuk dicoba orang, dari coretan di kertas sampai halaman yang bisa diklik. Kodenya untuk belajar, bukan untuk dipakai langsung di toko.</p>
+</section>
+
+<section id="coba"><h2>Coba yang termurah dulu</h2>
+<p>Cara termurah adalah berbicara. Kalian berempat berdiri di gudang selama sepuluh menit, dan semua mengangguk: "Kalau batal, uangnya dikembalikan." Sejam kemudian kamu bertanya kepada tiga orang itu secara terpisah, dengan lima keadaan yang sama:</p>
+<div class="scroll"><table>
+<tr><th>Keadaan</th><th>Bu Ratna</th><th>Staf gudang</th><th>Dimas</th></tr>
+<tr><td>1. Dibayar, belum dibungkus, lalu batal</td><td>Uang kembali penuh</td><td>Uang kembali penuh</td><td>Uang kembali penuh</td></tr>
+<tr><td>2. Sudah dibungkus, lalu batal</td><td>Uang kembali penuh</td><td>Terlambat, tetap dikirim</td><td>Dipotong biaya</td></tr>
+<tr><td>3. Sudah dibawa kurir, lalu batal</td><td>Tidak bisa</td><td>Tidak bisa</td><td>Bisa, nanti dikirim balik</td></tr>
+<tr><td>4. Belum dibayar sampai besok</td><td>Tunggu saja</td><td>Tunggu dua hari</td><td>Hapus pesanannya</td></tr>
+<tr><td>5. Stok setelah batal</td><td>Kembali</td><td>Kembali kalau sudah ditaruh di rak</td><td>Tidak terpikir</td></tr>
+</table></div>
+<p>Hanya satu dari lima jawaban yang sama. Tidak ada yang berbohong tadi. Mereka mengangguk pada kalimat yang sama sambil membayangkan keadaan yang berbeda.</p>
+<p>Percobaan ini tidak sia-sia. Biayanya sepuluh menit, dan hasilnya adalah daftar keputusan yang belum dibuat. Untuk Tika, Bu Ratna langsung memutuskan: uang kembali penuh, karena paketnya belum diserahkan ke kurir.</p>
+<p>Lalu kenapa tidak berhenti di situ, dan bertanya ke Bu Ratna setiap kali ada yang batal? Selama lewat chat, itu masih bisa. Website tidak bisa bertanya. Program akan menjalankan aturan yang ditulis Dimas, dan jika aturannya tidak ada, Dimas terpaksa menebak.</p>
+<p class="note"><b>Jawaban dan jumlahnya</b>: karangan untuk cerita ini. Percobaannya bisa kamu tiru: tanyakan satu keadaan yang sama kepada tiga orang secara terpisah, lalu bandingkan.</p>
+</section>
+
+<section id="konsep"><h2>Konsep: menulis spesifikasi</h2>
+<p>Spesifikasi mirip resep. "Masak sampai enak" tidak bisa diikuti orang lain. "Rebus 8 menit" bisa, dan siapa pun bisa memeriksa apakah sudah dilakukan.</p>
+<p>Kamu akan menyusunnya bagian demi bagian. Setiap bagian menjawab satu pertanyaan:</p>
+<div class="scroll"><table>
+<tr><th>Pertanyaan</th><th>Dibahas di</th></tr>
+<tr><td>Siapa yang butuh, dan untuk apa?</td><td>User story</td></tr>
+<tr><td>Apa arti setiap kata?</td><td>Istilah</td></tr>
+<tr><td>Apa yang boleh, wajib, dan dilarang?</td><td>Aturan bisnis</td></tr>
+<tr><td>Bagaimana tahu aturannya sudah dipenuhi?</td><td>Acceptance criteria</td></tr>
+<tr><td>Pesanan bisa berada di keadaan apa saja?</td><td>Status pesanan</td></tr>
+<tr><td>Apa yang terjadi saat batal, dan uangnya bagaimana?</td><td>Pembatalan, Pengembalian dana</td></tr>
+<tr><td>Apa yang bisa salah?</td><td>Kasus tepi dan kegagalan</td></tr>
+<tr><td>Siapa melakukan apa, dan urutannya bagaimana?</td><td>Diagram</td></tr>
+<tr><td>Apa yang tidak dibuat, dan apa yang belum jelas?</td><td>Di luar lingkup</td></tr>
+<tr><td>Siapa yang setuju, dan apa yang berubah sesudahnya?</td><td>Persetujuan, Mencatat perubahan</td></tr>
+</table></div>
+<p>Aturan yang kamu susun di halaman ini dipakai sampai akhir Babak 1. Dimas membuat tabel dari sini di <a href="../index.html#p11">pelajaran 11</a>, lalu alamat API di <a href="../index.html#p12">pelajaran 12</a>, dan test di <a href="../index.html#p14">pelajaran 14</a>.</p>
+
+<h3 id="k-story">User story: siapa, ingin apa, agar apa</h3>
+<p><b>User story</b> adalah satu kalimat tentang kebutuhan, dilihat dari orang yang memakainya. Susunannya selalu memuat tiga hal: siapa, ingin melakukan apa, dan untuk apa.</p>
+<pre>S1. Sebagai pembeli,
+    saya ingin membatalkan pesanan yang belum dikirim,
+    agar uang saya kembali.
+
+S2. Sebagai Bu Ratna,
+    saya ingin melihat pengembalian dana yang belum
+    ditransfer,
+    agar tidak ada pembeli yang terlewat.
+
+S3. Sebagai staf gudang,
+    saya ingin tahu pesanan mana yang masih harus
+    dikirim,
+    agar paket yang sudah batal tidak dibawa kurir.</pre>
+<p>Bagian "agar" adalah yang terpenting. Bagian itu menunjukkan kapan pekerjaannya benar-benar selesai. Untuk S1, tombol yang berhasil ditekan belum cukup. Ceritanya selesai saat uangnya kembali.</p>
+<div class="scroll"><table>
+<tr><th>Kurang baik</th><th>Masalahnya</th><th>Lebih baik</th></tr>
+<tr><td>Sebagai developer, saya ingin tabel pengembalian dana</td><td>Menyebut cara membuat, bukan kebutuhan orang</td><td>S2</td></tr>
+<tr><td>Sebagai pembeli, saya ingin tombol "Batalkan", agar bisa membatalkan</td><td>"Agar" hanya mengulang permintaannya, dan solusinya sudah dikunci</td><td>S1</td></tr>
+<tr><td>Sebagai pengguna, saya ingin mengelola pesanan</td><td>"Pengguna" siapa, dan "mengelola" apa? Terlalu luas untuk diselesaikan.</td><td>Pecah: S1, S2, S3</td></tr>
+</table></div>
+<p>User story bukan spesifikasi lengkap. Isinya mengingatkan apa yang harus dibicarakan. S1 belum menyebut apa yang terjadi jika paket sudah dibawa kurir. Jawabannya ada di aturan.</p>
+
+<h3 id="k-istilah">Istilah: satu hal, satu nama</h3>
+<p>Di chat toko, "batal", "cancel", "refund", dan "retur" dipakai bergantian. Akibatnya Bu Ratna membaca "retur" lalu menunggu barang datang, padahal barangnya tidak pernah dikirim. Jadi buat daftar istilah pendek, dan pakai kata itu di mana-mana: di spesifikasi, di layar, di chat, dan di kode.</p>
+<div class="scroll"><table>
+<tr><th>Istilah</th><th>Di kode</th><th>Artinya di Sudut Dapur</th><th>Jangan pakai</th></tr>
+<tr><td><b>Pesanan</b></td><td><code>order</code></td><td>Permintaan membeli yang sudah tercatat dan mendapat nomor</td><td>transaksi, order-an</td></tr>
+<tr><td><b>Isi pesanan</b></td><td><code>order item</code></td><td>Satu barang di dalam pesanan, dengan jumlah dan harga saat dipesan</td><td>detail, keranjang</td></tr>
+<tr><td><b>Pembeli</b></td><td><code>customer</code></td><td>Orang yang memesan. Belum punya akun.</td><td>user, klien</td></tr>
+<tr><td><b>Stok</b></td><td><code>stock</code></td><td>Jumlah yang <b>masih bisa dipesan</b>, bukan jumlah di rak</td><td>sisa barang</td></tr>
+<tr><td><b>Dikirim</b></td><td><code>shipped</code></td><td>Paket sudah diserahkan ke kurir. Baru dibungkus belum termasuk.</td><td>diproses</td></tr>
+<tr><td><b>Pembatalan</b></td><td><code>cancel</code></td><td>Pesanan dihentikan sebelum dikirim</td><td>hapus, retur</td></tr>
+<tr><td><b>Pengembalian dana</b></td><td><code>refund</code></td><td>Uang ditransfer kembali ke pembeli. Bisa terjadi tanpa pembatalan.</td><td>batal bayar</td></tr>
+<tr><td><b>Retur</b></td><td><code>return</code></td><td>Barang dikirim balik oleh pembeli setelah diterima</td><td>batal</td></tr>
+<tr><td><b>Hari kerja</b></td><td>tidak ada</td><td>Senin sampai Jumat, kecuali libur nasional</td><td>hari</td></tr>
+</table></div>
+<p>Baris "Stok" menyelesaikan satu perdebatan di percobaan tadi. Tika sudah memesan 1 panci, jadi stoknya berkurang satu walaupun pancinya masih ada di meja bungkus. Kalau orang gudang menghitung rak dan Bu Ratna melihat stok, angkanya memang boleh berbeda.</p>
+<p>Kalau satu kata punya dua arti, jangan pilih diam-diam. Tanyakan, lalu pisahkan menjadi dua kata. Saat perusahaan membesar, satu kata seperti "produk" bisa berbeda arti di tiap bagian. Cara menghadapinya ada di <a href="../index.html#p39">pelajaran 39</a>.</p>
+
+<h3 id="k-aturan">Aturan bisnis: yang boleh, wajib, dan dilarang</h3>
+<p><b>Aturan bisnis</b> adalah keputusan toko yang tetap berlaku walaupun websitenya diganti. "Batas bayar 24 jam" adalah aturan bisnis. "Tombolnya merah" bukan.</p>
+<p>Inilah enam belas aturan yang disetujui Bu Ratna:</p>
+<div class="scroll"><table>
+<tr><th>No</th><th>Aturan</th></tr>
+<tr><td colspan="2"><b>Pesanan dan stok</b></td></tr>
+<tr><td>A1</td><td>Pesanan hanya dibuat jika stok semua barangnya cukup. Jika satu saja kurang, seluruh pesanan ditolak dan tidak ada stok yang berubah.</td></tr>
+<tr><td>A2</td><td>Stok berkurang saat pesanan dibuat, sebelum dibayar.</td></tr>
+<tr><td>A3</td><td>Harga di katalog sudah termasuk ongkir. Total pesanan dihitung dari harga saat pesanan dibuat, dan tidak berubah sesudahnya.</td></tr>
+<tr><td>A4</td><td>Isi pesanan tidak bisa diubah. Alamat dan nomor HP penerima bisa diubah sebelum pesanan dikirim.</td></tr>
+<tr><td colspan="2"><b>Pembayaran</b></td></tr>
+<tr><td>A5</td><td>Pembayaran lewat transfer, sebesar total, paling lambat 24 jam setelah pesanan dibuat.</td></tr>
+<tr><td>A6</td><td>Pesanan dianggap dibayar hanya setelah uang penuh terlihat di mutasi rekening. Foto bukti transfer tidak cukup.</td></tr>
+<tr><td colspan="2"><b>Pembatalan</b></td></tr>
+<tr><td>A7</td><td>Pembeli boleh membatalkan tanpa biaya selama pesanan belum dikirim.</td></tr>
+<tr><td>A8</td><td>Toko boleh membatalkan pesanan yang belum dikirim hanya jika barangnya tidak bisa dikirim, atau jika uang penuh belum masuk setelah lewat 24 jam. Mutasi wajib diperiksa dulu.</td></tr>
+<tr><td>A9</td><td>Pesanan yang sudah dikirim, selesai, atau batal tidak bisa dibatalkan.</td></tr>
+<tr><td>A10</td><td>Saat pesanan dibatalkan, stok seluruh isinya kembali, tepat satu kali.</td></tr>
+<tr><td>A11</td><td>Setiap pembatalan mencatat waktunya, siapa yang meminta (pembeli atau toko), dan alasannya. Pembeli boleh tidak memberi alasan.</td></tr>
+<tr><td colspan="2"><b>Pengembalian dana</b></td></tr>
+<tr><td>A12</td><td>Jika pesanan dibatalkan, semua uang yang sudah diterima dikembalikan. Biaya transfernya ditanggung toko.</td></tr>
+<tr><td>A13</td><td>Uang dikirim ke rekening asal, paling lambat 2 hari kerja setelah pembatalan atau setelah toko memutuskan mengembalikannya.</td></tr>
+<tr><td>A14</td><td>Jumlah semua pengembalian dana untuk satu pesanan tidak boleh melebihi uang yang diterima.</td></tr>
+<tr><td>A15</td><td>Uang yang berlebih, atau yang masuk setelah pesanan batal, dikembalikan. Pesanan yang batal tidak dihidupkan lagi.</td></tr>
+<tr><td>A16</td><td>Jika barang salah, rusak, punya cacat yang tersembunyi, atau tidak datang sesuai waktu yang dijanjikan, pembeli bisa melapor sampai 2 hari kerja setelah menerimanya. Toko mengganti barang atau mengembalikan uang. Paket yang hilang di perjalanan diperlakukan sama. Status pesanan tidak diubah.</td></tr>
+</table></div>
+<p>A3 juga menjawab pertanyaan yang ditinggalkan <a href="08-menggali-kebutuhan.html#k-asumsi">pelajaran 8</a>: siapa yang menghitung ongkir, dan kapan pembeli diberi tahu? Untuk versi pertama, tidak ada yang menghitung. Harga yang dilihat pembeli di katalog adalah harga akhirnya.</p>
+<h4>Cara menulis aturan yang bisa diperiksa</h4>
+<ul>
+<li><b>Satu nomor, satu keputusan.</b> Nomor memudahkan orang berkata "A8 belum jelas". Aturan baru mendapat nomor baru di belakang. Nomor lama tidak dipakai ulang, supaya catatan lama tidak salah tunjuk.</li>
+<li><b>Sebut pelakunya.</b> "Pesanan dibatalkan jika terlambat" tidak menyebut siapa yang membatalkan. A8 menyebut toko.</li>
+<li><b>Bedakan boleh dan wajib.</b> "Boleh membatalkan" berarti ada pilihan. "Dikembalikan paling lambat 2 hari kerja" berarti harus.</li>
+<li><b>Ganti kata kabur dengan angka.</b> "Segera", "secepatnya", dan "biasanya" dibaca berbeda oleh tiap orang.</li>
+<li><b>Tulis yang harus terjadi, bukan cara membuatnya.</b> Nama tabel dan bahasa pemrograman diputuskan saat desain.</li>
+</ul>
+<div class="scroll"><table>
+<tr><th>Kabur</th><th>Pertanyaan yang muncul</th><th>Jelas</th></tr>
+<tr><td>Uang segera dikembalikan</td><td>Kapan? Berapa? Ke mana?</td><td>A12 dan A13</td></tr>
+<tr><td>Pesanan yang sudah diproses tidak bisa batal</td><td>Dibungkus termasuk "diproses"?</td><td>A9, dengan arti "dikirim" di daftar istilah</td></tr>
+<tr><td>Bayar dalam 24 jam</td><td>Dihitung sejak kapan? Kalau lewat, batal sendiri?</td><td>A5 dan A8</td></tr>
+</table></div>
+<div class="quote"><b>Dimas <span>Developer</span></b>Saya tadi mau membuat pesanan batal sendiri setelah 24 jam. Untung ada A8. Uangnya bisa saja sudah masuk, hanya belum sempat dicocokkan. Program saya akan membatalkan pesanan yang sudah dibayar.</div>
+<h4>Apakah ada aturan dari luar toko?</h4>
+<p>Sebagian aturan bukan pilihan toko. PP 80/2019 tentang perdagangan lewat sistem elektronik antara lain meminta adanya mekanisme pengembalian dana saat pembelian dibatalkan (Pasal 71). Pembeli juga diberi paling sedikit 2 hari kerja sejak barang diterima untuk menukar atau membatalkan karena barang salah, rusak, punya cacat tersembunyi, kedaluwarsa, atau waktu kirimnya tidak sesuai (Pasal 69). A12 dan A16 ditulis dengan mengingat keduanya.</p>
+<p>Ini bukan nasihat hukum. Tugasmu adalah menanyakan "apakah ada peraturan tentang ini?" sebelum aturan toko disetujui, lalu meminta orang yang paham memeriksanya.</p>
+
+<h3 id="k-contoh">Acceptance criteria: contoh yang tidak bisa ditafsirkan lain</h3>
+<p><b>Acceptance criteria</b> adalah daftar hasil yang harus terlihat agar sebuah user story dianggap selesai. Bentuk paling berguna adalah contoh konkret, dengan angka dan nama barang sungguhan.</p>
+<p>Setiap contoh punya tiga bagian: keadaan awal (<b>Diketahui</b>), kejadian (<b>Ketika</b>), dan hasil (<b>Maka</b>). Dalam bahasa Inggris: <i>Given, When, Then</i>.</p>
+<pre># language: id
+Fitur: Pembatalan pesanan
+
+  Skenario: Dibayar, lalu dibatalkan sebelum dikirim
+    Diketahui pesanan 1042 berstatus "paid"
+    Dan isinya 1 Panci 20 cm dan 2 Spatula kayu
+    Dan uang yang diterima Rp170.000
+    Dan stok Panci 20 cm 4 dan stok Spatula kayu 10
+    Ketika pesanan 1042 dibatalkan atas permintaan pembeli
+    Maka status pesanan 1042 menjadi "cancelled"
+    Dan stok Panci 20 cm 5 dan stok Spatula kayu 12
+    Dan tercatat pengembalian dana Rp170.000 "pending"
+
+  Skenario: Dibatalkan setelah diserahkan ke kurir
+    Diketahui pesanan 1043 berstatus "shipped"
+    Ketika pesanan 1043 dibatalkan atas permintaan pembeli
+    Maka pembatalan ditolak
+    Dan status pesanan 1043 tetap "shipped"
+    Dan stok tidak berubah
+    Dan tidak ada pengembalian dana baru</pre>
+<p>Susunan ini disebut <b>Gherkin</b>. Baris pertama menyatakan kata kuncinya berbahasa Indonesia. Ada alat yang bisa membaca susunan ini sebagai test, tetapi kamu tidak membutuhkannya. Manfaat utamanya adalah memaksa kita menulis keadaan awal dan hasil yang bisa dihitung.</p>
+<p>Perhatikan tiga hal di contoh pertama:</p>
+<ul>
+<li><b>Hasilnya bukan satu.</b> Status, stok, dan pengembalian dana semuanya berubah. Dimas tidak terpikir tentang stok sampai membaca baris kedua dari bawah.</li>
+<li><b>Angkanya bisa dihitung.</b> 1 x Rp120.000 ditambah 2 x Rp25.000 sama dengan Rp170.000. Stok panci dari 4 menjadi 5, spatula dari 10 menjadi 12.</li>
+<li><b>Tidak ada tombol atau layar.</b> Contohnya tetap benar walaupun tampilannya diganti.</li>
+</ul>
+<p>Contoh kedua sama pentingnya, karena menyebut apa yang <b>tidak</b> boleh berubah. Untuk setiap aturan, tulis paling sedikit satu contoh yang berhasil dan satu yang ditolak.</p>
+<h4>Contoh di sekitar batas</h4>
+<p>Kesalahan sering bersembunyi tepat di batas. Kalau aturannya "24 jam", periksa tepat sebelum, tepat pada, dan tepat sesudahnya. Pesanan ini dibuat Senin jam 10:00, dan mutasinya sudah diperiksa:</p>
+<div class="scroll"><table>
+<tr><th>Keadaan saat diperiksa</th><th>Boleh dibatalkan toko karena belum dibayar?</th></tr>
+<tr><td>Selasa 09:59, belum ada uang</td><td>Belum</td></tr>
+<tr><td>Selasa 10:00, belum ada uang</td><td>Belum. "Paling lambat 24 jam" berarti tepat 24 jam masih berlaku.</td></tr>
+<tr><td>Selasa 10:01, belum ada uang</td><td>Boleh</td></tr>
+<tr><td>Selasa 10:01, uang penuh sudah masuk</td><td>Tidak. Tandai "dibayar", walaupun uangnya baru masuk jam 10:01.</td></tr>
+</table></div>
+<p>Baris terakhir menimbulkan pertanyaan bagus: bukankah pembayarannya terlambat? Benar, tetapi pesanannya belum dibatalkan dan stoknya masih disisihkan. Menolak uangnya hanya merepotkan kedua pihak. Lewat 24 jam memberi toko <b>hak</b> untuk membatalkan, bukan kewajiban.</p>
+<h4>Aturan dan contoh saling melengkapi</h4>
+<p>Contoh saja tidak cukup, karena pembaca harus menebak aturan umumnya. Aturan saja juga tidak cukup, karena bisa ditafsirkan berbeda. Tulis aturannya, lalu beri contoh untuk bagian yang paling mudah disalahpahami.</p>
+<p>Cara cepat mengumpulkannya adalah <b>Example Mapping</b>. Kumpulkan tiga orang dengan peran berbeda, lalu pakai empat warna kartu: kuning untuk user story, biru untuk aturan, hijau untuk contoh, dan merah untuk pertanyaan yang belum terjawab. Banyak kartu merah berarti ceritanya belum siap dibuat. Banyak kartu biru berarti ceritanya mungkin terlalu besar dan perlu dipecah.</p>
+
+<h3 id="k-status">Status pesanan: tabel perpindahan yang diizinkan</h3>
+<p><b>Status</b> menunjukkan di mana sebuah pesanan berada sekarang. Setiap pesanan punya tepat satu status. Toko ini membutuhkan lima:</p>
+<div class="scroll"><table>
+<tr><th>Di kode</th><th>Di layar</th><th>Artinya</th></tr>
+<tr><td><code>pending_payment</code></td><td>Menunggu pembayaran</td><td>Pesanan tercatat, stok sudah disisihkan, uang penuh belum terlihat di mutasi</td></tr>
+<tr><td><code>paid</code></td><td>Dibayar</td><td>Uang penuh sudah diterima, paket belum diserahkan ke kurir</td></tr>
+<tr><td><code>shipped</code></td><td>Dikirim</td><td>Paket sudah diserahkan ke kurir</td></tr>
+<tr><td><code>completed</code></td><td>Selesai</td><td>Paket sudah diterima pembeli</td></tr>
+<tr><td><code>cancelled</code></td><td>Dibatalkan</td><td>Dihentikan sebelum dikirim, stok sudah kembali</td></tr>
+</table></div>
+<p>Daftar nama saja belum cukup. Yang mencegah kekacauan adalah daftar <b>perpindahan</b>: dari mana, ke mana, siapa yang melakukannya, dan apa akibatnya.</p>
+<div class="scroll"><table>
+<tr><th>Dari</th><th>Ke</th><th>Dilakukan oleh</th><th>Syarat</th><th>Yang ikut terjadi</th></tr>
+<tr><td>(baru)</td><td><code>pending_payment</code></td><td>Pembeli lewat formulir, atau Bu Ratna untuk pesanan chat</td><td>Stok semua barang cukup (A1)</td><td>Stok berkurang (A2), total ditetapkan (A3)</td></tr>
+<tr><td><code>pending_payment</code></td><td><code>paid</code></td><td>Bu Ratna</td><td>Uang penuh terlihat di mutasi (A6)</td><td>Muncul di daftar kirim gudang</td></tr>
+<tr><td><code>pending_payment</code></td><td><code>cancelled</code></td><td>Bu Ratna</td><td>Pembeli meminta (A7), atau alasan toko di A8</td><td>Stok kembali (A10). Uang yang sudah masuk sebagian dikembalikan (A12).</td></tr>
+<tr><td><code>paid</code></td><td><code>shipped</code></td><td>Staf gudang</td><td>Paket diserahkan ke kurir</td><td>Nomor resi dicatat</td></tr>
+<tr><td><code>paid</code></td><td><code>cancelled</code></td><td>Bu Ratna</td><td>Pembeli meminta (A7), atau barang tidak bisa dikirim (A8)</td><td>Stok kembali (A10), pengembalian dana dicatat (A12)</td></tr>
+<tr><td><code>shipped</code></td><td><code>completed</code></td><td>Staf gudang</td><td>Kurir melaporkan paket diterima</td><td>Waktu diterima dicatat</td></tr>
+</table></div>
+<p><b>Perpindahan yang tidak ada di tabel berarti dilarang.</b> Kalimat ini harus tertulis di spesifikasi. Tanpa itu, Dimas tidak tahu apakah <code>pending_payment</code> ke <code>shipped</code> dilarang atau hanya lupa ditulis.</p>
+<p>Tabel yang sama lebih mudah dilihat sebagai gambar, yang disebut <b>state diagram</b>:</p>
+<div class="scroll"><svg width="330" height="356" viewBox="0 0 330 356" role="img" aria-label="Diagram status. Pesanan dibuat sebagai pending_payment. Dari sana menjadi paid atau cancelled. Dari paid menjadi shipped atau cancelled. Dari shipped menjadi completed. Status completed dan cancelled adalah akhir." fill="none" stroke="currentColor" stroke-width="1.4" font-size="13">
+<defs><marker id="panah-status" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor" stroke="none"></path></marker></defs>
+<circle cx="72" cy="9" r="6" fill="currentColor"></circle>
+<path d="M72 15V46" marker-end="url(#panah-status)"></path>
+<text x="82" y="34.5" text-anchor="start" fill="currentColor" stroke="none" font-size="12">pesanan dibuat</text>
+<rect x="2" y="48" width="140" height="36" rx="6"></rect>
+<text x="72.0" y="70.5" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">pending_payment</text>
+<rect x="2" y="138" width="140" height="36" rx="6"></rect>
+<text x="72.0" y="160.5" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">paid</text>
+<rect x="2" y="228" width="140" height="36" rx="6"></rect>
+<text x="72.0" y="250.5" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">shipped</text>
+<rect x="2" y="318" width="140" height="36" rx="6"></rect>
+<text x="72.0" y="340.5" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">completed</text>
+<path d="M72 84V136" marker-end="url(#panah-status)"></path>
+<text x="82" y="115.5" text-anchor="start" fill="currentColor" stroke="none" font-size="12">uang penuh diterima</text>
+<path d="M72 174V226" marker-end="url(#panah-status)"></path>
+<text x="82" y="205.5" text-anchor="start" fill="currentColor" stroke="none" font-size="12">diserahkan ke kurir</text>
+<path d="M72 264V316" marker-end="url(#panah-status)"></path>
+<text x="82" y="295.5" text-anchor="start" fill="currentColor" stroke="none" font-size="12">diterima pembeli</text>
+<rect x="232" y="138" width="96" height="36" rx="6"></rect>
+<text x="280.0" y="160.5" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">cancelled</text>
+<path d="M142 66H280V136" marker-end="url(#panah-status)"></path>
+<text x="212" y="60.5" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">dibatalkan</text>
+<path d="M142 156H230" marker-end="url(#panah-status)"></path>
+<text x="186" y="150.5" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">dibatalkan</text>
+
+</svg></div>
+<p>Status <code>completed</code> dan <code>cancelled</code> tidak punya panah keluar. Keduanya status akhir. Pembeli yang berubah pikiran setelah batal harus membuat pesanan baru, karena barangnya mungkin sudah dipesan orang lain.</p>
+<h4>Kapan sesuatu perlu menjadi status?</h4>
+<p>Staf gudang mengusulkan status "dibungkus". Uji dengan satu pertanyaan: <b>aturan apa yang berubah karenanya?</b> Pesanan yang sudah dibungkus masih boleh batal dan alamatnya masih boleh diganti, sama seperti <code>paid</code>. Jadi "dibungkus" belum perlu. Status tambahan berarti baris tambahan di tabel, dan kemungkinan salah tambahan.</p>
+<p>Usulan lain adalah status "dana dikembalikan". Ini juga ditolak, tetapi alasannya berbeda. Pesanan batal bisa berada dalam dua keadaan sekaligus: pesanannya sudah berhenti, sedangkan uangnya belum ditransfer. Pesanan yang sudah selesai pun bisa mendapat pengembalian dana (A16). Karena pesanan dan uangnya berjalan sendiri-sendiri, pengembalian dana dicatat terpisah, dengan statusnya sendiri.</p>
+<p class="note"><b>Data latihan kursus</b> sudah disiapkan dengan empat status: <code>paid</code>, <code>shipped</code>, <code>completed</code>, dan <code>cancelled</code>. Isinya tidak memuat pesanan yang menunggu pembayaran, dan tidak memuat pesanan yang batal setelah dibayar.</p>
+
+<h3 id="k-batal">Pembatalan: siapa meminta, kapan, dan akibatnya</h3>
+<p>Sekarang pertanyaan di Kasus bisa dijawab dengan tabel. Satu baris untuk setiap keadaan, tanpa ada yang terlewat:</p>
+<div class="scroll"><table>
+<tr><th>Status saat diminta</th><th>Uang diterima</th><th>Hasil</th><th>Stok</th><th>Pengembalian dana</th></tr>
+<tr><td><code>pending_payment</code></td><td>Belum ada</td><td>Batal</td><td>Kembali</td><td>Tidak ada</td></tr>
+<tr><td><code>pending_payment</code></td><td>Sebagian</td><td>Batal</td><td>Kembali</td><td>Sebesar yang diterima</td></tr>
+<tr><td><code>paid</code></td><td>Penuh</td><td>Batal</td><td>Kembali</td><td>Sebesar yang diterima</td></tr>
+<tr><td><code>shipped</code></td><td>Penuh</td><td>Ditolak</td><td>Tetap</td><td>Hanya lewat A16, misalnya jika paketnya hilang</td></tr>
+<tr><td><code>completed</code></td><td>Penuh</td><td>Ditolak</td><td>Tetap</td><td>Hanya lewat A16</td></tr>
+<tr><td><code>cancelled</code></td><td>Apa pun</td><td>Ditolak, sudah batal</td><td>Tetap, tidak ditambah lagi</td><td>Tidak dibuat lagi</td></tr>
+</table></div>
+<p>Untuk Tika: statusnya <code>paid</code>, karena paket baru dibungkus dan belum diserahkan ke kurir. Jadi pesanannya batal, stok panci bertambah 1, stok spatula bertambah 2, dan Rp170.000 kembali penuh. Staf gudang membuka lagi bungkusnya. Pertanyaan staf gudang tentang Hendra juga terjawab: potongan minggu lalu tidak sesuai A12, jadi Bu Ratna mengembalikan sisanya.</p>
+<p>Di website versi pertama, pembeli belum punya akun. Karena itu, permintaan batal tetap dikirim lewat chat, dan Bu Ratna yang menjalankannya di halaman admin. Sebelum itu, Bu Ratna mencocokkan nomor pesanan <b>dan</b> nomor HP pemesan. Tanpa pemeriksaan ini, siapa pun yang melihat nomor di struk bisa membatalkan pesanan orang lain.</p>
+<p>Tolak dengan kalimat yang menolong, bukan "gagal":</p>
+<pre>Pesanan 1043 sudah dikirim, jadi tidak bisa dibatalkan.
+Jika barangnya salah atau rusak, laporkan paling lambat
+2 hari kerja setelah diterima.</pre>
+
+<h3 id="k-dana">Pengembalian dana: uang punya catatannya sendiri</h3>
+<p>Membatalkan pesanan terjadi seketika. Mengirim uang butuh waktu, dilakukan orang, dan bisa gagal. Kalau hanya ada catatan "batal", tidak ada yang tahu uang siapa yang belum dikirim. Jadi setiap pengembalian dana dicatat dengan isi berikut:</p>
+<div class="scroll"><table>
+<tr><th>Yang dicatat</th><th>Contoh</th></tr>
+<tr><td>Nomor pesanan</td><td>1042</td></tr>
+<tr><td>Jumlah</td><td>Rp170.000</td></tr>
+<tr><td>Alasan</td><td>Dibatalkan pembeli</td></tr>
+<tr><td>Status</td><td><code>pending</code> (belum ditransfer), lalu <code>sent</code> (sudah ditransfer)</td></tr>
+<tr><td>Waktu dicatat dan waktu ditransfer</td><td>Senin 13:10, Senin 16:40</td></tr>
+<tr><td>Nomor referensi transfer</td><td>Dari bank, diisi saat menjadi <code>sent</code></td></tr>
+</table></div>
+<p>Halaman admin menampilkan semua yang <code>pending</code>, diurutkan dari yang paling lama. Itulah jawaban untuk user story S2.</p>
+<p><b>Jangan menandai <code>sent</code> sebelum bank menyatakan transfernya berhasil.</b> Kalau ditandai lebih dulu dan transfernya gagal, pembeli tidak menerima uang dan tidak ada yang mencarinya lagi.</p>
+<p>Batas 2 hari kerja juga perlu contoh. Pesanan dibatalkan Jumat siang. Hari kerja pertama sesudahnya Senin, yang kedua Selasa. Jadi uangnya dikirim paling lambat Selasa, asalkan keduanya bukan hari libur nasional.</p>
+<h4>Mengapa ke rekening asal?</h4>
+<p>Karena penipu bisa mengaku sebagai pembeli lalu meminta uangnya dikirim ke rekening lain. Rekening asal terlihat di mutasi, jadi Bu Ratna tidak perlu mempercayai isi chat. Nomor rekening itu juga tidak perlu disalin ke website: data yang tidak disimpan tidak bisa bocor. Untuk mengembalikan uang, toko tidak pernah membutuhkan PIN, OTP, atau password pembeli.</p>
+<h4>Berapa biayanya?</h4>
+<p>Anggap ada 2 pengembalian dana per minggu dan biaya setiap transfer Rp2.500. Kedua angka ini anggapan untuk menghitung, jadi ganti dengan angka dari bank dan catatan tokomu:</p>
+<pre>2 x Rp2.500 x 52 / 12    = Rp21.667 per bulan</pre>
+<p>Sekitar Rp22 ribu per bulan. Yang jauh lebih mahal adalah waktu Bu Ratna untuk berdebat dengan pembeli setiap kali tidak ada aturan. Karena itu A12 tidak memotong biaya transfer: potongan sekecil itu hanya menambah pertanyaan.</p>
+<div class="quote"><b>Bu Ratna <span>Pemilik toko</span></b>Dua puluh ribuan sebulan, saya setuju ditanggung toko. Yang penting jangan sampai uangnya dikirim dua kali.</div>
+
+<h3 id="k-tepi">Kasus tepi dan kegagalan: apa yang bisa salah?</h3>
+<p>Jalan yang mulus biasanya disebut <b>happy path</b>: pesan, bayar, kirim, terima. <b>Kasus tepi</b> adalah keadaan yang jarang tetapi mungkin terjadi, sering tepat di batas aturan. Kegagalan adalah saat sesuatu di luar kendali rusak: internet, bank, atau server.</p>
+<p>Kamu tidak perlu menunggu ilham untuk menemukannya. Ambil satu langkah, lalu lewati daftar pertanyaan ini:</p>
+<div class="scroll"><table>
+<tr><th>Tanyakan</th><th>Di Sudut Dapur</th><th>Yang harus terjadi</th></tr>
+<tr><td>Bagaimana jika <b>kosong atau nol</b>?</td><td>Pesanan tanpa barang, atau jumlahnya 0</td><td>Ditolak, tidak mendapat nomor</td></tr>
+<tr><td>Bagaimana jika <b>dua kali</b>?</td><td>Bu Ratna menekan "Batalkan" dua kali</td><td>Yang kedua ditolak. Stok dan uang tidak kembali dua kali (A9, A10).</td></tr>
+<tr><td>Bagaimana jika <b>bersamaan</b>?</td><td>Bu Ratna membatalkan saat gudang menandai "dikirim"</td><td>Yang tersimpan lebih dulu berlaku. Yang kedua ditolak, karena statusnya diperiksa lagi tepat saat disimpan.</td></tr>
+<tr><td>Bagaimana jika <b>urutannya terbalik</b>?</td><td>Uang masuk setelah pesanan dibatalkan</td><td>Pesanan tetap batal, uangnya dikembalikan (A15)</td></tr>
+<tr><td>Bagaimana jika <b>hanya sebagian</b>?</td><td>Transfer Rp150.000, padahal totalnya Rp170.000</td><td>Tetap <code>pending_payment</code>. Bu Ratna meminta kekurangannya. Jika lewat 24 jam dan dibatalkan, Rp150.000 kembali.</td></tr>
+<tr><td>Bagaimana jika <b>berlebih</b>?</td><td>Transfer Rp175.000 untuk Rp170.000</td><td>Pesanan <code>paid</code>, Rp5.000 dikembalikan (A15)</td></tr>
+<tr><td>Bagaimana jika <b>berhenti di tengah</b>?</td><td>Server mati setelah status berubah, sebelum stok kembali</td><td>Status, stok, dan catatan pengembalian dana berubah semuanya, atau tidak sama sekali</td></tr>
+<tr><td>Bagaimana jika <b>pihak lain gagal</b>?</td><td>Bank menolak transfer karena rekening asal sudah ditutup</td><td>Pengembalian dana tetap <code>pending</code>. Bu Ratna meminta rekening lain dengan nama pemilik yang sama.</td></tr>
+<tr><td>Bagaimana jika <b>dunia nyata berbeda</b>?</td><td>Stok tercatat 1, tetapi barangnya pecah di gudang</td><td>Toko membatalkan (A8), stok kembali (A10), lalu Bu Ratna mengoreksi stok ke jumlah yang benar</td></tr>
+<tr><td>Bagaimana jika <b>orang yang salah</b>?</td><td>Orang lain meminta batal dengan nomor pesanan Tika</td><td>Tidak diproses, karena nomor HP pemesannya tidak cocok</td></tr>
+</table></div>
+<p>Baris "berhenti di tengah" dan "bersamaan" hanya menyatakan hasil yang diinginkan. Cara membuatnya di database dibahas di <a href="../index.html#p16">pelajaran 16</a>.</p>
+<h4>Alamat salah</h4>
+<p>Pembeli yang menyadari alamatnya salah sebelum paket dikirim cukup memberi tahu lewat chat, dan Bu Ratna memperbaikinya (A4). Setelah dikirim, alamat di pesanan tidak diubah. Gudang menghubungi kurir. Jika paketnya kembali, paket dikirim ulang dengan resi baru, dan statusnya tetap <code>shipped</code>.</p>
+<h4>Saat internet atau website mati</h4>
+<ul>
+<li><b>Internet toko mati, website hidup.</b> Pembeli tetap bisa memesan, tetapi gudang tidak bisa melihat pembatalan terbaru. Jadi gudang tidak menyerahkan paket ke kurir sebelum statusnya diperiksa, misalnya memakai internet HP.</li>
+<li><b>Website mati.</b> Pesanan diterima lewat chat dan ditulis di kertas bersama jamnya. Setelah website hidup, Bu Ratna memasukkannya satu per satu. Jika stoknya ternyata sudah habis, A1 berlaku dan pembelinya langsung dikabari.</li>
+</ul>
+<p>Tidak semua kasus tepi perlu dibuatkan program. Pilih satu dari tiga jawaban: <b>ditangani sistem, ditangani orang, atau diterima risikonya</b>. Rekening yang ditutup cukup ditangani orang, karena jarang terjadi. Stok yang kembali dua kali harus ditangani sistem, karena tidak ada yang akan menyadarinya. Yang tidak boleh adalah tidak menulis jawabannya.</p>
+
+<h3 id="k-diagram">Diagram: alur dan urutan pesan</h3>
+<p>Diagram dipakai saat tulisan sulit diikuti, terutama kalau ada cabang atau banyak pihak. Dua jenis ini paling sering kamu temui.</p>
+<h4>Diagram alur: keputusan apa yang diambil?</h4>
+<p><b>Diagram alur</b> (flowchart) menunjukkan langkah dan cabangnya. Kotak berarti langkah, belah ketupat berarti pertanyaan, dan panah menunjukkan langkah berikutnya. Ini alur saat pembeli meminta batal:</p>
+<div class="scroll"><svg width="334" height="664" viewBox="0 0 334 664" role="img" aria-label="Diagram alur pembatalan. Cocokkan nomor pesanan dan HP. Jika tidak cocok, tanyakan lagi. Jika statusnya bukan pending_payment atau paid, tolak. Selain itu batalkan dan kembalikan stok. Jika ada uang yang sudah diterima, catat pengembalian dana, transfer, lalu tandai sent." fill="none" stroke="currentColor" stroke-width="1.4" font-size="13">
+<defs><marker id="panah-alur" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor" stroke="none"></path></marker></defs>
+<rect x="6" y="2" width="184" height="40" rx="6"></rect>
+<text x="98.0" y="18.5" text-anchor="middle" fill="currentColor" stroke="none">Pembeli minta batal</text>
+<text x="98.0" y="34.5" text-anchor="middle" fill="currentColor" stroke="none">lewat chat</text>
+<path d="M98 42V60" marker-end="url(#panah-alur)"></path>
+<path d="M98 61.0L194.0 108L98 155.0L2.0 108z"></path>
+<text x="98" y="104.5" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">Nomor pesanan</text>
+<text x="98" y="120.5" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">dan HP cocok?</text>
+<path d="M194 108H234" marker-end="url(#panah-alur)"></path>
+<text x="213" y="101.5" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">Tidak</text>
+<rect x="236" y="82" width="96" height="52" rx="6"></rect>
+<text x="284" y="104.5" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">Tanyakan lagi,</text>
+<text x="284" y="120.5" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">jangan diproses</text>
+<path d="M98 155V180" marker-end="url(#panah-alur)"></path>
+<text x="107" y="170.5" text-anchor="start" fill="currentColor" stroke="none" font-size="12">Ya</text>
+<path d="M98 181.0L194.0 233L98 285.0L2.0 233z"></path>
+<text x="98" y="221.5" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">Status masih</text>
+<text x="98" y="237.5" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">pending_payment</text>
+<text x="98" y="253.5" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">atau paid?</text>
+<path d="M194 233H234" marker-end="url(#panah-alur)"></path>
+<text x="213" y="226.5" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">Tidak</text>
+<rect x="236" y="207" width="96" height="52" rx="6"></rect>
+<text x="284" y="229.5" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">Tolak, jelaskan</text>
+<text x="284" y="245.5" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">cara melapor</text>
+<path d="M98 285V310" marker-end="url(#panah-alur)"></path>
+<text x="107" y="300.5" text-anchor="start" fill="currentColor" stroke="none" font-size="12">Ya</text>
+<rect x="6" y="312" width="184" height="40" rx="6"></rect>
+<text x="98.0" y="336.5" text-anchor="middle" fill="currentColor" stroke="none">Batalkan, stok kembali</text>
+<path d="M98 352V370" marker-end="url(#panah-alur)"></path>
+<path d="M98 371.0L194.0 418L98 465.0L2.0 418z"></path>
+<text x="98" y="414.5" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">Ada uang yang</text>
+<text x="98" y="430.5" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">sudah diterima?</text>
+<path d="M98 465V490" marker-end="url(#panah-alur)"></path>
+<text x="107" y="480.5" text-anchor="start" fill="currentColor" stroke="none" font-size="12">Ya</text>
+<rect x="6" y="492" width="184" height="40" rx="6"></rect>
+<text x="98.0" y="508.5" text-anchor="middle" fill="currentColor" stroke="none">Catat pengembalian</text>
+<text x="98.0" y="524.5" text-anchor="middle" fill="currentColor" stroke="none">dana pending</text>
+<path d="M98 532V552" marker-end="url(#panah-alur)"></path>
+<rect x="6" y="554" width="184" height="40" rx="6"></rect>
+<text x="98.0" y="578.5" text-anchor="middle" fill="currentColor" stroke="none">Transfer, lalu tandai sent</text>
+<path d="M194 418H284V624" marker-end="url(#panah-alur)"></path>
+<text x="213" y="411.5" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">Tidak</text>
+<rect x="236" y="626" width="96" height="36" rx="18"></rect>
+<text x="284.0" y="648.5" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">Selesai</text>
+<path d="M98 594V644H234" marker-end="url(#panah-alur)"></path>
+
+</svg></div>
+<p>Periksa dua hal di setiap diagram alur. Setiap belah ketupat harus punya jalan keluar untuk semua jawabannya. Setiap jalan juga harus berakhir di suatu tempat. Cabang "Tidak" yang lupa digambar biasanya juga lupa dibuat.</p>
+<h4>Sequence diagram: siapa mengirim apa, dan kapan?</h4>
+<p><b>Sequence diagram</b> menunjukkan percakapan antara beberapa pihak. Setiap pihak punya garis tegak, dan waktu berjalan dari atas ke bawah. Panah penuh adalah permintaan, panah putus-putus adalah jawaban atau kabar.</p>
+<div class="scroll"><svg width="560" height="488" viewBox="0 0 560 488" role="img" aria-label="Sequence diagram pembatalan. Pembeli meminta ke Bu Ratna, Bu Ratna membatalkan di website, website memeriksa status. Jika masih boleh, website membatalkan, Bu Ratna mentransfer lewat bank, menandai sent, lalu mengabari pembeli. Jika tidak boleh, website menolak dengan alasan." fill="none" stroke="currentColor" stroke-width="1.4" font-size="13">
+<defs><marker id="panah-urutan" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor" stroke="none"></path></marker></defs>
+<rect x="6" y="2" width="88" height="30" rx="6"></rect>
+<text x="50.0" y="21.5" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">Pembeli</text>
+<path d="M50 32V486" stroke-opacity=".45" stroke-dasharray="3 4"></path>
+<rect x="161" y="2" width="88" height="30" rx="6"></rect>
+<text x="205.0" y="21.5" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">Bu Ratna</text>
+<path d="M205 32V486" stroke-opacity=".45" stroke-dasharray="3 4"></path>
+<rect x="316" y="2" width="88" height="30" rx="6"></rect>
+<text x="360.0" y="21.5" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">Website</text>
+<path d="M360 32V486" stroke-opacity=".45" stroke-dasharray="3 4"></path>
+<rect x="466" y="2" width="88" height="30" rx="6"></rect>
+<text x="510.0" y="21.5" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">Bank</text>
+<path d="M510 32V486" stroke-opacity=".45" stroke-dasharray="3 4"></path>
+<path d="M50 62H203" marker-end="url(#panah-urutan)"></path>
+<text x="127.5" y="56.5" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">Minta batal 1042</text>
+<path d="M205 92H358" marker-end="url(#panah-urutan)"></path>
+<text x="282.5" y="86.5" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">Batalkan 1042</text>
+<path d="M360 106H392V124H362" marker-end="url(#panah-urutan)"></path>
+<text x="398" y="119.5" text-anchor="start" fill="currentColor" stroke="none" font-size="12">Periksa status</text>
+<rect x="2" y="138" width="554" height="344" rx="4" stroke-opacity=".6"></rect>
+<text x="10" y="156.5" text-anchor="start" fill="currentColor" stroke="none" font-weight="600" font-size="12">Jika pending_payment atau paid</text>
+<path d="M360 188H207" marker-end="url(#panah-urutan)" stroke-dasharray="5 4"></path>
+<text x="282.5" y="182.5" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">Batal, kembalikan uang</text>
+<path d="M205 218H52" marker-end="url(#panah-urutan)" stroke-dasharray="5 4"></path>
+<text x="127.5" y="212.5" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">Pesanan batal</text>
+<path d="M205 250H508" marker-end="url(#panah-urutan)"></path>
+<text x="357.5" y="244.5" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">Transfer Rp170.000</text>
+<path d="M510 282H207" marker-end="url(#panah-urutan)" stroke-dasharray="5 4"></path>
+<text x="357.5" y="276.5" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">Nomor referensi</text>
+<path d="M205 314H358" marker-end="url(#panah-urutan)"></path>
+<text x="282.5" y="308.5" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">Tandai sent</text>
+<path d="M205 346H52" marker-end="url(#panah-urutan)" stroke-dasharray="5 4"></path>
+<text x="127.5" y="340.5" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">Uang sudah dikirim</text>
+<path d="M2 366H556" stroke-dasharray="5 4" stroke-opacity=".6"></path>
+<text x="10" y="386.5" text-anchor="start" fill="currentColor" stroke="none" font-weight="600" font-size="12">Jika shipped, completed, atau cancelled</text>
+<path d="M360 424H207" marker-end="url(#panah-urutan)" stroke-dasharray="5 4"></path>
+<text x="282.5" y="418.5" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">Ditolak, dengan alasan</text>
+<path d="M205 458H52" marker-end="url(#panah-urutan)" stroke-dasharray="5 4"></path>
+<text x="127.5" y="452.5" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">Tidak bisa batal</text>
+
+</svg></div>
+<p>Dari gambar ini terlihat sesuatu yang tidak tampak di diagram alur: website tidak pernah berbicara dengan bank. Transfer dilakukan Bu Ratna. Jadi kalau Bu Ratna lupa, tidak ada sistem lain yang mengingatkan, kecuali daftar <code>pending</code>.</p>
+<h4>Diagram yang ditulis sebagai teks</h4>
+<p>Diagram sebagai gambar sulit diubah dan sulit dibandingkan. Dengan <b>Mermaid</b>, diagram ditulis sebagai teks, lalu alatnya yang menggambar. Teksnya bisa disimpan di Git bersama spesifikasi, dan GitHub langsung menampilkannya sebagai gambar. Inilah diagram alur tadi:</p>
+<pre>flowchart TD
+  A[Pembeli minta batal lewat chat] --&gt; B{Nomor pesanan dan HP cocok?}
+  B -- Tidak --&gt; C[Tanyakan lagi, jangan diproses]
+  B -- Ya --&gt; D{Status masih pending_payment atau paid?}
+  D -- Tidak --&gt; E[Tolak, jelaskan cara melapor]
+  D -- Ya --&gt; F[Batalkan, stok kembali]
+  F --&gt; G{Ada uang yang sudah diterima?}
+  G -- Tidak --&gt; H[Selesai]
+  G -- Ya --&gt; I[Catat pengembalian dana pending]
+  I --&gt; J[Transfer, lalu tandai sent]
+  J --&gt; H</pre>
+<p>Dan ini sequence diagram-nya. Tanda <code>-&gt;&gt;</code> membuat panah penuh, <code>--&gt;&gt;</code> panah putus-putus, sedangkan <code>alt</code> dan <code>else</code> membuat dua kemungkinan:</p>
+<pre>sequenceDiagram
+  participant P as Pembeli
+  participant R as Bu Ratna
+  participant W as Website
+  participant K as Bank
+  P-&gt;&gt;R: Minta batal pesanan 1042
+  R-&gt;&gt;W: Batalkan pesanan 1042
+  W-&gt;&gt;W: Periksa status
+  alt pending_payment atau paid
+    W--&gt;&gt;R: Batal, kembalikan Rp170.000
+    R--&gt;&gt;P: Pesanan batal
+    R-&gt;&gt;K: Transfer Rp170.000
+    K--&gt;&gt;R: Nomor referensi
+    R-&gt;&gt;W: Tandai sent
+    R--&gt;&gt;P: Uang sudah dikirim
+  else shipped, completed, atau cancelled
+    W--&gt;&gt;R: Ditolak, beserta alasannya
+    R--&gt;&gt;P: Tidak bisa dibatalkan
+  end</pre>
+<p>State diagram juga bisa ditulis dengan cara yang sama, dimulai dengan <code>stateDiagram-v2</code>. Hasil gambarnya tidak akan persis seperti di halaman ini, karena tata letaknya diatur Mermaid.</p>
+<p>Satu diagram untuk satu pertanyaan. Kalau satu gambar memuat seluruh toko, tidak ada yang membacanya. Kalau diagram dan tabel berbeda, tim harus tahu mana yang berlaku. Di spesifikasi ini tabel status yang berlaku, dan diagram hanya membantu membacanya.</p>
+
+<h3 id="k-luar">Di luar lingkup: yang sengaja tidak dibuat</h3>
+<p>Di pelajaran 8 kamu mencatat hal yang tidak masuk versi pertama untuk seluruh website. Spesifikasi melakukan hal yang sama, tetapi lebih rinci, untuk bagian yang sedang ditulis:</p>
+<div class="scroll"><table>
+<tr><th>Tidak dibuat sekarang</th><th>Alasan</th><th>Sementara ini</th></tr>
+<tr><td>Tombol "Batalkan" untuk pembeli</td><td>Tanpa akun, website sulit memastikan siapa yang menekannya</td><td>Lewat chat</td></tr>
+<tr><td>Membatalkan sebagian isi pesanan</td><td>Total dan pengembaliannya menjadi rumit, dan permintaannya jarang</td><td>Batalkan semuanya, lalu pesan lagi</td></tr>
+<tr><td>Pembatalan otomatis setelah 24 jam</td><td>Uangnya mungkin sudah masuk tetapi belum dicocokkan</td><td>Bu Ratna memeriksa daftar yang lewat batas setiap pagi</td></tr>
+<tr><td>Transfer pengembalian otomatis</td><td>Dua kali seminggu masih sanggup dikerjakan tangan</td><td>Bu Ratna mentransfer</td></tr>
+<tr><td>Diskon dan voucher</td><td>Belum ada aturannya</td><td>Tidak ada diskon</td></tr>
+<tr><td>COD dan e-wallet</td><td>Transfer cukup untuk 20 pesanan per hari</td><td>Hanya transfer</td></tr>
+</table></div>
+<p>Kolom terakhir penting. "Tidak dibuat" tidak berarti kejadiannya tidak ada, jadi tulis apa yang dilakukan orang sampai fiturnya ada.</p>
+<h4>Pertanyaan terbuka</h4>
+<p>Yang belum terjawab ditulis juga, lengkap dengan siapa yang harus menjawab dan kapan:</p>
+<div class="scroll"><table>
+<tr><th>No</th><th>Pertanyaan</th><th>Penjawab</th><th>Paling lambat</th></tr>
+<tr><td>T1</td><td>Paket kembali ke gudang, dan pembelinya tidak bisa dihubungi. Berapa lama barangnya disimpan, dan uangnya bagaimana?</td><td>Bu Ratna</td><td>Sebelum rilis</td></tr>
+</table></div>
+<p>T1 tidak menghalangi Dimas mulai bekerja, karena statusnya tetap <code>shipped</code> dan ditangani orang. Pertanyaan yang jawabannya bisa mengubah tabel status atau jumlah uang harus dijawab lebih dulu.</p>
+
+<h3 id="k-setuju">Persetujuan: yang memutuskan benar-benar membaca</h3>
+<p><b>Persetujuan</b> berarti orang yang berwenang menerima akibat dari aturan ini. Bukan sekadar "sudah dikirim filenya". Setiap orang memeriksa bagian yang ia pahami:</p>
+<div class="scroll"><table>
+<tr><th>Siapa</th><th>Yang diperiksa</th></tr>
+<tr><td>Bu Ratna</td><td>Aturan, uang, dan yang tidak dibuat. Keputusan akhir ada di sini.</td></tr>
+<tr><td>Staf gudang</td><td>Arti "dikirim", stok, dan langkah saat internet mati</td></tr>
+<tr><td>Dimas</td><td>Apakah semuanya bisa dibuat dalam waktu yang ada, dan keadaan apa yang belum disebut</td></tr>
+</table></div>
+<p>Jangan meminta mereka membaca sendiri lalu menjawab "oke". Bacakan contohnya, tutup bagian "Maka", lalu tanya: "Menurut Ibu, apa yang terjadi?" Kalau jawabannya berbeda dari yang tertulis, aturannya belum disepakati.</p>
+<p>Kamu mengulang lima keadaan dari percobaan pertama, lagi-lagi secara terpisah. Kali ini lima dari lima jawabannya sama. Itulah tanda spesifikasinya bekerja, bukan jumlah halamannya.</p>
+<p>Catat hasilnya di bagian atas dokumen:</p>
+<pre>SPESIFIKASI: pesanan, pembayaran, dan pembatalan
+
+Versi      : 1.0
+Status     : disetujui
+Disetujui  : Bu Ratna, lewat chat, Kamis 15:20
+Diperiksa  : staf gudang, Dimas
+Berlaku    : website versi pertama
+
+1. User story        S1 sampai S3
+2. Istilah           9 istilah
+3. Aturan            A1 sampai A16
+4. Status            5 status, 6 perpindahan
+5. Contoh            per aturan yang rawan salah
+6. Kasus tepi        10 keadaan
+7. Di luar lingkup   6 hal
+8. Pertanyaan        T1
+9. Perubahan         kosong</pre>
+<p>Panjangnya beberapa halaman saja, dan ditulis dalam dua sore. Setiap bagiannya sudah kamu susun di halaman ini.</p>
+<div class="quote"><b>Dimas <span>Developer</span></b>Yang saya baca pertama selalu tabel status dan contohnya. Dari situ saya tahu test apa yang harus lulus. Kalau ada keadaan yang tidak ada di tabel, saya bertanya, bukan menebak.</div>
+
+<h3 id="k-ubah">Mencatat perubahan: apa, mengapa, dan siapa yang setuju</h3>
+<p>Persetujuan tidak membekukan aturan. Di versi 1.0, batas bayarnya masih 48 jam. Sebelum Dimas sampai ke bagian itu, wajan terakhir tertahan dua hari oleh pesanan chat yang akhirnya tidak dibayar, sementara Wulan ingin membelinya. Bu Ratna memendekkannya menjadi 24 jam. Itulah A5 yang kamu baca di atas.</p>
+<p>Mengganti angkanya mudah. Yang sering terlupa adalah memberi tahu orang dan mengubah hal lain yang bergantung padanya. Jadi catat setiap perubahan aturan:</p>
+<div class="scroll"><table>
+<tr><th>Versi</th><th>Yang berubah</th><th>Alasan</th><th>Disetujui</th></tr>
+<tr><td>1.1</td><td>A5 dan A8: batas bayar 48 jam menjadi 24 jam</td><td>Stok terakhir tertahan dua hari oleh pesanan yang tidak dibayar</td><td>Bu Ratna</td></tr>
+<tr><td>1.0</td><td>Versi pertama</td><td></td><td>Bu Ratna</td></tr>
+</table></div>
+<p>Sebelum menyetujui, telusuri apa yang ikut berubah: contoh di sekitar batas, teks "bayar sebelum ..." di halaman pesanan, balasan chat, test, dan pesanan yang <b>sudah telanjur</b> dibuat dengan janji 48 jam. Untuk yang terakhir, Bu Ratna memutuskan bahwa pesanan lama tetap memakai batas lama. Janji kepada pembeli tidak diubah di tengah jalan.</p>
+<p>Kalau spesifikasinya berupa file teks di Git, riwayatnya tersimpan sendiri. Perintahnya sudah kamu kenal dari <a href="../index.html#p2">pelajaran 2</a>. Pada contoh kecil ini, filenya hanya berisi A4 sampai A6:</p>
+<pre>$ git log --oneline -- spesifikasi.md
+7183c32 Spesifikasi 1.1: batas bayar 48 menjadi 24 jam
+0c5ec4e Spesifikasi 1.0: disetujui Bu Ratna
+$ git diff HEAD~1 -- spesifikasi.md
+diff --git a/spesifikasi.md b/spesifikasi.md
+index d63ab27..0f51e1c 100644
+--- a/spesifikasi.md
++++ b/spesifikasi.md
+@@ -1,12 +1,12 @@
+ # Spesifikasi: pesanan, pembayaran, dan pembatalan
+ 
+-Versi: 1.0
++Versi: 1.1
+ 
+ ## Aturan
+ 
+ - A4. Isi pesanan tidak bisa diubah. Alamat dan HP
+   penerima bisa diubah sebelum dikirim.
+ - A5. Pembayaran lewat transfer, sebesar total,
+-  paling lambat 48 jam setelah pesanan dibuat.
++  paling lambat 24 jam setelah pesanan dibuat.
+ - A6. Status paid hanya setelah uang penuh terlihat
+   di mutasi rekening.</pre>
+<p>Git mencatat <b>apa</b> yang berubah. Tabel perubahan mencatat <b>mengapa</b>, dengan kalimat yang bisa dibaca Bu Ratna. Simpan di satu tempat saja. Dua salinan spesifikasi akan segera berbeda isinya, dan tidak ada yang tahu mana yang benar.</p>
+<p>Memperbaiki salah ketik tidak perlu persetujuan baru. Mengubah uang, stok, status, batas waktu, atau siapa yang boleh melakukan sesuatu perlu.</p>
+<h4>Seberapa rinci?</h4>
+<p>Cukup rinci sampai orang yang membuatnya tidak perlu menebak hal yang merugikan jika salah. Berhenti sebelum kamu menulis nama tabel, warna tombol, atau kode. Kalau sebuah kalimat dihapus dan tidak ada yang akan membuat hal yang berbeda, hapus kalimat itu.</p>
+<p>Pertanyaan di Kasus sekarang sudah punya jawaban tertulis. Uang kembali penuh (A12), biayanya sekitar Rp22 ribu per bulan, dan paket yang sudah dibungkus masih boleh batal (A7). Tombol Dimas tetap akan dibuat, untuk halaman admin. Bedanya, sekarang jelas apa yang harus terjadi saat tombol itu ditekan. Berikutnya, <a href="../index.html#p10">pelajaran 10</a> mencari bentuk termurah yang sanggup menjalankan aturan ini.</p>
+<details class="ref"><summary>Rujukan bagian ini</summary><p class="note">Susunan user story, pentingnya tujuan, dan acceptance criteria: <a href="https://www.gov.uk/service-manual/agile-delivery/writing-user-stories">GOV.UK, Writing user stories</a>. Aturan, contoh, dan kartu empat warna: <a href="https://cucumber.io/docs/bdd/example-mapping/">Cucumber, Example Mapping</a>, dan arti banyaknya kartu merah atau biru: <a href="https://cucumber.io/blog/bdd/example-mapping-introduction/">Matt Wynne, Introducing Example Mapping</a>. Kata kunci Gherkin: <a href="https://cucumber.io/docs/gherkin/reference/">Cucumber, Gherkin reference</a>. Contoh perlu dilengkapi aturan: <a href="https://martinfowler.com/bliki/SpecificationByExample.html">Martin Fowler, Specification By Example</a>. Istilah yang sama untuk semua: <a href="https://martinfowler.com/bliki/UbiquitousLanguage.html">Martin Fowler, Ubiquitous Language</a>. Kegunaan prototipe: <a href="https://www.gov.uk/service-manual/design/making-prototypes">GOV.UK, Making prototypes</a>. Menulis yang sengaja tidak dibuat: <a href="https://basecamp.com/shapeup/1.5-chapter-06">Basecamp, Shape Up: Write the pitch</a>. Diagram: Mermaid untuk <a href="https://mermaid.js.org/syntax/flowchart.html">flowchart</a>, <a href="https://mermaid.js.org/syntax/sequenceDiagram.html">sequence diagram</a>, dan <a href="https://mermaid.js.org/syntax/stateDiagram.html">state diagram</a>, serta <a href="https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/creating-diagrams">GitHub, Creating diagrams</a>. Pembatalan dan pengembalian dana: <a href="https://peraturan.go.id/files/pp80-2019bt.pdf">PP 80/2019</a>, Pasal 69 dan 71. Tabel status, daftar pertanyaan kasus tepi, dan semua aturan toko: susunan kami untuk cerita ini.</p></details>
+</section>
+
+<section id="kuis"><h2>Kuis</h2>
+<script type="application/json">
+[
+["Apa gunanya spesifikasi?",["Semua keputusan dibuat oleh developer","Orang yang berbeda membayangkan hasil yang sama","Aturan toko tidak bisa diubah lagi"],1,"Spesifikasi menjelaskan apa yang harus terjadi di setiap keadaan, dan tetap boleh berubah."],
+["Setelah bicara di gudang, semua orang mengangguk. Mengapa jawabannya tetap berbeda?",["Mereka membayangkan keadaan yang berbeda","Mereka sengaja menutupi pendapatnya","Sepuluh menit terlalu lama untuk bicara"],0,"Hanya satu dari lima keadaan yang dijawab sama. Bertanya secara terpisah membuat perbedaannya terlihat."],
+["Daftar fitur berisi \"Pembatalan pesanan\". Apa yang masih kurang?",["Nama developer yang akan mengerjakannya","Warna dan letak tombolnya di layar","Aturannya, seperti kapan boleh dan uangnya bagaimana"],2,"Nama fitur berguna untuk lingkup, tetapi yang membuat masih harus menebak aturannya."],
+["Kapan prototipe layar paling membantu?",["Saat ingin memeriksa urutan layar dan kata-katanya","Saat ingin memastikan stok kembali tepat satu kali","Saat ingin menghitung batas pengembalian dana"],0,"Prototipe hanya menunjukkan yang terlihat. Aturan diperiksa dengan contoh dan tabel."],
+["Kamu hanya ingin mengganti warna tombol. Apa yang cukup?",["Spesifikasi dengan tabel status","Dokumen lengkap di awal","Satu kalimat di chat"],2,"Makin murah akibat salah tebak, makin sedikit yang perlu ditulis."],
+["Mana user story yang paling baik?",["Sebagai developer, saya ingin tabel pengembalian dana, agar datanya bisa disimpan","Sebagai Bu Ratna, saya ingin melihat dana yang belum dikirim, agar tidak ada yang terlewat","Sebagai pengguna, saya ingin mengelola pesanan, agar pesanan bisa dikelola"],1,"Orang, kebutuhan, dan tujuannya jelas. Yang lain menyebut cara membuat, atau terlalu luas."],
+["Mengapa bagian \"agar\" penting dalam user story?",["Menunjukkan siapa yang akan menulis kodenya","Menunjukkan berapa lama pekerjaannya","Menunjukkan kapan kebutuhannya benar-benar terpenuhi"],2,"Untuk S1, ceritanya selesai saat uang kembali, bukan saat tombol berhasil ditekan."],
+["Di chat toko, \"batal\", \"refund\", dan \"retur\" dipakai bergantian. Apa yang sebaiknya dilakukan?",["Biarkan, karena semua orang sudah terbiasa","Tetapkan satu arti untuk setiap kata, lalu pakai di mana-mana","Pakai istilah bahasa Inggris saja di semua chat"],1,"Bu Ratna sempat menunggu barang datang karena membaca \"retur\", padahal barangnya belum pernah dikirim."],
+["Panci Tika masih di meja bungkus, tetapi stoknya sudah berkurang. Mengapa itu benar?",["Stok berarti jumlah yang masih bisa dipesan","Stok baru dihitung setelah paket diterima","Stok berkurang saat barang dibungkus"],0,"Arti ini ditulis di daftar istilah, sehingga angkanya boleh berbeda dari jumlah di rak."],
+["Paket sudah dibungkus, kurir belum datang. Apakah pesanannya \"dikirim\"?",["Sudah, karena sudah tidak ada di rak","Belum, karena belum diserahkan ke kurir","Sudah, karena uangnya sudah diterima"],1,"Arti \"dikirim\" adalah paket sudah diserahkan ke kurir. Karena itu pesanan Tika masih boleh batal."],
+["Mana yang merupakan aturan bisnis?",["Pembayaran paling lambat 24 jam setelah pesanan dibuat","Tombol \"Batalkan\" berwarna merah di kanan bawah","Pesanan disimpan di tabel bernama orders"],0,"Aturan bisnis tetap berlaku walaupun website diganti."],
+["Apa yang kurang dari aturan \"Uang segera dikembalikan\"?",["Nama bank yang dipakai toko","Permintaan maaf kepada pembeli","Batas waktu, jumlah, dan tujuannya"],2,"\"Segera\" dibaca berbeda oleh tiap orang. A12 dan A13 menyebut ketiganya."],
+["Aturan lama dihapus. Mengapa nomornya tidak dipakai ulang?",["Agar catatan lama tidak menunjuk aturan yang salah","Agar jumlah aturannya terlihat lebih banyak","Agar aturan baru selalu berada di atas"],0,"Aturan baru mendapat nomor baru di belakang."],
+["Mengapa pesanan tidak dibatalkan otomatis setelah 24 jam?",["Program tidak bisa menghitung 24 jam","Pembeli selalu membayar tepat waktu","Uangnya mungkin sudah masuk, tetapi belum dicocokkan"],2,"Mutasi diperiksa orang, jadi A8 mewajibkan pemeriksaan itu sebelum membatalkan."],
+["Pembeli mengirim foto bukti transfer. Kapan pesanannya menjadi \"dibayar\"?",["Setelah fotonya diterima dan jelas","Setelah uang penuh terlihat di mutasi","Setelah pembeli mengaku sudah membayar"],1,"A6: foto bisa salah atau dipalsukan. Mutasi menunjukkan uang yang benar-benar masuk."],
+["Siapa yang menghitung ongkir di versi pertama?",["Pembeli, saat mengisi formulir pesanan","Staf gudang, saat paket dibungkus","Tidak ada, harga di katalog sudah termasuk ongkir"],2,"A3 menjawab pertanyaan terbuka dari pelajaran 8. Pembeli melihat harga akhirnya sejak awal."],
+["Apa tiga bagian contoh dalam acceptance criteria?",["Fitur, tenggat, dan pembuatnya","Keadaan awal, kejadian, dan hasil","Masalah, solusi, dan biaya"],1,"Diketahui, Ketika, Maka. Dalam bahasa Inggris: Given, When, Then."],
+["Mengapa contoh \"dibatalkan setelah dikirim\" menyebut stok tidak berubah?",["Agar yang tidak boleh berubah juga diperiksa","Agar contohnya sama panjang dengan yang lain","Agar gudang menghitung ulang isi rak"],0,"Untuk setiap aturan, tulis satu contoh yang berhasil dan satu yang ditolak."],
+["Batas bayar tepat Selasa 10:00. Pada jam itu, bolehkah toko membatalkan karena belum dibayar?",["Boleh, karena sudah masuk hari kedua","Belum boleh, tepat 24 jam masih berlaku","Boleh, jika barangnya hampir habis"],1,"\"Paling lambat 24 jam\" mencakup tepat 24 jam. Haknya baru ada mulai sesudah itu."],
+["Pesanan belum dibatalkan, tetapi uang penuh baru masuk pada jam ke-25. Apa yang dilakukan?",["Tandai dibayar, karena stoknya masih disisihkan","Tolak uangnya, karena sudah terlambat","Batalkan, lalu minta pembeli memesan lagi"],0,"Lewat 24 jam memberi toko hak untuk membatalkan, bukan kewajiban."],
+["Mengapa aturan perlu ditemani contoh?",["Contoh membuat aturannya tidak perlu ditulis","Contoh menggantikan persetujuan pemilik","Contoh menunjukkan arti bagian yang mudah disalahpahami"],2,"Keduanya saling melengkapi: aturan berlaku umum, contoh membuatnya tidak bisa ditafsirkan lain."],
+["Dalam Example Mapping, apa arti banyak kartu merah?",["Masih banyak pertanyaan, belum siap dibuat","Aturannya terlalu banyak, harus dihapus","Contohnya sudah cukup, siap dirilis"],0,"Kartu merah berisi pertanyaan yang belum terjawab."],
+["Perpindahan pending_payment ke shipped tidak ada di tabel. Apa artinya?",["Boleh, asalkan gudang sedang terburu-buru","Boleh, karena tabelnya hanya contoh","Dilarang, karena yang tidak tertulis tidak boleh"],2,"Kalimat itu ditulis di spesifikasi, agar developer tidak perlu menebak."],
+["Siapa yang mengubah pesanan dari paid ke shipped, dan kapan?",["Bu Ratna, saat uangnya terlihat di mutasi","Staf gudang, saat paket diserahkan ke kurir","Pembeli, saat paketnya sampai di rumah"],1,"Tabel perpindahan selalu menyebut pelaku dan syaratnya."],
+["Mengapa \"dibungkus\" tidak dijadikan status?",["Gudang tidak pernah membungkus pesanan","Nama statusnya terlalu panjang","Tidak ada aturan yang berubah karenanya"],2,"Pesanan yang dibungkus diperlakukan sama dengan paid: masih boleh batal."],
+["Mengapa pengembalian dana dicatat terpisah dari status pesanan?",["Pesanan yang batal selalu belum dibayar","Pesanan bisa sudah batal saat uangnya belum dikirim","Status pesanan hanya boleh ada empat"],1,"Keduanya berjalan sendiri. Pesanan yang selesai pun bisa mendapat pengembalian dana."],
+["Pembeli membatalkan pesanan pending_payment yang baru dibayar sebagian. Apa akibatnya?",["Stok kembali, dan uang yang diterima dikembalikan","Stok tetap, dan uangnya disimpan toko","Stok kembali, tetapi uangnya hangus"],0,"A12 berlaku untuk semua uang yang sudah diterima, bukan hanya pembayaran penuh."],
+["Seseorang meminta batal lewat chat dan menyebut nomor pesanan. Apa yang diperiksa dulu?",["Apakah alasannya masuk akal","Apakah nomor HP pemesannya cocok","Apakah pembeli punya akun"],1,"Nomor pesanan bisa terlihat di struk, jadi nomor saja belum membuktikan siapa yang meminta."],
+["Kapan pengembalian dana ditandai sent?",["Setelah bank menyatakan transfer berhasil","Saat pesanan dibatalkan di website","Saat Bu Ratna mulai membuka aplikasi bank"],0,"Jika ditandai lebih dulu lalu transfernya gagal, tidak ada yang mencarinya lagi."],
+["Pesanan dibatalkan Jumat, dan tidak ada hari libur nasional. Paling lambat kapan uangnya dikirim?",["Minggu","Senin","Selasa"],2,"Hari kerja adalah Senin sampai Jumat. Hari kerja kedua setelah Jumat adalah Selasa."],
+["Mengapa uang dikembalikan ke rekening asal?",["Mencegah penipu mengalihkan uang ke rekeningnya","Membuat biaya transfernya selalu gratis","Membuat pembeli tidak bisa membatalkan lagi"],0,"Rekening asal terlihat di mutasi, jadi Bu Ratna tidak bergantung pada isi chat."],
+["Tombol \"Batalkan\" tertekan dua kali untuk pesanan yang sama. Apa yang harus terjadi?",["Keduanya berhasil, stok kembali dua kali","Yang kedua menghidupkan pesanannya lagi","Yang kedua ditolak, stok kembali satu kali saja"],2,"Pesanan sudah cancelled, jadi A9 menolak permintaan kedua."],
+["Uang masuk setelah pesanan dibatalkan. Apa yang dilakukan?",["Pesanan dihidupkan lagi dan langsung dikirim","Uangnya dikembalikan, pesanan tetap batal","Uangnya disimpan untuk pesanan berikutnya"],1,"A15. Stoknya sudah kembali dan mungkin sudah dipesan orang lain."],
+["Bu Ratna membatalkan tepat saat gudang menandai \"dikirim\". Apa aturannya?",["Keduanya berlaku, lalu dibahas besok","Keputusan Bu Ratna selalu menimpa gudang","Yang tersimpan lebih dulu berlaku, yang kedua ditolak"],2,"Status diperiksa lagi tepat saat disimpan, sehingga pesanan tidak punya dua hasil."],
+["Rekening asal sudah ditutup. Mengapa ini cukup ditangani orang, bukan program?",["Tidak ada uang yang terlibat di dalamnya","Jarang terjadi, dan pasti ada yang menyadarinya","Aturannya tidak perlu ditulis sama sekali"],1,"Transfernya ditolak dan tetap pending, jadi terlihat. Jawabannya tetap harus ditulis."],
+["Internet toko mati, dan kurir sudah datang. Apa yang dilakukan gudang?",["Memeriksa status dulu, misalnya lewat internet HP","Menyerahkan semua paket yang sudah dibungkus","Membatalkan semua pesanan hari itu"],0,"Pembatalan terbaru mungkin belum terlihat, dan setelah dikirim pesanan tidak bisa dibatalkan."],
+["Kamu ingin melihat siapa mengirim apa ke siapa, dan urutannya. Diagram mana yang cocok?",["State diagram","Sequence diagram","Diagram alur"],1,"Setiap pihak punya garis tegak, dan waktu berjalan dari atas ke bawah."],
+["Apa yang diperiksa pada setiap belah ketupat di diagram alur?",["Ada jalan keluar untuk semua jawabannya","Ukurannya sama dengan kotak di sekitarnya","Letaknya selalu di tengah gambar"],0,"Cabang \"Tidak\" yang lupa digambar biasanya juga lupa dibuat."],
+["Apa keuntungan menulis diagram sebagai teks Mermaid?",["Tidak perlu diperiksa siapa pun","Aturannya menjadi benar dengan sendirinya","Mudah diubah dan dibandingkan di Git"],2,"Mermaid menggambar dari teks. Isinya tetap harus benar."],
+["Hal di luar lingkup sudah ditulis alasannya. Apa lagi yang perlu ditulis?",["Apa yang dilakukan orang sampai fiturnya ada","Nama orang yang pernah memintanya","Tanggal pasti fiturnya akan dibuat"],0,"Kejadiannya tetap ada walaupun programnya belum, misalnya batal lewat chat."],
+["Pertanyaan terbuka mana yang harus dijawab sebelum kode ditulis?",["Yang paling mudah dijawab oleh Dimas","Yang paling lama menunggu jawaban","Yang jawabannya bisa mengubah status atau uang"],2,"T1 bisa menunggu, karena statusnya tetap shipped dan ditangani orang."],
+["Cara mana yang paling baik untuk meminta persetujuan?",["Kirim filenya, lalu anggap setuju jika diam","Bacakan contoh, lalu tanya apa hasil yang diharapkan","Minta tanda tangan sebelum isinya dibaca"],1,"Jika jawabannya berbeda dari bagian \"Maka\", aturannya belum disepakati."],
+["Batas bayar diubah dari 48 menjadi 24 jam. Apa yang terjadi pada pesanan lama?",["Langsung dibatalkan jika lewat 24 jam","Dihapus, lalu dibuat ulang dengan aturan baru","Tetap memakai 48 jam yang sudah dijanjikan"],2,"Bu Ratna memutuskan janji kepada pembeli tidak diubah di tengah jalan."],
+["Git sudah mencatat perubahan file. Mengapa tabel perubahan tetap berguna?",["Menyimpan cadangan jika file terhapus","Menjelaskan alasan dan siapa yang menyetujuinya","Menggantikan pemeriksaan aturan baru"],1,"Git menunjukkan apa yang berubah. Tabelnya menjelaskan mengapa, untuk orang yang tidak memakai Git."],
+["Perubahan mana yang perlu persetujuan baru?",["Pengembalian dana dari 2 menjadi 5 hari kerja","Memperbaiki salah ketik pada kata \"pesanan\"","Merapikan jarak antarbaris di tabel"],0,"Uang, stok, status, batas waktu, dan siapa yang boleh melakukan sesuatu adalah keputusan toko."],
+["Kapan spesifikasi sudah cukup rinci?",["Saat semua nama tabel dan tombol tertulis","Saat pembuatnya tidak perlu menebak hal yang merugikan","Saat panjangnya lebih dari dua puluh halaman"],1,"Nama tabel dan tampilan diputuskan kemudian, di tahap desain."],
+["Ulangan pelajaran 8: Dimas mengusulkan tombol \"Batalkan\". Itu masalah atau solusi?",["Solusi. Masalahnya, tidak ada aturan saat pesanan batal","Masalah, karena tombolnya memang belum ada","Masalah, karena membuatnya butuh satu jam"],0,"Masalah tetap benar walaupun solusinya diganti. Tombol tanpa aturan tidak menjawab apa pun."],
+["Ulangan pelajaran 8: \"Pesanan ditolak jika stoknya tidak cukup\" termasuk kebutuhan apa?",["Nonfungsional, karena menyebut seberapa cepat","Batasan, karena menyebut biaya dan waktunya","Fungsional, karena menyebut yang dilakukan sistem"],2,"Kebutuhan nonfungsional menyatakan seberapa baik, misalnya katalog tampil dalam 3 detik."],
+["Ulangan pelajaran 8: Mengapa asumsi perlu ditulis?",["Agar tidak dikira fakta, dan bisa diperiksa","Agar tidak perlu ditanyakan ke siapa pun","Agar lingkupnya otomatis bertambah"],0,"Asumsi yang tidak tertulis berbahaya karena semua orang mengira itu sudah pasti."]
+]
+</script>
+</section>
+
+<section id="sumber"><h2>Sumber dan lanjutan</h2>
+<p>Baca <a href="https://www.gov.uk/service-manual/agile-delivery/writing-user-stories">GOV.UK, Writing user stories</a>, lalu <a href="https://cucumber.io/docs/bdd/example-mapping/">Cucumber, Example Mapping</a>. Keduanya pendek dan berbahasa Inggris. Untuk alasan mengapa menulis spesifikasi menghemat waktu: <a href="https://www.joelonsoftware.com/2000/10/02/painless-functional-specifications-part-1-why-bother/">Joel Spolsky, Painless Functional Specifications</a>.</p>
+<p>Ringkasan langkah untuk dibuka sambil bekerja: <a href="../index.html#l6">Lembar Ringkasan Dari kebutuhan ke tiket</a>.</p>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+<nav class="pager" aria-label="Pindah pelajaran">
+<a href="08-menggali-kebutuhan.html"><span>Sebelumnya</span>8. Menggali kebutuhan</a>
+<a href="../index.html#p10"><span>Berikutnya</span>10. Desain termurah</a>
+</nav>
+</div>
+</article>
+</body>
+</html>
