@@ -310,7 +310,7 @@ WHERE query ILIKE '%products%' AND query ILIKE '%customers%';</pre>
        |      | ORDER BY name
        |      | LIMIT $6</pre>
 <p>Satu kali, tiga baris: persis yang diceritakan pelapor. Baris panjangnya kami patahkan agar terbaca. Periksa juga <code>dealloc</code> di <code>pg_stat_statements_info</code>. Jika angkanya bukan nol, PostgreSQL pernah membuang sebagian catatan, dan "tidak ada yang lain" tidak lagi bisa dipastikan. Serangan yang bertanya lewat <code>products</code> saja, atau lewat <code>shop_app</code> di alamat lain, perlu dicari tersendiri.</p>
-<p>Jadi jawaban untuk Bu Ratna: "Yang kami temukan tiga orang, terbaca oleh pelapornya. Itu yang tercatat sejak hitungan terakhir dikosongkan, bukan jaminan untuk selamanya." Data pribadi tetap sudah dilihat orang yang tidak berhak. Kewajiban memberi tahu pemiliknya dibahas di <a href="../index.html#p37">Data sensitif pelanggan</a>.</p>
+<p>Jadi jawaban untuk Bu Ratna: "Yang kami temukan tiga orang, terbaca oleh pelapornya. Itu yang tercatat sejak hitungan terakhir dikosongkan, bukan jaminan untuk selamanya." Data pribadi tetap sudah dilihat orang yang tidak berhak. Kewajiban memberi tahu pemiliknya dibahas di <a href="37-data-sensitif-pelanggan.html">Data sensitif pelanggan</a>.</p>
 
 <h3 id="k-validasi">Validasi di server: tolak yang tidak masuk akal</h3>
 <p>Validasi di browser membantu pembeli mengisi dengan benar. Di server, pemeriksaan yang sama menjaga toko, karena halaman bisa dilewati dengan <code>curl</code>. Cara menulisnya ada di <a href="12-merancang-api.html#k-validasi">pelajaran 12</a>. Dari sisi keamanan, empat hal ini yang penting:</p>
@@ -464,7 +464,7 @@ GET /account/orders/999999   404 {"error":"Pesanan tidak ditemukan",...}</pre>
 <p><code>403</code> memberi tahu bahwa pesanan itu ada. Dengan mencoba semua angka, orang bisa menghitung jumlah pesanan toko. Jawaban yang sama untuk "tidak ada" dan "bukan milikmu" tidak memberi tahu apa-apa. <code>403</code> tetap tepat untuk staf yang membuka fitur di luar perannya.</p>
 <h4>UUID bukan pengganti pemeriksaan</h4>
 <p>ID acak lebih sulit ditebak, dan itu tambahan yang baik. Namun, ID tetap bocor lewat tautan yang dibagikan, tangkapan layar, dan riwayat browser. Pemeriksaan pemilik harus ada, apa pun bentuk ID-nya.</p>
-<p>Periksa hal yang sama di alamat yang <b>mengubah</b> data, di unduhan nota, dan di setiap ID di dalam body. Siapa di antara staf yang boleh melihat apa dibahas di <a href="../index.html#p37">pelajaran 37</a>.</p>
+<p>Periksa hal yang sama di alamat yang <b>mengubah</b> data, di unduhan nota, dan di setiap ID di dalam body. Siapa di antara staf yang boleh melihat apa dibahas di <a href="37-data-sensitif-pelanggan.html">pelajaran 37</a>.</p>
 
 <h3 id="k-batas">Rate limiting: berapa kali boleh meminta?</h3>
 <p>Permintaan yang sah pun merugikan jika datang ribuan kali: menyalin seluruh katalog, mencoba nomor pesanan satu per satu, atau membuat database sibuk. <b>Rate limiting</b> membatasi jumlah permintaan dari satu pengirim dalam satu jangka waktu. Login sudah punya batas sendiri di <a href="35-login-dan-session.html#k-batas">pelajaran 35</a>. Untuk alamat lain:</p>
@@ -798,7 +798,7 @@ Preferred-Languages: id, en</pre>
 <p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
 <nav class="pager" aria-label="Pindah pelajaran">
 <a href="35-login-dan-session.html"><span>Sebelumnya</span>35. Login dan session</a>
-<a href="../index.html#p37"><span>Berikutnya</span>37. Data sensitif pelanggan (mengulang alur)</a>
+<a href="37-data-sensitif-pelanggan.html"><span>Berikutnya</span>37. Data sensitif pelanggan (mengulang alur)</a>
 </nav>
 </div>
 </article>
