@@ -509,9 +509,9 @@ export async function catchUpPickingItems() {
     await addPickingItems(orderId, items);
   }
 }</pre>
-<p>Fungsi ini boleh dijalankan berulang kali, karena <code>addPickingItems</code> memakai <code>ON CONFLICT DO NOTHING</code>. Kami menghapus isi tabelnya, menjalankannya dua kali, dan tiap barang muncul satu kali. Cara menyimpan event agar tidak hilang ada di <a href="../index.html#p42">pelajaran 42</a>.</p>
+<p>Fungsi ini boleh dijalankan berulang kali, karena <code>addPickingItems</code> memakai <code>ON CONFLICT DO NOTHING</code>. Kami menghapus isi tabelnya, menjalankannya dua kali, dan tiap barang muncul satu kali. Cara menyimpan event agar tidak hilang ada di <a href="42-tabel-antrean-di-postgresql.html">pelajaran 42</a>.</p>
 <h4>Satu pengecualian yang tertulis</h4>
-<p>Pembatalan dan pengembalian dana harus tersimpan bersama, atau tidak sama sekali. Karena itu <code>refundInFull</code> menerima <code>client</code> milik transaction Pesanan. Ini membocorkan sedikit urusan database lewat pintu, dan hanya mungkin karena keduanya satu aplikasi dan satu database. Kami menerimanya, menuliskannya di komentar, dan membatasinya pada satu fungsi. Setelah <a href="../index.html#p42">pelajaran 42</a>, pengecualian ini bisa diganti event.</p>
+<p>Pembatalan dan pengembalian dana harus tersimpan bersama, atau tidak sama sekali. Karena itu <code>refundInFull</code> menerima <code>client</code> milik transaction Pesanan. Ini membocorkan sedikit urusan database lewat pintu, dan hanya mungkin karena keduanya satu aplikasi dan satu database. Kami menerimanya, menuliskannya di komentar, dan membatasinya pada satu fungsi. Setelah <a href="42-tabel-antrean-di-postgresql.html">pelajaran 42</a>, pengecualian ini bisa diganti event.</p>
 <h3 id="k-skema">Skema database per modul</h3>
 <p>Pemeriksa kode hanya melihat file di repo. Database bisa menjaga dari sisi lain. <b>Skema</b> di PostgreSQL adalah folder untuk tabel. Selama ini semua tabel toko ada di skema bawaan bernama <code>public</code>. Sekarang tiap modul mendapat skema sendiri:</p>
 <pre>CREATE SCHEMA catalog;
@@ -787,12 +787,12 @@ BARU   finance/report.ts: memakai tabel stored_items milik warehouse
 </section>
 <section id="sumber"><h2>Sumber dan lanjutan</h2>
 <p>Mulai dari <a href="https://shopify.engineering/deconstructing-monolith-designing-software-maximizes-developer-productivity">Shopify, Deconstructing the Monolith</a>, cerita toko online besar yang memilih menata ulang satu aplikasinya. Setelah itu baca <a href="https://www.kamilgrzybek.com/blog/posts/modular-monolith-primer">Kamil Grzybek, Modular Monolith: A Primer</a> untuk pengertiannya langkah demi langkah. Keduanya berbahasa Inggris.</p>
-<p>Event yang tidak boleh hilang dibahas di <a href="../index.html#p42">pelajaran 42</a>. Kapan satu modul pantas menjadi aplikasi sendiri dijawab di <a href="../index.html#p44">pelajaran 44</a>.</p>
+<p>Event yang tidak boleh hilang dibahas di <a href="42-tabel-antrean-di-postgresql.html">pelajaran 42</a>. Kapan satu modul pantas menjadi aplikasi sendiri dijawab di <a href="../index.html#p44">pelajaran 44</a>.</p>
 </section>
 <p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
 <nav class="pager" aria-label="Pindah pelajaran">
 <a href="40-domain-driven-design-2.html"><span>Sebelumnya</span>40. Domain-Driven Design 2: aggregate</a>
-<a href="../index.html#p42"><span>Berikutnya</span>42. Tabel antrean di PostgreSQL</a>
+<a href="42-tabel-antrean-di-postgresql.html"><span>Berikutnya</span>42. Tabel antrean di PostgreSQL</a>
 </nav>
 </div>
 </article>
