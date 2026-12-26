@@ -16,6 +16,10 @@ open port=default_port:
 check:
     python3 tools/check.py
 
+# Buat ulang arsip unduhan Praktik setelah isi docs/practice/ berubah
+pack:
+    python3 tools/pack.py
+
 # Uji pemeriksa situs
 test:
     python3 -m unittest discover -s tools/tests
