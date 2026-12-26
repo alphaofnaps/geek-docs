@@ -234,7 +234,7 @@ cancelPayment, refund, listPayments, saveCard</pre>
 <tr><td>Halaman status, <code>isPaid</code></td><td>Mencari pembayaran</td><td><code>PaymentFinder</code></td></tr>
 <tr><td>Daftar batal, <code>overdueOrders</code></td><td>Mencari pembayaran</td><td><code>PaymentFinder</code></td></tr>
 </table></div>
-<p>Dua peran, dua interface. Satu adapter boleh memenuhi keduanya, dan <code>PaymentProvider</code> hanyalah gabungannya. Pengembalian dana tidak ada di daftar, karena Bu Ratna mentransfernya sendiri sejak <a href="09-menulis-spesifikasi.html">pelajaran 9</a>. Tambahkan saat ada yang memakainya.</p>
+<p>Dua peran, dua interface. Satu adapter boleh memenuhi keduanya, dan <code>PaymentProvider</code> hanyalah gabungannya. Pengembalian dana tidak ada di daftar, karena Bu Ratna mentransfernya sendiri sejak <a href="09-menulis-spesifikasi.html">pelajaran 9</a>. Tambahkan saat ada yang memakainya, seperti nanti di <a href="34-idempotency.html">pelajaran 34</a>.</p>
 <p><b>Jangan memecah terlalu halus.</b> Satu interface per fungsi untuk segalanya hanya menambah nama. Pisahkan jika pemakainya memang berbeda, seperti "yang membuat" dan "yang hanya membaca".</p>
 
 <h3 id="k-dip">Dependency Inversion: toko yang menentukan bentuknya</h3>
@@ -481,7 +481,7 @@ function toPayment(answer: Answer): Payment {
 <li><b>Error asli disimpan sebagai <code>cause</code>.</b> Pemakai membaca <code>outcome</code>, sedangkan orang yang mencari penyebab tetap bisa melihat aslinya.</li>
 <li><b>Kunci API tidak ikut ke pesan error.</b> Isi permintaan dan header juga tidak, karena pesan error berakhir di log.</li>
 </ol>
-<p class="note"><b>Yang belum ada di sini</b>: batas waktu. <code>fetch</code> ini menunggu penyedia selama mungkin, sama seperti kode lama. Itu Kasus <a href="33-timeout-dan-retry.html">pelajaran 33</a>. Jaminan bahwa permintaan ganda tidak menjadi dua pembayaran dibahas di <a href="../index.html#p34">pelajaran 34</a>.</p>
+<p class="note"><b>Yang belum ada di sini</b>: batas waktu. <code>fetch</code> ini menunggu penyedia selama mungkin, sama seperti kode lama. Itu Kasus <a href="33-timeout-dan-retry.html">pelajaran 33</a>. Jaminan bahwa permintaan ganda tidak menjadi dua pembayaran dibahas di <a href="34-idempotency.html">pelajaran 34</a>.</p>
 
 <h3 id="k-palsu">Penyedia palsu untuk test</h3>
 <p>Test yang memanggil penyedia sungguhan itu lambat, bisa gagal karena internet, dan bisa membuat tagihan. Dengan interface milik toko, kita bisa membuat isi ketiga yang hidup di memori. <code>src/payments/providers/<wbr>fake.ts</code>:</p>
@@ -946,8 +946,8 @@ Error: PAYMENT_NEXT_KEY belum diisi</pre>
 <p>Lima hal yang mudah terlupa:</p>
 <ul>
 <li><b>Langkah 5 benar-benar dikerjakan.</b> Pembagi yang tertinggal menjadi kode yang dibaca semua orang tanpa guna. Interface-nya boleh tinggal, karena test memakainya.</li>
-<li><b>Jangan pindah otomatis setelah <code>unknown</code>.</b> Pembayaran di B mungkin sudah dibuat. Membuat lagi di A berarti dua tagihan untuk satu pesanan. Pembayaran ulang untuk pesanan yang sama saat persennya berubah punya risiko serupa, dan dijaga di <a href="../index.html#p34">pelajaran 34</a>.</li>
-<li><b>Jangan memutar arti nama pengaturan.</b> Selama masa pindah, <code>PAYMENT_URL</code> tetap milik A. Kalau diisi alamat B, versi lama yang dipasang lagi saat <a href="../index.html#p18">rollback</a> akan mengirim bahasa A ke B. Setelah langkah 5, barulah <code>PAYMENT_URL</code> dan <code>PAYMENT_KEY</code> diisi milik B.</li>
+<li><b>Jangan pindah otomatis setelah <code>unknown</code>.</b> Pembayaran di B mungkin sudah dibuat. Membuat lagi di A berarti dua tagihan untuk satu pesanan. Membuat ulang pembayaran untuk pesanan yang sama setelah persennya berubah punya risiko serupa. Kunci pengaman di <a href="34-idempotency.html">pelajaran 34</a> pun tidak menolong di sini, karena tiap penyedia hanya mengenali kuncinya sendiri.</li>
+<li><b>Jangan memutar arti nama pengaturan.</b> Selama masa pindah, <code>PAYMENT_URL</code> tetap milik A. Kalau diisi alamat B, versi lama yang dipasang lagi saat <a href="18-rilis-dan-rollback.html">rollback</a> akan mengirim bahasa A ke B. Setelah langkah 5, barulah <code>PAYMENT_URL</code> dan <code>PAYMENT_KEY</code> diisi milik B.</li>
 <li><b>Akun A jangan langsung ditutup.</b> Laporan, uang yang belum disetor, dan pertanyaan pembeli tentang pembayaran lama masih ada di sana.</li>
 <li><b>Aturan toko ikut diperiksa.</b> Batas dan biaya di <code>transfer.ts</code> dan <code>ewallet.ts</code> dari pelajaran 31 berasal dari kontrak penyedia. Di Kasus ini angkanya sama, jadi kedua file itu tidak berubah.</li>
 </ul>
