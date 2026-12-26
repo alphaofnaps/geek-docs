@@ -1,0 +1,579 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>62. Multi-region: saat satu gedung mati</title>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/site.js"></script>
+</head>
+<body>
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Cerita Tambahan · Pelajaran 62 · Peran Utama: DevOps</div>
+<h1>Multi-region: saat satu gedung mati</h1>
+<p class="meta">Buka lagi bila perlu: <a href="45-replica.html">45. Replica</a>, <a href="48-backup-sistem.html">48. Backup sistem</a></p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="kasus"><h2>Kasus</h2>
+<p>Tahun ke-7, beberapa bulan setelah promo besar. Selasa pukul 13.10, pendingin di sebuah pusat data di Jakarta rusak, dan penyedianya mematikan listrik satu gedung agar server tidak terbakar. <code>app-1</code>, <code>app-2</code>, <code>db-1</code>, dan <code>db-2</code> ada di gedung itu. Pembeli di Medan, Makassar, dan Jayapura melihat halaman yang sama: tidak ada.</p>
+<p>Pukul 13.30 penyedia menulis "perkiraan selesai satu jam". Pukul 14.40 mereka menulisnya lagi. Pukul 15.50 juga, dan pukul 17.00 juga. Toko punya <a href="48-backup-sistem.html#k-panduan">panduan pemulihan</a> dan bisa membangun ulang semuanya di tempat lain dalam sekitar empat jam. Tidak ada yang memulainya, karena listrik selalu "satu jam lagi". Toko hidup lagi pukul 18.30, setelah mati 5 jam 20 menit.</p>
+<ul class="talk">
+<li><b>Bu Ratna</b><span>Satu gedung mati, seluruh Indonesia tidak bisa belanja. Berapa biayanya supaya tidak terulang?</span></li>
+<li><b>Dimas</b><span>Jalankan toko di dua negara sekaligus. Satu mati, yang lain tetap jalan.</span></li>
+<li><b>Sari</b><span>Bolehkah data pelanggan kita disimpan di luar negeri?</span></li>
+<li><b>Bayu</b><span>Siapa yang tadi seharusnya berkata "pindah sekarang"?</span></li>
+</ul>
+<p>Replica <code>db-2</code> tidak menolong. Dua server itu dibeli supaya satu bisa menggantikan yang lain, tetapi keduanya memakai listrik yang sama. Tugasmu bersama Bayu: memutuskan seberapa jauh toko perlu menyebar, lalu menulis siapa melakukan apa saat hari itu datang lagi.</p>
+<p class="note"><b>Asal angka</b>: jam kejadian, biaya, dan kemungkinan bencana di halaman ini adalah estimasi cerita. Hasil uji diukur di container pada satu laptop, dengan jarak jaringan yang ditiru, dan disebut di tempatnya.</p>
+</section>
+
+<section id="pilihan"><h2>Pilihan yang tersedia</h2>
+<p><b>Zona</b> adalah satu atau beberapa pusat data dengan listrik dan jaringan sendiri. <b>Region</b> adalah kumpulan zona di satu wilayah. Penyedia toko punya region <code>jakarta</code> dengan tiga zona, dan region <code>singapura</code>. Pilihan di bawah diurutkan dari yang paling sedikit menambah biaya dan pekerjaan. Baris hijau adalah pilihan ideal untuk kasus ini.</p>
+<div class="scroll"><table>
+<tr><th>Pilihan</th><th>Alasan dipilih</th><th>Konsekuensi</th><th>Di kasus ini</th></tr>
+<tr><td><b>Satu region, backup di region lain</b></td><td>Hampir gratis. Data selamat walaupun seluruh region hilang.</td><td>Satu gedung mati, toko tetap mati berjam-jam sampai dibangun ulang.</td><td>Tambah Rp100 ribu/bulan. Menyelamatkan data, belum menjawab kejadian Selasa.</td></tr>
+<tr class="ideal"><td><b>Dua zona dalam satu region, dengan rencana pemulihan di region kedua</b></td><td>Satu gedung mati, server di gedung lain meneruskan. Jaraknya dekat, jadi aplikasi tidak berubah.</td><td>Database tetap harus dipindahkan oleh orang. Jika seluruh region mati, toko mati beberapa jam.</td><td><b>Pilihan ideal</b>: tambah Rp600 ribu/bulan, tanpa server baru</td></tr>
+<tr><td><b>Region kedua yang siaga</b></td><td>Seluruh region mati, toko pindah dalam hitungan menit</td><td>Server kedua dibayar setiap bulan walaupun menganggur, dan harus ikut setiap perubahan. Data pelanggan terus mengalir ke luar negeri.</td><td>Tambah sekitar Rp9 juta/bulan untuk kejadian yang sangat jarang. Belum sepadan.</td></tr>
+<tr><td><b>Aktif-aktif di dua region</b></td><td>Pembeli dilayani dari yang terdekat, dan hampir tidak ada waktu mati</td><td>Dua tempat menulis berarti dua jawaban untuk stok yang sama. Aplikasi harus dirancang ulang.</td><td>Sedikitnya Rp14 juta/bulan dan berbulan-bulan pekerjaan. Pembeli toko hanya di satu negara.</td></tr>
+<tr><td><b>Dua penyedia cloud</b></td><td>Bertahan dari penyedia yang bangkrut, akun yang dibekukan, atau gangguan di semua region penyedia itu</td><td>Dua cara membuat server, jaringan, dan izin. Setiap perubahan dikerjakan dan diuji dua kali.</td><td>Hanya untuk salinan backup, seperti sejak <a href="48-backup-sistem.html#k-akun">pelajaran 48</a></td></tr>
+</table></div>
+<p>Untuk memilih, ajukan empat pertanyaan secara berurutan:</p>
+<ol>
+<li>Kejadian apa yang ingin kamu hadapi: satu server, satu gedung, satu wilayah, atau satu penyedia?</li>
+<li>Berapa kerugian satu jam mati, dan berapa jam kejadian itu dalam setahun?</li>
+<li>Berapa banyak data yang boleh hilang, dan bolehkah data itu berada di sana?</li>
+<li>Siapa yang memutuskan pindah, dan kapan terakhir kali perpindahannya dilatih?</li>
+</ol>
+</section>
+
+<section id="coba"><h2>Coba yang termurah dulu</h2>
+<h3 id="c-batas">Batas waktu menunggu</h3>
+<p>Perbaikan pertama tidak menyentuh server. Andaikan pukul 14.10, satu jam setelah mati, seseorang berkata "kita pindah" tanpa mempercayai "satu jam lagi". Latihan terakhir di pelajaran 49 butuh 3 jam 30 menit, jadi toko hidup pukul 17.40, lima puluh menit lebih cepat. Kalau keputusannya diambil dalam sepuluh menit, toko hidup pukul 16.50.</p>
+<p>Aturan tertulis itu gratis, dan tetap dibuat di bagian <a href="#k-putus">Siapa memutuskan pindah</a>. Namun, toko masih mati berjam-jam karena semuanya dibangun dari nol.</p>
+<h3 id="c-salinan">Memeriksa letak setiap salinan</h3>
+<p>Bayu mencatat alamat fisik setiap barang yang dibutuhkan untuk membangun ulang toko. Hasilnya mengejutkan: penyimpanan backup di penyedia kedua juga berada di Jakarta. Beda perusahaan dan beda akun, tetapi satu kota. Kalau yang mati adalah listrik se-Jakarta, bukan satu gedung, yang tersisa hanya disk offline di Semarang.</p>
+<p>Jadi backup, WAL, foto produk, image, dan paket pemulihan kini ikut disalin ke bucket di Singapura. Tambahannya sekitar Rp100 ribu sebulan. Isinya tetap terkunci, dan aturan hukumnya dibahas di bagian <a href="#k-lokasi">Lokasi data</a>.</p>
+<h3 id="c-geser">Menggeser server yang sudah ada</h3>
+<p>Toko sudah membayar dua server aplikasi dan dua server database. Yang salah hanya letaknya. Bayu membuat ulang <code>app-2</code> dan <code>db-2</code> di zona lain pada satu malam yang sepi:</p>
+<pre>region jakarta
+  zona jakarta-a          zona jakarta-b
+  app-1                   app-2
+  db-1  (primary) ------&gt; db-2  (replica)
+        \                 /
+     load balancer milik penyedia
+     (berjalan di kedua zona)</pre>
+<p>Server depan juga berubah. Dulu Caddy di <code>app-1</code> menerima semua pembeli, jadi matinya <code>app-1</code> butuh perubahan DNS. Sekarang load balancer milik penyedia menerima pembeli di satu alamat, memeriksa <code>/ready</code> di kedua server, lalu mengirim ke yang sehat. Caranya sama dengan <a href="27-load-balancer.html#k-health">pelajaran 27</a>. Caddy kini ada di kedua server aplikasi, di belakang load balancer itu, dan membuka <code>/ready</code> hanya untuknya.</p>
+<p>Kami menirunya di container: dua aplikasi, dua database, dan 20 pesanan per detik. Zona A dimatikan mendadak, lalu kami menunggu sepuluh detik sebelum menjalankan langkah pindah.</p>
+<div class="scroll"><table>
+<tr><th>Uji zona A mati</th><th>Hasil</th></tr>
+<tr><td>Langkah pindah sampai pesanan pertama berhasil</td><td>1,3 sampai 5,6 detik, tiga kali uji</td></tr>
+<tr><td>Pesanan yang ditolak selama toko mati</td><td>sekitar 250 dari 740</td></tr>
+<tr><td>Pesanan yang sudah dijawab "berhasil" lalu hilang</td><td>0 dari 495 dan 0 dari 489</td></tr>
+<tr><td>Sama, tetapi jaringan antarzona putus 6 detik sebelum mati</td><td><b>115 dari 613</b></td></tr>
+</table></div>
+<p>Pekerjaan mesinnya hanya beberapa detik. Di dunia nyata, sisanya adalah orang: membaca alert, memastikan, memutuskan, dan mengetik. Karena itu target pindah zona adalah 30 menit, bukan 5 detik.</p>
+<p>Untuk kejadian Selasa, ini cukup. Yang belum dijawab adalah matinya seluruh region. Untuk itu ada rencana tertulis, bukan server tambahan.</p>
+<div class="quote"><b>Dimas <span>Developer</span></b>Saya kira kita butuh dua negara. Ternyata kita bahkan belum memakai dua gedung.</div>
+</section>
+
+<section id="konsep"><h2>Konsep: menyebar tanpa berlebihan</h2>
+<p>Bayangkan dua gudang. Kalau keduanya di ruko yang sama, satu kebakaran menghabiskan semuanya. Gudang di kecamatan lain selamat dari kebakaran, dan truk masih bisa bolak-balik setiap jam. Gudang di pulau lain selamat bahkan dari banjir satu kota, tetapi stoknya sulit dijaga tetap sama. Zona dan region adalah pilihan yang sama untuk server.</p>
+
+<h3 id="k-zona">Zona dan region: apa yang mati bersama</h3>
+<p>Pertanyaan yang berguna bukan "ada berapa server?", melainkan "apa yang mati bersama mereka?". Kelompok yang mati bersama disebut <b>failure domain</b>.</p>
+<div class="scroll"><table>
+<tr><th>Yang mati</th><th>Contoh sebab</th><th>Yang masih hidup</th><th>Seberapa sering</th></tr>
+<tr><td>Satu server</td><td>Disk atau memori rusak</td><td>Server di sebelahnya</td><td>Paling sering</td></tr>
+<tr><td>Satu zona</td><td>Listrik, pendingin, kebakaran di satu lokasi</td><td>Zona lain di region yang sama</td><td>Jarang</td></tr>
+<tr><td>Satu region</td><td>Bencana besar, atau kesalahan di layanan yang dipakai semua zona</td><td>Region lain</td><td>Sangat jarang</td></tr>
+<tr><td>Satu penyedia</td><td>Akun dibekukan, atau gangguan di semua region</td><td>Penyedia lain</td><td>Sangat jarang</td></tr>
+</table></div>
+<p>AWS menulis bahwa zonanya terpisah hingga sekitar 100 km, dengan listrik sendiri, tetapi tetap cukup dekat untuk replikasi dalam hitungan beberapa milidetik. Region Jakarta mereka punya tiga zona. Penyedia lain memakai kata yang sama dengan arti yang berbeda, dan sebagian tidak punya zona sama sekali. <b>Tanyakan</b>: apakah gedung, listrik, dan pendinginnya terpisah?</p>
+<p>Zona yang terpisah pun bisa jatuh bersama. Pada April 2023, pipa pendingin bocor di satu gedung region Paris milik Google Cloud dan menyebabkan kebakaran. Seluruh region terganggu sekitar 20 jam. Sebabnya, satu database internal seharusnya punya tiga salinan di tiga tempat, tetapi dua di antaranya ternyata berada di gedung yang sama. Layanan izin akses bergantung pada database itu.</p>
+<p>Kesalahan yang sama bisa terjadi di toko, misalnya saat seseorang membuat <code>db-2</code> baru di zona yang salah. Karena server dibuat dari kode sejak <a href="49-infrastructure-as-code.html#k-modul">pelajaran 49</a>, aturan ini bisa diperiksa mesin:</p>
+<pre>variable "servers" {
+  type = map(object({
+    role = string # app atau db
+    size = string
+    zone = string
+  }))
+
+  validation {
+    condition = alltrue([
+      for role in ["app", "db"] : length(distinct([
+        for server in var.servers : server.zone
+        if server.role == role
+      ])) &gt;= 2
+    ])
+    error_message = "Server app dan db harus ada di minimal dua zona."
+  }
+}</pre>
+<p>Kami menaruh kedua database di <code>jakarta-a</code>, lalu menjalankan <code>tofu plan</code>. Tidak ada server yang sempat dibuat:</p>
+<pre>Planning failed. OpenTofu encountered an error while generating this plan.
+
+Error: Invalid value for variable
+...
+Server app dan db harus ada di minimal dua zona.</pre>
+<p>Nama pengaturan zona di resource server berbeda di setiap penyedia. Aturan yang sama berlaku untuk layanan <a href="56-grpc.html">Gudang</a>, yang juga punya server sendiri. Databasenya menumpang di <code>db-1</code>, jadi ia ikut pindah bersama database toko.</p>
+<p class="note"><b>Failure domain</b>: semua yang ikut berhenti karena satu sebab yang sama, misalnya semua server pada satu sumber listrik.</p>
+
+<h3 id="k-hitung">Biaya mati dibanding biaya siaga</h3>
+<p>Mulai dari kerugian satu jam. Pelajaran 48 menghitungnya: 417 pesanan, omzet Rp62,5 juta, untung Rp12,5 juta. Jadi hari Selasa itu bernilai:</p>
+<pre>5 jam 20 menit x 417 pesanan     = sekitar 2.220 pesanan
+5 jam 20 menit x Rp12,5 juta     = Rp67 juta untung</pre>
+<p>Itu batas atas, karena sebagian pembeli kembali malam harinya. Namun, satu kejadian belum cukup untuk memutuskan. Kalikan dengan <b>seberapa sering</b> ia terjadi. Tidak ada yang tahu pasti, jadi tulis anggapannya agar bisa dibantah: satu zona mati sekali dalam dua tahun, dan satu region mati sekali dalam sepuluh tahun.</p>
+<div class="scroll"><table>
+<tr><th>Susunan</th><th>Zona mati</th><th>Region mati</th><th>Jam mati per tahun</th><th>Untung hilang per tahun</th><th>Tambahan biaya per tahun</th><th>Jumlah</th></tr>
+<tr><td>Sebelum kejadian</td><td>5 jam</td><td>24 jam</td><td>4,9</td><td>Rp61,3 juta</td><td>Rp0</td><td>Rp61,3 juta</td></tr>
+<tr><td>Backup di region lain</td><td>5 jam</td><td>5 jam</td><td>3</td><td>Rp37,5 juta</td><td>Rp1,2 juta</td><td>Rp38,7 juta</td></tr>
+<tr class="ideal"><td><b>Dua zona dan rencana di region kedua</b></td><td>30 menit</td><td>5 jam</td><td>0,75</td><td>Rp9,4 juta</td><td>Rp7,2 juta</td><td><b>Rp16,6 juta</b></td></tr>
+<tr><td>Ditambah region kedua yang siaga</td><td>30 menit</td><td>30 menit</td><td>0,3</td><td>Rp3,8 juta</td><td>Rp115,2 juta</td><td>Rp119 juta</td></tr>
+<tr><td>Aktif-aktif di dua region</td><td>hampir 0</td><td>hampir 0</td><td>hampir 0</td><td>hampir 0</td><td>lebih dari Rp168 juta</td><td>lebih dari Rp168 juta</td></tr>
+</table></div>
+<p>Cara membacanya: baris kedua dari atas dihitung 0,5 x 5 jam ditambah 0,1 x 5 jam, sama dengan 3 jam setahun. Yang dicari adalah <b>jumlah</b> terkecil, bukan jam mati terkecil. Region siaga menghemat hampir Rp6 juta setahun dengan biaya Rp108 juta.</p>
+<p>Anggapan itu mungkin keliru, jadi ujilah. Jika region mati sekali setiap tahun, sepuluh kali lebih sering, dua zona masih lebih murah: Rp73 juta dibanding Rp125 juta. Region siaga baru impas saat region mati sekitar <b>dua kali setahun</b>. Kesimpulannya tidak bergantung pada tebakan yang tepat.</p>
+<p>Hitungan ini tidak memuat nama baik toko, dan rata-rata menyembunyikan hari istimewa. Saat promo besar, satu jam bernilai sekitar lima kali lipat. Untuk minggu seperti itu, region siaga bisa disewa seminggu, sekitar Rp2 juta, lalu dihapus. Itu juga pilihan yang masuk akal.</p>
+<p class="note"><b>Asal angka</b>: estimasi cerita dengan 10.000 pesanan sehari seperti tahun ke-6. Tambahan Rp600 ribu per bulan terdiri dari load balancer dua simpul Rp450 ribu, salinan di region kedua Rp100 ribu, dan lalu lintas antarzona Rp50 ribu. Rp9 juta adalah susunan server kedua yang terkecil dari pelajaran 48. Rp14 juta adalah menggandakan seluruh server toko dari <a href="45-replica.html#k-biaya">pelajaran 45</a>, tanpa menghitung gaji.</p>
+<div class="quote"><b>Bu Ratna <span>Pemilik toko</span></b>Rp600 ribu sebulan untuk gedung kedua, saya setuju hari ini. Untuk negara kedua, saya mau lihat rencananya dulu, bukan servernya.</div>
+
+<h3 id="k-target">RTO dan RPO untuk setiap jenis kejadian</h3>
+<p><a href="48-backup-sistem.html#k-target">RTO</a> adalah lama mati yang masih diterima, dan <b>RPO</b> adalah banyaknya data yang boleh hilang. Dulu "server atau pusat data hilang" ditulis dalam satu baris. Sekarang keduanya dipisah, karena jawabannya berbeda:</p>
+<div class="scroll"><table>
+<tr><th>Kejadian</th><th>RTO</th><th>RPO</th><th>Caranya</th></tr>
+<tr><td>Satu server aplikasi mati</td><td>Beberapa detik</td><td>0</td><td>Load balancer, otomatis</td></tr>
+<tr><td>Satu zona mati</td><td>30 menit</td><td>1 menit</td><td>Zona lain mengambil alih, diputuskan orang</td></tr>
+<tr><td>Region <code>jakarta</code> mati</td><td>5 jam</td><td>5 menit</td><td>Dibangun di <code>singapura</code> dari kode, base backup, dan WAL</td></tr>
+<tr><td>Data terhapus atau dirusak</td><td>4 jam</td><td>5 menit</td><td>Pemulihan ke titik waktu, pelajaran 48</td></tr>
+<tr><td>Semua yang tersambung rusak</td><td>24 jam</td><td>Umur salinan offline</td><td>Disk offline</td></tr>
+</table></div>
+<p>Baris keempat mudah dilupakan. Zona kedua adalah cara agar toko <b>tersedia</b>, bukan cara <b>memulihkan data</b>. <code>DELETE</code> yang salah sampai ke <code>db-2</code> dalam milidetik. Berapa pun jumlah region, backup tetap diperlukan.</p>
+
+<h3 id="k-pasif">Aktif-pasif: satu bekerja, satu menunggu</h3>
+<p>Dalam <b>aktif-pasif</b>, semua pembeli dilayani satu tempat, dan tempat lain hanya bersiap. AWS membaginya menurut seberapa siap tempat kedua itu:</p>
+<div class="scroll"><table>
+<tr><th>Tingkat</th><th>Yang sudah ada di sana</th><th>Yang masih dikerjakan saat bencana</th><th>Kira-kira hidup dalam</th></tr>
+<tr><td><b>Backup dan restore</b></td><td>Salinan data dan kode</td><td>Membuat server, memulihkan data</td><td>Jam</td></tr>
+<tr><td><b>Pilot light</b></td><td>Database yang terus mengikuti. Aplikasi belum menyala.</td><td>Membuat dan menyalakan aplikasi</td><td>Puluhan menit</td></tr>
+<tr><td><b>Warm standby</b></td><td>Semuanya menyala, dalam ukuran kecil</td><td>Memindahkan penulisan, memperbesar server</td><td>Menit</td></tr>
+</table></div>
+<p>Kebutuhan toko berbeda di dua jarak. Antarzona, server cadangannya sudah ada, jadi susunannya mirip warm standby. Antarregion, toko memakai backup dan restore. Kamu tidak harus memilih satu tingkat untuk semuanya.</p>
+<p>Perhatikan juga bahwa aplikasi boleh aktif di kedua zona walaupun databasenya aktif-pasif. <code>app-2</code> melayani pembeli setiap hari dan menulis ke <code>db-1</code>. Itu lebih baik daripada server yang menganggur, karena server yang dipakai setiap hari pasti diketahui bisa bekerja.</p>
+<p><b>Sisakan ruang.</b> Kalau dua server masing-masing bekerja 70%, satu server tidak sanggup menggantikan keduanya. Uji di <a href="52-postmortem.html">pelajaran 52</a> mencatat dua server sanggup 4.300 permintaan per detik, jadi satu server kira-kira separuhnya. Puncak hari biasa 370. Cukup, tetapi tidak saat promo besar.</p>
+
+<h3 id="k-aktif">Aktif-aktif: dua tempat menulis</h3>
+<p>Dalam <b>aktif-aktif</b> penuh, setiap region punya aplikasi dan database yang menerima tulisan. Pembeli dikirim ke yang terdekat. Satu region mati, pembelinya dialihkan ke yang lain, dan tidak ada database yang perlu dipromosikan.</p>
+<p>Ini usul Dimas. Harganya bukan hanya server kedua:</p>
+<ul>
+<li>Setiap region harus sanggup menanggung <b>seluruh</b> beban, bukan separuhnya.</li>
+<li>Tulisan dari dua tempat bisa bertentangan. Ini bagian tersulit, dan dibahas <a href="#k-konflik">setelah ini</a>.</li>
+<li>Rilis dan perubahan tabel harus aman saat kedua region memakai versi berbeda.</li>
+<li>Jumlah stok, voucher, dan nomor pesanan butuh pemilik yang jelas.</li>
+</ul>
+<p>Aktif-aktif masuk akal jika pembelinya tersebar di beberapa benua, atau satu menit mati sudah sangat mahal. Pembeli Sudut Dapur semuanya di Indonesia.</p>
+
+<h3 id="k-jarak">Jarak dan latency: cahaya pun butuh waktu</h3>
+<p>Cahaya di dalam serat optik menempuh sekitar 200.000 km per detik. Jadi setiap <b>100 km jarak menambah paling sedikit 1 ms</b> untuk satu perjalanan pulang pergi. Jakarta dan Singapura berjarak sekitar 900 km, jadi batas bawahnya 9 ms. Kabel tidak lurus dan ada alat di tengahnya, sehingga angka sebenarnya lebih besar. Tidak ada server mahal yang bisa menghilangkannya.</p>
+<p>Satu perjalanan 15 ms tidak terasa. Masalahnya, satu checkout bukan satu perjalanan. Kode checkout uji kami bolak-balik ke database sembilan kali: <code>BEGIN</code>, enam <code>SELECT</code>, satu <code>UPDATE</code>, dan <code>COMMIT</code>. Kami menambah jeda jaringan buatan, lalu mengukur nilai tengahnya:</p>
+<div class="scroll"><table>
+<tr><th>Jarak yang ditiru</th><th>Pulang pergi</th><th>Checkout, aplikasi jauh dari database</th><th>Satu <code>COMMIT</code>, replica asinkron</th><th>Satu <code>COMMIT</code>, replica sinkron</th></tr>
+<tr><td>Satu ruangan</td><td>0,1 ms</td><td>1,8-2,6 ms</td><td>0,5-0,7 ms</td><td>0,9-1,0 ms</td></tr>
+<tr><td>Zona lain</td><td>1 ms</td><td>12 ms</td><td>0,3-0,5 ms</td><td>2,0-2,2 ms</td></tr>
+<tr><td>Region tetangga</td><td>15 ms</td><td>143 ms</td><td>0,9 ms</td><td>16 ms</td></tr>
+<tr><td>Benua lain</td><td>70 ms</td><td><b>644 ms</b></td><td>0,3-0,4 ms</td><td>72 ms</td></tr>
+</table></div>
+<p>Tiga hal dari tabel ini:</p>
+<ol>
+<li><b>Aplikasi dan database primary harus berdekatan.</b> Antarzona masih baik. Antarregion, jeda dikalikan dengan jumlah query.</li>
+<li><b>Replica asinkron tidak memperlambat pembeli</b>, sejauh apa pun letaknya. Yang dibayar adalah kemungkinan kehilangan data.</li>
+<li><b>Replica sinkron menambah satu perjalanan</b> pada setiap <code>COMMIT</code>. Antarzona masuk akal. Antarregion, setiap penulisan ikut menunggu laut.</li>
+</ol>
+<p>Karena itu failover antarregion memindahkan aplikasi dan database <b>bersama-sama</b>. GitHub pernah merasakan kebalikannya. Pada Oktober 2018, database utamanya berpindah otomatis ke seberang benua, sementara aplikasinya tetap di tempat lama. Query yang tadinya cepat menjadi terlalu lambat untuk dipakai.</p>
+<p class="note"><b>Angka uji</b>: PostgreSQL 17, satu koneksi, satu laptop, jeda dibuat dengan <code>tc netem</code>. Selisih di bawah 1 ms antarputaran adalah gangguan laptop, bukan pengaruh jarak.</p>
+
+<h3 id="k-asinkron">Replikasi asinkron dan data yang hilang</h3>
+<p>Di <a href="45-replica.html#k-sinkron">pelajaran 45</a>, toko memilih replikasi asinkron: <code>db-1</code> menjawab pembeli tanpa menunggu <code>db-2</code>. Akibatnya, pesanan yang belum terkirim saat <code>db-1</code> mati tidak ada di <code>db-2</code>, walaupun pembelinya sudah melihat "Pesanan diterima".</p>
+<p>Berapa yang hilang? Kira-kira pesanan per detik dikali detik tertinggal. Uji kami cocok: jaringan putus 6 detik dengan 20 pesanan per detik menghilangkan 115 pesanan. Tanpa gangguan jaringan, tidak ada yang hilang dalam dua uji, tetapi itu tidak dijamin.</p>
+<p>Bukankah <code>db-2</code> sebaiknya dibuat sinkron saja, karena antarzona hanya 1-2 ms? Pertimbangkan sisi lainnya: dengan satu replica sinkron, matinya zona B <b>ikut menghentikan checkout</b> di zona A. Toko jadi mati jika salah satu dari dua gedung mati, lebih buruk daripada semula. Cara yang benar butuh dua replica di zona berbeda, dan primary menunggu salah satu. Itu Rp4,5 juta lagi sebulan.</p>
+<p>Toko tetap asinkron, dengan dua syarat: lag diawasi dan diberi alert, dan pesanan yang hilang bisa dicari lewat catatan penyedia pembayaran. Pada 10.000 pesanan sehari, satu menit berarti sekitar tujuh pesanan.</p>
+<p>Ke region kedua, toko tidak punya replica sama sekali. Yang dikirim adalah WAL, paling lama setiap lima menit, ke bucket di sana. Itulah asal RPO lima menit.</p>
+
+<h3 id="k-konflik">Konflik penulisan: dua jawaban untuk satu stok</h3>
+<p>Kami ingin melihat apa yang terjadi jika usul Dimas dijalankan begitu saja. Dua database PostgreSQL saling mengirim perubahan dengan <b>logical replication</b> dua arah, dan jeda jaringannya kami perbesar supaya mudah diamati. Stok wajan ada 5. Pada saat yang sama, setiap region menjual 3:</p>
+<pre>-- di jakarta dan di singapura, bersamaan
+UPDATE stock SET quantity = quantity - 3
+WHERE product_id = 1 AND quantity &gt;= 3
+RETURNING quantity;
+
+ jakarta:   2
+ singapura: 2
+
+-- beberapa detik kemudian, setelah saling menyalin
+ jakarta:   2
+ singapura: 2</pre>
+<p>Kedua database sepakat: sisa 2. Padahal <b>6 wajan terjual dari 5</b>. Syarat <code>quantity &gt;= 3</code> yang aman di satu database tidak berguna di sini, karena setiap region memeriksa salinannya sendiri. Tidak ada error, dan tidak ada yang tahu sampai gudang kehabisan barang.</p>
+<p>Berikutnya, harga diubah di dua tempat, lalu masing-masing membuat satu pesanan:</p>
+<pre>-- harga: jakarta menulis 90000, singapura menulis 95000
+ jakarta:   95000
+ singapura: 90000
+
+-- pesanan baru di kedua region mendapat nomor 1
+ERROR:  duplicate key value violates unique constraint "orders_pkey"
+DETAIL:  Key (id)=(1) already exists.</pre>
+<p>Harganya bertukar, dan akan tetap berbeda sampai ada yang memperbaiki. Nomor pesanan yang sama lebih parah: PostgreSQL <b>menghentikan replikasi</b> sampai orang turun tangan. Setelah itu, perubahan stok di Jakarta tidak lagi sampai ke Singapura.</p>
+<p>Inilah <b>konflik penulisan</b>. Cara mengatasinya bergantung pada datanya:</p>
+<div class="scroll"><table>
+<tr><th>Cara</th><th>Artinya</th><th>Cocok untuk</th><th>Bahayanya</th></tr>
+<tr><td><b>Satu tempat menulis</b></td><td>Semua tulisan dikirim ke satu region. Region lain hanya membaca.</td><td>Kebanyakan toko</td><td>Tempat itu tetap harus dipindahkan saat mati</td></tr>
+<tr><td><b>Dibagi menurut pemilik</b></td><td>Setiap pelanggan atau gudang punya satu region asal</td><td>Data yang jelas pemiliknya</td><td>Barang yang dibeli semua orang tetap diperebutkan</td></tr>
+<tr><td><b>Jatah</b></td><td>Stok 5 dibagi: 3 untuk Jakarta, 2 untuk Singapura</td><td>Stok dan kuota</td><td>Satu region habis saat region lain masih punya</td></tr>
+<tr><td><b>Yang terakhir menang</b></td><td>Tulisan dengan jam paling baru dipakai, yang lain dibuang</td><td>Foto profil, keranjang</td><td>Perubahan hilang tanpa kabar. Jangan untuk uang dan stok.</td></tr>
+<tr><td><b>Catat kejadian, bukan hasil</b></td><td>Simpan "terjual 3" dari setiap region, lalu jumlahkan</td><td>Riwayat dan hitungan</td><td>Jumlahnya benar, tetapi stok tetap bisa minus</td></tr>
+</table></div>
+<p>Nomor pesanan paling mudah: pakai UUID, atau beri setiap region rentangnya sendiri. Stok tidak semudah itu. Saat hubungan antarregion putus, kamu harus memilih: menolak pesanan agar stok pasti benar, atau menerimanya dan siap meminta maaf. Tidak ada pilihan ketiga.</p>
+<p class="note"><b>Logical replication</b> dua arah di PostgreSQL 17 memakai <code>origin = none</code> agar perubahan tidak berputar selamanya. Pengaturan itu mencegah putaran, bukan konflik.</p>
+
+<h3 id="k-otak">Split-brain: dua tempat merasa sebagai yang utama</h3>
+<p>Konflik tadi disengaja. <b>Split-brain</b> adalah konflik yang tidak disengaja: zona A putus, <code>db-2</code> dipromosikan, lalu <code>db-1</code> hidup lagi dan tetap merasa sebagai primary. Pelajaran 45 menunjukkan akibatnya: satu nomor pesanan milik dua pelanggan.</p>
+<p>Antar gedung, bahayanya lebih besar daripada antar server di satu ruangan. Pertama, kamu <b>tidak bisa membedakan</b> "gedung itu mati" dari "jalan ke gedung itu putus". Kedua, listrik yang kembali menyalakan semuanya sendiri. Container database memakai <code>restart: unless-stopped</code>, jadi tidak perlu ada orang yang salah tekan. Kami mencobanya, menyalakan <code>db-1</code> lama setelah <code>db-2</code> mengambil alih:</p>
+<pre>toko=# SELECT pg_is_in_recovery();
+ f
+toko=# INSERT INTO orders ... RETURNING id;
+ 7430</pre>
+<p>Ia langsung menerima pesanan. Pekerja latar di <code>app-1</code> juga akan ikut hidup dan memproses tugas lama, dan <code>db-1</code> akan mengirim WAL ke bucket backup yang sama dengan primary baru.</p>
+<h4>Penanda di tempat ketiga</h4>
+<p>Penawarnya adalah satu file kecil yang disimpan <b>di luar kedua zona</b>, berisi nama primary yang sah. Toko menaruhnya di layanan yang juga menampung halaman darurat sejak <a href="50-menahan-serangan.html">pelajaran 50</a>. Database wajib membacanya sebelum menyala. Ini <code>ops/may-start.sh</code>:</p>
+<pre>#!/usr/bin/env bash
+# may-start.sh NAMA_SERVER
+# 0 = boleh menyala, 1 = server lain yang primary,
+# 2 = penanda tidak terbaca
+set -euo pipefail
+me=${1:?pakai: may-start.sh NAMA_SERVER}
+if [ -f "$PGDATA/standby.signal" ]; then
+  echo "BOLEH: $me menyala sebagai replica"; exit 0
+fi
+primary=$(curl -fsS --max-time 5 "$PRIMARY_MARKER_URL") || {
+  echo "TAHAN: penanda primary tidak terbaca"; exit 2; }
+if [ "$primary" != "$me" ]; then
+  echo "TAHAN: primary sekarang $primary, bukan $me"; exit 1
+fi
+echo "BOLEH: $me adalah primary"</pre>
+<p>Skrip kedua, <code>ops/start-db.sh</code>, menjadi pintu masuk container. Jadi pemeriksaan terjadi setiap kali container menyala, juga saat Docker menyalakannya sendiri:</p>
+<pre>#!/usr/bin/env bash
+set -euo pipefail
+/ops/may-start.sh "$DB_NAME" || { sleep 10; exit 1; }
+exec docker-entrypoint.sh postgres "$@"</pre>
+<pre># ops/compose.db.yaml, bagian yang berubah
+services:
+  db:
+    entrypoint: /ops/start-db.sh
+    environment:
+      DB_NAME: db-1
+      PRIMARY_MARKER_URL: ${PRIMARY_MARKER_URL}
+    volumes:
+      - ./ops:/ops:ro
+    restart: unless-stopped</pre>
+<p>Image database perlu berisi <code>curl</code>, yang tidak ada di <code>postgres:17</code>. Dengan penjaga ini, <code>db-1</code> yang kembali hidup berhenti di pintu, lalu mencoba lagi setiap sepuluh detik:</p>
+<pre>TAHAN: primary sekarang db-2, bukan db-1
+TAHAN: primary sekarang db-2, bukan db-1</pre>
+<p>Itu menangani server yang menyala ulang. Server yang <b>terus hidup</b> tetapi terputus butuh pemeriksaan berkala. Jalankan skrip ini setiap menit dari cron di <code>db-1</code>:</p>
+<pre>code=0
+docker compose exec -T db /ops/may-start.sh db-1 || code=$?
+if [ "$code" -eq 1 ]; then docker compose stop db; fi</pre>
+<p>Dalam uji, kode 1 menghentikan database dan kode 2 tidak. Perbedaan itu disengaja. Penanda yang tidak terbaca berarti "tidak tahu", dan mematikan toko karena tidak tahu adalah gangguan buatan sendiri.</p>
+<p>Ada dua batas yang harus diterima. Jika tempat penanda mati tepat saat database menyala ulang, database menunggu. Dan server yang terputus total tidak bisa membaca apa pun, jadi ia tidak tahu harus berhenti. Karena itu server lama tetap dimatikan lewat panel penyedia, dan penanda hanyalah lapisan kedua.</p>
+<p class="note"><b>Memagari</b> (fencing): memastikan server lama tidak bisa menerima tulisan lagi sebelum yang baru dipromosikan.</p>
+
+<h3 id="k-lalu">Memindahkan pembeli: DNS atau load balancer global</h3>
+<p>Database sudah pindah. Sekarang pembeli harus sampai ke tempat yang baru. Di dalam satu region, load balancer mengurusnya dan alamatnya tidak berubah. Antarregion ada dua cara.</p>
+<h4>Mengubah DNS</h4>
+<p>Ganti alamat <code>toko.example.com</code> menjadi alamat di region kedua. Murah dan sederhana, tetapi perubahannya tidak seketika. Server DNS milik operator internet menyimpan jawaban lama selama <b>TTL</b>. Kami menirunya dengan TTL 60 detik, dan mengganti alamatnya delapan detik setelah jawaban pertama disimpan:</p>
+<pre>server asli:  toko.example.com.  60  IN  A  203.0.113.200
+cache:        toko.example.com.  51  IN  A  203.0.113.10
+
+cache berganti setelah 52 detik</pre>
+<p>Dengan TTL 300 seperti sekarang, sebagian pembeli tertinggal sampai lima menit. Bayu menurunkannya menjadi 60, dan itu harus dilakukan <b>sebelum</b> bencana, karena yang sudah tersimpan memakai TTL lama. Menurunkannya ke 0 tidak menolong banyak: sebagian perangkat menyimpan lebih lama dari TTL, dan koneksi yang masih terbuka tetap menuju alamat lama.</p>
+<h4>Load balancer global</h4>
+<p>Penyedia besar menjual satu alamat IP yang diumumkan dari banyak lokasi sekaligus, disebut <b>anycast</b>. Pembeli masuk lewat lokasi terdekat, lalu diteruskan ke region yang sehat. Alamatnya tidak pernah berubah, jadi tidak ada cache DNS yang perlu ditunggu.</p>
+<div class="scroll"><table>
+<tr><th></th><th>DNS</th><th>Load balancer global</th></tr>
+<tr><td>Waktu pindah</td><td>Satu TTL, lebih lama untuk sebagian orang</td><td>Beberapa detik</td></tr>
+<tr><td>Biaya</td><td>Hampir nol</td><td>Tagihan bulanan dan per lalu lintas</td></tr>
+<tr><td>Ketergantungan baru</td><td>Penyedia DNS</td><td>Satu layanan di depan semua region</td></tr>
+<tr><td>Memindahkan database</td><td><b>Tidak</b></td><td><b>Tidak</b></td></tr>
+</table></div>
+<p>Baris terakhir paling penting. Keduanya hanya memindahkan pembeli. Jika pembeli tiba di region kedua sebelum databasenya siap, mereka mendapat error, atau lebih buruk, menulis ke tempat yang salah. Jadi pembeli dipindahkan <b>setelah</b> database, dan pemindahan otomatis oleh load balancer global tidak dinyalakan untuk toko yang databasenya dipindahkan orang.</p>
+<p>Toko memakai DNS. Untuk region yang butuh lima jam dibangun, satu menit tambahan tidak berarti.</p>
+
+<h3 id="k-putus">Siapa memutuskan pindah, dan kapan</h3>
+<p>Pertanyaan Bayu di awal adalah kegagalan yang sebenarnya hari Selasa. Bukan kekurangan server, melainkan tidak ada orang yang berwenang berkata "pindah". Pindah selalu berharga: data beberapa detik bisa hilang, dan kembali butuh kerja. Kalau listrik kembali dua menit kemudian, kamu membayar tanpa mendapat apa-apa. Menunggu juga berharga: Rp12,5 juta per jam. Harga itu ditimbang <b>sebelum</b> kejadian, lalu ditulis:</p>
+<div class="scroll"><table>
+<tr><th></th><th>Pindah zona</th><th>Pindah region</th></tr>
+<tr><td>Siapa memutuskan</td><td>Petugas piket sendiri, lalu mengabari</td><td>Bu Ratna, penggantinya Sari</td></tr>
+<tr><td>Mulai ditimbang</td><td>5 menit setelah toko mati</td><td>Begitu terbukti kedua zona mati</td></tr>
+<tr><td>Batas akhir</td><td><b>10 menit</b>. Lewat itu, pindah.</td><td><b>60 menit</b>. Lewat itu, pindah.</td></tr>
+<tr><td>Bukti yang dibutuhkan</td><td>Dua pemeriksaan dari luar zona, dan database benar-benar tidak menjawab</td><td>Ditambah halaman status penyedia atau jawaban dukungan mereka</td></tr>
+<tr><td>Yang tidak dihitung</td><td colspan="2">"Satu jam lagi" dari penyedia. Perkiraan tidak menggeser batas akhir.</td></tr>
+<tr><td>Jangan pindah jika</td><td colspan="2">Sebabnya rilis kita, data yang rusak, atau serangan. Zona lain punya masalah yang sama.</td></tr>
+</table></div>
+<p>Baris terakhir menyelamatkan dari kesalahan yang umum. Pindah menolong jika <b>tempatnya</b> yang rusak. Kalau pesanan gagal karena rilis pagi tadi, versi yang sama berjalan di zona B. Lakukan <a href="18-rilis-dan-rollback.html">rollback</a>.</p>
+<p>Mengapa petugas piket boleh memutuskan sendiri untuk zona? Karena akibatnya kecil dan sudah disetujui: paling buruk hilang beberapa pesanan. Menunggu Bu Ratna mengangkat telepon lebih mahal daripada itu.</p>
+<h4>Mengapa tidak otomatis?</h4>
+<p>Program yang hanya berada di dua tempat tidak bisa memutuskan dengan aman. Saat hubungan putus, zona B melihat A hilang, dan A melihat B hilang. Keduanya bisa merasa benar. Dibutuhkan <b>tempat ketiga</b>, sehingga keputusan diambil oleh suara terbanyak: dua dari tiga. Kelompok yang tidak punya dua suara harus berhenti. Itulah <b>quorum</b>, dan alat seperti Patroni bekerja dengan cara itu.</p>
+<p>Otomatis pun tidak selalu lebih baik. Pada kejadian GitHub tadi, hubungan antarlokasi hanya putus 43 detik. Dalam waktu itu alatnya memilih primary baru di seberang benua. Kedua sisi lalu punya tulisan yang tidak dimiliki sisi lain, 954 di salah satu kelompok database tersibuk. Layanan terganggu 24 jam 11 menit, dan sesudahnya GitHub melarang alat itu memindahkan primary antarregion.</p>
+<p>Toko memakai jalan tengah yang juga disarankan AWS: <b>orang yang memutuskan, mesin yang mengerjakan</b>. Satu perintah, bukan dua puluh ketikan.</p>
+<div class="quote"><b>Bayu <span>DevOps</span></b>Hari Selasa saya memandangi halaman status selama lima jam, menunggu izin yang tidak pernah saya minta. Sekarang ada jam di dinding dan nama saya di kertasnya.</div>
+
+<h3 id="k-pindah-zona">Langkah pindah zona</h3>
+<p>Urutannya tidak boleh ditukar. Memagari selalu sebelum mempromosikan, dan pembeli selalu setelah database.</p>
+<ol>
+<li><b>Catat jam</b> dan hentikan semua rilis. Sari menulis kabar pertama untuk pelanggan.</li>
+<li><b>Buktikan</b> dari dua tempat di luar zona A, misalnya dari kantor dan dari <code>pantau-1</code>, yang memang tidak boleh berada di zona yang sama dengan toko.</li>
+<li><b>Pagari zona A</b>: isi penanda menjadi <code>db-2</code>, matikan <code>db-1</code> dan <code>app-1</code> lewat panel penyedia, lalu tutup port-nya di firewall. Jika panelnya tidak menjawab, catat, dan ulangi sampai berhasil.</li>
+<li><b>Promosikan</b> <code>db-2</code> dengan <code>promote-here.sh</code> di bawah.</li>
+<li><b>Arahkan aplikasi</b>: ubah <code>DB_HOST</code> di <code>.env</code> milik <code>app-2</code> menjadi <code>db-2</code>, lalu nyalakan ulang aplikasi dan pekerja latar. Laporan yang membaca <code>db-2</code> berhenti dulu.</li>
+<li><b>Nyalakan layanan pendukung</b> yang tadinya di zona A. Redis dimulai kosong. <a href="43-rabbitmq.html#k-mati">RabbitMQ</a> juga, lalu kabar pesanan dikirim ulang dari tabel <code>jobs</code>.</li>
+<li><b>Periksa</b> satu pesanan uji sampai pembayarannya masuk, lalu pastikan backup berjalan dari primary yang baru.</li>
+<li><b>Kabari</b> pelanggan bahwa toko buka, dan catat transaksi terakhir yang tercetak di langkah 4.</li>
+</ol>
+<p>Langkah 4 dikerjakan skrip <code>ops/promote-here.sh</code>, dijalankan di <code>db-2</code>:</p>
+<pre>#!/usr/bin/env bash
+# Dijalankan di replica yang akan menjadi primary.
+set -euo pipefail
+me=${1:?pakai: promote-here.sh NAMA_SERVER}
+sql() { psql -XAtq -v ON_ERROR_STOP=1 -U postgres -d toko -c "$1"; }
+
+# 1. Penanda harus sudah dipindah. Tanpa itu, berhenti.
+primary=$(curl -fsS --max-time 5 "$PRIMARY_MARKER_URL")
+[ "$primary" = "$me" ] || {
+  echo "BERHENTI: penanda masih $primary. Pagari dulu."; exit 1; }
+[ "$(sql 'SELECT pg_is_in_recovery()')" = t ] || {
+  echo "BERHENTI: $me sudah primary"; exit 1; }
+
+# 2. Catat sampai mana data yang kita punya
+echo "Transaksi terakhir: $(sql \
+  'SELECT pg_last_xact_replay_timestamp()')"
+echo "Posisi terakhir:    $(sql \
+  'SELECT pg_last_wal_replay_lsn()')"
+
+# 3. Jadikan primary, lalu lompati nomor yang mungkin
+#    sudah dipakai pesanan yang belum sampai ke sini
+[ "$(sql 'SELECT pg_promote()')" = t ]
+sql "SELECT format('Nomor terakhir %s: %s, lanjut dari %s',
+       sequencename, last_value,
+       setval(format('%I.%I', schemaname, sequencename),
+              last_value + 10000))
+     FROM pg_sequences WHERE last_value IS NOT NULL"
+echo "$me sekarang primary"</pre>
+<p>Dijalankan sebelum penanda diganti, skrip menolak. Sesudahnya, ia bekerja:</p>
+<pre>$ ./promote-here.sh db-2
+BERHENTI: penanda masih db-1. Pagari dulu.
+
+$ ./promote-here.sh db-2
+Transaksi terakhir: 2026-12-26 10:47:49.516952+00
+Posisi terakhir:    0/307A6D8
+Nomor terakhir orders_id_seq: 7297, lanjut dari 17297
+Nomor terakhir payments_id_seq: 7000, lanjut dari 17000
+db-2 sekarang primary</pre>
+<p>Mengapa nomornya dilompati? Dalam uji itu, 115 pesanan yang hilang bernomor 7295 sampai 7409. Tanpa lompatan, <code>db-2</code> akan memberikan sebagian besar nomor itu lagi kepada pembeli lain. Dengan lompatan, pesanan yang hilang nanti bisa dimasukkan kembali <b>dengan nomor aslinya</b>, yang sudah tertulis di email pembeli.</p>
+
+<h3 id="k-pindah-region">Langkah pindah region</h3>
+<p>Di Singapura hanya ada salinan, jadi langkahnya mengikuti pemulihan di <a href="48-backup-sistem.html#k-panduan">pelajaran 48</a>. Yang ditambahkan adalah pagar di awal dan pemindahan pembeli di akhir:</p>
+<ol>
+<li><b>Bu Ratna memutuskan</b>, paling lambat menit ke-60. Jamnya dicatat.</li>
+<li><b>Pagari Jakarta</b>: isi penanda menjadi <code>sg-db-1</code>, agar tidak ada database di Jakarta yang menerima tulisan saat listriknya kembali. Matikan juga server <code>app</code> di sana lewat panel.</li>
+<li><b>Buat server</b> dari <code>infra/environments/singapura</code>: <code>sg-app-1</code>, <code>sg-app-2</code>, dan <code>sg-db-1</code>, jaringan <code>10.40.0.0/24</code>. State-nya tidak disimpan di Jakarta.</li>
+<li><b>Pulihkan database</b> dari base backup dan WAL di bucket Singapura, lalu lompatkan nomor urut seperti langkah 3 skrip tadi.</li>
+<li><b>Pasang aplikasi</b> dari image di paket pemulihan. Foto dibaca dari salinan di Singapura.</li>
+<li><b>Uji dari dalam</b>: masuk, cari produk, pesan, bayar. Ulangi penghapusan data pelanggan dari daftar <a href="47-hapus-data-pelanggan.html#k-backup">pelajaran 47</a>.</li>
+<li><b>Pindahkan pembeli</b>: ubah DNS ke load balancer Singapura.</li>
+<li><b>Pekerja latar paling akhir</b>, agar email dan tagihan lama tidak terkirim dua kali. Lalu nyalakan backup dari tempat baru.</li>
+</ol>
+<p>Jangan mulai dengan langkah 7 karena paling mudah dikerjakan. Pembeli yang tiba lebih dulu hanya menemukan toko kosong.</p>
+<p>Ingat juga bahwa kamu tidak sendirian. Saat satu region besar mati, banyak perusahaan meminta server di region sebelahnya pada jam yang sama, dan server bisa habis. Naikkan batas jumlah server akunmu di region kedua sejak sekarang, dan siapkan satu ukuran server pengganti di kode. Kalau kepastian itu wajib, satu-satunya jalan adalah server yang sudah menyala, yaitu region siaga.</p>
+
+<h3 id="k-kembali">Kembali ke region asal</h3>
+<p>Listrik zona A kembali. Kebanyakan orang ingin segera pulang. Jangan. Toko sudah buka di zona B, jadi kepulangan adalah pekerjaan <b>terencana</b>: di jam sepi, setelah zona A stabil paling sedikit sehari, dengan orang yang sudah tidur. Istilahnya <b>failback</b>.</p>
+<h4>1. Selamatkan pesanan yang tertinggal</h4>
+<p><code>db-1</code> lama menyimpan pesanan yang tidak sempat terkirim. Hanya di sana pesanan itu masih ada, jadi jangan menghapus apa pun dulu. Nyalakan salinan disknya <b>tanpa jaringan</b> dan hanya untuk dibaca:</p>
+<pre>$ docker run -d --name db-old --network none \
+    -v old-db-data:/var/lib/postgresql/data \
+    toko-db:17 -c default_transaction_read_only=on
+$ docker exec db-old psql -U postgres -d toko -c \
+    "COPY (SELECT id, customer_id, total, created_at
+     FROM orders WHERE id &gt; 7200) TO STDOUT" &gt; late.tsv</pre>
+<p>Mulailah dari nomor sedikit sebelum "nomor terakhir" yang dicetak skrip. Muat hasilnya ke tabel sementara <code>late_orders</code> di <code>db-2</code>, lalu cari yang tidak dimilikinya:</p>
+<pre>SELECT count(*), min(l.id), max(l.id), sum(l.total)
+FROM late_orders l
+LEFT JOIN orders o ON o.id = l.id
+WHERE o.id IS NULL;
+
+ count | min  | max  |   sum
+-------+------+------+----------
+   115 | 7295 | 7409 | 10145000</pre>
+<p>Tepat 115, sama dengan jumlah yang hilang di sisi pembeli. Mengembalikannya bukan sekadar <code>INSERT</code>. Stoknya mungkin sudah habis, pembayarannya perlu dicocokkan, dan sebagian pembeli mungkin sudah memesan lagi. Sari menghubungi mereka, dan pesanan dimasukkan lewat jalur yang sama seperti di <a href="51-memulihkan-sistem.html#k-pesanan">pelajaran 51</a>.</p>
+<h4>2. Jadikan server lama sebagai replica</h4>
+<p>Isi <code>db-1</code> sudah menyimpang, jadi ia tidak bisa langsung mengikuti. Simpan salinan disknya, kosongkan folder datanya, lalu buat ulang dari <code>db-2</code> dengan <code>pg_basebackup</code> seperti di <a href="45-replica.html#k-pasang">pelajaran 45</a>. Tunggu sampai <code>streaming</code> dan lag-nya mendekati nol. Mulai titik ini, toko sudah punya dua zona lagi.</p>
+<h4>3. Tukar peran, dengan rencana</h4>
+<p>Berbeda dari bencana, kali ini kedua server hidup. Jadi tidak ada alasan kehilangan data:</p>
+<ol>
+<li>Hentikan aplikasi dan pekerja latar, sehingga tidak ada tulisan baru.</li>
+<li>Hentikan <code>db-2</code> dengan rapi, memakai <code>docker compose stop db</code>. PostgreSQL mengirim sisa WAL ke replica sebelum berhenti.</li>
+<li>Di <code>db-1</code>, pastikan <code>pg_last_wal_replay_lsn()</code> tidak lebih kecil dari posisi checkpoint terakhir <code>db-2</code>, yang ditampilkan <code>pg_controldata</code>.</li>
+<li>Isi penanda menjadi <code>db-1</code>, lalu jalankan <code>promote-here.sh db-1</code>.</li>
+<li>Arahkan aplikasi ke <code>db-1</code> dan nyalakan.</li>
+<li>Jadikan <code>db-2</code> replica lagi.</li>
+</ol>
+<p>Di uji kami, dengan 20 pesanan per detik tetap berdatangan:</p>
+<pre>posisi db-2 saat berhenti:   0/706F500
+posisi db-1 yang diterapkan: 0/706F578
+
+toko berhenti sekitar 4 detik, 39 pesanan ditolak
+pesanan berhasil lalu hilang: 0 dari 399</pre>
+<p>Langkah 6 pun mudah, karena <code>db-2</code> berhenti dengan rapi dan isinya tidak menyimpang. Buat slot <code>db_2</code> di <code>db-1</code>, taruh file <code>standby.signal</code> di folder data <code>db-2</code>, dan isi <code>primary_conninfo</code> serta <code>primary_slot_name</code>. Ia langsung mengikuti tanpa disalin ulang:</p>
+<pre>LOG:  new target timeline is 3
+LOG:  restarted WAL streaming at 0/7000000 on timeline 3</pre>
+<p>Haruskah selalu kembali? Antarzona, tidak. Kedua zona setara, jadi <code>db-2</code> boleh tetap menjadi primary selama aplikasi tersedia di kedua zona. Dari Singapura, ya, karena jaraknya terasa, biayanya ganda, dan data pelanggan sebaiknya tidak menetap di sana. Caranya sama: Jakarta dijadikan replica dari Singapura, lalu perannya ditukar.</p>
+
+<h3 id="k-luar">Layanan luar yang ikut menentukan</h3>
+<p>Servermu bisa pindah dalam empat jam, lalu toko tetap mati karena pihak lain. Buat daftar semua layanan yang dibutuhkan untuk pindah dan untuk berjualan, lalu tanyakan dua hal: di mana layanan itu berada, dan apakah ia menerima kita dari alamat baru?</p>
+<div class="scroll"><table>
+<tr><th>Layanan</th><th>Yang bisa salah</th><th>Persiapan</th></tr>
+<tr><td>Penyedia pembayaran</td><td>Hanya menerima panggilan dari alamat IP terdaftar. Notifikasinya dikirim ke alamat lama.</td><td>Pesan alamat IP tetap di Singapura dan daftarkan sekarang. Notifikasi memakai nama domain, bukan IP.</td></tr>
+<tr><td>Penyedia DNS</td><td>Berada di region yang mati, atau butuh kode dari HP satu orang</td><td>Penyedia terpisah dari server, dengan dua orang yang bisa masuk</td></tr>
+<tr><td>Panel penyedia server</td><td>Ikut terganggu, jadi server baru tidak bisa dibuat</td><td>Kurangi langkah yang membutuhkannya saat pindah</td></tr>
+<tr><td>State OpenTofu, Git, registry</td><td>Kode dan image ada di region yang mati</td><td>Salinan di paket pemulihan, dan bucket state di tempat lain</td></tr>
+<tr><td>Email dan kurir</td><td>Kunci terikat alamat IP lama</td><td>Catat setiap daftar IP, uji saat latihan</td></tr>
+<tr><td>Pemantauan dan obrolan tim</td><td>Mati bersama toko, jadi tidak ada yang tahu</td><td><code>pantau-1</code> di luar kedua zona, dan nomor telepon di kertas</td></tr>
+</table></div>
+<p>Layanan luar juga membatasi target. Jika penyedia pembayaran ikut mati, toko di dua region tetap tidak bisa menerima transfer. Cukup setujui dari awal apa yang dilakukan saat itu: katalog tetap buka, dan COD tetap diterima.</p>
+<p>Aturan yang berguna: <b>makin sedikit yang harus dibuat saat bencana, makin baik</b>. Mengubah isi satu file lebih mungkin berhasil daripada membuat empat server. Itulah mengapa pindah zona memakai server yang sudah menyala.</p>
+
+<h3 id="k-lokasi">Lokasi data dan aturan transfer</h3>
+<p>Pertanyaan Sari: bolehkah data pelanggan berada di Singapura? Menyalin backup ke sana sudah berarti memindahkan data, walaupun tidak ada server yang menyala. Toko menganggap salinan yang terenkripsi pun tetap data pribadi, karena toko masih bisa membukanya.</p>
+<div class="scroll"><table>
+<tr><th>Aturan</th><th>Yang diatur</th><th>Yang dilakukan toko</th></tr>
+<tr><td>UU 27/2022 Pasal 56</td><td>Transfer ke luar negeri boleh, dengan syarat berjenjang: negara tujuan melindungi setara atau lebih tinggi; jika tidak, ada pelindungan yang memadai dan mengikat; jika tidak juga, persetujuan pemilik data.</td><td>Mengikat penyedia dengan perjanjian pelindungan data, tanpa bergantung pada penilaian atas negaranya</td></tr>
+<tr><td>PP 33/2026 Pasal 161, 162, dan 164, mulai berlaku 16 Januari 2027</td><td>Alur transfer dicatat dan dipetakan, dasarnya dinilai sebelum transfer, dan pemilik data diberi tahu lebih dulu</td><td>Satu halaman peta: data apa, ke mana, untuk apa, siapa yang bisa membuka. Kebijakan privasi diperbarui <b>sebelum</b> salinan pertama dikirim.</td></tr>
+<tr><td>PP 71/2019 Pasal 21</td><td>Penyelenggara swasta boleh menyimpan data di luar Indonesia asalkan pengawasan dan penegakan hukum tetap efektif</td><td>Data utama tetap di Jakarta, dan bisa ditunjukkan kapan saja</td></tr>
+<tr><td>UU KUP Pasal 28 ayat (11)</td><td>Dokumen pembukuan disimpan 10 tahun <b>di Indonesia</b></td><td>Salinan di Singapura selalu <b>tambahan</b>. Yang asli dan salinan offline ada di Indonesia.</td></tr>
+<tr><td>Permenkominfo 5/2020 Pasal 3</td><td>Pendaftaran penyelenggara memuat lokasi pengelolaan, pemrosesan, atau penyimpanan data</td><td>Lokasi baru ditambahkan ke data pendaftaran</td></tr>
+</table></div>
+<p>Kolom terakhir adalah pilihan toko, bukan bunyi aturan. Aturan bisa berubah, jadi peta itu ditinjau setiap tahun bersama penasihat hukum.</p>
+<p>Lokasi juga masalah teknis. Kalau penyediamu punya region kedua di Indonesia, sebagian besar tabel tadi tidak diperlukan. Tanyakan itu lebih dulu. Dan kirim seperlunya: laporan, log, dan foto keluhan tidak dibutuhkan untuk membuka toko, jadi tidak ikut disalin ke sana.</p>
+<div class="quote"><b>Sari <span>System Analyst</span></b>Tombol "pilih region" kelihatannya urusan server. Ternyata itu keputusan yang harus bisa saya jelaskan kepada pelanggan.</div>
+
+<h3 id="k-latihan">Latihan perpindahan</h3>
+<p>Rencana yang belum pernah dijalankan adalah dugaan. Dokumentasi PostgreSQL menyarankan menukar peran primary dan replica secara rutin, karena itu sekaligus menguji failover-nya. AWS menulis hal serupa: jalur pemulihan yang bekerja hanyalah jalur yang sering diuji.</p>
+<div class="scroll"><table>
+<tr><th>Latihan</th><th>Seberapa sering</th><th>Di mana</th><th>Yang dicatat</th></tr>
+<tr><td>Membaca skenario bersama, tanpa server</td><td>Setiap 3 bulan</td><td>Ruang rapat</td><td>Siapa memutuskan, menit ke berapa</td></tr>
+<tr><td>Pindah zona, terencana</td><td>Setiap 3 bulan</td><td>Production, pukul 04.00</td><td>Lama berhenti, pesanan hilang</td></tr>
+<tr><td>Pindah zona, mendadak</td><td>Setiap 3 bulan</td><td>Lingkungan latihan</td><td>Waktu setiap langkah</td></tr>
+<tr><td>Membangun di Singapura</td><td>Setiap 6 bulan</td><td>Region <code>singapura</code>, lalu dihapus</td><td>RTO dan RPO nyata</td></tr>
+</table></div>
+<p>Untuk latihan di Singapura, jangan pindahkan pembeli, jangan nyalakan pekerja latar, dan pakai <code>ARCHIVE_MODE=off</code> agar database latihan tidak mengirim WAL ke backup sungguhan. Data yang dipulihkan adalah data pelanggan asli, jadi server latihan dihapus pada hari yang sama.</p>
+<p>Latihan pertama toko, sebagai estimasi cerita:</p>
+<div class="scroll"><table>
+<tr><th></th><th>Target</th><th>Latihan pertama</th><th>Yang menghambat</th><th>Latihan kedua</th></tr>
+<tr><td>Pindah zona</td><td>30 menit</td><td>41 menit</td><td>17 menit mencari cara mematikan server lewat panel</td><td>19 menit</td></tr>
+<tr><td>Pindah region</td><td>5 jam</td><td>6 jam 5 menit</td><td>70 menit menunggu penyedia pembayaran mendaftarkan alamat IP</td><td>4 jam 25 menit</td></tr>
+</table></div>
+<p>Keduanya gagal pertama kali, dan keduanya bukan karena database. Hambatan seperti itu tidak akan terlihat di diagram mana pun. Setelah alamat panel ditulis di panduan dan IP didaftarkan lebih dulu, targetnya tercapai.</p>
+
+<h3 id="k-pantau">Yang dipantau</h3>
+<div class="scroll"><table>
+<tr><th>Yang diawasi</th><th>Peringatan jika</th></tr>
+<tr><td>Toko dicoba dari luar, dari dua tempat</td><td>Keduanya gagal selama 2 menit</td></tr>
+<tr><td>Lag <code>db-2</code></td><td>Lebih dari 60 detik, karena itu RPO zona</td></tr>
+<tr><td>WAL terakhir di bucket Singapura</td><td>Berumur lebih dari 10 menit</td></tr>
+<tr><td>Isi penanda dibanding <code>pg_is_in_recovery()</code></td><td>Penanda menyebut server yang bukan primary, atau ada dua primary</td></tr>
+<tr><td>Beban setiap server aplikasi</td><td>Lebih dari 45%, karena satu harus sanggup menanggung dua</td></tr>
+<tr><td>Tanggal latihan terakhir</td><td>Lebih dari 100 hari</td></tr>
+</table></div>
+
+<h3 id="k-hasil">Yang berubah di Sudut Dapur</h3>
+<ul>
+<li><code>app-1</code> dan <code>db-1</code> di <code>jakarta-a</code>, <code>app-2</code> dan <code>db-2</code> di <code>jakarta-b</code>, dengan load balancer milik penyedia di depan. Kode OpenTofu menolak susunan satu zona.</li>
+<li>Backup, WAL, foto produk, dan paket pemulihan punya salinan di <code>singapura</code>. Tidak ada server yang menyala di sana.</li>
+<li>Penanda primary di tempat ketiga, <code>may-start.sh</code>, dan <code>promote-here.sh</code>.</li>
+<li>Petugas piket boleh memindahkan zona setelah 10 menit. Bu Ratna memutuskan pindah region paling lambat menit ke-60.</li>
+<li>Tambahan biaya Rp600 ribu sebulan, tanpa server baru, dan delapan hari kerja Bayu.</li>
+</ul>
+<p>Region yang selalu siaga dan aktif-aktif <b>belum perlu</b>. Keputusan itu dibuka lagi jika satu dari ini terjadi: region <code>jakarta</code> mati dua kali dalam setahun, satu jam mati bernilai lebih dari Rp100 juta, toko melayani pembeli di negara lain, atau aturan mewajibkannya.</p>
+<details class="ref"><summary>Rujukan bagian ini</summary><p class="note">Empat strategi, pindah manual atau otomatis, dan aktif-aktif: <a href="https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/disaster-recovery-options-in-the-cloud.html">AWS, Disaster recovery options in the cloud</a>. Tersedia dibanding pulih: <a href="https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/high-availability-is-not-disaster-recovery.html">AWS, High availability is not disaster recovery</a>. Latihan: <a href="https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/testing-disaster-recovery.html">AWS, Testing disaster recovery</a>. Zona: <a href="https://docs.aws.amazon.com/whitepapers/latest/aws-fault-isolation-boundaries/availability-zones.html">AWS, Availability Zones</a> dan <a href="https://docs.aws.amazon.com/global-infrastructure/latest/regions/aws-availability-zones.html">daftar zona, termasuk Jakarta</a>. RTO, RPO, dan pola dingin sampai panas: <a href="https://docs.cloud.google.com/architecture/dr-scenarios-planning-guide">Google Cloud, Disaster recovery planning guide</a>. Kejadian Paris: <a href="https://status.cloud.google.com/incidents/dS9ps52MUnxQfyDGPfkY">laporan Google Cloud</a>. Kejadian 2018: <a href="https://blog.github.com/news-insights/company-news/oct21-post-incident-analysis/">GitHub, October 21 post-incident analysis</a>. Quorum dan jarak: <a href="https://sre.google/sre-book/managing-critical-state/">Google SRE, Managing Critical State</a>. Memagari dan menukar peran: <a href="https://www.postgresql.org/docs/17/warm-standby-failover.html">PostgreSQL 17, Failover</a>. Konflik: <a href="https://www.postgresql.org/docs/17/logical-replication-conflicts.html">PostgreSQL 17, Conflicts</a> dan <a href="https://www.postgresql.org/docs/17/sql-createsubscription.html">CREATE SUBSCRIPTION</a>. Jawaban DNS yang disimpan lewat batasnya: <a href="https://www.rfc-editor.org/rfc/rfc8767.html">RFC 8767</a>. Anycast: <a href="https://docs.aws.amazon.com/global-accelerator/latest/dg/what-is-global-accelerator.html">AWS Global Accelerator</a>. Harga load balancer: <a href="https://docs.digitalocean.com/products/networking/load-balancers/details/pricing/">DigitalOcean</a>, dua simpul dengan kurs Rp18.442. Aturan: <a href="https://peraturan.bpk.go.id/Download/224884/UU%20Nomor%2027%20Tahun%202022.pdf">UU 27/2022</a>, <a href="https://static.banyumaskab.go.id/website/file/peraturan_pemerintah_no._33_tahun_2026_100926115902.pdf">PP 33/2026</a> (salinan di situs pemerintah daerah), <a href="https://peraturan.bpk.go.id/Download/112816/PP%20Nomor%2071%20Tahun%202019.pdf">PP 71/2019</a>, <a href="https://peraturan.bpk.go.id/Download/29510/UU-Nomor-28-Tahun-2007">UU KUP, bunyi dari UU 28/2007</a>, dan <a href="https://peraturan.bpk.go.id/Download/197017/Nomor%205%20Tahun%202020.pdf">Permenkominfo 5/2020</a>. Angka uji: hasil uji materi ini.</p></details>
+</section>
+
+<section id="kuis"><h2>Kuis</h2>
+<script type="application/json">
+[
+["db-1 dan db-2 sama-sama mati hari Selasa. Mengapa replica tidak menolong?", ["Replica hanya dipakai untuk laporan", "Keduanya berada di gedung yang sama", "Replikasinya memakai mode asinkron"], 1, "Dua server dengan listrik yang sama mati karena sebab yang sama."],
+["Apa itu zona?", ["Satu atau beberapa pusat data dengan listrik dan jaringan sendiri", "Kumpulan region yang berada di satu negara", "Sekelompok server di dalam satu rak"], 0, "Beberapa zona yang berdekatan membentuk satu region."],
+["Penyimpanan backup berada di penyedia lain, tetapi di kota yang sama. Apa artinya?", ["Backup itu tidak berguna sama sekali", "Aman dari semua jenis bencana", "Bisa hilang bersama jika satu kota terganggu"], 2, "Beda penyedia tidak berarti beda region. Periksa alamat fisiknya."],
+["Dari mana kita tahu dua zona benar-benar terpisah?", ["Nama kedua zona itu berbeda di panel penyedia", "Penyedia menjelaskan gedung, listrik, dan pendinginnya", "Alamat IP servernya berbeda"], 1, "Kata \"zona\" dipakai dengan arti berbeda oleh setiap penyedia."],
+["Apa pelajaran dari gangguan region Paris?", ["Salinan harus diperiksa letaknya, bukan hanya jumlahnya", "Region besar tidak pernah bisa pulih", "Tiga salinan selalu terlalu sedikit"], 0, "Dua dari tiga salinan database internal ternyata berada di gedung yang sama."],
+["Apa guna blok validation di kode OpenTofu itu?", ["Memindahkan database saat zona mati", "Menghitung biaya setiap zona", "Menolak susunan yang menaruh semua database di satu zona"], 2, "Kesalahan letak ketahuan saat plan, sebelum ada server yang dibuat."],
+["Apa yang harus dikalikan dengan kerugian per jam agar biaya siaga bisa dinilai?", ["Jumlah server yang disewa", "Perkiraan jam mati dalam setahun", "Jumlah pelanggan yang terdaftar"], 1, "Kejadian yang mahal tetapi sangat jarang belum tentu layak dicegah dengan biaya bulanan besar."],
+["Mengapa region siaga belum dipilih?", ["Biayanya jauh melebihi kerugian yang dicegah", "Penyedia tidak punya region kedua", "PostgreSQL tidak bisa disalin antarregion"], 0, "Rp108 juta setahun untuk menghemat hampir Rp6 juta."],
+["Tebakan \"region mati sekali dalam sepuluh tahun\" mungkin salah. Apa yang dilakukan?", ["Menunggu beberapa tahun sampai datanya lengkap dan pasti", "Memakai angka dari toko lain", "Menghitung ulang dengan angka lain dan melihat apakah pilihannya berubah"], 2, "Pilihannya baru berubah jika region mati sekitar dua kali setahun."],
+["Apa RPO saat pindah zona memakai replica asinkron?", ["Selalu tepat nol", "Sebesar keterlambatan replica saat itu", "Sama dengan umur backup semalam"], 1, "Pesanan yang belum terkirim ke replica hilang bersama primary."],
+["Seseorang menjalankan DELETE yang salah. Apakah zona kedua menolong?", ["Tidak, penghapusan ikut tersalin", "Ya, zona kedua menyimpan data kemarin", "Ya, jika dipindahkan dalam 30 menit"], 0, "Zona kedua menjaga toko tetap tersedia. Yang mengembalikan data adalah backup."],
+["Apa beda pilot light dan warm standby?", ["Pilot light memakai dua penyedia, warm standby hanya satu", "Warm standby tidak punya database", "Warm standby sudah bisa melayani, pilot light harus dinyalakan dulu"], 2, "Karena itu warm standby lebih cepat dan lebih mahal."],
+["Dua server aplikasi masing-masing bekerja 70%. Apa yang terjadi saat satu zona mati?", ["Tidak ada masalah, load balancer mengurusnya", "Satu server tidak sanggup menanggung semuanya", "Bebannya turun karena pembeli pergi"], 1, "Setiap zona harus punya sisa untuk menggantikan zona yang lain."],
+["Apa bayaran tersembunyi dari aktif-aktif?", ["Aplikasi harus menangani dua tempat menulis", "Pembeli harus memilih region sendiri", "Backup tidak bisa lagi dibuat"], 0, "Biaya server hanya sebagian. Stok, nomor, dan rilis harus dirancang ulang."],
+["Mengapa jeda antarregion tidak bisa dihapus dengan server yang lebih mahal?", ["Server mahal memakai kabel yang sama panjangnya dengan negara tujuan", "Cahaya di serat optik butuh waktu untuk menempuh jarak", "Penyedia sengaja membatasi kecepatannya"], 1, "Setiap 100 km menambah paling sedikit 1 ms untuk pulang pergi."],
+["Jeda ke database 15 ms, tetapi checkout menjadi 143 ms. Mengapa?", ["Database di region lain lebih lambat menghitung", "Load balancer menambah jeda yang sama", "Satu checkout bolak-balik ke database sembilan kali"], 2, "Jeda dikalikan jumlah perjalanan. Karena itu aplikasi dan primary harus berdekatan."],
+["Apa akibat replica asinkron yang sangat jauh bagi pembeli?", ["Checkout tidak melambat, tetapi data terakhir bisa hilang", "Setiap checkout menunggu replica menjawab", "Harga di katalog menjadi salah"], 0, "Primary menjawab tanpa menunggu replica."],
+["Mengapa toko tidak memakai satu replica sinkron di zona B?", ["Mode sinkron hanya tersedia di satu zona", "Matinya zona B akan ikut menghentikan checkout", "Mode sinkron membuat backup gagal"], 1, "Cara yang benar butuh dua replica, dan primary menunggu salah satunya."],
+["Jaringan antarzona putus 6 detik, lalu zona A mati. Beban 20 pesanan per detik. Kira-kira berapa yang hilang?", ["Tidak ada", "Sekitar 20", "Sekitar 120"], 2, "Pesanan per detik dikali detik tertinggal. Uji kami mendapat 115."],
+["Dua region masing-masing menjual 3 dari stok 5. Setelah saling menyalin, keduanya mencatat sisa 2. Apa yang terjadi?", ["Enam barang terjual dari lima, tanpa error", "Satu penjualan otomatis dibatalkan", "Stoknya benar karena angkanya sama"], 0, "Setiap region memeriksa salinannya sendiri, jadi syarat stok tidak menjaga keduanya."],
+["Kedua region membuat pesanan bernomor sama. Apa yang dilakukan logical replication PostgreSQL?", ["Memberi nomor baru secara otomatis", "Berhenti dengan error sampai diperbaiki orang", "Menyimpan keduanya dengan nomor yang sama"], 1, "Setelah itu perubahan lain pun tidak lagi tersalin."],
+["Data mana yang paling aman memakai aturan \"yang terakhir menang\"?", ["Saldo pelanggan", "Stok barang", "Foto profil"], 2, "Perubahan yang kalah hilang tanpa kabar, jadi jangan dipakai untuk uang dan stok."],
+["Bagaimana dua region bisa membuat nomor pesanan tanpa bentrok?", ["Memakai UUID atau rentang nomor sendiri", "Menyamakan jam kedua server", "Memakai replikasi asinkron"], 0, "Setiap region bisa membuat nomor tanpa bertanya ke region lain."],
+["Listrik zona A kembali setelah db-2 dipromosikan. Apa bahayanya?", ["db-2 otomatis berubah menjadi replica", "db-1 menyala sendiri dan menerima pesanan sebagai primary", "Load balancer menghapus alamat zona A"], 1, "Itulah split-brain. Dalam uji kami, db-1 langsung menerima pesanan."],
+["Di mana penanda primary disimpan?", ["Di disk db-1, bersama datanya", "Di tabel khusus pada db-2", "Di tempat ketiga, di luar kedua zona"], 2, "Penanda harus tetap terbaca saat salah satu zona mati."],
+["Database sedang berjalan, dan penanda tiba-tiba tidak terbaca. Apa yang dilakukan pemeriksa berkala?", ["Membiarkannya berjalan", "Mematikan database", "Mempromosikan replica"], 0, "Tidak tahu berbeda dari \"server lain yang primary\". Mematikan toko karena tidak tahu adalah gangguan buatan sendiri."],
+["Apa yang memastikan server lama tidak menerima tulisan lagi?", ["Menunggu sepuluh menit", "Memagarinya sebelum promosi", "Menurunkan TTL DNS"], 1, "Server dimatikan lewat panel, port ditutup, dan penandanya dipindah."],
+["TTL DNS 300 detik. Alamat diganti sekarang. Kapan pembeli memakai alamat baru?", ["Seketika untuk semua orang, begitu catatannya disimpan", "Setelah server lama dimatikan", "Sebagian baru setelah lima menit, dan ada yang lebih lama"], 2, "Jawaban lama masih tersimpan di cache sampai masa berlakunya habis."],
+["Kapan TTL harus diturunkan agar menolong saat bencana?", ["Sebelum bencana", "Saat bencana dimulai", "Setelah DNS diubah"], 0, "Jawaban yang sudah tersimpan memakai TTL yang lama."],
+["Apa yang tidak dikerjakan load balancer global?", ["Memeriksa kesehatan setiap region", "Memindahkan database primary", "Memakai satu alamat untuk banyak lokasi"], 1, "Ia hanya memindahkan pembeli. Database harus siap lebih dulu."],
+["Kapan pembeli diarahkan ke region baru?", ["Paling awal, agar mereka cepat terlayani", "Bersamaan dengan pembuatan server", "Setelah database dan aplikasi di sana lolos uji"], 2, "Pembeli yang tiba lebih dulu hanya menemukan toko kosong atau error."],
+["Menit ke-10 zona A mati, dan penyedia menulis \"satu jam lagi\". Apa yang dilakukan petugas piket?", ["Pindah zona sekarang", "Menunggu satu jam itu", "Meminta izin Bu Ratna dulu"], 0, "Perkiraan penyedia tidak menggeser batas akhir, dan izinnya sudah diberikan sejak awal."],
+["Siapa yang memutuskan pindah region di Sudut Dapur?", ["Program pemantau", "Bu Ratna, atau Sari sebagai pengganti", "Siapa pun yang pertama bangun"], 1, "Akibatnya besar, jadi pemilik yang memutuskan, paling lambat menit ke-60."],
+["Pesanan gagal karena rilis pagi ini. Apakah pindah zona menolong?", ["Ya, zona lain selalu sehat", "Ya, asalkan databasenya ikut pindah", "Tidak, versi yang sama berjalan di sana"], 2, "Pindah menolong jika tempatnya yang rusak. Untuk rilis yang salah, lakukan rollback."],
+["Mengapa failover otomatis butuh tempat ketiga?", ["Agar ada suara terbanyak saat dua tempat saling kehilangan", "Agar data disalin tiga kali lebih cepat", "Agar tagihan dibagi rata"], 0, "Dengan dua tempat saja, keduanya bisa merasa sebagai yang masih hidup."],
+["Apa yang ditunjukkan kejadian GitHub tahun 2018?", ["Failover selalu harus dilakukan manual oleh pemilik", "Putus 43 detik bisa berakhir dengan gangguan lebih dari 24 jam", "Replikasi antarbenua tidak mungkin dibuat"], 1, "Primary berpindah otomatis, lalu kedua sisi punya tulisan yang tidak dimiliki sisi lain."],
+["Mengapa promote-here.sh melompati nomor pesanan?", ["Agar pembeli mengira toko punya lebih banyak pesanan", "Agar index menjadi lebih kecil", "Agar tidak memakai nomor milik pesanan yang belum tersalin"], 2, "Pesanan yang hilang nanti bisa dimasukkan lagi dengan nomor aslinya."],
+["Mengapa pekerja latar dinyalakan paling akhir di region baru?", ["Agar email dan tagihan lama tidak terkirim dua kali", "Agar servernya lebih hemat listrik", "Agar pembeli bisa masuk lebih dulu lewat DNS"], 0, "Tugas yang sudah dikerjakan di tempat lama bisa muncul lagi dari data yang dipulihkan."],
+["Listrik zona A sudah kembali, dan toko buka di zona B. Kapan kembali?", ["Secepatnya, sebelum pembeli menyadari ada yang berubah", "Di jam sepi, setelah zona A stabil dan servernya dibuat ulang", "Tidak boleh pernah kembali"], 1, "Toko sudah buka, jadi kepulangan adalah pekerjaan terencana."],
+["Apa yang dilakukan pada disk db-1 lama sebelum dibuat ulang?", ["Langsung dikosongkan agar bisa cepat menjadi replica", "Digabung otomatis dengan db-2", "Dibaca tanpa jaringan untuk mencari pesanan yang tertinggal"], 2, "Hanya di sana pesanan yang belum tersalin masih ada."],
+["Mengapa kembali yang terencana bisa tanpa kehilangan pesanan?", ["Tulisan dihentikan, dan sisa WAL sampai sebelum peran ditukar", "Replikasinya berubah menjadi sinkron sendiri", "Pesanan disimpan di browser pembeli"], 0, "Kedua server masih hidup, jadi posisinya bisa dicocokkan dulu."],
+["Toko pindah ke Singapura, tetapi pembayaran ditolak. Apa sebab yang paling mungkin?", ["Rupiah tidak berlaku di sana", "Alamat IP baru belum terdaftar di penyedia pembayaran", "Database Singapura memakai zona waktu lain"], 1, "Daftarkan alamat IP cadangan sebelum dibutuhkan, lalu uji saat latihan."],
+["Backup terenkripsi disalin ke Singapura tanpa ada server di sana. Bagaimana toko memperlakukannya?", ["Bukan urusan data pribadi", "Boleh tanpa dicatat karena terkunci", "Sebagai transfer data ke luar negeri"], 2, "Toko masih bisa membukanya, jadi alurnya dicatat dan pelanggan diberi tahu lebih dulu."],
+["Mengapa salinan utama dokumen pembukuan tetap di Indonesia?", ["UU KUP meminta dokumen itu disimpan 10 tahun di Indonesia", "Penyimpanan di luar negeri selalu lebih mahal", "Dokumen itu tidak bisa dienkripsi"], 0, "Salinan di luar negeri hanya tambahan."],
+["Latihan pertama pindah region melewati target. Apa penghambat terbesarnya di cerita?", ["Database terlalu besar untuk dipulihkan", "Menunggu penyedia pembayaran mendaftarkan alamat IP", "Kode OpenTofu tidak bisa dijalankan"], 1, "Hambatan seperti ini hanya terlihat jika rencananya dijalankan."],
+["Kapan region siaga dipertimbangkan lagi?", ["Saat toko lain yang sebesar ini sudah memakainya", "Saat ada penyedia baru", "Saat satu jam mati bernilai jauh lebih besar dari sekarang"], 2, "Keputusannya mengikuti hitungan, jadi dibuka lagi saat angkanya berubah."],
+["Ulangan pelajaran 45: apa yang dilakukan pg_promote()?", ["Menjadikan replica sebagai primary", "Menyalin primary ke server baru", "Menyalakan ulang primary yang mati"], 0, "PostgreSQL tidak melakukannya sendiri. Orang atau alat lain yang memanggilnya."],
+["Ulangan pelajaran 45: primary lama hidup lagi setelah failover. Bagaimana memakainya kembali?", ["Dibiarkan menerima tulisan juga", "Dibuat ulang sebagai replica dari primary baru", "Isinya digabung otomatis oleh PostgreSQL"], 1, "Isinya sudah menyimpang dari primary baru."],
+["Ulangan pelajaran 48: apa beda RTO dan RPO?", ["RTO untuk server, RPO untuk database", "RTO dihitung hari, RPO dihitung menit", "RTO adalah lama mati, RPO adalah data yang boleh hilang"], 2, "RTO dihitung maju dari kejadian, RPO dihitung mundur."],
+["Ulangan pelajaran 48: mengapa disk offline tetap disimpan walaupun ada backup di dua region?", ["Salinan yang tersambung bisa dirusak lewat jaringan", "Disk lebih cepat daripada penyimpanan online", "Backup online tidak bisa dienkripsi"], 0, "Penyerang yang memegang kunci bisa menghapus semua salinan online, di region mana pun."]
+]
+</script>
+</section>
+
+<section id="sumber"><h2>Sumber dan lanjutan</h2>
+<p>Mulailah dari <a href="https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/disaster-recovery-options-in-the-cloud.html">AWS, Disaster recovery options in the cloud</a>. Contohnya memakai produk AWS, tetapi urutan dari murah ke mahal berlaku di mana pun. Lalu baca <a href="https://blog.github.com/news-insights/company-news/oct21-post-incident-analysis/">laporan kejadian GitHub</a>, cerita nyata tentang perpindahan otomatis yang terlalu cepat. Keduanya berbahasa Inggris.</p>
+<p>Failover di dalam satu lokasi dibahas di <a href="45-replica.html">pelajaran 45</a>, dan membangun ulang seluruh toko di <a href="48-backup-sistem.html">pelajaran 48</a>. Untuk dibuka saat kejadian, pakai lembar <a href="../index.html#l15">Pindah region</a>.</p>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+<nav class="pager" aria-label="Pindah pelajaran">
+<a href="../index.html#p61"><span>Sebelumnya</span>61. Kubernetes</a>
+<a href="63-sertifikasi.html"><span>Berikutnya</span>63. Sertifikasi</a>
+</nav>
+</div>
+</article>
+</body>
+</html>
