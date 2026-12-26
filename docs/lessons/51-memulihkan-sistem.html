@@ -1,0 +1,871 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>51. Memulihkan sistem: dari server kosong sampai toko buka</title>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/site.js"></script>
+</head>
+<body>
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Babak 4: Krisis · Pelajaran 51 · Peran Utama: DevOps</div>
+<h1>Memulihkan sistem: dari server kosong sampai toko buka</h1>
+<p class="meta">Buka lagi bila perlu: <a href="05-docker-dasar.html">5. Docker dasar</a>, <a href="48-backup-sistem.html">48. Backup sistem</a>, <a href="50-menahan-serangan.html">50. Menahan serangan</a></p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="kasus"><h2>Kasus</h2>
+<p>Senin pukul 06.30. Serangan sudah <a href="50-menahan-serangan.html#k-hasil">tertahan</a>, tetapi toko masih mati sejak pukul 01.40. Lima server lama menyala tanpa jaringan sebagai bukti. Dua dump online tersisa, dan keduanya berubah pada malam serangan. Disk B, yang dicabut hari Kamis, ada di rumah Bu Ratna. Promo besar dimulai hari Sabtu.</p>
+<ul class="talk">
+<li><b>Bu Ratna</b><span>Jam berapa toko buka? Dan apa yang hilang?</span></li>
+<li><b>Dimas</b><span>Ada dump hari Minggu. Itu yang paling baru, jadi paling sedikit yang hilang. Pulihkan itu saja.</span></li>
+<li><b>Sari</b><span>Empat hari pesanan tidak ada di disk B. Orangnya sudah membayar. Bagaimana kita tahu mereka memesan apa?</span></li>
+<li><b>Bayu</b><span>Kalau backup yang kita pilih ternyata sudah diubah mereka, kita membangun toko di atas data palsu.</span></li>
+</ul>
+<p>Tugasmu: membantu membangun toko dari server kosong, membuktikan backup mana yang bisa dipercaya, dan mengejar pesanan yang hilang. Target yang disetujui Bu Ratna di <a href="48-backup-sistem.html#k-target">pelajaran 48</a> untuk keadaan ini adalah buka lagi dalam 24 jam, dengan kehilangan data paling banyak 5 hari.</p>
+<p class="note"><b>Tertahan dan pulih</b>: tertahan berarti kerusakan berhenti. Pulih berarti pelanggan bisa memesan lagi, di sistem yang bisa dipercaya, dan datanya sudah dicocokkan.</p>
+</section>
+
+<section id="pilihan"><h2>Pilihan yang tersedia</h2>
+<p>Ini jalan yang biasa diusulkan setelah serangan tertahan, diurutkan kira-kira dari yang paling sedikit usaha dan biayanya. Baris hijau adalah pilihan ideal untuk kasus ini.</p>
+<div class="scroll"><table>
+<tr><th>Pilihan</th><th>Alasan dipilih</th><th>Konsekuensi</th><th>Di kasus ini</th></tr>
+<tr><td><b>Memakai alat pembuka enkripsi</b></td><td>Kalau ada yang cocok, tidak ada data yang hilang</td><td>Jarang tersedia. Alat dari sumber acak bisa berbahaya. Servernya tetap tidak bisa dipercaya.</td><td>Dicoba sebentar pada salinan. Tidak ada yang cocok.</td></tr>
+<tr><td><b>Memulihkan backup terbaru tanpa diperiksa</b></td><td>Cepat, dan sepertinya paling sedikit yang hilang</td><td>Backup itu mungkin rusak, kosong sebagian, atau sudah disusupi. Baru ketahuan setelah toko buka.</td><td>Dump terbaru tidak bisa dibuka. Yang kedua bisa, dan justru itu yang berbahaya.</td></tr>
+<tr><td><b>Membersihkan server lama</b></td><td>Tidak perlu membuat server baru atau memindahkan apa pun</td><td>Kamu tidak pernah tahu apakah semua perubahan penyerang sudah ditemukan. Bukti ikut terhapus.</td><td>Ditolak. Membuat server baru hanya butuh 45 menit.</td></tr>
+<tr class="ideal"><td><b>Membangun ulang dari image bersih dan backup yang terbukti sehat</b></td><td>Setiap bagian punya asal yang bisa diperiksa. Pintu lama tidak ikut terbawa.</td><td>Butuh berjam-jam, dan data setelah backup harus dikejar dari sumber lain</td><td><b>Pilihan ideal</b></td></tr>
+<tr><td><b>Pindah ke penyedia baru</b></td><td>Masuk akal jika penyedianya sendiri yang dibobol atau akunnya tidak bisa diambil alih</td><td>Setelan, jaringan, dan kebiasaan tim berubah pada hari terburuk. Kesalahan bertambah.</td><td>Yang dicuri adalah token toko, bukan sistem penyedia. Cukup akun baru di penyedia yang sama.</td></tr>
+</table></div>
+<p>Untuk memilih, ajukan empat pertanyaan secara berurutan:</p>
+<ol>
+<li>Dari mana setiap bagian ini berasal, dan bagaimana membuktikannya belum diubah penyerang?</li>
+<li>Kapan penyerang mulai bisa mengubah hal yang akan kita pakai?</li>
+<li>Siapa di luar sistem kita yang bisa membenarkan datanya?</li>
+<li>Kalau pilihan ini ternyata salah, apakah kita masih punya jalan kembali?</li>
+</ol>
+</section>
+
+<section id="coba"><h2>Coba yang termurah dulu</h2>
+<h3 id="c-pembuka">Mencari pembuka enkripsi: 25 menit</h3>
+<p>Jalan termurah adalah membuka file yang terkunci. Kamu mengunggah satu file terkunci yang <b>tidak berisi data pelanggan</b> dan teks tebusannya ke pemeriksa di <a href="https://www.nomoreransom.org/">No More Ransom</a>, dari perangkat bersih. Jawabannya: belum ada pembuka untuk jenis ini. Salinan file terkunci tetap disimpan, karena pembukanya mungkin muncul tahun depan. Pencarian berhenti di situ. Hasil pencarian acak dengan judul "buka enkripsi gratis" tidak disentuh.</p>
+<h3 id="c-terbaru">Memulihkan yang paling baru: setengah jam</h3>
+<p>Usul Dimas juga murah untuk dicoba, asalkan dilakukan di <b>tempat terpisah</b>, bukan di server toko. Dua dump online dibuka di laptop backup, di dalam container tanpa jaringan:</p>
+<div class="scroll"><table>
+<tr><th>Dump</th><th>Bisa dibuka?</th><th>Kesan pertama</th><th>Kenyataannya</th></tr>
+<tr><td>Minggu 02.00</td><td>Tidak</td><td>Ukurannya wajar, sama seperti biasanya</td><td>Isinya bukan lagi file backup</td></tr>
+<tr><td>Sabtu 02.00</td><td>Ya, tanpa satu pun error</td><td>Pesanan terakhirnya Sabtu dini hari, tepat seperti seharusnya</td><td>Pesanan sebelum bulan November tidak ada</td></tr>
+</table></div>
+<p>Dump pertama tidak berbahaya. Ia gagal dengan jelas. Dump kedua hampir lolos. Dimas melihat pesanan Sabtu pagi muncul dan berkata, "Beres." Lalu kamu menghitung semua pesanannya, dan jumlahnya hanya sebagian kecil dari yang seharusnya. Kalau dump itu dipasang di toko, pelanggan bisa memesan lagi, tetapi riwayat bertahun-tahun, laporan keuangan, dan barang yang masih dalam garansi hilang tanpa pesan error.</p>
+<p>Jadi dua percobaan murah ini <b>tidak cukup</b>, tetapi tidak sia-sia. Biayanya kurang dari satu jam, dan tim belajar satu aturan yang dipakai sepanjang hari: <b>berhasil dipulihkan belum berarti benar</b>. Kamu akan memeriksa tiga backup seperti ini sendiri di <a href="#praktik">Praktik</a>.</p>
+<div class="quote"><b>Dimas <span>Developer</span></b>Saya sudah siap menyalin dump Sabtu ke server baru. Tidak ada satu pun peringatan di layar. Yang menghentikan saya hanya satu angka yang terlalu kecil.</div>
+<p class="note"><b>Jam, jumlah pesanan, dan biaya di Kasus ini</b>: estimasi cerita. Hasil perintah di bawah disalin dari uji kami dengan data latihan toko ramai (250.000 pesanan) di satu laptop, jadi angkanya lebih kecil daripada angka toko di cerita. Backup yang rusak di sana kami siapkan sendiri dari data biasa. Tidak ada program jahat yang dipakai.</p>
+</section>
+
+<section id="konsep"><h2>Konsep: memulihkan sistem</h2>
+<p>Bayangkan dapur restoran yang dimasuki orang jahat. Kamu tidak mencicipi satu per satu isi kulkas untuk mencari yang diracuni. Kamu membuang semuanya, membeli bahan dari pemasok yang dikenal, mengganti gembok, dan mencocokkan buku pesanan dengan catatan bank. Baru setelah itu pintu depan dibuka, sedikit demi sedikit.</p>
+
+<h3 id="k-server">Server yang terinfeksi tidak dipakai lagi</h3>
+<p>Penyerang pernah punya hak <code>root</code>. Artinya ia bisa mengubah apa saja: program <code>ls</code> yang kamu pakai untuk mencari jejaknya, waktu di file, bahkan kernel yang menjawab pertanyaanmu. Tidak menemukan apa-apa bukan bukti bahwa server itu bersih.</p>
+<div class="scroll"><table>
+<tr><th></th><th>Membersihkan yang lama</th><th>Membuat yang baru</th></tr>
+<tr><td>Yang harus dibuktikan</td><td>Tidak ada <b>satu pun</b> perubahan yang terlewat</td><td>Beberapa sumber yang kamu pakai bisa dipercaya</td></tr>
+<tr><td>Lama</td><td>Berhari-hari, tanpa akhir yang jelas</td><td>45 menit, karena setelannya sudah menjadi kode</td></tr>
+<tr><td>Bukti</td><td>Ikut berubah</td><td>Tetap utuh di server lama</td></tr>
+</table></div>
+<p>Aturannya: dari server lama <b>tidak ada yang disalin ke server baru</b>. Tidak <code>compose.yaml</code>, tidak <code>.env</code>, tidak image, tidak foto. Kalau ada data yang hanya tersisa di sana, data itu masuk ke tempat pemeriksaan dulu, sama seperti backup yang mencurigakan. Server lama tetap terputus sampai ahli forensik dan aparat selesai. Setelah itu disknya disimpan sebagai snapshot, dan servernya dihapus agar tidak terus ditagih.</p>
+<p>Aturan ini berlaku juga untuk <code>db-2</code>. Replica yang selalu mengikuti <code>db-1</code> menerima perubahan yang sama, dan penyerang juga masuk ke sana. <a href="../index.html#p45">Replica</a> baru dibuat dari database baru, setelah toko buka.</p>
+
+<h3 id="k-prioritas">Prioritas layanan: yang ditopang dan yang menopang</h3>
+<p>Di <a href="50-menahan-serangan.html#k-kritis">pelajaran 50</a>, Sari menyusun urutan menurut kebutuhan bisnis. Di <a href="48-backup-sistem.html#k-urutan">pelajaran 48</a>, Bayu menyusun urutan menurut ketergantungan teknis. Pemulihan memakai keduanya sekaligus:</p>
+<div class="scroll"><table>
+<tr><th>Urutan</th><th>Yang dihidupkan</th><th>Siapa yang tertolong</th><th>Menunggu</th></tr>
+<tr><td>1</td><td>Jaringan, firewall, server kosong</td><td>Belum ada</td><td>-</td></tr>
+<tr><td>2</td><td>Database dan foto</td><td>Belum ada</td><td>1</td></tr>
+<tr><td>3</td><td>Redis dan RabbitMQ, <b>kosong</b></td><td>Belum ada</td><td>1</td></tr>
+<tr><td>4</td><td>Aplikasi, hanya dari dalam</td><td>Gudang dan layanan chat</td><td>2, 3, rahasia baru</td></tr>
+<tr><td>5</td><td>Server depan dan DNS: katalog</td><td>Pelanggan yang melihat-lihat</td><td>4, data cocok, pintu lama tertutup</td></tr>
+<tr><td>6</td><td>Checkout dan pembayaran</td><td>Semua pelanggan</td><td>5 berjalan tenang</td></tr>
+<tr><td>7</td><td>Pekerja latar: email, kabar ke gudang</td><td>Pelanggan dan gudang</td><td>6, daftar tugas sudah diperiksa</td></tr>
+<tr><td>8</td><td>Replica dan laporan</td><td>Keuangan</td><td>Hari berikutnya</td></tr>
+</table></div>
+<p>Yang dikerjakan bersamaan juga penting. Selagi server dibuat, backup diperiksa di laptop. Selagi database dipulihkan, foto disalin. Selagi keduanya berjalan, dua developer menulis skrip untuk mengejar pesanan. Tanggung jawabnya tetap satu: pemimpin yang menentukan kapan sebuah tahap boleh dimulai. Pukul 09.00 pimpinan berpindah dari Bayu ke Dimas, seperti rencana di pelajaran 50.</p>
+
+<h3 id="k-bersih">Lingkungan bersih: akun, jaringan, dan laptop</h3>
+<p><b>Lingkungan bersih</b> berarti tempat yang tidak pernah bisa dijangkau penyerang. Bukan hanya servernya:</p>
+<ul>
+<li><b>Akun baru</b> di penyedia server, dengan token baru yang hanya berlaku di sana. Token lama pernah berada di tangan penyerang. Walaupun sudah dicabut, akun lama masih penuh bukti yang tidak boleh tersentuh.</li>
+<li><b>Jaringan privat baru</b>, tidak disambungkan ke jaringan lama. Menyambungkan keduanya "sebentar saja, untuk menyalin foto" bisa menginfeksi ulang yang baru.</li>
+<li><b>Laptop bersih.</b> Pekerjaan hari ini dilakukan dari laptop baru yang dibeli untuk mengganti rahasia, dan dari laptop backup yang tidak punya akses ke server.</li>
+<li><b>SSH key baru.</b> File <code>infra/provision.pub</code> diganti. Key <code>provision</code> yang lama tidak dipasang di mana pun.</li>
+</ul>
+<p>Setelan servernya sudah menjadi kode di <a href="49-infrastructure-as-code.html">Infrastructure as Code</a>. Lingkungan baru disalin dari <code>production</code>, dengan alamat jaringan lain dan catatan state yang kosong, lalu dibuat seperti saat latihan:</p>
+<pre>$ cd infra/environments/recovery
+$ tofu init
+$ tofu plan -out=tfplan
+$ tofu apply tfplan</pre>
+<p>Setelah itu Ansible memasang Docker, firewall, dan setelan SSH. Pukul 08.25, empat server kosong sudah siap: <code>app-1</code>, <code>app-2</code>, <code>db-1</code>, dan <code>db-2</code>. Lamanya 45 menit. Pada latihan pertama di pelajaran 48, langkah yang sama butuh 3 jam 15 menit. Alamat <code>app-1</code> yang baru adalah <code>203.0.113.60</code>. Server lama diberi nama <code>bukti-app-1</code> dan seterusnya, supaya tidak ada yang salah masuk.</p>
+<p><b>Kode pun diperiksa.</b> Token Git dan registry pernah tersimpan di <code>app-1</code> dan <code>app-2</code>. Paket pemulihan di disk B memuat salinan repository dari sebelum serangan, jadi keduanya bisa dibandingkan. Perintah ini menampilkan semua commit yang ada di layanan Git tetapi tidak ada di disk B:</p>
+<pre>$ git clone -q /mnt/backup-b/recovery-kit/toko.bundle check
+$ cd check
+$ git fetch -q URL-REPOSITORY main
+$ git log --format='%h %an %s' origin/HEAD..FETCH_HEAD
+6afc193 Dimas Perbaiki teks halaman promo
+$ git merge-base --is-ancestor origin/HEAD FETCH_HEAD &amp;&amp;
+    echo "Riwayat lama tidak diubah"
+Riwayat lama tidak diubah</pre>
+<p>Setiap commit di daftar itu dibaca, dan pembuatnya ditanya. Baris terakhir membuktikan tidak ada riwayat lama yang ditulis ulang. Hasilnya bersih: satu perubahan teks, dan Dimas mengenalinya.</p>
+<p class="note"><b>State</b>: catatan OpenTofu tentang server yang ia kelola. Akun baru memakai catatan baru, jadi perintah ini tidak bisa menyentuh server lama. Perintah <code>tofu</code> dijalankan dan dijelaskan di pelajaran 49, bukan diuji lagi di sini.</p>
+
+<h3 id="k-image">Image dari sumber tepercaya</h3>
+<p>Server kosong diisi dengan image. Image yang disusupi akan membawa penyerang masuk lagi lewat pintu depan. Jadi untuk setiap image, jawab dua pertanyaan: siapa pembuatnya, dan apakah isinya persis yang kita maksud?</p>
+<div class="scroll"><table>
+<tr><th>Image</th><th>Sumber</th><th>Cara memastikannya</th></tr>
+<tr><td>Sistem operasi server</td><td>Image resmi Ubuntu dari penyedia</td><td>Bukan snapshot server lama, dan bukan image buatan sendiri dari minggu serangan</td></tr>
+<tr><td><code>postgres:17</code>, <code>caddy:2</code>, Redis</td><td>Docker Official Image</td><td>Unduh dengan digest</td></tr>
+<tr><td><code>toko-db:17</code></td><td>Dibuat ulang dari <code>db/Dockerfile</code></td><td>Dockerfile-nya sudah lolos pemeriksaan kode</td></tr>
+<tr><td><code>toko-app:3.8.2</code></td><td>Registry</td><td>Digest-nya sama dengan yang dicatat pipeline saat rilis, dan dengan salinan di disk B</td></tr>
+</table></div>
+<p><b>Tag</b> seperti <code>17</code> atau <code>3.8.2</code> hanya nama, dan orang yang memegang kunci registry bisa mengarahkannya ke isi lain. <a href="05-docker-dasar.html#k-registry">Digest</a> dihitung dari isinya, jadi isi yang berubah selalu punya digest lain. Lihat digest image yang ada di laptopmu:</p>
+<pre>$ docker image inspect postgres:17 \
+    --format '{{index .RepoDigests 0}}'
+postgres@sha256:00bac32e99d4924150fa2a55aa5ae7ef...</pre>
+<p>Lalu minta persis isi itu di server:</p>
+<pre>$ docker pull postgres@sha256:00bac32e99d4924150fa2...
+Digest: sha256:00bac32e99d4924150fa2a55aa5ae7ef...
+$ docker pull postgres@sha256:000000000000000000000...
+Error response from daemon: failed to resolve reference
+  "docker.io/library/postgres@sha256:0000...": not found</pre>
+<p>Perintah kedua memakai digest karangan. Docker tidak memberi "yang paling mirip". Ia menolak. Digest di halaman ini dipendekkan. Di file Compose, tulis lengkap: <code>image: postgres:17@sha256:...</code>.</p>
+<p>Digest membuktikan isinya tidak berubah, bukan bahwa isinya baik. Digest dari image yang sudah disusupi pun cocok dengan dirinya sendiri. Karena itu pembandingnya harus dari tempat yang tidak dijangkau penyerang. Di sini ada dua: catatan pipeline, dan <code>images.tar.gz</code> di disk B.</p>
+<p>Jangan memakai versi aplikasi yang lebih baru "sekalian memperbaiki". Pakai versi yang sama dengan sebelum serangan, karena cocok dengan struktur tabel di backup. Satu hal yang berubah pada satu waktu membuat masalah lebih mudah dicari.</p>
+
+<h3 id="k-waktu">Memperkirakan waktu infeksi</h3>
+<p>Backup yang dibuat <b>setelah</b> penyerang mencapai database bisa memuat perubahan mereka. Jadi sebelum memilih backup, cari tahu sejak kapan. "Kapan server terkunci?" adalah pertanyaan yang salah, karena mengunci adalah langkah terakhir. Pakai garis waktu dari <a href="50-menahan-serangan.html#k-pintu">log yang sudah disusun</a>:</p>
+<div class="scroll"><svg width="620" height="190" viewBox="0 0 620 190" role="img" aria-label="Garis waktu. Rabu 21.47 penyerang masuk ke uji-1. Kamis 02.00 dump dibuat. Kamis 10.00 dump disalin ke disk B lalu disk dicabut. Sabtu 02.00 dump kedua. Sabtu 23.18 penyerang masuk ke produksi. Minggu 02.00 dump ketiga. Senin 00.52 backup online dirusak. Senin 01.40 pesanan terakhir." fill="none" stroke="currentColor" stroke-width="1.4" font-size="12">
+<path d="M16 95H604"></path>
+<path d="M50 80V110M390 80V110M540 80V110" stroke-width="2.8"></path>
+<path d="M104 88V102M150 88V102M300 88V102M436 88V102M586 88V102"></path>
+<path d="M104 116V130H150V116" stroke-width="1.8"></path>
+<g fill="currentColor" stroke="none" text-anchor="middle">
+<text x="50" y="50" font-weight="600">Rabu 21.47</text><text x="50" y="66">masuk uji-1</text>
+<text x="390" y="50" font-weight="600">Sabtu 23.18</text><text x="390" y="66">masuk produksi</text>
+<text x="536" y="50" font-weight="600">Senin 00.52</text><text x="536" y="66">backup dirusak</text>
+<text x="127" y="148" font-weight="600">Kamis 02.00 - 10.00</text><text x="127" y="164">dump, lalu disk B</text>
+<text x="300" y="122">Sabtu 02.00</text><text x="300" y="138">dump</text>
+<text x="436" y="122">Minggu 02.00</text><text x="436" y="138">dump</text>
+<text x="580" y="122">Senin 01.40</text><text x="580" y="138">toko mati</text>
+</g>
+</svg></div>
+<p>Ada <b>dua</b> waktu yang penting, dan mudah tertukar:</p>
+<ol>
+<li><b>Sabtu 23.18</b>: sejak itu penyerang bisa mengubah isi database. Dump yang dibuat sesudahnya, yaitu Minggu, tidak bisa dipercaya isinya.</li>
+<li><b>Rabu 21.47</b>: sejak itu ia memegang kunci admin penyimpanan backup, karena kunci itu tersimpan di <code>uji-1</code>. Dump mana pun yang masih <b>online</b> setelahnya bisa diganti, walaupun dibuat jauh sebelumnya.</li>
+</ol>
+<p>Dump Kamis pukul 02.00 dibuat dari database yang belum tersentuh. Itu bagus. Tetapi ada celah delapan jam: dari pukul 02.00 sampai disalin ke disk pukul 10.00, dump itu berada di penyimpanan online, saat kunci adminnya sudah di tangan orang lain. Apakah sempat diganti?</p>
+<p>Catatan akses penyimpanan menunjukkan kunci admin itu pertama kali dipakai Senin pukul 00.52. Itu petunjuk kuat, tetapi satu petunjuk belum cukup untuk keputusan sebesar ini. Bagian berikutnya mencari petunjuk kedua, yang tidak berasal dari penyimpanan itu.</p>
+<p>Kalau kamu tidak bisa memastikan waktunya, mundurlah ke backup sebelum tanda <b>paling awal</b>, ditambah jarak aman. Kehilangan satu hari lagi lebih murah daripada mengulang semuanya.</p>
+
+<h3 id="k-periksa">Memilih dan memeriksa backup di tempat terpisah</h3>
+<p>Disk B sekarang satu-satunya salinan yang diduga sehat. Sebelum hal lain, pukul 07.30, isinya disalin ke disk baru dan dicocokkan dengan sidik yang dibuat saat Kamis. Disk aslinya kembali dikunci. Disk dipasang hanya untuk dibaca:</p>
+<pre>$ sudo mount -o ro /dev/disk/by-label/BACKUP-B /mnt/backup-b
+$ cd /mnt/backup-b &amp;&amp; sha256sum --quiet -c SHA256SUMS</pre>
+<p>Diam berarti semua cocok. Pemeriksaan sesudahnya dilakukan di <b>tempat terpisah</b>: container di laptop backup dengan <code>--network none</code>. Ada alasan yang lebih kuat daripada sekadar rapi. Dokumentasi PostgreSQL memperingatkan bahwa memulihkan dump berarti menjalankan perintah apa pun yang dipilih pembuat dump itu. Dump yang disusupi bisa menjalankan program begitu dipulihkan. Tanpa jaringan dan tanpa data lain di dekatnya, ia tidak punya tujuan.</p>
+<p>Lima pertanyaan, dari yang tercepat. Backup yang gagal di satu tingkat tidak perlu diteruskan:</p>
+<div class="scroll"><table>
+<tr><th>Pertanyaan</th><th>Caranya</th><th>Minggu</th><th>Sabtu</th><th>Kamis</th></tr>
+<tr><td>1. Tidak berubah sejak dibuat?</td><td>Cocokkan sidik, atau baca catatan penyimpanan</td><td>Berubah</td><td>Berubah</td><td><b>Cocok</b></td></tr>
+<tr><td>2. Terbaca sampai akhir?</td><td><code>pg_restore -f /dev/null</code></td><td>Gagal</td><td>Ya</td><td><b>Ya</b></td></tr>
+<tr><td>3. Isinya lengkap?</td><td>Pulihkan, hitung, bandingkan</td><td>-</td><td>Sebagian besar hilang</td><td><b>Lengkap</b></td></tr>
+<tr><td>4. Cocok dengan catatan orang lain?</td><td>Daftar penyedia pembayaran, dan disk A</td><td>-</td><td>Ribuan pembayaran tidak ada</td><td><b>Cocok</b></td></tr>
+<tr><td>5. Tidak ada tambahan asing?</td><td>Bandingkan struktur dan akun staf</td><td>-</td><td>-</td><td><b>Bersih</b></td></tr>
+</table></div>
+<p>Pertanyaan 2 dan 3 sudah kamu kenal dari <a href="19-backup-database.html#k-uji">pelajaran 19</a>. Dua yang terakhir baru.</p>
+<h4>Mencocokkan dengan catatan orang lain</h4>
+<p>Database yang diubah penyerang tetap cocok dengan dirinya sendiri. Kamu butuh saksi dari luar. Penyedia pembayaran punya daftar pembayarannya sendiri, dan penyerang tidak bisa mengubahnya. Untuk setiap backup, tanyakan: adakah pembayaran sebelum backup dibuat, yang tidak ada di dalamnya?</p>
+<p>Saksi kedua adalah <b>disk A</b>. Isinya dump Senin minggu sebelumnya, dari sebelum penyerang masuk ke mana pun. Pesanan lama tidak berubah nomor dan totalnya, jadi bagian yang sama di kedua disk harus persis sama. Kueri ini meringkas semua nomor dan total menjadi satu sidik:</p>
+<pre>SELECT count(*), sum(total),
+       md5(string_agg(id || ':' || total, ',' ORDER BY id))
+FROM orders
+WHERE created_at &lt; '2030-11-25 01:55+07';</pre>
+<pre>-- disk A, dump Senin
+ 247062 | 39119218400 | 8db64d6962ee706c91d94033165ed6c6
+-- disk B, dump Kamis
+ 247062 | 39119218400 | 8db64d6962ee706c91d94033165ed6c6</pre>
+<p>Dua disk, dua tempat, dua hari penyalinan yang berbeda, dan hasilnya sama. Angka ini dari data latihan. Status pesanan sengaja tidak ikut dibandingkan, karena memang berubah saat barang dikirim. Disk A dibuka dengan cara yang sama, bergantian, tidak pernah bersamaan dengan disk B.</p>
+<h4>Mencari tambahan asing</h4>
+<p>Penyerang yang sabar tidak menghapus, tetapi <b>menambah</b>: akun staf baru, atau fungsi yang diam-diam berjalan setiap kali harga diubah. Jumlah pesanan tidak akan menunjukkannya. Bandingkan struktur tabel dari dump dengan struktur yang dipercaya, yaitu dump dari disk A atau file di Git:</p>
+<pre>$ pg_restore -s -f a.sql disk-a.dump
+$ pg_restore -s -f b.sql disk-b.dump
+$ diff a.sql b.sql</pre>
+<p>Untuk melihat apakah cara ini menangkapnya, kami menambah satu fungsi tak berbahaya bernama <code>sync_prices</code> di salinan uji. Dua baris dari hasilnya:</p>
+<pre>&gt; CREATE FUNCTION public.sync_prices() RETURNS trigger
+&gt; CREATE TRIGGER sync_prices BEFORE UPDATE ON public.products
+    FOR EACH ROW EXECUTE FUNCTION public.sync_prices();</pre>
+<p>Struktur tabel jarang berubah, jadi setiap baris <code>diff</code> harus bisa dijelaskan dengan satu rilis. <code>pg_restore -s -f</code> hanya menulis teks SQL dan tidak menjalankannya, sehingga aman dilakukan sebelum memulihkan. Di PostgreSQL terbaru, baris <code>\restrict</code> dan <code>\unrestrict</code> selalu berbeda karena berisi kode acak. Abaikan dua baris itu.</p>
+<p>Isi tabel <code>staff</code> dibaca satu per satu bersama Bu Ratna. Setiap nama harus dikenal, dan perannya harus benar. Pukul 11.00, dump Kamis lolos kelima pertanyaan. Pukul 11.10, Bu Ratna memutuskan memakainya, dengan kalimat yang kamu catat: "Pakai yang Kamis. Pesanan sesudahnya kita kejar."</p>
+<div class="quote"><b>Sari <span>System Analyst</span></b>Bu Ratna tidak ditanya "dump mana yang dipilih". Yang ditanyakan: "Kita kehilangan catatan empat hari, tetapi sisanya terbukti benar. Setuju?" Itu keputusan pemilik toko, bukan keputusan teknis.</div>
+
+<h3 id="k-pulih">Memulihkan database, file, dan konfigurasi</h3>
+<p>Ketiganya berasal dari tempat yang berbeda. Tidak satu pun berasal dari server lama:</p>
+<div class="scroll"><table>
+<tr><th>Bagian</th><th>Sumber</th><th>Pemeriksaan sesudahnya</th></tr>
+<tr><td><b>Database</b></td><td>Dump Kamis dari disk B</td><td>Jumlah, total, dan pesanan terakhir sama dengan hasil di tempat pemeriksaan</td></tr>
+<tr><td><b>File</b></td><td>Foto produk dari disk B</td><td><code>sha256sum -c</code>, lalu bandingkan dengan daftar foto di database</td></tr>
+<tr><td><b>Konfigurasi</b></td><td>Git: <code>compose.yaml</code>, <code>Caddyfile</code>, firewall, jadwal</td><td>Dipasang Ansible, lalu <code>ops/check-server.sh</code> dari luar</td></tr>
+<tr><td><b>Rahasia</b></td><td>Dibuat baru, tidak dipulihkan</td><td><a href="#k-rahasia">Bagian berikutnya</a></td></tr>
+</table></div>
+<h4>Database</h4>
+<p>Dump dibuka kuncinya di laptop backup, dengan kunci <code>age</code> dari amplop kertas, lalu dikirim ke <code>db-1</code> yang baru. Matikan dulu pengiriman WAL dengan <code>ARCHIVE_MODE=off</code>. Penyimpanan backup yang baru belum siap, dan arsip lama tidak boleh dipakai lagi. Urutan di dalam database:</p>
+<ol>
+<li>Buat pengguna database lebih dulu, seperti <code>shop_app</code>. Dump mengingat izin mereka, tetapi <a href="19-backup-database.html">tidak membuat orangnya</a>.</li>
+<li>Pulihkan ke database kosong.</li>
+<li>Hitung ulang, lalu bandingkan dengan catatan dari tempat pemeriksaan.</li>
+</ol>
+<pre>$ sudo docker compose exec -T db pg_restore -U postgres \
+    -d toko --exit-on-error -j 4 /restore/toko.dump</pre>
+<p><code>-j 4</code> mengisi beberapa tabel dan index sekaligus, jadi lebih cepat untuk database besar. Pilihan ini tidak bisa digabung dengan <code>--single-transaction</code> dari pelajaran 19:</p>
+<pre>pg_restore: error: cannot specify both --single-transaction and multiple jobs</pre>
+<p>Karena itu dipakai <code>--exit-on-error</code>. Kalau pemulihan berhenti di tengah, database itu berisi separuh. <b>Jangan diteruskan.</b> Hapus databasenya, cari sebabnya, lalu ulangi dari kosong. Pukul 12.30, database 30 GB sudah pulih dan cocok.</p>
+<h4>Foto</h4>
+<p>Foto disalin bersamaan. Daftar foto di database dibandingkan dengan isi folder. Foto yang diunggah antara Kamis dan Senin tidak ada di keduanya: 37 foto, yang diunggah ulang oleh tim katalog dari kamera mereka.</p>
+<h4>Konfigurasi</h4>
+<p>Setelan dipasang dari Git, bukan dari ingatan atau dari server lama. Kalau seseorang berkata "di server lama ada setelan yang belum masuk Git", tuliskan ulang setelan itu dan minta orang lain membacanya. Jangan menyalin filenya. Bisa jadi baris itu bukan buatan kalian.</p>
+
+<h3 id="k-rahasia">Mengganti semua rahasia, tanpa kecuali</h3>
+<p>Rahasia yang bisa dipakai dari luar sudah <a href="50-menahan-serangan.html#k-cabut">dicabut dini hari</a>. Sekarang sisanya. Aturannya sederhana: <b>setiap rahasia yang pernah ada di server lama, atau di dalam databasenya, dianggap sudah dibaca</b>. Jangan memilih "yang kira-kira penting".</p>
+<div class="scroll"><table>
+<tr><th>Rahasia</th><th>Tindakan</th></tr>
+<tr><td>Password <code>postgres</code>, <code>shop_app</code>, dan pengguna database lain</td><td>Nilai baru</td></tr>
+<tr><td>Kunci penyedia pembayaran, <code>PAYMENT_WEBHOOK_SECRET</code>, kunci email, token registry</td><td>Kunci baru dibuat di halaman penyedianya, dengan izin yang lebih sempit</td></tr>
+<tr><td><code>TOTP_KEY</code> dan kode verifikasi staf</td><td>Kunci baru. Semua staf mendaftarkan HP-nya lagi dan mengganti password, karena kode lamanya bisa sudah tersalin.</td></tr>
+<tr><td>Session pelanggan dan staf, tautan ganti password</td><td>Hapus semua barisnya</td></tr>
+<tr><td>Password pgBackRest dan kunci penyimpanan backup</td><td>Bucket baru, password baru, dan kunci terpisah per tugas. Kunci admin hanya di pengelola password.</td></tr>
+<tr><td>Kunci sertifikat HTTPS</td><td>Caddy di server baru membuat kunci dan sertifikat baru. Yang lama dicabut dengan alasan <code>keyCompromise</code>.</td></tr>
+<tr><td>SSH key</td><td><code>provision</code> dan <code>deploy</code> baru. Key pribadi diganti jika laptopnya pernah masuk ke <code>uji-1</code>.</td></tr>
+<tr><td>Kunci rahasia <code>age</code></td><td><b>Tidak perlu.</b> Server hanya pernah memegang kunci publiknya.</td></tr>
+</table></div>
+<p>Baris terakhir menunjukkan gunanya desain di pelajaran 19. Satu keputusan kecil di tahun pertama membuat semua backup lama tetap terkunci hari ini.</p>
+<p>Buat nilai acaknya di laptop bersih, simpan di pengelola password, lalu biarkan Ansible memasangnya sebagai <code>.env</code>:</p>
+<pre>$ openssl rand -hex 32</pre>
+<p><code>-hex</code> hanya menghasilkan angka dan huruf a sampai f. Pilihan <code>-base64</code> bisa memuat <code>/</code> dan <code>+</code>, yang merusak alamat seperti <code>DATABASE_URL</code>.</p>
+<h4>Buktikan bahwa yang lama ditolak</h4>
+<p>Setelah password <code>shop_app</code> diganti, coba password lama dari server aplikasi:</p>
+<pre>FATAL:  password authentication failed for user "shop_app"</pre>
+<p>Lalu periksa apakah ada yang terlewat. Perintah ini mencari baris yang sama di <code>.env</code> lama dan baru, dan hanya mencetak <b>namanya</b>:</p>
+<pre>$ comm -12 &lt;(sort old.env) &lt;(sort new.env) | cut -d= -f1
+SITE_URL
+TOTP_KEY</pre>
+<p>Alamat situs memang tidak berubah. <code>TOTP_KEY</code> seharusnya berubah. Dalam uji kami, baris itu sengaja kami biarkan sama untuk melihat apakah pemeriksaannya menangkapnya. File <code>old.env</code> diambil dari pengelola password, bukan dari server lama.</p>
+<h4>Session dan password pelanggan</h4>
+<p>Database yang pulih memuat session dari hari Kamis. Hapus semuanya sebelum aplikasi menyala:</p>
+<pre>DELETE FROM sessions;
+DELETE FROM password_resets;</pre>
+<p>Bagaimana dengan password pelanggan? Penyerang memegang <a href="35-login-dan-session.html">hash-nya</a>, bukan passwordnya. Argon2id membuat tebakan lambat, dan password toko minimal 15 karakter, jadi tidak ada keadaan darurat di menit ini. Tetapi password yang mudah ditebak tetap bisa terbongkar dalam beberapa minggu. Bu Ratna menyetujui: semua pelanggan harus membuat password baru saat login berikutnya. Kolom penandanya:</p>
+<pre>ALTER TABLE customer_accounts
+  ADD COLUMN must_change_password boolean NOT NULL DEFAULT true;
+ALTER TABLE customer_accounts
+  ALTER COLUMN must_change_password SET DEFAULT false;</pre>
+<p>Perintah pertama menandai semua akun lama. Perintah kedua membuat akun baru tidak ikut tertanda. Jika tandanya menyala, login dengan password yang benar dijawab <code>password_reset_required</code> dan tautan penggantinya dikirim, sama seperti untuk password yang bocor di pelajaran 35. Perubahan kode ini dirilis hari Rabu lewat pipeline biasa, setelah toko tenang. Bukan di tengah pemulihan.</p>
+
+<h3 id="k-pintu">Menutup pintu masuk sebelum tersambung</h3>
+<p>Server baru yang dibuat dengan setelan yang sama bisa dimasuki lewat pintu yang sama. Sebelum satu pun port dibuka ke internet, setiap pintu di cerita serangan harus punya jawaban:</p>
+<div class="scroll"><table>
+<tr><th>Jalan penyerang</th><th>Keadaan di lingkungan baru</th><th>Buktinya</th></tr>
+<tr><td>Login password di <code>uji-1</code></td><td>Tidak ada <code>uji-1</code>. Semua server menolak password.</td><td><code>Permission denied (publickey)</code> dari luar</td></tr>
+<tr><td>SSH terbuka ke seluruh internet</td><td>Selama pemulihan, port 22 hanya untuk alamat kantor</td><td>Dicoba dari jaringan HP: tidak tersambung</td></tr>
+<tr><td>Key <code>provision</code> tersimpan di server</td><td>Key baru, hanya di pengelola password</td><td><code>grep -rl "PRIVATE KEY" /home /root /srv</code> di keempat server: kosong</td></tr>
+<tr><td>Token penyedia yang bisa segalanya</td><td>Token baru, dibatasi dan berlaku singkat</td><td>Token lama ditolak</td></tr>
+<tr><td>Kunci admin backup di server uji</td><td>Server hanya memegang kunci untuk tugasnya</td><td>Mencoba menghapus dump: <code>AccessDenied</code></td></tr>
+<tr><td>Akun <code>svc-update</code></td><td>Tidak pernah ada di server baru</td><td>Daftar akun sama dengan Git</td></tr>
+</table></div>
+<p>Pembaruan Ubuntu juga dipasang sekarang, sebelum tersambung. Image penyedia bisa berumur beberapa minggu.</p>
+<p>Ini <b>tambalan untuk hari ini</b>. Mengapa kunci admin bisa sampai ke server uji, dan bagaimana mencegahnya selamanya, dibahas di <a href="../index.html#p52">Postmortem</a>. Jangan mengerjakan daftar perbaikan yang panjang sekarang. Pertanyaannya hanya satu: "Bisakah mereka masuk dengan cara yang sama malam ini?"</p>
+<div class="quote"><b>Bu Ratna <span>Pemilik toko</span></b>Server baru, kunci baru, tetap Rp9 juta sebulan? Baik. Yang lama berapa lama lagi harus dibayar?</div>
+<p>Bayu menjawab dengan angka: susunan lama dan baru berjalan bersamaan selama kira-kira satu bulan, jadi tambahan sekitar Rp9 juta. Setelah ahli selesai, yang tersisa hanya biaya menyimpan snapshot.</p>
+
+<h3 id="k-cocok">Mencocokkan data: angka, nomor, dan keadaan</h3>
+<p>Aplikasi menyala pukul 14.10, hanya bisa dibuka dari kantor. Sebelum pelanggan masuk, tiga hal dicocokkan.</p>
+<h4>1. Angkanya</h4>
+<p>Jumlah pesanan, total uang, dan pesanan terakhir harus sama dengan catatan di tempat pemeriksaan. Kalau berbeda satu saja, berhenti. Lalu cocokkan juga antartabel: tidak ada pesanan tanpa isi, dan tidak ada pembayaran lunas untuk pesanan yang batal.</p>
+<h4>2. Nomor pesanan yang bisa terpakai dua kali</h4>
+<p>Uji dari dalam langsung menemukan masalah. Dimas membuat satu pesanan percobaan, dan pesanan itu mendapat nomor 6.018.401. Nomor itu sudah pernah diberikan kepada seorang pembeli pada Kamis dini hari, dan tercetak di struknya.</p>
+<p>Penyebabnya: penghitung nomor ikut kembali ke hari Kamis. Kami mengulanginya dengan data latihan. Backup berhenti di pesanan 248.536, jadi nomor berikutnya adalah 248.537:</p>
+<pre>SELECT nextval('orders_id_seq');
+ 248537
+-- di data asli, sebelum hilang:
+   id   | customer_id | total |     created_at
+--------+-------------+-------+---------------------
+ 248537 |       52288 | 30000 | 2030-11-27 18:58:48</pre>
+<p>Kalau dibiarkan, akibatnya mahal. Notifikasi pembayaran untuk pesanan lama menempel ke pesanan baru milik orang lain. Kurir dan pelanggan memegang dua paket dengan nomor yang sama. Sebelum menerima pesanan apa pun, lompatkan penghitungnya melewati nomor tertinggi yang <b>pernah dipakai</b>, dengan jarak aman:</p>
+<pre>SELECT setval('orders_id_seq', 6060000);</pre>
+<p>Nomor tertinggi yang ditemukan di catatan penyedia pembayaran adalah 6.058.272. Lakukan hal yang sama untuk <b>setiap</b> penghitung yang nomornya pernah keluar dari database: pelanggan, pembayaran, pengembalian dana, dan tugas. Nomor pembayaran dan tugas dipakai sebagai <a href="34-idempotency.html#k-provider">idempotency key</a>. Kalau terulang, penyedia mengira permintaan baru itu kiriman lama.</p>
+<h4>3. Keadaan yang sebenarnya sudah berubah</h4>
+<p>Database percaya bahwa hari ini Kamis pukul 02.00. Dunia sudah Senin. Pesanan yang tercatat "sudah dibayar, belum dikirim" sebagian besar sudah sampai di rumah pembeli. Kalau gudang mencetak daftar itu, ribuan barang dikirim dua kali.</p>
+<p>Sumber yang benar adalah kurir. Daftar resi sejak Kamis diminta dari kurir, lalu statusnya diperbarui:</p>
+<pre>UPDATE orders o SET status = 'shipped'
+FROM courier c
+WHERE c.order_id = o.id
+  AND o.status IN ('paid', 'pending_payment');</pre>
+<p>Dalam uji kami, kueri itu memperbarui 1.393 baris, dan 0 baris saat dijalankan lagi. Semua 940 pesanan yang di backup masih "belum dikirim" ternyata sudah dikirim. Stok juga kembali ke hari Kamis. Kurangi dengan pesanan yang dimasukkan lagi, tambahkan barang yang datang, lalu minta gudang <b>menghitung</b> 200 produk promo dengan tangan. Rak tidak ikut kembali ke masa lalu.</p>
+
+<h3 id="k-pesanan">Pesanan yang hilang: mengejar catatan orang lain</h3>
+<p>Berapa yang hilang? Nomor pesanan berurutan, jadi jawabannya bisa dihitung tanpa database lama:</p>
+<pre>Nomor terakhir di backup           6.018.400
+Nomor tertinggi di luar database   6.058.272
+Selisih                               39.872 pesanan</pre>
+<p>Nomor bisa berlubang jika sebuah checkout gagal, jadi ini batas atas. Setiap pesanan meninggalkan jejak di luar toko. Tidak ada satu sumber yang lengkap, tetapi bersama-sama hampir semuanya kembali:</p>
+<div class="scroll"><table>
+<tr><th>Sumber</th><th>Yang diketahuinya</th><th>Yang tidak</th></tr>
+<tr><td><b>Penyedia pembayaran</b></td><td>Nomor pesanan, jumlah, waktu lunas</td><td>Isi pesanan, dan semua COD</td></tr>
+<tr><td><b>Layanan email</b></td><td>Nomor pesanan, alamat email, total tagihan</td><td>Isi pesanan</td></tr>
+<tr><td><b>Kurir</b></td><td>Nama, HP, alamat, resi</td><td>Pesanan yang belum dikirim</td></tr>
+<tr><td><b>File cetak gudang</b></td><td>Nomor pesanan dan isinya, untuk yang sudah dicetak</td><td>Pesanan yang belum dicetak</td></tr>
+<tr><td><b>Pembelinya sendiri</b></td><td>Semuanya</td><td>Harus ditanya, jadi terakhir</td></tr>
+</table></div>
+<p>File cetak ada di komputer gudang, yang hanya pernah membuka halaman admin. Komputer itu diperiksa dulu, dan filenya dibuka di tempat pemeriksaan. Setelah semua sumber disandingkan menurut nomor pesanan:</p>
+<div class="scroll"><table>
+<tr><th>Kelompok</th><th>Pesanan</th><th>Tindakan</th></tr>
+<tr><td>Sudah dikirim, isi diketahui dari gudang</td><td>28.940</td><td>Dimasukkan lagi dengan skrip</td></tr>
+<tr><td>Sudah dicetak, belum dikirim</td><td>5.620</td><td>Dimasukkan lagi dengan skrip, lalu dikirim</td></tr>
+<tr><td>Sudah dibayar atau COD, isi tidak diketahui</td><td>4.418</td><td>Pembeli ditanya: isi ulang, atau uang kembali</td></tr>
+<tr><td>Belum dibayar</td><td>850</td><td>Tidak dimasukkan. Pembeli dikabari agar memesan lagi.</td></tr>
+<tr><td>Tidak ada jejak di mana pun</td><td>44</td><td>Dicatat. Mungkin COD, mungkin checkout yang gagal.</td></tr>
+<tr><td><b>Jumlah</b></td><td><b>39.872</b></td><td></td></tr>
+</table></div>
+<h4>Memasukkan lagi tanpa dobel</h4>
+<p>Skripnya harus aman dijalankan dua kali, karena akan dijalankan dua kali: sekali di salinan, sekali di toko. Tiga hal penting di dalamnya: nomor dan waktu <b>asli</b> dipertahankan, baris yang meragukan disisihkan, dan stok hanya berkurang untuk pesanan yang benar-benar baru masuk:</p>
+<pre>\set ON_ERROR_STOP on
+BEGIN;
+CREATE TEMP TABLE found_orders (
+  id bigint PRIMARY KEY, email text NOT NULL,
+  total integer NOT NULL,
+  placed_at timestamptz NOT NULL
+);
+CREATE TEMP TABLE found_items (
+  order_id bigint, product_id integer,
+  quantity integer, unit_price integer
+);
+\copy found_orders FROM 'found-orders.csv' CSV HEADER
+\copy found_items FROM 'found-items.csv' CSV HEADER
+
+-- Total harus sama dengan isinya. Yang beda diperiksa orang.
+CREATE TEMP TABLE ready AS
+SELECT f.* FROM found_orders f
+WHERE f.total = (SELECT sum(quantity * unit_price)
+                 FROM found_items i WHERE i.order_id = f.id);
+
+-- Hanya nomor yang belum ada. Aman dijalankan dua kali.
+CREATE TEMP TABLE added (id bigint PRIMARY KEY);
+WITH new AS (
+  INSERT INTO orders
+    (id, customer_id, status, total, created_at)
+  SELECT r.id, c.id, 'pending_payment', r.total, r.placed_at
+  FROM ready r JOIN customers c ON c.email = r.email
+  ON CONFLICT (id) DO NOTHING
+  RETURNING id)
+INSERT INTO added SELECT id FROM new;
+
+INSERT INTO order_items
+SELECT i.* FROM found_items i
+JOIN added ON added.id = i.order_id;
+
+UPDATE stock s SET quantity = s.quantity - sold.quantity
+FROM (SELECT product_id, sum(quantity) AS quantity
+      FROM found_items i JOIN added ON added.id = i.order_id
+      GROUP BY product_id) sold
+WHERE sold.product_id = s.product_id;
+
+SELECT (SELECT count(*) FROM found_orders)  AS found,
+       (SELECT count(*) FROM found_orders)
+     - (SELECT count(*) FROM ready)         AS wrong_total,
+       (SELECT count(*) FROM ready r WHERE NOT EXISTS
+         (SELECT FROM customers c
+          WHERE c.email = r.email))         AS no_customer,
+       (SELECT count(*) FROM added)         AS added;
+COMMIT;</pre>
+<p>Kami menjalankannya dua kali pada data latihan. Satu total sengaja dibuat salah, dan satu email diganti dengan pembeli yang belum terdaftar:</p>
+<pre> found | wrong_total | no_customer | added
+-------+-------------+-------------+-------
+  1409 |           1 |           1 |  1407
+
+ found | wrong_total | no_customer | added
+-------+-------------+-------------+-------
+  1409 |           1 |           1 |     0</pre>
+<p>Kolom <code>no_customer</code> penting. Tanpa itu, pesanan dari orang yang baru mendaftar hari Jumat akan <b>hilang diam-diam</b>, karena <code>JOIN</code> membuangnya. Akun mereka memang tidak ada di backup, jadi pelanggannya dimasukkan dulu, lalu skrip dijalankan lagi. Di toko, total juga memuat potongan dan ongkir, dan tabelnya berada di skema tiap <a href="41-modular-monolith.html">modul</a>. Hitungannya mengikuti itu.</p>
+<h4>Mengapa statusnya <code>pending_payment</code>?</h4>
+<p>Kita tahu sebagian besar sudah dibayar. Godaannya adalah langsung menulis <code>paid</code>. Jangan. <a href="34-idempotency.html#k-catat"><code>applyPayment</code></a> menganggap uang untuk pesanan yang sudah <code>paid</code> sebagai uang berlebih, lalu menandainya untuk dikembalikan. Jadi urutannya:</p>
+<ol>
+<li>Masukkan pesanan sebagai <code>pending_payment</code>.</li>
+<li>Jalankan <a href="34-idempotency.html#k-cocok"><code>reconcile</code></a> untuk setiap tanggal dari Kamis sampai Senin. Daftar dari penyedia mengubahnya menjadi <code>paid</code>, dengan aturan yang sama seperti hari biasa.</li>
+<li>Terapkan daftar kurir, sehingga yang sudah berangkat menjadi <code>shipped</code>.</li>
+</ol>
+<p>Pukul 17.20 selesai: <b>34.560 pesanan</b> masuk lagi. Sari mengirim pesan ke 4.418 pembeli yang isi pesanannya tidak diketahui, berisi nomor, tanggal, jumlah, dan dua pilihan. Sampai Rabu malam:</p>
+<pre>Mengisi ulang pesanannya       3.905
+Memilih uang kembali             391
+Tidak menjawab                   122  -&gt; uang kembali hari Jumat</pre>
+<p>Jumlah yang dimasukkan lagi menjadi 38.465. Pengembalian dana untuk 513 pesanan sekitar Rp77 juta. Uang itu memang milik mereka.</p>
+<div class="quote"><b>Sari <span>System Analyst</span></b>Kami tidak menulis "data Anda hilang". Kami menulis: pembayaran Anda Rp240.000 hari Jumat sudah kami terima, tetapi daftar barangnya tidak selamat. Pilih barangnya lagi, atau uang kembali hari ini.</div>
+
+<h3 id="k-hapus">Menghapus ulang data yang pernah diminta</h3>
+<p>Pada hari Jumat, beberapa pelanggan mendapat surat bahwa datanya sudah dihapus. Dump Kamis menghidupkan mereka lagi. Daftar penghapusannya disimpan di luar database, seperti dirancang di <a href="47-hapus-data-pelanggan.html#k-backup">pelajaran 47</a>: satu file kecil per permintaan di paket pemulihan, dengan salinan di kotak surat pada penyedia lain. Salinan online sudah dirusak dan disk B berhenti hari Kamis. Kotak surat itulah yang masih punya enam permintaan terakhir.</p>
+<p>Program <code>replayErasures</code> dijalankan <b>setelah</b> pesanan dimasukkan dan status dibetulkan. Ada dua alasannya:</p>
+<ul>
+<li>Data dari kurir dan email bisa membawa kembali nama orang yang sudah dihapus. Kalau penghapusan diulang lebih dulu, impor sesudahnya membatalkannya.</li>
+<li>Pesanan yang masih tercatat berjalan menunda penghapusan. Setelah daftar kurir masuk, sebagian besar sudah selesai.</li>
+</ul>
+<pre>5 penghapusan diulang, 1 menunggu
+1 penghapusan diulang, 0 menunggu</pre>
+<p>Yang satu itu menunggu pesanannya dinyatakan sampai. Ulangi sampai hasilnya "0 menunggu". Daftar kurir, file cetak, dan arsip email yang dipakai untuk mencocokkan juga berisi data pribadi. Setelah pekerjaan selesai, hapus salinannya dari laptop.</p>
+<p>Surat pemberitahuan kebocoran untuk pelanggan dikirim dari database ini. Ditambah alamat dari layanan email untuk orang yang mendaftar sesudah Kamis, karena data mereka mungkin ikut disalin penyerang.</p>
+
+<h3 id="k-buka">Membuka layanan bertahap</h3>
+<p>Membuka semuanya sekaligus berarti menguji semuanya sekaligus, di depan 1,2 juta pelanggan. Buka sedikit, lihat, lalu lanjutkan. Setiap tahap punya syarat naik dan cara mundur:</p>
+<div class="scroll"><table>
+<tr><th>Jam</th><th>Yang dibuka</th><th>Untuk siapa</th><th>Naik jika</th><th>Mundur dengan</th></tr>
+<tr><td>18.00</td><td>Halaman admin</td><td>Gudang dan layanan chat</td><td>Daftar kirim cocok dengan rak</td><td>Menutup terowongan</td></tr>
+<tr><td>19.30</td><td>Katalog, tanpa memesan</td><td>Semua orang, lewat DNS</td><td>30 menit tanpa error</td><td>DNS kembali ke halaman darurat</td></tr>
+<tr><td>20.30</td><td>Checkout sungguhan</td><td>Hanya kantor</td><td>Lima pesanan lunas sampai ke gudang</td><td>Blok di Caddy</td></tr>
+<tr><td>21.10</td><td><b>Checkout</b></td><td>Semua orang</td><td>Satu jam angka pesanan wajar</td><td>Blok di Caddy</td></tr>
+<tr><td>22.30</td><td>Pekerja latar</td><td>Email dan gudang</td><td>Daftar tugas sudah diperiksa</td><td>Mematikan worker</td></tr>
+<tr><td>Selasa 11.00</td><td>Replica</td><td>-</td><td>Mengikuti tanpa tertinggal</td><td>Memutus replica</td></tr>
+<tr><td>Rabu</td><td>Laporan</td><td>Keuangan</td><td>-</td><td>-</td></tr>
+</table></div>
+<p>Sebelum DNS dipindah, buka toko lewat nama aslinya dari laptop kantor. <code>--resolve</code> menyuruh <code>curl</code> memakai alamat tertentu tanpa mengubah DNS. Ada satu hambatan: selama DNS masih menunjuk ke halaman darurat, penerbit sertifikat tidak bisa memeriksa server baru. Jadi untuk sementara tambahkan baris <code>tls internal</code> di <code>Caddyfile</code>. Caddy membuat sertifikatnya sendiri, dan <code>-k</code> menyuruh <code>curl</code> menerimanya:</p>
+<pre>$ curl -k --resolve toko.example.com:443:203.0.113.60 \
+    https://toko.example.com/products</pre>
+<p>Tanpa <code>-k</code>, <code>curl</code> menolak dengan exit code 60, dan itu benar. Hapus baris <code>tls internal</code> tepat sebelum DNS dipindah, supaya Caddy meminta sertifikat sungguhan. Jangan membiasakan <code>-k</code> di luar uji seperti ini.</p>
+<p>Tahap 19.30 dan 20.30 diatur beberapa baris di <code>Caddyfile</code>. Orang luar boleh melihat, kantor boleh memesan:</p>
+<pre>@closed {
+    not remote_ip 203.0.113.77
+    not method GET HEAD
+    not path /payment-notifications
+}
+handle @closed {
+    header Retry-After 3600
+    respond "Pemesanan dibuka lagi malam ini." 503
+}</pre>
+<p>Ketiga syarat <code>not</code> harus benar semua agar permintaan ditolak. Kami mencobanya dari dua alamat:</p>
+<div class="scroll"><table>
+<tr><th>Permintaan</th><th>Dari luar</th><th>Dari kantor</th></tr>
+<tr><td><code>GET /products</code></td><td>200</td><td>200</td></tr>
+<tr><td><code>POST /orders</code></td><td><b>503</b>, <code>Retry-After: 3600</code></td><td>201</td></tr>
+<tr><td><code>POST /payment-notifications</code></td><td>200</td><td>200</td></tr>
+</table></div>
+<p>Baris ketiga mudah terlupa. Penyedia pembayaran <a href="34-idempotency.html#k-webhook">mengulang notifikasi</a> sampai 24 jam. Kalau alamat itu ikut ditutup, kabar pembayaran semalam terus gagal. Kalau dibuka <b>sebelum</b> pesanan dimasukkan lagi, setiap kabar dijawab "pesanan tidak dikenal". Karena itu DNS baru dipindah setelah pukul 17.20.</p>
+<h4>Pekerja latar: periksa tugas sebelum menyalakan</h4>
+<p>Tabel <a href="42-tabel-antrean-di-postgresql.html"><code>jobs</code></a> juga kembali ke hari Kamis, dan mencocokkan pembayaran baru saja menambah puluhan ribu tugas. Lihat dulu isinya:</p>
+<pre>SELECT type, status, count(*), min(created_at)
+FROM jobs GROUP BY type, status ORDER BY type;</pre>
+<p>Tugas email untuk pesanan lama dihapus, karena pelanggannya sudah menerima email itu minggu lalu. Tugas <code>order_picking</code> hanya disisakan untuk pesanan yang belum dicetak gudang. Baru setelah itu worker dinyalakan, satu dulu, lalu dua. RabbitMQ dimulai kosong, dan pesannya terisi dari tabel ini.</p>
+
+<h3 id="k-pantau">Memantau lebih ketat</h3>
+<p>Penyerang yang kehilangan jalannya sering mencoba lagi. Sistem baru juga punya kesalahan yang belum terlihat. Selama dua minggu, ada orang yang <b>melihat</b> layar, bukan hanya menunggu alert:</p>
+<div class="scroll"><table>
+<tr><th>Yang dilihat</th><th>Dibandingkan dengan</th><th>Jika aneh</th></tr>
+<tr><td>Login SSH yang berhasil</td><td>Daftar orang dan alamat kantor</td><td>Putuskan server, telepon pemimpin</td></tr>
+<tr><td>Percobaan dari <code>192.0.2.23</code>, atau dengan akun dan key lama</td><td>Seharusnya nol yang berhasil</td><td>Simpan log-nya untuk aparat</td></tr>
+<tr><td>Data keluar per jam dari <code>db-1</code></td><td>Hari yang sama minggu sebelum serangan</td><td>Periksa proses dan sambungannya</td></tr>
+<tr><td>Akun, key, dan jadwal di server</td><td>Isi Git, diperiksa Ansible tiap pagi</td><td>Anggap serangan sampai terbukti bukan</td></tr>
+<tr><td>Pesanan per menit, pembayaran gagal, p99</td><td>Senin biasa</td><td>Kembali satu tahap</td></tr>
+<tr><td>Selisih <code>reconcile</code> setiap pagi</td><td>Nol yang perlu diperiksa</td><td>Cari pesanannya hari itu juga</td></tr>
+<tr><td>Kabar berhasil dari backup baru</td><td>Setiap malam</td><td>Perbaiki sebelum pekerjaan lain</td></tr>
+</table></div>
+<p>Baris terakhir punya cerita sendiri. Begitu checkout dibuka, toko punya data baru yang <b>belum punya satu pun backup</b>. Pukul 23.40, pengiriman WAL dinyalakan ke bucket baru, dan backup penuh pertama dibuat. Pukul 01.30 backup itu dipulihkan di tempat pemeriksaan, dan angkanya cocok. Baru sesudahnya disk A boleh dicolok lagi, Selasa siang. Disk B dan salinannya disimpan apa adanya sampai promo selesai.</p>
+<p>Atur giliran jaga. Orang yang sama tidak bisa menatap layar dua minggu. Sari menulis jadwal dengan dua orang bergantian setiap delapan jam sampai hari Sabtu, dan hari libur pengganti sesudahnya.</p>
+
+<h3 id="k-selesai">Kriteria selesai: kapan boleh berkata "pulih"?</h3>
+<p>Toko yang buka membuat semua orang ingin pulang. Tanpa kriteria tertulis, pekerjaan sisa menguap. Tulis syaratnya <b>sebelum</b> memulai, saat kepala masih dingin:</p>
+<ul>
+<li>Semua layanan di daftar prioritas berjalan di lingkungan baru, dan tidak ada yang memakai server lama.</li>
+<li>Pintu yang dipakai penyerang tertutup, dan sudah dicoba dari luar.</li>
+<li>Semua rahasia sudah baru, dan yang lama terbukti ditolak.</li>
+<li>Pesanan sudah dicocokkan dengan penyedia pembayaran. Selisihnya nol, atau setiap sisanya punya pemilik.</li>
+<li>Penghapusan pelanggan sudah diulang, dan surat pemberitahuan sudah terkirim.</li>
+<li>Backup baru berjalan dan sudah pernah dipulihkan sekali.</li>
+<li>48 jam tanpa tanda serangan.</li>
+<li>Bu Ratna menyatakan selesai, dan tanggalnya dicatat.</li>
+</ul>
+<p>Surat ke 1,5 juta pelanggan dikirim bertahap dari Selasa pukul 08.00 sampai Rabu pukul 05.00, sekitar 20 per detik. Tenggatnya Kamis pukul 01.50. Syarat terakhir terpenuhi hari Rabu pukul 21.10, tepat 48 jam setelah checkout dibuka. Bu Ratna menyatakan pemulihan selesai, dan postmortem dijadwalkan Kamis pagi.</p>
+
+<h3 id="k-nyata">RTO dan RPO yang sebenarnya</h3>
+<p>Target ditulis saat tenang. Yang nyata dihitung dari catatan waktumu:</p>
+<div class="scroll"><table>
+<tr><th></th><th>Target pelajaran 48</th><th>Kenyataan</th></tr>
+<tr><td><b>RTO</b>: toko mati</td><td>24 jam</td><td>Senin 01.40 sampai 21.10 = <b>19 jam 30 menit</b></td></tr>
+<tr><td><b>RPO</b>: data hilang</td><td>5 hari</td><td>Kamis 02.00 sampai Senin 01.40 = <b>3 hari 23 jam 40 menit</b></td></tr>
+</table></div>
+<p>RTO dihitung sampai pelanggan bisa <b>memesan dan membayar</b>, bukan sampai katalog terlihat. RPO dihitung dari waktu dump dibuat, bukan dari waktu disk dicabut. Ke mana 19 jam itu pergi?</p>
+<div class="scroll"><table>
+<tr><th>Bagian</th><th>Lama</th><th>Catatan</th></tr>
+<tr><td>Menahan serangan, bukti, pintu masuk (01.40-06.30)</td><td>4 jam 50 menit</td><td>Pelajaran 50</td></tr>
+<tr><td>Lingkungan baru dan memilih backup (06.30-11.10)</td><td>4 jam 40 menit</td><td>Server selesai 08.25. Sisanya menunggu backup terbukti.</td></tr>
+<tr><td>Database, foto, rahasia, aplikasi (11.10-14.10)</td><td>3 jam</td><td>Mirip latihan, ditambah mengganti semua rahasia</td></tr>
+<tr><td>Mencocokkan dan memasukkan pesanan (14.10-17.45)</td><td>3 jam 35 menit</td><td><b>Tidak pernah dilatih</b></td></tr>
+<tr><td>Membuka bertahap (17.45-21.10)</td><td>3 jam 25 menit</td><td>Sengaja pelan</td></tr>
+</table></div>
+<p>Mengetik perintah pemulihan ternyata bagian yang pendek. Yang lama adalah <b>membuktikan</b> dan <b>mencocokkan</b>. Latihan di pelajaran 48 tidak pernah memuat keduanya, karena selalu dimulai dari backup yang sehat.</p>
+<p>Angka RPO juga perlu dibaca dengan jujur. Hampir empat hari catatan hilang dari database, tetapi 38.465 dari 39.872 pesanan berhasil dimasukkan lagi. Yang benar-benar tidak kembali: 44 nomor tanpa jejak, isi 513 pesanan, perubahan password dan alamat sejak Kamis, dan sekitar 8.100 pesanan yang tidak pernah dibuat selama toko mati (19,5 jam x 417). Untung yang hilang dari baris terakhir itu sekitar Rp244 juta.</p>
+
+<h3 id="k-hasil">Kembali ke Kasus: catatan hari itu</h3>
+<div class="scroll"><table>
+<tr><th>Waktu, WIB</th><th>Kejadian</th></tr>
+<tr><td>Senin 06.30</td><td>Pemulihan dimulai. Disk B diambil dari rumah Bu Ratna.</td></tr>
+<tr><td>07.30</td><td>Disk B disalin, dan sidiknya cocok</td></tr>
+<tr><td>08.10</td><td>Dump Minggu tidak bisa dibuka</td></tr>
+<tr><td>08.25</td><td>Empat server baru siap, kosong</td></tr>
+<tr><td>09.00</td><td>Pimpinan berpindah dari Bayu ke Dimas</td></tr>
+<tr><td>09.20</td><td>Dump Sabtu terbaca, tetapi tidak lengkap</td></tr>
+<tr><td>11.00 dan 11.10</td><td><b>Dump Kamis lolos.</b> Bu Ratna memutuskan memakainya.</td></tr>
+<tr><td>12.30</td><td>Database pulih dan cocok</td></tr>
+<tr><td>13.30</td><td>Semua rahasia sudah baru, session dihapus</td></tr>
+<tr><td>14.10</td><td>Aplikasi menyala, hanya dari kantor</td></tr>
+<tr><td>14.30</td><td>Nomor pesanan yang terulang ditemukan dan dibetulkan</td></tr>
+<tr><td>17.20</td><td>34.560 pesanan dimasukkan lagi</td></tr>
+<tr><td>17.40</td><td>Enam penghapusan diulang. Pintu diperiksa sekali lagi, selesai 17.45.</td></tr>
+<tr><td>18.00</td><td>Gudang mulai mengirim</td></tr>
+<tr><td>19.30</td><td>Katalog terbuka untuk semua</td></tr>
+<tr><td><b>21.10</b></td><td><b>Checkout terbuka. Toko hidup lagi.</b></td></tr>
+<tr><td>22.30</td><td>Pekerja latar menyala</td></tr>
+<tr><td>23.40</td><td>Backup penuh pertama. Selasa 01.30 terbukti bisa dipulihkan.</td></tr>
+<tr><td>Selasa 08.00 - Rabu 05.00</td><td>Surat ke setiap pelanggan</td></tr>
+<tr><td>Rabu 21.10</td><td>Semua kriteria terpenuhi. Pemulihan dinyatakan selesai.</td></tr>
+</table></div>
+<p>Pertanyaan di awal sekarang bisa dijawab:</p>
+<ul>
+<li><b>Bu Ratna:</b> toko buka pukul 21.10. Yang hilang: 19,5 jam penjualan, 44 pesanan tanpa jejak, dan Rp77 juta yang dikembalikan.</li>
+<li><b>Dimas:</b> yang paling baru tidak bisa dibuka, dan yang kedua tidak lengkap. Umur bukan ukuran mutu backup.</li>
+<li><b>Sari:</b> penyedia pembayaran tahu siapa yang membayar, gudang tahu isinya, kurir tahu ke mana. Sisanya ditanyakan ke pembelinya.</li>
+<li><b>Bayu:</b> dump Kamis dicocokkan dengan dua saksi yang tidak terjangkau penyerang, yaitu penyedia pembayaran dan disk A.</li>
+</ul>
+<p>Disk yang "terasa kuno" itu menyelamatkan toko. Tetapi masih ada pertanyaan yang belum dijawab: mengapa sebuah server uji memegang kunci semuanya? Promo tinggal beberapa hari. Itulah isi <a href="../index.html#p52">Postmortem</a>.</p>
+
+<details class="ref"><summary>Rujukan bagian ini</summary>
+<p class="note">Membangun ulang menurut prioritas layanan dari image standar atau kode, memulihkan dari backup offline, dan menjaga agar sistem bersih tidak terinfeksi lagi: <a href="https://www.cisa.gov/stopransomware/ransomware-guide">CISA, #StopRansomware Guide</a>, bagian 2.</p>
+<p class="note">Memeriksa backup sebelum dipakai, memeriksa hasil pemulihan sebelum produksi, dan menyatakan selesai menurut kriteria: <a href="https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-61r3.pdf">NIST SP 800-61 Rev. 3</a>, RC.RP-03, RC.RP-05, dan RC.RP-06.</p>
+<p class="note">Mencari waktu infeksi untuk memilih backup, dan contoh cerita pemulihan: <a href="https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-184.pdf">NIST SP 800-184</a>, bab 7.</p>
+<p class="note">Memulihkan dump menjalankan perintah pilihan pembuatnya: peringatan di <a href="https://www.postgresql.org/docs/17/app-pgrestore.html">PostgreSQL 17, pg_restore</a>. Penghitung nomor: <a href="https://www.postgresql.org/docs/17/functions-sequence.html">Sequence Manipulation Functions</a>.</p>
+<p class="note">Mengunduh image dengan digest: <a href="https://docs.docker.com/reference/cli/docker/image/pull/">Docker, docker image pull</a>. Image resmi dan penerbit terverifikasi: <a href="https://docs.docker.com/docker-hub/image-library/trusted-content/">Docker, Trusted content</a>.</p>
+<p class="note">Mencabut sertifikat yang kuncinya bocor: <a href="https://letsencrypt.org/docs/revoking/">Let's Encrypt, Revoking Certificates</a>. Syarat di Caddyfile: <a href="https://caddyserver.com/docs/caddyfile/matchers">Caddy, Request Matchers</a>.</p>
+</details>
+</section>
+
+<section id="praktik"><h2>Praktik: tiga backup, satu yang sehat</h2>
+<p>Sekarang giliranmu. Server lama dianggap hilang. Kamu punya server database kosong, tiga backup, dan daftar dari penyedia pembayaran. Buktikan backup mana yang bisa dipercaya, pulihkan, lalu hitung berapa hari pesanan yang hilang.</p>
+<p>Tidak ada program jahat di sini, dan tidak ada yang mengunci file. Backup yang rusak hanyalah file latihan yang bagian awalnya sudah dibuang. Semua perintah hanya menyentuh folder Praktik dan container latihannya.</p>
+<p>Docker harus sudah terpasang dari <a href="05-docker-dasar.html">pelajaran 5</a>, juga untuk Windows dengan WSL2. Praktik ini boleh dilewati. Kamu bisa mengikutinya dengan membaca hasilnya, dan kuis tidak menanyakan hal yang hanya diketahui dengan menjalankannya.</p>
+<p class="note"><b>Kebutuhan, diukur di satu laptop</b>: dua container memakai sekitar 270 MB memori, di luar Docker sendiri. Datanya sekitar 820 MB di disk, ditambah 32 MB di folder Praktik. Image <code>postgres:17</code> diunduh sekitar 170 MB dan memakai 700 MB disk, atau tidak sama sekali jika sudah ada dari pelajaran sebelumnya. Menyiapkan datanya butuh sekitar 20 detik.</p>
+<p class="note"><b>Bedanya dengan Kasus</b>: data latihan adalah toko ramai dengan 250.000 pesanan, dan berhenti hari Minggu pukul 00.00, tidak sampai Senin. Jadi jumlah yang hilang di sini lebih kecil. Nama file backup memakai UTC: <code>20301127T190000Z</code> berarti Kamis 28 November pukul 02.00 WIB.</p>
+
+<h3 id="c-unduh">1. Unduh folder Praktik</h3>
+<pre>cd ~</pre>
+<pre>mkdir 51-memulihkan-sistem &amp;&amp; curl -fsSL <span class="site-address">ALAMAT-SITUS</span>/practice/51-memulihkan-sistem.tar.gz | tar xz &amp;&amp; cd 51-memulihkan-sistem</pre>
+<noscript><p class="note">JavaScript di browsermu mati, jadi ganti <code>ALAMAT-SITUS</code> dengan alamat halaman ini, dari <code>https://</code> sampai sebelum <code>/lessons/</code>.</p></noscript>
+<pre>ls</pre>
+<p>Hasilnya:</p>
+<pre>compare.sql
+compose.yaml
+count.sql
+data-fiktif.sql
+lost.sql
+reset.sh
+rewind.sql</pre>
+<p><code>compose.yaml</code> menyalakan dua database. <code>check</code> adalah tempat pemeriksaan dan tidak punya jaringan. <code>db</code> adalah server baru:</p>
+<pre>name: praktik-pulih
+
+services:
+  # Tempat memeriksa backup. Tidak punya jaringan sama sekali.
+  check:
+    image: postgres:17
+    network_mode: none
+    environment: &amp;env
+      POSTGRES_PASSWORD: latihan   # hanya untuk latihan
+      POSTGRES_DB: toko
+    volumes:
+      - check-data:/var/lib/postgresql/data
+      - ./backups:/backups:ro
+    healthcheck: &amp;health
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "toko"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # Server database yang baru. Masih kosong.
+  db:
+    image: postgres:17
+    environment: *env
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./backups:/backups:ro
+    healthcheck: *health
+
+volumes:
+  check-data:
+  db-data:</pre>
+<p><code>:ro</code> membuat folder <code>backups</code> hanya bisa dibaca dari dalam container. <code>&amp;env</code> memberi nama pada satu bagian, dan <code>*env</code> memakainya lagi, supaya tidak ditulis dua kali.</p>
+<p><code>count.sql</code> menghitung isi database. <code>compare.sql</code> mencocokkannya dengan daftar penyedia pembayaran:</p>
+<pre>-- Mencocokkan database dengan daftar dari penyedia pembayaran.
+SET timezone = 'Asia/Jakarta';
+CREATE TEMP TABLE provider (
+  provider_ref text PRIMARY KEY,
+  amount       integer NOT NULL,
+  paid_at      timestamptz NOT NULL
+);
+\copy provider FROM '/backups/provider-payments.csv' CSV HEADER
+
+SELECT
+  count(*)                                AS provider,
+  count(*) FILTER (WHERE p.id IS NULL)    AS missing,
+  count(*) FILTER (WHERE p.amount &lt;&gt; v.amount) AS different
+FROM provider v
+LEFT JOIN payments p USING (provider_ref)
+WHERE v.paid_at &lt; timestamptz :'at';</pre>
+<p><code>LEFT JOIN</code> mempertahankan setiap baris milik penyedia. Kalau pasangannya di database tidak ada, <code>p.id</code> bernilai <code>NULL</code>, dan baris itu dihitung sebagai <code>missing</code>. <code>lost.sql</code> memakai cara yang sama, lalu mengelompokkannya per hari. <code>rewind.sql</code> hanya dipakai untuk menyiapkan backup.</p>
+
+<h3 id="c-mulai">2. Siapkan tiga backup</h3>
+<p>Satu skrip menyiapkan semuanya. <b>Ini juga tombol ulangmu</b>: jalankan lagi kapan pun kamu ingin mulai dari awal.</p>
+<pre>./reset.sh</pre>
+<p>Isinya:</p>
+<pre>#!/bin/sh
+# Memulai atau mengulang Praktik. Yang dihapus hanya database latihan ini
+# dan folder backups/ di sini. File lain tidak disentuh.
+set -eu
+cd "$(dirname "$0")"
+
+docker compose down -v
+rm -rf backups
+mkdir -p backups/online backups/disk-b
+docker compose up -d --wait
+
+sql() { docker compose exec -T check psql -q -U postgres "$@"; }
+dump() { docker compose exec -T check pg_dump -U postgres -Fc toko; }
+
+echo "Menyiapkan data. Biasanya kurang dari dua menit."
+sql -d toko &lt; data-fiktif.sql
+
+# Daftar milik penyedia pembayaran, dua bulan terakhir.
+sql -d toko -c "COPY (
+  SELECT provider_ref, amount, created_at FROM payments
+  WHERE status = 'paid' AND provider_ref IS NOT NULL
+    AND created_at &gt;= timestamptz '2030-10-01 00:00+07'
+    AND created_at &lt;  timestamptz '2030-12-01 00:00+07'
+  ORDER BY created_at) TO STDOUT CSV HEADER" \
+  &gt; backups/provider-payments.csv
+
+# 1. Terbaru: bagian awal filenya hilang, jadi tidak bisa dibuka.
+dump &gt; backups/whole.dump
+tail -c +4097 backups/whole.dump \
+  &gt; backups/online/toko-20301130T190000Z.dump
+rm backups/whole.dump
+
+sql -d postgres -c 'CREATE DATABASE thursday TEMPLATE toko'
+
+# 2. Tengah: bisa dibuka, tetapi pesanan lamanya dibuang.
+sql -d toko -v at='2030-11-29 19:00+00' &lt; rewind.sql
+sql -d toko -c "SET session_replication_role = replica;
+  CREATE TEMP TABLE gone AS SELECT id FROM orders
+    WHERE created_at &lt; timestamptz '2030-11-01 00:00+07';
+  DELETE FROM payments WHERE order_id IN (SELECT id FROM gone);
+  DELETE FROM order_items WHERE order_id IN (SELECT id FROM gone);
+  DELETE FROM orders WHERE id IN (SELECT id FROM gone);"
+dump &gt; backups/online/toko-20301129T190000Z.dump
+
+# 3. Tertua: utuh, dari disk yang tidak tersambung.
+sql -d thursday -v at='2030-11-27 19:00+00' &lt; rewind.sql
+docker compose exec -T check pg_dump -U postgres -Fc thursday \
+  &gt; backups/disk-b/toko-20301127T190000Z.dump
+docker compose exec -T check sh -c \
+  'cd /backups/disk-b &amp;&amp; sha256sum *.dump' \
+  &gt; backups/disk-b/SHA256SUMS
+
+# Server pemeriksa dikosongkan lagi.
+sql -d postgres -c 'DROP DATABASE thursday' -c 'DROP DATABASE toko'
+echo "Siap. Tiga backup ada di folder backups."</pre>
+<p><b>Hati-hati:</b> <code>down -v</code> menghapus database, dan <code>rm -rf backups</code> menghapus folder. Di sini aman, karena keduanya hanya mengenai Praktik ini. Jangan pernah menjalankannya di server toko. Setelah beberapa baris dari Docker, hasil terakhirnya:</p>
+<pre>Menyiapkan data. Biasanya kurang dari dua menit.
+Siap. Tiga backup ada di folder backups.</pre>
+
+<h3 id="c-lihat">3. Lihat yang kamu punya</h3>
+<pre>wc -c backups/*/*.dump</pre>
+<p>Hasilnya kira-kira seperti ini. Selisih beberapa byte itu wajar:</p>
+<pre> 13884600 backups/disk-b/toko-20301127T190000Z.dump
+  2834316 backups/online/toko-20301129T190000Z.dump
+ 13948328 backups/online/toko-20301130T190000Z.dump
+ 30667244 total</pre>
+<p>Dari ukuran saja, dump terbaru di baris ketiga tampak paling baik. Dump di baris kedua mencurigakan, karena jauh lebih kecil. Ukuran memberi petunjuk, bukan jawaban.</p>
+<p>Sebelum membuka apa pun, buktikan bahwa tempat pemeriksaannya memang tidak punya jaringan:</p>
+<pre>docker compose exec check getent hosts postgresql.org || echo "Tidak ada jaringan"</pre>
+<pre>Tidak ada jaringan</pre>
+
+<h3 id="c-sidik">4. Apakah filenya berubah, dan terbaca sampai akhir?</h3>
+<p>Hanya disk B yang punya catatan sidik dari hari Kamis:</p>
+<pre>docker compose exec check sh -c 'cd /backups/disk-b &amp;&amp; sha256sum -c SHA256SUMS'</pre>
+<pre>toko-20301127T190000Z.dump: OK</pre>
+<p>Lalu baca ketiganya sampai akhir, mulai dari yang terbaru:</p>
+<pre>docker compose exec check pg_restore -f /dev/null /backups/online/toko-20301130T190000Z.dump &amp;&amp; echo "Terbaca utuh"</pre>
+<pre>pg_restore: error: input file does not appear to be a valid archive</pre>
+<pre>docker compose exec check pg_restore -f /dev/null /backups/online/toko-20301129T190000Z.dump &amp;&amp; echo "Terbaca utuh"</pre>
+<pre>Terbaca utuh</pre>
+<pre>docker compose exec check pg_restore -f /dev/null /backups/disk-b/toko-20301127T190000Z.dump &amp;&amp; echo "Terbaca utuh"</pre>
+<pre>Terbaca utuh</pre>
+<p>Yang terbaru gugur. Dua lainnya sama-sama terbaca utuh. Berhenti sebentar: kalau kamu hanya memeriksa sampai sini, mana yang akan kamu pilih? Kebanyakan orang memilih yang lebih baru.</p>
+
+<h3 id="c-sabtu">5. Pulihkan backup Sabtu di tempat pemeriksaan</h3>
+<pre>docker compose exec check createdb -U postgres saturday
+docker compose exec check pg_restore -U postgres -d saturday --single-transaction /backups/online/toko-20301129T190000Z.dump</pre>
+<p>Keduanya selesai tanpa pesan apa pun. Hitung isinya:</p>
+<pre>docker compose exec -T check psql -q -U postgres -d saturday &lt; count.sql</pre>
+<pre> orders | order_items | payments |       last_order       
+--------+-------------+----------+------------------------
+  14400 |       28845 |    14400 | 2030-11-30 01:56:00+07
+(1 row)</pre>
+<p>Pesanan terakhirnya empat menit sebelum backup dibuat. Itu terlihat meyakinkan. Sekarang tanya saksi dari luar. <code>at</code> adalah waktu backup dibuat:</p>
+<pre>docker compose exec -T check psql -q -U postgres -d saturday -v at='2030-11-30 02:00+07' &lt; compare.sql</pre>
+<pre> provider | missing | different 
+----------+---------+-----------
+    22329 |   11303 |         0
+(1 row)</pre>
+<p>Penyedia mencatat 22.329 pembayaran lunas sejak 1 Oktober sampai saat backup dibuat. Sebanyak 11.303 di antaranya <b>tidak ada</b> di backup ini. Database yang sehat tidak mungkin kehilangan pembayaran dari masa sebelum ia di-backup. Backup Sabtu gugur.</p>
+
+<h3 id="c-kamis">6. Periksa backup Kamis dengan cara yang sama</h3>
+<pre>docker compose exec check createdb -U postgres thursday
+docker compose exec check pg_restore -U postgres -d thursday --single-transaction /backups/disk-b/toko-20301127T190000Z.dump
+docker compose exec -T check psql -q -U postgres -d thursday &lt; count.sql</pre>
+<pre> orders | order_items | payments |       last_order       
+--------+-------------+----------+------------------------
+ 248536 |      497360 |   248536 | 2030-11-28 01:55:00+07
+(1 row)</pre>
+<pre>docker compose exec -T check psql -q -U postgres -d thursday -v at='2030-11-28 02:00+07' &lt; compare.sql</pre>
+<pre> provider | missing | different 
+----------+---------+-----------
+    21558 |       0 |         0
+(1 row)</pre>
+<p>Dari 21.558 pembayaran, tidak ada yang hilang dan tidak ada yang jumlahnya berbeda. Yang <b>paling tua</b> ternyata yang sehat. Catat empat angka dari <code>count.sql</code>. Itu yang harus muncul di server baru.</p>
+
+<h3 id="c-pulih">7. Pulihkan ke server baru</h3>
+<p>Perhatikan nama service-nya. Sekarang <code>db</code>, bukan <code>check</code>:</p>
+<pre>docker compose exec db pg_restore -U postgres -d toko --single-transaction /backups/disk-b/toko-20301127T190000Z.dump
+docker compose exec -T db psql -q -U postgres -d toko &lt; count.sql</pre>
+<pre> orders | order_items | payments |       last_order       
+--------+-------------+----------+------------------------
+ 248536 |      497360 |   248536 | 2030-11-28 01:55:00+07
+(1 row)</pre>
+<p>Sama persis dengan hasil di tempat pemeriksaan. Yang dipindahkan ke server baru adalah file dump yang sudah lolos, bukan database dari tempat pemeriksaan.</p>
+
+<h3 id="c-hilang">8. Hitung yang hilang</h3>
+<p>Pembayaran mana yang ada di penyedia, tetapi tidak ada di database baru?</p>
+<pre>docker compose exec -T db psql -q -U postgres -d toko &lt; lost.sql</pre>
+<pre>    day     | payments |  amount   
+------------+----------+-----------
+ 2030-11-28 |      355 |  55457000
+ 2030-11-29 |      381 |  62702000
+ 2030-11-30 |      381 |  63135000
+ total      |     1117 | 181294000
+(4 rows)
+
+    lost_time    
+-----------------
+ 2 days 22:01:00
+(1 row)</pre>
+<p>Hampir <b>tiga hari</b> pesanan hilang: 1.117 pembayaran senilai Rp181.294.000. Itulah RPO nyata dari latihan ini, dan masih di dalam batas 5 hari.</p>
+<p>Angka itu belum semuanya. Pesanan COD tidak lewat penyedia pembayaran, jadi tidak ada di daftar ini. Untuk menemukannya, kamu butuh saksi lain, seperti kurir dan gudang di bagian <a href="#k-pesanan">Pesanan yang hilang</a>.</p>
+
+<h3 id="c-ulang">9. Ulangi, atau bersihkan</h3>
+<p>Coba sekali lagi dengan stopwatch, tanpa membaca petunjuk. Mulai dari awal dengan <code>./reset.sh</code>, lalu lanjutkan dari langkah 3. Berapa menit sampai kamu yakin backup mana yang sehat?</p>
+<p>Kalau sudah selesai, pastikan kamu berada di folder Praktik:</p>
+<pre>pwd</pre>
+<p>Lanjutkan hanya jika hasilnya berakhir dengan <code>51-memulihkan-sistem</code>:</p>
+<pre>docker compose down -v
+cd ..
+rm -r 51-memulihkan-sistem</pre>
+<p>Ini Praktik terakhir. Kalau image <code>postgres:17</code> tidak kamu butuhkan lagi, hapus dengan <code>docker image rm postgres:17</code>.</p>
+
+<h3 id="c-beda">Kalau hasilmu berbeda</h3>
+<ul>
+<li><b><code>mkdir: 51-memulihkan-sistem: File exists</code></b> (di sebagian Linux: <code>mkdir: cannot create directory '51-memulihkan-sistem': File exists</code>): folder itu sudah ada, jadi tidak ada yang diunduh atau diubah. Ganti nama yang lama dengan <code>mv 51-memulihkan-sistem 51-memulihkan-sistem-lama</code>, lalu ulangi.</li>
+<li><b>Unduhan gagal atau terputus</b>: foldernya telanjur dibuat, tetapi kosong atau tidak lengkap. Jalankan <code>cd ~</code>, ganti namanya seperti di atas, lalu ulangi.</li>
+<li><b><code>Cannot connect to the Docker daemon</code></b> atau <code>failed to connect to the docker API</code>: Docker belum menyala. Lihat <a href="05-docker-dasar.html#k-masalah-pasang">masalah pemasangan</a>.</li>
+<li><b><code>no configuration file provided</code></b>: terminalmu tidak berada di folder Praktik.</li>
+<li><b><code>reset.sh</code> berhenti sebelum "Siap"</b>: baca baris error terakhirnya. <code>No space left on device</code> berarti disk penuh. Setelah diperbaiki, jalankan <code>./reset.sh</code> lagi. Ia selalu mulai dari kosong.</li>
+<li><b><code>cannot attach stdin to a TTY-enabled container</code></b> atau <code>the input device is not a TTY</code>: <code>-T</code> tertinggal di perintah yang memakai <code>&lt;</code>.</li>
+<li><b><code>syntax error at or near ":"</code></b>: <code>-v at='...'</code> tertinggal di langkah 5 atau 6.</li>
+<li><b><code>database "saturday" already exists</code></b> atau <code>relation "customers" already exists</code>: langkah itu sudah pernah dijalankan. Lanjutkan ke perintah berikutnya, atau mulai lagi dengan <code>./reset.sh</code>.</li>
+<li><b><code>missing</code> tidak 0 untuk backup Kamis</b>: periksa jamnya. Yang dipakai adalah <code>2030-11-28 02:00+07</code>. Dengan waktu yang lebih baru, pembayaran sesudah backup ikut dihitung sebagai hilang.</li>
+<li><b>Langkah 8 menunjukkan ribuan baris dari bulan Oktober</b>: kamu memulihkan backup Sabtu ke server baru. Itu kesalahan yang ingin dicegah pelajaran ini. Jalankan <code>./reset.sh</code>.</li>
+<li><b>Semua sudah kacau</b>: <code>./reset.sh</code>.</li>
+</ul>
+</section>
+
+<section id="kuis"><h2>Kuis</h2>
+<script type="application/json">
+[
+["Apa beda tertahan dan pulih?",["Keduanya berarti toko sudah buka","Tertahan: kerusakan berhenti. Pulih: pelanggan bisa memesan lagi di sistem yang dipercaya","Pulih lebih dulu, lalu tertahan"],1,"Memutus server menghentikan kerusakan, tetapi belum membuat toko buka."],
+["Mengapa server yang terinfeksi tidak dibersihkan lalu dipakai lagi?",["Kamu tidak bisa membuktikan semua perubahan sudah ditemukan","Penyedia melarang memakainya lagi","Membersihkan selalu lebih mahal"],0,"Penyerang dengan hak root bisa mengubah alat yang kamu pakai untuk mencarinya."],
+["Bagian mana dari server lama yang boleh disalin langsung ke server baru?",["compose.yaml, karena hanya teks","Foto produk, karena bukan program","Tidak ada"],2,"Semua bagian punya sumber lain: Git, registry, disk offline, atau dibuat baru."],
+["Replica db-2 juga terkunci. Mengapa tidak dibersihkan untuk dijadikan database utama?",["Replica tidak bisa menerima tulisan","Ia mengikuti perubahan db-1, dan penyerang juga masuk ke sana","Datanya selalu tertinggal satu hari"],1,"Replica baru dibuat dari database baru setelah toko buka."],
+["Yang dicuri adalah token milik toko. Mengapa tidak perlu pindah penyedia?",["Sistem penyedianya tidak dibobol, jadi akun baru sudah cukup","Penyedia lain selalu lebih mahal","Backup hanya bisa dibuka di penyedia lama"],0,"Pindah penyedia mengubah banyak hal pada hari terburuk."],
+["Layanan apa yang dihidupkan setelah server dan firewall siap?",["Server depan dan DNS","Pekerja latar","Database, karena hampir semua layanan bergantung padanya"],2,"Urutannya mengikuti ketergantungan: yang menopang lebih dulu."],
+["Mengapa jaringan baru tidak disambungkan ke jaringan lama, walaupun hanya sebentar?",["Alamat IP-nya akan bertabrakan","Sistem yang bersih bisa terinfeksi ulang","Kecepatannya menjadi setengah"],1,"CISA mengingatkan agar hanya sistem bersih yang masuk ke jaringan pemulihan."],
+["Token Git pernah ada di server terkena. Apa yang diperiksa sebelum memakai kodenya?",["Commit yang tidak ada di salinan repository dari sebelum serangan","Jumlah file di repository","Ukuran repository"],0,"Setiap commit tambahan dibaca dan ditanyakan ke pembuatnya."],
+["Apa yang dibuktikan digest sebuah image?",["Isinya bebas dari celah keamanan","Pembuatnya sudah diperiksa Docker","Isinya persis sama dengan yang kamu maksud"],2,"Digest dihitung dari isi. Baik atau buruknya isi itu urusan lain."],
+["Mengapa digest dibandingkan dengan catatan di disk offline?",["Disk offline lebih cepat dibaca","Pembandingnya harus dari tempat yang tidak dijangkau penyerang","Registry tidak menyimpan digest"],1,"Digest dari image yang disusupi pun cocok dengan dirinya sendiri."],
+["Versi aplikasi mana yang dipasang saat pemulihan?",["Versi yang berjalan sebelum serangan","Versi terbaru dengan semua perbaikan","Versi pertama yang pernah dirilis"],0,"Versi itu cocok dengan struktur tabel di backup, dan hanya satu hal yang berubah."],
+["Server terkunci Senin 01.38. Mengapa itu bukan waktu infeksi?",["Jam server memakai UTC","Penguncian tidak mengubah database","Mengunci adalah langkah terakhir penyerang"],2,"Penyerang sudah mencapai produksi Sabtu 23.18."],
+["Dump Minggu 02.00 dibuat setelah penyerang masuk produksi. Apa akibatnya?",["Ukurannya pasti lebih kecil","Isinya mungkin sudah diubah, walaupun dump-nya berhasil","Dump itu tidak bisa dikunci dengan age"],1,"Dump menyalin keadaan database apa adanya, termasuk yang sudah diubah."],
+["Dump Kamis dibuat sebelum penyerang mencapai produksi. Mengapa tetap harus diperiksa?",["Sempat berada di penyimpanan online saat kunci adminnya sudah dicuri","Dump hari kerja sering rusak","Disk B terlalu tua"],0,"Ada celah delapan jam sebelum dump itu disalin ke disk yang terputus."],
+["Waktu infeksi tidak bisa dipastikan. Backup mana yang dipilih?",["Yang paling baru","Yang paling besar ukurannya","Yang dibuat sebelum tanda paling awal, dengan jarak aman"],2,"Kehilangan satu hari lagi lebih murah daripada mengulang semuanya."],
+["Apa yang dilakukan pertama kali dengan disk B?",["Dipulihkan ke server baru","Disalin ke disk baru dan dicocokkan sidiknya","Dicolok bersama disk A"],1,"Ia satu-satunya salinan yang diduga sehat. Jangan bekerja langsung di atasnya."],
+["Mengapa backup dipulihkan dulu di container tanpa jaringan?",["Memulihkan dump bisa menjalankan perintah pilihan pembuatnya","PostgreSQL lebih cepat tanpa jaringan","Password database tidak diperlukan"],0,"Kalau dump itu disusupi, programnya tidak bisa menghubungi siapa pun."],
+["Dump Sabtu dipulihkan tanpa error dan pesanan terakhirnya benar. Apa kesimpulannya?",["Backup itu sehat","Backup itu pasti palsu","Belum ada, isinya masih harus dihitung dan dicocokkan"],2,"Berhasil dipulihkan belum berarti benar. Sebagian besar pesanannya ternyata hilang."],
+["Mengapa daftar penyedia pembayaran cocok menjadi saksi?",["Selalu lebih lengkap daripada database toko","Dicatat pihak lain, jadi tidak bisa diubah penyerang di sistem toko","Memuat isi setiap pesanan"],1,"Database yang diubah tetap cocok dengan dirinya sendiri. Pembandingnya harus dari luar."],
+["Pembayaran tertanggal sebelum backup dibuat tidak ada di backup. Apa artinya?",["Backup itu tidak lengkap","Pembayaran itu COD","Penyedia salah mencatat"],0,"Backup yang sehat memuat semua yang tersimpan sebelum ia dibuat."],
+["Apa gunanya membandingkan disk A dan disk B?",["Menentukan disk yang lebih cepat","Menggabungkan pesanan dari keduanya","Pesanan lama yang sama di dua salinan terpisah harus persis sama"],2,"Kalau salah satu pernah diubah, sidik ringkasannya berbeda."],
+["Penyerang menambah fungsi di database, tanpa menghapus apa pun. Pemeriksaan mana yang menemukannya?",["Menghitung jumlah pesanan","Membandingkan struktur tabel dengan versi yang dipercaya","Membaca file sampai akhir"],1,"Jumlah pesanan tetap sama. diff struktur menunjukkan baris yang asing."],
+["Mengapa pengguna database dibuat sebelum pg_restore?",["Dump menyebut izin mereka, tetapi tidak membuat penggunanya","pg_restore membutuhkan password mereka","Agar tabelnya bisa dikosongkan"],0,"Tanpa itu, pemulihan berhenti dengan pesan role does not exist."],
+["pg_restore -j 4 --exit-on-error berhenti di tengah. Apa yang dilakukan?",["Melanjutkan dari tabel berikutnya","Menyalakan aplikasi dengan data yang ada","Menghapus database itu, mencari sebabnya, lalu mengulang dari kosong"],2,"Dengan -j, yang sudah masuk tidak dibatalkan. Database separuh isi tidak boleh dipakai."],
+["Rahasia mana yang harus diganti?",["Hanya yang jelas pernah dipakai penyerang","Semua yang pernah ada di server lama atau databasenya","Hanya password database"],1,"Kamu tidak tahu mana yang sudah dibaca. Memilih berarti menebak."],
+["Mengapa kunci rahasia age tidak perlu diganti?",["Server hanya pernah memegang kunci publiknya","age mengganti kuncinya sendiri","Kunci itu berlaku satu hari"],0,"Kunci rahasianya ada di pengelola password dan amplop kertas."],
+["TOTP_KEY diganti. Apa akibatnya bagi staf?",["Tidak ada yang berubah","Akun mereka terhapus","Mereka mendaftarkan HP untuk kode verifikasi lagi"],2,"Kode lama bisa sudah tersalin bersama databasenya."],
+["Mengapa session dihapus sebelum aplikasi menyala?",["Tabelnya terlalu besar","Backup memuat session lama yang mungkin sudah dicuri","Session tidak bisa dipulihkan dari dump"],1,"Session yang ikut pulih bisa dipakai tanpa password."],
+["Apa pertanyaan utama sebelum server baru tersambung ke internet?",["Bisakah mereka masuk lagi dengan cara yang sama?","Apakah semua perbaikan jangka panjang selesai?","Apakah semua server lama sudah dihapus?"],0,"Tutup pintu yang dipakai. Perbaikan yang lebih panjang menunggu postmortem."],
+["Pesanan percobaan mendapat nomor milik pesanan yang hilang. Apa sebabnya?",["Dua server memakai database berbeda","Aplikasi memakai versi lama","Penghitung nomor ikut kembali ke waktu backup"],2,"Lompatkan penghitung melewati nomor tertinggi yang pernah dipakai."],
+["Mengapa nomor pesanan tidak boleh terulang?",["Nomor yang sama memperlambat pencarian","Notifikasi pembayaran lama bisa menempel ke pesanan orang lain","PostgreSQL menolak semua pesanan"],1,"Penyedia, kurir, dan pembeli masih memegang nomor lamanya."],
+["Setelah pemulihan, banyak pesanan tercatat belum dikirim. Apa yang dilakukan sebelum gudang bekerja?",["Mencocokkannya dengan daftar resi dari kurir","Mengirim semuanya","Membatalkan semuanya"],0,"Database kembali ke hari Kamis, tetapi barangnya sudah berangkat."],
+["Daftar penyedia pembayaran tidak memuat apa?",["Nomor pesanan","Waktu pembayaran","Isi pesanan dan pesanan COD"],2,"Karena itu dibutuhkan saksi lain: gudang, kurir, email, dan pembelinya."],
+["Skrip impor pesanan dijalankan dua kali. Mengapa stoknya tidak berkurang dua kali?",["Skrip menghapus file CSV-nya","Stok hanya dikurangi untuk pesanan yang baru benar-benar masuk","PostgreSQL menolak skrip yang sama"],1,"Nomor yang sudah ada dilewati ON CONFLICT DO NOTHING, jadi tabel added kosong."],
+["Mengapa pesanan yang ditemukan dimasukkan sebagai pending_payment, bukan paid?",["Agar pencocokan pembayaran biasa yang mengubahnya","Karena uangnya belum pernah diterima","Karena pembeli harus membayar lagi"],0,"applyPayment menganggap uang untuk pesanan yang sudah paid sebagai uang berlebih."],
+["Kapan penghapusan data pelanggan diulang?",["Sebelum database dipulihkan","Beberapa bulan kemudian","Setelah pesanan dimasukkan lagi, sebelum toko dibuka"],2,"Kalau lebih awal, impor dari kurir dan email bisa membawa datanya kembali."],
+["Mengapa toko dibuka bertahap?",["Agar server depan tidak perlu DNS","Kesalahan terlihat saat akibatnya masih kecil, dan mudah mundur","Agar pelanggan membayar bergantian"],1,"Setiap tahap punya syarat naik dan cara mundur."],
+["Checkout masih ditutup. Alamat apa yang tetap harus terbuka?",["Notifikasi dari penyedia pembayaran","Halaman admin","/health untuk umum"],0,"Penyedia mengulang kabarnya sampai 24 jam. Kalau ditolak terus, kabar itu bisa hilang."],
+["Apa yang diperiksa sebelum pekerja latar dinyalakan?",["Jumlah foto produk","Versi browser pelanggan","Daftar tugas yang sebenarnya sudah selesai sebelum serangan"],2,"Tanpa itu, pelanggan menerima email lama dan gudang mengirim dua kali."],
+["Mengapa backup baru dibuat pada malam yang sama?",["Disk B harus segera dihapus","Pesanan baru belum punya salinan di mana pun","Backup hanya bisa dibuat malam hari"],1,"Sesudah dibuat, backup itu juga dipulihkan sekali untuk dibuktikan."],
+["Kapan pemulihan boleh dinyatakan selesai?",["Saat semua syarat yang ditulis sebelumnya terpenuhi","Saat halaman depan terlihat","Saat tim sudah lelah"],0,"Toko yang buka belum berarti pekerjaannya habis."],
+["Dump dibuat Kamis 02.00, disk dicabut Kamis 10.00, toko mati Senin 01.40. Berapa RPO nyatanya?",["3 hari 15 jam 40 menit","19 jam 30 menit","3 hari 23 jam 40 menit"],2,"Dihitung dari waktu dump dibuat, karena sejak saat itu data tidak ada di dalamnya."],
+["Toko mati 01.40, katalog terbuka 19.30, checkout terbuka 21.10. Berapa RTO nyatanya?",["17 jam 50 menit","19 jam 30 menit","24 jam"],1,"Yang dihitung adalah saat pelanggan bisa memesan dan membayar."],
+["Bagian mana yang tidak pernah dilatih, tetapi memakan waktu lama?",["Mencocokkan dan memasukkan lagi pesanan","Membuat server baru","Mengunduh image"],0,"Latihan selalu dimulai dari backup sehat, jadi pekerjaan ini tidak terlihat."],
+["Ulangan pelajaran 5: apa beda tag dan digest?",["Tag untuk image resmi, digest untuk image sendiri","Keduanya nama yang bisa diganti pemiliknya","Tag adalah nama yang bisa berpindah isi, digest adalah sidik isinya"],2,"Kalau harus persis sama, pakai digest."],
+["Ulangan pelajaran 5: container database dihapus lalu dibuat lagi. Di mana data harus disimpan agar tidak hilang?",["Di image","Di volume","Di file .env"],1,"Volume hidup terpisah dari container."],
+["Ulangan pelajaran 48: mengapa salinan offline selamat ketika backup online dirusak?",["Tidak bisa dijangkau lewat jaringan","Dikunci dengan password lebih panjang","Dibuat lebih sering"],0,"Disk yang dicabut tidak bisa dihapus dengan kunci akses apa pun."],
+["Ulangan pelajaran 48: siapa yang menentukan RTO dan RPO?",["DevOps, dari hasil latihan","Penyedia server","Pemilik toko, setelah tahu akibat dan biayanya"],2,"DevOps menghitung kemampuan dan biaya. Keputusannya milik toko."],
+["Ulangan pelajaran 50: mengapa server lama dibiarkan menyala tanpa jaringan?",["Agar pelanggan masih bisa masuk","Agar bukti di memorinya tidak hilang","Agar backup tetap berjalan"],1,"Mematikan server menghapus isi memori."],
+["Ulangan pelajaran 50: apa syarat sebelum pemulihan boleh dimulai?",["Pintu masuk diketahui dan akses penyerang sudah dicabut","Semua pelanggan sudah dikabari","Pembuka enkripsi sudah ditemukan"],0,"Kalau tidak, server baru bisa diserang lewat jalan yang sama."]
+]
+</script>
+</section>
+
+<section id="sumber"><h2>Sumber dan lanjutan</h2>
+<p>Baca <a href="https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-184.pdf">NIST SP 800-184, Guide for Cybersecurity Event Recovery</a>, bab 7. Isinya cerita pemulihan dari ransomware, dari rencana sampai dinyatakan selesai. Lalu bagian pemulihan di <a href="https://www.cisa.gov/stopransomware/ransomware-guide">CISA, #StopRansomware Guide</a>. Keduanya berbahasa Inggris.</p>
+<p>Lembar Ringkasan: <a href="../index.html#l12">Saat server diserang</a>. Perintah pemulihan database ada di <a href="../sheets/10-backup-dan-pemulihan-database.html">Backup dan pemulihan database</a>. Mencari akar masalah dan memperbaikinya sebelum promo besar dilanjutkan di <a href="../index.html#p52">Postmortem</a>.</p>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+<nav class="pager" aria-label="Pindah pelajaran">
+<a href="50-menahan-serangan.html"><span>Sebelumnya</span>50. Menahan serangan</a>
+<a href="../index.html#p52"><span>Berikutnya</span>52. Postmortem (mengulang alur)</a>
+</nav>
+</div>
+</article>
+</body>
+</html>
