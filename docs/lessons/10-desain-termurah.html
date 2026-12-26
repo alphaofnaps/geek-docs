@@ -300,7 +300,7 @@ Log, per tahun
 <tr><td>Mencari penyebab error</td><td>Satu log</td><td>Lima log yang harus dicocokkan</td></tr>
 <tr><td>Beberapa tim merilis sendiri-sendiri</td><td>Harus bergantian</td><td>Bisa</td></tr>
 </table></div>
-<p>Baris ketiga paling penting di sini. Spesifikasi meminta status, stok, dan catatan pengembalian dana berubah semuanya atau tidak sama sekali. Dalam satu database, kemampuan itu sudah tersedia. Cara memakainya ada di <a href="../index.html#p16">pelajaran 16</a>.</p>
+<p>Baris ketiga paling penting di sini. Spesifikasi meminta status, stok, dan catatan pengembalian dana berubah semuanya atau tidak sama sekali. Dalam satu database, kemampuan itu sudah tersedia. Cara memakainya ada di <a href="16-transaction-database.html">pelajaran 16</a>.</p>
 <p>Baris terakhir adalah alasan utama orang memilih microservices, dan itu masalah tim, bukan masalah kecepatan. Toko ini punya satu developer. Martin Fowler menyarankan agar microservices tidak dipertimbangkan kecuali sistemnya sudah terlalu rumit untuk dikelola sebagai monolith.</p>
 <p>Kerugian monolith juga nyata. Satu bug yang membuat program berhenti akan mematikan semuanya sekaligus, dan setiap perubahan kecil berarti merilis seluruh program. Saat toko punya puluhan developer, <a href="../index.html#p41">pelajaran 41</a> menunjukkan cara membuat batas yang tegas di dalam monolith. Folder yang rapi dari sekarang membuat langkah itu lebih mudah.</p>
 <h4>Bagaimana dengan "nanti pasti butuh"?</h4>
@@ -322,8 +322,8 @@ curl: (7) Failed to connect to localhost port 3000 after 0 ms: Could not connect
 <tr><td>Aplikasi berhenti karena bug</td><td>Website mati</td><td>Dinyalakan ulang otomatis</td><td><a href="17-menyiapkan-server.html">17</a></td></tr>
 <tr><td>Versi baru rusak</td><td>Sebagian atau semua fitur error</td><td>Kembali ke versi sebelumnya</td><td><a href="../index.html#p18">18</a></td></tr>
 <tr><td>Disk penuh</td><td>Database tidak bisa menyimpan pesanan</td><td>Membuang log lama, memeriksa sisa disk</td><td><a href="17-menyiapkan-server.html">17</a></td></tr>
-<tr><td>Data salah terhapus</td><td>Website hidup, tetapi pesanannya hilang</td><td>Backup yang pernah dicoba dipulihkan</td><td><a href="../index.html#p19">19</a></td></tr>
-<tr><td>Servernya rusak atau hilang</td><td>Semua mati</td><td>Salinan di luar server dan catatan cara membuatnya lagi</td><td><a href="../index.html#p19">19</a>, <a href="../index.html#p48">48</a></td></tr>
+<tr><td>Data salah terhapus</td><td>Website hidup, tetapi pesanannya hilang</td><td>Backup yang pernah dicoba dipulihkan</td><td><a href="19-backup-database.html">19</a></td></tr>
+<tr><td>Servernya rusak atau hilang</td><td>Semua mati</td><td>Salinan di luar server dan catatan cara membuatnya lagi</td><td><a href="19-backup-database.html">19</a>, <a href="../index.html#p48">48</a></td></tr>
 <tr><td>Akun penyedia terkunci, atau domain lupa diperpanjang</td><td>Website tidak bisa dibuka, padahal server sehat</td><td>Perpanjangan otomatis, dan pengingat ke dua orang</td><td><a href="../index.html#p48">48</a></td></tr>
 <tr><td>Dimas sakit</td><td>Tidak ada yang bisa memperbaiki</td><td>Langkah tertulis dan akses darurat yang disimpan Bu Ratna</td><td><a href="../index.html#p48">48</a></td></tr>
 </table></div>
@@ -343,7 +343,7 @@ Menyiapkan server baru     90 menit
 Memulihkan data            30 menit
 Mengarahkan domain, cek    30 menit
 Jumlah                        3 jam</pre>
-<p>Sisanya hanya satu jam. Angka ini masih dugaan. Bagian memulihkan data dicoba sungguhan di <a href="../index.html#p19">pelajaran 19</a>, dan pemulihan seluruh server di <a href="../index.html#p48">pelajaran 48</a>. <b>Backup yang belum pernah dipulihkan belum bisa diandalkan.</b></p>
+<p>Sisanya hanya satu jam. Angka ini masih dugaan. Bagian memulihkan data dicoba sungguhan di <a href="19-backup-database.html">pelajaran 19</a>, dan pemulihan seluruh server di <a href="../index.html#p48">pelajaran 48</a>. <b>Backup yang belum pernah dipulihkan belum bisa diandalkan.</b></p>
 <div class="quote"><b>Dimas <span>Developer</span></b>Tadinya saya kira pilihannya "dua server" atau "berdoa". Ternyata ada yang ketiga: satu server, salinan di luar, dan langkah pulih yang sudah dicoba.</div>
 <h4>Periksa desain terhadap spesifikasi</h4>
 <p>Sekarang cocokkan satu per satu dengan kebutuhan nonfungsional dari pelajaran 8:</p>
