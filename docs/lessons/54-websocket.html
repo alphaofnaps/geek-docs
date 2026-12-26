@@ -1,0 +1,976 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>54. WebSocket: server yang memberi kabar lebih dulu</title>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/site.js"></script>
+</head>
+<body>
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Cerita Tambahan · Pelajaran 54 · Peran Utama: Developer</div>
+<h1>WebSocket: server yang memberi kabar lebih dulu</h1>
+<p class="meta">Buka lagi bila perlu: <a href="03-cara-kerja-web.html">3. Cara kerja web (HTTP)</a>, <a href="27-load-balancer.html">27. Load balancer</a></p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="kasus"><h2>Kasus</h2>
+<p>Tahun ke-7, beberapa bulan setelah promo besar. Empat puluh staf gudang bekerja dalam satu giliran, masing-masing dengan layar "Siap dikemas". Layar itu hanya berubah kalau dimuat ulang, jadi mereka menekan tombol muat ulang sepanjang hari. Kemarin tiga paket tertinggal truk pukul 15.00, karena pesanannya baru terlihat pukul 15.04. Sering juga dua orang berjalan ke rak yang sama untuk satu pesanan. Yang kalah cepat baru tahu setelah menekan "Ambil".</p>
+<ul class="talk">
+<li><b>Sari</b><span>Mereka bukan butuh layar yang lebih cepat. Mereka butuh diberi tahu.</span></li>
+<li><b>Dimas</b><span>Pasang WebSocket. Semua aplikasi chat memakainya.</span></li>
+<li><b>Bu Ratna</b><span>Berapa biayanya?</span></li>
+<li><b>Bayu</b><span>Itu 40 koneksi yang tidak pernah selesai. Kalau saya merilis siang hari, bagaimana?</span></li>
+</ul>
+<p>Masalahnya ada pada bentuk HTTP. Di <a href="03-cara-kerja-web.html">pelajaran 3</a>, browser selalu bertanya lebih dulu, lalu server menjawab satu kali. Server tidak punya cara untuk berkata, "ada pesanan baru".</p>
+<p class="note"><b>Real-time</b>: kabar sampai ke layar tanpa diminta, biasanya dalam waktu kurang dari satu detik. Ini bukan jaminan waktu. Jaringan yang buruk tetap membuatnya terlambat.</p>
+</section>
+
+<section id="pilihan"><h2>Pilihan yang tersedia</h2>
+<p>Urutannya kira-kira dari yang paling sedikit menambah pekerjaan. Baris hijau adalah pilihan ideal untuk kasus ini.</p>
+<div class="scroll"><table>
+<tr><th>Pilihan</th><th>Alasan dipilih</th><th>Konsekuensi</th><th>Di kasus ini</th></tr>
+<tr><td><b>Memuat ulang manual</b></td><td>Tidak ada yang dibuat</td><td>Kabar datang saat orang ingat menekan tombol. Tenaga orang habis untuk memeriksa.</td><td>Keadaan sekarang, dan sudah merugikan</td></tr>
+<tr><td><b>Polling tiap beberapa detik</b></td><td>Beberapa baris kode di browser. Server tidak berubah.</td><td>Terlambat sampai satu jeda. Sebagian besar pertanyaan dijawab "belum ada yang baru".</td><td>Dicoba pertama, dan dirilis hari itu juga</td></tr>
+<tr class="ideal"><td><b>Server-Sent Events lewat HTTP/2</b></td><td>HTTP biasa yang jawabannya tidak ditutup. Browser menyambung ulang sendiri.</td><td>Hanya dari server ke browser. Ada koneksi panjang yang harus dibatasi, dipantau, dan diputus dengan rapi saat rilis.</td><td><b>Pilihan ideal</b>, karena kabarnya hanya satu arah</td></tr>
+<tr><td><b>WebSocket</b></td><td>Dua arah lewat satu koneksi, dengan sedikit data tambahan per pesan</td><td>Menyambung ulang, detak, dan pemeriksaan asal dibuat sendiri. Bukan lagi HTTP biasa setelah terbuka.</td><td>Belum perlu. Browser hanya sesekali mengirim, dan itu cukup dengan <code>POST</code>.</td></tr>
+<tr><td><b>Layanan pihak ketiga</b></td><td>Mereka yang memegang ribuan koneksi</td><td>Tagihan bulanan, dan isi kabar melewati perusahaan lain</td><td>Terlalu besar untuk puluhan layar</td></tr>
+</table></div>
+<p>Untuk memilih, ajukan tiga pertanyaan:</p>
+<ol>
+<li>Berapa lama kabar boleh terlambat? Kalau semenit tidak apa-apa, polling sudah cukup.</li>
+<li>Apakah browser juga perlu mengirim terus-menerus? Kalau hanya sesekali menekan tombol, jawabannya bukan WebSocket.</li>
+<li>Apa yang terjadi di layar kalau koneksinya putus? Kalau tidak ada jawabannya, layar itu akan berbohong tanpa ada yang tahu.</li>
+</ol>
+<p class="note"><b>Server-Sent Events (SSE)</b>: cara standar bagi server untuk mengirim kabar lewat satu jawaban HTTP yang dibiarkan terbuka. <b>WebSocket</b>: koneksi dua arah yang dibuka lewat HTTP, lalu berganti ke aturan percakapannya sendiri.</p>
+</section>
+
+<section id="coba"><h2>Coba yang termurah dulu</h2>
+<p>Dimas menambahkan polling: browser bertanya sendiri setiap lima detik, ke alamat yang sudah ada sejak <a href="37-data-sensitif-pelanggan.html#k-peran">pelajaran 37</a>.</p>
+<pre>async function refresh() {
+  const answer = await fetch("/admin/orders/to-pack")
+    .catch(() =&gt; null);
+  if (answer?.ok) render((await answer.json()).data);
+  setTimeout(refresh, 5000);   // setelah selesai, bukan setInterval
+}
+refresh();</pre>
+<p><code>setTimeout</code> dipasang setelah jawabannya datang. Dengan <code>setInterval</code>, server yang lambat justru menerima pertanyaan baru sebelum yang lama selesai.</p>
+<p>Lalu kami meniru satu giliran: 40 orang, pesanan baru rata-rata tiap 1,8 detik, dan setiap orang mengambil pesanan teratas di layarnya. Setiap cara dijalankan tiga menit.</p>
+<div class="scroll"><table>
+<tr><th>Cara</th><th>Pesanan baru terlihat, p50</th><th>p99</th><th>Pengambilan yang didahului orang lain</th></tr>
+<tr><td>Dimuat ulang tiap 30 detik</td><td>14,6 detik</td><td>29,6 detik</td><td>106 dari 115</td></tr>
+<tr><td>Polling 5 detik</td><td>2,5 detik</td><td>5,0 detik</td><td>87 dari 115</td></tr>
+<tr><td>SSE</td><td>2 ms</td><td>11 ms</td><td><b>3 dari 116</b></td></tr>
+</table></div>
+<p>Bacalah baris kedua dengan jujur. Paket yang tertinggal truk <b>sudah selesai</b> oleh polling: terlambat lima detik tidak membuat siapa pun ketinggalan. Bebannya juga ringan, sekitar 8 permintaan per detik. Kalau itu satu-satunya keluhan, pelajaran ini berhenti di sini.</p>
+<p>Yang belum selesai adalah kolom terakhir. Dalam lima detik, beberapa pesanan teratas sudah diambil orang lain. Itulah alasan tim melangkah ke SSE. Alasannya bukan karena polling itu kuno.</p>
+<div class="quote"><b>Sari <span>System Analyst</span></b>Saya tanya dulu apakah server saja yang memilihkan pesanannya lewat tombol "Ambil berikutnya". Tabrakannya hilang tanpa koneksi apa pun. Tetapi gudang ingin memilih, karena mereka menggabungkan pesanan dari rak yang berdekatan.</div>
+<p class="note"><b>Angka di halaman ini</b>: diukur di satu laptop yang juga dipakai pekerjaan lain, dengan data latihan toko ramai, PostgreSQL 17, RabbitMQ 4.3.5, Caddy 2.11, dan Node.js 24 di container. Setiap orang dianggap mengambil pesanan teratas, jadi angka tabrakan di gudang sungguhan bisa lebih kecil. Waktu dihitung sejak kabar diserahkan ke RabbitMQ. Worker di <a href="42-tabel-antrean-di-postgresql.html">pelajaran 42</a> menambah paling lama sekitar satu detik sebelumnya. Jumlah staf, biaya, dan hari kerja adalah estimasi cerita.</p>
+</section>
+
+<section id="konsep"><h2>Konsep: koneksi yang tetap terbuka</h2>
+<p>Bayangkan menunggu paket. <b>Polling</b> adalah menelepon kurir setiap lima menit. <b>Long polling</b> adalah menelepon, lalu kurir membiarkanmu menunggu di telepon sampai ada kabar. <b>SSE</b> adalah radio: kamu menyetel sekali, lalu mendengar terus. <b>WebSocket</b> adalah telepon yang tidak pernah ditutup, dan kedua pihak boleh bicara kapan saja.</p>
+<div class="scroll"><table>
+<tr><th>Pertanyaan</th><th>Dibahas di</th></tr>
+<tr><td>Cara mana yang cocok?</td><td>Empat cara, Kapan WebSocket, Layanan pihak ketiga</td></tr>
+<tr><td>Bagaimana koneksi dibuka, dan siapa yang boleh?</td><td>Pembukaan koneksi, HTTP/2, Login dan asal</td></tr>
+<tr><td>Apa isi kabarnya?</td><td>Bentuk pesan</td></tr>
+<tr><td>Apa yang terjadi saat putus?</td><td>Heartbeat, Menyambung ulang, Mengejar yang terlewat</td></tr>
+<tr><td>Bagaimana kabar sampai ke semua server?</td><td>Beberapa server dan pub/sub</td></tr>
+<tr><td>Bagaimana menjaganya tetap hidup?</td><td>Batas koneksi, Penerima lambat, Rilis, Pemantauan</td></tr>
+</table></div>
+
+<h3 id="k-empat">Empat cara: dari bertanya sampai diberi tahu</h3>
+<p>Kami menjalankan keempatnya dengan 40 layar dan pesanan baru tiap 1,8 detik, tanpa ada yang mengambil pesanan:</p>
+<div class="scroll"><table>
+<tr><th>Cara</th><th>p50</th><th>p99</th><th>Permintaan baru per menit</th><th>Data per menit</th></tr>
+<tr><td>Polling 5 detik</td><td>2,5 detik</td><td>5,0 detik</td><td>482</td><td>2.181 KB</td></tr>
+<tr><td>Long polling</td><td>5 ms</td><td>21 ms</td><td>1.260</td><td>187 KB</td></tr>
+<tr><td>SSE</td><td>3 ms</td><td>10 ms</td><td>0</td><td>166 KB</td></tr>
+<tr><td>WebSocket</td><td>2 ms</td><td>9 ms</td><td>0</td><td>171 KB</td></tr>
+</table></div>
+<p>Selisih SSE dan WebSocket tidak berarti apa-apa di sini. Jadi <b>jangan memilih WebSocket karena mengira ia lebih cepat</b>. Pilih menurut arah kabarnya.</p>
+<h4>Long polling</h4>
+<p>Browser bertanya, "ada yang baru setelah nomor 201?". Kalau belum ada, server <b>menahan</b> jawabannya sampai ada kabar atau sampai batas waktu. Setelah dijawab, browser langsung bertanya lagi.</p>
+<pre>GET /admin/orders/changes?after=201
+      ... server menunggu, paling lama 10 detik ...
+200 {"last":202,"events":[...]}      ada kabar
+204                                  waktunya habis, tanya lagi</pre>
+<ul>
+<li><b>Untungnya:</b> hanya HTTP biasa, jadi bisa melewati jaringan kantor lama yang menolak koneksi panjang.</li>
+<li><b>Ruginya:</b> satu kabar membuat 40 layar bertanya lagi pada saat yang sama. Karena itu permintaannya lebih banyak daripada polling.</li>
+<li><b>Batas waktunya harus lebih pendek daripada batas server depan.</b> Di <a href="27-load-balancer.html#k-keluar">pelajaran 27</a>, Caddy memutus aplikasi yang belum mengirim header setelah 15 detik. Karena itu contoh ini memakai 10.</li>
+</ul>
+<p>Hari ini long polling terutama dipakai sebagai cadangan ketika dua cara lain tidak bisa dipakai.</p>
+
+<h3 id="k-buka">Pembukaan koneksi: dua jawaban yang berbeda</h3>
+<p><b>SSE</b> dibuka dengan <code>GET</code> biasa. Jawabannya <code>200</code>, jenisnya <code>text/event-stream</code>, dan tidak pernah selesai:</p>
+<pre>$ curl -N -i -b cookie-gudang \
+    https://admin.toko.example.com/admin/orders/stream
+HTTP/2 200
+cache-control: no-store
+content-type: text/event-stream
+
+retry: 4005
+
+event: snapshot
+data: {"version":1,"orders":[{"id":249967,"items":[...]},...]}
+
+event: gone
+data: {"version":1,"id":249967,"reason":"taken"}</pre>
+<p><code>-N</code> menyuruh <code>curl</code> menampilkan data begitu datang. Setiap kabar terdiri dari beberapa baris dan ditutup satu baris kosong. Tanpa baris kosong itu, browser menganggap kabarnya belum selesai.</p>
+<p><b>WebSocket</b> juga dimulai dari <code>GET</code>, tetapi browser meminta berganti aturan. Ini disebut <b>handshake</b>:</p>
+<pre>GET /admin/orders/socket HTTP/1.1
+Host: admin.toko.example.com
+Connection: Upgrade
+Upgrade: websocket
+Sec-WebSocket-Version: 13
+Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==
+Origin: https://admin.toko.example.com
+
+HTTP/1.1 101 Switching Protocols
+Connection: Upgrade
+Upgrade: websocket
+Sec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=</pre>
+<p><code>101</code> berarti "setuju, kita ganti". Sejak itu tidak ada lagi method, status, atau header. Yang lewat hanya potongan pesan kecil dari dua arah. <code>Sec-WebSocket-Accept</code> membuktikan server memang mengerti WebSocket. Itu bukan pemeriksaan keamanan, karena siapa pun bisa menghitungnya.</p>
+<p>Alamatnya diawali <code>wss://</code>, yang berarti WebSocket di atas HTTPS. Jangan pernah memakai <code>ws://</code> di production, dengan alasan yang sama seperti HTTP tanpa S.</p>
+<p>Caddy meneruskan keduanya tanpa setelan tambahan. Kabar SSE langsung diteruskan karena jenisnya <code>text/event-stream</code>. Kami juga mencobanya dengan kompresi <code>encode</code> menyala, dan kabarnya tetap datang satu per satu. Server depan lain bisa menahan jawaban dulu untuk dikumpulkan. Kalau kabarmu datang bergerombol, periksa bagian itu lebih dulu.</p>
+
+<h3 id="k-server">Kode server: daftar layar yang mendengarkan</h3>
+<p>Server menyimpan setiap jawaban yang masih terbuka, lalu menulis ke semuanya saat ada kabar. Ini <code>src/live/screens.ts</code>:</p>
+<pre>import type { ServerResponse } from "node:http";
+import { liveClosed, liveScreens } from "../metrics.ts";
+
+const MAX_BUFFER = 1024 * 1024;          // 1 MB per layar
+
+type Screen = {
+  response: ServerResponse;
+  staffId: number;
+  waiting: string[] | null;             // null = daftar sudah dikirim
+};
+
+const screens = new Set&lt;Screen&gt;();
+
+export function addScreen(
+  response: ServerResponse, staffId: number,
+): Screen {
+  const screen: Screen = { response, staffId, waiting: [] };
+  screens.add(screen);
+  liveScreens.set(screens.size);
+  response.on("close", () =&gt; {
+    screens.delete(screen);
+    liveScreens.set(screens.size);
+  });
+  return screen;
+}
+
+export function countScreens(staffId?: number): number {
+  if (staffId === undefined) return screens.size;
+  return [...screens].filter((s) =&gt; s.staffId === staffId).length;
+}
+
+// Daftar lengkap dulu, baru kabar yang datang selama kita membacanya.
+export function sendSnapshot(screen: Screen, orders: unknown[]): void {
+  write(screen, format("snapshot", { version: 1, orders }));
+  for (const text of screen.waiting ?? []) write(screen, text);
+  screen.waiting = null;
+}
+
+export function sendToAll(event: string, data: object): void {
+  const text = format(event, data);     // sekali untuk semua layar
+  for (const screen of screens) {
+    if (screen.waiting) screen.waiting.push(text);
+    else write(screen, text);
+  }
+}
+
+export function closeScreen(screen: Screen, reason: string): void {
+  liveClosed.inc({ reason });
+  screen.response.destroy();
+}
+
+export function closeAllScreens(reason: string): void {
+  for (const screen of screens) closeScreen(screen, reason);
+}
+
+function write(screen: Screen, text: string): void {
+  screen.response.write(text);
+  if (screen.response.writableLength &gt; MAX_BUFFER) {
+    closeScreen(screen, "slow");
+  }
+}
+
+function format(event: string, data: object): string {
+  return `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+}</pre>
+<p>Daftar ini memang data lokal, hal yang dihindari di <a href="27-load-balancer.html#k-stateless">pelajaran 27</a>. Kali ini boleh, karena isinya hanya koneksi. Kalau aplikasinya mati, koneksinya ikut mati, dan tidak ada data yang hilang.</p>
+<p>Lalu alamat yang dibuka browser, <code>src/live/stream.ts</code>. Setiap angkanya dijelaskan di bagian berikutnya:</p>
+<pre>import type { IncomingMessage, ServerResponse } from "node:http";
+import { listWaitingOrders } from "../admin/waiting.ts";
+import { peekStaff, requireStaff } from "../auth/sessions.ts";
+import { ApiError } from "../http.ts";
+import { isListening } from "./listen.ts";
+import {
+  addScreen, closeScreen, countScreens, sendSnapshot,
+} from "./screens.ts";
+
+const MAX_PER_STAFF = 10;
+const MAX_PER_APP = 200;
+const BEAT_MS = 20_000;
+
+// GET /admin/orders/stream
+export async function openStream(
+  request: IncomingMessage, response: ServerResponse,
+): Promise&lt;void&gt; {
+  const staff = await requireStaff(request, "owner", "warehouse");
+  if (!isListening() || countScreens() &gt;= MAX_PER_APP) {
+    throw new ApiError(503, "live_unavailable", "Kabar langsung mati");
+  }
+  if (countScreens(staff.id) &gt;= MAX_PER_STAFF) {
+    throw new ApiError(429, "too_many_screens", "Terlalu banyak layar");
+  }
+
+  response.writeHead(200, {
+    "Content-Type": "text/event-stream",
+    "Cache-Control": "no-store",
+  });
+  // Jeda menyambung ulang, berbeda untuk setiap layar: 2-6 detik.
+  response.write(`retry: ${2000 + Math.floor(Math.random() * 4000)}\n\n`);
+
+  const screen = addScreen(response, staff.id);  // 1. daftar dulu
+  const beat = setInterval(async () =&gt; {
+    try {
+      await peekStaff(request, "owner", "warehouse");
+      response.write("event: beat\ndata: {}\n\n");
+    } catch {
+      closeScreen(screen, "session");
+    }
+  }, BEAT_MS);
+  response.on("close", () =&gt; clearInterval(beat));
+
+  try {
+    sendSnapshot(screen, await listWaitingOrders());  // 2. baru baca
+  } catch {
+    closeScreen(screen, "error");
+  }
+}</pre>
+<p><code>peekStaff</code> adalah <code>requireStaff</code> dari <a href="35-login-dan-session.html#k-session">pelajaran 35</a> tanpa <code>touch</code>. Alasannya ada di <a href="#k-login">Login dan asal</a>.</p>
+
+<h3 id="k-http2">HTTP/2: tab ketujuh yang tidak mau terbuka</h3>
+<p>Selama ini halaman admin dibuka lewat SSH tunnel di <code>http://localhost:3002</code>. Itu HTTP/1.1, dan di sana setiap SSE memakai satu koneksi penuh. Browser hanya mengizinkan <b>enam koneksi ke satu alamat</b>, dihitung dari semua tab bersama. Kami membuka delapan tab di Chrome:</p>
+<div class="scroll"><table>
+<tr><th>Jalur</th><th>Tab 1 sampai 6</th><th>Tab 7 dan 8</th></tr>
+<tr><td>HTTP/1.1, tanpa HTTPS</td><td>Tersambung</td><td><b>Halamannya sendiri tidak terbuka</b></td></tr>
+<tr><td>HTTP/2, lewat Caddy</td><td>Tersambung</td><td>Tersambung</td></tr>
+</table></div>
+<p>Gejalanya membingungkan: bukan kabarnya yang berhenti, melainkan seluruh situs. Keenam koneksi sudah dipegang, jadi permintaan berikutnya antre tanpa pesan error. Staf gudang yang membuka banyak tab pasti menemuinya.</p>
+<p>HTTP/2 menjalankan banyak permintaan di dalam satu koneksi. Jumlahnya disepakati browser dan server, biasanya sekitar 100. Browser hanya memakai HTTP/2 lewat HTTPS, jadi halaman admin perlu alamat sendiri di Caddy:</p>
+<pre>admin.toko.example.com {
+    @outside not remote_ip 203.0.113.77
+    respond @outside 403
+
+    @internal path /health /ready /metrics
+    respond @internal 404
+
+    reverse_proxy 10.0.0.10:3002 10.0.0.11:3002 {
+        lb_policy least_conn
+        lb_try_duration 3s
+
+        health_port 3000
+        health_uri /ready
+        health_interval 2s
+        health_timeout 1s
+        health_fails 2
+
+        fail_duration 5s
+        stream_close_delay 5m
+
+        transport http {
+            response_header_timeout 15s
+        }
+    }
+}</pre>
+<p>Ini keputusan keamanan, bukan hanya setelan. Halaman admin dulu sengaja tidak punya alamat di internet. Sekarang penggantinya tiga lapis:</p>
+<ol>
+<li><b>Hanya dari kantor.</b> <code>203.0.113.77</code> adalah alamat kantor yang dipakai sejak <a href="51-memulihkan-sistem.html">pelajaran 51</a>. Dari alamat lain, kami mendapat <code>403</code>. Orang di luar kantor masuk lewat VPN yang direncanakan di <a href="52-postmortem.html#k-tindakan">pelajaran 52</a>.</li>
+<li><b>Akun sendiri dengan dua langkah</b>, dari pelajaran 35.</li>
+<li><b>Peran diperiksa di setiap permintaan</b>, dari pelajaran 37.</li>
+</ol>
+<p>Tiga hal ikut berubah di kedua server. Port admin di <code>ops/compose.yaml</code> menjadi <code>"${APP_ADDRESS:?}:${ADMIN_PORT:?}:3002"</code>, sehingga Caddy bisa mencapainya lewat jaringan pribadi. Asal yang diterima <code>requireSameOrigin</code> dari <a href="36-keamanan-dasar-aplikasi.html#k-csrf">pelajaran 36</a> menjadi <code>https://admin.toko.example.com</code>. Lalu <code>nmap</code> dari laptop harus tetap menunjukkan port 3002 tertutup.</p>
+<div class="quote"><b>Bayu <span>DevOps</span></b>Sebelum dirilis, saya buka alamat itu dari HP dengan data seluler. Kalau yang muncul halaman login, aturannya belum bekerja.</div>
+
+<h3 id="k-login">Login dan pemeriksaan asal: siapa yang mendengarkan?</h3>
+<p>Kabar pesanan tetap data toko. <code>openStream</code> memanggil <code>requireStaff</code> <b>sebelum</b> mengirim apa pun:</p>
+<div class="scroll"><table>
+<tr><th>Yang membuka</th><th>Jawaban</th></tr>
+<tr><td>Tanpa cookie</td><td><code>401</code></td></tr>
+<tr><td>Staf keuangan</td><td><code>403</code></td></tr>
+<tr><td>Staf gudang</td><td><code>200</code>, lalu daftarnya</td></tr>
+</table></div>
+<h4>Jangan menaruh token di alamat</h4>
+<p><code>EventSource</code> dan <code>WebSocket</code> di browser tidak bisa mengirim header sendiri seperti <code>Authorization</code>. Banyak contoh lalu menulis <code>/stream?token=...</code>. Alamat itu tercatat di log server depan. Pakai cookie session: browser mengirimnya sendiri, termasuk saat handshake WebSocket. Kalau aplikasimu terpaksa memakai token, kirim token itu di pesan pertama WebSocket, dan jangan kirim data apa pun sebelum token itu lolos.</p>
+<h4>Asal halaman: celah khusus WebSocket</h4>
+<p>Cookie yang ikut sendiri membawa masalah lama. Halaman jahat bisa membuka koneksi ke toko dari browser staf yang sedang login.</p>
+<ul>
+<li><b>SSE dilindungi CORS.</b> Halaman dari alamat lain tidak bisa membaca isinya, karena toko tidak mengizinkannya (<a href="03-cara-kerja-web.html#k-cors">pelajaran 3</a>).</li>
+<li><b>WebSocket tidak dilindungi CORS.</b> Browser tetap membukanya dan menyerahkan isinya. Serangan ini bernama <b>cross-site WebSocket hijacking</b>.</li>
+</ul>
+<p><code>requireSameOrigin</code> juga tidak menolong, karena ia melewatkan <code>GET</code>, dan handshake adalah <code>GET</code>. Cookie <code>SameSite=Strict</code> menahan situs lain, tetapi tidak menahan subdomain lain milik toko yang sudah dibobol. Jadi server harus memeriksa header <code>Origin</code> dengan daftar pasti. Hasil uji kami dengan cookie staf yang sah:</p>
+<div class="scroll"><table>
+<tr><th>Origin</th><th>Jawaban handshake</th></tr>
+<tr><td><code>https://admin.toko.example.com</code></td><td><code>101</code></td></tr>
+<tr><td><code>https://foto.toko.example.com</code></td><td><code>403</code></td></tr>
+</table></div>
+<p>Bandingkan dengan <code>===</code>, bukan dengan "mengandung toko.example.com". Alamat <code>toko.example.com.situsjahat.example</code> juga mengandungnya. Program di luar browser bebas menulis <code>Origin</code> apa saja, jadi pemeriksaan ini melengkapi login, bukan menggantikannya.</p>
+<h4>Session yang habis saat koneksi masih terbuka</h4>
+<p>Pada permintaan biasa, session diperiksa setiap kali. Koneksi panjang hanya diperiksa sekali, saat dibuka. Staf yang dinonaktifkan pukul 10 masih bisa menerima kabar sampai sore. Karena itu session diperiksa lagi setiap 20 detik. Kami menonaktifkan satu akun, dan layarnya terputus pada detak berikutnya, 16 detik kemudian. Saat menyambung ulang, ia mendapat <code>401</code>.</p>
+<p>Pemeriksaan berkala itu tidak boleh memperbarui <code>last_seen_at</code>. Kalau diperbarui, layar yang ditinggal menyala dianggap sedang dipakai, dan batas diam 30 menit tidak pernah tercapai. Itulah gunanya <code>peekStaff</code>.</p>
+
+<h3 id="k-pesan">Bentuk pesan: kabari keadaan, bukan kejadian</h3>
+<p>Apa yang dikirim saat pesanan dibayar? Ada tiga kemungkinan:</p>
+<div class="scroll"><table>
+<tr><th>Isi kabar</th><th>Kelebihan</th><th>Kekurangan</th></tr>
+<tr><td>"Ada yang berubah", lalu browser mengambil daftar lagi</td><td>Paling sederhana</td><td>Satu kabar menjadi 40 permintaan bersamaan. Di gudang yang ramai, bebannya melebihi polling.</td></tr>
+<tr><td>Kejadiannya: "pesanan dibayar"</td><td>Kecil</td><td>Browser harus menghitung sendiri akibatnya, dan hasilnya salah kalau kabarnya terbalik</td></tr>
+<tr><td><b>Keadaannya sekarang</b>: "249967 menunggu, isinya ini"</td><td>Browser tinggal menyimpan atau menghapus. Kabar ganda tidak berbahaya.</td><td>Server membaca database sekali per kabar</td></tr>
+</table></div>
+<p>Toko memakai yang ketiga. Hanya ada empat jenis kabar:</p>
+<div class="scroll"><table>
+<tr><th><code>event</code></th><th>Isi <code>data</code></th><th>Yang dilakukan layar</th></tr>
+<tr><td><code>snapshot</code></td><td><code>{version, orders: [...]}</code></td><td>Mengganti seluruh daftar</td></tr>
+<tr><td><code>waiting</code></td><td><code>{version, id, items}</code></td><td>Menambah atau mengganti satu baris</td></tr>
+<tr><td><code>gone</code></td><td><code>{version, id, reason}</code></td><td>Menghapus satu baris. Jika alasannya <code>cancelled</code> dan pesanan itu sedang dikemas, tampilkan "BATAL, jangan dikirim".</td></tr>
+<tr><td><code>beat</code></td><td><code>{}</code></td><td>Mencatat bahwa koneksinya masih hidup</td></tr>
+</table></div>
+<ul>
+<li><b>Beri jenis dan versi</b> sejak awal, seperti event di <a href="43-rabbitmq.html#k-event">pelajaran 43</a>. Layar yang dibuka kemarin masih memakai kode kemarin.</li>
+<li><b>Tanpa data pembeli.</b> Kabar ini masuk ke 40 layar yang mungkin difoto. Nama dan alamat tetap diambil satu per satu lewat alamat yang mencatat aksesnya.</li>
+<li><b>Tampilkan dengan <code>textContent</code>.</b> Nama produk dari koneksi langsung sama tidak tepercayanya dengan isian mana pun.</li>
+<li><b>Kecil.</b> Di WebSocket, batasi juga ukuran pesan <b>masuk</b>.</li>
+</ul>
+
+<h3 id="k-layar">Kode di browser</h3>
+<p><code>EventSource</code> adalah alat bawaan browser untuk SSE. Ini isi layarnya:</p>
+<pre>const STREAM = "/admin/orders/stream";
+const SILENCE_MS = 50_000;               // dua detak terlewat, plus sisa
+
+const orders = new Map();                // id -&gt; isi pesanan
+let source;
+let silence;
+let retrying;
+
+function connect() {
+  clearTimeout(retrying);
+  source?.close();
+  source = new EventSource(STREAM);
+  source.addEventListener("snapshot", (event) =&gt; {
+    orders.clear();
+    for (const order of JSON.parse(event.data).orders) {
+      orders.set(order.id, order);
+    }
+    render();
+    heard();
+  });
+  source.addEventListener("waiting", (event) =&gt; {
+    const order = JSON.parse(event.data);
+    orders.set(order.id, order);
+    render();
+    heard();
+  });
+  source.addEventListener("gone", (event) =&gt; {
+    orders.delete(JSON.parse(event.data).id);
+    render();
+    heard();
+  });
+  source.addEventListener("beat", heard);
+  source.addEventListener("error", () =&gt; {
+    showStatus("Terputus. Daftar ini mungkin sudah lama.");
+    // CONNECTING: browser menyambung sendiri. CLOSED: browser menyerah.
+    if (source.readyState === EventSource.CLOSED) reconnect();
+  });
+}
+
+function heard() {
+  showStatus("Tersambung");
+  clearTimeout(silence);
+  silence = setTimeout(() =&gt; {           // tersambung, tetapi diam
+    showStatus("Terputus. Daftar ini mungkin sudah lama.");
+    connect();
+  }, SILENCE_MS);
+}
+
+async function reconnect() {
+  const answer = await fetch("/admin/account").catch(() =&gt; null);
+  if (answer?.status === 401) {
+    location.href = "/admin/login";
+    return;
+  }
+  clearTimeout(retrying);
+  retrying = setTimeout(connect, 5000 + Math.random() * 5000);
+}</pre>
+<p><code>showStatus</code> bukan hiasan. Layar yang berhenti diperbarui terlihat persis sama dengan layar yang sepi pesanan. Kalimat "Daftar ini mungkin sudah lama" membuat orang curiga pada saat yang tepat. Daftar "Pesananku" dan tombol "Ambil" tidak berubah, tetap lewat permintaan biasa.</p>
+
+<h3 id="k-detak">Heartbeat: membedakan sepi dari mati</h3>
+<p>Kabel tercabut, Wi-Fi pindah, atau aplikasi membeku. Pada ketiganya, tidak selalu ada tanda "koneksi ditutup". Kedua pihak bisa menunggu selamanya di koneksi yang sudah mati. <b>Heartbeat</b> (detak) adalah kabar kecil berkala yang hanya berarti "saya masih di sini".</p>
+<div class="scroll"><table>
+<tr><th>Gunanya</th><th>Siapa yang tertolong</th></tr>
+<tr><td>Browser tahu server masih hidup. Tanpa kabar 50 detik, ia menyambung ulang.</td><td>Staf yang melihat layar</td></tr>
+<tr><td>Server tahu browser sudah pergi, karena tulisannya gagal</td><td>Memori server</td></tr>
+<tr><td>Perantara di jalan tidak menutup koneksi yang tampak menganggur</td><td>Semua</td></tr>
+</table></div>
+<p>Banyak contoh SSE mengirim baris komentar seperti <code>: ping</code>. Itu cukup untuk perantara, tetapi JavaScript di halaman tidak pernah melihatnya. Kita mengirim <code>event: beat</code> supaya halaman bisa menghitung waktunya.</p>
+<p>Kami membekukan aplikasi yang sedang dipakai satu layar, tanpa menutup koneksinya. Pada detik ke-50 layar menyerah, menyambung ulang, dan dilayani aplikasi satunya. Artinya <b>dalam kasus terburuk, layar bisa basi sampai 50 detik tanpa peringatan</b>. Detak yang lebih rapat memperpendeknya, dengan imbalan lebih banyak lalu lintas.</p>
+<p>WebSocket punya detak bawaan: server mengirim <code>ping</code>, dan browser membalas <code>pong</code> tanpa kode apa pun. Tetapi halaman tidak bisa melihat <code>ping</code> itu. Kalau halamannya perlu tahu, tetap kirim pesan detak sendiri.</p>
+
+<h3 id="k-ulang">Menyambung ulang dengan jeda</h3>
+<p>Koneksi panjang pasti putus. Pertanyaannya hanya apa yang terjadi sesudahnya. <code>EventSource</code> menyambung ulang sendiri, dan <code>retry</code> dari server menentukan jedanya.</p>
+<p>Jangan memberi angka yang sama untuk semua layar. Kalau satu aplikasi berhenti, 20 layar akan kembali pada detik yang sama. Server kita memberi angka acak antara 2 dan 6 detik, yaitu jitter dari <a href="33-timeout-dan-retry.html">pelajaran 33</a>. Dalam uji kami, 20 layar yang terputus kembali tersebar dalam enam detik.</p>
+<h4>Jebakan: browser yang menyerah diam-diam</h4>
+<p><code>EventSource</code> hanya menyambung ulang jika koneksinya <b>putus</b>. Kalau server menjawab dengan status selain <code>200</code>, ia berhenti untuk selamanya. Kami mematikan RabbitMQ beberapa detik, sehingga aplikasi menjawab <code>503</code>:</p>
+<div class="scroll"><table>
+<tr><th>Halaman</th><th>Setelah satu jawaban <code>503</code></th><th>Setelah RabbitMQ hidup lagi</th></tr>
+<tr><td>Hanya <code>new EventSource(...)</code></td><td><code>readyState</code> menjadi <code>CLOSED</code></td><td><b>Tetap mati</b> sampai dimuat ulang</td></tr>
+<tr><td>Kode di halaman ini</td><td>"Terputus", lalu mencoba lagi sendiri</td><td>Tersambung setelah 10 detik</td></tr>
+</table></div>
+<p>Satu <code>502</code> dari server depan saat rilis punya akibat yang sama. Karena itu <code>reconnect</code> memeriksa <code>CLOSED</code>, dan bertanya ke <code>/admin/account</code> dulu. Jika jawabannya <code>401</code>, session-nya habis, dan mencoba lagi tidak ada gunanya. Staf dibawa ke halaman login.</p>
+<p>WebSocket tidak menyambung ulang sama sekali. Kamu menulis semuanya sendiri, dengan jeda yang makin panjang:</p>
+<pre>// percobaan ke-0, 1, 2, ... paling lama 30 detik
+const longest = Math.min(30_000, 1000 * 2 ** attempt);
+const delay = longest * (0.5 + Math.random() / 2);</pre>
+<p>Percobaan pertama menunggu 0,5 sampai 1 detik, yang keempat 4 sampai 8 detik, lalu berhenti naik di 15 sampai 30 detik. Kembalikan <code>attempt</code> ke 0 setelah kabar pertama diterima, bukan setelah koneksi terbuka. Server yang menerima lalu langsung memutus akan diserbu kalau tidak begitu.</p>
+
+<h3 id="k-kejar">Mengejar pesan yang terlewat</h3>
+<p>Selama lima detik terputus, tiga pesanan dibayar dan dua diambil. Koneksi baru tidak membawa kabar itu. Ada dua cara mengejarnya:</p>
+<div class="scroll"><table>
+<tr><th>Cara</th><th>Cara kerjanya</th><th>Cocok untuk</th></tr>
+<tr><td><b>Kirim keadaan lengkap</b></td><td>Setiap koneksi baru dimulai dengan <code>snapshot</code></td><td>Daftar yang pendek dan yang penting hanya isinya sekarang. <b>Pilihan toko.</b></td></tr>
+<tr><td>Putar ulang dari nomor terakhir</td><td>Setiap kabar punya <code>id</code>. Server mengirim semua kabar sesudahnya.</td><td>Riwayat yang tidak boleh bolong, misalnya chat</td></tr>
+</table></div>
+<p>Untuk cara kedua, SSE sudah menyediakan setengahnya. Browser mengingat <code>id</code> terakhir dan mengirimnya sendiri saat menyambung ulang:</p>
+<pre>id: 8812
+event: message
+data: {"text":"Paket sudah siap"}
+
+(koneksi putus, lalu browser menyambung lagi)
+
+GET /messages/stream
+Last-Event-ID: 8812</pre>
+<p>Setengah sisanya tugasmu: menyimpan kabar lama di database yang bisa dibaca <b>semua</b> aplikasi, membatasi umurnya, dan tetap punya cadangan <code>snapshot</code> kalau nomornya sudah terlalu tua. Di WebSocket tidak ada bagian yang otomatis.</p>
+<h4>Celah di antara membaca dan mendengarkan</h4>
+<p>Urutan yang tampak wajar justru salah: baca daftar dari database, lalu mulai mendengarkan. Pesanan yang dibayar di antara keduanya tidak ada di daftar, dan kabarnya juga tidak diterima.</p>
+<p>Kode kita membalik urutannya. Layar <b>didaftarkan dulu</b>, dan kabar yang datang ditahan di <code>waiting</code>. Baru setelah itu daftar dibaca dan dikirim, disusul kabar yang ditahan. Kabar yang sama mungkin datang dua kali, dan itu tidak apa-apa karena isinya keadaan terakhir.</p>
+<p>Cara ini memberi satu aturan yang dipakai di seluruh halaman ini: <b>kalau ragu, putuskan koneksinya</b>. Layar akan kembali dan mendapat daftar yang benar. Tidak ada jalur perbaikan lain yang harus diuji.</p>
+
+<h3 id="k-pubsub">Beberapa server dan pub/sub</h3>
+<p>Toko punya dua aplikasi. Layar Gudang 1 tersambung ke <code>app-1</code>, layar Gudang 2 ke <code>app-2</code>. Kalau Gudang 1 mengambil pesanan, hanya <code>app-1</code> yang tahu, dan layar Gudang 2 tetap menampilkannya. <b>Sticky session</b> tidak menolong, karena yang mengubah dan yang melihat adalah orang berbeda.</p>
+<p>Yang dibutuhkan adalah <b>pub/sub</b>: satu pihak mengumumkan, dan semua aplikasi mendengar.</p>
+<div class="scroll"><svg width="452" height="330" viewBox="0 0 452 330" role="img" aria-label="Kabar dari exchange shop.events dan shop.live masuk ke dua queue sementara. Satu queue milik app-1, satu milik app-2. Setiap aplikasi lalu mengirim kabar ke layar yang tersambung kepadanya." fill="none" stroke="currentColor" stroke-width="1.4" font-size="13">
+<defs><marker id="panah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor" stroke="none"></path></marker></defs>
+<rect x="20" y="4" width="190" height="48" rx="6"></rect>
+<text x="115" y="24" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">shop.events</text>
+<text x="115" y="41" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">dibayar, batal, dikirim</text>
+<rect x="242" y="4" width="190" height="48" rx="6"></rect>
+<text x="337" y="24" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">shop.live</text>
+<text x="337" y="41" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">diambil, dilepas</text>
+<path d="M95 52V102" marker-end="url(#panah)"></path>
+<path d="M357 52V102" marker-end="url(#panah)"></path>
+<path d="M150 52L300 102" marker-end="url(#panah)"></path>
+<path d="M302 52L152 102" marker-end="url(#panah)"></path>
+<rect x="20" y="104" width="190" height="48" rx="6" stroke-dasharray="6 5"></rect>
+<text x="115" y="124" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">queue live.app-1</text>
+<text x="115" y="141" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">sementara</text>
+<rect x="242" y="104" width="190" height="48" rx="6" stroke-dasharray="6 5"></rect>
+<text x="337" y="124" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">queue live.app-2</text>
+<text x="337" y="141" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">sementara</text>
+<path d="M115 152V188" marker-end="url(#panah)"></path>
+<path d="M337 152V188" marker-end="url(#panah)"></path>
+<rect x="20" y="190" width="190" height="40" rx="6"></rect>
+<text x="115" y="215" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">Aplikasi app-1</text>
+<rect x="242" y="190" width="190" height="40" rx="6"></rect>
+<text x="337" y="215" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">Aplikasi app-2</text>
+<path d="M115 230V276" marker-end="url(#panah)"></path>
+<path d="M337 230V276" marker-end="url(#panah)"></path>
+<text x="123" y="257" fill="currentColor" stroke="none" font-size="12">SSE</text>
+<text x="345" y="257" fill="currentColor" stroke="none" font-size="12">SSE</text>
+<rect x="20" y="278" width="190" height="40" rx="6"></rect>
+<text x="115" y="303" text-anchor="middle" fill="currentColor" stroke="none">Layar 1 sampai 20</text>
+<rect x="242" y="278" width="190" height="40" rx="6"></rect>
+<text x="337" y="303" text-anchor="middle" fill="currentColor" stroke="none">Layar 21 sampai 40</text>
+</svg></div>
+<p>RabbitMQ dari <a href="43-rabbitmq.html">pelajaran 43</a> sudah membawa kabar pesanan, jadi tidak ada sistem baru. Bedanya ada pada queue-nya:</p>
+<div class="scroll"><table>
+<tr><th></th><th>Penerima di pelajaran 43</th><th>Layar langsung</th></tr>
+<tr><td>Queue</td><td>Satu per penerima, dipakai bersama</td><td><b>Satu per aplikasi</b>, karena setiap aplikasi perlu semua kabar</td></tr>
+<tr><td>Saat penerimanya mati</td><td>Kabar menunggu di queue</td><td>Queue ikut hilang (<code>exclusive</code>). Kabar basi tidak berguna.</td></tr>
+<tr><td>Yang menjamin tidak ada yang terlewat</td><td>Queue yang bertahan</td><td><code>snapshot</code> saat menyambung lagi</td></tr>
+</table></div>
+<p>Ini <code>src/live/listen.ts</code>:</p>
+<pre>import { setTimeout as wait } from "node:timers/promises";
+import amqp from "amqplib";
+import { findWaitingOrder } from "../admin/waiting.ts";
+import { log } from "../log.ts";
+import { closeAllScreens, sendToAll } from "./screens.ts";
+
+const FROM_SHOP = ["order.paid", "order.items_changed",
+  "order.shipped", "order.cancelled"];
+
+let listening = false;
+export const isListening = () =&gt; listening;
+
+export async function listenForever(): Promise&lt;never&gt; {
+  for (;;) {
+    try {
+      await listenOnce();
+    } catch (error) {
+      log("error", "live_lost", { error: String(error) });
+    }
+    listening = false;
+    closeAllScreens("broker");
+    await wait(2000);
+  }
+}
+
+// Selesai jika koneksinya putus.
+async function listenOnce(): Promise&lt;void&gt; {
+  const connection = await amqp.connect(
+    process.env.LIVE_AMQP_URL!, { timeout: 5000 });
+  connection.on("error", () =&gt; {});       // selalu diikuti "close"
+  const closed = new Promise&lt;void&gt;((done) =&gt;
+    connection.on("close", () =&gt; done()));
+  const channel = await connection.createChannel();
+  channel.on("error", () =&gt; connection.close().catch(() =&gt; {}));
+
+  // Satu queue per aplikasi, hilang bersama koneksinya.
+  const { queue } = await channel.assertQueue(
+    `live.${process.env.APP_NAME}.${crypto.randomUUID()}`,
+    { exclusive: true, autoDelete: true, durable: false });
+  for (const key of FROM_SHOP) {
+    await channel.bindQueue(queue, "shop.events", key);
+  }
+  await channel.bindQueue(queue, "shop.live", "#");
+
+  await channel.prefetch(1);              // satu per satu, berurutan
+  await channel.consume(queue, async (delivery) =&gt; {
+    if (!delivery) return void connection.close();
+    try {
+      const { orderId } = JSON.parse(delivery.content.toString());
+      await tellScreens(orderId);
+      channel.ack(delivery);
+    } catch (error) {
+      log("error", "live_failed", { error: String(error) });
+      connection.close().catch(() =&gt; {}); // mulai lagi dari awal
+    }
+  });
+  listening = true;
+  log("info", "live_started", { queue });
+  await closed;
+}
+
+// Isi kabar tidak dipercaya; keadaan sekarang dibaca dari database.
+async function tellScreens(orderId: number): Promise&lt;void&gt; {
+  const order = await findWaitingOrder(orderId);
+  if (order.waiting) {
+    sendToAll("waiting",
+      { version: 1, id: orderId, items: order.items });
+  } else {
+    sendToAll("gone",
+      { version: 1, id: orderId, reason: order.reason });
+  }
+}</pre>
+<ul>
+<li><b>Kabar hanya dipakai sebagai tanda.</b> <code>findWaitingOrder</code> membaca keadaan pesanan itu dari database. Setiap perubahan mengirim kabar setelah commit, jadi bacaan terakhir selalu benar, walaupun kabarnya datang terbalik.</li>
+<li><b><code>prefetch(1)</code></b> menjaga bacaan tetap berurutan di satu aplikasi. Dua bacaan bersamaan bisa saling mendahului.</li>
+<li><b>Satu bacaan per aplikasi per kabar</b>, bukan per layar. Seratus layar tidak menambah beban database.</li>
+<li><b>Gagal berarti mulai lagi.</b> Koneksi ke RabbitMQ putus, semua layar diputus, dan semuanya kembali dengan <code>snapshot</code>. Selama RabbitMQ mati, aplikasi menjawab <code>503</code>, bukan berpura-pura tersambung.</li>
+</ul>
+<p>Dua fungsi baca itu ada di <code>src/admin/waiting.ts</code>. Isinya query "Siap dikemas" yang lama, tanpa kolom pembeli:</p>
+<pre>import { db } from "../db.ts";
+
+export type Item = { name: string; quantity: number };
+export type WaitingOrder = { id: number; items: Item[] };
+
+// Semua pesanan yang menunggu diambil, yang tertua di atas.
+export async function listWaitingOrders(): Promise&lt;WaitingOrder[]&gt; {
+  const found = await db.query&lt;WaitingOrder&gt;(
+    `SELECT o.id::integer AS id,
+            json_agg(json_build_object(
+              'name', p.name, 'quantity', i.quantity)) AS items
+     FROM orders o
+     JOIN order_items i ON i.order_id = o.id
+     JOIN products p ON p.id = i.product_id
+     LEFT JOIN order_handlers h ON h.order_id = o.id
+     WHERE o.status = 'paid' AND h.order_id IS NULL
+     GROUP BY o.id ORDER BY o.id`);
+  return found.rows;
+}
+
+export async function findWaitingOrder(id: number): Promise&lt;
+  { waiting: true; items: Item[] } | { waiting: false; reason: string }
+&gt; {
+  const found = await db.query&lt;
+    { status: string; taken: boolean; items: Item[] }&gt;(
+    `SELECT o.status, h.order_id IS NOT NULL AS taken,
+            json_agg(json_build_object(
+              'name', p.name, 'quantity', i.quantity)) AS items
+     FROM orders o
+     JOIN order_items i ON i.order_id = o.id
+     JOIN products p ON p.id = i.product_id
+     LEFT JOIN order_handlers h ON h.order_id = o.id
+     WHERE o.id = $1
+     GROUP BY o.id, h.order_id`, [id]);
+  const order = found.rows[0];
+  if (order?.status === "paid" &amp;&amp; !order.taken) {
+    return { waiting: true, items: order.items };
+  }
+  return { waiting: false,
+    reason: order?.status === "paid" ? "taken" : order?.status ?? "gone" };
+}</pre>
+<h4>Kabar "diambil": boleh hilang</h4>
+<p>"Diambil" bukan kejadian bisnis yang dibutuhkan Keuangan atau email, jadi ia tidak lewat tabel <code>jobs</code> dan <code>shop.events</code>. Ia dikirim langsung ke exchange kedua, <code>shop.live</code>, dari <code>src/live/announce.ts</code>:</p>
+<pre>import amqp from "amqplib";
+import { log } from "../log.ts";
+
+let opening: Promise&lt;amqp.Channel&gt; | undefined;
+
+// Dipanggil SETELAH commit. Boleh gagal: tidak ada yang hilang
+// dari database, hanya layar lain yang terlambat tahu.
+export async function announce(
+  key: "order.taken" | "order.released", orderId: number,
+): Promise&lt;void&gt; {
+  try {
+    opening ??= open();
+    (await opening).publish("shop.live", key,
+      Buffer.from(JSON.stringify({ orderId })));
+  } catch (error) {
+    opening = undefined;
+    log("warn", "announce_failed", { error: String(error) });
+  }
+}
+
+async function open(): Promise&lt;amqp.Channel&gt; {
+  const connection = await amqp.connect(
+    process.env.LIVE_AMQP_URL!, { timeout: 2000 });
+  const forget = () =&gt; { opening = undefined; };
+  connection.on("error", forget);
+  connection.on("close", forget);
+  const channel = await connection.createChannel();
+  channel.on("error", forget);
+  return channel;
+}</pre>
+<pre>case "POST /admin/orders/{id}/handler": {
+  const staff = await requireStaff(request, "owner", "warehouse");
+  await takeOrder(staff, id);          // selesai sampai commit
+  void announce("order.taken", id);    // tidak ditunggu
+  // ... jawab 204
+}</pre>
+<p>Kalau kabar ini hilang, layar lain menampilkan pesanan yang sudah diambil sampai menyambung ulang. Menekannya tetap dijawab <code>409</code> oleh database. <b>Kebenaran ada di database. Layar langsung hanya mempercepat orang mengetahuinya.</b></p>
+<p>Urutannya wajib: commit dulu, baru umumkan. Kalau dibalik, aplikasi lain membaca database sebelum perubahannya terlihat, lalu mengirim keadaan lama.</p>
+<p>Tambahkan <code>shop.live</code> di <code>setup.ts</code> dengan <code>assertExchange("shop.live", "topic", { durable: true })</code>, lalu buat pengguna sendiri. <code>mq</code> adalah singkatan dari pelajaran 43:</p>
+<pre>$ read -rs PASSWORD
+$ mq add_user shop_live "$PASSWORD"
+$ mq set_permissions -p shop shop_live \
+    '^live\.' '^(live\.|shop\.live$)' \
+    '^(live\.|shop\.(events|live)$)'</pre>
+<p>Ia boleh membuat queue berawalan <code>live.</code> dan mendengarkan kedua exchange, tetapi tidak bisa mengirim <code>order.paid</code> palsu. Kami mencobanya dan ditolak dengan <code>403 (ACCESS-REFUSED)</code>. Alamat koneksinya disimpan sebagai <code>LIVE_AMQP_URL</code>, dan <code>APP_NAME</code> di <code>.env</code> berisi <code>app-1</code> atau <code>app-2</code>. Hasilnya di RabbitMQ:</p>
+<pre>$ mq list_queues -p shop name consumers
+name                                             consumers
+live.app-1.2f8a4446-56d2-4bce-9cf4-9a16ce0bda4c  1
+live.app-2.7636aa71-0746-42e4-b8f9-8742a0b2fcab  1</pre>
+<p>Tanpa RabbitMQ, dua alat yang sudah dikenal bisa menggantikannya: pub/sub di Redis, atau <code>LISTEN</code> dan <code>NOTIFY</code> di PostgreSQL. Keduanya juga tidak menyimpan kabar untuk yang sedang mati, jadi <code>snapshot</code> tetap wajib.</p>
+<p>Layar ini tetap milik aplikasi toko, walaupun di tahun ke-7 layanan gudang sudah dipisah. Yang ditampilkan adalah pesanan, dan pembagian tugas mengambilnya juga menentukan siapa boleh membuka alamat pembeli. Keduanya milik toko.</p>
+
+<h3 id="k-batas">Batas koneksi</h3>
+<p>Satu koneksi yang menganggur itu murah. Kami membuka 2.000 layar ke satu aplikasi, dan memorinya naik dari 34 MB menjadi 75 MB, sekitar 20 KB per layar. Yang mahal adalah koneksi tanpa batas. Satu kesalahan di browser yang membuka koneksi baru tanpa menutup yang lama sudah cukup untuk menghabiskannya.</p>
+<div class="scroll"><table>
+<tr><th>Batas</th><th>Nilai toko</th><th>Kalau terlampaui</th></tr>
+<tr><td>Per staf, di satu aplikasi</td><td>10 layar</td><td><code>429</code></td></tr>
+<tr><td>Per aplikasi</td><td>200 layar</td><td><code>503</code></td></tr>
+<tr><td>File terbuka per proses</td><td><code>ulimit -n</code>, setiap koneksi memakai satu</td><td>Aplikasi tidak bisa menerima koneksi apa pun, termasuk dari pembeli</td></tr>
+<tr><td>Per browser dan alamat</td><td>6 di HTTP/1.1</td><td>Seluruh situs macet di tab itu</td></tr>
+</table></div>
+<p>Kami membuka 250 layar ke satu aplikasi. Dua ratus dilayani, 50 mendapat <code>503</code>. Hitung kebutuhanmu seperti kapasitas N-1 di <a href="27-load-balancer.html#k-sisa">pelajaran 27</a>: kalau satu aplikasi mati, yang tersisa harus sanggup memegang <b>semua</b> layar. Dengan 40 layar, 200 sudah longgar.</p>
+
+<h3 id="k-lambat">Penerima yang lambat</h3>
+<p>Satu tablet berada di sudut gudang dengan Wi-Fi buruk. Server terus menulis kabar, tetapi tablet itu tidak sanggup membacanya. Ke mana sisanya pergi? <b>Ke memori server.</b> <code>response.write()</code> tidak gagal dan tidak menunggu.</p>
+<p>Kami membuat 20 layar yang berhenti membaca, lalu mengirim puluhan ribu kabar secepat mungkin ke aplikasi dengan memori 512 MB:</p>
+<div class="scroll"><table>
+<tr><th>Batas per layar</th><th>Yang terjadi</th></tr>
+<tr><td>Tidak ada</td><td><b>Aplikasi mati</b>: <code>JavaScript heap out of memory</code>. Semua layar dan halaman admin ikut mati.</td></tr>
+<tr><td>1 MB</td><td>Kedua puluh layar diputus dengan alasan <code>slow</code>. Memori berhenti di 118 MB.</td></tr>
+</table></div>
+<p>Jadi <code>write</code> di <code>screens.ts</code> memeriksa <code>response.writableLength</code>, yaitu data yang belum berhasil dikirim. Lewat 1 MB, koneksinya diputus. Tablet itu menyambung lagi dan mendapat daftar terbaru, yang lebih berguna daripada seribu kabar lama.</p>
+<p>Batasnya harus lebih besar daripada <code>snapshot</code> terbesar, kalau tidak setiap layar langsung diputus saat dibuka. Kalikan juga dengan jumlah layar: 200 layar x 1 MB = 200 MB, masih muat.</p>
+<p>WebSocket punya masalah yang sama di dua arah. Di server dan di browser, <code>bufferedAmount</code> menunjukkan yang belum terkirim. Sebaliknya, kalau server mengirim lebih cepat daripada halaman sanggup mengolah, API WebSocket biasa tidak punya cara untuk menahannya.</p>
+<p class="note"><b>Backpressure</b>: tekanan balik dari penerima yang lambat, agar pengirim ikut melambat atau berhenti. Kalau tidak ditangani, tumpukannya pindah ke memori pengirim.</p>
+
+<h3 id="k-rilis">Rilis saat koneksi terbuka</h3>
+<p>Ini pertanyaan Bayu. <code>stopCleanly</code> dari <a href="27-load-balancer.html#k-henti">pelajaran 27</a> menunggu semua permintaan selesai. SSE tidak pernah selesai, jadi penantiannya sia-sia:</p>
+<div class="scroll"><table>
+<tr><th>Saat aplikasi dihentikan</th><th>Lama berhenti</th><th>Cara berhentinya</th></tr>
+<tr><td>Tanpa perubahan</td><td>30 detik</td><td>Dipaksa Docker, kode keluar 137. Permintaan lain ikut terputus.</td></tr>
+<tr><td>Layar diputus lebih dulu</td><td>7 detik</td><td>Rapi, kode keluar 0</td></tr>
+</table></div>
+<p>Perbaikannya satu baris, di antara menunggu dan menutup pintu:</p>
+<pre>state = "stopping";
+await wait(DRAIN_MS);          // Caddy berhenti mengirim yang baru
+closeAllScreens("release");    // baris baru
+await Promise.all(servers.map((server) =&gt;
+  new Promise((done) =&gt; server.close(done))));</pre>
+<p>Urutannya penting. Kalau layar diputus sebelum Caddy sadar, sebagian akan menyambung kembali ke aplikasi yang sama. Kami merilis kedua aplikasi bergantian dengan 40 layar terbuka:</p>
+<pre>12 detik  20 terputus     app-1 berhenti
+18 detik  40 tersambung
+33 detik  20 terputus     app-2 berhenti
+39 detik  40 tersambung</pre>
+<p>Setiap layar terputus rata-rata sekitar 4 detik, paling lama 5,8 detik, dan selalu kembali dengan daftar lengkap. Layar menampilkan "Terputus" selama itu. Tidak ada jawaban error.</p>
+<h4>Tiga hal lain yang berubah</h4>
+<ul>
+<li><b>Beban tidak rata setelah rilis.</b> Di akhir uji, <code>app-1</code> memegang 27 layar dan <code>app-2</code> 13. Aplikasi yang dirilis terakhir selalu lebih sepi, karena layar yang sudah tersambung tidak berpindah sendiri. Untuk 40 layar tidak masalah. Untuk puluhan ribu, putuskan setiap koneksi setelah beberapa jam dengan waktu acak.</li>
+<li><b>Muat ulang Caddy memutus WebSocket.</b> Kami mengubah satu setelan lalu menjalankan <code>caddy reload</code>. Semua WebSocket langsung ditutup dengan kode 1001, sedangkan SSE tetap tersambung. <code>stream_close_delay 5m</code> menahannya, dan dengan setelan itu WebSocket tidak ikut putus.</li>
+<li><b>Halaman lama bertahan.</b> Layar yang dibuka tadi pagi masih menjalankan JavaScript versi pagi. Server baru harus tetap mengerti dan dimengerti versi itu. Aturan "hanya menambah" dari <a href="12-merancang-api.html#k-berubah">pelajaran 12</a> berlaku juga di sini.</li>
+</ul>
+
+<h3 id="k-pantau">Pemantauan</h3>
+<p>Pemantauan dari <a href="25-log-metrik-dan-p99.html">pelajaran 25</a> dibuat untuk permintaan pendek. Satu SSE yang terbuka empat jam akan tercatat sebagai "permintaan 14.400 detik" dan merusak p99 halaman admin. Keluarkan <code>/admin/orders/stream</code> dari <code>http_request_duration_seconds</code>, lalu ukur dengan angka yang cocok:</p>
+<pre>export const liveScreens = new client.Gauge({
+  name: "live_screens",
+  help: "Layar yang sedang tersambung",
+});
+export const liveClosed = new client.Counter({
+  name: "live_closed_total",
+  help: "Koneksi yang diputus server, menurut alasannya",
+  labelNames: ["reason"],
+});</pre>
+<div class="scroll"><table>
+<tr><th>Yang dilihat</th><th>Artinya</th></tr>
+<tr><td><code>live_screens</code> per aplikasi</td><td>Jumlah layar sekarang. Turun mendadak berarti ada yang putus.</td></tr>
+<tr><td><code>live_closed_total</code> menurut <code>reason</code></td><td><code>slow</code>: Wi-Fi buruk. <code>broker</code>: RabbitMQ hilang. <code>release</code>: wajar. <code>session</code>: wajar.</td></tr>
+<tr><td>Selisih <code>occurredAt</code> dengan waktu kabar dikirim</td><td>Keterlambatan yang sebenarnya dirasakan gudang</td></tr>
+<tr><td>Log <code>live_started</code>, <code>live_lost</code>, <code>live_failed</code>, <code>announce_failed</code></td><td>Cerita di balik angkanya</td></tr>
+</table></div>
+<pre>groups:
+  - name: live
+    rules:
+      - alert: LiveScreensGone
+        expr: sum(live_screens) &lt; 5 and on() (hour() &gt;= 1 &lt; 10)
+        for: 5m
+      - alert: LiveSlowScreens
+        expr: sum(increase(live_closed_total{reason="slow"}[10m])) &gt; 3
+      - alert: LiveBrokerLost
+        expr: sum(increase(live_closed_total{reason="broker"}[10m])) &gt; 0</pre>
+<p>Alert pertama yang paling berharga. <code>hour()</code> memakai UTC, jadi 1 sampai 9 berarti pukul 08.00 sampai 16.59 WIB. Tidak ada error saat semua layar diam-diam mati. Yang terlihat hanya angka yang seharusnya tidak nol. Hati-hati juga dengan label: jangan memakai ID staf sebagai label.</p>
+
+<h3 id="k-websocket">Kapan WebSocket memang tepat?</h3>
+<p>Kalau <b>browser juga sering mengirim</b>, dan setiap kiriman harus sampai dalam sekejap. Contohnya chat dengan tanda "sedang mengetik", dokumen yang disunting bersama, atau permainan. Kalau suatu hari toko membuat chat layanan pelanggan di website, pilihannya akan berubah.</p>
+<div class="scroll"><table>
+<tr><th></th><th>SSE</th><th>WebSocket</th></tr>
+<tr><td>Arah</td><td>Server ke browser</td><td>Dua arah</td></tr>
+<tr><td>Isi</td><td>Teks</td><td>Teks dan biner</td></tr>
+<tr><td>Menyambung ulang</td><td>Bawaan, kecuali setelah status selain 200</td><td>Dibuat sendiri</td></tr>
+<tr><td>Nomor kabar terakhir</td><td><code>Last-Event-ID</code></td><td>Dibuat sendiri</td></tr>
+<tr><td>Detak</td><td>Kirim kabar kecil</td><td><code>ping</code> dan <code>pong</code> bawaan</td></tr>
+<tr><td>Asal halaman lain</td><td>Ditahan CORS</td><td><b>Harus diperiksa sendiri</b></td></tr>
+<tr><td>Alat bantu</td><td>Log, status, dan <code>curl</code> biasa</td><td>Setelah <code>101</code>, log HTTP tidak melihat apa pun</td></tr>
+</table></div>
+<p>Kalau kamu memakainya, ini bentuk server yang aman dengan library <code>ws</code>. Pemeriksaan dilakukan <b>sebelum</b> handshake diterima:</p>
+<pre>import type { Server } from "node:http";
+import { WebSocketServer, type WebSocket } from "ws";
+import { requireStaff } from "../auth/sessions.ts";
+
+const sockets = new WebSocketServer({
+  noServer: true,
+  maxPayload: 4 * 1024,                 // pesan masuk paling besar 4 KB
+  perMessageDeflate: false,
+});
+const alive = new WeakSet&lt;WebSocket&gt;();
+
+export function attachSockets(server: Server): void {
+  server.on("upgrade", async (request, socket, head) =&gt; {
+    socket.on("error", () =&gt; socket.destroy());
+    if (request.headers.origin !== process.env.ADMIN_URL) {
+      return void socket.end("HTTP/1.1 403 Forbidden\r\n\r\n");
+    }
+    try {
+      await requireStaff(request, "owner", "warehouse");
+    } catch {
+      return void socket.end("HTTP/1.1 401 Unauthorized\r\n\r\n");
+    }
+    sockets.handleUpgrade(request, socket, head, (ws) =&gt; {
+      alive.add(ws);
+      ws.on("pong", () =&gt; alive.add(ws));
+      ws.on("error", () =&gt; ws.terminate());
+      ws.on("message", (data) =&gt; receive(ws, data.toString()));
+    });
+  });
+}
+
+// Tidak menjawab ping sebelumnya? Koneksinya mati.
+setInterval(() =&gt; {
+  for (const ws of sockets.clients) {
+    if (!alive.has(ws)) { ws.terminate(); continue; }
+    alive.delete(ws);
+    ws.ping();
+  }
+}, 20_000).unref();
+
+function receive(ws: WebSocket, text: string): void {
+  let message: { type?: string };
+  try { message = JSON.parse(text); }
+  catch { return ws.close(1003, "Isinya bukan JSON"); }
+  if (message.type === "hello") {
+    ws.send(JSON.stringify({ version: 1, type: "welcome" }));
+  }
+}</pre>
+<p>Hasil ujinya, setelah tersambung:</p>
+<div class="scroll"><table>
+<tr><th>Yang dilakukan browser</th><th>Akibatnya</th></tr>
+<tr><td>Mengirim <code>{"type":"hello"}</code></td><td>Dijawab <code>{"version":1,"type":"welcome"}</code></td></tr>
+<tr><td>Mengirim teks yang bukan JSON</td><td>Ditutup dengan kode 1003</td></tr>
+<tr><td>Mengirim 5.000 huruf</td><td>Ditutup dengan kode 1009, pesan terlalu besar</td></tr>
+<tr><td>Tidak membalas <code>ping</code></td><td>Diputus pada <code>ping</code> berikutnya, paling lama 40 detik</td></tr>
+</table></div>
+<p>Dua hal belum ada di contoh ini. <b>Hak akses diperiksa per pesan</b>, bukan hanya saat tersambung: "ambil pesanan 249967" tetap harus melewati aturan yang sama dengan <code>POST</code>. <b>Jumlah pesan per menit juga dibatasi</b>, karena pembatas permintaan di server depan hanya melihat satu handshake.</p>
+
+<h3 id="k-ketiga">Layanan pihak ketiga</h3>
+<p>Ada perusahaan yang menjual layanan koneksi langsung. Aplikasimu mengirim satu permintaan HTTP ke mereka, lalu merekalah yang menyebarkannya ke semua browser. Ini masuk akal untuk puluhan ribu pengunjung sekaligus, atau untuk aplikasi serverless yang tidak bisa memegang koneksi. Tanyakan empat hal sebelum memakainya:</p>
+<ul>
+<li>Dihitung menurut apa tagihannya: jumlah koneksi, jumlah kabar, atau keduanya? Satu kabar ke 40 layar bisa dihitung 40.</li>
+<li>Siapa yang memeriksa hak akses per saluran?</li>
+<li>Data apa yang melewati mereka? Untuk toko, cukup nomor pesanan.</li>
+<li>Apa yang tampil di layar saat layanan mereka mati?</li>
+</ul>
+
+<h3 id="k-hasil">Hasil akhir</h3>
+<div class="scroll"><table>
+<tr><th></th><th>Sebelum</th><th>Sesudah</th></tr>
+<tr><td>Pesanan baru terlihat, p50 (uji kami)</td><td>14,6 detik</td><td>2 ms, ditambah pengantaran dari antrean paling lama sekitar 1 detik</td></tr>
+<tr><td>Pengambilan yang didahului orang lain (uji kami)</td><td>106 dari 115</td><td>3 dari 116</td></tr>
+<tr><td>Saat rilis</td><td>Tidak terasa</td><td>"Terputus" paling lama 6 detik, lalu daftar lengkap</td></tr>
+<tr><td>Hal baru yang dirawat</td><td></td><td>Alamat admin di Caddy, satu exchange, tiga alert</td></tr>
+</table></div>
+<p>Untuk Bu Ratna: tagihan tidak naik. RabbitMQ dan Caddy sudah ada, dan biayanya lima hari kerja satu developer (estimasi cerita). Polling dirilis di hari pertama, jadi truk tidak perlu menunggu lima hari.</p>
+<p>Untuk Dimas: kabarnya memang harus didorong server, tetapi satu arah. WebSocket menambah tiga hal yang harus dibuat sendiri tanpa memberi apa pun ke gudang.</p>
+<p>Untuk Bayu: layar diputus dengan sengaja saat rilis, lalu kembali sendiri dalam enam detik.</p>
+<p>Untuk Sari: yang disebut "diberi tahu" kini juga berarti diberi tahu bahwa layarnya sedang tidak bisa dipercaya.</p>
+
+<h3 id="k-daftar">Daftar periksa koneksi langsung</h3>
+<ol>
+<li>Polling sudah dicoba, dan ada alasan tertulis mengapa belum cukup.</li>
+<li>Satu arah memakai SSE. Dua arah yang sering memakai WebSocket.</li>
+<li>Lewat HTTPS dan HTTP/2. Delapan tab dibuka bersamaan tetap jalan.</li>
+<li>Login diperiksa sebelum data pertama, lalu diperiksa lagi berkala tanpa memperpanjang session.</li>
+<li>Tidak ada token di alamat. WebSocket memeriksa <code>Origin</code> dengan daftar pasti.</li>
+<li>Kabar punya jenis dan versi, tanpa data pribadi.</li>
+<li>Ada detak yang terlihat halaman, dan layar mengaku saat terputus.</li>
+<li>Menyambung ulang dengan jeda acak, juga setelah <code>502</code> atau <code>503</code>.</li>
+<li>Setiap sambungan baru mendapat keadaan lengkap, atau kabar sejak nomor terakhir.</li>
+<li>Kabar sampai ke layar di <b>semua</b> aplikasi. Umumkan setelah commit.</li>
+<li>Ada batas per orang, per aplikasi, dan per penerima lambat.</li>
+<li>Rilis memutus koneksi setelah server depan berhenti mengirim yang baru.</li>
+<li>Alert berbunyi saat jumlah layar jatuh pada jam kerja.</li>
+</ol>
+
+<h3 id="k-latihan">Coba di laptop: satu file, dua layar</h3>
+<p>Kamu bisa merasakan SSE dengan satu file, hanya memakai Node.js dari <a href="06-typescript-dasar.html">pelajaran 6</a>. Bagian ini boleh dilewati.</p>
+<pre>cd ~
+mkdir latihan-sse &amp;&amp; cd latihan-sse</pre>
+<p>Jika muncul "File exists", pakai nama folder lain. Simpan sebagai <code>server.mjs</code>:</p>
+<pre>import { createServer } from "node:http";
+
+const screens = new Set();
+let count = 0;
+
+createServer((request, response) =&gt; {
+  if (request.url === "/stream") {
+    response.writeHead(200, {
+      "Content-Type": "text/event-stream",
+      "Cache-Control": "no-store",
+    });
+    response.write(`event: snapshot\ndata: ${count}\n\n`);
+    screens.add(response);
+    response.on("close", () =&gt; screens.delete(response));
+    return;
+  }
+  if (request.method === "POST") {
+    count += 1;
+    for (const screen of screens) {
+      screen.write(`event: waiting\ndata: ${count}\n\n`);
+    }
+    response.end(`${screens.size} layar dikabari\n`);
+    return;
+  }
+  response.setHeader("Content-Type", "text/html; charset=utf-8");
+  response.end(`&lt;h1 id="count"&gt;...&lt;/h1&gt;&lt;script&gt;
+    const source = new EventSource("/stream");
+    const show = (event) =&gt; {
+      document.querySelector("#count").textContent =
+        event.data + " pesanan";
+    };
+    source.addEventListener("snapshot", show);
+    source.addEventListener("waiting", show);
+  &lt;/script&gt;`);
+}).listen(3100, "127.0.0.1");</pre>
+<p>Jalankan <code>node server.mjs</code>, lalu buka <code>http://localhost:3100</code> di dua tab. Di terminal kedua, tirukan pesanan baru:</p>
+<pre>curl -X POST http://localhost:3100/</pre>
+<p>Hasilnya, dan angka di kedua tab bertambah tanpa dimuat ulang:</p>
+<pre>2 layar dikabari</pre>
+<p>Tekan <kbd>Ctrl</kbd>+<kbd>C</kbd> pada server, lalu jalankan lagi. Kedua tab tersambung sendiri setelah beberapa detik, dan angkanya kembali ke 0, karena hitungannya hanya disimpan di memori. Kalau hasilmu berbeda: <code>EADDRINUSE</code> berarti port 3100 sedang dipakai, jadi ganti angkanya di file dan di kedua alamat. Setelah selesai, hentikan server dan hapus folder <code>latihan-sse</code>.</p>
+
+<details class="ref"><summary>Rujukan bagian ini</summary><p class="note">Bentuk SSE, <code>retry</code>, komentar, dan batas enam koneksi: <a href="https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events/Using_server-sent_events">MDN, Using server-sent events</a>. Kapan browser menyambung ulang dan kapan menyerah, serta <code>Last-Event-ID</code>: <a href="https://html.spec.whatwg.org/multipage/server-sent-events.html">HTML Standard, Server-sent events</a>. WebSocket dan penerima lambat: <a href="https://developer.mozilla.org/en-US/docs/Web/API/WebSockets_API">MDN, WebSocket API</a> dan <a href="https://developer.mozilla.org/en-US/docs/Web/API/WebSocket/bufferedAmount">MDN, bufferedAmount</a>. Handshake: <a href="https://www.rfc-editor.org/rfc/rfc6455.html">RFC 6455</a>. Long polling: <a href="https://www.rfc-editor.org/rfc/rfc6202.html">RFC 6202</a>. Pemeriksaan asal, token, session, dan batas pesan: <a href="https://cheatsheetseries.owasp.org/cheatsheets/WebSocket_Security_Cheat_Sheet.html">OWASP, WebSocket Security</a>. Meneruskan aliran dan <code>stream_close_delay</code>: <a href="https://caddyserver.com/docs/caddyfile/directives/reverse_proxy">Caddy, reverse_proxy</a>. Queue sementara: <a href="https://www.rabbitmq.com/tutorials/tutorial-three-javascript">RabbitMQ, Publish/Subscribe</a>. Library: <a href="https://github.com/websockets/ws">ws</a>. Data yang belum terkirim di server: <a href="https://nodejs.org/docs/latest-v24.x/api/http.html">Node.js, HTTP</a>. Angka uji adalah hasil uji materi ini.</p></details>
+</section>
+
+<section id="kuis"><h2>Kuis</h2>
+<script type="application/json">
+[
+["Mengapa server tidak bisa langsung berkata \"ada pesanan baru\" lewat HTTP biasa?", ["Server harus login ke browser dulu", "Browser selalu bertanya dulu, lalu dijawab satu kali", "HTTP hanya bisa mengirim gambar dan teks"], 1, "Karena itu dibutuhkan jawaban yang tetap terbuka, atau koneksi jenis lain."],
+["Polling tiap lima detik sudah menyelesaikan masalah yang mana?", ["Paket yang tertinggal truk", "Dua orang mengambil pesanan yang sama", "Layar yang basi saat koneksi putus"], 0, "Terlambat lima detik tidak membuat paket tertinggal. Tabrakan masih terjadi karena daftarnya tetap basi beberapa detik."],
+["Kapan sebaiknya berhenti di polling?", ["Kalau penggunanya lebih dari sepuluh orang", "Kalau servernya lebih dari satu", "Kalau kabar yang terlambat beberapa detik tidak merugikan"], 2, "Polling paling sederhana dan tidak punya koneksi panjang yang harus dirawat."],
+["Mengapa SSE dipilih, bukan WebSocket?", ["SSE jauh lebih cepat sampai", "Kabarnya hanya dari server ke browser", "WebSocket tidak bisa lewat HTTPS"], 1, "Kecepatannya hampir sama. Yang menentukan adalah arah kabarnya."],
+["Apa yang dilakukan server pada long polling jika belum ada kabar?", ["Menahan jawaban sampai ada kabar atau waktunya habis", "Menutup koneksi dan memblokir browser", "Mengirim halaman kosong setiap detik"], 0, "Setelah dijawab, browser langsung bertanya lagi."],
+["Apa arti jawaban 101 saat membuka WebSocket?", ["Login berhasil", "Halaman dipindah ke alamat lain", "Server setuju berganti ke aturan WebSocket"], 2, "Sejak itu yang lewat adalah pesan dua arah, bukan permintaan HTTP."],
+["Delapan tab dengan SSE dibuka lewat HTTP/1.1. Apa yang terjadi pada tab ketujuh?", ["Tab itu tersambung lebih lambat", "Halamannya sendiri tidak terbuka", "Tab pertama otomatis ditutup"], 1, "Browser membatasi enam koneksi per alamat, dan semuanya sudah dipegang SSE."],
+["Mengapa SSE dijalankan lewat HTTP/2?", ["Banyak aliran bisa berbagi satu koneksi", "Isinya otomatis disamarkan", "Browser tidak perlu cookie lagi"], 0, "Batas enam koneksi tidak lagi menghentikan tab lain."],
+["Mengapa token tidak ditaruh di alamat, misalnya /stream?token=...?", ["Alamat tidak boleh memakai tanda tanya", "Browser menghapus token itu", "Alamat tercatat di log"], 2, "Pakai cookie session, atau kirim token di pesan pertama WebSocket."],
+["Serangan apa yang dicegah dengan memeriksa Origin pada handshake WebSocket?", ["Halaman lain memakai login staf untuk membuka koneksi", "Staf menebak password staf lain", "Produk palsu dimasukkan lewat SQL"], 0, "CORS tidak melindungi WebSocket, dan cookie ikut terkirim."],
+["Mengapa requireSameOrigin dari pelajaran 36 tidak cukup untuk WebSocket?", ["Ia hanya berjalan di server staging", "Ia melewatkan GET, dan handshake adalah GET", "Ia hanya memeriksa ukuran pesan"], 1, "Karena itu Origin diperiksa sendiri sebelum handshake diterima."],
+["Staf dinonaktifkan, tetapi layarnya masih tersambung. Apa yang memutusnya?", ["Browser yang membaca database", "Caddy yang mengenali nama staf", "Pemeriksaan session berkala di server"], 2, "Session yang hanya diperiksa saat dibuka tetap berlaku selama koneksinya hidup."],
+["Mengapa pemeriksaan berkala tidak memperbarui last_seen_at?", ["Agar layar yang ditinggal tetap keluar setelah batas diam", "Agar tabel sessions tidak perlu index", "Agar staf bisa login di dua tempat"], 0, "Kalau diperbarui, layar menyala tanpa orang dianggap sedang dipakai."],
+["Mengapa kabar berisi keadaan pesanan sekarang, bukan hanya kejadiannya?", ["Agar ukurannya lebih besar", "Agar kabar ganda atau terbalik tidak membuat layar salah", "Agar browser tidak perlu menampilkan apa pun"], 1, "Layar cukup menyimpan atau menghapus satu baris."],
+["Mengapa toko mengirim event: beat, bukan baris komentar?", ["Komentar ditolak HTTP/2", "Komentar memutus koneksi", "JavaScript di halaman tidak bisa melihat komentar"], 2, "Halaman perlu tahu kapan terakhir mendengar dari server."],
+["Layar tidak menerima kabar apa pun, termasuk detak, selama 50 detik. Apa yang dilakukan?", ["Menganggap koneksinya mati dan menyambung ulang", "Menganggap tidak ada pesanan", "Menghapus cookie login"], 0, "Koneksi yang mati tidak selalu memberi tanda ditutup."],
+["Server menjawab 503 saat EventSource menyambung ulang. Apa yang dilakukan browser?", ["Mencoba lagi setiap detik", "Berhenti dan tidak mencoba lagi", "Berpindah ke WebSocket"], 1, "Halaman harus memeriksa CLOSED dan memulai lagi sendiri."],
+["Mengapa jeda menyambung ulang dibuat acak?", ["Agar password tidak tertebak", "Agar kabar datang berurutan", "Agar layar tidak kembali serentak"], 2, "Semua layar yang terputus bersamaan akan menyerbu server yang tersisa."],
+["Bagaimana layar toko mengejar kabar yang terlewat?", ["Setiap sambungan baru mendapat daftar lengkap", "Browser membaca isi RabbitMQ", "Staf menekan tombol khusus"], 0, "Untuk daftar pendek, keadaan sekarang lebih berguna daripada riwayat."],
+["Kapan memutar ulang kabar sejak Last-Event-ID lebih cocok?", ["Saat daftarnya hanya sepuluh baris", "Saat setiap kabar harus terbaca, misalnya chat", "Saat server hanya punya satu CPU"], 1, "Untuk itu kabar lama harus tersimpan di tempat yang bisa dibaca semua aplikasi."],
+["Urutan mana yang benar saat layar tersambung?", ["Baca daftar, lalu mulai mendengarkan", "Kirim kabar lama, lalu hapus daftar", "Mulai mendengarkan, lalu baca daftar"], 2, "Kalau dibalik, perubahan di antara keduanya hilang."],
+["Mengapa setiap aplikasi punya queue sendiri untuk layar langsung?", ["Setiap aplikasi harus menerima semua kabar", "RabbitMQ hanya mengizinkan satu queue", "Agar kabar tersimpan selama setahun"], 0, "Dalam satu queue bersama, setiap kabar hanya sampai ke satu aplikasi."],
+["Kapan kabar \"pesanan diambil\" dikirim?", ["Sebelum transaction dimulai", "Setelah transaction di-commit", "Di tengah transaction"], 1, "Sebelum commit, aplikasi lain masih membaca keadaan lama."],
+["Kabar \"diambil\" hilang. Apa akibat terburuknya?", ["Pesanan dikirim dua kali", "Pembayaran harus diulang", "Orang lain menekan pesanan itu dan ditolak database"], 2, "Kebenaran tetap dijaga database. Layar hanya mempercepat orang tahu."],
+["Satu tablet terlalu lambat membaca kabar. Apa yang dilakukan server?", ["Memutusnya setelah tumpukannya melewati batas", "Menyimpan semua kabar di memori", "Memperlambat semua layar lain"], 0, "Tanpa batas, tumpukan itu menghabiskan memori dan mematikan aplikasi."],
+["Mengapa rilis tertahan 30 detik sebelum diperbaiki?", ["Image-nya terlalu besar", "Aplikasi menunggu permintaan SSE yang tidak pernah selesai", "Database sedang membuat backup"], 1, "Layar harus diputus dengan sengaja setelah server depan berhenti mengirim yang baru."],
+["Apa akibatnya jika SSE dihitung sebagai permintaan biasa di metrik?", ["Prometheus menolak semua angka", "Jumlah error menjadi nol", "p99 rusak oleh permintaan berjam-jam"], 2, "Ukur jumlah layar dan alasan putusnya, bukan lama permintaannya."],
+["Kebutuhan mana yang paling cocok untuk WebSocket?", ["Dokumen yang disunting beberapa orang bersamaan", "Laporan penjualan bulanan", "Daftar pesanan yang hanya dibaca"], 0, "Kedua pihak sering mengirim, dan setiap kiriman harus cepat sampai."],
+["Apa yang ditanyakan dulu sebelum memakai layanan pihak ketiga?", ["Warna halaman pengelolanya", "Data apa yang melewati mereka dan cara menghitung tagihannya", "Bahasa pemrograman yang mereka pakai"], 1, "Satu kabar ke banyak layar bisa dihitung sebagai banyak kabar."],
+["Ulangan pelajaran 3: Apa arti status 503?", ["Halaman tidak ditemukan", "Kamu belum login", "Layanan sedang tidak bisa melayani"], 2, "Angka 5 di depan berarti masalahnya di sisi server."],
+["Ulangan pelajaran 27: Apa yang dilakukan Caddy saat /ready menjawab 503 dua kali?", ["Berhenti mengirim permintaan ke aplikasi itu", "Mematikan server aplikasi itu", "Menghapus cookie pengunjung"], 0, "Itulah yang memberi waktu untuk memutus layar tanpa mereka kembali ke aplikasi yang sama."],
+["Ulangan pelajaran 27: Mengapa sticky session tidak menyelesaikan masalah kabar antarserver?", ["Sticky session hanya ada di nginx", "Yang mengubah dan yang melihat bisa berada di aplikasi berbeda", "Sticky session memutus semua koneksi"], 1, "Kabar harus disebarkan ke semua aplikasi."]
+]
+</script>
+</section>
+
+<section id="sumber"><h2>Sumber dan lanjutan</h2>
+<p>Baca <a href="https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events/Using_server-sent_events">MDN, Using server-sent events</a>. Untuk lebih dalam: <a href="https://developer.mozilla.org/en-US/docs/Web/API/WebSockets_API">MDN, WebSocket API</a>. Keduanya berbahasa Inggris.</p>
+<p>Lembar Ringkasan: <a href="../index.html#l14">Menghubungkan aplikasi lain</a>.</p>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+<nav class="pager" aria-label="Pindah pelajaran">
+<a href="../index.html#p53"><span>Sebelumnya</span>53. OAuth dan login dengan Google</a>
+<a href="../index.html#p55"><span>Berikutnya</span>55. GraphQL</a>
+</nav>
+</div>
+</article>
+</body>
+</html>
