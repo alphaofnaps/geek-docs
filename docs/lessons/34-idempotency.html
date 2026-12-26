@@ -122,7 +122,7 @@ if (seen.rows.length &gt; 0) return; // sudah pernah</pre>
 <tr><td>10.14.12</td><td></td><td>Selesai dan menjawab 200, tetapi sudah tidak ditunggu</td></tr>
 <tr><td>10.14.16</td><td>Mengirim kabar yang sama lagi</td><td>Menyimpan pembayaran kedua</td></tr>
 </table></div>
-<p>Sumber ganda yang lain: pembeli menekan tombol dua kali, browser mengirim ulang formulir setelah halaman dimuat ulang, retry di aplikasi kita sendiri, dan orang yang menekan "kirim ulang" di halaman admin penyedia. Pesan dari antrean juga bisa ganda. Itu dibahas di <a href="../index.html#p42">pelajaran 42</a> dan <a href="../index.html#p43">43</a>, dengan dasar yang sama.</p>
+<p>Sumber ganda yang lain: pembeli menekan tombol dua kali, browser mengirim ulang formulir setelah halaman dimuat ulang, retry di aplikasi kita sendiri, dan orang yang menekan "kirim ulang" di halaman admin penyedia. Pesan dari antrean juga bisa ganda. Itu dibahas di <a href="42-tabel-antrean-di-postgresql.html">pelajaran 42</a> dan <a href="../index.html#p43">43</a>, dengan dasar yang sama.</p>
 
 <h3 id="k-method">Method HTTP yang idempotent</h3>
 <p>HTTP sudah punya janji tentang ini. Client, browser, dan perantara boleh menganggapnya berlaku:</p>
@@ -445,7 +445,7 @@ export async function handleNotification(
 <p>Kabar ganda dijawab <b>200</b>, bukan 409. Bagi penyedia, selain 2xx berarti "belum diterima", dan ia akan terus mengirim. Sebaliknya, kegagalan sungguhan di pihak kita harus dijawab 500 supaya dikirim lagi. Jangan menelan error lalu menjawab 200.</p>
 <p>Penyedia kita menunggu lima detik, lalu mengulang setelah 1, 5, dan 30 menit, kemudian setiap jam sampai 24 jam. Mencatat pembayaran hanya butuh beberapa milidetik, jadi itu dikerjakan sebelum menjawab. Pekerjaan lambat seperti mengirim email dipindah keluar, dan hanya dijalankan jika hasilnya <code>applied</code>. Dengan begitu Tika juga tidak menerima dua email.</p>
 <div class="quote"><b>Bayu <span>DevOps</span></b>Jadi kalau server kita mati sejam, kabarnya datang lagi sendiri. Kalau mati lebih dari sehari, kita yang harus bertanya. Itu alasan saya minta data dicocokkan setiap pagi.</div>
-<p>Bagaimana jika aplikasi mati tepat setelah <code>COMMIT</code>, sebelum email dikirim? Emailnya hilang, dan pengiriman ulang dijawab "sudah pernah". <a href="../index.html#p42">Pelajaran 42</a> menutup celah itu dengan menyimpan tugas email di transaction yang sama.</p>
+<p>Bagaimana jika aplikasi mati tepat setelah <code>COMMIT</code>, sebelum email dikirim? Emailnya hilang, dan pengiriman ulang dijawab "sudah pernah". <a href="42-tabel-antrean-di-postgresql.html">Pelajaran 42</a> menutup celah itu dengan menyimpan tugas email di transaction yang sama.</p>
 <p>Halaman "terima kasih" tempat browser Tika kembali setelah membayar <b>bukan bukti pembayaran</b>, karena alamatnya bisa dibuka siapa saja. Hanya notifikasi yang sah atau jawaban langsung dari API penyedia yang boleh mengubah status.</p>
 
 <h3 id="k-tombol">Tombol bayar diklik dua kali</h3>
@@ -819,7 +819,7 @@ export async function reconcile(
 
 <section id="sumber"><h2>Sumber dan lanjutan</h2>
 <p>Baca <a href="https://docs.midtrans.com/reference/best-practices-to-handle-notification">Midtrans, Best Practices to Handle Notification</a>, dari penyedia pembayaran di Indonesia. Untuk alasan di balik rancangannya: <a href="https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/">AWS, Making retries safe with idempotent APIs</a>. Keduanya berbahasa Inggris.</p>
-<p>Dasar yang sama dipakai lagi di <a href="../index.html#p42">pelajaran 42</a> dan <a href="../index.html#p43">pelajaran 43</a>, saat pesan dari antrean datang lebih dari sekali.</p>
+<p>Dasar yang sama dipakai lagi di <a href="42-tabel-antrean-di-postgresql.html">pelajaran 42</a> dan <a href="../index.html#p43">pelajaran 43</a>, saat pesan dari antrean datang lebih dari sekali.</p>
 </section>
 <p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
 <nav class="pager" aria-label="Pindah pelajaran">
