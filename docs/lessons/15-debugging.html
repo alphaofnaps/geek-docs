@@ -1,0 +1,950 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>15. Debugging: mencari penyebab, bukan menebak</title>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/site.js"></script>
+</head>
+<body>
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Babak 1: Toko kecil · Pelajaran 15 · Peran Utama: Developer</div>
+<h1>Debugging: mencari penyebab, bukan menebak</h1>
+<p class="meta">Buka lagi bila perlu: <a href="02-git.html">2. Git</a>, <a href="06-typescript-dasar.html">6. TypeScript dasar</a>, <a href="14-red-green-refactor.html">14. Red-green-refactor</a></p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="kasus"><h2>Kasus</h2>
+<p>Website belum dirilis. Hari ini beberapa langganan diminta mencobanya di toko. Pesanan chat hari itu juga dimasukkan ke aplikasi, sekaligus, dari spreadsheet Bu Ratna. Tika memesan 1 Panci 20 cm dan 2 Spatula kayu lewat website, dan diminta mentransfer Rp170.000. Wulan memesan barang yang sama persis lewat chat. Totalnya Rp145.000.</p>
+<ul class="talk">
+<li><b>Bu Ratna</b><span>Barangnya sama, kok harganya beda? Yang benar Rp170.000.</span></li>
+<li><b>Dimas</b><span>Aneh. Semua test hijau, dan pesanan Hendra benar. Mungkin aturan potongannya. Saya ubah sekarang.</span></li>
+<li><b>Bu Ratna</b><span>Mungkin? Berapa pesanan lagi yang salah?</span></li>
+<li><b>Dimas</b><span>Belum tahu. Tolong kamu cari, saya coba betulkan dulu.</span></li>
+</ul>
+<p>Ini tujuh pesanan chat hari itu. Tiga di antaranya salah:</p>
+<div class="scroll"><table>
+<tr><th>Pesanan</th><th>Isi</th><th>Seharusnya</th><th>Di aplikasi</th></tr>
+<tr><td>C-01, Wulan</td><td>1 panci, 2 spatula</td><td>Rp170.000</td><td><b>Rp145.000</b></td></tr>
+<tr><td>C-02</td><td>2 panci</td><td>Rp216.000</td><td>Rp216.000</td></tr>
+<tr><td>C-03</td><td>5 spatula</td><td>Rp100.000</td><td>Rp100.000</td></tr>
+<tr><td>C-04</td><td>1 wajan, 1 spatula</td><td>Rp110.000</td><td><b>Rp85.000</b></td></tr>
+<tr><td>C-05, Hendra</td><td>2 panci, 3 spatula</td><td>Rp283.500</td><td>Rp283.500</td></tr>
+<tr><td>C-06</td><td>1 spatula</td><td>Rp25.000</td><td>Rp25.000</td></tr>
+<tr><td>C-07</td><td>1 wajan, 1 rak bumbu, 1 spatula</td><td>Rp184.500</td><td><b>Rp180.000</b></td></tr>
+</table></div>
+<p>Tidak ada pesan error. Aplikasinya yakin semua angka itu benar.</p>
+<p class="note"><b>Aturan potongan</b> dari <a href="14-red-green-refactor.html#k-bug">pelajaran 14</a>: belanja mulai Rp200.000 dipotong 10%. Pesanan 5 barang atau lebih dipotong Rp25.000 jika belanjanya minimal Rp50.000. Hanya potongan terbesar yang dipakai. Harga: wajan Rp85.000, panci Rp120.000, spatula Rp25.000, rak bumbu Rp95.000.</p>
+</section>
+
+<section id="pilihan"><h2>Pilihan yang tersedia</h2>
+<p>Mencari dan memperbaiki penyebab bug disebut <b>debugging</b>. Ini lima cara yang biasa diambil tim, diurutkan kira-kira dari yang paling sedikit pekerjaannya di awal. Baris hijau adalah pilihan ideal untuk kasus ini.</p>
+<div class="scroll"><table>
+<tr><th>Pilihan</th><th>Alasan dipilih</th><th>Konsekuensi</th><th>Di kasus ini</th></tr>
+<tr><td><b>Menebak lalu mengubah kode</b></td><td>Terasa cepat, dan kadang kena jika bug-nya sepele</td><td>Kalau meleset, kodenya sudah berubah dan bug-nya masih ada. Kalau kena, kamu tidak tahu mengapa.</td><td>Yang dilakukan Dimas. Dua tebakan, dua kerusakan baru.</td></tr>
+<tr><td><b>Langsung rollback</b></td><td>Pembeli tertolong dalam hitungan menit, tanpa perlu tahu penyebabnya</td><td>Perubahan lain yang baik ikut mundur. Penyebabnya masih ada, dan data yang sudah salah tetap salah.</td><td>Belum perlu, karena website belum dirilis</td></tr>
+<tr><td><b>Menambah log di mana-mana</b></td><td>Mudah, dan berguna saat bug hanya muncul di server</td><td>Yang penting tenggelam di ratusan baris. Data pembeli mudah ikut tercatat.</td><td>Cukup satu log, di tempat yang tepat</td></tr>
+<tr class="ideal"><td><b>Membuat bug muncul lagi, lalu mempersempit</b></td><td>Setiap langkah memberi kepastian, dan penyebabnya bisa dibuktikan</td><td>Butuh kesabaran di awal. Bug yang jarang muncul sulit diulang.</td><td><b>Pilihan ideal</b>. Bila production sedang rusak, pulihkan dulu, baru lakukan ini.</td></tr>
+<tr><td><b>Menulis ulang</b></td><td>Kode lamanya memang sulit dibaca</td><td>Paling mahal. Bug lama hilang tanpa dipahami, dan bug baru masuk.</td><td>Salahnya ternyata satu baris</td></tr>
+</table></div>
+<p>Untuk memilih, ajukan tiga pertanyaan:</p>
+<ol>
+<li>Apakah pembeli sedang dirugikan sekarang? Jika ya, hentikan kerugiannya dulu.</li>
+<li>Bisakah bug itu dimunculkan lagi kapan pun kamu mau? Jika ya, persempit dari sana. Jika belum, itulah pekerjaan pertamamu.</li>
+<li>Bisakah kamu menjelaskan mengapa bug itu terjadi? Jika tidak, kamu belum selesai, walaupun angkanya sudah benar.</li>
+</ol>
+<p class="note"><b>Production</b>: aplikasi yang dipakai pembeli sungguhan. <b>Rollback</b>: mengembalikan aplikasi ke versi sebelumnya. Caranya dibahas di <a href="../index.html#p18">pelajaran 18</a>.</p>
+</section>
+
+<section id="coba"><h2>Coba yang termurah dulu</h2>
+<p>Dimas melihat selisih Wulan tepat Rp25.000, sebesar potongan 5 barang. Jadi ia langsung membuka aturan itu dan menebak dua kali. Kami menjalankan kedua tebakannya:</p>
+<ol>
+<li><b>Tebakan pertama:</b> batasnya keliru, jadi "5 atau lebih" diubah menjadi "lebih dari 5".</li>
+<li><b>Tebakan kedua:</b> potongannya rusak, jadi dimatikan dulu.</li>
+</ol>
+<div class="scroll"><table>
+<tr><th>Pesanan</th><th>Seharusnya</th><th>Awal</th><th>Tebakan 1</th><th>Tebakan 2</th></tr>
+<tr><td>C-01</td><td>170.000</td><td><b>145.000</b></td><td><b>145.000</b></td><td>170.000</td></tr>
+<tr><td>C-03</td><td>100.000</td><td>100.000</td><td><b>125.000</b></td><td><b>125.000</b></td></tr>
+<tr><td>C-04</td><td>110.000</td><td><b>85.000</b></td><td><b>85.000</b></td><td>110.000</td></tr>
+<tr><td>C-07</td><td>184.500</td><td><b>180.000</b></td><td><b>180.000</b></td><td>184.500</td></tr>
+</table></div>
+<p>Tebakan pertama tidak menolong siapa pun, dan malah merusak C-03. Tebakan kedua lebih berbahaya, karena <b>terlihat</b> berhasil: pesanan Wulan benar. Padahal promo 5 barang hilang untuk semua orang, termasuk pembeli di website. Test dari <a href="14-red-green-refactor.html">pelajaran 14</a> menangkap keduanya:</p>
+<pre>✖ 5 spatula dipotong Rp25.000 (0.562791ms)
+  125000 !== 100000</pre>
+<p>Satu petunjuk tetap berguna: selisihnya sebesar potongan 5 barang. Itu bahan untuk <b>dugaan</b>, bukan alasan untuk langsung mengubah kode. Kembalikan kodenya dengan <a href="02-git.html#k-batal"><code>git restore</code></a>, dan mulai dengan teratur.</p>
+<div class="quote"><b>Bu Ratna <span>Pemilik toko</span></b>Berapa biayanya kalau dicari dengan benar? Setengah hari? Itu lebih murah daripada promo saya hilang tanpa ada yang tahu.</div>
+<p class="note"><b>Setengah hari</b> adalah estimasi cerita. Tagihan server tidak naik.</p>
+</section>
+
+<section id="konsep"><h2>Konsep: debugging</h2>
+<p>Debugging mirip mencari kebocoran pipa. Kamu tidak membongkar seluruh rumah. Kamu menutup satu keran, melihat apakah airnya masih menetes, lalu pindah ke separuh yang tersisa.</p>
+<p>Ini langkah yang kita pakai, berurutan. Setiap langkah punya bagiannya sendiri di bawah:</p>
+<div class="scroll"><table>
+<tr><th>Langkah</th><th>Pertanyaan</th><th>Alat</th></tr>
+<tr><td>1. Pulihkan dulu</td><td>Apakah pembeli sedang dirugikan?</td><td>Rollback, matikan fitur</td></tr>
+<tr><td>2. Ulangi</td><td>Bisakah bug-nya muncul lagi kapan pun?</td><td>Satu perintah, atau test yang merah</td></tr>
+<tr><td>3. Baca</td><td>Apa kata pesan error-nya?</td><td>Stack trace</td></tr>
+<tr><td>4. Bandingkan</td><td>Apa beda kasus yang benar dan yang salah?</td><td>Tabel, query yang hanya membaca</td></tr>
+<tr><td>5. Persempit</td><td>Di separuh mana nilainya mulai salah?</td><td>Log sementara, debugger, <code>git bisect</code></td></tr>
+<tr><td>6. Duga dan coba</td><td>Percobaan apa yang bisa menggugurkan dugaanku?</td><td>Catatan dugaan</td></tr>
+<tr><td>7. Perbaiki akarnya</td><td>Mengapa ini bisa terjadi?</td><td>Lima kali "mengapa"</td></tr>
+<tr><td>8. Jaga</td><td>Bagaimana agar tidak terulang?</td><td>Test, data yang salah dibetulkan</td></tr>
+</table></div>
+<p>Langkah 4 sampai 6 biasanya berputar beberapa kali. Setiap putaran membuang sebagian kemungkinan. Kalau setengah jam berlalu tanpa ada yang gugur, <a href="#k-bantuan">minta bantuan</a>.</p>
+
+<h3 id="k-pulih">Production rusak? Pulihkan dulu</h3>
+<p>Saat toko sedang berjalan, setiap menit mencari penyebab adalah menit pembeli dirugikan. Naluri developer ingin langsung tahu "mengapa". Tahan dulu. Pilih cara tercepat yang menghentikan kerugian:</p>
+<div class="scroll"><table>
+<tr><th>Keadaan</th><th>Tindakan pertama</th></tr>
+<tr><td>Checkout gagal setelah rilis</td><td>Rollback ke versi sebelumnya</td></tr>
+<tr><td>Satu fitur salah, sisanya jalan</td><td>Matikan fitur itu, atau pakai jalan lain</td></tr>
+<tr><td>Data terus rusak</td><td>Hentikan yang menulisnya, sebelum bertambah</td></tr>
+<tr><td>Salah tampilan kecil, tidak ada yang rugi</td><td>Biarkan jalan, cari penyebabnya dengan tenang</td></tr>
+</table></div>
+<p>Sebelum memulihkan, ambil bukti yang akan hilang, selama itu hanya makan satu dua menit: versi yang berjalan, jam kejadian, potongan log, dan nomor pesanan yang salah.</p>
+<p>Di kasus kita, website belum dirilis, tetapi Bu Ratna sudah mengirim total ke pembeli. Jadi langkah pertamanya: <b>berhenti memasukkan pesanan chat dari spreadsheet</b>. Untuk sementara pesanan chat diketik satu per satu di halaman admin, yang totalnya benar. Kerugian berhenti, dan kita bisa mencari tanpa terburu-buru.</p>
+<div class="quote"><b>Dimas <span>Developer</span></b>Memulihkan bukan memperbaiki. Kalau kita berhenti di sini, impor spreadsheet itu akan dipakai lagi bulan depan, dan salahnya ikut kembali.</div>
+<p>Mencari masalah di sistem yang sedang melayani banyak orang butuh alat lain, seperti metrik. Itu dibahas di <a href="25-log-metrik-dan-p99.html">pelajaran 25</a>.</p>
+
+<h3 id="k-siap">Siapkan folder latihan</h3>
+<p>Kamu butuh Git, Docker, dan internet untuk mengambil image Node.js. Tidak bisa memakai Docker? Baca saja perintah dan hasilnya. Buat folder baru:</p>
+<pre>cd ~
+mkdir latihan-debugging &amp;&amp; cd latihan-debugging
+pwd</pre>
+<p>Jika muncul "File exists", berhenti. Pakai nama lain, dan lanjutkan hanya jika <code>pwd</code> menampilkan folder yang baru kamu buat.</p>
+<p>Kita butuh proyek yang punya riwayat, karena nanti riwayatnya ikut diperiksa. Skrip ini membuat bagian toko yang membaca pesanan chat dan menghitung totalnya, dalam sepuluh commit. Bagian yang menyimpan ke database ditinggalkan, karena bug-nya sudah muncul tanpa itu. Simpan sebagai <code>make-history.sh</code> dengan <code>nano</code>. Tidak perlu dipahami baris demi baris:</p>
+<pre>#!/bin/sh
+# Membuat proyek kecil dengan sepuluh commit untuk latihan.
+set -eu
+
+if [ -d .git ]; then
+  echo "Folder ini sudah punya .git. Berhenti." &gt;&amp;2
+  exit 1
+fi
+
+git init -q -b main
+git config user.name "Dimas"
+git config user.email "dimas@example.com"
+git config commit.gpgsign false
+mkdir -p src/orders src/admin
+
+minute=0
+save() {   # save "pesan": simpan semua perubahan sebagai commit
+  minute=$((minute + 1))
+  when="2030-11-04T09:$(printf %02d "$minute"):00+0700"
+  git add .
+  GIT_AUTHOR_DATE="$when" GIT_COMMITTER_DATE="$when" \
+    git commit -q -m "$1"
+}
+
+# 1. Hitungan harga, sama dengan hasil pelajaran 14
+printf 'make-history.sh\n.env\nnode_modules/\n' &gt; .gitignore
+cat &gt; package.json &lt;&lt;'END'
+{
+  "name": "latihan-debugging",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test" }
+}
+END
+cat &gt; src/orders/price.ts &lt;&lt;'END'
+export type PricedLine = { unitPrice: number; quantity: number };
+
+// Aturan A17 sampai A19 di spesifikasi
+const PERCENT_MIN_SUBTOTAL = 200_000;
+const BUNDLE_MIN_ITEMS = 5;
+const BUNDLE_MIN_SUBTOTAL = 50_000;
+const BUNDLE_DISCOUNT = 25_000;
+
+export function calculateTotal(lines: PricedLine[]): number {
+  const subtotal = calculateSubtotal(lines);
+  const discount = Math.max(
+    percentDiscount(subtotal),
+    bundleDiscount(subtotal, countItems(lines)),
+  );
+  return subtotal - discount;
+}
+
+function percentDiscount(subtotal: number): number {
+  if (subtotal &lt; PERCENT_MIN_SUBTOTAL) return 0;
+  return Math.round(subtotal / 10);
+}
+
+function bundleDiscount(subtotal: number, itemCount: number): number {
+  if (itemCount &lt; BUNDLE_MIN_ITEMS) return 0;
+  if (subtotal &lt; BUNDLE_MIN_SUBTOTAL) return 0;
+  return BUNDLE_DISCOUNT;
+}
+
+function calculateSubtotal(lines: PricedLine[]): number {
+  return lines.reduce(
+    (sum, line) =&gt; sum + line.unitPrice * line.quantity,
+    0,
+  );
+}
+
+function countItems(lines: PricedLine[]): number {
+  return lines.reduce((count, line) =&gt; count + line.quantity, 0);
+}
+END
+cat &gt; src/orders/price.test.ts &lt;&lt;'END'
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { calculateTotal } from "./price.ts";
+
+const pan = 85_000, pot = 120_000, spatula = 25_000;
+
+test("1 panci dan 2 spatula, tanpa potongan", () =&gt; {
+  assert.equal(calculateTotal([
+    { unitPrice: pot, quantity: 1 },
+    { unitPrice: spatula, quantity: 2 },
+  ]), 170_000);
+});
+
+test("5 spatula dipotong Rp25.000", () =&gt; {
+  assert.equal(
+    calculateTotal([{ unitPrice: spatula, quantity: 5 }]), 100_000);
+});
+
+test("4 wajan dipotong 10%", () =&gt; {
+  assert.equal(
+    calculateTotal([{ unitPrice: pan, quantity: 4 }]), 306_000);
+});
+END
+save "Tambah hitungan harga dan potongan"
+
+# 2. Impor pesanan chat: kolom dibaca menurut urutannya
+cat &gt; src/admin/import-chat.ts &lt;&lt;'END'
+export type ChatOrder = {
+  chatNo: string;
+  items: { productId: number; quantity: number }[];
+};
+
+export function readChatOrders(csv: string): ChatOrder[] {
+  const orders = new Map&lt;string, ChatOrder&gt;();
+  for (const line of csv.trim().split("\n").slice(1)) {
+    const [chatNo = "", productId, quantity] = line.split(",");
+    const order: ChatOrder =
+      orders.get(chatNo) ?? { chatNo, items: [] };
+    order.items.push({
+      productId: Number(productId),
+      quantity: Number(quantity),
+    });
+    orders.set(chatNo, order);
+  }
+  return [...orders.values()];
+}
+END
+cat &gt; src/print-totals.ts &lt;&lt;'END'
+import { readFileSync } from "node:fs";
+import { readChatOrders } from "./admin/import-chat.ts";
+import { calculateTotal } from "./orders/price.ts";
+
+const products = new Map([
+  [1, { name: "Wajan 28 cm", price: 85_000 }],
+  [2, { name: "Panci 20 cm", price: 120_000 }],
+  [3, { name: "Spatula kayu", price: 25_000 }],
+  [4, { name: "Rak bumbu", price: 95_000 }],
+]);
+
+const file = process.argv[2] ?? "chat-orders.csv";
+for (const order of readChatOrders(readFileSync(file, "utf8"))) {
+  const lines = order.items.map((item) =&gt; ({
+    unitPrice: products.get(item.productId)!.price,
+    quantity: item.quantity,
+  }));
+  const total = calculateTotal(lines);
+  console.log(order.chatNo, total);
+}
+END
+cat &gt; chat-orders.csv &lt;&lt;'END'
+chat_no,product_id,quantity
+C-01,2,1
+C-01,3,2
+C-02,2,2
+C-03,3,5
+C-04,1,1
+C-04,3,1
+C-05,2,2
+C-05,3,3
+C-06,3,1
+C-07,1,1
+C-07,4,1
+C-07,3,1
+END
+save "Tambah impor pesanan chat"
+git tag coba-1
+
+# 3 sampai 5
+echo "# Latihan debugging" &gt; README.md
+save "Tambah README"
+echo "Cetak total: node src/print-totals.ts" &gt;&gt; README.md
+save "Catat cara mencetak total"
+echo "Jalankan test: npm test" &gt;&gt; README.md
+save "Catat cara menjalankan test"
+
+# 6. Impor pesanan chat: kolom dibaca menurut namanya
+cat &gt; src/admin/import-chat.ts &lt;&lt;'END'
+export type ChatOrder = {
+  chatNo: string;
+  items: { productId: number; quantity: number }[];
+};
+
+export function readChatOrders(csv: string): ChatOrder[] {
+  const orders = new Map&lt;string, ChatOrder&gt;();
+  for (const row of readRows(csv)) {
+    const chatNo = row.chat_no;
+    const order: ChatOrder =
+      orders.get(chatNo) ?? { chatNo, items: [] };
+    order.items.push({
+      productId: Number(row.product_id),
+      quantity: row.quantity,
+    });
+    orders.set(chatNo, order);
+  }
+  return [...orders.values()];
+}
+
+function readRows(csv: string): any[] {
+  const [header = "", ...lines] = csv.trim().split("\n");
+  const columns = header.split(",");
+  return lines.map((line) =&gt; {
+    const cells = line.split(",");
+    return Object.fromEntries(
+      columns.map((column, index) =&gt; [column, cells[index]]),
+    );
+  });
+}
+END
+save "Baca kolom CSV menurut nama, bukan urutan"
+
+# 7 sampai 10
+echo "Urutan kolom CSV boleh berubah." &gt;&gt; README.md
+save "Catat aturan kolom CSV"
+sed 's/, total)/, "Rp" + total.toLocaleString("id-ID"))/' \
+  src/print-totals.ts &gt; print-totals.tmp
+mv print-totals.tmp src/print-totals.ts
+save "Tampilkan total dalam rupiah"
+echo "Uang dalam rupiah bulat." &gt;&gt; README.md
+save "Catat satuan uang"
+echo "Pertanyaan: hubungi Dimas." &gt;&gt; README.md
+save "Catat siapa yang ditanya"
+
+git log --oneline</pre>
+<p>Jalankan:</p>
+<pre>sh make-history.sh</pre>
+<p>Hasilnya sepuluh commit, yang terbaru di atas. Kodenya di sebelah kiri sama dengan milikmu, karena isi, nama, dan waktunya ditetapkan di skrip:</p>
+<pre>470af2f Catat siapa yang ditanya
+d6741e4 Catat satuan uang
+136a6fd Tampilkan total dalam rupiah
+e98683e Catat aturan kolom CSV
+216acae Baca kolom CSV menurut nama, bukan urutan
+de61be0 Catat cara menjalankan test
+6a93c1b Catat cara mencetak total
+3b9cb1e Tambah README
+1baa65b Tambah impor pesanan chat
+dfaddc3 Tambah hitungan harga dan potongan</pre>
+<p>Lalu nyalakan container Node.js di latar belakang. Isi folder ini terlihat di dalamnya sebagai <code>/app</code>:</p>
+<pre>docker run --rm -d --init --name latihan-debug \
+  --user "$(id -u):$(id -g)" -e HOME=/tmp \
+  -v "$PWD":/app -w /app node:24-alpine sleep infinity</pre>
+<p>Semua perintah berikutnya diketik di terminal laptop. Awalan <code>docker exec latihan-debug</code> menjalankannya di dalam container.</p>
+<p class="note"><b>CSV</b>: file teks berisi tabel, satu baris per baris data, dengan koma di antara kolomnya. Spreadsheet bisa menyimpan dalam bentuk ini. Di latihan, <code>chat-orders.csv</code> hanya memuat nomor pesanan, ID produk, dan jumlah. Nama, HP, dan alamat pembeli sudah dibuang, karena tidak dibutuhkan untuk mencari bug ini.</p>
+
+<h3 id="k-ulang">Ulangi: buat bug-nya muncul lagi</h3>
+<p>Bug yang bisa dimunculkan kapan pun sudah setengah terpecahkan. Kamu bisa mencobanya puluhan kali, dan kamu bisa <b>membuktikan</b> bahwa ia sudah hilang. Mulai dari data yang sama dengan yang dilaporkan:</p>
+<pre>$ docker exec latihan-debug node src/print-totals.ts
+C-01 Rp145.000
+C-02 Rp216.000
+C-03 Rp100.000
+C-04 Rp85.000
+C-05 Rp283.500
+C-06 Rp25.000
+C-07 Rp180.000</pre>
+<p>Angka Wulan muncul. Test yang lama tetap hijau semua:</p>
+<pre>$ docker exec latihan-debug npm test
+...
+✔ 1 panci dan 2 spatula, tanpa potongan (1.302334ms)
+✔ 5 spatula dipotong Rp25.000 (0.471292ms)
+✔ 4 wajan dipotong 10% (0.171666ms)
+...</pre>
+<h4>Kecilkan sampai tidak bisa dikecilkan lagi</h4>
+<p>Tujuh pesanan terlalu banyak untuk dipikirkan sekaligus. Buang satu hal, lalu lihat apakah bug-nya masih ada. Pesanan lain bisa dibuang. Dari yang salah, C-04 paling kecil: satu wajan, satu spatula. Jika salah satunya dibuang, bug-nya hilang. Jadi inilah contoh terkecilnya.</p>
+<h4>Tulis sebagai test</h4>
+<p>Di <a href="14-red-green-refactor.html#k-bug">pelajaran 14</a>, bug ditulis sebagai test yang gagal sebelum diperbaiki. Lakukan sekarang, karena test itu juga akan kita pakai untuk mencari. Simpan sebagai <code>src/admin/import-chat.test.ts</code>:</p>
+<pre>import assert from "node:assert/strict";
+import { test } from "node:test";
+import { calculateTotal } from "../orders/price.ts";
+import { readChatOrders } from "./import-chat.ts";
+
+test("pesanan chat berisi 1 wajan dan 1 spatula", () =&gt; {
+  const [order] = readChatOrders(
+    "chat_no,product_id,quantity\nC-04,1,1\nC-04,3,1",
+  );
+  const [pan, spatula] = order!.items;
+
+  const total = calculateTotal([
+    { unitPrice: 85_000, quantity: pan!.quantity },
+    { unitPrice: 25_000, quantity: spatula!.quantity },
+  ]);
+
+  assert.equal(total, 110_000);
+});</pre>
+<p>Angka 110.000 berasal dari hitungan tangan: 85.000 ditambah 25.000, tanpa potongan.</p>
+<pre>$ docker exec latihan-debug npm test
+✖ pesanan chat berisi 1 wajan dan 1 spatula (1.163334ms)
+...
+  85000 !== 110000
+...</pre>
+<p>Merah, dan angkanya sama dengan yang dilihat Bu Ratna. Sekarang satu perintah menjawab "masih ada atau tidak?" dalam sekejap.</p>
+<h4>Kalau bug-nya tidak mau muncul</h4>
+<p>"Di laptop saya jalan" berarti ada yang berbeda antara laptopmu dan tempat kejadian. Cari bedanya:</p>
+<div class="scroll"><table>
+<tr><th>Yang berbeda</th><th>Yang diperiksa</th></tr>
+<tr><td>Versi</td><td>Commit yang berjalan, versi Node.js dan library</td></tr>
+<tr><td>Data</td><td>Isi yang persis sama, termasuk yang kosong, panjang, atau aneh</td></tr>
+<tr><td>Pengaturan</td><td>Environment variable, dengan nilai rahasianya disamarkan</td></tr>
+<tr><td>Waktu</td><td>Jam, zona waktu, akhir bulan</td></tr>
+<tr><td>Urutan dan keramaian</td><td>Dua orang menekan bersamaan, seperti di <a href="16-transaction-database.html">pelajaran 16</a></td></tr>
+</table></div>
+<p>Kalau semuanya sudah dicoba dan tetap tidak muncul, pasang log yang mencatat hal yang kamu curigai, lalu tunggu kejadian berikutnya. Tulis di tiket bahwa penyebabnya <b>belum</b> diketahui. Jangan menutupnya karena "sudah tidak muncul".</p>
+
+<h3 id="k-error">Pesan error dan stack trace: baca sebelum bertindak</h3>
+<p>Bug Wulan diam. Banyak bug lain tidak, dan pesannya sering sudah menunjuk tempatnya. Coba pesanan dengan ID produk 9, yang tidak ada:</p>
+<pre>$ printf 'chat_no,product_id,quantity\nC-08,3,1\nC-09,9,1\n' &gt; try.csv
+$ docker exec latihan-debug node src/print-totals.ts try.csv
+C-08 Rp25.000
+file:///app/src/print-totals.ts:15
+    unitPrice: products.get(item.productId) .price,
+                                            ^
+
+TypeError: Cannot read properties of undefined (reading 'price')
+    at file:///app/src/print-totals.ts:15:45
+    at Array.map (&lt;anonymous&gt;)
+    at file:///app/src/print-totals.ts:14:29
+    at ModuleJob.run (node:internal/modules/esm/module_job:561:25)
+    ...</pre>
+<p>Cara membacanya sudah kamu pelajari di <a href="06-typescript-dasar.html#k-trace">pelajaran 6</a>. Pakai untuk menjawab empat pertanyaan:</p>
+<ol>
+<li><b>Apa yang gagal?</b> Ada yang membaca <code>price</code> dari <code>undefined</code>, yaitu nilai yang tidak ada.</li>
+<li><b>Di mana, di kode kita?</b> Baris <code>at</code> pertama yang menunjuk file kita: <code>print-totals.ts</code>, baris 15.</li>
+<li><b>Data mana yang sedang dikerjakan?</b> C-08 sempat tercetak, C-09 tidak. Jadi C-09.</li>
+<li><b>Dari mana nilai buruk itu?</b> <code>products.get(9)</code> tidak menemukan apa-apa, karena ID-nya salah di file.</li>
+</ol>
+<p>Pertanyaan terakhir tidak dijawab oleh stack trace. Stack trace hanya menunjukkan siapa yang memanggil siapa <b>saat program berhenti</b>. Kode yang membaca file sudah selesai bekerja, jadi namanya tidak muncul, walaupun nilai buruknya lewat sana.</p>
+<ul>
+<li>Kalau ada banyak error, baca yang <b>pertama</b>. Sisanya sering hanya akibat.</li>
+<li>Kalau mencari di internet, salin pesannya tanpa nama file, ID, dan data tokomu.</li>
+<li>Jangan membungkam error dengan <code>try</code> dan <code>catch</code> kosong, atau mengganti <code>undefined</code> dengan 0. Pesanan C-09 akan tersimpan dengan harga Rp0.</li>
+</ul>
+
+<h3 id="k-banding">Bandingkan yang benar dan yang salah</h3>
+<p>"Hanya sebagian pembeli" bukan gangguan, melainkan petunjuk terbaik. Pasti ada sesuatu yang dimiliki pesanan salah dan tidak dimiliki pesanan benar. Mulai dari pasangan yang paling mirip, yaitu Tika dan Wulan:</p>
+<div class="scroll"><table>
+<tr><th></th><th>Tika</th><th>Wulan</th></tr>
+<tr><td>Isi pesanan</td><td>1 panci, 2 spatula</td><td>1 panci, 2 spatula</td></tr>
+<tr><td>Harga satuan</td><td>Sama</td><td>Sama</td></tr>
+<tr><td>Hari</td><td>Sama</td><td>Sama</td></tr>
+<tr><td>Jalan masuk</td><td>Website</td><td><b>Impor spreadsheet</b></td></tr>
+<tr><td>Total</td><td>Rp170.000</td><td><b>Rp145.000</b></td></tr>
+</table></div>
+<p>Hanya satu hal yang berbeda: jalan masuknya. Perbandingan ini langsung melemahkan tebakan Dimas, karena aturan potongannya sama untuk keduanya.</p>
+<p>Lalu bandingkan sesama pesanan chat. Semua yang salah berisi lebih dari satu macam barang. Tetapi C-05 juga dua macam, dan benar. Catat yang tidak cocok seperti ini. Penjelasan yang benar nanti harus bisa menerangkan <b>semua</b> baris, termasuk C-05.</p>
+<p>Kalau tidak ada pasangan yang mirip, buat sendiri. Ambil kasus yang salah, ubah satu hal, dan lihat apakah menjadi benar. Ubah dua hal sekaligus, dan kamu tidak tahu mana yang berpengaruh.</p>
+
+<h3 id="k-data">Periksa data sungguhan dengan aman</h3>
+<p>Kita masih harus menjawab Bu Ratna: berapa pesanan yang salah? Jawabannya ada di database toko, berisi pesanan sungguhan. Satu <code>UPDATE</code> yang salah ketik di sana bisa lebih merusak daripada bug-nya. Pakai lima aturan:</p>
+<ol>
+<li><b>Hanya membaca.</b> Minta PostgreSQL menolak semua perubahan.</li>
+<li><b>Ambil kolom yang perlu saja.</b> Total dan jumlah barang cukup. Nama, HP, dan alamat tidak menolong mencari bug ini.</li>
+<li><b>Batasi.</b> Pakai <code>WHERE</code>, <code>LIMIT</code>, dan batas waktu, agar query-mu tidak membebani toko.</li>
+<li><b>Jangan membawa pulang.</b> Data pembeli tidak disalin ke laptop, chat, atau tiket. Buat contoh tiruan yang memunculkan bug yang sama, seperti <code>chat-orders.csv</code>.</li>
+<li><b>Jangan memperbaiki sambil melihat.</b> Perubahan data dikerjakan terpisah, setelah disetujui.</li>
+</ol>
+<p>Kami menjalankan ini di database dengan tabel dari <a href="11-merancang-tabel.html">pelajaran 11</a>, berisi 12 pesanan hari itu. Folder latihanmu tidak punya database, jadi cukup baca hasilnya:</p>
+<pre>toko=# BEGIN READ ONLY;
+BEGIN
+toko=*# SET LOCAL statement_timeout = '5s';
+SET
+toko=*# SELECT o.id, o.source,
+       sum(i.quantity * i.unit_price) AS subtotal,
+       sum(i.quantity) AS items,
+       o.total
+FROM orders o
+JOIN order_items i ON i.order_id = o.id
+GROUP BY o.id
+ORDER BY o.id
+LIMIT 20;
+  id  | source  | subtotal | items | total
+------+---------+----------+-------+--------
+ 1061 | website |   170000 |     3 | 170000
+ 1062 | website |   125000 |     5 | 100000
+ 1063 | website |   110000 |     2 | 110000
+ 1064 | website |    95000 |     1 |  95000
+ 1065 | website |   240000 |     2 | 216000
+ 1066 | chat    |   170000 |     3 | 145000
+ 1067 | chat    |   240000 |     2 | 216000
+ 1068 | chat    |   125000 |     5 | 100000
+ 1069 | chat    |   110000 |     2 |  85000
+ 1070 | chat    |   315000 |     5 | 283500
+ 1071 | chat    |    25000 |     1 |  25000
+ 1072 | chat    |   205000 |     3 | 180000
+(12 rows)</pre>
+<p>Pesanan Tika 1061, pesanan Wulan 1066. Semua pesanan website benar, dan tiga pesanan chat salah. Isi pesanannya tersimpan dengan benar: 1066 memang berisi 3 barang. Yang salah hanya totalnya. Jadi kesalahan terjadi <b>sebelum</b> disimpan.</p>
+<p>Kalau tanganmu terpeleset, database menolak:</p>
+<pre>toko=*# UPDATE orders SET total = 0;
+ERROR:  cannot execute UPDATE in a read-only transaction
+toko=!# ROLLBACK;
+ROLLBACK</pre>
+<p><code>BEGIN READ ONLY</code> membuka transaction yang hanya boleh membaca, dan <code>ROLLBACK</code> menutupnya. Transaction dibahas lengkap di <a href="16-transaction-database.html">pelajaran 16</a>. Pagar ini mencegah salah ketik, tetapi siapa pun bisa membuka sesi baru tanpanya. Penjaga yang lebih kuat adalah pengguna database yang memang tidak punya izin menulis. Kita membuatnya di <a href="19-backup-database.html#k-cegah">pelajaran 19</a>.</p>
+
+<h3 id="k-sempit">Persempit: belah dua jalurnya</h3>
+<p>Data pesanan chat melewati empat tempat. Kesalahannya masuk di salah satunya:</p>
+<div class="scroll"><table>
+<tr><th>Tempat</th><th>Yang dikerjakan</th><th>Hasilnya</th></tr>
+<tr><td>1. <code>chat-orders.csv</code></td><td>Menyimpan isi spreadsheet</td><td>Teks</td></tr>
+<tr><td>2. <code>readChatOrders</code></td><td>Mengubah teks menjadi pesanan</td><td><code>productId</code>, <code>quantity</code></td></tr>
+<tr><td>3. <code>calculateTotal</code></td><td>Menghitung total</td><td>Angka rupiah</td></tr>
+<tr><td>4. <code>print-totals.ts</code></td><td>Menampilkan</td><td><code>Rp85.000</code></td></tr>
+</table></div>
+<p>Jangan memeriksa dari ujung ke ujung. Periksa <b>di tengah</b>: benarkah yang masuk ke <code>calculateTotal</code>? Kalau masukannya sudah salah, tempat 3 dan 4 bebas. Kalau masukannya benar, tempat 1 dan 2 bebas. Satu pemeriksaan membuang separuh kemungkinan. Di jalur berisi 16 tempat, empat pemeriksaan sudah cukup.</p>
+<p>Separuh jawabannya sudah kita punya. Test "1 panci dan 2 spatula" memanggil <code>calculateTotal</code> langsung dengan angka yang benar, dan hasilnya Rp170.000. Jadi hitungannya benar kalau masukannya benar. Yang harus dilihat adalah masukan yang <b>sungguhan</b> dari impor.</p>
+
+<h3 id="k-dugaan">Satu dugaan, satu percobaan</h3>
+<p>Dugaan yang berguna bisa <b>gugur</b>. "Ada yang aneh di impor" tidak bisa diuji. "Impor membaca jumlah yang salah" bisa. Sebelum mencoba, tulis apa yang akan terlihat kalau dugaanmu benar. Tanpa itu, mata mudah menemukan apa yang ingin ditemukan.</p>
+<div class="scroll"><table>
+<tr><th>Dugaan</th><th>Percobaan</th><th>Jika benar, terlihat</th><th>Hasil</th></tr>
+<tr><td>1. Aturan potongan salah</td><td>Hitung isi yang sama tanpa impor</td><td>145.000</td><td>170.000. <b>Gugur</b></td></tr>
+<tr><td>2. Impor membaca jumlah yang salah</td><td>Cetak jumlah yang masuk ke <code>calculateTotal</code></td><td>Bukan 1 dan 2</td><td>1 dan 2. <b>Gugur</b></td></tr>
+<tr><td>3. Jumlahnya berupa teks, bukan angka</td><td>Cetak lagi, kali ini beserta bentuknya</td><td><code>'1'</code> dengan tanda kutip</td><td><b>Bertahan</b></td></tr>
+</table></div>
+<p>Aturan mainnya:</p>
+<ul>
+<li><b>Ubah satu hal setiap percobaan.</b> Kalau tidak berpengaruh, kembalikan dulu sebelum mencoba yang lain.</li>
+<li><b>Pilih percobaan yang murah dan membuang paling banyak</b>, bukan yang paling kamu yakini.</li>
+<li><b>Catat yang gugur.</b> Dugaan yang gugur adalah kemajuan. Tanpa catatan, kamu mengulang percobaan yang sama sejam kemudian.</li>
+<li><b>Periksa anggapan yang "pasti benar".</b> Apakah file yang kamu ubah memang yang dijalankan? Rusak sebentar dengan sengaja. Kalau tidak ada yang berubah, kamu mengubah tempat yang salah.</li>
+</ul>
+<p>Dua bagian berikutnya menjalankan percobaan 2 dan 3.</p>
+
+<h3 id="k-log">Log sementara: lihat nilai yang sebenarnya</h3>
+<p>Cara tercepat melihat isi variabel adalah mencetaknya. Buka <code>src/print-totals.ts</code>, dan sisipkan ini tepat sebelum <code>const total</code>:</p>
+<pre>  for (const line of lines) {
+    console.log(`DEBUG quantity ${line.quantity}`);
+  }</pre>
+<pre>$ docker exec latihan-debug node src/print-totals.ts
+DEBUG quantity 1
+DEBUG quantity 2
+C-01 Rp145.000
+...</pre>
+<p>Satu dan dua, persis isi file. Dugaan 2 gugur. Banyak orang berhenti di sini dan menyimpulkan bahwa impornya benar. Padahal log ini menyembunyikan sesuatu: teks <code>"1"</code> dan angka <code>1</code> dicetak <b>sama</b> di dalam kalimat. Cetak object-nya utuh, bukan ditempel ke kalimat:</p>
+<pre>    console.log("DEBUG", order.chatNo, line);</pre>
+<pre>DEBUG C-01 { unitPrice: 120000, quantity: '1' }
+DEBUG C-01 { unitPrice: 25000, quantity: '2' }
+C-01 Rp145.000</pre>
+<p>Tanda kutipnya kelihatan. Harganya angka, jumlahnya teks. Inilah akibatnya di JavaScript:</p>
+<div class="scroll"><table>
+<tr><th>Kode</th><th>Hasil</th><th>Akibat</th></tr>
+<tr><td><code>25000 * "2"</code></td><td><code>50000</code></td><td><code>*</code> mengubah teks menjadi angka, jadi belanjanya benar</td></tr>
+<tr><td><code>0 + "1" + "2"</code></td><td><code>"012"</code></td><td><code>+</code> <b>menyambung</b> teks, jadi 3 barang dihitung 12</td></tr>
+<tr><td><code>"012" &lt; 5</code></td><td><code>false</code></td><td>Lolos sebagai "5 barang atau lebih"</td></tr>
+</table></div>
+<p>Uji penjelasan ini dengan ramalan baru: dua spatula <b>di satu baris</b> akan benar, sedangkan dua spatula <b>di dua baris</b> akan mendapat potongan.</p>
+<pre>$ printf 'chat_no,product_id,quantity\nX-1,3,2\nX-2,3,1\nX-2,3,1\n' &gt; try.csv
+$ docker exec latihan-debug node src/print-totals.ts try.csv | grep "X-. Rp"
+X-1 Rp50.000
+X-2 Rp25.000</pre>
+<p>Ramalannya tepat. Penjelasan ini juga menerangkan semua baris di Kasus. C-02, C-03, dan C-06 hanya satu macam, jadi <code>"02"</code>, <code>"05"</code>, dan <code>"01"</code> masih terbaca benar. C-05 dihitung 23 barang, tetapi memang mendapat potongan 10%, yang lebih besar. C-07 mendapat Rp25.000, padahal haknya 10%, yaitu Rp20.500.</p>
+<h4>Buang log-nya</h4>
+<p>Log sementara tidak ikut di-commit. Beri tanda yang sama, seperti <code>DEBUG</code>, agar mudah dicari. Lalu kembalikan filenya dan pastikan bersih:</p>
+<pre>$ git restore src/print-totals.ts
+$ rm try.csv
+$ grep -rn DEBUG src
+$ git status --short
+?? src/admin/import-chat.test.ts</pre>
+<p><b>Jangan mencetak object pembeli utuh</b>, terutama di server. Nama, HP, alamat, dan token ikut masuk log, dan log dibaca lebih banyak orang daripada database. Cetak ID dan nilai yang kamu curigai saja. Log yang memang menetap dibahas di <a href="25-log-metrik-dan-p99.html#k-rahasia">pelajaran 25</a>.</p>
+
+<h3 id="k-debugger">Debugger: berhenti di tengah jalan</h3>
+<p><b>Debugger</b> menghentikan program di baris pilihanmu, yang disebut <b>breakpoint</b>. Selama berhenti, kamu bisa melihat isi semua variabel dan mencoba ungkapan apa pun, tanpa mengubah kode. Node.js sudah punya satu:</p>
+<pre>$ docker exec -it latihan-debug node inspect src/print-totals.ts
+...
+debug&gt; sb('src/orders/price.ts', 12)
+Warning: script 'src/orders/price.ts' was not loaded yet.
+debug&gt; c
+break in src/orders/price.ts:12
+ 10   const subtotal = calculateSubtotal(lines);
+ 11   const discount = Math.max(
+&gt;12     percentDiscount(subtotal),
+ 13     bundleDiscount(subtotal, countItems(lines)),
+ 14   );
+debug&gt; bt
+#0 calculateTotal src/orders/price.ts:12:4
+#1 (anonymous) src/print-totals.ts:18:16
+#2 run node:internal/modules/esm/module_job:561:24
+debug&gt; exec lines[0].quantity
+'1'
+debug&gt; exec countItems(lines)
+'012'
+debug&gt; n
+...
+debug&gt; exec discount
+25000
+debug&gt; .exit</pre>
+<p>Peringatan di baris kedua wajar, karena filenya baru dimuat setelah program berjalan. Dua perintah <code>exec</code> langsung memperlihatkan teks <code>'012'</code> yang tadi kita simpulkan dari log.</p>
+<div class="scroll"><table>
+<tr><th>Perintah</th><th>Gunanya</th></tr>
+<tr><td><code>sb('file', 12)</code></td><td>Pasang breakpoint di baris 12</td></tr>
+<tr><td><code>c</code></td><td>Lanjut sampai breakpoint berikutnya</td></tr>
+<tr><td><code>n</code></td><td>Jalankan satu baris, tanpa masuk ke fungsi yang dipanggil</td></tr>
+<tr><td><code>s</code>, <code>o</code></td><td>Masuk ke fungsi yang dipanggil, keluar dari fungsi ini</td></tr>
+<tr><td><code>bt</code></td><td>Siapa memanggil siapa sampai ke sini</td></tr>
+<tr><td><code>exec ungkapan</code></td><td>Hitung ungkapan dengan variabel saat ini</td></tr>
+<tr><td><code>.exit</code></td><td>Keluar</td></tr>
+</table></div>
+<p>Editor seperti VS Code dan browser Chrome memakai debugger yang sama, dengan tombol dan breakpoint yang bisa diklik. Istilahnya tidak berubah: <i>continue</i>, <i>step over</i>, <i>step into</i>, <i>step out</i>. Untuk kode yang berjalan di browser, bukanya dari tab Sources di DevTools.</p>
+<div class="scroll"><table>
+<tr><th></th><th>Log sementara</th><th>Debugger</th></tr>
+<tr><td>Cocok untuk</td><td>Melihat pola dari banyak data, atau urutan kejadian</td><td>Satu kasus yang ingin dilihat dari dekat</td></tr>
+<tr><td>Kelemahan</td><td>Harus tahu dulu apa yang dicetak, dan harus dibersihkan</td><td>Program berhenti, jadi masalah yang bergantung pada waktu bisa hilang</td></tr>
+</table></div>
+<p><b>Jangan membuka debugger di server.</b> Program yang berhenti di breakpoint berhenti melayani semua pembeli. Dan siapa pun yang bisa mencapai port debugger, biasanya 9229, bisa menjalankan kode apa saja di dalam aplikasimu. Jangan pernah membukanya ke internet.</p>
+
+<h3 id="k-bisect"><code>git bisect</code>: commit mana yang merusak?</h3>
+<p>Bu Ratna ingat, minggu lalu impornya masih benar. Itu petunjuk berharga: kalau dulu benar dan sekarang salah, <b>ada commit yang mengubahnya</b>. Versi waktu itu bertanda <code>coba-1</code>. Pastikan dulu ingatannya benar:</p>
+<pre>$ git switch --detach coba-1
+$ docker exec latihan-debug node src/print-totals.ts
+C-01 170000
+...
+C-04 110000
+...
+$ git switch main</pre>
+<p>Benar. Di antara <code>coba-1</code> dan sekarang ada delapan commit. <code>git bisect</code> membelah dua daftar itu, sama seperti kita membelah jalur data. Kamu cukup menjawab "baik" atau "buruk" untuk commit yang di tengah:</p>
+<pre>$ git bisect start
+$ git bisect bad              # versi sekarang rusak
+$ git bisect good coba-1      # versi ini masih benar
+...
+Bisecting: 3 revisions left to test after this (roughly 2 steps)
+[216acae0655e1bdc7efe5dd6ec68664546280315] Baca kolom CSV ...</pre>
+<p>Git memindahkan foldermu ke commit itu. Jalankan programnya, lalu ketik <code>git bisect good</code> atau <code>git bisect bad</code>, dan ulangi sampai Git menyebut satu commit. Delapan commit butuh sekitar tiga jawaban. Seribu commit hanya butuh sekitar sepuluh. Untuk berhenti kapan saja, ketik <code>git bisect reset</code>.</p>
+<h4>Biarkan test yang menjawab</h4>
+<p>Kita sudah punya perintah yang bisa membedakan baik dan buruk, yaitu test tadi. File itu belum di-commit, jadi tetap ada saat Git berpindah commit. Serahkan semuanya ke <code>git bisect run</code>:</p>
+<pre>$ git bisect reset
+$ git bisect start HEAD coba-1
+$ git bisect run docker exec latihan-debug \
+    node --test src/admin/import-chat.test.ts
+...
+216acae0655e1bdc7efe5dd6ec68664546280315 is the first 'bad' commit
+...
+    Baca kolom CSV menurut nama, bukan urutan
+
+ src/admin/import-chat.ts | 19 +++++++++++++++----
+ 1 file changed, 15 insertions(+), 4 deletions(-)
+bisect found first 'bad' commit
+$ git bisect reset</pre>
+<p>Di <code>git bisect start</code>, yang rusak ditulis lebih dulu, lalu yang baik. Setelah itu Git membaca exit code perintahnya: 0 berarti baik, 125 berarti "tidak bisa diuji, lewati", dan angka lain dari 1 sampai 127 berarti buruk. Sekarang lihat isi commit itu:</p>
+<pre>$ git show 216acae
+...
+-    const [chatNo = "", productId, quantity] = line.split(",");
++  for (const row of readRows(csv)) {
++    const chatNo = row.chat_no;
+...
+-      productId: Number(productId),
+-      quantity: Number(quantity),
++      productId: Number(row.product_id),
++      quantity: row.quantity,
+...
++function readRows(csv: string): any[] {
+...</pre>
+<p>Cocok dengan log dan debugger. Perubahannya punya alasan yang baik, yaitu agar urutan kolom boleh berubah. Tetapi satu <code>Number(...)</code> tertinggal.</p>
+<p>Tiga hal yang membuat <code>bisect</code> menunjuk orang yang salah:</p>
+<ul>
+<li><b>Perintahnya gagal karena hal lain.</b> Kami mencobanya dengan nama container yang tidak ada. Setiap commit dijawab "buruk", dan Git menuduh commit "Tambah README". Jalankan perintahnya dengan tangan dulu, di versi baik <b>dan</b> versi buruk.</li>
+<li><b>Ada perubahan yang belum di-commit.</b> Simpan atau buang dulu, karena bisa menghalangi perpindahan atau ikut terbawa ke setiap commit.</li>
+<li><b>Commit yang terlalu besar.</b> Kalau satu commit mengubah 40 file, <code>bisect</code> hanya mengantarmu ke tumpukan itu. Ini alasan lain untuk commit kecil.</li>
+</ul>
+<p>Commit yang ditemukan adalah <b>tempat</b> masalahnya masuk, belum tentu seluruh penyebabnya. Dan ini bukan alat untuk menyalahkan orang. Siapa pun bisa melewatkan satu kata; pertanyaannya, mengapa tidak ada yang menangkapnya.</p>
+
+<h3 id="k-akar">Akar masalah, bukan gejalanya</h3>
+<p>Sekarang ada beberapa tempat yang bisa diubah, dan semuanya membuat total Wulan benar:</p>
+<div class="scroll"><table>
+<tr><th>Perbaikan</th><th>Mengobati</th><th>Yang tersisa</th></tr>
+<tr><td>Tambah Rp25.000 ke pesanan chat</td><td>Gejala</td><td>C-02 menjadi salah</td></tr>
+<tr><td><code>Number(line.quantity)</code> di <code>countItems</code></td><td>Satu akibat</td><td>Teks tetap beredar, dan fungsi berikutnya terkena juga</td></tr>
+<tr><td><code>Number(row.quantity)</code> di impor</td><td>Penyebab langsung</td><td>Isian "dua" menjadi <code>NaN</code>, dan kolom berikutnya bisa terlupa lagi</td></tr>
+<tr><td>Impor memeriksa isinya, dan <code>any</code> dibuang</td><td><b>Akarnya</b></td><td>Kesalahan yang sama ditolak <code>tsc</code> atau impor</td></tr>
+</table></div>
+<p>Untuk sampai ke akar, tanyakan "mengapa" berulang kali, sampai jawabannya adalah sesuatu yang bisa kamu ubah agar kesalahan <b>sejenis</b> ikut tercegah:</p>
+<ol>
+<li>Mengapa total Wulan salah? Ia mendapat potongan 5 barang.</li>
+<li>Mengapa? Tiga barangnya dihitung sebagai <code>"012"</code>.</li>
+<li>Mengapa? Jumlahnya masih teks saat dijumlahkan.</li>
+<li>Mengapa? Impor lupa mengubahnya menjadi angka.</li>
+<li>Mengapa tidak ada yang tahu? <code>readRows</code> mengembalikan <code>any</code>, jadi <code>tsc</code> tidak memeriksanya. Impor juga tidak punya test.</li>
+</ol>
+<p>Kami memeriksanya: dengan bug ini, <code>tsc</code> lulus tanpa keluhan. Begitu <code>any</code> diganti tipe yang jujur, baris yang salah langsung ditunjuk:</p>
+<pre>src/admin/import-chat.ts(14,7): error TS2322: Type 'string | undefined'
+  is not assignable to type 'number'.</pre>
+<p>File adalah data dari luar, dan seperti di <a href="06-typescript-dasar.html">pelajaran 6</a>, data dari luar diperiksa di pintu masuk. Ini <code>src/admin/import-chat.ts</code> yang sudah diperbaiki:</p>
+<pre>export type ChatOrder = {
+  chatNo: string;
+  items: { productId: number; quantity: number }[];
+};
+
+type Row = Record&lt;string, string | undefined&gt;;
+
+export function readChatOrders(csv: string): ChatOrder[] {
+  const orders = new Map&lt;string, ChatOrder&gt;();
+  for (const [index, row] of readRows(csv).entries()) {
+    const lineNo = index + 2; // baris 1 berisi nama kolom
+    const chatNo = row.chat_no ?? "";
+    const order: ChatOrder =
+      orders.get(chatNo) ?? { chatNo, items: [] };
+    order.items.push({
+      productId: readPositiveInteger(row, "product_id", lineNo),
+      quantity: readPositiveInteger(row, "quantity", lineNo),
+    });
+    orders.set(chatNo, order);
+  }
+  return [...orders.values()];
+}
+
+function readPositiveInteger(
+  row: Row, column: string, lineNo: number,
+): number {
+  const text = row[column] ?? "";
+  if (!/^[1-9]\d*$/.test(text)) {
+    throw new Error(
+      `Baris ${lineNo}, kolom ${column}: ` +
+      `"${text}" bukan bilangan bulat positif`,
+    );
+  }
+  return Number(text);
+}
+
+function readRows(csv: string): Row[] {
+  const [header = "", ...lines] = csv.trim().split("\n");
+  const columns = header.split(",");
+  return lines.map((line) =&gt; {
+    const cells = line.split(",");
+    return Object.fromEntries(
+      columns.map((column, index) =&gt; [column, cells[index]]),
+    );
+  });
+}</pre>
+<p><code>calculateTotal</code> tidak diubah sama sekali, karena memang tidak salah. Isian yang buruk kini berhenti dengan pesan yang menyebut baris dan kolomnya, bukan diam-diam menjadi total yang keliru:</p>
+<pre>Error: Baris 3, kolom quantity: "dua" bukan bilangan bulat positif</pre>
+<p>Tidak setiap bug punya satu akar. Kadang dua hal kecil bertemu, seperti di sini: satu kata yang terlupa dan satu <code>any</code>. Perbaiki keduanya.</p>
+
+<h3 id="k-test">Test agar tidak terulang</h3>
+<p>Test yang tadi merah sekarang menjadi penjaga. Tambahkan satu lagi untuk isian yang ditolak, di akhir <code>import-chat.test.ts</code>:</p>
+<pre>
+test("jumlah yang bukan angka ditolak", () =&gt; {
+  assert.throws(
+    () =&gt; readChatOrders("chat_no,product_id,quantity\nC-04,1,dua"),
+    { message: 'Baris 2, kolom quantity: "dua" bukan bilangan bulat positif' },
+  );
+});</pre>
+<pre>$ docker exec latihan-debug npm test
+✔ pesanan chat berisi 1 wajan dan 1 spatula (0.981125ms)
+✔ jumlah yang bukan angka ditolak (0.380708ms)
+✔ 1 panci dan 2 spatula, tanpa potongan (0.65475ms)
+✔ 5 spatula dipotong Rp25.000 (0.074542ms)
+✔ 4 wajan dipotong 10% (0.092292ms)
+...
+$ docker exec latihan-debug node src/print-totals.ts
+C-01 Rp170.000
+C-02 Rp216.000
+C-03 Rp100.000
+C-04 Rp110.000
+C-05 Rp283.500
+C-06 Rp25.000
+C-07 Rp184.500</pre>
+<p>Hijau saja belum cukup. Kamu tahu perbaikannya tepat karena tiga hal: test-nya merah <b>sebelum</b> perbaikan, hijau <b>sesudah</b>, dan data asli yang dilaporkan sekarang benar semua. Commit test dan perbaikannya bersama, dengan pesan yang menyebut penyebabnya:</p>
+<pre>$ git add src/admin
+$ git commit -m "Perbaiki total pesanan chat: jumlah terbaca sebagai teks"</pre>
+<h4>Cari saudaranya</h4>
+<p>Kesalahan yang dibuat sekali sering dibuat di tempat lain. Cari polanya, bukan hanya barisnya:</p>
+<pre>$ grep -rnE 'any\b' src
+$</pre>
+<p>Kosong berarti tidak ada <code>any</code> lain. Di proyek besar, buka satu per satu hasil yang membaca data dari luar.</p>
+<h4>Data yang telanjur salah</h4>
+<p><b>Memperbaiki kode tidak memperbaiki data.</b> Tiga pesanan sudah tersimpan dengan total yang keliru. Hitung ulang yang seharusnya dengan query yang hanya membaca, lalu serahkan daftarnya ke pemilik keputusan. Query ini menulis ulang aturan potongan dalam SQL. <code>WITH</code> memberi nama pada hasil sementara, <code>CASE</code> adalah <code>if</code> di SQL, dan <code>greatest</code> memilih angka terbesar:</p>
+<pre>BEGIN READ ONLY;
+WITH counted AS (
+  SELECT o.id, o.total,
+         sum(i.quantity * i.unit_price) AS subtotal,
+         sum(i.quantity) AS items
+  FROM orders o
+  JOIN order_items i ON i.order_id = o.id
+  WHERE o.source = 'chat'
+  GROUP BY o.id
+), expected AS (
+  SELECT id, total,
+         subtotal - greatest(
+           CASE WHEN subtotal &gt;= 200000
+                THEN round(subtotal * 0.1) ELSE 0 END,
+           CASE WHEN items &gt;= 5 AND subtotal &gt;= 50000
+                THEN 25000 ELSE 0 END
+         ) AS should_be
+  FROM counted
+)
+SELECT id, total, should_be, should_be - total AS short
+FROM expected
+WHERE total &lt;&gt; should_be
+ORDER BY id;
+ROLLBACK;</pre>
+<pre>  id  | total  | should_be | short
+------+--------+-----------+-------
+ 1066 | 145000 |    170000 | 25000
+ 1069 |  85000 |    110000 | 25000
+ 1072 | 180000 |    184500 |  4500
+(3 rows)</pre>
+<p>Toko kurang menagih Rp54.500. Dimas ingin langsung mengubah totalnya. Bu Ratna memutuskan lain: pembeli sudah diberi tahu angkanya, jadi totalnya tetap, dan selisihnya ditanggung toko. Itu juga sesuai <a href="09-menulis-spesifikasi.html">aturan A3</a>, bahwa total tidak berubah setelah dipesan.</p>
+<div class="quote"><b>Bu Ratna <span>Pemilik toko</span></b>Rp54.500 saya relakan. Yang tidak saya relakan kalau bulan depan kejadian lagi.</div>
+
+<h3 id="k-bantuan">Meminta bantuan dengan laporan yang jelas</h3>
+<p>Meminta bantuan bukan tanda gagal. Yang merepotkan adalah laporan seperti ini: "Total salah, tolong cek." Orang yang membacanya harus menebak semuanya dari awal. Bandingkan:</p>
+<pre>Judul: Total pesanan chat kurang Rp25.000 jika isinya 2 macam
+
+Yang terjadi : C-04 (1 wajan, 1 spatula) totalnya Rp85.000
+Seharusnya   : Rp110.000, tanpa potongan (aturan A18)
+Cara mengulang:
+  1. Commit 470af2f
+  2. node src/print-totals.ts
+  3. Lihat baris C-04. Selalu muncul.
+Yang benar   : pesanan website dengan isi sama; pesanan 1 macam
+Mulai kapan  : versi coba-1 masih benar
+Sudah dicoba : calculateTotal dengan angka langsung, hasilnya benar
+Dugaan       : jumlah dari CSV berupa teks (belum dibuktikan)
+Dampak       : 3 dari 7 pesanan chat hari ini. Impor dihentikan.</pre>
+<ul>
+<li><b>Pisahkan yang kamu lihat dari yang kamu duga.</b> Dugaan yang ditulis sebagai fakta menyesatkan pembacanya.</li>
+<li><b>Salin pesan error sebagai teks</b>, utuh, bukan foto layar. Teks bisa dicari.</li>
+<li><b>Beri contoh terkecil</b> yang bisa langsung dijalankan orang lain.</li>
+<li><b>Sebut dampaknya</b>, agar orang tahu seberapa cepat harus datang.</li>
+<li><b>Buang data pembeli dan rahasia</b> sebelum mengirim.</li>
+</ul>
+<p>Sering kali jawabannya muncul saat kamu menulis laporan. Ada developer yang sengaja menjelaskan kodenya baris demi baris ke bebek karet di meja. Namanya memang <i>rubber duck debugging</i>.</p>
+<p>Setelah mendapat jawaban, tulis penyebab dan perbaikannya di tiket yang sama. Orang berikutnya, mungkin kamu sendiri, akan mencarinya.</p>
+
+<h3 id="k-ai">Memakai AI tanpa membocorkan rahasia</h3>
+<p>AI cocok untuk menjelaskan pesan error yang asing, mengusulkan dugaan, dan menulis contoh kecil. Namun, pertanyaanmu terkirim ke perusahaan lain dan bisa disimpan di sana. Anggap kolom chat-nya seperti forum umum: kalau tidak boleh dibaca orang luar, jangan ditempel.</p>
+<div class="scroll"><table>
+<tr><th>Jangan dikirim</th><th>Gantinya</th></tr>
+<tr><td>Isi <code>.env</code>, password, token, key, <code>DATABASE_URL</code></td><td>Nama variabelnya saja, nilainya <code>***</code></td></tr>
+<tr><td>Nama, HP, alamat, dan pesanan pembeli</td><td>Data karangan yang memunculkan bug yang sama</td></tr>
+<tr><td>Log atau dump database utuh</td><td>Beberapa baris yang relevan, sudah disamarkan</td></tr>
+<tr><td>Seluruh kode toko</td><td>Fungsi kecil yang bermasalah, jika perusahaan mengizinkan</td></tr>
+</table></div>
+<p>Tanyakan dulu alat mana yang boleh dipakai di tempat kerjamu, dan untuk data apa. Hal yang sama berlaku untuk AI di dalam editor, karena ia bisa membaca file yang tidak kamu tempel. Kalau rahasia telanjur terkirim, ganti rahasianya, seperti <a href="02-git.html#k-rahasia">rahasia yang ter-commit</a>.</p>
+<p>Contoh terkecil yang tadi kamu buat ternyata juga pertanyaan yang aman:</p>
+<pre>Di TypeScript, fungsi ini mengembalikan "012", padahal
+saya mengharapkan 3. Masukannya
+[{ quantity: "1" }, { quantity: "2" }].
+
+lines.reduce((count, line) =&gt; count + line.quantity, 0)
+
+Sebutkan kemungkinan penyebabnya, dan cara
+membuktikan masing-masing. Jangan menulis ulang kodenya.</pre>
+<p>Perlakukan jawabannya sebagai <b>dugaan</b>, bukan keputusan. AI bisa salah dengan nada yang sangat yakin, dan ia tidak tahu aturan A18 atau isi database-mu. Uji dengan satu percobaan, seperti dugaan lain. Jangan menempel perbaikan yang tidak bisa kamu jelaskan, dan jangan menjalankan perintah yang tidak kamu pahami, apalagi yang menghapus atau mengubah data.</p>
+
+<h3 id="k-hasil">Kembali ke Kasus: sebelum dan sesudah</h3>
+<div class="scroll"><table>
+<tr><th></th><th>Sebelum</th><th>Sesudah</th></tr>
+<tr><td>Pesanan Wulan, dihitung ulang</td><td>Rp145.000</td><td>Rp170.000</td></tr>
+<tr><td>Pesanan chat yang salah</td><td>"Belum tahu"</td><td>3 dari 7, dengan nomornya</td></tr>
+<tr><td>Penyebab</td><td>"Mungkin aturan potongannya"</td><td>Jumlah dibaca sebagai teks sejak commit <code>216acae</code></td></tr>
+<tr><td>Jumlah yang bukan angka</td><td>Diam-diam diterima</td><td>Ditolak, dengan nomor baris</td></tr>
+<tr><td>Test untuk impor</td><td>Tidak ada</td><td>2</td></tr>
+</table></div>
+<p>Pertanyaan pertama Bu Ratna, mengapa harganya beda, terjawab dengan membandingkan jalan masuk pesanan. Pertanyaan keduanya, berapa yang salah, terjawab dengan query yang hanya membaca. Impor dari spreadsheet boleh dipakai lagi.</p>
+<h4>Daftar periksa sebelum menutup bug</h4>
+<ol>
+<li>Kamu bisa menjelaskan penyebabnya dalam satu atau dua kalimat, dan penjelasan itu cocok dengan semua contoh.</li>
+<li>Test-nya merah sebelum perbaikan dan hijau sesudahnya.</li>
+<li>Data asli dari laporan sudah dicoba lagi.</li>
+<li>Log sementara sudah dibuang, dan percobaan yang gagal sudah dikembalikan.</li>
+<li>Tempat lain dengan pola yang sama sudah dicari.</li>
+<li>Data yang telanjur salah sudah dihitung, dan pemiliknya sudah memutuskan.</li>
+<li>Pelapor sudah dikabari.</li>
+</ol>
+<h4>Bersihkan</h4>
+<p>Hentikan container-nya. Karena memakai <code>--rm</code>, container itu langsung terhapus:</p>
+<pre>docker stop latihan-debug</pre>
+<p>Foldernya boleh disimpan. Kalau ingin menghapusnya, pastikan dulu isinya memang latihan ini:</p>
+<pre>cd ~
+ls latihan-debugging
+rm -rf latihan-debugging</pre>
+<p><b>Hati-hati:</b> <code>rm -rf</code> menghapus tanpa bertanya dan tidak bisa dibatalkan. Periksa namanya sebelum menekan Enter.</p>
+<h4>Kalau hasilmu berbeda</h4>
+<ul>
+<li><b><code>Folder ini sudah punya .git</code></b>: skripnya sudah pernah dijalankan di sini, atau ini folder lain. Tidak ada yang diubah. Ulangi dengan folder baru.</li>
+<li><b>Kode commit-mu lain</b>: ada bagian skrip yang tidak sama persis. Pakai kode dari <code>git log --oneline</code> milikmu.</li>
+<li><b><code>No such container: latihan-debug</code></b>: container belum menyala atau sudah berhenti. Jalankan lagi perintah <code>docker run</code> dari folder latihan.</li>
+<li><b>Nama container sudah dipakai</b>: yang lama masih menyala. Hentikan dengan <code>docker stop latihan-debug</code>, lalu ulangi.</li>
+<li><b><code>Cannot find module</code></b>: perintah <code>docker run</code> dijalankan dari folder lain, jadi yang terpasang di <code>/app</code> bukan proyek ini. Hentikan container, masuk ke folder yang benar, dan ulangi.</li>
+<li><b><code>git switch</code> menolak pindah saat bisect</b>: ketik <code>git bisect reset</code> dulu.</li>
+<li><b>Test "1 wajan dan 1 spatula" tidak merah</b>: periksa apakah kamu ada di <code>main</code>, bukan di <code>coba-1</code>, dengan <code>git status</code>.</li>
+</ul>
+<details class="ref"><summary>Rujukan bagian ini</summary><p class="note">Urutan mengulang, mengecilkan, menduga, dan mencoba, serta menyimpan contohnya sebagai test: <a href="https://web.mit.edu/6.031/www/sp22/classes/13-debugging/">MIT 6.031, Debugging</a>. Pulihkan dulu sebelum mencari akar masalah, dan membelah jalur: <a href="https://sre.google/sre-book/effective-troubleshooting/">Google SRE, Effective Troubleshooting</a>. Mencari commit penyebab dan arti exit code: <a href="https://git-scm.com/docs/git-bisect">git bisect</a>. Perintah <code>node inspect</code>: <a href="https://nodejs.org/docs/latest-v24.x/api/debugger.html">Node.js, Debugger</a>. Bahaya port debugger yang terbuka: <a href="https://nodejs.org/docs/latest-v24.x/api/cli.html">Node.js, Command-line API</a>, bagian <code>--inspect</code>. Penyambungan teks oleh <code>+</code>: <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/Addition">MDN, Addition</a>. Transaction yang hanya membaca: <a href="https://www.postgresql.org/docs/17/sql-set-transaction.html">PostgreSQL 17, SET TRANSACTION</a>, dan batas waktu query: <a href="https://www.postgresql.org/docs/17/runtime-config-client.html">Client Connection Defaults</a>. Isi laporan bug: <a href="https://www.chiark.greenend.org.uk/~sgtatham/bugs.html">Simon Tatham, How to Report Bugs Effectively</a>. Data yang tidak dikirim ke AI umum: <a href="https://www.ncsc.gov.uk/blog-post/chatgpt-and-large-language-models-whats-the-risk">NCSC, ChatGPT and LLMs: what's the risk?</a></p></details>
+</section>
+
+<section id="kuis"><h2>Kuis</h2>
+<script type="application/json">
+[
+["Dimas mematikan potongan 5 barang, dan total Wulan menjadi benar. Mengapa itu bukan perbaikan?",["Total Wulan akan kembali salah besok","Promo 5 barang hilang untuk semua pembeli","Kodenya menjadi lebih lambat"],1,"Gejalanya hilang di satu pesanan, tetapi C-03 dan pembeli website menjadi salah."],
+["Checkout di toko yang berjalan rusak setelah rilis. Apa yang dikerjakan pertama?",["Memulihkan layanan, misalnya dengan rollback","Mencari akar masalahnya sampai ketemu","Menulis ulang kode checkout"],0,"Hentikan kerugian pembeli dulu. Penyebabnya dicari setelah itu."],
+["Setelah rollback, toko normal lagi. Apa yang masih harus dilakukan?",["Tidak ada, bug-nya sudah hilang","Menghapus log kejadian","Mencari penyebabnya dan memeriksa data yang telanjur salah"],2,"Rollback memulihkan layanan, bukan memperbaiki kode baru atau data lama."],
+["Mengapa bug perlu dibuat muncul lagi sebelum diperbaiki?",["Agar pembeli percaya","Agar bisa dicoba berulang kali dan dibuktikan sudah hilang","Agar Git mencatatnya"],1,"Tanpa itu, kamu tidak bisa membedakan bug yang hilang dan bug yang sedang tidak muncul."],
+["Mengapa contoh bug dikecilkan menjadi satu wajan dan satu spatula?",["Agar lebih sedikit hal yang harus dicurigai","Agar test berjalan lebih cepat","Agar totalnya lebih kecil"],0,"Setiap hal yang dibuang tanpa menghilangkan bug berarti bukan penyebabnya."],
+["Bug dilaporkan dari server, tetapi tidak muncul di laptopmu. Apa langkah yang tepat?",["Menutup tiketnya","Mengubah kode yang paling dicurigai","Mencari beda versi, data, pengaturan, dan waktunya"],2,"Pasti ada yang berbeda antara kedua tempat. Beda itu petunjuknya."],
+["Sebuah stack trace muncul. Baris mana yang dibuka lebih dulu setelah membaca pesannya?",["Baris at pertama yang menunjuk file kita","Baris at yang paling bawah","Baris yang berawalan node:internal"],0,"Di sanalah program kita berhenti."],
+["ID produk yang salah dibaca dari file, lalu program berhenti saat mengambil harga. Mengapa pembaca file tidak ada di stack trace?",["Stack trace hanya memuat tiga baris","Node.js menyembunyikan nama file","Fungsi itu sudah selesai saat program berhenti"],2,"Stack trace menunjukkan pemanggil saat itu, bukan asal nilai yang buruk."],
+["Tika dan Wulan memesan barang yang sama, tetapi totalnya beda. Apa yang paling berguna dilakukan?",["Mencari apa yang berbeda di antara keduanya","Menghitung ulang pesanan Tika","Menyamakan kedua totalnya"],0,"Pasangan yang hampir sama menyisakan sedikit beda. Di sini hanya jalan masuknya."],
+["Dugaanmu menjelaskan C-01 dan C-04, tetapi tidak cocok dengan C-05. Apa artinya?",["C-05 bisa diabaikan","Penjelasannya belum lengkap atau salah","Data C-05 pasti rusak"],1,"Penjelasan yang benar menerangkan semua contoh, termasuk yang tampak menyimpang."],
+["Bagaimana cara paling aman melihat pesanan sungguhan di database?",["Menyalin seluruh database ke laptop","BEGIN READ ONLY, dengan kolom yang perlu dan LIMIT","SELECT * sambil memperbaiki yang salah"],1,"Database menolak perubahan, dan data pembeli yang tidak perlu tidak ikut terbuka."],
+["Rekanmu butuh data untuk mengulang bug. Apa yang kamu berikan?",["Dump database toko","Foto layar daftar pembeli","Contoh karangan yang memunculkan bug yang sama"],2,"Bug-nya bisa diulang tanpa nama, HP, atau alamat siapa pun."],
+["Jalur data punya 16 tempat. Mengapa pemeriksaan dimulai dari tengah?",["Tempat di tengah paling sering salah","Satu pemeriksaan membuang separuh kemungkinan","Tempat di ujung tidak bisa diperiksa"],1,"Dengan membelah dua, sekitar empat pemeriksaan sudah cukup."],
+["calculateTotal memberi hasil benar saat diberi angka langsung. Apa kesimpulannya?",["Masukan dari impor yang perlu diperiksa","Bug-nya sudah hilang","Aturan potongannya harus diganti"],0,"Hitungannya benar jika masukannya benar, jadi lihat masukan yang sungguhan."],
+["Mana dugaan yang bisa diuji?",["Ada yang aneh di bagian impor","Kodenya kurang rapi","Jumlah dari impor berupa teks, bukan angka"],2,"Dugaan itu meramalkan sesuatu yang bisa dilihat, sehingga bisa gugur."],
+["Percobaan pertama tidak berpengaruh. Apa yang dilakukan sebelum percobaan kedua?",["Mengembalikan perubahannya","Membiarkannya, siapa tahu berguna","Menambah dua perubahan sekaligus"],0,"Kalau perubahan menumpuk, kamu tidak tahu mana yang berpengaruh."],
+["Log mencetak \"quantity 2\", dan terlihat benar. Mengapa itu menyesatkan?",["Log selalu terlambat satu baris","Teks \"2\" dan angka 2 tampak sama di dalam kalimat","Angka 2 dibulatkan oleh Node.js"],1,"Cetak object-nya utuh. Teks akan tampil dengan tanda kutip."],
+["Mengapa 0 + \"1\" + \"2\" menghasilkan \"012\"?",["Tanda + menyambung jika salah satunya teks","Node.js salah menghitung","Angka 0 selalu dicetak di depan"],0,"Tanda * mengubah teks menjadi angka, sedangkan + menyambungnya."],
+["Kapan debugger lebih cocok daripada log sementara?",["Saat melihat pola dari ribuan pesanan","Saat aplikasi sedang melayani pembeli","Saat ingin memeriksa satu kasus dari dekat"],2,"Program berhenti di breakpoint, dan semua variabelnya bisa dilihat."],
+["Apa bahaya port debugger yang terbuka ke internet?",["Orang luar bisa menjalankan kode di aplikasimu","Log menjadi terlalu panjang","Tagihan server langsung naik"],0,"Debugger bisa menjalankan ungkapan apa pun. Jangan membukanya di server."],
+["Kapan git bisect bisa dipakai?",["Saat kodenya belum pernah di-commit","Saat ada versi lama yang diketahui benar","Saat bug-nya sudah ada sejak commit pertama"],1,"Git butuh satu versi baik dan satu versi buruk untuk dibelah dua."],
+["git bisect run menuduh commit yang hanya mengubah README. Apa yang paling mungkin?",["README memang merusak total","Git salah menghitung urutan commit","Perintah ujinya gagal karena hal lain"],2,"Misalnya container mati, sehingga semua commit dijawab buruk. Coba perintahnya dengan tangan dulu."],
+["Mengapa Number() di countItems bukan perbaikan akar?",["Number() tidak bisa membaca teks","Teksnya tetap beredar dan bisa mengenai fungsi lain","Totalnya tetap Rp145.000"],1,"Data dari luar sebaiknya diperiksa di pintu masuk, sebelum menyebar."],
+["tsc lulus walaupun jumlahnya teks. Apa penyebabnya?",["tsc tidak memeriksa angka","File CSV tidak bisa diberi tipe","readRows mengembalikan any, jadi tidak diperiksa"],2,"any mematikan pemeriksaan untuk semua yang memakainya."],
+["Kodenya sudah diperbaiki. Bagaimana dengan tiga pesanan yang totalnya telanjur salah?",["Ikut benar dengan sendirinya","Dihitung dampaknya, lalu pemilik toko yang memutuskan","Langsung dihapus agar bersih"],1,"Perbaikan kode tidak mengubah data lama, dan mengubah total adalah keputusan bisnis."],
+["Bagian mana yang paling membantu di laporan bug?",["Cara mengulang, hasil sekarang, dan hasil yang seharusnya","Nama orang yang menulis kodenya","Kalimat bahwa ini sangat mendesak"],0,"Dengan itu, orang lain bisa langsung melihat bug yang sama."],
+["Mana yang aman ditanyakan ke AI umum?",["Isi .env beserta pesan error-nya","Potongan fungsi kecil dengan data karangan","Log lengkap hari ini agar jawabannya tepat"],1,"Pertanyaanmu terkirim ke perusahaan lain. Contoh terkecil biasanya sudah cukup."],
+["AI menyebut penyebab bug dengan sangat yakin. Apa yang kamu lakukan?",["Menempel perbaikannya lalu merilis","Mengabaikannya, karena AI selalu salah","Mengujinya dengan satu percobaan, seperti dugaan lain"],2,"Nada yakin bukan bukti. Percobaan yang menentukan."],
+["Ulangan pelajaran 2: Perubahan percobaan di price.ts belum di-commit. Bagaimana membuangnya?",["git restore src/orders/price.ts","git push","git log src/orders/price.ts"],0,"File kembali ke isi commit terakhir."],
+["Ulangan pelajaran 2: Mengapa commit yang kecil menolong saat mencari bug?",["Commit kecil tidak bisa berisi bug","Git menghapus commit yang besar","Penyebabnya mudah ditemukan di antara sedikit perubahan"],2,"git bisect hanya menunjuk commit. Makin kecil isinya, makin cepat dibaca."],
+["Ulangan pelajaran 6: Apa yang dilakukan dengan data dari file sebelum dipakai?",["Langsung dipakai, karena tsc sudah lulus","Diperiksa dan diubah ke tipe yang benar","Diberi tipe any agar tidak error"],1,"Tipe hilang saat program berjalan, jadi isi file harus diperiksa oleh kode."],
+["Ulangan pelajaran 14: Kapan test untuk sebuah bug ditulis?",["Sebelum diperbaiki, dan harus terlihat merah dulu","Setelah rilis berikutnya","Hanya jika bug-nya muncul dua kali"],0,"Merah membuktikan test itu menangkap bug-nya. Hijau membuktikan perbaikannya."]
+]
+</script>
+</section>
+
+<section id="sumber"><h2>Sumber dan lanjutan</h2>
+<p>Mulai dari <a href="https://web.mit.edu/6.031/www/sp22/classes/13-debugging/">MIT 6.031, Debugging</a>, yang memakai contoh TypeScript dan punya latihan. Lalu <a href="https://git-scm.com/docs/git-bisect">dokumentasi git bisect</a>, terutama contoh di bagian akhirnya. Untuk debugger dengan tombol, ikuti <a href="https://code.visualstudio.com/docs/nodejs/nodejs-debugging">panduan debugging Node.js di VS Code</a>. Sebelum menulis laporan bug berikutnya, baca <a href="https://www.chiark.greenend.org.uk/~sgtatham/bugs.html">How to Report Bugs Effectively</a>. Semuanya berbahasa Inggris.</p>
+<p>Lembar Ringkasan untuk dibuka sambil bekerja: <a href="../index.html#l7">Mencari masalah</a>.</p>
+<p>Pelajaran berikutnya, <a href="16-transaction-database.html">Transaction database</a>, membahas bug yang tidak muncul saat dicoba sendirian: dua pembeli mendapat wajan terakhir yang sama.</p>
+</section>
+
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+<nav class="pager" aria-label="Pindah pelajaran">
+<a href="14-red-green-refactor.html"><span>Sebelumnya</span>14. Red-green-refactor</a>
+<a href="16-transaction-database.html"><span>Berikutnya</span>16. Transaction database</a>
+</nav>
+</div>
+</article>
+</body>
+</html>
