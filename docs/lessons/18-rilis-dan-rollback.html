@@ -1,0 +1,800 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>18. Rilis dan rollback: versi baru dengan jalan mundur</title>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/site.js"></script>
+</head>
+<body>
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Babak 1: Toko kecil · Pelajaran 18 · Peran Utama: DevOps</div>
+<h1>Rilis dan rollback: versi baru dengan jalan mundur</h1>
+<p class="meta">Buka lagi bila perlu: <a href="02-git.html">2. Git</a>, <a href="05-docker-dasar.html">5. Docker dasar</a>, <a href="17-menyiapkan-server.html">17. Menyiapkan server</a></p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="kasus"><h2>Kasus</h2>
+<p>Toko sudah buka dua minggu. Jumat pukul 16.40, Dimas memasang perubahan kecil: setelah memesan, pembeli mendapat tautan chat yang sudah berisi nomor pesanannya. Ia membuka katalog, semuanya tampil, lalu ia pulang. Pukul 19.10 Tika mengirim chat. Ia sudah tiga kali memuat ulang halaman dan menekan "Pesan". Layarnya selalu berkata "Kami belum tahu apakah pesananmu masuk".</p>
+<ul class="talk">
+<li><b>Bu Ratna</b><span>Sejak sore tidak ada yang berhasil memesan. Kembalikan saja ke yang kemarin.</span></li>
+<li><b>Dimas</b><span>Yang kemarin sudah tertimpa. Saya harus membuatnya lagi dari kode lama.</span></li>
+<li><b>Bu Ratna</b><span>Berapa lama? Ini jam orang belanja.</span></li>
+<li><b>Dimas</b><span>Belum tahu. Di laptop saya tadi jalan, jadi saya cari dulu apa bedanya.</span></li>
+</ul>
+<p>Checkout baru pulih pukul 19.35. Enam pembeli gagal selama hampir tiga jam. Ini perubahan yang dipasang Dimas. Ada satu file baru, <code>src/orders/chat-url.ts</code>:</p>
+<pre>// Tautan chat yang sudah berisi nomor pesanan.
+export function chatUrl(orderId: number): string {
+  const url = new URL(process.env.CHAT_URL!);
+  url.searchParams.set("text", `Pesanan ${orderId}`);
+  return url.href;
+}</pre>
+<p>File itu dipakai di <code>src/server.ts</code>, pada alamat <code>POST /orders</code>:</p>
+<pre>const created = await createOrder(order, "website");
+sendJson(response, 201, {
+  ...created, chat_url: chatUrl(created.id),
+});</pre>
+<p>Laptop Dimas punya environment variable <code>CHAT_URL</code>. Server tidak. Tanda <code>!</code> menyuruh TypeScript percaya bahwa nilainya selalu ada, jadi pemeriksaan tipe pun lulus. Di server, <code>new URL(undefined)</code> gagal pada setiap pesanan. Itu terjadi <b>setelah</b> pesanannya tersimpan.</p>
+<p>Tugasmu: membuat cara merilis yang memperlihatkan kesalahan seperti ini lebih awal, dan bisa mundur dalam hitungan detik.</p>
+<p class="note"><b>Rilis</b>: memasang versi baru sehingga dipakai pembeli. <b>Rollback</b>: memasang kembali versi sebelumnya. Jam dan jumlah pembeli adalah estimasi cerita. Kerusakannya kami ulang di server uji, dan hasil perintah di halaman ini disalin dari sana.</p>
+</section>
+
+<section id="pilihan"><h2>Pilihan yang tersedia</h2>
+<p>Ini cara yang biasa dipakai untuk memasang dan membatalkan versi, diurutkan kira-kira dari yang paling sedikit menambah pekerjaan dan biaya. Baris hijau adalah pilihan ideal untuk kasus ini.</p>
+<div class="scroll"><table>
+<tr><th>Pilihan</th><th>Alasan dipilih</th><th>Konsekuensi</th><th>Di kasus ini</th></tr>
+<tr><td><b>Mengedit langsung di server</b></td><td>Selesai dalam satu menit, tanpa alat apa pun</td><td>Tidak tercatat di Git, tidak diuji, dan hilang saat container dibuat ulang</td><td>Dicoba pertama</td></tr>
+<tr><td><b><code>git pull</code> di server</b></td><td>Kodenya tercatat, dan satu perintah mengambil semuanya</td><td>Server harus bisa membuka repository dan membangun image sendiri. Mundur berarti membangun ulang saat toko sedang rusak.</td><td>Cara Dimas sekarang, dicoba kedua</td></tr>
+<tr class="ideal"><td><b>Image bertanda versi, rollback ke tanda sebelumnya</b></td><td>Yang dicoba sama persis dengan yang dirilis. Versi lama masih ada, jadi mundur hanya berarti mengganti nomor.</td><td>Perlu skrip dan disiplin nomor versi. Isi database tidak ikut mundur.</td><td><b>Pilihan ideal</b>: sekitar satu hari kerja, tagihan tetap Rp380 ribu</td></tr>
+<tr><td><b>Memperbaiki maju</b></td><td>Tidak ada langkah mundur. Kesalahan ditutup dengan versi yang lebih baru.</td><td>Pembeli menunggu sampai penyebabnya ditemukan, diperbaiki, dan diuji. Perbaikan terburu-buru bisa salah lagi.</td><td>Dipakai <b>sesudah</b> rollback, atau jika mundur tidak mungkin</td></tr>
+<tr><td><b>Blue-green</b></td><td>Versi lama dan baru sama-sama menyala. Pindah dan mundur cukup dengan mengalihkan pengunjung.</td><td>Butuh tempat untuk dua aplikasi, dan database harus cocok untuk keduanya</td><td>Belum perlu, karena mati satu detik masih bisa diterima</td></tr>
+<tr><td><b>Canary</b></td><td>Versi baru diberikan kepada sebagian kecil pembeli dulu, jadi kerusakannya terbatas</td><td>Butuh pembagi pengunjung dan pemantauan yang membandingkan kedua versi</td><td>Belum berguna: dari 20 pesanan sehari, 5% hanya satu pesanan</td></tr>
+</table></div>
+<p>Untuk memilih, ajukan tiga pertanyaan:</p>
+<ol>
+<li>Kalau versi ini rusak, berapa menit sampai pembeli bisa memesan lagi?</li>
+<li>Apakah yang berjalan di server sama persis dengan yang sudah dicoba?</li>
+<li>Apa yang tidak ikut kembali saat kita mundur?</li>
+</ol>
+<p class="note"><b>Satu hari kerja</b> adalah estimasi cerita.</p>
+</section>
+
+<section id="coba"><h2>Coba yang termurah dulu</h2>
+<p>Jumat malam, Dimas ingin membetulkan satu baris langsung di dalam container. Kami mengulangnya di server uji:</p>
+<pre>$ sudo docker compose exec -u root app sed -i \
+    's|process.env.CHAT_URL!|"https://chat.example.com/sudut-dapur"|' \
+    src/orders/chat-url.ts
+$ sudo docker compose restart app</pre>
+<p>Pesanan berikutnya dijawab 201. Selesai dalam semenit! Lalu container dibuat ulang, seperti yang terjadi pada rilis berikutnya atau saat setelannya berubah:</p>
+<pre>$ sudo docker compose up -d --force-recreate --wait app
+$ curl --json @order.json http://127.0.0.1:3000/orders
+{"error":"Terjadi gangguan","code":"internal_error",
+ "request_id":"9305d70b-..."}</pre>
+<p>Kerusakannya kembali, karena container baru selalu dimulai dari isi image. Perbaikan tadi tidak ada di Git, jadi orang lain juga tidak tahu bahwa server pernah berbeda.</p>
+<p>Percobaan kedua memakai Git. Di folder kode di server, commit yang salah dibatalkan dengan <a href="02-git.html#k-batal"><code>git revert</code></a>, lalu image dibangun ulang:</p>
+<pre>$ git revert --no-edit HEAD
+$ sudo docker build -t toko-app:1.0.0 .
+$ cd /srv/toko &amp;&amp; sudo docker compose up -d --wait</pre>
+<p>Ini berhasil, dan perubahannya tercatat. Dengan cara inilah Dimas memulihkan toko. Namun, ada tiga masalah:</p>
+<ul>
+<li><b>Versi lama tidak pernah disimpan.</b> Kemarin <code>toko-app:1.0.0</code> berisi kode yang benar. Pukul 16.40 nama yang sama menunjuk ke kode yang rusak. Tidak ada apa pun untuk dituju saat mundur.</li>
+<li><b>Mundur bergantung pada membangun.</b> Di laptop kami selesai dalam 2 detik. Di server 1 vCPU bisa lebih lama, dan gagal sama sekali jika internet atau tempat unduhan library sedang mati.</li>
+<li><b>Tidak ada yang memeriksa checkout.</b> Katalog tampil bukan bukti bahwa orang bisa memesan.</li>
+</ul>
+<p>Jadi perbaikan langsung di server belum cukup, dan <code>git pull</code> menolong separuh jalan. Yang kurang adalah hasil jadi yang disimpan per versi.</p>
+<div class="quote"><b>Bu Ratna <span>Pemilik toko</span></b>Kalau taplak yang baru ternyata luntur, saya pasang lagi yang lama dari lemari. Saya tidak menunggu yang lama ditenun ulang.</div>
+</section>
+
+<section id="konsep"><h2>Konsep: rilis dan rollback</h2>
+<p>Rilis yang aman tidak menjanjikan bahwa versi baru selalu benar. Yang dijanjikan ada dua: kesalahan terlihat cepat, dan jalan kembali sudah siap <b>sebelum</b> kamu maju. Beginilah jalannya satu versi:</p>
+<div class="scroll"><svg width="452" height="300" viewBox="0 0 452 300" role="img" aria-label="Alur rilis. Tag Git v1.1.1 di laptop menjadi image toko-app 1.1.1. Image yang sama dikirim ke server, dijalankan di staging, lalu di production. Jika production rusak, versi 1.0.0 yang masih disimpan dipasang kembali." fill="none" stroke="currentColor" stroke-width="1.4" font-size="13">
+<defs><marker id="panah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor" stroke="none"></path></marker></defs>
+<rect x="2" y="2" width="448" height="92" rx="8" stroke-dasharray="6 5"></rect>
+<text x="12" y="20" fill="currentColor" stroke="none" font-weight="600">Laptop: development</text>
+<rect x="24" y="32" width="170" height="48" rx="6"></rect>
+<text x="109" y="52" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">Tag Git</text>
+<text x="109" y="69" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">v1.1.1</text>
+<rect x="258" y="32" width="170" height="48" rx="6"></rect>
+<text x="343" y="52" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">Image</text>
+<text x="343" y="69" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">toko-app:1.1.1</text>
+<path d="M194 56H256" marker-end="url(#panah)"></path>
+<path d="M343 80V154H196" marker-end="url(#panah)"></path>
+<text x="334" y="112" text-anchor="end" fill="currentColor" stroke="none" font-size="12">kirim satu kali</text>
+<rect x="2" y="120" width="448" height="178" rx="8" stroke-dasharray="6 5"></rect>
+<text x="440" y="138" text-anchor="end" fill="currentColor" stroke="none" font-weight="600">Server</text>
+<rect x="24" y="130" width="170" height="48" rx="6"></rect>
+<text x="109" y="150" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">Staging</text>
+<text x="109" y="167" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">1.1.1, data karangan</text>
+<path d="M109 178V232" marker-end="url(#panah)"></path>
+<text x="117" y="210" fill="currentColor" stroke="none" font-size="12">lulus, image yang sama</text>
+<rect x="24" y="234" width="170" height="48" rx="6"></rect>
+<text x="109" y="254" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">Production</text>
+<text x="109" y="271" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">1.1.1, pembeli asli</text>
+<rect x="282" y="234" width="146" height="48" rx="6"></rect>
+<text x="355" y="254" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">Versi lama</text>
+<text x="355" y="271" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">1.0.0, disimpan</text>
+<path d="M282 258H196" marker-end="url(#panah)"></path>
+<text x="239" y="250" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">rollback</text>
+</svg></div>
+<div class="scroll"><table>
+<tr><th>Pertanyaan</th><th>Dibahas di</th></tr>
+<tr><td>Di mana versi baru dicoba?</td><td>Tiga lingkungan, Staging di server</td></tr>
+<tr><td>Apa yang dikirim, dan bagaimana membedakan versi?</td><td>Image bertanda versi</td></tr>
+<tr><td>Mengapa jalan di laptop tetapi gagal di server?</td><td>Konfigurasi per lingkungan</td></tr>
+<tr><td>Bagaimana tahu versi baru sehat?</td><td>Health check dan smoke test</td></tr>
+<tr><td>Apa urutannya?</td><td>Langkah rilis, Daftar periksa</td></tr>
+<tr><td>Kapan mundur, dan bagaimana?</td><td>Rollback, Memperbaiki maju</td></tr>
+<tr><td>Apa yang tidak bisa mundur?</td><td>Database</td></tr>
+<tr><td>Kapan merilis, dan siapa yang diberi tahu?</td><td>Waktu rilis, Catatan rilis</td></tr>
+</table></div>
+
+<h3 id="k-lingkungan">Tiga lingkungan: development, staging, production</h3>
+<p><b>Lingkungan</b> (environment) adalah satu tempat aplikasi berjalan, lengkap dengan database dan setelannya sendiri.</p>
+<div class="scroll"><table>
+<tr><th>Lingkungan</th><th>Gunanya</th><th>Di Sudut Dapur</th><th>Datanya</th></tr>
+<tr><td><b>Development</b></td><td>Menulis dan mencoba kode</td><td>Laptop Dimas</td><td>Karangan, boleh dihapus kapan saja</td></tr>
+<tr><td><b>Staging</b></td><td>Latihan rilis di tempat yang semirip mungkin dengan production</td><td>Folder kedua di server yang sama, dinyalakan saat akan merilis</td><td>Karangan</td></tr>
+<tr><td><b>Production</b></td><td>Dipakai pembeli sungguhan</td><td><code>/srv/toko</code> di server</td><td>Pesanan sungguhan</td></tr>
+</table></div>
+<p>Staging berguna karena <b>mirip</b>: Linux yang sama, cara menjalankan yang sama, dan image yang sama. Laptop Dimas berbeda dalam hal yang tidak ia sadari, yaitu satu environment variable.</p>
+<p>Tiga aturan menjaga ketiganya tetap terpisah:</p>
+<ul>
+<li><b>Database dan password masing-masing.</b> Percobaan di staging tidak boleh bisa menyentuh pesanan sungguhan.</li>
+<li><b>Jangan menyalin data production ke staging.</b> Isinya nama, HP, dan alamat pembeli, sedangkan staging biasanya dijaga lebih longgar. Pakai data karangan.</li>
+<li><b>Jangan membuka staging ke internet.</b> Pembeli bisa salah masuk dan memesan di sana.</li>
+</ul>
+<p>Staging tetap tidak sama persis dengan production. Datanya lebih sedikit dan pengunjungnya hampir tidak ada. Karena itu production juga diperiksa setelah rilis.</p>
+
+<h3 id="k-versi">Image bertanda versi: hasil jadi yang disimpan</h3>
+<p>Satu nomor dipakai di dua tempat. Di Git ada tag <code>v1.1.1</code>, dan di Docker ada image <code>toko-app:1.1.1</code>. Jadi dari container yang berjalan kamu selalu bisa menemukan kodenya, dan sebaliknya.</p>
+<p>Nomornya terdiri dari tiga angka. Cara ini disebut <b>semantic versioning</b>:</p>
+<div class="scroll"><table>
+<tr><th>Bagian</th><th>Naik jika</th><th>Contoh</th></tr>
+<tr><td>Angka ketiga</td><td>Memperbaiki kesalahan</td><td>1.1.0 menjadi 1.1.1</td></tr>
+<tr><td>Angka kedua</td><td>Menambah kemampuan, yang lama tetap jalan</td><td>1.0.0 menjadi 1.1.0</td></tr>
+<tr><td>Angka pertama</td><td>Mengubah sesuatu yang <a href="12-merancang-api.html#k-berubah">merusak pemakai API</a></td><td>1.4.2 menjadi 2.0.0</td></tr>
+</table></div>
+<p><b>Nomor yang sudah dipakai tidak pernah dipakai lagi</b>, juga jika versinya ternyata rusak. Versi 1.1.0 tetap berarti versi yang merusak checkout, dan perbaikannya bernama 1.1.1. Kalau nomor boleh ditimpa, kita kembali ke Jumat malam. Tag <code>latest</code> punya masalah yang sama: tidak ada yang tahu isinya hari ini.</p>
+<h4>Skrip pembuat image</h4>
+<p>Simpan sebagai <code>ops/build-image.sh</code> di repository <code>toko-web</code>, lalu jalankan <code>chmod +x ops/build-image.sh</code>:</p>
+<pre>#!/usr/bin/env bash
+# Di laptop: ops/build-image.sh 1.1.1
+# Membuat toko-app-1.1.1.tar.gz dari tag Git v1.1.1.
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+
+version="${1:?tulis versinya, misalnya 1.1.1}"
+image="toko-app:$version"
+file="toko-app-$version.tar.gz"
+
+if ! git rev-parse -q --verify "refs/tags/v$version" &gt; /dev/null
+then
+  echo "Tag v$version belum ada di Git." &gt;&amp;2; exit 1
+fi
+if docker image inspect "$image" &gt; /dev/null 2&gt;&amp;1; then
+  echo "$image sudah ada. Pakai nomor baru." &gt;&amp;2; exit 1
+fi
+
+git archive "v$version" |
+  docker build --pull --platform "${PLATFORM:-linux/amd64}" \
+    -t "$image" -
+docker save "$image" | gzip &gt; "$file"
+echo "Siap dikirim: $file"</pre>
+<div class="scroll"><table>
+<tr><th>Bagian</th><th>Yang dicegah</th></tr>
+<tr><td>Memeriksa tag Git</td><td>Merilis kode yang belum punya nama</td></tr>
+<tr><td>Memeriksa nama image</td><td>Menimpa versi lama, seperti pada Kasus</td></tr>
+<tr><td><code>git archive v1.1.1</code></td><td>Terbawanya perubahan yang belum di-commit. Yang dikeluarkan hanya isi tag itu.</td></tr>
+<tr><td><code>--pull</code></td><td>Memakai <code>node:24-alpine</code> lama yang belum ditambal</td></tr>
+<tr><td><code>--platform linux/amd64</code></td><td>Image untuk prosesor yang salah. Mac baru memakai ARM, sedangkan VPS kebanyakan <code>amd64</code>.</td></tr>
+<tr><td><code>docker save</code></td><td>Membangun ulang di server. Image menjadi satu file yang bisa dikirim.</td></tr>
+</table></div>
+<p>Tambahkan <code>*.tar.gz</code> ke <code>.gitignore</code>. Beginilah pemakaiannya. Percobaan pertama ditolak, karena tag-nya terlupa:</p>
+<pre>$ ops/build-image.sh 1.1.1
+Tag v1.1.1 belum ada di Git.
+$ git tag -a v1.1.1 -m "Perbaiki checkout: CHAT_URL wajib diisi"
+$ ops/build-image.sh 1.1.1
+...
+Siap dikirim: toko-app-1.1.1.tar.gz
+$ ops/build-image.sh 1.1.1
+toko-app:1.1.1 sudah ada. Pakai nomor baru.</pre>
+<p>File itu berukuran 60 MB. Jika container di server langsung mati dengan pesan <code>exec format error</code>, prosesornya tidak cocok. Periksa server dengan <code>uname -m</code>: <code>x86_64</code> berarti <code>linux/amd64</code>, dan <code>aarch64</code> berarti <code>linux/arm64</code>. Pesan yang sama saat membangun berarti Docker di laptopmu belum bisa meniru prosesor lain.</p>
+<h4>Mengapa tidak memakai registry?</h4>
+<p>Mengirim lewat <a href="05-docker-dasar.html#k-registry">registry</a> adalah cara yang umum. Laptop melakukan <code>push</code>, server melakukan <code>pull</code>, dan hanya layer yang berubah yang dikirim. Untuk itu server perlu login ke registry, dan ada satu layanan lagi yang bisa mati atau ditagih. Dengan satu server dan satu orang yang merilis, <code>scp</code> cukup. Registry menjadi sepadan saat servernya bertambah, atau saat image dibuat oleh mesin seperti di <a href="../index.html#p22">pelajaran 22</a>. Nomor versi dan langkah lainnya tidak berubah.</p>
+
+<h3 id="k-konfigurasi">Konfigurasi per lingkungan: di luar image</h3>
+<p>Image yang sama harus bisa berjalan di staging dan production. Jadi semua yang <b>berbeda</b> di antara keduanya diletakkan di luar image, sebagai environment variable. Kalau alamat atau password ikut ditulis di kode, setiap lingkungan butuh image sendiri, dan yang kamu coba bukan lagi yang kamu rilis.</p>
+<div class="scroll"><table>
+<tr><th>Nama di <code>.env</code></th><th>Production</th><th>Staging</th></tr>
+<tr><td><code>PROJECT</code></td><td><code>toko</code></td><td><code>toko-staging</code></td></tr>
+<tr><td><code>APP_VERSION</code></td><td>Versi yang berjalan</td><td>Versi yang dicoba</td></tr>
+<tr><td><code>APP_PORT</code></td><td>3000</td><td>4000</td></tr>
+<tr><td><code>ADMIN_PORT</code></td><td>3002</td><td>4002</td></tr>
+<tr><td><code>DB_PASSWORD</code></td><td>Rahasia</td><td>Rahasia yang <b>berbeda</b></td></tr>
+<tr><td><code>CHAT_URL</code></td><td>Chat toko</td><td>Chat percobaan</td></tr>
+</table></div>
+<p>Di <a href="17-menyiapkan-server.html#k-rahasia">pelajaran 17</a>, versi dan port masih tertulis langsung di <code>ops/compose.yaml</code>. Ganti dengan nama variabel, supaya satu file cocok untuk kedua lingkungan. Isinya menjadi:</p>
+<pre>name: ${PROJECT:?}
+
+services:
+  app:
+    image: toko-app:${APP_VERSION:?}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: "postgres://postgres:${DB_PASSWORD:?}@db:5432/toko"
+      CHAT_URL: "${CHAT_URL:?}"
+    ports:
+      - "127.0.0.1:${APP_PORT:?}:3000"
+      - "127.0.0.1:${ADMIN_PORT:?}:3002"
+    volumes:
+      - ./photos:/app/photos
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:3000/health"]
+      interval: 10s
+      start_period: 30s
+      start_interval: 1s
+
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: toko
+      POSTGRES_PASSWORD: "${DB_PASSWORD:?}"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+
+volumes:
+  db-data:</pre>
+<ul>
+<li><code>${NAMA:?}</code> membuat Compose berhenti jika nilainya kosong. <code>PROJECT</code> yang terlupa di staging, misalnya, tidak akan diam-diam memakai nama production dan mengganti containernya.</li>
+<li><code>start_period</code> dan <code>start_interval</code> membuat healthcheck berjalan setiap detik selama aplikasi baru mulai. Kalau tidak, setiap rilis menunggu sepuluh detik hanya untuk pemeriksaan pertama.</li>
+<li><code>CHAT_URL</code> baru ditambahkan bersama versi 1.1.1. Baris inilah yang hilang pada Kasus.</li>
+</ul>
+<h4>Periksa saat mulai, bukan saat dipakai</h4>
+<p>Kesalahan Dimas menunggu sampai pembeli pertama. Lebih baik aplikasi menolak menyala. Baca semua konfigurasi di satu file, <code>src/config.ts</code>, yang dijalankan begitu aplikasi mulai:</p>
+<pre>// Dibaca sekali saat aplikasi mulai. Yang salah langsung
+// menghentikan aplikasi, bukan menunggu pembeli pertama.
+function required(name: string): string {
+  const value = process.env[name];
+  if (!value) throw new Error(`${name} belum diisi`);
+  return value;
+}
+
+export const config = {
+  databaseUrl: required("DATABASE_URL"),
+  chatUrl: new URL(required("CHAT_URL")).href,
+};</pre>
+<p>Lalu <code>chat-url.ts</code> memakai <code>new URL(config.chatUrl)</code>, dan <code>db.ts</code> memakai <code>config.databaseUrl</code>. Aplikasi yang menolak menyala terdengar lebih buruk, tetapi kebalikannya yang benar: skrip rilis melihatnya dalam hitungan detik, sedangkan checkout yang rusak baru terlihat setelah pembeli mengeluh.</p>
+<p>Catat setiap nama baru di <code>.env.example</code>, tanpa nilai rahasianya. Perubahan pada file itu adalah tanda untuk siapa pun yang merilis: <b>isi dulu nilainya di server</b>.</p>
+<p class="note"><b>Konfigurasi</b> yang dimaksud di sini hanya yang berbeda antarlingkungan. Aturan toko yang sama di mana-mana, misalnya batas transfer 24 jam, tetap di kode, supaya ikut diuji dan ikut mundur bersama versinya.</p>
+
+<h3 id="k-smoke">Health check dan smoke test: hidup, lalu berguna</h3>
+<p>Ada dua pemeriksaan dengan pertanyaan yang berbeda:</p>
+<div class="scroll"><table>
+<tr><th></th><th>Health check</th><th>Smoke test</th></tr>
+<tr><td>Pertanyaannya</td><td>Apakah aplikasi hidup dan databasenya terhubung?</td><td>Apakah hal terpenting bisa dilakukan pembeli?</td></tr>
+<tr><td>Dijalankan</td><td>Docker, terus-menerus</td><td>Kamu atau skrip, sekali setelah rilis</td></tr>
+<tr><td>Yang dipanggil</td><td><code>/health</code></td><td>Katalog, produk, dan pesanan</td></tr>
+<tr><td>Pada versi 1.1.0 yang rusak</td><td><b>Lulus</b></td><td>Gagal, <b>jika</b> pesanan ikut dicoba</td></tr>
+</table></div>
+<p>Lihat baris terakhir. Beginilah versi rusak itu menjawab <code>/health</code>, lalu pesanan:</p>
+<pre>$ curl http://127.0.0.1:3000/health
+{"status":"ok"}
+$ curl --json @order.json http://127.0.0.1:3000/orders
+{"error":"Terjadi gangguan","code":"internal_error",
+ "request_id":"19ca978a-..."}</pre>
+<p><b>Smoke test</b> adalah pemeriksaan pendek atas jalur yang paling penting. Ini bukan pengganti test lengkap, hanya memastikan tidak ada "asap" setelah mesin dinyalakan. Simpan sebagai <code>ops/smoke-test.sh</code>:</p>
+<pre>#!/usr/bin/env bash
+# ./smoke-test.sh http://127.0.0.1:3000
+# --order ikut membuat satu pesanan sungguhan.
+set -uo pipefail
+shop="${1:?tulis alamat tokonya}"
+failed=0
+
+check() {
+  local name="$1" expected="$2" status
+  shift 2
+  status="$(curl -sS -m 10 -o /dev/null -w '%{http_code}' "$@")"
+  if [ "$status" = "$expected" ]; then echo "OK     $name"
+  else
+    echo "GAGAL  $name: $status, seharusnya $expected"; failed=1
+  fi
+}
+
+check "health" 200 "$shop/health"
+check "katalog" 200 "$shop/products?limit=1"
+check "satu produk" 200 "$shop/products/1"
+check "pesanan kosong ditolak" 400 --json '{}' "$shop/orders"
+
+if [ "${2:-}" = "--order" ]; then
+  check "pesanan lengkap" 201 --json '{
+    "name": "Uji rilis", "phone": "0000-0000-0000",
+    "address": "Pesanan uji, jangan dikirim",
+    "items": [{ "product_id": 3, "quantity": 1 }]
+  }' "$shop/orders"
+fi
+
+exit "$failed"</pre>
+<p>Setiap baris menyebut status yang <b>diharapkan</b>. Pesanan kosong memang harus ditolak dengan 400. Itu membuktikan alamatnya hidup dan pemeriksaan isian bekerja, tanpa meninggalkan pesanan.</p>
+<p>Skrip ini memakai alamat API dari <a href="12-merancang-api.html">pelajaran 12</a>. Kalau <a href="13-halaman-web-interaktif.html">halaman toko</a> sudah ikut dirilis, tambahkan dua baris <code>check</code> untuk <code>/</code> dan <code>/checkout?item=1</code>. Keduanya harus menjawab 200.</p>
+<h4>Pesanan sungguhan di production?</h4>
+<p>Pesanan kosong tidak akan menemukan kesalahan Dimas, karena ditolak sebelum sampai ke <code>chatUrl</code>. Hanya pesanan lengkap yang menemukannya, tetapi pesanan lengkap mengurangi stok dan muncul di halaman admin. Pembagiannya:</p>
+<ul>
+<li><b>Di staging</b>, selalu jalankan dengan <code>--order</code>. Datanya karangan.</li>
+<li><b>Di production</b>, skrip menjalankan yang tanpa pesanan. Setelah itu <b>satu orang memesan satu barang lewat halaman toko</b> dengan nama "Uji rilis", lalu Bu Ratna membatalkannya di halaman admin, sehingga stoknya kembali.</li>
+</ul>
+<p>Langkah kedua terasa merepotkan. Biayanya beberapa menit, dan pada Jumat itu cukup untuk mencegah enam pembeli gagal.</p>
+
+<h3 id="k-staging">Staging di server: folder kedua, tanpa server baru</h3>
+<p>Server staging terpisah akan menambah tagihan. Beban toko masih kecil, jadi staging cukup menjadi project Compose kedua di server yang sama. Dalam uji kami keduanya berjalan berdampingan:</p>
+<pre>$ sudo docker ps --format '{{.Names}} {{.Image}} {{.Ports}}'
+toko-staging-app-1 toko-app:1.1.0 127.0.0.1:4000-&gt;3000/tcp, ...
+toko-staging-db-1 postgres:17 5432/tcp
+toko-app-1 toko-app:1.0.0 127.0.0.1:3000-&gt;3000/tcp, ...
+toko-db-1 postgres:17 5432/tcp</pre>
+<p>Siapkan sekali saja. Sebelumnya, kirim folder <code>ops</code> dan <code>db</code> dengan <code>scp -r</code> ke folder rumah <code>dimas</code>:</p>
+<pre>sudo install -d -m 750 -o dimas -g dimas /srv/toko-staging
+sudo install -d -o 1000 -g 1000 /srv/toko-staging/photos
+cp ~/ops/{compose.yaml,release.sh,smoke-test.sh} \
+  /srv/toko-staging/
+cd /srv/toko-staging
+(umask 077; cat &gt; .env &lt;&lt;EOF
+PROJECT=toko-staging
+APP_PORT=4000
+ADMIN_PORT=4002
+CHAT_URL=https://chat.example.com/uji
+APP_VERSION=1.0.0
+DB_PASSWORD=$(openssl rand -hex 32)
+EOF
+)
+sudo docker compose up -d --wait db
+cat ~/db/schema.sql ~/db/seed.sql |
+  sudo docker compose exec -T db \
+  psql -q -v ON_ERROR_STOP=1 -U postgres -d toko</pre>
+<p><code>exec -T</code> diperlukan karena isi file dikirim lewat pipe, bukan diketik. <code>release.sh</code> dibahas di bagian berikutnya.</p>
+<p>Di production, tambahkan nama yang belum ada ke <code>/srv/toko/.env</code>. <b>Jangan mengganti <code>DB_PASSWORD</code>-nya</b>, karena database sudah memakai yang lama:</p>
+<pre>PROJECT=toko
+APP_PORT=3000
+ADMIN_PORT=3002
+CHAT_URL=https://chat.example.com/sudut-dapur
+APP_VERSION=1.0.0</pre>
+<p>Untuk membuka staging dari laptop, pakai terowongan SSH, sama seperti halaman admin:</p>
+<pre>ssh -N -L 4000:127.0.0.1:4000 dimas@203.0.113.10</pre>
+<p>Matikan setelah selesai dengan <code>sudo docker compose stop</code> di <code>/srv/toko-staging</code>, agar memorinya dipakai toko. Batasnya, staging ini berbagi prosesor dan disk dengan production. Jangan menguji beban di sini, dan <b>selalu baca nama foldermu</b> sebelum menekan Enter.</p>
+
+<h3 id="k-rilis">Langkah rilis: satu skrip untuk maju dan mundur</h3>
+<p>Mengetik lima perintah dengan tangan berarti suatu hari satu di antaranya terlewat. Simpan urutannya sebagai <code>ops/release.sh</code>. Skrip ini berjalan <b>di server</b>, di dalam folder lingkungannya:</p>
+<pre>#!/usr/bin/env bash
+# Di server, di folder /srv/toko:
+#   sudo ./release.sh 1.1.1   merilis
+#   sudo ./release.sh 1.0.0   rollback, perintahnya sama
+set -euo pipefail
+cd "$(dirname "$0")"
+
+setting() { grep "^$1=" .env | cut -d= -f2-; }
+
+version="${1:?tulis versinya, misalnya 1.1.1}"
+previous="$(setting APP_VERSION)"
+shop="http://127.0.0.1:$(setting APP_PORT)"
+
+record() {
+  echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) $1" | tee -a releases.log
+}
+
+# Tulis nomor versi di .env, ganti container, lalu periksa.
+run() {
+  cp -p .env .env.new &amp;&amp;
+    { grep -v '^APP_VERSION=' .env
+      echo "APP_VERSION=$1"; } &gt; .env.new &amp;&amp;
+    mv .env.new .env &amp;&amp;
+    docker compose up -d --wait --wait-timeout 60 &amp;&amp;
+    ./smoke-test.sh "$shop"
+}
+
+# Dua pemeriksaan sebelum versi yang berjalan disentuh.
+if ! docker image inspect "toko-app:$version" &gt; /dev/null 2&gt;&amp;1
+then
+  echo "Image toko-app:$version belum ada di server." &gt;&amp;2
+  exit 1
+fi
+APP_VERSION="$version" docker compose config --quiet
+
+if run "$version"; then
+  record "$previous -&gt; $version berhasil"
+  exit 0
+fi
+
+docker compose logs --tail 20 app
+record "$previous -&gt; $version GAGAL, kembali ke $previous"
+run "$previous"
+exit 1</pre>
+<ol>
+<li><b>Menolak lebih awal.</b> Image yang belum dikirim dan konfigurasi yang kosong ditemukan sebelum container lama disentuh.</li>
+<li><b>Mencatat versi di <code>.env</code>.</b> Jadi <code>docker compose up -d</code> yang dijalankan orang lain besok tetap memakai versi yang sama. File baru ditulis di sebelahnya dulu, lalu dipindah, supaya <code>.env</code> tidak pernah setengah jadi.</li>
+<li><b>Mengganti container.</b> <code>--wait</code> menunggu sampai healthcheck lulus, paling lama 60 detik.</li>
+<li><b>Menjalankan smoke test.</b></li>
+<li><b>Mundur sendiri jika gagal.</b> Log versi yang gagal ditampilkan sebelum containernya diganti, karena log itu ikut terhapus bersama container.</li>
+</ol>
+<p>Pakai <code>sudo ./release.sh</code>, karena Docker di server kita memang selalu lewat <code>sudo</code>.</p>
+<h4>Dari laptop sampai production</h4>
+<p>Di laptop, setelah kodenya digabung ke <code>main</code> dan diberi tag:</p>
+<pre>git push origin v1.1.1
+ops/build-image.sh 1.1.1
+scp -r toko-app-1.1.1.tar.gz ops dimas@203.0.113.10:~/
+ssh dimas@203.0.113.10</pre>
+<p>Di server, mulai dari staging. Image cukup dimuat sekali, lalu dipakai kedua lingkungan:</p>
+<pre>sudo docker load -i toko-app-1.1.1.tar.gz
+rm toko-app-1.1.1.tar.gz
+
+cd /srv/toko-staging
+cp ~/ops/{compose.yaml,release.sh,smoke-test.sh} .
+sudo ./release.sh 1.1.1
+./smoke-test.sh http://127.0.0.1:4000 --order</pre>
+<p>Kalau semuanya <code>OK</code>, ulangi di production, kali ini tanpa <code>--order</code>:</p>
+<pre>$ cd /srv/toko
+$ cp ~/ops/{compose.yaml,release.sh,smoke-test.sh} .
+$ sudo ./release.sh 1.1.1
+...
+OK     health
+OK     katalog
+OK     satu produk
+OK     pesanan kosong ditolak
+2026-12-26T08:34:16Z 1.0.0 -&gt; 1.1.1 berhasil</pre>
+<p>Setelah itu, buat pesanan "Uji rilis" lewat <code>https://toko.example.com</code>. Pemeriksaan dari luar ini ikut melewati DNS, Caddy, dan sertifikat, yang tidak dilihat skrip.</p>
+<h4>Rilis pertama toko</h4>
+<p>Skripnya sama. Bedanya, production belum punya tabel. Setelah <code>.env</code> diisi, nyalakan <code>db</code> dan muat <code>schema.sql</code> serta daftar produk seperti pada staging, lalu jalankan <code>sudo ./release.sh 1.0.0</code>. Memuat skema hanya dilakukan <b>sekali</b>, pada database kosong.</p>
+<h4>Bagaimana kalau rilisnya salah?</h4>
+<p>Kami mencoba empat kesalahan, dengan versi 1.0.0 sedang berjalan:</p>
+<div class="scroll"><table>
+<tr><th>Kesalahan</th><th>Yang terjadi</th><th>Pembeli terganggu?</th></tr>
+<tr><td>Image belum dikirim</td><td><code>Image toko-app:1.2.0 belum ada di server.</code></td><td>Tidak</td></tr>
+<tr><td><code>CHAT_URL</code> belum ada di <code>.env</code></td><td><code>required variable CHAT_URL is missing a value</code></td><td>Tidak</td></tr>
+<tr><td><code>CHAT_URL=chat-toko</code>, bukan alamat</td><td>Aplikasi menolak menyala, skrip kembali ke 1.0.0 sendiri</td><td>Beberapa detik. Seluruh skrip selesai dalam 16 detik.</td></tr>
+<tr><td>Versi 1.1.0 dari Kasus</td><td>Skrip melaporkan <b>berhasil</b>, karena pesanan lengkap tidak dicobanya</td><td><b>Ya</b>, sampai seseorang mundur</td></tr>
+</table></div>
+<p>Inilah potongan hasil kesalahan ketiga:</p>
+<pre>container toko-app-1 is unhealthy
+...
+app-1  | TypeError: Invalid URL
+app-1  |     at new URL (node:internal/url:907:25)
+app-1  |     at file:///app/src/config.ts:11:12
+...
+app-1  |   input: 'chat-toko'
+...
+2026-12-26T08:34:01Z 1.0.0 -&gt; 1.1.1 GAGAL, kembali ke 1.0.0</pre>
+<p>Baris terakhir tabel menunjukkan batas otomatisasi. Versi 1.1.0 tertangkap di staging, dengan <code>--order</code>:</p>
+<pre>$ ./smoke-test.sh http://127.0.0.1:4000 --order
+...
+GAGAL  pesanan lengkap: 500, seharusnya 201</pre>
+<p>Skrip hanya sebaik pemeriksaannya. Setiap kali ada kerusakan yang lolos, tambahkan satu baris ke <code>smoke-test.sh</code>.</p>
+
+<h3 id="k-daftar">Daftar periksa sebelum rilis</h3>
+<p>Skrip tidak tahu apakah hari ini hari yang tepat. Bagian ini dijawab orang, sebelum <code>release.sh</code> dijalankan di production:</p>
+<ol>
+<li><b>Isinya jelas.</b> <code>git log --oneline v1.0.0..v1.1.1</code> hanya berisi perubahan yang memang mau dirilis. Makin sedikit isinya, makin mudah mencari penyebab jika rusak.</li>
+<li><b>Sudah diperiksa.</b> <code>npm run check</code> dan test dari <a href="14-red-green-refactor.html">pelajaran 14</a> lulus.</li>
+<li><b>Konfigurasi siap.</b> Bandingkan <code>.env.example</code> dengan versi sebelumnya. Nama baru sudah diisi di staging <b>dan</b> production.</li>
+<li><b>Database aman.</b> Tidak ada perubahan tabel, atau versi lama terbukti tetap jalan dengannya. <a href="19-backup-database.html">Backup</a> terakhir berhasil.</li>
+<li><b>Jalan mundur siap.</b> <code>sudo docker image ls toko-app</code> masih menampilkan versi yang sekarang berjalan, dan kamu tahu nomornya.</li>
+<li><b>Staging lulus</b>, dengan <code>--order</code>, memakai image yang sama.</li>
+<li><b>Waktunya tepat</b>, dan kamu bisa menunggui satu jam sesudahnya.</li>
+<li><b>Bu Ratna tahu</b> apa yang berubah dan ke mana melapor.</li>
+</ol>
+<p>Kalau satu saja belum terpenuhi, tunda rilisnya. Menunda sehari hampir selalu lebih murah daripada memulihkan.</p>
+<div class="quote"><b>Dimas <span>dari sudut DevOps</span></b>Butir ketiga saja sudah cukup untuk hari Jumat itu. Saya tahu ada CHAT_URL baru. Saya hanya tidak pernah ditanya apakah server juga punya.</div>
+
+<h3 id="k-rollback">Rollback: kapan dan bagaimana</h3>
+<p>Perintahnya sama dengan rilis, dengan nomor versi sebelumnya:</p>
+<pre>$ cd /srv/toko
+$ tail -1 releases.log
+2026-12-26T08:33:07Z 1.0.0 -&gt; 1.1.0 berhasil
+$ sudo ./release.sh 1.0.0
+...
+OK     pesanan kosong ditolak
+2026-12-26T08:33:23Z 1.1.0 -&gt; 1.0.0 berhasil</pre>
+<p>Di server uji, rollback selesai dalam <b>13 detik</b>, tanpa membangun apa pun. <code>releases.log</code> menjawab pertanyaan yang sulit diingat saat panik: tadi versinya berapa?</p>
+<h4>Putuskan batasnya sebelum rilis</h4>
+<p>Saat toko rusak, selalu ada godaan "lima menit lagi pasti ketemu". Karena itu batasnya disepakati ketika semua orang masih tenang:</p>
+<div class="scroll"><table>
+<tr><th>Yang terlihat setelah rilis</th><th>Tindakan</th></tr>
+<tr><td>Pembeli tidak bisa memesan, atau katalog tidak terbuka</td><td><b>Rollback sekarang.</b> Cari penyebabnya nanti.</td></tr>
+<tr><td>Total, stok, atau data pesanan salah</td><td><b>Rollback sekarang</b>, sebelum data yang salah bertambah</td></tr>
+<tr><td>Data pembeli terlihat orang lain</td><td><b>Rollback sekarang.</b> Jika versi lama juga begitu, matikan fiturnya atau aplikasinya.</td></tr>
+<tr><td>Error baru di log yang belum kamu pahami</td><td>Rollback jika belum jelas dalam 10 menit</td></tr>
+<tr><td>Salah ketik, atau tampilan sedikit bergeser</td><td>Biarkan, perbaiki di versi berikutnya</td></tr>
+</table></div>
+<p>Kamu tidak perlu tahu penyebabnya untuk mundur. Cukup dua fakta: rusaknya mulai setelah rilis, dan versi lama tidak begitu. Mencari penyebabnya dengan tenang dibahas di <a href="../index.html#p15">Debugging</a>.</p>
+<p>Sebelum mundur, simpan bukti dengan satu perintah. Log container ikut hilang saat containernya diganti:</p>
+<pre>sudo docker compose logs app &gt; ~/log-1.1.0.txt</pre>
+<h4>Setelah mundur, pekerjaan belum selesai</h4>
+<p>Pada Kasus, <code>chatUrl</code> gagal sesudah pesanan disimpan. Jadi pesanan Tika sebenarnya masuk, tiga kali. Rollback memperbaiki kode, tetapi tidak menyentuh baris yang sudah tertulis. Cari sisanya di database production:</p>
+<pre>SELECT recipient_name, count(*) AS jumlah,
+       array_agg(id ORDER BY id) AS nomor
+FROM orders
+WHERE status = 'pending_payment'
+  AND created_at &gt;= now() - interval '3 hours'
+GROUP BY recipient_name, recipient_phone
+HAVING count(*) &gt; 1;
+
+ recipient_name | jumlah |      nomor
+----------------+--------+------------------
+ Tika           |      3 | {1043,1044,1045}</pre>
+<p>Stok pancinya juga sudah turun tiga. Bu Ratna menanyakan lewat chat pesanan mana yang dimaksud, lalu membatalkan dua lainnya di halaman admin, agar stoknya kembali dan alasannya tercatat. <b>Jangan menghapus barisnya langsung di database.</b> Pembeli yang hanya mencoba sekali juga perlu dikabari, karena pesanannya ternyata masuk. Mencegah pesanan ganda sejak awal dibahas di <a href="34-idempotency.html">pelajaran 34</a>.</p>
+<p>Terakhir, rapikan Git. Tag 1.1.0 dibiarkan, dan <code>main</code> harus kembali ke keadaan yang boleh dirilis: betulkan kodenya, atau batalkan dengan <code>git revert</code>. Kalau tidak, rilis berikutnya membawa kesalahan yang sama.</p>
+
+<h3 id="k-maju">Memperbaiki maju: kapan lebih baik daripada mundur</h3>
+<p><b>Memperbaiki maju</b> (fix forward, atau roll forward) berarti membiarkan versi yang salah tetap berjalan sampai versi perbaikannya siap. Ini tepat jika:</p>
+<ul>
+<li>versi lama tidak bisa jalan lagi, misalnya karena struktur databasenya sudah berubah;</li>
+<li>versi baru menutup celah keamanan, sehingga mundur membuka celah itu lagi;</li>
+<li>kerusakannya kecil, dan pembeli tetap bisa memesan.</li>
+</ul>
+<p>Perbaikan maju tetap melewati jalan yang sama: commit, tag baru, staging, daftar periksa. Jangan melompati langkah karena terburu-buru, sebab dari situlah masalah kedua datang.</p>
+<p>Di Kasus ini, keduanya dipakai berurutan. Rollback ke 1.0.0 memulihkan checkout dalam hitungan detik. Setelah itu Dimas menyiapkan 1.1.1 tanpa ditunggui pembeli.</p>
+
+<h3 id="k-data">Database: mengapa sulit dibatalkan</h3>
+<p>Aplikasi disimpan utuh per versi, tetapi database hanya satu, dan terus diisi. Kalau rilis baru mengubah tabel, versi lama harus hidup dengan tabel yang sudah berubah itu.</p>
+<p>Kami menjalankan versi 1.0.0 di staging setelah empat perubahan pada tabel <code>orders</code>, seolah-olah rollback baru saja dilakukan:</p>
+<div class="scroll"><table>
+<tr><th>Perubahan oleh versi baru</th><th>Memesan dengan versi lama</th><th>Aman mundur?</th></tr>
+<tr><td>Menambah kolom <code>courier_note</code>, boleh kosong</td><td>201</td><td><b>Ya</b></td></tr>
+<tr><td>Menambah kolom yang wajib diisi, tanpa nilai bawaan</td><td>500, <code>null value in column "courier_note"</code></td><td>Tidak</td></tr>
+<tr><td>Mengganti nama kolom</td><td>500, <code>column "recipient_phone" of relation "orders" does not exist</code></td><td>Tidak</td></tr>
+<tr><td>Menghapus kolom</td><td>500, pesan yang sama</td><td>Tidak, <b>dan isinya hilang</b></td></tr>
+</table></div>
+<p>Baris terakhir paling mahal. Kolomnya bisa dibuat lagi dalam sedetik, tetapi isinya tidak. Setelah kami menghapus <code>recipient_phone</code>, membuatnya lagi, dan menambah satu pesanan, hasilnya:</p>
+<pre> count | filled
+-------+--------
+     3 |      1</pre>
+<p>Dua pesanan lama kehilangan nomor HP. Hanya backup yang bisa mengembalikannya. Backup pun punya harga: <b>memulihkan seluruh backup tadi pagi berarti kehilangan semua pesanan sejak tadi pagi</b>. Jadi memulihkan database bukan bagian dari rollback biasa.</p>
+<p>Ada bentuk kedua yang lebih halus. Strukturnya tidak berubah, tetapi versi baru menulis isi yang tidak dikenal versi lama, misalnya status pesanan baru. Menurut pengalaman AWS, perubahan bentuk data seperti ini alasan paling umum sebuah rollback tidak bisa dilakukan.</p>
+<h4>Aturan untuk Dimas mulai sekarang</h4>
+<ul>
+<li><b>Pisahkan.</b> Ubah tabel lebih dulu, dengan cara yang masih cocok untuk versi lama. Setelah terbukti aman, baru rilis aplikasinya.</li>
+<li><b>Tambah dulu, hapus belakangan.</b> Kolom lama dihapus beberapa rilis kemudian, setelah tidak ada versi yang mungkin dituju saat mundur masih memakainya.</li>
+<li><b>Buat backup tepat sebelum mengubah tabel</b>, dengan cara di <a href="19-backup-database.html">pelajaran 19</a>. Makin baru backupnya, makin sedikit yang hilang jika terpaksa dipakai.</li>
+<li><b>Coba mundurnya di staging.</b> Setelah tabel diubah, jalankan versi lama di sana dengan <code>--order</code>, seperti yang kami lakukan.</li>
+</ul>
+<p>Cara mengganti nama kolom dengan aman, langkah demi langkah, ada di <a href="../index.html#p23">Mengubah struktur tabel</a>.</p>
+
+<h3 id="k-waktu">Waktu rilis dan downtime singkat</h3>
+<p><b>Downtime</b> adalah waktu ketika layanan tidak bisa dipakai. Cara rilis kita punya sedikit, karena container lama dihentikan sebelum yang baru siap. Kami memanggil halaman produk lewat Caddy kira-kira setiap 70 milidetik selama lima kali pergantian versi:</p>
+<div class="scroll"><table>
+<tr><th>Yang diukur</th><th>Hasil</th></tr>
+<tr><td>Skrip dari awal sampai selesai</td><td>12,7 sampai 12,9 detik</td></tr>
+<tr><td>Pembeli mendapat <code>502</code></td><td>0,8 sampai 1,1 detik</td></tr>
+</table></div>
+<p>Mengapa skripnya jauh lebih lama? Docker meminta aplikasi berhenti, lalu menunggu sampai 10 detik. Aplikasi kita belum menanggapi permintaan itu, jadi ia tetap melayani pembeli sampai dihentikan paksa. Permintaan yang sedang dikerjakan tepat pada saat itu bisa terputus. Menghentikan aplikasi dengan rapi, dan rilis tanpa mati sama sekali, dibahas di <a href="../index.html#p27">Load balancer</a>.</p>
+<p>Apakah satu detik masalah? Dengan 20 pesanan sehari, kemungkinan besar tidak ada yang sedang menekan "Pesan". Membayar server kedua untuk menghapus satu detik itu belum sepadan.</p>
+<h4>Pilih jam yang sepi, tetapi orangnya ada</h4>
+<div class="scroll"><table>
+<tr><th>Waktu</th><th>Baik atau buruk?</th></tr>
+<tr><td>Selasa sampai Kamis, pukul 09.00</td><td><b>Baik.</b> Pembeli masih sedikit, Dimas segar, dan ada satu hari penuh untuk memperbaiki.</td></tr>
+<tr><td>Jumat sore</td><td>Buruk. Kesalahan terlihat saat semua orang sudah pulang.</td></tr>
+<tr><td>Pukul 02.00 dini hari</td><td>Paling sepi, tetapi orangnya mengantuk, dan tidak ada yang bisa ditanya</td></tr>
+<tr><td>Beberapa jam sebelum promo</td><td>Buruk. Tidak ada waktu untuk mundur dan memeriksa.</td></tr>
+</table></div>
+<p>Jam sepi diambil dari log, bukan perasaan. Setelah rilis, tunggui: <code>sudo docker compose logs -f app</code> selama 15 menit pertama, lalu lihat halaman admin setelah satu jam. Apakah pesanan baru tetap masuk dan pembelinya tidak mengeluh? Pada Jumat itu, log sudah penuh error sejak pembeli pertama, dan tidak ada yang melihatnya.</p>
+<p>Aturan ini untuk rilis biasa. Perbaikan darurat, termasuk rollback, dilakukan kapan saja.</p>
+<div class="quote"><b>Bu Ratna <span>Pemilik toko</span></b>Satu detik pada Selasa pagi, tidak apa-apa. Hampir tiga jam pada Jumat malam, itu yang mahal.</div>
+
+<h3 id="k-kabar">Catatan rilis dan kabar ke tim</h3>
+<p>Ada tiga catatan dengan pembaca yang berbeda:</p>
+<div class="scroll"><table>
+<tr><th>Catatan</th><th>Pembacanya</th><th>Isinya</th></tr>
+<tr><td><code>releases.log</code> di server</td><td>Siapa pun yang sedang memulihkan toko</td><td>Jam dalam UTC, dari versi apa, ke versi apa, berhasil atau tidak</td></tr>
+<tr><td><code>docs/releases.md</code> di Git</td><td>Developer, sekarang dan tahun depan</td><td>Perubahan, konfigurasi baru, perubahan database, dan cara mundur</td></tr>
+<tr><td>Pesan di chat tim</td><td>Bu Ratna dan gudang</td><td>Apa yang berubah <b>bagi mereka</b>, dalam bahasa mereka</td></tr>
+</table></div>
+<p>Satu bagian <code>docs/releases.md</code>, ditulis sebelum rilis dan ikut di-commit sebelum tag dibuat:</p>
+<pre>## 1.1.1
+
+- Setelah memesan, pembeli mendapat tautan chat
+  berisi nomor pesanan.
+- Memperbaiki 1.1.0: checkout gagal karena CHAT_URL
+  kosong. Aplikasi kini menolak menyala tanpa itu.
+
+Konfigurasi baru: CHAT_URL
+Database: tidak berubah
+Mundur ke: 1.0.0, aman</pre>
+<p>Bahan mentahnya dari <code>git log --oneline v1.0.0..v1.1.1</code>, tetapi jangan hanya menyalin. "Periksa konfigurasi saat aplikasi mulai" tidak berarti apa-apa bagi Bu Ratna. Kabar untuk tim cukup pendek:</p>
+<pre>Sebelum: Besok (Selasa) pukul 09.00 website diperbarui,
+mati beberapa detik. Yang baru: pembeli mendapat tautan
+chat berisi nomor pesanan. Kalau ada yang aneh, telepon
+saya.
+
+Sesudah: Sudah selesai pukul 09.04. Pesanan "Uji rilis"
+milik saya, tolong dibatalkan.
+
+Jika gagal: Versi baru bermasalah, sudah saya kembalikan
+pukul 09.06. Website normal. Pesanan yang masuk pukul
+09.00-09.06 sedang saya periksa.</pre>
+<p>Pesan ketiga paling penting. Isinya keadaan sekarang, dampaknya, dan apa yang masih dikerjakan. Tidak perlu menunggu penyebabnya ditemukan. Jangan menempelkan isi log atau data pembeli ke chat.</p>
+
+<h3 id="k-rawat">Merawat image: versi lama, Node.js, dan PostgreSQL</h3>
+<p><b>Simpan tiga versi terakhir</b> di server, lalu hapus yang lebih lama <b>menurut nama</b>. Docker menolak menghapus image yang sedang dipakai:</p>
+<pre>$ sudo docker image rm toko-app:1.1.1
+Error response from daemon: conflict: unable to delete
+toko-app:1.1.1 (must be forced) - container 5e1714a78214
+is using its referenced image 739d45ccea07</pre>
+<p><b>Jangan memakai <code>docker image prune -a</code> di server.</b> Perintah itu menghapus semua image yang tidak dipakai container, termasuk jalan mundurmu. Simpan juga file <code>.tar.gz</code> tiga versi terakhir di laptop. Kalau image-nya hilang dari server, kirim lagi file yang sama, bukan hasil membangun ulang.</p>
+<p>Image juga perlu pembaruan keamanan, yang tidak dikerjakan Ubuntu:</p>
+<ul>
+<li><b>Node.js</b> ikut di dalam image aplikasi. Buat versi baru, misalnya 1.1.2, walaupun kodenya tidak berubah. <code>--pull</code> mengambil <code>node:24-alpine</code> terbaru.</li>
+<li><b>PostgreSQL</b> diperbarui terpisah, pada jam sepi dan setelah backup berhasil:
+<pre>sudo docker compose pull db
+sudo docker compose up -d --wait</pre>
+Tag <code>postgres:17</code> bergerak ke perbaikan kecil di dalam versi 17. Pindah ke versi utama 18 bukan sekadar mengganti tag, karena bentuk penyimpanan datanya bisa berbeda. Itu pekerjaan tersendiri.</li>
+</ul>
+<p>Jangan memperbarui database dan aplikasi pada saat yang sama. Kalau ada yang rusak, kamu ingin tahu yang mana penyebabnya.</p>
+
+<h3 id="k-nanti">Blue-green dan canary: kapan mulai sepadan</h3>
+<p><b>Blue-green</b> menjalankan dua lingkungan production. Yang biru melayani pembeli, dan yang hijau diisi versi baru lalu diperiksa. Setelah lulus, server depan mengalihkan semua pengunjung ke hijau. Mundur berarti mengalihkan kembali. Cocok jika downtime satu detik pun mahal, dan ada tempat untuk dua aplikasi.</p>
+<p><b>Canary</b> mengalihkan pengunjung sedikit demi sedikit, misalnya 5%, lalu 25%, lalu semuanya, sambil membandingkan error kedua versi. Cocok jika pengunjungnya cukup banyak sehingga 5% sudah memberi bukti dalam beberapa menit.</p>
+<p>Keduanya tidak menyelesaikan masalah database. Dua versi justru bisa memakainya <b>bersamaan</b>, jadi aturan "cocok untuk versi lama dan baru" menjadi lebih penting. Pertimbangkan lagi saat aplikasinya sudah lebih dari satu.</p>
+
+<h3 id="k-latihan">Coba di laptop: rilis yang rusak, lalu mundur</h3>
+<p>Skrip yang sama berjalan di laptop, tanpa server dan tanpa <code>sudo</code>. Yang dibutuhkan: Docker, Git, dan folder <code>latihan-api</code> dari <a href="12-merancang-api.html#k-curl">pelajaran 12</a>. Tidak bisa menjalankannya? Baca saja perintah dan hasilnya.</p>
+<h4>1. Siapkan salinan dan versi pertama</h4>
+<pre>cd ~
+ls -d latihan-rilis</pre>
+<p>Lanjutkan hanya jika jawabannya "No such file or directory". Kalau foldernya sudah ada, pakai nama lain di perintah berikut:</p>
+<pre>cp -R latihan-api latihan-rilis &amp;&amp; cd latihan-rilis
+mkdir -p ops server/photos
+printf 'node_modules\nserver\n*.tar.gz\n' &gt; .gitignore</pre>
+<p>Simpan empat file dari halaman ini di folder <code>ops</code>: <code>build-image.sh</code>, <code>smoke-test.sh</code>, <code>release.sh</code>, dan <code>compose.yaml</code>. Di <code>compose.yaml</code>, <b>hapus dulu baris <code>CHAT_URL</code></b>, seperti keadaan sebelum Kasus. Lalu:</p>
+<pre>chmod +x ops/*.sh
+git init -b main
+git add .
+git commit -m "Toko versi pertama"
+git tag -a v1.0.0 -m "Rilis pertama"
+export PLATFORM="$(docker version \
+  --format '{{.Server.Os}}/{{.Server.Arch}}')"
+ops/build-image.sh 1.0.0
+cp ops/* server/</pre>
+<p>Kali ini "server"-nya adalah laptopmu, jadi <code>PLATFORM</code> diisi prosesor laptop. Baris terakhir pembuatan image: <code>Siap dikirim: toko-app-1.0.0.tar.gz</code>.</p>
+<h4>2. Nyalakan "server"-nya</h4>
+<pre>cd server
+cat &gt; .env &lt;&lt;EOF
+PROJECT=latihan-rilis
+APP_PORT=4000
+ADMIN_PORT=4002
+DB_PASSWORD=latihan
+APP_VERSION=1.0.0
+EOF
+docker compose up -d --wait db
+cat ../db/schema.sql ../db/seed.sql |
+  docker compose exec -T db psql -q -U postgres -d toko
+./release.sh 1.0.0</pre>
+<p>Hasilnya, setelah baris-baris dari Compose:</p>
+<pre>OK     health
+OK     katalog
+OK     satu produk
+OK     pesanan kosong ditolak
+2026-12-26T08:36:46Z 1.0.0 -&gt; 1.0.0 berhasil</pre>
+<h4>3. Rilis versi yang rusak</h4>
+<p>Kembali ke folder kode dengan <code>cd ..</code>. Buat <code>src/orders/chat-url.ts</code> seperti di <a href="#kasus">Kasus</a>. Di <code>src/server.ts</code>, cari baris yang memuat <code>createOrder(order, "website")</code>, ganti dengan potongan di Kasus, dan tambahkan impornya di atas:</p>
+<pre>import { chatUrl } from "./orders/chat-url.ts";</pre>
+<p>Lalu rilis:</p>
+<pre>git add src
+git commit -m "Tambah tautan chat"
+git tag -a v1.1.0 -m "Tautan chat"
+ops/build-image.sh 1.1.0
+cd server
+./release.sh 1.1.0
+./smoke-test.sh http://127.0.0.1:4000 --order</pre>
+<pre>...
+2026-12-26T08:36:55Z 1.0.0 -&gt; 1.1.0 berhasil
+OK     health
+OK     katalog
+OK     satu produk
+OK     pesanan kosong ditolak
+GAGAL  pesanan lengkap: 500, seharusnya 201</pre>
+<h4>4. Mundur, lalu lihat yang tertinggal</h4>
+<pre>./release.sh 1.0.0
+./smoke-test.sh http://127.0.0.1:4000 --order
+curl http://127.0.0.1:4002/admin/orders</pre>
+<pre>...
+2026-12-26T08:37:02Z 1.1.0 -&gt; 1.0.0 berhasil
+...
+OK     pesanan lengkap
+{"data":[{"id":1043,...,"recipient_name":"Uji rilis",...},
+ {"id":1042,...,"recipient_name":"Uji rilis",...}],
+ "page":1,"limit":20,"total":2}</pre>
+<p>Ada <b>dua</b> pesanan. Pesanan 1042 berasal dari versi rusak, yang menjawab 500 kepada pembeli. Kodenya sudah mundur, datanya tidak.</p>
+<h4>5. Bersihkan</h4>
+<p>Dari folder <code>server</code>. Perintah pertama menghapus <b>isi database latihan ini</b>:</p>
+<pre>docker compose down -v
+docker image rm toko-app:1.0.0 toko-app:1.1.0</pre>
+<p>Folder <code>latihan-rilis</code> boleh dihapus lewat pengelola file. <code>latihan-api</code> tidak berubah.</p>
+<h4>Kalau hasilmu berbeda</h4>
+<ul>
+<li><b>"toko-app:1.0.0 sudah ada"</b>: sisa percobaan sebelumnya. Hapus kedua image dengan perintah di langkah 5.</li>
+<li><b>"required variable ... is missing a value"</b>: ada nama yang kurang di <code>server/.env</code>. Jika namanya <code>CHAT_URL</code>, barisnya belum kamu hapus dari <code>server/compose.yaml</code>.</li>
+<li><b>"port is already allocated"</b>: ganti <code>APP_PORT</code> atau <code>ADMIN_PORT</code> di <code>.env</code>, dan pakai port itu di perintah berikutnya.</li>
+<li><b>Katalog GAGAL dengan 500</b>: tabelnya belum dimuat. Jalankan lagi perintah <code>psql</code> di langkah 2.</li>
+<li><b>"Permission denied"</b> saat menjalankan skrip: <code>chmod +x</code> terlewat.</li>
+<li><b><code>option --json: is unknown</code></b>: <code>curl</code>-mu lebih lama dari versi 7.82. Perbarui dulu.</li>
+<li><b>Skrip selesai lebih cepat dari 13 detik</b>: tidak masalah. Di laptop kami, bagian ini hanya sekitar 6 detik.</li>
+</ul>
+
+<h3 id="k-hasil">Kembali ke Kasus: Jumat malam dengan cara baru</h3>
+<div class="scroll"><table>
+<tr><th></th><th>Jumat itu</th><th>Dengan cara baru</th></tr>
+<tr><td><code>CHAT_URL</code> kosong</td><td>Diketahui dari chat pembeli, 2,5 jam kemudian</td><td>Skrip menolak sebelum container diganti</td></tr>
+<tr><td>Checkout rusak karena sebab lain</td><td>Tidak ada yang mencoba memesan</td><td>Terlihat di staging, atau dari pesanan "Uji rilis"</td></tr>
+<tr><td>Kembali ke versi lama</td><td>25 menit: mencari, membatalkan, membangun</td><td>13 detik, satu perintah</td></tr>
+<tr><td>Versi yang berjalan</td><td>Hanya Dimas yang tahu</td><td>Tercatat di <code>.env</code>, <code>releases.log</code>, dan tag Git</td></tr>
+<tr><td>Pesanan yang telanjur tersimpan</td><td>Dirapikan dengan tangan</td><td>Tetap dirapikan dengan tangan</td></tr>
+<tr><td>Tagihan server per bulan</td><td>Rp380 ribu</td><td>Rp380 ribu</td></tr>
+</table></div>
+<p>Permintaan Bu Ratna, "kembalikan saja ke yang kemarin", sekarang punya jawaban: bisa, selama versinya disimpan dan databasenya masih cocok. Menit dan jam di kolom tengah adalah estimasi cerita, sedangkan 13 detik diukur di server uji.</p>
+<p>Yang belum ada: orang lain yang memeriksa kode Dimas (<a href="21-code-review.html">pelajaran 21</a>), dan mesin yang menjalankan test, membuat image, serta merilisnya (<a href="../index.html#p22">pelajaran 22</a>).</p>
+<p class="note"><b>Tentang uji ini</b>: servernya container Ubuntu 26.04 dengan SSH, Docker, dan Caddy tanpa HTTPS, di satu laptop. Prosesornya lebih cepat daripada VPS 1 vCPU, jadi waktu di servermu bisa lebih lama. Server uji kami memakai prosesor ARM, sehingga image-nya dibuat dengan <code>PLATFORM=linux/arm64</code>.</p>
+<details class="ref"><summary>Rujukan bagian ini</summary><p class="note">Nomor versi: <a href="https://semver.org/lang/id/">Pemversian Semantik</a>. Konfigurasi di luar kode: <a href="https://12factor.net/config">The Twelve-Factor App, Config</a>. Variabel wajib <code>:?</code>: <a href="https://docs.docker.com/reference/compose-file/interpolation/">Docker, Interpolation</a>. <code>--wait</code> dan <code>--wait-timeout</code>: <a href="https://docs.docker.com/reference/cli/docker/compose/up/">docker compose up</a>. Menunggu 10 detik sebelum dihentikan paksa: <a href="https://docs.docker.com/reference/cli/docker/container/stop/">docker container stop</a>. Image untuk prosesor lain: <a href="https://docs.docker.com/build/building/multi-platform/">Docker, Multi-platform builds</a>. Isi satu tag: <a href="https://git-scm.com/docs/git-archive">git archive</a>. Perubahan bentuk data dan rilis dua tahap: <a href="https://aws.amazon.com/builders-library/ensuring-rollback-safety-during-deployments/">AWS, Ensuring rollback safety during deployments</a>. Memisahkan perubahan tabel dari rilis aplikasi: <a href="https://martinfowler.com/bliki/BlueGreenDeployment.html">Martin Fowler, Blue Green Deployment</a>. Canary: <a href="https://martinfowler.com/bliki/CanaryRelease.html">Martin Fowler, Canary Release</a>. Versi kecil dan versi utama PostgreSQL: <a href="https://www.postgresql.org/docs/17/upgrading.html">PostgreSQL, Upgrading</a>.</p></details>
+</section>
+
+<section id="kuis"><h2>Kuis</h2>
+<script type="application/json">
+[
+["Pada Kasus, mengapa versi kemarin tidak bisa langsung dipasang lagi?",["Image lama tertimpa dengan nama yang sama","Docker menghapus image setiap malam","Git tidak menyimpan kode lama"],0,"Nama toko-app:1.0.0 sudah menunjuk ke kode yang rusak, jadi versi lama harus dibangun ulang."],
+["Mengapa perubahan Dimas jalan di laptop, tetapi merusak checkout di server?",["Server memakai versi TypeScript lain","CHAT_URL hanya ada di laptop","Tabel orders di server penuh"],1,"Kode sama, konfigurasi berbeda. Tanpa nilai itu, new URL gagal pada setiap pesanan."],
+["Apa akibat mengedit file langsung di dalam container?",["Perubahan otomatis masuk ke Git","Image ikut berubah untuk selamanya","Perubahan hilang saat container dibuat ulang"],2,"Container baru selalu dimulai dari isi image, sehingga kerusakannya kembali."],
+["Apa kelemahan utama git pull di server saat harus mundur?",["Versi lama harus dibangun ulang ketika toko rusak","Riwayat commit di server terhapus","Database ikut kembali ke versi lama"],0,"Membangun butuh waktu dan internet, tepat saat pembeli sedang menunggu."],
+["Mengapa staging dibuat semirip mungkin dengan production?",["Agar pembeli bisa memilih salah satu","Agar data pembeli punya salinan","Agar perbedaan yang merusak terlihat sebelum rilis"],2,"Laptop sering berbeda dalam hal yang tidak disadari, seperti environment variable."],
+["Data apa yang dipakai di staging?",["Salinan pesanan production","Data karangan","Data pembeli tanpa nama saja"],1,"Staging biasanya dijaga lebih longgar, jadi data pembeli tidak boleh ada di sana."],
+["Versi 1.1.0 ternyata rusak. Bagaimana menamai perbaikannya?",["1.1.0 lagi, dengan image baru","latest","1.1.1"],2,"Nomor yang sudah dipakai tidak pernah dipakai lagi, supaya satu nomor selalu berarti satu isi."],
+["Mengapa skrip memakai git archive v1.1.1, bukan isi folder kerja?",["Agar hanya isi tag itu yang masuk ke image","Agar image menjadi lebih kecil","Agar tag terkirim ke server"],0,"Perubahan di laptop yang belum di-commit tidak ikut terbawa ke rilis."],
+["Container di server mati dengan pesan exec format error. Apa sebabnya?",["Password database salah","Image dibuat untuk prosesor lain","Port 3000 sudah dipakai"],1,"Mac ARM membuat image ARM secara bawaan, sedangkan banyak VPS memakai amd64."],
+["Mana yang seharusnya di luar image, sebagai environment variable?",["Alamat chat dan password database","Batas transfer 24 jam","Rumus total belanja"],0,"Yang berbeda antarlingkungan diletakkan di luar. Aturan toko tetap di kode agar ikut diuji."],
+["Mengapa aplikasi dibuat menolak menyala jika konfigurasinya kosong?",["Agar log menjadi lebih pendek","Agar Docker berhenti mencoba","Agar skrip rilis melihat kesalahannya, bukan pembeli"],2,"Gagal saat mulai terlihat dalam hitungan detik. Gagal saat checkout menunggu pembeli mengeluh."],
+["Apa guna tanda :? pada ${PROJECT:?} di compose.yaml?",["Memberi nilai bawaan toko","Menghentikan Compose jika nilainya kosong","Menyembunyikan nilainya dari log"],1,"Staging yang lupa menamai dirinya tidak akan mengganti container production."],
+["/health menjawab ok. Apa yang terbukti?",["Aplikasi hidup dan terhubung ke database","Pembeli pasti bisa memesan","Versi baru tidak punya bug"],0,"Versi 1.1.0 juga menjawab ok, padahal setiap pesanan gagal."],
+["Mengapa smoke test di staging memakai --order, tetapi skrip di production tidak?",["Production tidak punya alamat /orders","Staging lebih cepat menjawab","Pesanan lengkap mengurangi stok sungguhan"],2,"Di production, satu orang memesan dengan sengaja, lalu pesanannya dibatalkan."],
+["Smoke test di production lulus. Mengapa masih perlu pesanan \"Uji rilis\" dari halaman toko?",["Skrip hanya mengirim pesanan kosong, yang ditolak lebih awal","Agar jumlah penjualan terlihat naik","Karena healthcheck belum berjalan"],0,"Kesalahan setelah pesanan tersimpan hanya terlihat dengan pesanan lengkap."],
+["release.sh gagal karena CHAT_URL belum ada di .env. Apa yang dialami pembeli?",["Toko mati sampai diperbaiki","Tidak ada, versi lama tetap berjalan","Pesanannya masuk ke staging"],1,"Konfigurasi diperiksa sebelum container lama disentuh."],
+["Versi 1.1.1 berjalan dan 1.0.0 masih disimpan. Apa perintah rollback-nya?",["git revert v1.1.1","sudo docker compose down -v","sudo ./release.sh 1.0.0"],2,"Rollback adalah rilis dengan nomor versi lama. Pilihan -v justru menghapus database."],
+["Setelah rilis, pembeli tidak bisa memesan. Penyebabnya belum diketahui. Apa tindakan pertama?",["Rollback, lalu cari penyebabnya","Menambah log sampai penyebabnya ketemu","Menunggu laporan pembeli kedua"],0,"Untuk mundur cukup tahu bahwa rusaknya mulai setelah rilis dan versi lama tidak begitu."],
+["Mengapa log disimpan ke file sebelum rollback?",["Agar rollback lebih cepat","Log container hilang saat containernya diganti","Karena log lama merusak versi baru"],1,"Tanpa salinan itu, bukti untuk mencari penyebabnya ikut hilang."],
+["Setelah rollback, Tika punya tiga pesanan yang sama. Mengapa?",["Rollback menggandakan data","Versi lama memproses ulang pesanan","Versi rusak sudah menyimpannya sebelum gagal"],2,"Rollback mengganti kode, bukan isi database. Sisanya harus dirapikan."],
+["Kapan memperbaiki maju lebih tepat daripada rollback?",["Saat checkout mati dan versi lama masih cocok","Saat versi baru menutup celah keamanan","Saat hari sudah malam"],1,"Mundur akan membuka celah itu lagi."],
+["Perubahan tabel mana yang aman jika aplikasi harus mundur?",["Menambah kolom yang boleh kosong","Mengganti nama kolom","Menghapus kolom yang tidak dipakai versi baru"],0,"Versi lama tidak mengenal kolom itu dan tetap bisa menyimpan pesanan."],
+["Mengapa memulihkan backup bukan bagian dari rollback biasa?",["Backup tidak bisa dibaca versi lama","Pesanan sejak backup itu dibuat ikut hilang","PostgreSQL melarangnya di siang hari"],1,"Kembali ke data tadi pagi berarti membuang semua yang terjadi sesudahnya."],
+["Dalam uji, pembeli mendapat 502 selama kira-kira satu detik saat rilis. Mengapa dibiarkan?",["Karena 502 tidak terlihat pembeli","Karena Caddy menyimpan pesanannya","Menghapusnya lebih mahal daripada akibatnya"],2,"Dengan 20 pesanan sehari, hampir tidak ada yang sedang memesan pada detik itu."],
+["Kapan waktu rilis terbaik untuk toko ini?",["Selasa pukul 09.00","Jumat pukul 16.40","Pukul 02.00 dini hari"],0,"Pembeli masih sedikit, dan orang yang bisa memperbaiki sedang bekerja."],
+["Rilis gagal dan sudah dikembalikan. Apa isi kabar untuk Bu Ratna?",["Potongan log lengkap","Keadaan sekarang, dampaknya, dan yang masih diperiksa","Tidak ada, sampai penyebabnya ditemukan"],1,"Yang dibutuhkan adalah tahu apakah toko normal dan pesanan mana yang perlu perhatian."],
+["Mengapa docker image prune -a berbahaya di server ini?",["Menghapus versi lama yang disiapkan untuk mundur","Menghapus isi database","Menghentikan aplikasi yang berjalan"],0,"Versi lama sedang tidak dipakai container, jadi ikut terhapus."],
+["Mengapa canary belum berguna untuk toko dengan 20 pesanan sehari?",["Docker tidak mendukungnya","Pembeli harus punya akun dulu","Sebagian kecil pembeli terlalu sedikit untuk menjadi bukti"],2,"Lima persen dari 20 pesanan hanya satu pesanan sehari."],
+["Apa yang dibutuhkan blue-green?",["Dua database yang berbeda isinya","Tempat untuk dua aplikasi yang menyala bersamaan","Pembangunan ulang di server"],1,"Pengunjung dialihkan dari versi lama ke versi baru, dan bisa dialihkan kembali."],
+["Ulangan pelajaran 2: Perintah mana yang menampilkan perubahan sejak versi 1.0.0?",["git status v1.0.0","git tag v1.0.0","git log --oneline v1.0.0..main"],2,"Dua titik berarti commit yang ada di main tetapi belum ada di v1.0.0."],
+["Ulangan pelajaran 2: Commit yang sudah di-push ternyata salah. Bagaimana membatalkannya dengan aman?",["git revert","git reset --hard, lalu push paksa","Menghapus folder .git"],0,"Revert menambah commit pembatal, sehingga riwayat orang lain tidak rusak."],
+["Ulangan pelajaran 5: Mengapa latest bukan pilihan baik untuk rilis?",["Image latest tidak bisa dihapus","Isinya bisa berganti tanpa mengubah nama","latest hanya untuk database"],1,"latest hanya nama tag biasa, jadi tidak memberi tahu versi mana yang berjalan."],
+["Ulangan pelajaran 5: Container database diganti, tetapi pesanannya tetap ada. Mengapa?",["Data tersimpan di image","Data disalin ke container baru","Data berada di volume"],2,"Volume hidup terpisah dari container, selama tidak dihapus dengan -v."],
+["Ulangan pelajaran 17: Mengapa port staging ditulis 127.0.0.1:4000, bukan 4000 saja?",["Agar tidak terbuka ke internet lewat Docker","Agar lebih cepat dipanggil Caddy","Agar bisa dipakai dua container"],0,"Port Docker melewati ufw, jadi alamatnya yang harus membatasi."]
+]
+</script>
+</section>
+
+<section id="sumber"><h2>Sumber dan lanjutan</h2>
+<p>Baca <a href="https://martinfowler.com/bliki/BlueGreenDeployment.html">Martin Fowler, Blue Green Deployment</a>, yang pendek dan menjelaskan mengapa database diubah terpisah. Lalu bagian "Two-phase deployment technique" di <a href="https://aws.amazon.com/builders-library/ensuring-rollback-safety-during-deployments/">AWS, Ensuring rollback safety during deployments</a>. Keduanya berbahasa Inggris.</p>
+<p>Langkah pelajaran ini diringkas di <a href="../index.html#l9">Lembar Ringkasan 9: Rilis dan perubahan tabel</a>.</p>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+<nav class="pager" aria-label="Pindah pelajaran">
+<a href="17-menyiapkan-server.html"><span>Sebelumnya</span>17. Menyiapkan server</a>
+<a href="19-backup-database.html"><span>Berikutnya</span>19. Backup database</a>
+</nav>
+</div>
+</article>
+</body>
+</html>
