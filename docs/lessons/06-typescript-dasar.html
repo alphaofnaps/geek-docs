@@ -489,7 +489,7 @@ const take = panStock.take;</pre>
 </ul>
 <p>Mencoba <code>panStock.#quantity = 100</code> dari luar ditolak, baik oleh <code>tsc</code> maupun Node.js. Kode lain kadang memakai kata <code>private</code>; itu hanya dijaga <code>tsc</code>.</p>
 <p>Satu jebakan: <code>this</code> hilang jika method dilepas dari instance-nya, misalnya <code>const take = panStock.take</code>. Memanggil <code>take(1)</code> lalu gagal dengan "Cannot read properties of undefined". Bungkus dengan arrow function: <code>(amount) =&gt; panStock.take(amount)</code>.</p>
-<p>Pakai class jika ada data yang harus dijaga oleh aturan. Untuk data biasa, <code>type</code> dan fungsi sudah cukup. Cara membagi tugas antarclass dibahas di <a href="31-solid-1.html">SOLID 1</a> dan <a href="../index.html#p32">SOLID 2</a>.</p>
+<p>Pakai class jika ada data yang harus dijaga oleh aturan. Untuk data biasa, <code>type</code> dan fungsi sudah cukup. Cara membagi tugas antarclass dibahas di <a href="31-solid-1.html">SOLID 1</a> dan <a href="32-solid-2.html">SOLID 2</a>.</p>
 
 <h3 id="k-module">Module: membagi kode ke beberapa file</h3>
 <p>Setiap file adalah <b>module</b>. Isinya hanya terlihat dari file lain jika diberi <code>export</code>. File <code>cart-money.ts</code>:</p>
@@ -587,7 +587,7 @@ TypeError: Cannot read properties of null (reading 'price')
 <li><b>Baris di bawahnya</b>, untuk melihat siapa yang memanggil. <code>lineTotal</code> dipanggil dari baris 8, dan <code>orderTotal</code> dari baris 12.</li>
 <li><b>Abaikan</b> baris berawalan <code>node:internal</code>, dan biasanya juga <code>node_modules</code>. Itu kode orang lain.</li>
 </ol>
-<p>Tempat program berhenti belum tentu tempat kesalahannya. Baris 4 sudah benar; yang salah adalah data di baris 11. Telusuri dari mana nilai buruk itu datang. Jika ada bagian <code>[cause]</code>, baca juga, karena sering kali itu sebab aslinya. Cara mencari bug secara teratur dibahas di <a href="../index.html#p15">Debugging</a>.</p>
+<p>Tempat program berhenti belum tentu tempat kesalahannya. Baris 4 sudah benar; yang salah adalah data di baris 11. Telusuri dari mana nilai buruk itu datang. Jika ada bagian <code>[cause]</code>, baca juga, karena sering kali itu sebab aslinya. Cara mencari bug secara teratur dibahas di <a href="15-debugging.html">Debugging</a>.</p>
 
 <h3 id="k-async">Promise dan <code>async/await</code>: menunggu tanpa berhenti</h3>
 <p>Membaca file, bertanya ke database, dan mengirim request butuh waktu. Node.js tidak diam menunggu. Fungsinya langsung mengembalikan <b>Promise</b>, yaitu janji yang nanti <b>terpenuhi</b> dengan nilai atau <b>ditolak</b> dengan error.</p>

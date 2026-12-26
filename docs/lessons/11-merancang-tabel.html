@@ -392,7 +392,7 @@ SELECT count(*) FROM cart_items;
      0
 (1 row)</pre>
 <p><b>Hasilnya hanya menyebut <code>DELETE 1</code>, padahal empat baris hilang.</b> Untuk keranjang, itu yang diinginkan. Kalau dipasang di pesanan, satu <code>DELETE</code> yang salah ikut membuang isi, pembayaran, dan riwayatnya. Jadi seluruh rancangan toko memakai aturan bawaan. Kalau ragu, biarkan database menolak.</p>
-<p>PostgreSQL <b>tidak</b> membuat index untuk kolom penunjuk secara otomatis. Di toko kecil belum terasa. Kapan index itu diperlukan dibahas di <a href="../index.html#p26">Index</a>.</p>
+<p>PostgreSQL <b>tidak</b> membuat index untuk kolom penunjuk secara otomatis. Di toko kecil belum terasa. Kapan index itu diperlukan dibahas di <a href="26-index.html">Index</a>.</p>
 
 <h3 id="k-constraint">Constraint: <code>NOT NULL</code>, <code>UNIQUE</code>, <code>CHECK</code></h3>
 <p>Aplikasi memang memeriksa isian. Namun data juga masuk lewat halaman admin, skrip perbaikan, dan <code>psql</code>. Constraint berlaku untuk semuanya, termasuk kode yang belum ditulis.</p>
@@ -512,7 +512,7 @@ SELECT id, name FROM products WHERE is_active ORDER BY id;
 <p>Wajan hilang dari katalog, sedangkan pesanan lama tetap lengkap. Sebagian tim memakai kolom <code>deleted_at</code> bertipe <code>timestamptz</code>, agar waktunya ikut tercatat. Ada tiga hal yang harus diingat:</p>
 <ul>
 <li><b>Setiap query harus menyaringnya.</b> Satu halaman yang lupa <code>WHERE is_active</code> akan menawarkan barang yang sudah dihentikan. Checkout pun harus memeriksanya.</li>
-<li><b><code>UNIQUE</code> masih menghitung baris yang disembunyikan.</b> Produk baru dengan slug <code>wajan-28-cm</code> tetap ditolak. Untuk toko itu baik, karena tautan lama tidak berpindah ke barang lain. Kalau memang harus boleh, PostgreSQL bisa membatasi keunikan hanya pada baris aktif, lewat partial index di <a href="../index.html#p26">Index</a>.</li>
+<li><b><code>UNIQUE</code> masih menghitung baris yang disembunyikan.</b> Produk baru dengan slug <code>wajan-28-cm</code> tetap ditolak. Untuk toko itu baik, karena tautan lama tidak berpindah ke barang lain. Kalau memang harus boleh, PostgreSQL bisa membatasi keunikan hanya pada baris aktif, lewat partial index di <a href="26-index.html">Index</a>.</li>
 <li><b>Datanya masih ada.</b> Soft delete bukan jawaban untuk pembeli yang meminta datanya dihapus. Itu dibahas di <a href="../index.html#p47">pelajaran 47</a>.</li>
 </ul>
 <p>Jangan memasang soft delete di semua tabel. Pesanan tidak membutuhkannya, karena pesanan yang batal sudah punya status <code>cancelled</code>. Isi keranjang yang ditinggalkan boleh benar-benar dihapus. Tentukan juga artinya dengan jelas: <code>is_active</code> di sini berarti "ditawarkan di katalog", bukan "barangnya ada di gudang".</p>
