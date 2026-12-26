@@ -622,7 +622,7 @@ export async function project(client: pg.PoolClient, limit = 1000) {
 <tr><td>Kode terpisah, tabel sama</td><td>Aggregate <code>Order</code> untuk mengubah, dan query biasa untuk daftar pesanan admin</td><td>Tidak</td></tr>
 <tr><td>Tabel baca sendiri, transaction sama</td><td><code>wallets.balance</code> di samping mutasi</td><td>Tidak</td></tr>
 <tr><td>Tabel baca sendiri, diperbarui belakangan</td><td>Materialized view, atau projection</td><td>Ya</td></tr>
-<tr><td>Database baca sendiri</td><td>Laporan yang membaca <a href="../index.html#p45">replica</a></td><td>Ya</td></tr>
+<tr><td>Database baca sendiri</td><td>Laporan yang membaca <a href="45-replica.html">replica</a></td><td>Ya</td></tr>
 </table></div>
 <p>Tingkat pertama sudah dipakai sejak pelajaran 40, tanpa disebut CQRS. Daftar pesanan tidak perlu memuat <code>Order</code> satu per satu. Untuk saldo pun begitu: <code>addEntry</code> menulis, dan query riwayat tadi membaca. Naik tingkat hanya kalau ada ukuran yang memaksanya, misalnya laporan membuat checkout lambat. Setiap tingkat menambah hal yang harus dijaga tetap cocok.</p>
 
