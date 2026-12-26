@@ -183,14 +183,14 @@ export class ShippingAddress {
 <div class="scroll"><svg width="330" height="300" viewBox="0 0 330 300" role="img" aria-label="Aggregate Pesanan berisi Order sebagai root, OrderItem, dan ShippingAddress. Kode luar hanya masuk lewat Order. Pelanggan, Produk, dan Stok berada di luar dan dirujuk lewat ID." fill="none" stroke="currentColor" stroke-width="1.4" font-size="13">
 <defs><marker id="panah-aggregate" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor" stroke="none"></path></marker></defs>
 <text x="165" y="14" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">Layar staf, impor, skrip</text>
-<path d="M165 20L165 58" marker-end="url(#panah-aggregate)"></path>
+<path d="M165 20L165 62" marker-end="url(#panah-aggregate)"></path>
 <rect x="8" y="40" width="314" height="158" rx="10" stroke-dasharray="6 4"></rect>
-<text x="18" y="58" fill="currentColor" stroke="none" font-size="11">Aggregate Pesanan</text>
-<rect x="95" y="60" width="140" height="42" rx="6" stroke-width="2.4"></rect>
-<text x="165" y="78" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">Order</text>
-<text x="165" y="94" text-anchor="middle" fill="currentColor" stroke="none" font-size="11">root: status, total</text>
-<path d="M135 102L92 142" marker-end="url(#panah-aggregate)"></path>
-<path d="M195 102L238 142" marker-end="url(#panah-aggregate)"></path>
+<text x="18" y="56" fill="currentColor" stroke="none" font-size="11">Aggregate Pesanan</text>
+<rect x="95" y="64" width="140" height="42" rx="6" stroke-width="2.4"></rect>
+<text x="165" y="82" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">Order</text>
+<text x="165" y="98" text-anchor="middle" fill="currentColor" stroke="none" font-size="11">root: status, total</text>
+<path d="M135 106L92 142" marker-end="url(#panah-aggregate)"></path>
+<path d="M195 106L238 142" marker-end="url(#panah-aggregate)"></path>
 <rect x="22" y="144" width="130" height="42" rx="6"></rect>
 <text x="87" y="162" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">OrderItem</text>
 <text x="87" y="178" text-anchor="middle" fill="currentColor" stroke="none" font-size="11">1 sampai 20 baris</text>
@@ -199,7 +199,7 @@ export class ShippingAddress {
 <text x="243" y="178" text-anchor="middle" fill="currentColor" stroke="none" font-size="11">nama, HP, alamat</text>
 <path d="M60 186L60 246" stroke-dasharray="3 3" marker-end="url(#panah-aggregate)"></path>
 <path d="M114 186L158 246" stroke-dasharray="3 3" marker-end="url(#panah-aggregate)"></path>
-<path d="M165 102L165 212L262 246" stroke-dasharray="3 3" marker-end="url(#panah-aggregate)"></path>
+<path d="M165 106L165 212L262 246" stroke-dasharray="3 3" marker-end="url(#panah-aggregate)"></path>
 <rect x="8" y="248" width="94" height="42" rx="6"></rect>
 <text x="55" y="266" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">Produk</text>
 <text x="55" y="282" text-anchor="middle" fill="currentColor" stroke="none" font-size="11">productId</text>
@@ -856,7 +856,7 @@ export async function publish(events: readonly OrderEvent[]) {
     }
   }
 }</pre>
-<p>Terakhir, <code>src/ordering/orders.ts</code>, satu-satunya file yang dipanggil dari luar. Bagian pertama membuat pesanan:</p>
+<p>Terakhir, <code>src/ordering/orders.ts</code>, satu-satunya pintu dari luar untuk membuat dan mengubah pesanan. Bagian pertama membuat pesanan:</p>
 <pre>import type pg from "pg";
 import { withTransaction } from "../db.ts";
 import { refundableAmount } from "../refunds/refund.ts";
@@ -964,7 +964,7 @@ async function createRefund(client: pg.PoolClient, orderId: number) {
 <p>Fungsi dari <a href="16-transaction-database.html#k-batal">pelajaran 16</a> menjadi pendek, dan pemanggilnya tidak perlu berubah:</p>
 <pre>export const shipOrder = (id: number, trackingNumber: string) =&gt;
   changeOrder(id, "warehouse", (o) =&gt; o.ship(trackingNumber));</pre>
-<p>Di API, tiap error diterjemahkan sekali saja ke format dari <a href="../index.html#p12">pelajaran 12</a>:</p>
+<p>Di API, tiap error diterjemahkan sekali saja ke format dari <a href="12-merancang-api.html">pelajaran 12</a>:</p>
 <div class="scroll"><table>
 <tr><th>Error</th><th>Jawaban</th><th>Yang dilakukan layar</th></tr>
 <tr><td><code>OrderNotFoundError</code></td><td>404 <code>not_found</code></td><td>Periksa nomornya</td></tr>
