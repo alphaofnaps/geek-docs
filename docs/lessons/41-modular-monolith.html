@@ -527,13 +527,13 @@ GRANT USAGE ON SCHEMA
 <p>Kode lama masih menulis <code>stored_items</code> tanpa nama skema. PostgreSQL mencari nama seperti itu di daftar <code>search_path</code>. Jadi perlebar dulu daftarnya, baru pindahkan tabelnya:</p>
 <pre>ALTER ROLE shop_app SET search_path =
   public, catalog, ordering, payment, warehouse, finance;</pre>
-<p><b>Mulai ulang aplikasi setelah perintah ini.</b> Setelan itu hanya dibaca saat koneksi dibuka. Kami mencoba memindahkan tabel lebih dulu, dan koneksi yang sudah terbuka menjawab <code>relation "orders" does not exist</code>, sedangkan koneksi baru berhasil. Kemudian, satu tabel setiap kali:</p>
+<p><b>Mulai ulang aplikasi setelah perintah ini.</b> Setelan itu hanya dibaca saat koneksi dibuka. Dalam uji kami, koneksi yang dibuka sebelum perintah itu menjawab <code>relation "orders" does not exist</code> setelah tabelnya pindah, sedangkan koneksi baru berhasil. Kemudian, satu tabel setiap kali:</p>
 <pre>BEGIN;
 SET LOCAL lock_timeout = '2s';
 ALTER TABLE stored_items SET SCHEMA warehouse;
 COMMIT;</pre>
 <p>Isi tabel tidak disalin. Index, constraint, dan sequence-nya ikut pindah, dan izin yang sudah diberikan pada tabelnya tetap berlaku. Perintah ini membutuhkan kunci penuh sebentar. <code>lock_timeout</code> membuatnya menyerah setelah dua detik daripada menahan antrean pembeli; alasannya ada di <a href="../index.html#p23">pelajaran 23</a>.</p>
-<p>Kami memindahkan sembilan tabel dengan cara ini, lalu menjalankan kode <a href="40-domain-driven-design-2.html">pelajaran 40</a> yang tidak diubah sama sekali. Hasilnya sama seperti sebelum pindah. Artinya, versi aplikasi yang lama tetap bisa dipakai kalau rilisnya harus dikembalikan. Tabel <code>customers</code> dibiarkan di <code>public</code>, karena akun adalah bagian umum.</p>
+<p>Kami memindahkan sembilan tabel, lalu menjalankan kode <a href="40-domain-driven-design-2.html">pelajaran 40</a> yang tidak diubah sama sekali. Hasilnya sama seperti sebelum pindah. Artinya, versi aplikasi yang lama tetap bisa dipakai kalau rilisnya harus dikembalikan. Tabel <code>customers</code> dibiarkan di <code>public</code>, karena akun adalah bagian umum.</p>
 <p class="note">Pastikan tidak ada dua tabel bernama sama di skema yang berbeda selama <code>search_path</code> masih lebar. PostgreSQL memakai yang pertama ditemukan, tanpa peringatan.</p>
 <h4>Hak akses: penjaga kedua</h4>
 <p>Skema baru menjadi pagar setelah ada pengguna database yang haknya terbatas. Ini untuk Gudang:</p>
@@ -550,7 +550,7 @@ ERROR:  permission denied for schema ordering
 
 shop_app=&gt; SELECT on_hand FROM warehouse.stored_items;
 ERROR:  permission denied for schema warehouse</pre>
-<p>Penjaga ini tidak bisa ditipu oleh nama tabel di dalam variabel. Katalog sudah punya pengguna terbatas sejak <a href="../index.html#p36">pelajaran 36</a>, yaitu <code>shop_catalog</code>. Izinnya membaca <code>stock</code> sekarang dicabut, karena stok ditanyakan ke Pesanan.</p>
+<p>Penjaga ini tidak bisa ditipu oleh nama tabel di dalam variabel. Katalog sudah punya pengguna terbatas sejak <a href="36-keamanan-dasar-aplikasi.html">pelajaran 36</a>, yaitu <code>shop_catalog</code>. Izinnya membaca <code>stock</code> sekarang dicabut, karena stok ditanyakan ke Pesanan.</p>
 <p>Jangan pasang untuk semua modul sekaligus. Ada dua batas:</p>
 <ul>
 <li><b>Transaction tidak bisa melewati dua pengguna.</b> Pesanan dan Pembayaran masih menyimpan pembatalan bersama, jadi keduanya tetap memakai <code>shop_app</code>. Batas di antara mereka dijaga pemeriksa kode saja.</li>
