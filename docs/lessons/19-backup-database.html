@@ -134,7 +134,7 @@ pg_dump: detail: server version: 18.6 ...; pg_dump version: 17.12 ...</pre>
 <tr><td><b>Folder</b>, <code>-Fd</code></td><td>375 KB, satu file per tabel</td><td><code>pg_restore</code></td><td>Database besar, karena bisa dibuat dan dipulihkan beberapa tabel sekaligus dengan <code>-j</code></td></tr>
 <tr><td><b>Tar</b>, <code>-Ft</code></td><td>1,4 MB</td><td><code>pg_restore</code></td><td>Jarang dibutuhkan. Tidak dikompres.</td></tr>
 </table></div>
-<p>Index tidak disimpan isinya, hanya perintah membuatnya. Itu sebabnya 11 MB menjadi 376 KB, dan sebabnya pemulihan database besar memakan waktu lebih lama daripada membuat backupnya.</p>
+<p>Index tidak disimpan isinya, hanya perintah membuatnya. Karena itu, ditambah kompresi, 11 MB menjadi 376 KB. Sebagai gantinya, semua index dibangun ulang saat dipulihkan, jadi memulihkan database besar biasanya lebih lama daripada membuat backupnya.</p>
 <p>Dengan format teks ada satu jebakan. <code>psql</code> terus berjalan walaupun ada perintah yang gagal. Kami memulihkan dump teks ke database yang tidak kosong: 44 baris pesan error, tetapi exit code-nya 0. Minta <code>psql</code> berhenti dan membatalkan semuanya:</p>
 <pre>psql -d toko_restored -v ON_ERROR_STOP=1 \
   --single-transaction &lt; toko.sql</pre>
