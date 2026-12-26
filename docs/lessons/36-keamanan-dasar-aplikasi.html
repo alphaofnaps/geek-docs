@@ -735,7 +735,7 @@ Preferred-Languages: id, en</pre>
 <div class="scroll"><table>
 <tr><th>Pertanyaan</th><th>Jawabannya</th></tr>
 <tr><td>Dimas: buang saja tanda kutipnya?</td><td>Tidak cukup. Batas harga dan urutan tetap bocor, dan <code>Jum'at</code> tidak ditemukan.</td></tr>
-<tr><td>Sari: mengapa pencarian bisa membaca pelanggan?</td><td>Karena satu pengguna database memegang semua kunci. Sekarang pencarian hanya bisa membaca produk dan stok.</td></tr>
+<tr><td>Sari: mengapa pencarian bisa membaca pelanggan?</td><td>Karena satu pengguna database memegang semua kunci. Sekarang pencarian hanya bisa membaca data katalog, tanpa data pembeli.</td></tr>
 <tr><td>Bayu: kalau ada query lain yang terlewat?</td><td>Di katalog, yang terbaca hanya data yang memang tampil di toko. Di bagian lain kerusakannya masih besar, jadi semua query tetap diperiksa.</td></tr>
 <tr><td>Bu Ratna: berapa biayanya?</td><td>Tagihan server tidak naik. Biayanya sekitar tiga hari kerja satu developer (estimasi cerita).</td></tr>
 <tr><td>Bu Ratna: berapa orang yang terbaca?</td><td>Tiga yang tercatat, oleh pelapornya. Catatannya punya batas, dan itu juga dikatakan.</td></tr>
@@ -758,7 +758,7 @@ Preferred-Languages: id, en</pre>
 ["Tidak ada data pelanggan yang tampil di layar. Apakah pasti tidak bocor?",["Ya, data yang tidak tampil tidak bisa dibaca","Tidak, urutan produk bisa membocorkannya","Ya, selama status code-nya 200"],1,"Itu blind SQL injection: isi tabel dibaca lewat banyak pertanyaan ya atau tidak. Lama jawaban juga bisa menjadi petunjuk."],
 ["Kapan stored procedure tetap bisa disusupi?",["Saat dipanggil dari TypeScript","Saat dipakai lebih dari satu aplikasi","Saat isinya menyambung teks lalu menjalankannya"],2,"Parameter melindungi panggilannya, bukan SQL yang disusun di dalam fungsi."],
 ["Apa peran firewall aplikasi web di kasus ini?",["Lapisan tambahan saja","Pengganti query berparameter","Penyimpan password database"],0,"Query-nya tetap harus diperbaiki. WAF menebak dari pola, jadi ada serangan yang lolos dan pembeli yang ikut tertolak."],
-["Pencarian memakai shop_catalog, dan satu query-nya masih rusak. Apa akibatnya?",["Semua tabel tetap bisa dibaca","Hanya produk dan stok yang bisa dibaca","Tabel pelanggan bisa diubah, tetapi tidak dibaca"],1,"Pengguna itu tidak punya izin ke tabel lain."],
+["Pencarian memakai shop_catalog, dan satu query-nya masih rusak. Apa akibatnya?",["Semua tabel tetap bisa dibaca","Data katalog terbaca, data pelanggan tidak","Tabel pelanggan bisa diubah, tetapi tidak dibaca"],1,"Izinnya hanya untuk produk, stok, foto, dan isi pesanan tanpa nama pembelinya."],
 ["Mengapa hak akses minimal tidak cukup sendirian?",["Izinnya hilang setiap rilis","PostgreSQL hanya mengenal satu pengguna","Celahnya sendiri masih terbuka"],2,"Yang mengecil hanya kerusakannya. Bagian lain, seperti pesanan, tetap butuh izin yang lebih luas."],
 ["Bu Ratna bertanya berapa orang yang datanya terbaca. Jawaban mana yang jujur?",["Tiga yang tercatat, dan catatannya punya batas","Tidak ada, karena lubangnya sudah ditutup","Semua pelanggan, karena celahnya ada"],0,"Sebutkan yang ditemukan sekaligus batas buktinya."],
 ["Kata kunci Jum'at lolos validasi. Apakah aman disambung ke SQL?",["Ya, karena sudah divalidasi","Tidak, validasi dan parameter punya tugas berbeda","Ya, selama panjangnya kurang dari 100 huruf"],1,"Teks yang sah pun bisa memuat kutip."],
