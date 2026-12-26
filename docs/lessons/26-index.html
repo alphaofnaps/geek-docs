@@ -545,7 +545,7 @@ ON order_items (product_id);</pre>
 <pre>ls</pre>
 <p>Hasilnya:</p>
 <pre>compose.yaml
-data-fiktif.sql
+sample-data.sql
 reset.sh
 sold.sql</pre>
 <p><code>compose.yaml</code> menyalakan satu database, tanpa membuka port:</p>
@@ -568,7 +568,7 @@ services:
 
 volumes:
   db-data:</pre>
-<p><code>data-fiktif.sql</code> berisi data toko yang sama dengan pelajaran 7, kali ini versi toko ramai. <code>sold.sql</code> berisi query "Terjual" untuk alat uji di langkah 4. Baris <code>./sold.sql:/practice/sold.sql:ro</code> membuatnya bisa dibaca dari dalam container.</p>
+<p><code>sample-data.sql</code> berisi data toko yang sama dengan pelajaran 7, kali ini versi toko ramai. <code>sold.sql</code> berisi query "Terjual" untuk alat uji di langkah 4. Baris <code>./sold.sql:/practice/sold.sql:ro</code> membuatnya bisa dibaca dari dalam container.</p>
 
 <h3 id="c-mulai">2. Nyalakan dan isi database</h3>
 <p>Satu skrip menyiapkan semuanya. <b>Ini juga tombol ulangmu</b>: jalankan lagi kapan pun kamu ingin mulai dari awal.</p>
@@ -583,7 +583,7 @@ cd "$(dirname "$0")"
 docker compose down -v
 docker compose up -d --wait
 docker compose exec -T db \
-  psql -q -U postgres -d toko &lt; data-fiktif.sql
+  psql -q -U postgres -d toko &lt; sample-data.sql
 echo "Siap. Database toko berisi data awal."</pre>
 <p><b>Hati-hati:</b> <code>down -v</code> menghapus database. Di sini aman karena hanya mengenai database latihan bernama <code>praktik-index</code>. Jangan pernah menjalankannya di server toko. Setelah beberapa baris dari Docker dan sekitar 13 detik, hasil terakhirnya:</p>
 <pre>Siap. Database toko berisi data awal.</pre>

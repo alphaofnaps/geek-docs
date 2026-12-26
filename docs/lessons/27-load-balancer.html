@@ -285,8 +285,8 @@ volumes:
   db-data:</pre>
 <p>Skrip <code>try-image.sh</code> dari <a href="22-ci-cd.html">pelajaran 22</a> juga menyalakan database sementara. Di sana, salin <code>ops/compose.staging.yaml</code> menjadi <code>compose.override.yaml</code> di sebelah <code>compose.yaml</code>, lalu tambahkan <code>APP_ADDRESS=127.0.0.1</code> dan <code>DB_HOST=db</code> ke <code>.env</code> buatannya.</p>
 <p><b>Jangan pernah menulis <code>"5432:5432"</code> atau <code>"3000:3000"</code> di sini.</b> Tanpa alamat di depannya, port itu terbuka ke internet, dan <a href="17-menyiapkan-server.html">Docker melewati ufw</a>. Setelah dipasang, periksa dari laptop bahwa kedua port tertutup:</p>
-<pre>nmap -Pn -p 3000,3002 203.0.113.10 203.0.113.11
-nmap -Pn -p 5432 203.0.113.12</pre>
+<pre>$ nmap -Pn -p 3000,3002 203.0.113.10 203.0.113.11
+$ nmap -Pn -p 5432 203.0.113.12</pre>
 <p>Tidak boleh ada yang berstatus <code>open</code>. Pasang juga firewall penyedia sebagai lapisan kedua.</p>
 <p>Halaman admin tetap di <code>127.0.0.1:3002</code> dan tidak pernah lewat Caddy. Bu Ratna masih memakai terowongan SSH ke <code>app-1</code>. Kalau <code>app-1</code> mati, terowongannya bisa diarahkan ke <code>app-2</code>.</p>
 <h4>Caddyfile yang baru</h4>
@@ -321,8 +321,8 @@ nmap -Pn -p 5432 203.0.113.12</pre>
     }
 }</pre>
 <p><code>@internal</code> menolak tiga alamat yang hanya untuk kita. Pembeli tidak perlu tahu keadaan aplikasi, dan <code>/metrics</code> dari <a href="25-log-metrik-dan-p99.html#k-metrik">pelajaran 25</a> menunjukkan kesibukan toko. Periksa dan muat seperti biasa:</p>
-<pre>sudo -u caddy caddy validate --config /etc/caddy/Caddyfile
-sudo systemctl reload caddy</pre>
+<pre>$ sudo -u caddy caddy validate --config /etc/caddy/Caddyfile
+$ sudo systemctl reload caddy</pre>
 <p><code>reload</code> mengganti setelan tanpa memutus pembeli. Kami memuat ulang lima kali di bawah beban, dan dari 550 permintaan tidak ada yang gagal. Jangan pakai <code>restart</code>, karena itu mematikan server depan sebentar.</p>
 
 <h3 id="k-bagi">Cara membagi permintaan</h3>

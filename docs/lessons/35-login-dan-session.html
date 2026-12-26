@@ -575,8 +575,8 @@ DELETE FROM auth_attempts WHERE attempted_at &lt; now() - interval '30 days';</p
 <h3 id="k-jwt">Session dibanding JWT: siapa yang menyimpan ingatan?</h3>
 <p><b>JWT</b> (JSON Web Token) memindahkan ingatan dari server ke token. Isinya "ini pelanggan 1, berlaku sampai pukul sekian", ditambah tanda tangan server. Server cukup memeriksa tanda tangan itu, tanpa membaca database.</p>
 <p>Tanda tangan mencegah isi diubah, tetapi <b>tidak menyembunyikannya</b>. Kami membuat satu JWT, lalu membaca isinya tanpa rahasia apa pun:</p>
-<pre>const isi = jwt.split(".")[1];
-console.log(Buffer.from(isi, "base64url").toString());
+<pre>const payload = jwt.split(".")[1];
+console.log(Buffer.from(payload, "base64url").toString());
 
 {"sub":"1","name":"Wulan","exp":1924963200}</pre>
 <div class="scroll"><table>

@@ -146,8 +146,8 @@
 <p>File juga tidak bisa diubah sebagian. Menulis ke key yang sama berarti <b>mengganti</b> seluruh isinya, tanpa bertanya. Itulah alasan kita memakai nama acak.</p>
 <h4>Menyambungkan aplikasi</h4>
 <p>Pasang library S3 dan library gambar yang dipakai di halaman ini:</p>
-<pre>npm install @aws-sdk/client-s3 @aws-sdk/s3-presigned-post \
-  @aws-sdk/s3-request-presigner sharp</pre>
+<pre>$ npm install @aws-sdk/client-s3 @aws-sdk/s3-presigned-post \
+    @aws-sdk/s3-request-presigner sharp</pre>
 <p>Simpan sebagai <code>src/files/storage.ts</code>:</p>
 <pre>import { S3Client } from "@aws-sdk/client-s3";
 
@@ -685,10 +685,10 @@ password = HASIL-DARI-rclone-obscure</pre>
 </table></div>
 <p>Batas <code>--max-delete</code> menghentikan penyalinan ketika terlalu banyak file hilang sekaligus. Itu tanda untuk bertanya, bukan untuk menaikkan batasnya. Karena skrip berhenti sebelum mengirim kabar, pemantau dari pelajaran 19 akan memberi tahu bahwa salinan malam itu gagal.</p>
 <p>Mengembalikan satu foto produk memakai satu perintah, dengan <code>toko-admin</code> sebagai kunci yang boleh menulis:</p>
-<pre>rclone copyto \
-  --header-upload "Cache-Control: public, max-age=31536000, immutable" \
-  offsite:sudut-dapur-photos/products/1/28dc...4873-1200.webp \
-  toko-admin:sudut-dapur-public/products/1/28dc...4873-1200.webp</pre>
+<pre>$ rclone copyto \
+    --header-upload "Cache-Control: public, max-age=31536000, immutable" \
+    offsite:sudut-dapur-photos/products/1/28dc...4873-1200.webp \
+    toko-admin:sudut-dapur-public/products/1/28dc...4873-1200.webp</pre>
 <p>Baris <code>--header-upload</code> mudah terlupa. Penyalinan biasa membawa isi dan jenis file, tetapi dalam uji kami tidak membawa <code>Cache-Control</code>. Tanpa baris itu fotonya kembali, tetapi browser dan CDN tidak lagi tahu bahwa salinannya boleh disimpan lama. Memulihkan semua foto memakai pilihan yang sama dengan <code>rclone copy</code>.</p>
 <h4>Berapa lama foto yang dihapus masih ada?</h4>
 <pre>versi lama di bucket asli        30 hari

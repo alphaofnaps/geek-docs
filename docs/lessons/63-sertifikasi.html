@@ -69,16 +69,16 @@ Nilai tambah: sertifikasi AWS tingkat dasar.</pre>
 <pre>#!/usr/bin/env bash
 set -euo pipefail
 
-jumlah() {
+count() {
   { grep -liE "$1" lowongan/*.txt || true; } | wc -l
 }
 
-for kata in Linux Docker AWS CI/CD \
+for word in Linux Docker AWS CI/CD \
             Kubernetes sertifikasi; do
-  printf '%-12s %d disebut, %d wajib\n' "$kata" \
-    "$(jumlah "$kata")" "$(jumlah "^Wajib:.*$kata")"
+  printf '%-12s %d disebut, %d wajib\n' "$word" \
+    "$(count "$word")" "$(count "^Wajib:.*$word")"
 done</pre>
-<pre>$ bash hitung.sh
+<pre>$ bash count.sh
 Linux        6 disebut, 6 wajib
 Docker       4 disebut, 4 wajib
 AWS          5 disebut, 3 wajib

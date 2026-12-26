@@ -589,7 +589,7 @@ FROM jobs GROUP BY type, status ORDER BY type;</pre>
 <pre>compare.sql
 compose.yaml
 count.sql
-data-fiktif.sql
+sample-data.sql
 lost.sql
 reset.sh
 rewind.sql</pre>
@@ -664,7 +664,7 @@ sql() { docker compose exec -T check psql -q -U postgres "$@"; }
 dump() { docker compose exec -T check pg_dump -U postgres -Fc toko; }
 
 echo "Menyiapkan data. Biasanya kurang dari dua menit."
-sql -d toko &lt; data-fiktif.sql
+sql -d toko &lt; sample-data.sql
 
 # Daftar milik penyedia pembayaran, dua bulan terakhir.
 sql -d toko -c "COPY (

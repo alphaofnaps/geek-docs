@@ -306,8 +306,8 @@ $ sudo docker compose exec db psql -U postgres -d toko</pre>
 
 <h3 id="k-update">Pembaruan keamanan: sebagian otomatis, sebagian tidak</h3>
 <p>Celah keamanan ditemukan terus. Setelah tambalannya terbit, penyerang tahu persis bagian mana yang lemah di server yang belum diperbarui. Mulailah dengan memperbarui semuanya:</p>
-<pre>sudo apt update
-sudo apt upgrade</pre>
+<pre>$ sudo apt update
+$ sudo apt upgrade</pre>
 <p>Selanjutnya, Ubuntu punya <code>unattended-upgrades</code> yang memasang pembaruan keamanan setiap hari. Biasanya sudah aktif. Periksa, jangan mengira:</p>
 <pre>$ cat /etc/apt/apt.conf.d/20auto-upgrades
 APT::Periodic::Update-Package-Lists "1";
@@ -490,8 +490,8 @@ server: Caddy
 <p>Belum ada akun staf, padahal halaman admin menampilkan alamat dan HP pembeli. Karena itu halaman admin tidak boleh bisa dibuka dari internet sama sekali. Aplikasi menyajikannya di port terpisah, 3002, dan Caddyfile tidak pernah menyebut port itu.</p>
 <p>Mengapa tidak cukup memblokir alamat <code>/admin</code> di Caddy? Karena satu aturan yang terlupa atau tulisan alamat yang sedikit berbeda sudah cukup untuk membukanya. Port yang tidak diteruskan tidak punya celah seperti itu.</p>
 <p>Lalu bagaimana Bu Ratna membukanya? Lewat <b>SSH tunnel</b>, yaitu terowongan dari sebuah port di komputer toko ke sebuah port di server:</p>
-<pre>ssh -i ~/.ssh/toko_admin -N \
-  -L 3002:127.0.0.1:3002 admin-tunnel@203.0.113.10</pre>
+<pre>$ ssh -i ~/.ssh/toko_admin -N \
+    -L 3002:127.0.0.1:3002 admin-tunnel@203.0.113.10</pre>
 <div class="scroll"><table>
 <tr><th>Bagian</th><th>Artinya</th></tr>
 <tr><td><code>-i ~/.ssh/toko_admin</code></td><td>Memakai key khusus, yang kita buat sebentar lagi</td></tr>
@@ -502,10 +502,10 @@ server: Caddy
 <p>Selama perintah itu berjalan, buka <code>http://localhost:3002</code> di browser komputer toko. Alamatnya memang <code>http</code>, tetapi isinya dibungkus SSH sepanjang perjalanan. Tekan Ctrl+C untuk menutupnya.</p>
 <h4>Akun yang hanya bisa membuat terowongan</h4>
 <p>Bu Ratna dan gudang tidak perlu terminal server, apalagi <code>sudo</code>. Buat akun terpisah tanpa password dan tanpa shell:</p>
-<pre>sudo adduser --disabled-password --gecos "" \
-  --shell /usr/sbin/nologin admin-tunnel</pre>
+<pre>$ sudo adduser --disabled-password --gecos "" \
+    --shell /usr/sbin/nologin admin-tunnel</pre>
 <p>Di komputer toko, buat key khusus untuk pekerjaan ini:</p>
-<pre>ssh-keygen -t ed25519 -f ~/.ssh/toko_admin</pre>
+<pre>$ ssh-keygen -t ed25519 -f ~/.ssh/toko_admin</pre>
 <p>Pasang isi <code>toko_admin.pub</code> di <code>authorized_keys</code> milik <code>admin-tunnel</code>, dengan pemilik dan izin yang sama seperti pada <code>dimas</code> tadi. Lalu lengkapi <code>00-toko.conf</code>. Ini isi akhirnya:</p>
 <pre>PermitRootLogin no
 PasswordAuthentication no
@@ -691,9 +691,9 @@ OK     dimas masuk dengan key</pre>
     compose.yaml
     check-server.sh</pre>
 <p>Kolom kanan adalah nama filenya di server, jika berbeda. Setelan dikirim dengan <code>scp -r ops dimas@203.0.113.10:~/</code>, lalu dipasang dari sana, misalnya:</p>
-<pre>sudo install -m 644 ops/sshd.conf \
-  /etc/ssh/sshd_config.d/00-toko.conf
-sudo sshd -t &amp;&amp; sudo systemctl reload ssh</pre>
+<pre>$ sudo install -m 644 ops/sshd.conf \
+    /etc/ssh/sshd_config.d/00-toko.conf
+$ sudo sshd -t &amp;&amp; sudo systemctl reload ssh</pre>
 <p>Isi <code>docs/server.md</code> singkat saja. Setiap langkah menyebut <b>apa yang dikerjakan, dan bagaimana tahu bahwa berhasil</b>:</p>
 <pre># Membuat server toko
 

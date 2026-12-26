@@ -365,7 +365,7 @@ Plan: 0 to add, 1 to change, 0 to destroy.</pre>
 <div class="quote"><b>Sari <span>System Analyst</span></b>Jadi mengubah langsung di server tetap boleh saat darurat. Aturannya, sebelum hari berakhir harus ada pull request yang menyusul. Itu bisa saya tulis di panduan jaga malam.</div>
 
 <h3 id="k-hapus">Perubahan yang menghapus resource</h3>
-<p>Sebagian setelan tidak bisa diubah di tempat. OpenTofu lalu menghapus benda lama dan membuat yang baru. Di lab, kami mengisi 20 pesanan, lalu hanya <b>merapikan nama</b> volumenya di kode:</p>
+<p>Sebagian setelan tidak bisa diubah di tempat. OpenTofu lalu menghapus benda lama dan membuat yang baru. Dalam uji, kami mengisi 20 pesanan, lalu hanya <b>merapikan nama</b> volumenya di kode:</p>
 <pre>$ tofu plan
 ...
   # docker_container.db must be replaced
@@ -466,7 +466,7 @@ resource "digitalocean_droplet" "server" {
 <ul>
 <li><b><code>for_each</code></b> membuat satu server untuk setiap nama di daftar. Alamatnya memakai nama, misalnya <code>server["app-2"]</code>, jadi menghapus satu server tidak menggeser yang lain.</li>
 <li><b><code>prevent_destroy</code></b> diisi variable, supaya production terlindungi sedangkan server latihan boleh dihapus.</li>
-<li><b><code>ignore_changes</code></b> penting. Mengubah <code>user_data</code> memaksa server diganti. Di lab dengan tiga server, menambah satu baris komentar di file cloud-init menghasilkan <code>3 to add</code> dan <code>3 to destroy</code>: semua server, termasuk database. Setelah <code>ignore_changes</code> dipasang, hasilnya <code>No changes</code>.</li>
+<li><b><code>ignore_changes</code></b> penting. Mengubah <code>user_data</code> memaksa server diganti. Dalam uji kami dengan tiga server, menambah satu baris komentar di file cloud-init menghasilkan <code>3 to add</code> dan <code>3 to destroy</code>: semua server, termasuk database. Setelah <code>ignore_changes</code> dipasang, hasilnya <code>No changes</code>.</li>
 </ul>
 <p>Firewall penyedia ada di modul yang sama. Bagian yang selama ini hanya diingat Bayu sekarang terbaca:</p>
 <pre>locals {
@@ -865,7 +865,7 @@ Success! The configuration is valid.</pre>
 <div class="quote"><b>Bu Ratna <span>Pemilik toko</span></b>Yang saya suka, tambahan server sekarang ada nama yang meminta, alasannya, dan harganya. Dulu saya tahu dari tagihan.</div>
 
 <h3 id="k-import">Mengimpor server yang sudah ada</h3>
-<p>Server production sudah lama berjalan, dan tidak ada di state. Kalau <code>apply</code> dijalankan sekarang, OpenTofu akan membuat server baru di samping yang lama. Kita harus memperkenalkan yang sudah ada, dengan blok <code>import</code>. Contoh di lab, untuk Redis yang dulu dinyalakan dengan tangan:</p>
+<p>Server production sudah lama berjalan, dan tidak ada di state. Kalau <code>apply</code> dijalankan sekarang, OpenTofu akan membuat server baru di samping yang lama. Kita harus memperkenalkan yang sudah ada, dengan blok <code>import</code>. Contoh dari uji kami, untuk Redis yang dulu dinyalakan dengan tangan:</p>
 <pre>import {
   to = docker_container.cache
   id = "93a9b75e6a34..."   # dari docker inspect
@@ -1001,11 +1001,11 @@ $ tofu destroy</pre>
 ["Bayu menaikkan memori ke 1024 langsung di server, kode masih 512. Apa yang ditunjukkan plan?",["1024 -> 512, yaitu kembali ke kode","512 -> 1024, yaitu mengikuti server","No changes"],0,"Plan selalu menuju kode. Jika perubahan manualnya benar, kodenya yang harus diubah."],
 ["Apa arti exit code 2 dari plan -detailed-exitcode?",["Plan gagal","Ada selisih antara kode dan kenyataan","Tidak ada selisih"],1,"Kode 0 berarti sama, dan 1 berarti gagal."],
 ["Seseorang membuat server baru dengan klik di halaman penyedia. Apakah plan menemukannya?",["Ya, sebagai drift","Ya, sebagai destroy","Tidak, karena tidak ada di state"],2,"Karena itu daftar server di tagihan dicocokkan dengan kode, dan server uji pun dibuat lewat infra/."],
-["Plan menulis \"forces replacement\" pada volume database. Apa yang harus kamu pikirkan?",["Data di volume lama akan hilang","Volume akan diperbesar","Hanya namanya yang berubah"],0,"Di lab kami, merapikan nama volume mengosongkan database tanpa satu pun pesan gagal."],
+["Plan menulis \"forces replacement\" pada volume database. Apa yang harus kamu pikirkan?",["Data di volume lama akan hilang","Volume akan diperbesar","Hanya namanya yang berubah"],0,"Dalam uji kami, merapikan nama volume mengosongkan database tanpa satu pun pesan gagal."],
 ["Kapan prevent_destroy tidak melindungi?",["Saat dijalankan dengan -out","Saat seluruh blok resource dihapus dari file","Saat server sedang sibuk"],1,"Pengamannya tertulis di blok itu, jadi ikut hilang bersama bloknya."],
 ["Kamu hanya mengganti nama resource di kode. Blok apa yang mencegah penggantian?",["removed","import","moved"],2,"moved memberi tahu bahwa bendanya sama, hanya namanya di kode yang berubah."],
 ["Kapan sebaiknya membuat modul?",["Saat susunan yang sama dibutuhkan kedua kalinya","Untuk setiap resource","Sebelum menulis resource pertama"],0,"Modul berguna untuk pengulangan. Terlalu dini, ia hanya menambah lapisan."],
-["Mengapa modul server memakai ignore_changes untuk user_data?",["Agar cloud-init berjalan setiap hari","Agar mengubah file cloud-init tidak mengganti semua server","Agar rahasia tidak terbaca"],1,"Tanpa itu, satu baris komentar membuat semua server diganti di lab kami."],
+["Mengapa modul server memakai ignore_changes untuk user_data?",["Agar cloud-init berjalan setiap hari","Agar mengubah file cloud-init tidak mengganti semua server","Agar rahasia tidak terbaca"],1,"Tanpa itu, satu baris komentar membuat semua server diganti dalam uji kami."],
 ["Mengapa lingkungan latihan memakai akun dan token sendiri?",["Agar plan lebih cepat","Karena modul tidak bisa dipakai dua kali","Agar perintah di folder yang salah tidak bisa menyentuh production"],2,"State, akun, dan rahasia yang terpisah membatasi akibat kesalahan."],
 ["Mengapa pantau-1 tidak menerima SSH key provision?",["Agar pencuri kunci server toko tidak bisa menghapus catatannya","Karena servernya terlalu kecil","Karena Ansible tidak bisa memasang pemantauan"],0,"Salinan log berguna justru saat server lain sudah dikuasai orang."],
 ["Di mana token penyedia dan private key provision boleh disimpan?",["Di server uji, agar skrip mudah memakainya","Di pengelola password","Di user_data"],1,"Keduanya menguasai semua server toko. Salinan di sebuah server ikut dicuri bersama server itu."],

@@ -125,11 +125,11 @@ Architectures: $(dpkg --print-architecture)
 Signed-By: /etc/apt/keyrings/docker.asc
 EOF</pre>
 <p>Bagian pertama menyimpan kunci untuk memeriksa keaslian paket. Bagian kedua menulis alamat paketnya ke sebuah file. Tanda <code>\</code> di akhir baris berarti perintahnya bersambung ke baris berikutnya. Setelah itu, pasang Docker:</p>
-<pre>sudo apt update
-sudo apt install docker-ce docker-ce-cli containerd.io \
-  docker-buildx-plugin docker-compose-plugin</pre>
+<pre>$ sudo apt update
+$ sudo apt install docker-ce docker-ce-cli containerd.io \
+    docker-buildx-plugin docker-compose-plugin</pre>
 <p>Di Ubuntu, daemon hanya bisa dihubungi oleh root dan anggota grup <code>docker</code>. Agar tidak perlu <code>sudo</code> setiap kali, masukkan akunmu ke grup itu, lalu keluar dan masuk lagi ke akunmu:</p>
-<pre>sudo usermod -aG docker $USER</pre>
+<pre>$ sudo usermod -aG docker $USER</pre>
 <p><b>Hati-hati:</b> anggota grup <code>docker</code> setara dengan root, karena bisa menjalankan container yang membuka semua file di komputer itu. Di laptop sendiri ini wajar. Di server, masukkan hanya orang yang memang boleh menjadi root.</p>
 
 <h4>Memeriksa pemasangan</h4>
@@ -196,9 +196,9 @@ nginx:1.30-alpine   83cc137be609        102MB         29.6MB</pre>
 
 <h4>Mengirim image sendiri</h4>
 <p>Image buatanmu juga bisa disimpan di registry. Beri nama yang memuat alamat registry-nya, lalu kirim:</p>
-<pre>docker login registry.example.com
-docker tag toko-app:1.0.0 registry.example.com/toko/app:1.0.0
-docker push registry.example.com/toko/app:1.0.0</pre>
+<pre>$ docker login registry.example.com
+$ docker tag toko-app:1.0.0 registry.example.com/toko/app:1.0.0
+$ docker push registry.example.com/toko/app:1.0.0</pre>
 <p><code>registry.example.com</code> hanya contoh, jadi perintah ini tidak bisa kamu jalankan. <code>docker tag</code> tidak menyalin apa pun, hanya menambah nama. Cara memakai image dari registry untuk merilis dan mundur ke versi lama dibahas di <a href="18-rilis-dan-rollback.html">Rilis dan rollback</a>, dan cara mempercayai image saat pemulihan di <a href="51-memulihkan-sistem.html">Memulihkan sistem</a>.</p>
 
 <h3 id="k-run">Menjalankan container dengan <code>docker run</code></h3>
@@ -586,9 +586,9 @@ Local Volumes   26        14        2.367GB   761.6MB (32%)
 Build Cache     914       0         20.46GB   15.87GB</pre>
 <p>Ini laptop yang sudah lama dipakai. RECLAIMABLE adalah yang sedang tidak dipakai. Tidak dipakai <b>bukan</b> berarti tidak penting, terutama untuk volume.</p>
 <h4>Cara teraman: hapus menurut nama</h4>
-<pre>docker rm toko-web
-docker image rm nginx:1.30-alpine
-docker volume rm toko-data</pre>
+<pre>$ docker rm toko-web
+$ docker image rm nginx:1.30-alpine
+$ docker volume rm toko-data</pre>
 <p>Docker menolak menghapus image dan volume yang masih dipakai sebuah container, termasuk container yang sudah berhenti. Itu pengaman, jadi baca pesannya sebelum memaksa.</p>
 <h4>Membersihkan sekaligus dengan <code>prune</code></h4>
 <p>Perintah <code>prune</code> menghapus semua yang tidak dipakai <b>di seluruh komputer</b>, bukan hanya di proyek yang sedang kamu buka. Urutan dari yang paling aman:</p>

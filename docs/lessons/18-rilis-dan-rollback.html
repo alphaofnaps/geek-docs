@@ -369,7 +369,7 @@ ADMIN_PORT=3002
 CHAT_URL=https://chat.example.com/sudut-dapur
 APP_VERSION=1.0.0</pre>
 <p>Untuk membuka staging dari laptop, pakai terowongan SSH, sama seperti halaman admin:</p>
-<pre>ssh -N -L 4000:127.0.0.1:4000 dimas@203.0.113.10</pre>
+<pre>$ ssh -N -L 4000:127.0.0.1:4000 dimas@203.0.113.10</pre>
 <p>Matikan setelah selesai dengan <code>sudo docker compose stop</code> di <code>/srv/toko-staging</code>, agar memorinya dipakai toko. Batasnya, staging ini berbagi prosesor dan disk dengan production. Jangan menguji beban di sini, dan <b>selalu baca nama foldermu</b> sebelum menekan Enter.</p>
 
 <h3 id="k-rilis">Langkah rilis: satu skrip untuk maju dan mundur</h3>
@@ -428,18 +428,18 @@ exit 1</pre>
 <p>Pakai <code>sudo ./release.sh</code>, karena Docker di server kita memang selalu lewat <code>sudo</code>.</p>
 <h4>Dari laptop sampai production</h4>
 <p>Di laptop, setelah kodenya digabung ke <code>main</code> dan diberi tag:</p>
-<pre>git push origin v1.1.1
-ops/build-image.sh 1.1.1
-scp -r toko-app-1.1.1.tar.gz ops dimas@203.0.113.10:~/
-ssh dimas@203.0.113.10</pre>
+<pre>$ git push origin v1.1.1
+$ ops/build-image.sh 1.1.1
+$ scp -r toko-app-1.1.1.tar.gz ops dimas@203.0.113.10:~/
+$ ssh dimas@203.0.113.10</pre>
 <p>Di server, mulai dari staging. Image cukup dimuat sekali, lalu dipakai kedua lingkungan:</p>
-<pre>sudo docker load -i toko-app-1.1.1.tar.gz
-rm toko-app-1.1.1.tar.gz
+<pre>$ sudo docker load -i toko-app-1.1.1.tar.gz
+$ rm toko-app-1.1.1.tar.gz
 
-cd /srv/toko-staging
-cp ~/ops/{compose.yaml,release.sh,smoke-test.sh} .
-sudo ./release.sh 1.1.1
-./smoke-test.sh http://127.0.0.1:4000 --order</pre>
+$ cd /srv/toko-staging
+$ cp ~/ops/{compose.yaml,release.sh,smoke-test.sh} .
+$ sudo ./release.sh 1.1.1
+$ ./smoke-test.sh http://127.0.0.1:4000 --order</pre>
 <p>Kalau semuanya <code>OK</code>, ulangi di production, kali ini tanpa <code>--order</code>:</p>
 <pre>$ cd /srv/toko
 $ cp ~/ops/{compose.yaml,release.sh,smoke-test.sh} .
@@ -515,7 +515,7 @@ OK     pesanan kosong ditolak
 </table></div>
 <p>Kamu tidak perlu tahu penyebabnya untuk mundur. Cukup dua fakta: rusaknya mulai setelah rilis, dan versi lama tidak begitu. Mencari penyebabnya dengan tenang dibahas di <a href="15-debugging.html">Debugging</a>.</p>
 <p>Sebelum mundur, simpan bukti dengan satu perintah. Log container ikut hilang saat containernya diganti:</p>
-<pre>sudo docker compose logs app &gt; ~/log-1.1.0.txt</pre>
+<pre>$ sudo docker compose logs app &gt; ~/log-1.1.0.txt</pre>
 <h4>Setelah mundur, pekerjaan belum selesai</h4>
 <p>Pada Kasus, <code>chatUrl</code> gagal sesudah pesanan disimpan. Jadi pesanan Tika sebenarnya masuk, tiga kali. Rollback memperbaiki kode, tetapi tidak menyentuh baris yang sudah tertulis. Cari sisanya di database production:</p>
 <pre>SELECT recipient_name, count(*) AS jumlah,
@@ -632,8 +632,8 @@ is using its referenced image 739d45ccea07</pre>
 <ul>
 <li><b>Node.js</b> ikut di dalam image aplikasi. Buat versi baru, misalnya 1.1.2, walaupun kodenya tidak berubah. <code>--pull</code> mengambil <code>node:24-alpine</code> terbaru.</li>
 <li><b>PostgreSQL</b> diperbarui terpisah, pada jam sepi dan setelah backup berhasil:
-<pre>sudo docker compose pull db
-sudo docker compose up -d --wait</pre>
+<pre>$ sudo docker compose pull db
+$ sudo docker compose up -d --wait</pre>
 Tag <code>postgres:17</code> bergerak ke perbaikan kecil di dalam versi 17. Pindah ke versi utama 18 bukan sekadar mengganti tag, karena bentuk penyimpanan datanya bisa berbeda. Itu pekerjaan tersendiri.</li>
 </ul>
 <p>Jangan memperbarui database dan aplikasi pada saat yang sama. Kalau ada yang rusak, kamu ingin tahu yang mana penyebabnya.</p>

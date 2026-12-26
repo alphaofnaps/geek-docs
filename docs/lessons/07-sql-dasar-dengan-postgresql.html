@@ -139,8 +139,8 @@ Referenced by:
 (1 row)</pre>
 <p><code>-c</code> menjalankan satu perintah lalu keluar. Untuk menjalankan file SQL, alirkan isinya dengan <code>&lt;</code>:</p>
 <pre>$ docker compose exec -T db psql -U postgres -d toko \
-  -v kecil=1 &lt; data-fiktif.sql</pre>
-<p>Begitulah data latihan dimuat. Tanda <code>&lt;</code> adalah kebalikan <code>&gt;</code>: isi file menjadi masukan bagi perintah. <code>-T</code> memberi tahu Compose bahwa masukannya bukan dari keyboard. <code>-v kecil=1</code> mengisi variable bernama <code>kecil</code>, yang dibaca skrip itu untuk memilih ukuran toko.</p>
+  -v small=1 &lt; sample-data.sql</pre>
+<p>Begitulah data latihan dimuat. Tanda <code>&lt;</code> adalah kebalikan <code>&gt;</code>: isi file menjadi masukan bagi perintah. <code>-T</code> memberi tahu Compose bahwa masukannya bukan dari keyboard. <code>-v small=1</code> mengisi variable bernama <code>kecil</code>, yang dibaca skrip itu untuk memilih ukuran toko.</p>
 <p><b>File SQL bisa berisi perintah apa saja, termasuk menghapus tabel.</b> Skrip latihan ini memang menghapus enam tabelnya lalu membuat ulang. Baca dulu isi file, dan pastikan database tujuannya benar. Jangan pernah menjalankan skrip ini di database sungguhan.</p>
 
 <h3 id="k-tipe">Tipe data: apa yang boleh diisi</h3>
@@ -880,7 +880,7 @@ HINT:  Perhaps you meant to reference the column "products.name".</pre>
 <pre>ls</pre>
 <pre>Dockerfile
 compose.yaml
-data-fiktif.sql
+sample-data.sql
 package.json
 src</pre>
 <p>Pengaturan databasenya ada di <code>compose.yaml</code>:</p>
@@ -922,7 +922,7 @@ volumes:
 
 <h3 id="c-muat">2. Nyalakan database dan muat data</h3>
 <pre>docker compose up -d --wait
-docker compose exec -T db psql -U postgres -d toko -v kecil=1 &lt; data-fiktif.sql</pre>
+docker compose exec -T db psql -U postgres -d toko -v small=1 &lt; sample-data.sql</pre>
 <p>Skrip menampilkan satu baris untuk setiap perintah. Bagian akhirnya:</p>
 <pre>INSERT 0 2400
 INSERT 0 7000
@@ -1039,7 +1039,7 @@ SELECT count(*), min(price), max(price) FROM products;</pre>
 <pre>DROP TABLE reviews;
 \q</pre>
 <p>Kembali di terminal:</p>
-<pre>docker compose exec -T db psql -q -U postgres -d toko -v kecil=1 &lt; data-fiktif.sql
+<pre>docker compose exec -T db psql -q -U postgres -d toko -v small=1 &lt; sample-data.sql
 docker compose exec db psql -U postgres -d toko</pre>
 <p><code>-q</code> membuat skrip berjalan tanpa menampilkan setiap langkah. Setelah masuk lagi:</p>
 <pre>\pset pager off
@@ -1165,14 +1165,14 @@ Gagal: Tulis ID produk dan harga baru, misalnya: 1 90000</pre>
 92. Produk 00092: Rp54000</pre>
 
 <h3 id="c-ramai">11. Muat toko yang lebih ramai (boleh dilewati)</h3>
-<p>Skrip yang sama bisa membuat data toko beberapa tahun kemudian. Hilangkan <code>-v kecil=1</code>:</p>
-<pre>docker compose exec -T db psql -q -U postgres -d toko &lt; data-fiktif.sql
+<p>Skrip yang sama bisa membuat data toko beberapa tahun kemudian. Hilangkan <code>-v small=1</code>:</p>
+<pre>docker compose exec -T db psql -q -U postgres -d toko &lt; sample-data.sql
 docker compose exec db psql -U postgres -d toko -c 'SELECT count(*) FROM orders'</pre>
 <pre> count  
 --------
  250000
 (1 row)</pre>
-<p>Di laptop kami ini selesai dalam sekitar 8 detik dan memakai 113 MB. Toko kecil hanya 11 MB. Beberapa pelajaran berikutnya memakai toko ramai, karena sebagian masalah baru terasa saat datanya banyak. Untuk kembali, jalankan lagi dengan <code>-v kecil=1</code>.</p>
+<p>Di laptop kami ini selesai dalam sekitar 8 detik dan memakai 113 MB. Toko kecil hanya 11 MB. Beberapa pelajaran berikutnya memakai toko ramai, karena sebagian masalah baru terasa saat datanya banyak. Untuk kembali, jalankan lagi dengan <code>-v small=1</code>.</p>
 
 <h3 id="c-hapus">12. Bersihkan, atau simpan</h3>
 <p>Boleh menyimpan folder ini untuk mencoba query dari pelajaran lain. Matikan saja database-nya, dan datanya tetap ada di volume:</p>

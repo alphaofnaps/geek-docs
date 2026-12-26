@@ -79,7 +79,7 @@ halo</pre>
 
 <h3 id="k-susunan">Susunan perintah dan bantuan</h3>
 <p>Kebanyakan perintah punya susunan yang sama:</p>
-<pre>ls -l log</pre>
+<pre>$ ls -l log</pre>
 <div class="scroll"><table>
 <tr><th>Bagian</th><th>Contoh</th><th>Gunanya</th></tr>
 <tr><td>Nama program</td><td><code>ls</code></td><td>Apa yang dijalankan. <code>ls</code> menampilkan isi folder.</td></tr>
@@ -137,8 +137,8 @@ log</pre>
 <h4>Path absolut dan relatif</h4>
 <p><b>Path absolut</b> dimulai dengan <code>/</code> dan menunjuk tempat yang sama dari mana pun kamu menjalankannya. <b>Path relatif</b> tidak dimulai dengan <code>/</code> dan dihitung dari folder tempat kamu berada.</p>
 <p>Dari <code>/home/budi/toko</code>, kedua perintah ini menuju folder yang sama:</p>
-<pre>cd /home/budi/toko/log
-cd log</pre>
+<pre>$ cd /home/budi/toko/log
+$ cd log</pre>
 <p>Kalau kamu berada di folder lain, <code>cd log</code> gagal atau masuk ke folder <code>log</code> yang berbeda. Inilah penyebab paling umum error "No such file or directory".</p>
 <div class="scroll"><table>
 <tr><th>Singkatan</th><th>Artinya</th><th>Contoh</th></tr>
@@ -338,7 +338,7 @@ app.log</pre>
 
 <h3 id="k-nano">Mengedit file dengan <code>nano</code></h3>
 <p>Di server tidak ada editor bergambar, jadi file diubah langsung di terminal. <code>nano</code> adalah editor yang paling mudah untuk mulai:</p>
-<pre>nano rencana.txt</pre>
+<pre>$ nano rencana.txt</pre>
 <p>Jika filenya belum ada, <code>nano</code> membuatnya saat disimpan. Ketik seperti biasa, dan pindah dengan tombol panah. Bantuan ada di bagian bawah layar, dengan tanda <code>^</code> yang berarti tombol Ctrl.</p>
 <div class="scroll"><table>
 <tr><th>Tombol</th><th>Gunanya</th></tr>
@@ -351,8 +351,8 @@ app.log</pre>
 
 <h3 id="k-izin">Izin file dan <code>sudo</code></h3>
 <p>Setiap file punya pemilik, grup, dan aturan siapa yang boleh melakukan apa:</p>
-<pre>$ ls -l hitung-error.sh
--rwxr-xr-x 1 budi budi 218 Dec 26 05:51 hitung-error.sh</pre>
+<pre>$ ls -l count-errors.sh
+-rwxr-xr-x 1 budi budi 216 Dec 26 05:51 count-errors.sh</pre>
 <p>Bagian <code>-rwxr-xr-x</code> dibaca dalam empat potongan:</p>
 <div class="scroll"><table>
 <tr><th>Potongan</th><th>Untuk siapa</th><th>Di contoh ini</th></tr>
@@ -369,10 +369,10 @@ app.log</pre>
 </table></div>
 <h4>Mengubah izin dengan <code>chmod</code></h4>
 <p><code>chmod +x</code> menambah izin menjalankan. Ini langkah wajib untuk skrip baru:</p>
-<pre>$ ./hitung-error.sh log/app.log
-bash: ./hitung-error.sh: Permission denied
-$ chmod +x hitung-error.sh
-$ ./hitung-error.sh log/app.log
+<pre>$ ./count-errors.sh log/app.log
+bash: ./count-errors.sh: Permission denied
+$ chmod +x count-errors.sh
+$ ./count-errors.sh log/app.log
 Jumlah error di log/app.log: 3</pre>
 <p>Izin juga bisa ditulis dengan tiga angka, masing-masing untuk pemilik, grup, dan orang lain. Tiap angka adalah jumlah dari kolom Angka di atas. Misalnya 6 berarti 4 + 2, yaitu membaca dan menulis.</p>
 <div class="scroll"><table>
@@ -430,7 +430,7 @@ $ du -sh * | sort -h
 0	rahasia.env
 0	rencana.txt
 4.0K	arsip
-4.0K	hitung-error.sh
+4.0K	count-errors.sh
 8.0K	log</pre>
 <p><code>sort -h</code> mengurutkan dari yang terkecil, jadi yang terbesar ada di bawah. Di server, penyebab yang sering ditemukan adalah file log yang terus membesar.</p>
 <h4>Memori: <code>free</code> <span class="linux-only">Linux</span></h4>
@@ -469,9 +469,9 @@ Port: 3000</pre>
 $ command -v ls
 /usr/bin/ls</pre>
 <p><code>command -v</code> menunjukkan program mana yang dipakai. Jika tidak ada folder yang memuatnya, muncul "command not found".</p>
-<p>Folder saat ini tidak termasuk dalam <code>PATH</code>. Karena itu skripmu dijalankan dengan <code>./hitung-error.sh</code>, bukan <code>hitung-error.sh</code>.</p>
+<p>Folder saat ini tidak termasuk dalam <code>PATH</code>. Karena itu skripmu dijalankan dengan <code>./count-errors.sh</code>, bukan <code>count-errors.sh</code>.</p>
 <p>Untuk menambah folder, tulis folder baru lalu sertakan isi yang lama:</p>
-<pre>export PATH="$HOME/bin:$PATH"</pre>
+<pre>$ export PATH="$HOME/bin:$PATH"</pre>
 <p>Jika <code>$PATH</code> di bagian belakang lupa ditulis, daftar lama hilang dan <code>ls</code> pun tidak ditemukan. Kalau itu terjadi, tutup terminal lalu buka lagi.</p>
 <p>Agar berlaku di setiap terminal baru, tulis baris <code>export</code> itu di akhir file <code>~/.bashrc</code>, atau <code>~/.zshrc</code> di macOS. Shell membaca file tersebut saat dibuka.</p>
 <p class="note"><b>Port</b>: nomor pintu tempat sebuah program menerima koneksi. Dibahas di <a href="03-cara-kerja-web.html">Cara kerja web (HTTP)</a>.</p>
@@ -536,7 +536,7 @@ gagal</pre>
 <p>Alat otomatis juga membaca angka ini. Misalnya, di <code>npm test &amp;&amp; echo beres</code>, kata "beres" hanya muncul jika semua pengujian kode lulus. <code>npm</code> adalah pengelola package untuk Node.js, dibahas di <a href="06-typescript-dasar.html">pelajaran 6</a>.</p>
 
 <h3 id="k-skrip">Skrip bash: menyimpan beberapa perintah</h3>
-<p>Skrip adalah file teks berisi perintah yang dijalankan dari atas ke bawah. Skrip <code>hitung-error.sh</code> ini menghitung baris ERROR di sebuah file:</p>
+<p>Skrip adalah file teks berisi perintah yang dijalankan dari atas ke bawah. Skrip <code>count-errors.sh</code> ini menghitung baris ERROR di sebuah file:</p>
 <pre>#!/usr/bin/env bash
 set -euo pipefail
 
@@ -547,8 +547,8 @@ if [ ! -f "$file" ]; then
   exit 1
 fi
 
-jumlah=$(grep -c "ERROR" "$file") || [ $? -eq 1 ]
-echo "Jumlah error di $file: $jumlah"</pre>
+count=$(grep -c "ERROR" "$file") || [ $? -eq 1 ]
+echo "Jumlah error di $file: $count"</pre>
 <div class="scroll"><table>
 <tr><th>Bagian</th><th>Gunanya</th></tr>
 <tr><td><code>#!/usr/bin/env bash</code></td><td>Baris pertama. Memberi tahu bahwa skrip ini dijalankan dengan bash.</td></tr>
@@ -560,18 +560,18 @@ echo "Jumlah error di $file: $jumlah"</pre>
 <tr><td><code>$( ... )</code></td><td>Menjalankan perintah dan memakai hasilnya sebagai nilai</td></tr>
 <tr><td><code>|| [ $? -eq 1 ]</code></td><td>Jika <code>grep</code> gagal, periksa apakah exit code-nya 1. <code>-eq</code> berarti "sama dengan".</td></tr>
 </table></div>
-<p>Baris <code>jumlah=...</code> membedakan dua arti gagal dari <code>grep</code>. Exit code 1 berarti tidak ada baris yang cocok. Itu wajar, jadi skrip lanjut dan menampilkan 0. Exit code 2 berarti ada kesalahan, misalnya file tidak boleh dibaca. Skrip berhenti, karena jumlahnya memang tidak diketahui.</p>
+<p>Baris <code>count=...</code> membedakan dua arti gagal dari <code>grep</code>. Exit code 1 berarti tidak ada baris yang cocok. Itu wajar, jadi skrip lanjut dan menampilkan 0. Exit code 2 berarti ada kesalahan, misalnya file tidak boleh dibaca. Skrip berhenti, karena jumlahnya memang tidak diketahui.</p>
 <p>Jalankan dengan salah satu cara ini:</p>
-<pre>$ bash hitung-error.sh log/app.log
+<pre>$ bash count-errors.sh log/app.log
 Jumlah error di log/app.log: 3
-$ chmod +x hitung-error.sh
-$ ./hitung-error.sh log/app.log
+$ chmod +x count-errors.sh
+$ ./count-errors.sh log/app.log
 Jumlah error di log/app.log: 3
-$ ./hitung-error.sh rencana.txt
+$ ./count-errors.sh rencana.txt
 Jumlah error di rencana.txt: 0
-$ ./hitung-error.sh salah.log
+$ ./count-errors.sh salah.log
 File tidak ditemukan: salah.log
-$ ./hitung-error.sh /etc/shadow
+$ ./count-errors.sh /etc/shadow
 grep: /etc/shadow: Permission denied</pre>
 <p><code>/etc/shadow</code> menyimpan data password dan hanya bisa dibaca administrator. Skrip menampilkan pesan dari <code>grep</code> lalu berhenti, tanpa menulis jumlah yang salah.</p>
 <h4>Mengapa <code>set -euo pipefail</code>?</h4>
@@ -584,14 +584,14 @@ grep: /etc/shadow: Permission denied</pre>
 <p>Baris ini menolong, tetapi tidak menangkap semua kesalahan. Tetap periksa hal penting sendiri, seperti <code>if</code> di atas.</p>
 <h4>Mengulang dengan <code>for</code></h4>
 <p>Untuk mengerjakan hal yang sama pada banyak file:</p>
-<pre>for f in log/*.log; do
-  ./hitung-error.sh "$f"
-done</pre>
+<pre>$ for f in log/*.log; do
+    ./count-errors.sh "$f"
+  done</pre>
 <p>Selalu tulis variable di dalam kutip ganda, seperti <code>"$f"</code>. Tanpa kutip, nama file yang mengandung spasi terpotong.</p>
 
 <h3 id="k-ssh">SSH: masuk ke komputer lain</h3>
 <p><b>SSH</b> (Secure Shell) membuka terminal di komputer lain lewat jaringan. Semua yang dikirim dienkripsi, artinya diacak sehingga tidak bisa dibaca orang di tengah jalan. Inilah cara Sudut Dapur, toko dalam cerita kursus ini, mengurus servernya.</p>
-<pre>ssh budi@203.0.113.10</pre>
+<pre>$ ssh budi@203.0.113.10</pre>
 <p>Dibaca: masuk sebagai pengguna <code>budi</code> di komputer beralamat <code>203.0.113.10</code>. Alamat ini hanya contoh.</p>
 <h4>Key: kunci pengganti password</h4>
 <p>Password bisa ditebak. SSH punya cara yang lebih aman, yaitu sepasang file yang disebut <b>key</b>:</p>
@@ -746,7 +746,7 @@ cat: log/ap.log: No such file or directory</pre>
 
 <h3 id="c-skrip">6. Tulis skrip</h3>
 <p>Buka editor:</p>
-<pre>nano hitung-error.sh</pre>
+<pre>nano count-errors.sh</pre>
 <p>Tempelkan isi ini. Simpan dengan Ctrl+O lalu Enter, dan keluar dengan Ctrl+X:</p>
 <pre>#!/usr/bin/env bash
 set -euo pipefail
@@ -758,25 +758,25 @@ if [ ! -f "$file" ]; then
   exit 1
 fi
 
-jumlah=$(grep -c "ERROR" "$file") || [ $? -eq 1 ]
-echo "Jumlah error di $file: $jumlah"</pre>
+count=$(grep -c "ERROR" "$file") || [ $? -eq 1 ]
+echo "Jumlah error di $file: $count"</pre>
 <p>Coba jalankan sebelum diberi izin:</p>
-<pre>./hitung-error.sh log/app.log</pre>
+<pre>./count-errors.sh log/app.log</pre>
 <p>Hasilnya penolakan. Di macOS kalimatnya sedikit berbeda:</p>
-<pre>bash: ./hitung-error.sh: Permission denied</pre>
+<pre>bash: ./count-errors.sh: Permission denied</pre>
 <p>Beri izin, lalu jalankan lagi, termasuk dengan nama file yang salah:</p>
-<pre>chmod +x hitung-error.sh
-./hitung-error.sh log/app.log
-./hitung-error.sh log/ap.log
+<pre>chmod +x count-errors.sh
+./count-errors.sh log/app.log
+./count-errors.sh log/ap.log
 echo $?</pre>
 <p>Hasilnya:</p>
 <pre>Jumlah error di log/app.log: 2
 File tidak ditemukan: log/ap.log
 1</pre>
 <p>Sekarang coba file tanpa ERROR, lalu file yang tidak boleh dibaca. <code>chmod 000</code> mencabut semua izin, dan <code>chmod 644</code> mengembalikannya:</p>
-<pre>./hitung-error.sh rencana.txt
+<pre>./count-errors.sh rencana.txt
 chmod 000 arsip/app-lama.log
-./hitung-error.sh arsip/app-lama.log
+./count-errors.sh arsip/app-lama.log
 echo $?
 chmod 644 arsip/app-lama.log</pre>
 <p>Hasilnya:</p>
@@ -804,10 +804,10 @@ tail -f log/app.log</pre>
 <p>Hasilnya, terminal pertama menampilkan "Terminated" atau "terminated", lalu prompt muncul lagi.</p>
 
 <h3 id="c-env">9. Lihat kapan variable sampai ke program lain</h3>
-<pre>NAMA_TOKO="Sudut Dapur"
-bash -c 'echo "Toko: $NAMA_TOKO"'
-export NAMA_TOKO
-bash -c 'echo "Toko: $NAMA_TOKO"'</pre>
+<pre>SHOP_NAME="Sudut Dapur"
+bash -c 'echo "Toko: $SHOP_NAME"'
+export SHOP_NAME
+bash -c 'echo "Toko: $SHOP_NAME"'</pre>
 <p>Hasilnya:</p>
 <pre>Toko: 
 Toko: Sudut Dapur</pre>
@@ -832,8 +832,8 @@ rm -r NAMA-FOLDER
 cd NAMA-FOLDER</pre>
 <p>Hasilnya, daftar isi folder lalu satu pesan error, karena foldernya memang sudah tidak ada. Contoh ini untuk folder bernama <code>latihan-terminal</code>:</p>
 <pre>arsip
+count-errors.sh
 hasil.txt
-hitung-error.sh
 kunci-latihan
 kunci-latihan.pub
 log
@@ -896,8 +896,8 @@ bash: cd: latihan-terminal: No such file or directory</pre>
 ["Setelah sebuah perintah, echo $? menampilkan 127. Apa artinya?",["Perintahnya tidak ditemukan","Perintahnya berhasil","Disknya penuh"],0,"0 berarti berhasil. 127 berarti shell tidak menemukan perintahnya."],
 ["Pada perintah A && B, kapan B dijalankan?",["Selalu, setelah A selesai","Hanya jika A berhasil","Hanya jika A gagal"],1,"Berhasil berarti exit code A adalah 0. Untuk kebalikannya, pakai ||."],
 ["Tanpa set -e, apa yang terjadi saat satu perintah di tengah skrip gagal?",["Skrip langsung berhenti","Skrip mengulang dari awal","Skrip tetap lanjut ke baris berikutnya"],2,"Itu berbahaya jika baris berikutnya bergantung pada yang gagal, misalnya cd lalu rm."],
-["Di dalam skrip, apa isi \"$1\"?",["Argumen pertama setelah nama skrip","Baris pertama dari skrip","Exit code perintah terakhir"],0,"Pada ./hitung-error.sh log/app.log, \"$1\" berisi log/app.log."],
-["Skrip hitung-error.sh berhenti dengan pesan dari grep: Permission denied. Mengapa skrip tidak menampilkan jumlah 0 saja?",["File itu tidak memuat kata ERROR","Skripnya belum diberi izin menjalankan","File tidak terbaca, jadi jumlahnya tidak diketahui"],2,"grep memberi exit code 1 jika tidak ada yang cocok, dan 2 jika ada kesalahan. Angka 0 di sini akan menyesatkan."],
+["Di dalam skrip, apa isi \"$1\"?",["Argumen pertama setelah nama skrip","Baris pertama dari skrip","Exit code perintah terakhir"],0,"Pada ./count-errors.sh log/app.log, \"$1\" berisi log/app.log."],
+["Skrip count-errors.sh berhenti dengan pesan dari grep: Permission denied. Mengapa skrip tidak menampilkan jumlah 0 saja?",["File itu tidak memuat kata ERROR","Skripnya belum diberi izin menjalankan","File tidak terbaca, jadi jumlahnya tidak diketahui"],2,"grep memberi exit code 1 jika tidak ada yang cocok, dan 2 jika ada kesalahan. Angka 0 di sini akan menyesatkan."],
 ["Rekan meminta key agar kamu bisa diberi akses ke server. File mana yang dikirim?",["id_ed25519","id_ed25519.pub","Keduanya"],1,"File berakhiran .pub boleh dibagikan. Private key tidak pernah dikirim kepada siapa pun."],
 ["Apa gunanya passphrase pada private key?",["Membuat koneksi lebih cepat","Menggantikan nama pengguna di server","Melindungi key jika filenya tercuri"],2,"Tanpa passphrase, siapa pun yang mendapat filenya bisa langsung memakainya."],
 ["SSH menampilkan \"REMOTE HOST IDENTIFICATION HAS CHANGED!\". Apa yang kamu lakukan?",["Berhenti dan bertanya kepada pengelola server","Menjawab yes agar bisa masuk","Menjalankan ulang dengan sudo"],0,"Server mungkin dipasang ulang, tetapi mungkin juga ada yang menyamar."],

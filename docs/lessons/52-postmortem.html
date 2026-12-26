@@ -148,12 +148,12 @@
 <pre>// Jam di log memakai UTC, jam di catatan memakai WIB.
 const at = (text: string) =&gt; new Date(text).getTime();
 const moments = {
-  masukUji:      at("2030-11-27T14:47:12Z"),      // log SSH
-  masukProduksi: at("2030-11-30T16:18:04Z"),      // log SSH
-  pesananAkhir:  at("2030-12-02T01:40:00+07:00"), // database
-  diketahui:     at("2030-12-02T01:50:00+07:00"), // catatan
-  terputus:      at("2030-12-02T02:04:00+07:00"), // catatan
-  tokoBuka:      at("2030-12-02T21:10:00+07:00"), // catatan
+  testEntry: at("2030-11-27T14:47:12Z"),      // log SSH
+  prodEntry: at("2030-11-30T16:18:04Z"),      // log SSH
+  lastOrder: at("2030-12-02T01:40:00+07:00"), // database
+  detected:  at("2030-12-02T01:50:00+07:00"), // catatan
+  isolated:  at("2030-12-02T02:04:00+07:00"), // catatan
+  reopened:  at("2030-12-02T21:10:00+07:00"), // catatan
 };
 function span(from: number, to: number): string {
   const minutes = Math.floor((to - from) / 60_000);
@@ -162,10 +162,10 @@ function span(from: number, to: number): string {
   return `${days} hari ${hours} jam ${minutes % 60} menit`;
 }
 const m = moments;
-console.log("Tak terlihat sejak masuk uji-1 ", span(m.masukUji, m.diketahui));
-console.log("Tak terlihat di produksi       ", span(m.masukProduksi, m.diketahui));
-console.log("Diketahui sampai terputus      ", span(m.diketahui, m.terputus));
-console.log("Toko mati                      ", span(m.pesananAkhir, m.tokoBuka));</pre>
+console.log("Tak terlihat sejak masuk uji-1 ", span(m.testEntry, m.detected));
+console.log("Tak terlihat di produksi       ", span(m.prodEntry, m.detected));
+console.log("Diketahui sampai terputus      ", span(m.detected, m.isolated));
+console.log("Toko mati                      ", span(m.lastOrder, m.reopened));</pre>
 <pre>$ node durations.ts
 Tak terlihat sejak masuk uji-1  4 hari 4 jam 2 menit
 Tak terlihat di produksi        1 hari 2 jam 31 menit

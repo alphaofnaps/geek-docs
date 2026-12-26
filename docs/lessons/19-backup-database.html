@@ -136,8 +136,8 @@ pg_dump: detail: server version: 18.6 ...; pg_dump version: 17.12 ...</pre>
 </table></div>
 <p>Index tidak disimpan isinya, hanya perintah membuatnya. Karena itu, ditambah kompresi, 11 MB menjadi 376 KB. Sebagai gantinya, semua index dibangun ulang saat dipulihkan, jadi memulihkan database besar biasanya lebih lama daripada membuat backupnya.</p>
 <p>Dengan format teks ada satu jebakan. <code>psql</code> terus berjalan walaupun ada perintah yang gagal. Kami memulihkan dump teks ke database yang tidak kosong: 44 baris pesan error, tetapi exit code-nya 0. Minta <code>psql</code> berhenti dan membatalkan semuanya:</p>
-<pre>psql -d toko_restored -v ON_ERROR_STOP=1 \
-  --single-transaction &lt; toko.sql</pre>
+<pre>$ psql -d toko_restored -v ON_ERROR_STOP=1 \
+    --single-transaction &lt; toko.sql</pre>
 
 <h3 id="k-restore"><code>pg_restore</code>: dari file menjadi database</h3>
 <pre>$ sudo docker compose exec -T db \
@@ -519,7 +519,7 @@ ERROR:  permission denied for table orders</pre>
 <p>Hasilnya:</p>
 <pre>compose.yaml
 count.sql
-data-fiktif.sql
+sample-data.sql
 reset.sh</pre>
 <p><code>compose.yaml</code> menyalakan satu database, tanpa membuka port:</p>
 <pre>name: praktik-backup
@@ -540,7 +540,7 @@ services:
 
 volumes:
   db-data:</pre>
-<p><code>data-fiktif.sql</code> berisi data toko yang sama dengan pelajaran 7. <code>count.sql</code> menghitung empat angka yang akan kamu cocokkan:</p>
+<p><code>sample-data.sql</code> berisi data toko yang sama dengan pelajaran 7. <code>count.sql</code> menghitung empat angka yang akan kamu cocokkan:</p>
 <pre>SELECT
   (SELECT count(*) FROM orders)      AS orders,
   (SELECT count(*) FROM order_items) AS order_items,
@@ -561,7 +561,7 @@ docker compose down -v
 rm -f toko.dump
 docker compose up -d --wait
 docker compose exec -T db \
-  psql -q -U postgres -d toko -v kecil=1 &lt; data-fiktif.sql
+  psql -q -U postgres -d toko -v small=1 &lt; sample-data.sql
 echo "Siap. Database toko berisi data awal."</pre>
 <p><b>Hati-hati:</b> <code>down -v</code> menghapus database. Di sini aman karena hanya mengenai database latihan bernama <code>praktik-backup</code>. Jangan pernah menjalankannya di server toko. Setelah beberapa baris dari Docker, hasil terakhirnya:</p>
 <pre>Siap. Database toko berisi data awal.</pre>

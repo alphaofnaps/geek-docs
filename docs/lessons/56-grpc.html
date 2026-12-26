@@ -241,8 +241,8 @@ message Package {
 
 <h3 id="k-kode">Membuat kode dari kontrak</h3>
 <p>Kamu tidak menulis <code>fetch</code>, alamat, atau <code>JSON.parse</code>. Sebuah alat membaca <code>.proto</code> lalu membuat tipe, pengubah ke biner, dan kerangka server serta client. Kami memakai <b>buf</b> untuk mengatur dan <b>ts-proto</b> untuk menghasilkan TypeScript:</p>
-<pre>npm install @grpc/grpc-js@1.14.7 @bufbuild/protobuf
-npm install --save-dev @bufbuild/buf@1.76.0 ts-proto@2.25.7</pre>
+<pre>$ npm install @grpc/grpc-js@1.14.7 @bufbuild/protobuf
+$ npm install --save-dev @bufbuild/buf@1.76.0 ts-proto@2.25.7</pre>
 <p><code>buf.yaml</code> menyebut letak kontrak dan aturan pemeriksaannya:</p>
 <pre>version: v2
 modules:
@@ -615,10 +615,10 @@ $ echo $?
 </table></div>
 <p><code>FILE</code> paling ketat dan menjadi bawaan. Pakai itu. "Lulus" di tingkat yang longgar tidak berarti pemakai lama selamat: menghapus dengan <code>reserved</code> tetap membuat Toko kehilangan berat paket. Baris terakhir tidak ditangkap siapa pun, jadi contoh berisi angka dari pemakai masih dibutuhkan.</p>
 <p>Kode hasil juga harus sejalan dengan kontraknya. Kami menyimpannya di Git, lalu CI membuat ulang dan memastikan tidak ada yang berbeda:</p>
-<pre>npx buf lint
-npx buf breaking --against '.git#branch=main'
-npx buf generate
-git diff --exit-code -- generated</pre>
+<pre>$ npx buf lint
+$ npx buf breaking --against '.git#branch=main'
+$ npx buf generate
+$ git diff --exit-code -- generated</pre>
 <p>Kalau <code>.proto</code> diubah dan kodenya lupa dibuat ulang, baris terakhir gagal. Di pipeline, langkah <code>checkout</code> perlu <code>fetch-depth: 0</code> dan pembandingnya <code>'.git#branch=origin/main'</code>, karena bawaannya hanya mengambil satu commit. Setelah itu <code>tsc</code> menunjukkan semua kode yang masih memakai nama lama:</p>
 <pre>src/ordering/packages-grpc.ts(23,47): error TS2339: Property
 'weightGrams' does not exist on type 'Package'.</pre>
