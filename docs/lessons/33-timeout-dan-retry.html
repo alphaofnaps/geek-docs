@@ -100,7 +100,7 @@ try {
 </table></div>
 <p>Pembayaran sudah dibuat untuk pesanan yang tidak dikenal toko. Jika penyedia langsung mengirim tagihan ke pembeli, uangnya masuk tanpa ada barang yang dikirim. Timeout membatasi waktu tunggu, tetapi tidak membatalkan pekerjaan di seberang sana.</p>
 <div class="quote"><b>Sari <span>System Analyst</span></b>Jadi "gagal" bukan kata yang tepat untuk pembeli. Yang benar, kita belum tahu. Di spesifikasi, pesanan seperti itu sudah punya nama: menunggu pembayaran.</div>
-<p class="note"><b>Angka di halaman ini</b>: diukur di satu laptop dengan data latihan, PostgreSQL 17 dibatasi 2 CPU. Urutan pesanannya sama di semua uji. Pengunjung menyerah setelah 30 detik dan dihitung gagal. Angka di komputermu akan berbeda.</p>
+<p class="note"><b>Angka di halaman ini</b>: diukur di satu laptop dengan data latihan, PostgreSQL 17 dibatasi 2 CPU. Urutan pesanannya sama di semua uji. Kode lama memakai pool dengan bawaan library, yaitu mengantre koneksi tanpa batas waktu. Pengunjung menyerah setelah 30 detik dan dihitung gagal. Angka di komputermu akan berbeda.</p>
 </section>
 
 <section id="konsep"><h2>Konsep: hidup dengan layanan yang bisa lambat</h2>
@@ -254,7 +254,7 @@ ORDER BY xact_start LIMIT 3;
  387 | idle in transaction | 00:00:56 | INSERT INTO order_items VALUES
  406 | idle in transaction | 00:00:38 | INSERT INTO order_items VALUES</pre>
 <p><code>idle in transaction</code> berarti transaction terbuka tetapi database tidak sedang diminta mengerjakan apa pun. Itulah mengapa CPU tampak menganggur saat toko macet.</p>
-<p>Perbaikannya: simpan dulu, <code>COMMIT</code>, baru panggil penyedia. Aturan umumnya sudah kamu temui di <a href="../index.html#p16">pelajaran 16</a>: transaction singkat, dan tidak ada panggilan jaringan ke luar di dalamnya. Ini berlaku juga untuk mengirim email dan mengunggah file.</p>
+<p>Perbaikannya: simpan dulu, <code>COMMIT</code>, baru panggil penyedia. Aturan umumnya sudah kamu temui di <a href="16-transaction-database.html">pelajaran 16</a>: transaction singkat, dan tidak ada panggilan jaringan ke luar di dalamnya. Ini berlaku juga untuk mengirim email dan mengunggah file.</p>
 
 <h3 id="k-menunggu">Status "menunggu pembayaran": menyimpan yang belum pasti</h3>
 <p>Kalau penyedia dipanggil setelah <code>COMMIT</code>, pesanan tidak hilang apa pun hasilnya. Pesanan disimpan dengan status <code>pending_payment</code>, "Menunggu pembayaran", yang sudah ada sejak <a href="09-menulis-spesifikasi.html">pelajaran 9</a>. Satu baris di <code>payments</code> juga disimpan dalam transaction yang sama, dengan status <code>pending</code> dan <code>provider_ref</code> yang masih kosong.</p>
@@ -445,9 +445,9 @@ pool.on('connect', (db) =&gt; {
 });</pre>
 <ul>
 <li><code>max</code>: paling banyak koneksi per aplikasi. Bawaannya 10.</li>
-<li><code>connectionTimeoutMillis</code>: berapa lama request mengantre koneksi sebelum gagal.</li>
+<li><code>connectionTimeoutMillis</code>: berapa lama request mengantre koneksi sebelum gagal. Di <a href="16-transaction-database.html">pelajaran 16</a> batasnya tiga detik. Di sini dua detik, karena checkout mengambil koneksi dua kali.</li>
 <li><code>statement_timeout</code>: PostgreSQL menghentikan query yang terlalu lama, termasuk yang sedang menunggu kunci.</li>
-<li><code>idle_in_transaction_session_timeout</code>: PostgreSQL memutus transaction yang dibiarkan menganggur.</li>
+<li><code>idle_in_transaction_<wbr>session_timeout</code>: PostgreSQL memutus transaction yang dibiarkan menganggur.</li>
 </ul>
 <p>Tiga yang terakhir bawaannya 0, artinya menunggu tanpa batas. Query panjang yang memang disengaja, misalnya laporan atau perubahan tabel, dijalankan dengan batasnya sendiri, bukan dengan melonggarkan batas aplikasi.</p>
 <p><b>Hati-hati dengan dua baris <code>on('error')</code>.</b> Saat PostgreSQL memutus koneksi yang sedang dipegang aplikasi, library <code>pg</code> mengirim kejadian <code>error</code>. Jika tidak ada yang menangkapnya, Node.js berhenti. Kami mencobanya: tanpa baris itu, satu koneksi yang diputus <b>mematikan seluruh aplikasi</b>. Dengan baris itu, hanya satu request yang gagal.</p>
