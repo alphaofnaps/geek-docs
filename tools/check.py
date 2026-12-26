@@ -20,6 +20,8 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import NamedTuple
 
+from pack import archive_files, folder_files, open_archive
+
 ROOT = Path(__file__).resolve().parent.parent
 SUBFOLDER = '/materi/'  # GitHub Pages menaruh situs di subfolder, jadi server uji juga
 VOID_TAGS = set('area base br col embed hr img input link meta source track wbr'.split())
@@ -112,6 +114,7 @@ class SiteHandler(SimpleHTTPRequestHandler):
 
 class Site:
     def __init__(self, folder):
+        self.folder = folder
         self.files = {path.relative_to(folder).as_posix() for path in folder.rglob('*')
                       if path.is_file() and path.name != '.DS_Store'}
         self.server = ThreadingHTTPServer(('127.0.0.1', 0), partial(SiteHandler, directory=str(folder)))
@@ -459,11 +462,24 @@ PHONE = re.compile(r'(?<![\w.,–-])(?:\+62[\s–-]?\d|62[\s–-]?8|0[\s–-]?8)
 FICTIONAL_PHONE = re.compile(r'0000-0000-\d{4}')
 
 
+def downloaded_files(site):
+    """(nama, isi) setiap berkas yang terbit, termasuk yang ada di dalam arsip Praktik."""
+    for name in sorted(site.files):
+        yield name, site.fetch(name)
+    for name in practice_archives(site):
+        try:
+            members = open_archive(site.fetch(name))
+        except ValueError:
+            continue  # dilaporkan oleh check_practice
+        for member, content in members:
+            yield f'{name}/{member.name}', content
+
+
 def check_contacts(site, syllabus):
     """Email dan nomor HP di semua berkas teks, termasuk unduhan, jelas fiktif."""
-    for name in sorted(site.files):
+    for name, content in downloaded_files(site):
         try:
-            text = unescape(site.fetch(name).decode('utf-8'))
+            text = unescape(content.decode('utf-8'))
         except UnicodeDecodeError:
             continue  # gambar atau berkas biner lain
         for pattern, fictional, label in ((EMAIL, FICTIONAL_EMAIL, 'email harus memakai example.com'),
@@ -471,6 +487,59 @@ def check_contacts(site, syllabus):
             for match in pattern.finditer(text):
                 if not fictional.fullmatch(match[0]):
                     site.report(name, f'{label}: {match[0]}')
+
+
+PRACTICE_NAME = re.compile(r'\d\d-[a-z0-9]+(?:-[a-z0-9]+)*')
+
+
+def check_practice(site, syllabus):
+    """Setiap folder Praktik punya arsip unduhan yang sama isinya dan hanya menulis ke foldernya sendiri."""
+    parts = [name.split('/') for name in site.files if name.startswith('practice/')]
+    folders = {p[1] for p in parts if len(p) > 2}
+    for folder in sorted(folders):
+        if not PRACTICE_NAME.fullmatch(folder):
+            site.report(f'practice/{folder}', 'nama folder Praktik harus berbentuk NN-nama, huruf kecil tanpa spasi')
+        if f'practice/{folder}.tar.gz' not in site.files:
+            site.report(f'practice/{folder}.tar.gz', 'arsip unduhan belum ada; jalankan just pack')
+    for name in practice_archives(site):
+        folder = name[len('practice/'):-len('.tar.gz')]
+        try:
+            members = open_archive(site.fetch(name))
+        except ValueError as e:
+            site.report(name, f'arsip tidak bisa dibuka ({e}); jalankan just pack')
+            continue
+        for member, _ in members:
+            path = member.name.split('/')
+            if path[0] != folder or '..' in path or not (member.isreg() or member.isdir()):
+                site.report(name, f'isi arsip tidak aman: {member.name}; hanya berkas biasa di dalam {folder}/ yang boleh')
+        if folder not in folders:
+            site.report(name, f'foldernya tidak ada: practice/{folder}/')
+        elif archive_files(members) != folder_files(site.folder / 'practice' / folder):
+            site.report(name, 'isi arsip berbeda dari foldernya; jalankan just pack')
+
+
+def check_download_commands(site, syllabus):
+    """Perintah unduh menolak folder yang sudah ada, memakai alamat situs yang sebenarnya, dan arsipnya ada."""
+    for name, page in site.pages.items():
+        for block in page.find_all('pre', 'code'):
+            for line in block.raw_text().splitlines():
+                archive = re.search(r'/practice/([^/\s]+)\.tar\.gz', line)
+                if not archive:
+                    continue
+                folder = archive[1]
+                expected = f'mkdir {folder} && curl -fsSL ALAMAT-SITUS/practice/{folder}.tar.gz | tar xz && cd {folder}'
+                addresses = [e.text() for e in block.find_all('span') if e.attributes.get('class') == 'site-address']
+                if line.strip() != expected or 'ALAMAT-SITUS' not in addresses:
+                    site.report(name, f'perintah unduh harus "{expected}", dengan '
+                                      '<span class="site-address">ALAMAT-SITUS</span>')
+                if f'practice/{folder}.tar.gz' not in site.files:
+                    site.report(name, f'perintah mengunduh berkas yang tidak ada: practice/{folder}.tar.gz')
+                if not any('ALAMAT-SITUS' in e.text() for e in page.find_all('noscript')):
+                    site.report(name, 'tulis di <noscript> bahwa ALAMAT-SITUS harus diganti dengan alamat situs ini')
+
+
+def practice_archives(site):
+    return sorted(name for name in site.files if re.fullmatch(r'practice/[^/]+\.tar\.gz', name))
 
 
 def check_shared_assets(site, syllabus):
@@ -505,7 +574,8 @@ def check_shared_assets(site, syllabus):
 
 
 RULES = [check_links, check_lesson_list, check_syllabus, check_stale_references, check_extra_stories,
-          check_sections, check_quiz, check_contacts, check_shared_assets]
+          check_sections, check_quiz, check_contacts, check_practice, check_download_commands,
+          check_shared_assets]
 
 
 def main():

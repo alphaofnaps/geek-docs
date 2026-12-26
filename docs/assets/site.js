@@ -1,7 +1,8 @@
-// Perilaku bersama semua halaman: mode warna, daftar isi, kuis, dan ikon salin.
+// Perilaku bersama semua halaman: mode warna, daftar isi, kuis, ikon salin, dan alamat unduhan.
 // Dimuat di <head> tanpa defer, agar pilihan warna terpasang sebelum halaman digambar.
 (() => {
   const root = document.documentElement;
+  const siteAddress = new URL('..', document.currentScript.src).href.slice(0, -1);
   try {
     const savedTheme = localStorage.getItem('tema');
     if (savedTheme) root.dataset.tema = savedTheme;
@@ -148,10 +149,16 @@
     });
   }
 
+  // Perintah unduh memuat alamat situs yang sedang dibuka, jadi berlaku di localhost dan di subfolder GitHub Pages.
+  function setupSiteAddress() {
+    document.querySelectorAll('.site-address').forEach(e => { e.textContent = siteAddress; });
+  }
+
   document.addEventListener('DOMContentLoaded', () => {
     setupTheme();
     setupQuiz();
     setupContents();
     setupCopyButtons();
+    setupSiteAddress();
   });
 })();

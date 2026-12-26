@@ -1,8 +1,11 @@
 """Uji pemeriksa situs lewat perintahnya sendiri, terhadap salinan situs mini yang sengaja dirusak."""
+import gzip
+import io
 import re
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import unittest
 from pathlib import Path
@@ -11,8 +14,8 @@ TESTS_DIR = Path(__file__).resolve().parent
 ROOT = TESTS_DIR.parent.parent
 
 
-def run_command(*arguments):
-    result = subprocess.run([sys.executable, str(ROOT / 'tools/check.py'), *map(str, arguments)],
+def run_command(*arguments, tool='check.py'):
+    result = subprocess.run([sys.executable, str(ROOT / 'tools' / tool), *map(str, arguments)],
                             capture_output=True, text=True)
     return result.returncode, result.stdout + result.stderr
 
@@ -364,6 +367,143 @@ class Contacts(MiniSite):
                    'tika@example.com 0000-0000-0003 budi@203.0.113.10 git@github.com:contoh/toko.git ssh://git@gitlab.com/contoh/toko.git '
                    'import x from "@types/node"; redis@8.0.1 2030-12-01 08:12:33 Rp85.000 0.81234567891 500.000')
         self.passes()
+
+
+class PracticeDownloads(MiniSite):
+    ARCHIVE = 'practice/03-index.tar.gz'
+    COMMAND = ('mkdir 03-index &amp;&amp; curl -fsSL <span class="site-address">ALAMAT-SITUS</span>'
+               '/practice/03-index.tar.gz | tar xz &amp;&amp; cd 03-index')
+    NOTE = '<noscript><p class="note">Ganti ALAMAT-SITUS dengan alamat situs ini.</p></noscript>'
+
+    def setUp(self):
+        super().setUp()
+        self.write('practice/03-index/README.txt', 'Mulai dari sini.\n')
+        self.write('practice/03-index/sql/data.sql', 'SELECT 1;\n')
+
+    def pack(self):
+        code, output = run_command(self.site, tool='pack.py')
+        self.assertEqual(code, 0, output)
+
+    def test_archive_missing_until_packed(self):
+        self.fails(self.ARCHIVE, 'just pack')
+        self.pack()
+        self.passes()
+
+    def test_archive_stale_after_folder_changes(self):
+        def changed():
+            self.write('practice/03-index/sql/data.sql', 'SELECT 2;\n')
+
+        def added():
+            self.write('practice/03-index/baru.txt', 'x')
+
+        def removed():
+            (self.site / 'practice/03-index/README.txt').unlink()
+
+        def made_executable():
+            (self.site / 'practice/03-index/sql/data.sql').chmod(0o755)
+
+        for change in (changed, added, removed, made_executable):
+            with self.subTest(change.__name__):
+                self.pack()
+                change()
+                self.fails(self.ARCHIVE, 'just pack')
+                self.pack()
+                self.passes()
+
+    def test_packing_again_gives_the_same_archive(self):
+        self.pack()
+        first = (self.site / self.ARCHIVE).read_bytes()
+        (self.site / 'practice/03-index/README.txt').touch()
+        self.write('practice/03-index/.DS_Store', 'x')
+        self.pack()
+        self.assertEqual((self.site / self.ARCHIVE).read_bytes(), first)
+        self.passes()
+
+    def test_current_archive_from_another_python_is_kept(self):
+        """Hasil kompresi berbeda antarversi Python, padahal isinya sama."""
+        self.pack()
+        path = self.site / self.ARCHIVE
+        other = gzip.compress(gzip.decompress(path.read_bytes()), compresslevel=1)
+        path.write_bytes(other)
+        self.passes()
+        self.pack()
+        self.assertEqual(path.read_bytes(), other)
+
+    def test_archive_without_folder(self):
+        self.pack()
+        shutil.rmtree(self.site / 'practice/03-index')
+        self.fails(self.ARCHIVE, 'foldernya tidak ada')
+
+    def test_broken_archive(self):
+        self.pack()
+        path = self.site / self.ARCHIVE
+        for content in (b'bukan arsip', path.read_bytes()[:-40]):
+            with self.subTest(content[:12]):
+                path.write_bytes(content)
+                self.fails(self.ARCHIVE, 'tidak bisa dibuka')
+
+    def test_folder_name_unsafe_to_type(self):
+        self.write('practice/latihan index/README.txt', 'x')
+        self.pack()
+        self.fails('practice/latihan index', 'NN-nama')
+
+    def add_to_archive(self, name, content=b'x', **attributes):
+        """Arsip buatan sendiri: satu isi tambahan di sebelah isi folder yang benar."""
+        self.pack()
+        with tarfile.open(self.site / self.ARCHIVE, 'w:gz') as archive:
+            archive.add(self.site / 'practice/03-index', '03-index')
+            member = tarfile.TarInfo(name)
+            member.size = len(content)
+            for key, value in attributes.items():
+                setattr(member, key, value)
+            archive.addfile(member, io.BytesIO(content))
+
+    def test_archive_that_could_touch_other_files(self):
+        for name in ('../catatan.txt', '/tmp/catatan.txt', 'catatan.txt', '03-index/../catatan.txt', '03-index-lain/catatan.txt'):
+            with self.subTest(name):
+                self.add_to_archive(name)
+                self.fails(self.ARCHIVE, f'tidak aman: {name}')
+        for link in (tarfile.SYMTYPE, tarfile.LNKTYPE):
+            with self.subTest(link):
+                self.add_to_archive('03-index/tautan', b'', type=link, linkname='../catatan.txt')
+                self.fails(self.ARCHIVE, 'tidak aman: 03-index/tautan')
+
+    def test_contacts_inside_archive(self):
+        self.add_to_archive('03-index/pelanggan.sql', b"('hendra@contoh.id', '0812-3456-7890')")
+        self.fails(self.ARCHIVE + '/03-index/pelanggan.sql', 'hendra@contoh.id')
+        self.fails(self.ARCHIVE + '/03-index/pelanggan.sql', '0812-3456-7890')
+
+    def write_download(self, command, note=NOTE):
+        original = (TESTS_DIR / 'mini-site/lessons/03-index.html').read_text(encoding='utf-8')
+        self.write('lessons/03-index.html', original.replace('Penjelasan.</p>', f'Unduh:</p><pre>{command}\nls</pre>{note}'))
+
+    def test_download_command(self):
+        self.pack()
+        self.write_download(self.COMMAND)
+        self.passes()
+
+    def test_download_command_that_harms_the_reader(self):
+        self.pack()
+        for old, new in (('mkdir 03-index &amp;&amp; ', ''),                # menimpa folder yang sudah ada
+                         ('mkdir 03-index', 'mkdir -p 03-index'),
+                         ('mkdir 03-index', 'mkdir 03-indeks'),
+                         (' &amp;&amp; cd 03-index', '\ncd 03-index'),     # masuk ke folder lama walau unduhan ditolak
+                         ('curl -fsSL', 'curl'),
+                         ('<span class="site-address">ALAMAT-SITUS</span>', 'ALAMAT-SITUS'),  # tidak pernah diisi
+                         ('<span class="site-address">ALAMAT-SITUS</span>', 'http://localhost:8000')):
+            with self.subTest(new):
+                self.write_download(self.COMMAND.replace(old, new))
+                self.fails('lessons/03-index.html', 'perintah unduh harus')
+
+    def test_download_command_for_missing_practice(self):
+        self.pack()
+        self.write_download(self.COMMAND.replace('03-index', '04-hilang'))
+        self.fails('lessons/03-index.html', 'practice/04-hilang.tar.gz')
+
+    def test_download_command_without_explanation_when_script_is_off(self):
+        self.pack()
+        self.write_download(self.COMMAND, note='')
+        self.fails('lessons/03-index.html', 'noscript')
 
 
 class SharedAssets(MiniSite):
