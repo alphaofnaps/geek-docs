@@ -417,7 +417,7 @@ CONTEXT:  while updating tuple (0,19) in relation "stock"</pre>
 <li><b>Batasi jumlahnya</b>, misalnya tiga kali, dan beri jeda acak agar dua yang bertabrakan tidak bertabrakan lagi.</li>
 <li><b>Isi transaction harus aman diulang.</b> Mengirim email di dalamnya bisa mengirim dua kali.</li>
 </ul>
-<p>Baris terakhir di tabel adalah masalah tersendiri. Jawabannya hilang, sehingga aplikasi tidak tahu apakah pesanannya jadi. Cara membuat permintaan aman diulang dibahas di <a href="../index.html#p34">Idempotency</a>, dan pengulangan ke layanan luar di <a href="../index.html#p33">Timeout dan retry</a>.</p>
+<p>Baris terakhir di tabel adalah masalah tersendiri. Jawabannya hilang, sehingga aplikasi tidak tahu apakah pesanannya jadi. Cara membuat permintaan aman diulang dibahas di <a href="../index.html#p34">Idempotency</a>, dan pengulangan ke layanan luar di <a href="33-timeout-dan-retry.html">Timeout dan retry</a>.</p>
 
 <h3 id="k-singkat">Transaction singkat: jangan menunggu sambil memegang kunci</h3>
 <p>Selama transaction terbuka, dua hal ditahan: <b>kunci</b> pada baris yang diubah, dan <b>satu koneksi</b> dari kumpulan koneksi aplikasi. Bayangkan suatu hari checkout memanggil layanan pembayaran yang butuh satu detik. Kami meniru sepuluh orang yang membeli wajan bersamaan, dengan stok cukup dan jeda satu detik sebagai pengganti layanan itu:</p>
