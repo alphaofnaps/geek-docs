@@ -171,11 +171,14 @@ CREATE INDEX oauth_records_expires_idx ON oauth_records (expires_at);
 CREATE TABLE shipments (
   order_id bigint PRIMARY KEY REFERENCES orders (id),
   courier_id text NOT NULL REFERENCES oauth_clients (id),
+  -- Naik setiap paket siap, tidak mengikuti nomor pesanan.
+  ready_no bigint GENERATED ALWAYS AS IDENTITY,
   status text NOT NULL DEFAULT 'ready'
     CHECK (status IN ('ready', 'picked_up', 'delivered')),
   created_at timestamptz NOT NULL DEFAULT now()
 );
-CREATE INDEX shipments_courier_idx ON shipments (courier_id, status);
+CREATE INDEX shipments_courier_idx
+  ON shipments (courier_id, status, ready_no);
 
 -- Catatan akses: pembukanya staf atau aplikasi, tidak keduanya.
 ALTER TABLE customer_access_log
@@ -187,7 +190,7 @@ GRANT DELETE ON oauth_records TO shop_app;</pre>
 <ul>
 <li><b><code>secret_hash</code></b> menyimpan hash dari client secret, bukan rahasianya. SHA-256 cukup, karena rahasianya acak 32 byte. Alasannya sama dengan ID session di <a href="35-login-dan-session.html#k-session">pelajaran 35</a>.</li>
 <li><b><code>oauth_records</code></b> menyimpan token dan persetujuan. Isinya diurus library, dan kuncinya juga hash.</li>
-<li><b><code>shipments</code></b> menjawab "paket ini milik kurir yang mana".</li>
+<li><b><code>shipments</code></b> menjawab "paket ini milik kurir yang mana". Barisnya ditambahkan modul Gudang saat paket selesai dibungkus. Statusnya milik kurir, terpisah dari status pesanan. Nomor resi tetap dicatat <code>handOver</code> di <a href="44-pemisahan-layanan.html#k-cara">pelajaran 44</a>. Tabel di halaman ini ditulis tanpa nama skema, karena data latihan belum memakai skema per modul dari <a href="41-modular-monolith.html#k-skema">pelajaran 41</a>.</li>
 <li><b><code>client_id</code> di catatan akses</b> membuat pertanyaan "siapa yang membuka data ini?" tetap terjawab saat pembukanya sebuah mesin.</li>
 </ul>
 <p>Lalu kedua aplikasi mitra didaftarkan:</p>
@@ -319,7 +322,7 @@ export class OauthStore implements Adapter {
  "scope":"shipments:read","token_type":"Bearer"}</pre>
 <p><b>Access token</b> adalah kartu tamunya. <b>Bearer</b> berarti "siapa pun yang membawanya": server tidak memeriksa siapa pembawanya. Karena itu token diperlakukan seperti password, tetapi umurnya hanya sepuluh menit. Token dikirim di header <code>Authorization</code>, yang di sini juga ditaruh di file:</p>
 <pre>$ curl -sS -K token.conf http://localhost:3000/partner/shipments
-{"data":[{"order_id":249006,"name":"Pelanggan 31187",
+{"data":[{"ready_no":1,"order_id":249006,"name":"Pelanggan 31187",
   "phone":"0000-...","address":"Jalan Contoh 188, ..."},
   ...]}</pre>
 <p>Nomor dan alamatnya dipotong di halaman ini. Kurir menerima yang lengkap, karena tanpa itu paketnya tidak bisa diantar.</p>
@@ -368,22 +371,23 @@ export async function requirePartner(
 export async function listShipments(partner: Partner, after: number) {
   const found = await pool.query(
     `WITH mine AS (
-       SELECT s.order_id::integer, c.id AS customer_id,
+       SELECT s.ready_no::integer, s.order_id::integer,
+              c.id AS customer_id,
               c.name, c.phone, c.address
        FROM shipments s
        JOIN orders o ON o.id = s.order_id
        JOIN customers c ON c.id = o.customer_id
        WHERE s.courier_id = $1 AND s.status = 'ready'
-         AND s.order_id &gt; $2
-       ORDER BY s.order_id LIMIT 100
+         AND s.ready_no &gt; $2
+       ORDER BY s.ready_no LIMIT 100
      ), logged AS (
        INSERT INTO customer_access_log
          (client_id, action, outcome, reason, order_id, customer_id)
        SELECT $1, 'export', 'allowed', 'shipping', order_id, customer_id
        FROM mine
      )
-     SELECT order_id, name, phone, address FROM mine
-     ORDER BY order_id`, [partner.clientId, after]);
+     SELECT ready_no, order_id, name, phone, address FROM mine
+     ORDER BY ready_no`, [partner.clientId, after]);
   return found.rows;
 }
 
@@ -397,7 +401,7 @@ export async function updateShipment(
     [orderId, partner.clientId, status, from]);
   if (changed.rowCount === 0) throw notFound("Paket tidak ditemukan");
 }</pre>
-<p>Perhatikan pola yang sama dengan <a href="37-data-sensitif-pelanggan.html#k-keluar">ekspor untuk gudang</a>: satu perintah SQL mengambil dan mencatat, jadi data tidak bisa keluar tanpa jejak. Mitra mengirim <code>?after=249008</code> untuk mendapat paket sesudah nomor itu. Dengan begitu alamat yang sama tidak dikirim ulang tiap lima menit. Paket yang sudah diambil hilang dari daftar.</p>
+<p>Perhatikan pola yang sama dengan <a href="37-data-sensitif-pelanggan.html#k-keluar">ekspor untuk gudang</a>: satu perintah SQL mengambil dan mencatat, jadi data tidak bisa keluar tanpa jejak. Mitra mengirim <code>?after=1208</code>, yaitu <code>ready_no</code> terakhir yang sudah diterimanya. Dengan begitu alamat yang sama tidak dikirim ulang tiap lima menit. <b>Nomor pesanan tidak bisa dipakai untuk ini.</b> Pesanan 249006 bisa selesai dibungkus sesudah 249008, lalu tidak akan pernah muncul. Dua paket yang selesai pada detik yang sama juga bisa tersimpan tidak berurutan, jadi sekali sehari mitra meminta daftarnya tanpa <code>after</code>. Paket yang sudah diambil hilang dari daftar.</p>
 <p>Untuk Wulan, ID pelanggan diambil dari token, tidak pernah dari alamat:</p>
 <pre>export async function listMyOrders(partner: Partner) {
   if (partner.customerId === null) {

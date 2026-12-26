@@ -663,6 +663,7 @@ async function loadProducts(ids: number[]) {
      WHERE p.is_listed ORDER BY hit.place`, [ids]);
   return rows;
 }</pre>
+<p>Contoh ini dipersingkat. Saat mesin hidup, ia hanya meneruskan <code>q</code>. Di toko, <code>category</code>, <code>max_price</code>, dan <code>sort</code> juga harus dikirim ke mesin sebagai <code>filter</code> dan <code>sort</code>, lalu <code>total</code> dan <code>facets</code> dibaca dari jawabannya. Bentuk jawabannya harus sama dengan <code>searchProducts</code>. Kalau tidak, filter pembeli hilang setiap kali mesin menyala lagi.</p>
 <p>Tiga keputusan ada di sini:</p>
 <ul>
 <li><b>Timeout 300 ms.</b> Mesin yang mati langsung ditolak, tetapi mesin yang <b>macet</b> tidak menjawab sama sekali. Tanpa batas waktu, setiap pencarian menggantung.</li>

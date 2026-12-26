@@ -266,11 +266,11 @@ echo "OK $newest, $count backup. Lepas disk ini sekarang."</pre>
 <p>Pasang disknya, jalankan, lalu lepas:</p>
 <pre>$ sudo mount /dev/disk/by-label/BACKUP-A /mnt/backup-a
 $ sudo ./offline-copy.sh /mnt/backup-a
-OK database/toko-20261225T190000Z.dump.age, 5 backup. Lepas disk ini sekarang.
+OK database/toko-20301130T190000Z.dump.age, 5 backup. Lepas disk ini sekarang.
 $ sudo umount /mnt/backup-a</pre>
 <p>Langkah 2 menangkap tiga keadaan yang mudah terlewat. Kami mencoba dua yang paling berbahaya, yaitu dump berisi data acak dan dump yang tiba-tiba kecil:</p>
-<pre>GAGAL: database/toko-20261226T084011Z.dump.age bukan file age
-GAGAL: database/toko-20261226T084011Z.dump.age hanya 30107544 dari 328830970 byte</pre>
+<pre>GAGAL: database/toko-20301130T190000Z.dump.age bukan file age
+GAGAL: database/toko-20301130T190000Z.dump.age hanya 30107544 dari 328830970 byte</pre>
 <p>Pemeriksaan ini murah, karena tidak butuh kunci pembuka. Batasnya: file yang ukurannya wajar belum tentu berisi data yang benar. Untuk itu tetap ada <a href="#k-latihan">latihan pemulihan</a>. Jika skrip gagal, jangan hapus versi lama. File yang mencurigakan tetap di disk, dan skrip akan terus gagal sampai seseorang memeriksanya.</p>
 <p>Foto keluhan disalin dari bucket backup, tempat isinya sudah dikunci oleh <code>offsite-locked</code> dari <a href="28-menyimpan-file.html#k-backup">pelajaran 28</a>. Laptop menyalin file yang terkunci itu apa adanya, tanpa memegang passwordnya. Umurnya dihitung sejak foto diunggah: yang lebih tua dari 60 hari tidak disalin, dan yang sudah ada dibuang. Pembuangan hanya terjadi saat disknya tercolok, seminggu sekali. Jadi salinan yang lewat 60 hari bisa tinggal sampai <b>sekitar 67 hari</b>.</p>
 <p>Dump dan rahasia di disk sudah terkunci dengan <code>age</code>, jadi disk yang hilang di jalan tidak membocorkan data pelanggan. <b>Jangan menyimpan kunci pembukanya bersama disk.</b></p>
@@ -386,7 +386,7 @@ stanza: toko
             database size: 2.4GB, database backup size: 2.4GB
             repo1: backup set size: 484.6MB, backup size: 484.6MB</pre>
 <p><code>check</code> mengirim satu file WAL sungguhan dan memastikan file itu sampai. Jalankan setiap kali pengaturan backup atau kunci aksesnya berubah.</p>
-<p class="note"><b>Stanza</b>: nama yang dipakai pgBackRest untuk satu database beserta backupnya. <b>Yang diuji</b>: data latihan yang diperbesar menjadi 6 juta pesanan, sebanyak data toko di cerita, dengan penyimpanan S3 tiruan di satu laptop.</p>
+<p class="note"><b>Stanza</b>: nama yang dipakai pgBackRest untuk satu database beserta backupnya. <b>Yang diuji</b>: data latihan yang diperbesar menjadi 6 juta pesanan, sebanyak data toko di cerita, dengan penyimpanan S3 tiruan di satu laptop. Jam di hasil pgBackRest adalah jam uji kami. Nama dump di halaman ini mengikuti tanggal data latihan.</p>
 <h4>Jadwal backup</h4>
 <p><b>Backup penuh</b> menyalin semuanya. <b>Backup selisih</b> (<code>diff</code>) hanya menyalin file yang berubah sejak backup penuh terakhir, dan tetap membutuhkan backup penuh itu. Tanpa backup baru, pemulihan harus memutar ulang WAL berminggu-minggu. Skrip <code>/usr/local/sbin/backup-db.sh</code>:</p>
 <pre>#!/usr/bin/env bash
@@ -532,7 +532,7 @@ Backup online rusak    : 24 jam, data 5 hari
 <h4>Membuka disk offline tanpa jaringan</h4>
 <p>Latihan ini dilakukan di laptop backup, dengan container yang tidak punya jaringan. Data pelanggan tidak bisa keluar, dan kamu membuktikan bahwa tidak ada yang diam-diam mengambil sesuatu dari internet:</p>
 <pre>$ age -d -i backup-key.txt -o toko.dump \
-    /mnt/backup-a/database/toko-20261225T190000Z.dump.age
+    /mnt/backup-a/database/toko-20301130T190000Z.dump.age
 $ docker run -d --name restore-drill --network none \
     -e POSTGRES_PASSWORD=latihan postgres:17
 $ docker cp toko.dump restore-drill:/tmp/

@@ -19,7 +19,7 @@
 <div class="content">
 
 <section id="kasus"><h2>Kasus</h2>
-<p>Tahun ke-7. Toko dan Gudang sudah dirilis terpisah, dan gudang kedua bekerja 24 jam. Bayu kini menjaga <b>empat belas layanan di tujuh server</b>. Tidak semuanya buatan tim: selain <code>toko-app</code>, <code>toko-gudang</code>, dan program latarnya, ada Caddy, Redis, RabbitMQ, dan pemantauan. Masing-masing dijalankan dengan Docker Compose, di server yang dulu dipilih Bayu dengan tangan.</p>
+<p>Tahun ke-7. Toko dan Gudang sudah dirilis terpisah, dan gudang kedua bekerja 24 jam. Bayu kini menjaga <b>empat belas layanan di tujuh server</b>: dua server aplikasi, dua server database, dua server Gudang, dan <code>pantau-1</code>. Tidak semuanya buatan tim: selain <code>toko-app</code>, <code>toko-gudang</code>, dan program latarnya, ada Caddy, Redis, RabbitMQ, dan pemantauan. Masing-masing dijalankan dengan Docker Compose, di server yang dulu dipilih Bayu dengan tangan.</p>
 <p>Sabtu, 02.10, server <code>gudang-1</code> mati karena mesinnya rusak. Tiga layanan ikut mati. Satu salinan <code>toko-gudang</code> masih hidup di <code>gudang-2</code>, tetapi <code>gudang-worker</code>, yang menyusun daftar ambil, hanya ada satu. Dua belas orang giliran malam berhenti bekerja.</p>
 <p>Bayu bangun, mengingat-ingat server mana yang masih longgar, memasang ketiganya di sana, lalu mengubah alamat di Caddyfile. Pukul 03.25 gudang bekerja lagi, <b>75 menit kemudian</b>. Ini ketiga kalinya dalam tiga bulan sebuah layanan dipindahkan dengan tangan.</p>
 <ul class="talk">
@@ -808,6 +808,7 @@ Rollback was a success! Happy Helming!</pre>
 <tr><td>Layanan, hak akses, data, tagihan</td><td>-</td><td>Semuanya tetap milikmu</td></tr>
 </table></div>
 <p>Proyek Kubernetes hanya merawat tiga versi minor terbaru, masing-masing sekitar satu tahun. Jadi <b>menaikkan versi adalah pekerjaan rutin</b>, bukan proyek sekali. Baca catatan versinya, karena <code>apiVersion</code> lama kadang dihapus.</p>
+<p><b>Letaknya menentukan.</b> <code>sgp1</code> di kode berikut hanya karena penyedia contoh ini tidak punya region di Indonesia. Cluster sungguhan harus berada di region dan jaringan pribadi yang sama dengan <code>db-1</code>. Kalau tidak, setiap query menyeberang laut, dan data pelanggan ikut keluar dari Indonesia.</p>
 <p>Cluster-nya sendiri dibuat lewat kode, dengan alur dari <a href="49-infrastructure-as-code.html#k-modul">pelajaran 49</a>. Modul baru di samping <code>modules/shop</code>, <code>infra/modules/cluster/main.tf</code>:</p>
 <pre>data "digitalocean_kubernetes_versions" "shop" {
   version_prefix = "1.37."
@@ -858,7 +859,7 @@ resource "digitalocean_kubernetes_cluster" "shop" {
 <li><b>Risiko satu orang:</b> kalau hanya Bayu yang mengerti, masalah 02.10 tidak hilang, hanya berganti nama. Dua orang harus bisa menjalankan <a href="#k-cari">urutan mencari masalah</a> sebelum layanan pertama pindah.</li>
 </ul>
 <p>Yang dibeli dengan itu: satu node mati tanpa seorang pun bangun, dua tim yang merilis tanpa akses ke server, dan satu cara yang sama untuk semua layanan. Bagi gudang yang bekerja semalaman, Bu Ratna menganggapnya sepadan. Bagi toko di tahun ke-3, jelas tidak.</p>
-<p class="note"><b>Asal angka</b>: control plane dan high availability dari <a href="https://docs.digitalocean.com/products/kubernetes/details/pricing/">halaman harga Kubernetes</a>, load balancer dari <a href="https://docs.digitalocean.com/products/networking/load-balancers/details/pricing/">halaman harganya</a>, harga server dari pelajaran 49, server Gudang dari <a href="44-pemisahan-layanan.html">pelajaran 44</a>. Pajak dan lalu lintas data tidak dihitung. Lama kerja adalah estimasi cerita.</p>
+<p class="note"><b>Asal angka</b>: control plane dan high availability dari <a href="https://docs.digitalocean.com/products/kubernetes/details/pricing/">halaman harga Kubernetes</a>, load balancer dari <a href="https://docs.digitalocean.com/products/networking/load-balancers/details/pricing/">halaman harganya</a>, harga server dari <a href="https://www.digitalocean.com/pricing/droplets">daftar harga Droplet</a>, sama seperti di pelajaran 49, server Gudang dari <a href="44-pemisahan-layanan.html">pelajaran 44</a>. Pajak dan lalu lintas data tidak dihitung. Lama kerja adalah estimasi cerita.</p>
 
 <h3 id="k-kapan">Kapan tidak perlu</h3>
 <p>Kebanyakan toko online tidak membutuhkan Kubernetes. Usul Dimas benar kali ini, tetapi alasannya, "semua perusahaan besar memakainya", tetap salah.</p>

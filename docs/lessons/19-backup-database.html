@@ -357,7 +357,7 @@ endpoint = https://storage.example.com</pre>
 <p>Pasang alatnya, coba, lalu lihat hasilnya:</p>
 <pre>$ sudo apt install age rclone
 $ sudo /usr/local/sbin/backup-toko.sh
-OK toko-20261226T082151Z.dump, 375975 byte
+OK toko-20261226T082151Z.dump, 375960 byte
 $ sudo rclone ls offsite:sudut-dapur-backup
    376255 toko-20261226T082151Z.dump.age</pre>
 <p>Setelah malam pertama, <code>rclone ls</code> menampilkan satu baris untuk setiap backup. Tiga pengaturan di sisi penyedia yang perlu diperiksa:</p>
@@ -580,7 +580,7 @@ echo "Siap. Database toko berisi data awal."</pre>
 <pre>docker compose exec -T db pg_dump -U postgres -Fc toko &gt; toko.dump
 wc -c toko.dump</pre>
 <p>Hasilnya sekitar 376 KB. Selisih beberapa byte itu wajar:</p>
-<pre>  375975 toko.dump</pre>
+<pre>  375960 toko.dump</pre>
 <p>Lalu baca seluruh isinya. Kalimat di belakang hanya muncul jika filenya utuh:</p>
 <pre>docker compose exec -T db pg_restore -f /dev/null &lt; toko.dump &amp;&amp; echo "Backup terbaca utuh"</pre>
 <pre>Backup terbaca utuh</pre>

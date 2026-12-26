@@ -73,7 +73,7 @@ Time: 0.752 ms</pre>
 <li>satu file migrasi;</li>
 <li>kolom baru di formulir admin, API, dan halaman produk;</li>
 <li>satu cabang <code>if</code> agar kolom itu hanya muncul di kategori Kebersihan;</li>
-<li>satu pull request, lalu menunggu rilis Selasa atau Kamis.</li>
+<li>satu pull request, lalu menunggu rilis berikutnya.</li>
 </ul>
 <p>Dikali sembilan untuk Elektronik dapur, dan berulang di setiap kategori. Tabelnya juga tidak menjaga apa pun tentang kategori: ia menerima pisau dengan <code>diameter_cm = 28</code>, dan tidak tahu apakah kolom kosong berarti "tidak berlaku" atau "lupa diisi".</p>
 <p>PostgreSQL membatasi satu tabel sampai 1.600 kolom, termasuk yang sudah dihapus. Batas itu masih jauh. Yang habis lebih dulu adalah kesabaran tim.</p>
@@ -244,7 +244,9 @@ WHERE category = 'Alat masak' AND specs ? 'diameter_cm'
   is_filter   boolean NOT NULL DEFAULT false,
   position    integer NOT NULL DEFAULT 0,
   PRIMARY KEY (category, key)
-);</pre>
+);
+GRANT SELECT ON spec_fields TO shop_catalog;</pre>
+<p>Baris terakhir diperlukan karena kode katalog masuk sebagai <code>shop_catalog</code> sejak <a href="36-keamanan-dasar-aplikasi.html#k-hak">pelajaran 36</a>, yang hanya boleh membaca tabel yang disebut satu per satu.</p>
 <p>Ini yang menjawab Kasus. Blender tidak lagi butuh migrasi dan rilis, cukup baris baru:</p>
 <pre>INSERT INTO spec_fields (category, key, label, kind, unit,
                          is_required, is_filter, position) VALUES

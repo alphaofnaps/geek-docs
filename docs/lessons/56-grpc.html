@@ -20,7 +20,8 @@
 
 <section id="kasus"><h2>Kasus</h2>
 <p>Tahun ke-7. Gudang kedua sudah dibuka dan bekerja 24 jam. Itu pemicu P2 di <a href="44-pemisahan-layanan.html#k-tunda">catatan keputusan pelajaran 44</a>, jadi Gudang kini menjadi layanan sendiri, <code>toko-gudang</code>, dengan jadwal rilis sendiri.</p>
-<p>Dua gudang juga membawa satu hubungan baru. Dulu, berat pesanan cukup dijumlahkan dari Katalog. Sekarang isi satu pesanan bisa berada di dua gudang, lalu dikirim sebagai dua paket. Kurir menagih setiap paket. Berapa paketnya dan berapa beratnya setelah dibungkus hanya diketahui Gudang, dan pembeli harus melihat ongkirnya <b>sebelum</b> memesan. Maka tiga minggu lalu checkout mulai bertanya langsung ke Gudang:</p>
+<p>Dua gudang juga membawa satu hubungan baru. Dulu, berat pesanan cukup dijumlahkan dari Katalog. Sekarang isi satu pesanan bisa berada di dua gudang, lalu dikirim sebagai dua paket. Kurir menagih setiap paket. Ongkir pembeli tidak ikut berubah: menurut <a href="21-code-review.html">aturan A21</a>, berat satu pesanan dijumlahkan dan dibulatkan sekali. Selisihnya ditanggung toko.</p>
+<p>Bu Ratna meminta dua hal. Pembeli melihat "dikirim dalam dua paket" <b>sebelum</b> memesan, dan perkiraan tagihan kurir tersimpan di setiap pesanan, di kolom <code>courier_cost</code>. Berapa paketnya dan berapa beratnya setelah dibungkus hanya diketahui Gudang. Maka tiga minggu lalu checkout mulai bertanya langsung ke Gudang:</p>
 <pre>POST /internal/packages
 {"items":[{"product_id":1,"quantity":2},
           {"product_id":4,"quantity":1}]}
@@ -29,7 +30,7 @@
   {"warehouse":"utama","weight_grams":2500,"items":[...]},
   {"warehouse":"kedua","weight_grams":2200,"items":[...]}]}</pre>
 <p>Rencana pelajaran 44 berkata: <a href="44-pemisahan-layanan.html#k-cara">Toko tidak boleh menunggu Gudang</a>. Aturan itu dilanggar dengan sadar, karena event tidak bisa menjawab pertanyaan yang jawabannya dibutuhkan saat itu juga. Yang terlupa adalah pengamannya. Bentuk jawabannya disepakati lewat chat, tanpa test kontrak dan tanpa jawaban cadangan.</p>
-<p>Rabu, 09.05, Tim Gudang merilis dukungan timbangan baru yang mencatat kilogram. Di jawaban, <code>weight_grams: 2500</code> menjadi <code>weight_kg: 2.5</code>. Semua test Gudang hijau. Di Toko, ongkirnya menjadi <code>NaN</code>, dan setiap pesanan ditolak:</p>
+<p>Rabu, 09.05, Tim Gudang merilis dukungan timbangan baru yang mencatat kilogram. Di jawaban, <code>weight_grams: 2500</code> menjadi <code>weight_kg: 2.5</code>. Semua test Gudang hijau. Di Toko, perkiraan tagihannya menjadi <code>NaN</code>. Kolomnya bertipe <code>integer</code>, jadi setiap pesanan ditolak, padahal harga pembeli sama sekali tidak bergantung padanya:</p>
 <pre>ERROR:  invalid input syntax for type integer: "NaN"</pre>
 <p>Pukul 09.21 Gudang di-rollback. Sekitar 110 percobaan checkout gagal.</p>
 <ul class="talk">
@@ -64,13 +65,13 @@
 <h3 id="c-mundur">Mundurkan pihak yang berubah</h3>
 <p>Gudang punya tombol rollback sendiri, jadi 16 menit itu sebagian besar habis untuk mencari penyebab, bukan memperbaikinya. Jangan memperbaiki Toko agar membaca <code>weight_kg</code> di tengah gangguan. Itu rilis kedua yang terburu-buru, dan Gudang yang di-rollback akan merusaknya lagi.</p>
 <h3 id="c-cadangan">Jawaban cadangan: checkout boleh bertanya, tidak boleh bergantung</h3>
-<p>Toko punya data untuk menebak dengan wajar: berat barang di Katalog, dari <a href="21-code-review.html">pelajaran 21</a>. Sari menanyakannya ke Bu Ratna, dan aturannya menjadi: kalau Gudang tidak memberi jawaban yang masuk akal dalam setengah detik, anggap semua barang masuk satu paket. Selisih ongkirnya ditanggung toko.</p>
+<p>Toko punya data untuk menebak dengan wajar: berat barang di Katalog, dari <a href="21-code-review.html">pelajaran 21</a>. Sari menanyakannya ke Bu Ratna, dan aturannya menjadi: kalau Gudang tidak memberi jawaban yang masuk akal dalam setengah detik, anggap semua barang masuk satu paket. Perkiraan tagihannya bisa terlalu rendah, tetapi pesanan tetap diterima dengan harga yang sama.</p>
 <p>Ini <code>src/ordering/packages.ts</code>:</p>
 <pre>import type { WeighedLine } from "./shipping.ts";
 
 export type OrderLine = WeighedLine &amp; { productId: number };
 
-// Untuk ongkir, Pesanan hanya butuh berat setiap paket.
+// Untuk perkiraan tagihan kurir, cukup berat setiap paket.
 export async function packageWeights(lines: OrderLine[]) {
   try {
     return { grams: await askWarehouse(lines), estimated: false };
@@ -107,19 +108,25 @@ function readWeights(body: any): number[] {
 function estimateGrams(lines: OrderLine[]) {
   return 300 + lines.reduce(
     (sum, line) =&gt; sum + line.weightGrams * line.quantity, 0);
+}
+
+// Kurir membulatkan setiap paket. Ongkir pembeli tidak memakai ini.
+export function courierCost(grams: number[], ratePerKg: number) {
+  return grams.reduce((sum, weight) =&gt;
+    sum + Math.ceil(weight / 1000) * ratePerKg, 0);
 }</pre>
-<p>Kami mencobanya dengan pesanan dua Wajan 28 cm dan satu Rak bumbu ke Sulawesi, Rp18.000 per kg:</p>
+<p>Kami mencobanya dengan pesanan dua Wajan 28 cm dan satu Rak bumbu ke Sulawesi, Rp18.000 per kg. Di Katalog beratnya 4.100 gram, jadi pembeli membayar 5 kg, Rp90.000, dalam keadaan apa pun:</p>
 <div class="scroll"><table>
-<tr><th>Keadaan Gudang</th><th>Berat yang dipakai</th><th>Ongkir</th><th>Lama</th></tr>
+<tr><th>Keadaan Gudang</th><th>Berat yang dipakai</th><th>Perkiraan tagihan kurir</th><th>Lama</th></tr>
 <tr><td>Normal</td><td>2.500 g dan 2.200 g</td><td>Rp108.000</td><td>41 ms</td></tr>
 <tr><td>Bentuk jawaban berubah</td><td>4.400 g, perkiraan</td><td>Rp90.000</td><td>39 ms</td></tr>
 <tr><td>Mati</td><td>4.400 g, perkiraan</td><td>Rp90.000</td><td>32 ms</td></tr>
 <tr><td>Beku, tidak menjawab</td><td>4.400 g, perkiraan</td><td>Rp90.000</td><td>507 ms</td></tr>
 </table></div>
-<p>Tiga hal yang perlu diperhatikan:</p>
+<p>Pada keadaan normal, dua paket itu ditagih 3 kg masing-masing, dan toko menanggung Rp18.000. Tiga hal yang perlu diperhatikan:</p>
 <ul>
 <li><b>Jawaban layanan lain diperiksa</b>, seperti kiriman dari browser. "Internal" tidak berarti "tidak pernah berubah".</li>
-<li><b>Jangan menulis <code>weight_grams ?? 0</code>.</b> Berat nol berarti ongkir Rp0, dan toko menanggung semuanya tanpa ada error.</li>
+<li><b>Jangan menulis <code>weight_grams ?? 0</code>.</b> Berat nol berarti tagihan kurir tercatat Rp0, dan kerugiannya baru terlihat saat tagihan asli datang.</li>
 <li><b>Cadangan harus terlihat.</b> Tanda <code>estimated</code> disimpan bersama pesanan, dan alert berbunyi kalau lebih dari 1% checkout memakainya selama lima menit. Tanpa itu, kerusakannya bisa bersembunyi berminggu-minggu.</li>
 </ul>
 <p class="note"><b>Disederhanakan</b>: contoh ini belum mengirim kunci layanan. Di toko, setiap panggilan ke <code>/internal/</code> membawa header <code>Authorization</code>.</p>
@@ -229,7 +236,7 @@ message Package {
 <tr><td><code>optional</code></td><td>Penerima bisa tahu apakah nilainya dikirim</td></tr>
 <tr><td><code>= 1</code>, <code>= 2</code></td><td>Nomor field, <b>bukan</b> nilai bawaan</td></tr>
 </table></div>
-<p><code>optional</code> di sini bukan basa-basi. Pada <code>proto3</code>, angka biasa yang tidak dikirim dibaca sebagai 0. Untuk berat paket, nol berarti ongkir gratis. Dengan <code>optional</code>, hasilnya <code>undefined</code>, dan kode bisa menolaknya. Panduan resmi menganjurkan <code>optional</code> untuk tipe dasar.</p>
+<p><code>optional</code> di sini bukan basa-basi. Pada <code>proto3</code>, angka biasa yang tidak dikirim dibaca sebagai 0. Untuk berat paket, nol berarti tagihan kurir tercatat Rp0. Dengan <code>optional</code>, hasilnya <code>undefined</code>, dan kode bisa menolaknya. Panduan resmi menganjurkan <code>optional</code> untuk tipe dasar.</p>
 <p>Tipe yang sering dipakai: <code>int32</code>, <code>int64</code>, <code>bool</code>, <code>string</code>, <code>bytes</code>, <code>double</code>, dan <code>enum</code>. Untuk uang, pakai bilangan bulat rupiah, bukan <code>double</code>.</p>
 
 <h3 id="k-kode">Membuat kode dari kontrak</h3>
@@ -395,7 +402,7 @@ export async function askWarehouse(items: Item[]) {
 <tr><td>Memakai ulang nomor: <code>int32 shelf_number = 2</code>, isinya rak 7</td><td><b>7</b></td><td>Paling berbahaya: tanpa error, dan salah</td></tr>
 <tr><td>Nama dan tipe tetap, isinya menjadi kilogram</td><td>angka yang salah</td><td>Merusak, dan tidak terlihat alat mana pun</td></tr>
 </table></div>
-<p>"Tidak ada" berarti <code>undefined</code>, karena kita menulis <code>optional</code>. Tanpa kata itu, kami mendapat <b>0</b>, yaitu ongkir gratis.</p>
+<p>"Tidak ada" berarti <code>undefined</code>, karena kita menulis <code>optional</code>. Tanpa kata itu, kami mendapat <b>0</b>, yaitu paket tanpa berat.</p>
 <p>Jadi jawaban untuk Dimas mulai terlihat. Gudang mengubah gram menjadi kilogram, dari bilangan bulat menjadi pecahan. <b>gRPC sendiri tidak menghentikannya.</b> Pesannya tetap terkirim, dan beratnya hilang di sisi Toko.</p>
 <h4>Aturan nomor field</h4>
 <ul>
@@ -426,6 +433,10 @@ export async function askWarehouse(items: Item[]) {
   // Kedua pihak mengirim kapan saja.
   rpc CheckScans(stream CheckScansRequest)
     returns (stream CheckScansResponse);
+}
+
+message WatchOrderRequest {
+  optional int64 order_id = 1;
 }</pre>
 <div class="scroll"><table>
 <tr><th>Jenis</th><th>Bentuk</th><th>Contoh di Gudang</th></tr>
@@ -574,7 +585,7 @@ ERROR:
   Message: Barang 9 tidak dikenal</pre>
 <p>Salah mengetik nama field langsung ditolak: <code>message type warehouse.v1.Item has no known field named quantiti</code>. JSON biasa akan diam saja.</p>
 <ul>
-<li><b>Reflection</b>: server menceritakan kontraknya sendiri, sehingga <code>grpcurl</code> tidak butuh file <code>.proto</code>. Nyalakan di staging. Di production, pertimbangkan siapa yang bisa mencapainya.</li>
+<li><b>Reflection</b>: server menceritakan kontraknya sendiri, sehingga <code>grpcurl</code> tidak butuh file <code>.proto</code>. Coba dulu librarynya. Dalam uji kami, <code>@grpc/reflection</code> 1.0.4 gagal menceritakan layanan health check, sedangkan cara dengan file <code>.proto</code> berhasil. Kalau dipakai, nyalakan di staging. Di production, pertimbangkan siapa yang bisa mencapainya.</li>
 <li><b>Log library</b>: <code>GRPC_VERBOSITY=DEBUG GRPC_TRACE=channel,subchannel</code> menampilkan alamat yang dicoba dan status koneksi. Pakai sebentar saja, karena sangat ramai.</li>
 <li><b>Health check</b>: gRPC punya bentuk bakunya, <code>grpc.health.v1.Health/Check</code>, yang menjawab <code>SERVING</code>. Ini pengganti alamat <code>/ready</code>.</li>
 <li><b>Log milik sendiri</b>: catat nama fungsi, status gRPC, lama, dan <code>trace_id</code>. Jangan mencatat seluruh pesan, karena bisa memuat data pribadi.</li>
@@ -702,16 +713,16 @@ baru/warehouse/v1/package.proto:7:19:Field "2" on message "Package" changed name
 <section id="kuis"><h2>Kuis</h2>
 <script type="application/json">
 [
-["Mengapa checkout sekarang bertanya langsung ke Gudang, padahal pelajaran 44 melarangnya?", ["Event RabbitMQ terlalu mahal untuk dua gudang", "Jumlah dan berat paket hanya diketahui Gudang, dan ongkir harus tampil sebelum memesan", "Gudang lebih cepat menjawab daripada database Toko"], 1, "Jawabannya dibutuhkan saat itu juga. Yang salah bukan bertanya, tetapi bertanya tanpa pengaman."],
+["Mengapa checkout sekarang bertanya langsung ke Gudang, padahal pelajaran 44 melarangnya?", ["Event RabbitMQ terlalu mahal untuk dua gudang", "Jumlah dan berat paket hanya diketahui Gudang, dan pembeli harus melihatnya sebelum memesan", "Gudang lebih cepat menjawab daripada database Toko"], 1, "Jawabannya dibutuhkan saat itu juga. Yang salah bukan bertanya, tetapi bertanya tanpa pengaman."],
 ["Semua test Gudang hijau, tetapi checkout rusak. Mengapa?", ["Tidak ada test yang mewakili kebutuhan Toko", "Test Gudang dijalankan di jam yang salah", "Toko belum dirilis ulang hari itu"], 0, "Gudang tidak tahu ada yang membaca weight_grams. Contoh dari pemakai membuatnya terlihat."],
 ["Apa langkah pertama saat rilis Gudang merusak checkout?", ["Mengubah Toko agar membaca nama baru", "Memindahkan panggilan itu ke gRPC", "Mengembalikan Gudang ke versi sebelumnya"], 2, "Rollback mengembalikan keadaan yang sudah dikenal. Perbaikan dikerjakan setelah toko pulih."],
 ["Apa bahaya menulis weight_grams ?? 0?", ["Kodenya tidak lolos pemeriksaan tipe", "Ongkir menjadi nol tanpa ada error", "Gudang menerima permintaan dua kali"], 1, "Nilai yang hilang berubah menjadi angka yang terlihat sah. Lebih baik ditolak, lalu memakai perkiraan."],
-["Mengapa pemakaian ongkir perkiraan perlu dihitung dan diberi alert?", ["Karena perkiraan selalu lebih mahal bagi pembeli", "Karena log wajib berisi semua ongkir", "Karena toko tetap berjualan, jadi kerusakannya mudah tidak terlihat"], 2, "Cadangan yang diam menyembunyikan masalah, dan selisihnya terus ditanggung toko."],
+["Mengapa pemakaian berat perkiraan perlu dihitung dan diberi alert?", ["Karena perkiraan menaikkan harga bagi pembeli", "Karena log wajib berisi semua berat paket", "Karena toko tetap berjualan, jadi kerusakannya mudah tidak terlihat"], 2, "Cadangan yang diam menyembunyikan masalah, dan selisihnya terus ditanggung toko."],
 ["Apa kelemahan library tipe bersama untuk dua layanan yang dirilis terpisah?", ["Tipe hanya diperiksa saat kode dibuat, bukan saat dua versi berbeda berjalan", "TypeScript tidak bisa memakai library", "Library selalu lebih lambat daripada JSON"], 0, "Gudang versi baru dan Toko versi lama tetap bisa bertemu di production."],
 ["Apa yang TIDAK bisa diketahui oasdiff?", ["Field wajib dihapus dari file kontrak", "Kode server sudah berbeda dari file kontraknya", "Alamat dihapus dari file kontrak"], 1, "Alat itu hanya membandingkan dua dokumen. Test terhadap server menutup lubangnya."],
 ["Nama field tetap weight_grams, tetapi isinya menjadi kilogram. Pengaman mana yang menangkapnya?", ["Contoh dari pemakai yang berisi angka 2500", "oasdiff di pull request", "buf breaking dengan aturan FILE"], 0, "Bentuknya tidak berubah, hanya artinya. Hanya contoh berisi nilai yang bisa melihatnya."],
 ["Pada optional int32 weight_grams = 2, apa arti angka 2?", ["Nilai bawaan jika tidak dikirim", "Panjang datanya dalam byte", "Nomor field yang dikirim sebagai pengganti nama"], 2, "Penerima mengenali field dari nomor itu, jadi nomornya tidak boleh berubah."],
-["Apa gunanya optional pada berat paket?", ["Pesannya menjadi lebih kecil", "Penerima bisa membedakan tidak dikirim dari nol", "Server boleh mengabaikan field itu"], 1, "Tanpa optional, berat yang hilang dibaca 0 dan ongkirnya menjadi gratis."],
+["Apa gunanya optional pada berat paket?", ["Pesannya menjadi lebih kecil", "Penerima bisa membedakan tidak dikirim dari nol", "Server boleh mengabaikan field itu"], 1, "Tanpa optional, berat yang hilang dibaca 0, seolah-olah paketnya tidak ditagih kurir."],
 ["File hasil buf generate tidak cocok dengan kebutuhanmu. Apa yang dilakukan?", ["Mengubah .proto atau pengaturannya, lalu membuat ulang", "Memperbaiki file hasilnya dengan tangan", "Menyalin file itu ke nama lain"], 0, "Perubahan tangan hilang pada pembuatan berikutnya, dan CI akan melaporkan perbedaannya."],
 ["Kode yang dibuat dari .proto menjamin apa?", ["Jumlah barang selalu lebih dari nol", "Pemanggilnya sudah dikenal", "Bentuk pesannya sesuai kontrak"], 2, "Aturan usaha dan kunci layanan tetap harus kamu periksa sendiri."],
 ["Gudang mengganti nama field tanpa mengubah nomor dan tipenya. Apa yang dialami Toko lama yang sedang berjalan?", ["Nilainya menjadi nol", "Tidak ada, karena byte yang dikirim sama", "Panggilannya ditolak server"], 1, "Nama tidak ikut dikirim. Kode Toko baru perlu disesuaikan saat dibuat ulang."],

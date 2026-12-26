@@ -708,6 +708,9 @@ runcmd:
 - name: Khusus server aplikasi
   hosts: app
   become: true
+  vars:
+    ops: "{{ playbook_dir }}/../../ops"
+
   tasks:
     - name: Pintu untuk pembeli
       community.general.ufw:
@@ -780,8 +783,8 @@ $ ansible-playbook -i inventory/drill.ini \
     -e secrets_dir=~/secrets-drill site.yml</pre>
 <p>Jalankan sekali lagi. Angka <code>changed</code> harus nol di semua server:</p>
 <pre>PLAY RECAP ***
-app-1 : ok=15 changed=0 unreachable=0 failed=0
-app-2 : ok=15 changed=0 unreachable=0 failed=0
+app-1 : ok=18 changed=0 unreachable=0 failed=0
+app-2 : ok=17 changed=0 unreachable=0 failed=0
 db-1 : ok=13 changed=0 unreachable=0 failed=0
 db-2 : ok=13 changed=0 unreachable=0 failed=0</pre>
 <p>Untuk mencari drift di dalam server, tambahkan <code>--check --diff</code>. Ansible hanya melaporkan, tidak mengubah. Kami menyalakan lagi login password di <code>app-2</code> dengan tangan, dan inilah yang terlihat:</p>

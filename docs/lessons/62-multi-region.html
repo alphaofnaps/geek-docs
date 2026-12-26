@@ -58,7 +58,7 @@
 <p>Bayu mencatat alamat fisik setiap barang yang dibutuhkan untuk membangun ulang toko. Hasilnya mengejutkan: penyimpanan backup di penyedia kedua juga berada di Jakarta. Beda perusahaan dan beda akun, tetapi satu kota. Kalau yang mati adalah listrik se-Jakarta, bukan satu gedung, yang tersisa hanya disk offline di Semarang.</p>
 <p>Jadi backup, WAL, foto produk, image, dan paket pemulihan kini ikut disalin ke bucket di Singapura. Tambahannya sekitar Rp100 ribu sebulan. Isinya tetap terkunci, dan aturan hukumnya dibahas di bagian <a href="#k-lokasi">Lokasi data</a>.</p>
 <h3 id="c-geser">Menggeser server yang sudah ada</h3>
-<p>Toko sudah membayar dua server aplikasi dan dua server database. Yang salah hanya letaknya. Bayu membuat ulang <code>app-2</code> dan <code>db-2</code> di zona lain pada satu malam yang sepi:</p>
+<p>Toko sudah membayar dua server aplikasi dan dua server database. Server Gudang dan <code>pantau-1</code> dihitung terpisah. Yang salah hanya letaknya. Bayu membuat ulang <code>app-2</code> dan <code>db-2</code> di zona lain pada satu malam yang sepi:</p>
 <pre>region jakarta
   zona jakarta-a          zona jakarta-b
   app-1                   app-2
@@ -141,7 +141,7 @@ Server app dan db harus ada di minimal dua zona.</pre>
 <div class="quote"><b>Bu Ratna <span>Pemilik toko</span></b>Rp600 ribu sebulan untuk gedung kedua, saya setuju hari ini. Untuk negara kedua, saya mau lihat rencananya dulu, bukan servernya.</div>
 
 <h3 id="k-target">RTO dan RPO untuk setiap jenis kejadian</h3>
-<p><a href="48-backup-sistem.html#k-target">RTO</a> adalah lama mati yang masih diterima, dan <b>RPO</b> adalah banyaknya data yang boleh hilang. Dulu "server atau pusat data hilang" ditulis dalam satu baris. Sekarang keduanya dipisah, karena jawabannya berbeda:</p>
+<p><a href="48-backup-sistem.html#k-target">RTO</a> adalah lama mati yang masih diterima, dan <b>RPO</b> adalah banyaknya data yang boleh hilang. Di pelajaran 48, "server atau pusat data hilang" ditulis dalam satu baris dengan RTO 4 jam. Sekarang baris itu dipisah, karena jawabannya berbeda. Zona yang mati bisa digantikan server yang sudah menyala, jadi targetnya turun menjadi 30 menit. Region yang mati harus dibangun lagi di tempat yang lebih jauh, jadi targetnya jujur dinaikkan menjadi 5 jam:</p>
 <div class="scroll"><table>
 <tr><th>Kejadian</th><th>RTO</th><th>RPO</th><th>Caranya</th></tr>
 <tr><td>Satu server aplikasi mati</td><td>Beberapa detik</td><td>0</td><td>Load balancer, otomatis</td></tr>
@@ -276,6 +276,16 @@ services:
     volumes:
       - ./ops:/ops:ro
     restart: unless-stopped</pre>
+<p><b>Pintu ini juga menahan alat pemulihan.</b> <code>docker compose run db pg_basebackup ...</code> dari pelajaran 45 dan <code>pgbackrest ... restore</code> dari pelajaran 48 ikut masuk lewat <code>start-db.sh</code>, lalu ditolak atau dianggap pengaturan PostgreSQL. Untuk alat seperti itu, lewati pintunya dengan <code>--entrypoint</code>:</p>
+<pre>$ sudo docker compose run --rm --user postgres \
+    --entrypoint pgbackrest db --stanza=toko restore
+$ sudo docker compose run --rm --user postgres \
+    --entrypoint pg_basebackup db \
+    -d "host=db-2 user=replicator sslmode=verify-full \
+      sslrootcert=/etc/ssl/toko/ca.crt" \
+    -D /var/lib/postgresql/data -S db_1 -R \
+    --checkpoint=fast -P</pre>
+<p>Folder datanya harus kosong untuk keduanya. Jangan memakai <code>--entrypoint</code> untuk menyalakan PostgreSQL-nya sendiri, karena itu berarti melewati penjaga.</p>
 <p>Image database perlu berisi <code>curl</code>, yang tidak ada di <code>postgres:17</code>. Dengan penjaga ini, <code>db-1</code> yang kembali hidup berhenti di pintu, lalu mencoba lagi setiap sepuluh detik:</p>
 <pre>TAHAN: primary sekarang db-2, bukan db-1
 TAHAN: primary sekarang db-2, bukan db-1</pre>
@@ -332,14 +342,14 @@ cache berganti setelah 52 detik</pre>
 <ol>
 <li><b>Catat jam</b> dan hentikan semua rilis. Sari menulis kabar pertama untuk pelanggan.</li>
 <li><b>Buktikan</b> dari dua tempat di luar zona A, misalnya dari kantor dan dari <code>pantau-1</code>, yang memang tidak boleh berada di zona yang sama dengan toko.</li>
-<li><b>Pagari zona A</b>: isi penanda menjadi <code>db-2</code>, matikan <code>db-1</code> dan <code>app-1</code> lewat panel penyedia, lalu tutup port-nya di firewall. Jika panelnya tidak menjawab, catat, dan ulangi sampai berhasil.</li>
+<li><b>Pagari zona A</b>: isi penanda menjadi <code>db-2</code>, matikan <code>db-1</code> dan <code>app-1</code> lewat panel penyedia, lalu <a href="https://docs.digitalocean.com/products/networking/firewalls/how-to/configure-rules/">hapus aturan masuknya di firewall</a>. Firewall penyedia tanpa aturan masuk menolak semua kiriman baru. Dari terminal, server dimatikan dengan perintah seperti <a href="https://docs.digitalocean.com/reference/doctl/reference/compute/droplet-action/power-off/"><code>power-off</code></a>. Tautan ini contoh dari penyedia di pelajaran 49, dan kami tidak menjalankannya. Jika panelnya tidak menjawab, catat, dan ulangi sampai berhasil.</li>
 <li><b>Promosikan</b> <code>db-2</code> dengan <code>promote-here.sh</code> di bawah.</li>
 <li><b>Arahkan aplikasi</b>: ubah <code>DB_HOST</code> di <code>.env</code> milik <code>app-2</code> menjadi <code>db-2</code>, lalu nyalakan ulang aplikasi dan pekerja latar. Laporan yang membaca <code>db-2</code> berhenti dulu.</li>
 <li><b>Nyalakan layanan pendukung</b> yang tadinya di zona A. Redis dimulai kosong. <a href="43-rabbitmq.html#k-mati">RabbitMQ</a> juga, lalu kabar pesanan dikirim ulang dari tabel <code>jobs</code>.</li>
 <li><b>Periksa</b> satu pesanan uji sampai pembayarannya masuk, lalu pastikan backup berjalan dari primary yang baru.</li>
 <li><b>Kabari</b> pelanggan bahwa toko buka, dan catat transaksi terakhir yang tercetak di langkah 4.</li>
 </ol>
-<p>Langkah 4 dikerjakan skrip <code>ops/promote-here.sh</code>, dijalankan di <code>db-2</code>:</p>
+<p>Langkah 4 dikerjakan skrip <code>ops/promote-here.sh</code>, dijalankan di dalam container database <code>db-2</code>, karena di sanalah <code>psql</code> dan alamat penanda berada:</p>
 <pre>#!/usr/bin/env bash
 # Dijalankan di replica yang akan menjadi primary.
 set -euo pipefail
@@ -369,16 +379,16 @@ sql "SELECT format('Nomor terakhir %s: %s, lanjut dari %s',
      FROM pg_sequences WHERE last_value IS NOT NULL"
 echo "$me sekarang primary"</pre>
 <p>Dijalankan sebelum penanda diganti, skrip menolak. Sesudahnya, ia bekerja:</p>
-<pre>$ ./promote-here.sh db-2
+<pre>$ sudo docker compose exec -T db /ops/promote-here.sh db-2
 BERHENTI: penanda masih db-1. Pagari dulu.
 
-$ ./promote-here.sh db-2
+$ sudo docker compose exec -T db /ops/promote-here.sh db-2
 Transaksi terakhir: 2026-12-26 10:47:49.516952+00
 Posisi terakhir:    0/307A6D8
 Nomor terakhir orders_id_seq: 7297, lanjut dari 17297
 Nomor terakhir payments_id_seq: 7000, lanjut dari 17000
 db-2 sekarang primary</pre>
-<p>Mengapa nomornya dilompati? Dalam uji itu, 115 pesanan yang hilang bernomor 7295 sampai 7409. Tanpa lompatan, <code>db-2</code> akan memberikan sebagian besar nomor itu lagi kepada pembeli lain. Dengan lompatan, pesanan yang hilang nanti bisa dimasukkan kembali <b>dengan nomor aslinya</b>, yang sudah tertulis di email pembeli.</p>
+<p>Mengapa nomornya dilompati? Dalam uji itu, 115 pesanan yang hilang bernomor 7295 sampai 7409. Tanpa lompatan, <code>db-2</code> akan memberikan sebagian besar nomor itu lagi kepada pembeli lain. Dengan lompatan, pesanan yang hilang nanti bisa dimasukkan kembali <b>dengan nomor aslinya</b>, yang sudah tertulis di email pembeli. Database <code>toko_gudang</code> tidak perlu dilompati. Nomor di sana datang dari Toko atau berupa UUID, jadi tidak ada penghitung yang bisa mundur.</p>
 
 <h3 id="k-pindah-region">Langkah pindah region</h3>
 <p>Di Singapura hanya ada salinan, jadi langkahnya mengikuti pemulihan di <a href="48-backup-sistem.html#k-panduan">pelajaran 48</a>. Yang ditambahkan adalah pagar di awal dan pemindahan pembeli di akhir:</p>
@@ -399,16 +409,16 @@ db-2 sekarang primary</pre>
 <p>Listrik zona A kembali. Kebanyakan orang ingin segera pulang. Jangan. Toko sudah buka di zona B, jadi kepulangan adalah pekerjaan <b>terencana</b>: di jam sepi, setelah zona A stabil paling sedikit sehari, dengan orang yang sudah tidur. Istilahnya <b>failback</b>.</p>
 <h4>1. Selamatkan pesanan yang tertinggal</h4>
 <p><code>db-1</code> lama menyimpan pesanan yang tidak sempat terkirim. Hanya di sana pesanan itu masih ada, jadi jangan menghapus apa pun dulu. Nyalakan salinan disknya <b>tanpa jaringan</b> dan hanya untuk dibaca:</p>
-<pre>$ docker run -d --name db-old --network none \
+<pre>$ sudo docker run -d --name db-old --network none \
     -v old-db-data:/var/lib/postgresql/data \
     toko-db:17 -c default_transaction_read_only=on
-$ docker exec db-old psql -U postgres -d toko -c \
+$ sudo docker exec db-old psql -U postgres -d toko -c \
     "COPY (SELECT id, customer_id, total, created_at
-     FROM orders WHERE id &gt; 7200) TO STDOUT" &gt; late.tsv</pre>
+     FROM ordering.orders WHERE id &gt; 7200) TO STDOUT" &gt; late.tsv</pre>
 <p>Mulailah dari nomor sedikit sebelum "nomor terakhir" yang dicetak skrip. Muat hasilnya ke tabel sementara <code>late_orders</code> di <code>db-2</code>, lalu cari yang tidak dimilikinya:</p>
 <pre>SELECT count(*), min(l.id), max(l.id), sum(l.total)
 FROM late_orders l
-LEFT JOIN orders o ON o.id = l.id
+LEFT JOIN ordering.orders o ON o.id = l.id
 WHERE o.id IS NULL;
 
  count | min  | max  |   sum
@@ -416,14 +426,16 @@ WHERE o.id IS NULL;
    115 | 7295 | 7409 | 10145000</pre>
 <p>Tepat 115, sama dengan jumlah yang hilang di sisi pembeli. Mengembalikannya bukan sekadar <code>INSERT</code>. Stoknya mungkin sudah habis, pembayarannya perlu dicocokkan, dan sebagian pembeli mungkin sudah memesan lagi. Sari menghubungi mereka, dan pesanan dimasukkan lewat jalur yang sama seperti di <a href="51-memulihkan-sistem.html#k-pesanan">pelajaran 51</a>.</p>
 <h4>2. Jadikan server lama sebagai replica</h4>
-<p>Isi <code>db-1</code> sudah menyimpang, jadi ia tidak bisa langsung mengikuti. Simpan salinan disknya, kosongkan folder datanya, lalu buat ulang dari <code>db-2</code> dengan <code>pg_basebackup</code> seperti di <a href="45-replica.html#k-pasang">pelajaran 45</a>. Tunggu sampai <code>streaming</code> dan lag-nya mendekati nol. Mulai titik ini, toko sudah punya dua zona lagi.</p>
+<p>Isi <code>db-1</code> sudah menyimpang, jadi ia tidak bisa langsung mengikuti. Simpan salinan disknya, kosongkan folder datanya, lalu buat slot <code>db_1</code> di <code>db-2</code> dan salin ulang isinya dengan <code>pg_basebackup</code> seperti di <a href="45-replica.html#k-pasang">pelajaran 45</a>, memakai <a href="#k-otak">perintah dengan <code>--entrypoint</code></a>. Tunggu sampai <code>streaming</code> dan lag-nya mendekati nol. Mulai titik ini, toko sudah punya dua zona lagi.</p>
 <h4>3. Tukar peran, dengan rencana</h4>
 <p>Berbeda dari bencana, kali ini kedua server hidup. Jadi tidak ada alasan kehilangan data:</p>
 <ol>
 <li>Hentikan aplikasi dan pekerja latar, sehingga tidak ada tulisan baru.</li>
 <li>Hentikan <code>db-2</code> dengan rapi, memakai <code>docker compose stop db</code>. PostgreSQL mengirim sisa WAL ke replica sebelum berhenti.</li>
-<li>Di <code>db-1</code>, pastikan <code>pg_last_wal_replay_lsn()</code> tidak lebih kecil dari posisi checkpoint terakhir <code>db-2</code>, yang ditampilkan <code>pg_controldata</code>.</li>
-<li>Isi penanda menjadi <code>db-1</code>, lalu jalankan <code>promote-here.sh db-1</code>.</li>
+<li>Di <code>db-1</code>, pastikan <code>pg_last_wal_replay_lsn()</code> tidak lebih kecil dari posisi checkpoint terakhir <code>db-2</code>, yang ditampilkan <code>pg_controldata</code> di <code>db-2</code>:
+<pre>$ sudo docker compose run --rm --user postgres \
+    --entrypoint pg_controldata db | grep "checkpoint location"</pre></li>
+<li>Isi penanda menjadi <code>db-1</code>, lalu jalankan <code>promote-here.sh db-1</code> di <code>db-1</code>.</li>
 <li>Arahkan aplikasi ke <code>db-1</code> dan nyalakan.</li>
 <li>Jadikan <code>db-2</code> replica lagi.</li>
 </ol>
@@ -436,6 +448,8 @@ pesanan berhasil lalu hilang: 0 dari 399</pre>
 <p>Langkah 6 pun mudah, karena <code>db-2</code> berhenti dengan rapi dan isinya tidak menyimpang. Buat slot <code>db_2</code> di <code>db-1</code>, taruh file <code>standby.signal</code> di folder data <code>db-2</code>, dan isi <code>primary_conninfo</code> serta <code>primary_slot_name</code>. Ia langsung mengikuti tanpa disalin ulang:</p>
 <pre>LOG:  new target timeline is 3
 LOG:  restarted WAL streaming at 0/7000000 on timeline 3</pre>
+<p>Terakhir, buang slot <code>db_1</code> yang tertinggal di <code>db-2</code>. Tidak ada lagi yang membacanya, tetapi ia terus menahan WAL sampai disk penuh:</p>
+<pre>SELECT pg_drop_replication_slot('db_1');</pre>
 <p>Haruskah selalu kembali? Antarzona, tidak. Kedua zona setara, jadi <code>db-2</code> boleh tetap menjadi primary selama aplikasi tersedia di kedua zona. Dari Singapura, ya, karena jaraknya terasa, biayanya ganda, dan data pelanggan sebaiknya tidak menetap di sana. Caranya sama: Jakarta dijadikan replica dari Singapura, lalu perannya ditukar.</p>
 
 <h3 id="k-luar">Layanan luar yang ikut menentukan</h3>
