@@ -13,7 +13,7 @@ sql() { docker compose exec -T check psql -q -U postgres "$@"; }
 dump() { docker compose exec -T check pg_dump -U postgres -Fc toko; }
 
 echo "Menyiapkan data. Biasanya kurang dari dua menit."
-sql -d toko < data-fiktif.sql
+sql -d toko < sample-data.sql
 
 # Daftar milik penyedia pembayaran, dua bulan terakhir.
 sql -d toko -c "COPY (

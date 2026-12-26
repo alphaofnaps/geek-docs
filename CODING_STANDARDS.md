@@ -99,7 +99,7 @@ Ditulis sebagai JSON di dalam `<section id="kuis">`:
 - Bahasa Indonesia sederhana, istilah teknis bahasa Inggris, dan Murid disapa "kamu". Istilah baru dijelaskan di bagian tempat ia muncul.
 - Satu hal dibahas lengkap di satu pelajaran. Pelajaran lain mengingatkan dalam satu sampai tiga kalimat, dengan tautan.
 - Setiap perintah dan kode dijalankan sebelum ditulis, dan hasilnya disalin dari situ. Yang tidak bisa dijalankan dicatat di tiket.
-- Di Konsep, `$` menandai perintah dan baris di bawahnya adalah hasil. Di Coba sendiri, perintah ditulis tanpa `$` agar bisa disalin, lalu diikuti hasilnya.
+- Di Konsep, `$` menandai perintah dan baris di bawahnya adalah hasil. Di Coba sendiri, perintah ditulis tanpa `$` agar bisa disalin, lalu diikuti hasilnya. Blok di Konsep yang memang untuk disalin juga tanpa `$`: langkah latihan di dalam pelajaran, dan urutan pemasangan yang panjang atau memuat isi file.
 - Latihan tidak boleh mengubah file Murid di luar folder latihan, termasuk jika folder dengan nama yang sama sudah ada.
 - Perintah yang merusak atau membocorkan selalu diberi peringatan.
 - Setiap angka kinerja menyebut asalnya: diukur (beserta lingkungannya) atau estimasi cerita.
@@ -123,4 +123,4 @@ Ditulis sebagai JSON di dalam `<section id="kuis">`:
 1. `just verify` lulus.
 2. Halaman yang berubah dibuka di browser: lebar HP, mode gelap, kuis, dan ikon salin jika ada.
 3. Lembar yang berubah dicetak ke PDF dan tetap paling banyak dua halaman.
-4. Pesan commit berbentuk `feat: ...`, `fix: ...`, atau `chore: ...`, dalam bahasa Inggris.
+4. Pesan commit berbentuk `feat: ...`, `fix: ...`, `refactor: ...`, `docs: ...`, atau `chore: ...`, dalam bahasa Inggris.

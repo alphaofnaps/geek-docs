@@ -19,7 +19,7 @@
 <div class="content">
 
 <section id="kasus"><h2>Kasus</h2>
-<p>Tahun ke-7. Toko dan Gudang sudah dirilis terpisah, dan gudang kedua bekerja 24 jam. Bayu kini menjaga <b>empat belas layanan di tujuh server</b>. Tidak semuanya buatan tim: selain <code>toko-app</code>, <code>toko-gudang</code>, dan program latarnya, ada Caddy, Redis, RabbitMQ, dan pemantauan. Masing-masing dijalankan dengan Docker Compose, di server yang dulu dipilih Bayu dengan tangan.</p>
+<p>Tahun ke-7. Toko dan Gudang sudah dirilis terpisah, dan gudang kedua bekerja 24 jam. Bayu kini menjaga <b>empat belas layanan di tujuh server</b>: dua server aplikasi, dua server database, dua server Gudang, dan <code>pantau-1</code>. Tidak semuanya buatan tim: selain <code>toko-app</code>, <code>toko-gudang</code>, dan program latarnya, ada Caddy, Redis, RabbitMQ, dan pemantauan. Masing-masing dijalankan dengan Docker Compose, di server yang dulu dipilih Bayu dengan tangan.</p>
 <p>Sabtu, 02.10, server <code>gudang-1</code> mati karena mesinnya rusak. Tiga layanan ikut mati. Satu salinan <code>toko-gudang</code> masih hidup di <code>gudang-2</code>, tetapi <code>gudang-worker</code>, yang menyusun daftar ambil, hanya ada satu. Dua belas orang giliran malam berhenti bekerja.</p>
 <p>Bayu bangun, mengingat-ingat server mana yang masih longgar, memasang ketiganya di sana, lalu mengubah alamat di Caddyfile. Pukul 03.25 gudang bekerja lagi, <b>75 menit kemudian</b>. Ini ketiga kalinya dalam tiga bulan sebuah layanan dipindahkan dengan tangan.</p>
 <ul class="talk">
@@ -800,26 +800,30 @@ Rollback was a success! Happy Helming!</pre>
 <p>Bagian ini <b>tidak kami jalankan</b>, karena butuh akun cloud. Isinya dari dokumentasi resmi DigitalOcean, penyedia yang dipakai sebagai contoh di pelajaran 49, dibaca 26 Desember 2026. Penyedia lain punya pembagian yang mirip, dengan angka dan nama berbeda.</p>
 <div class="scroll"><table>
 <tr><th>Pekerjaan</th><th>Penyedia</th><th>Kamu</th></tr>
-<tr><td>Control plane</td><td>Menjalankan dan menjaganya. Tanpa pilihan <a href="https://docs.digitalocean.com/products/kubernetes/how-to/enable-high-availability/">high availability</a>, setiap bagiannya hanya satu.</td><td>Memutuskan apakah membeli high availability. Setelah dinyalakan, tidak bisa dimatikan lagi.</td></tr>
+<tr><td>Control plane</td><td>Menjalankan dan menjaganya. Tanpa pilihan <a href="https://docs.digitalocean.com/products/kubernetes/how-to/enable-high-availability/">high availability</a>, setiap bagiannya hanya satu.</td><td>Memutuskan apakah membayarnya. Sejak versi 1.36, pilihan ini <a href="https://docs.digitalocean.com/products/kubernetes/details/limits/">menyala sendiri</a> jika kodemu tidak menyebutnya. Setelah menyala, tidak bisa dimatikan lagi.</td></tr>
 <tr><td>Versi kecil, misalnya 1.37.3 ke 1.37.4</td><td><a href="https://docs.digitalocean.com/products/kubernetes/how-to/upgrade-cluster/">Otomatis</a>, dalam jendela perawatan empat jam, jika kamu menyalakannya</td><td>Memilih jamnya</td></tr>
 <tr><td>Versi minor, misalnya 1.36 ke 1.37</td><td>Menyediakannya, dan <a href="https://docs.digitalocean.com/products/kubernetes/details/supported-releases/">memaksanya</a> 30 hari setelah versi lama tidak didukung</td><td>Menguji di cluster lain, lalu menaikkannya sendiri sebelum dipaksa</td></tr>
-<tr><td>Node</td><td>Mengganti yang rusak, dan mengosongkannya saat pembaruan</td><td>Menyediakan cadangan, probe, dan PodDisruptionBudget agar layanan selamat</td></tr>
+<tr><td>Node</td><td>Mengosongkan dan menggantinya saat pembaruan. Mengganti yang rusak secara <a href="https://docs.digitalocean.com/products/kubernetes/how-to/configure-automatic-node-remediation/">otomatis</a> masih berupa pratinjau.</td><td>Menulis aturan penggantian itu jika ingin memakainya. Menyediakan cadangan, probe, dan PodDisruptionBudget agar layanan selamat</td></tr>
 <tr><td>Pintu masuk</td><td>Membuat <a href="https://docs.digitalocean.com/products/kubernetes/how-to/configure-load-balancers/">load balancer</a> untuk setiap Service <code>LoadBalancer</code></td><td>Memberi tanda <code>INTERNAL</code> jika hanya untuk jaringan pribadi. Jenisnya tidak bisa ditukar setelah dibuat.</td></tr>
 <tr><td>Layanan, hak akses, data, tagihan</td><td>-</td><td>Semuanya tetap milikmu</td></tr>
 </table></div>
 <p>Proyek Kubernetes hanya merawat tiga versi minor terbaru, masing-masing sekitar satu tahun. Jadi <b>menaikkan versi adalah pekerjaan rutin</b>, bukan proyek sekali. Baca catatan versinya, karena <code>apiVersion</code> lama kadang dihapus.</p>
+<p><b>Letaknya menentukan.</b> <code>sgp1</code> di kode berikut hanya karena penyedia contoh ini tidak punya region di Indonesia. Cluster sungguhan harus berada di region dan jaringan pribadi yang sama dengan <code>db-1</code>. Kalau tidak, setiap query menyeberang laut, dan data pelanggan ikut keluar dari Indonesia.</p>
 <p>Cluster-nya sendiri dibuat lewat kode, dengan alur dari <a href="49-infrastructure-as-code.html#k-modul">pelajaran 49</a>. Modul baru di samping <code>modules/shop</code>, <code>infra/modules/cluster/main.tf</code>:</p>
 <pre>data "digitalocean_kubernetes_versions" "shop" {
   version_prefix = "1.37."
 }
 
 resource "digitalocean_kubernetes_cluster" "shop" {
-  name         = "toko"
-  region       = "sgp1"
-  vpc_uuid     = var.vpc_id
-  version      = data.digitalocean_kubernetes_versions.shop.latest_version
-  ha           = true
-  auto_upgrade = true
+  name     = "toko"
+  region   = "sgp1"
+  vpc_uuid = var.vpc_id
+  # Pod dan Service: jangan sama dengan jaringan lain
+  cluster_subnet = "10.100.0.0/16"
+  service_subnet = "10.101.0.0/19"
+  version        = data.digitalocean_kubernetes_versions.shop.latest_version
+  ha             = true
+  auto_upgrade   = true
 
   maintenance_policy {
     day        = "tuesday"
@@ -836,7 +840,7 @@ resource "digitalocean_kubernetes_cluster" "shop" {
     prevent_destroy = true
   }
 }</pre>
-<p><code>tofu validate</code> dengan provider 2.115 menerimanya. Tidak ada <code>plan</code> atau <code>apply</code> yang kami jalankan. Batasnya: OpenTofu membuat cluster, dan <code>kubectl apply</code> mengisi cluster. Jangan mencampur keduanya dalam satu folder, karena mengganti cluster lalu ikut menyeret semua isinya. Pintu masuknya juga berganti nama: di sana <code>gatewayClassName</code> adalah <a href="https://docs.digitalocean.com/products/kubernetes/how-to/use-gateway-api/"><code>cilium</code></a>, bukan <code>traefik</code>.</p>
+<p><code>tofu validate</code> dengan provider 2.115 menerimanya. Tidak ada <code>plan</code> atau <code>apply</code> yang kami jalankan. Batasnya: OpenTofu membuat cluster, dan <code>kubectl apply</code> mengisi cluster. Jangan mencampur keduanya dalam satu folder, karena mengganti cluster lalu ikut menyeret semua isinya. Pintu masuknya juga berganti nama: di sana <code>gatewayClassName</code> adalah <a href="https://docs.digitalocean.com/products/kubernetes/how-to/use-gateway-api/"><code>cilium</code></a>, bukan <code>traefik</code>. Gateway itu hanya ada di cluster dengan jaringan <a href="https://docs.digitalocean.com/products/kubernetes/how-to/create-clusters/">VPC-native</a>. Lewat kode, jaringan ini baru dipakai jika <code>cluster_subnet</code> dan <code>service_subnet</code> ditulis, dan cluster yang sudah jadi tidak bisa diubah.</p>
 
 <h3 id="k-biaya">Biaya dan beban operasi</h3>
 <p>Jawaban untuk Bu Ratna, dengan harga daftar DigitalOcean dan kurs Rp18.442 dari pelajaran 49:</p>
@@ -858,7 +862,7 @@ resource "digitalocean_kubernetes_cluster" "shop" {
 <li><b>Risiko satu orang:</b> kalau hanya Bayu yang mengerti, masalah 02.10 tidak hilang, hanya berganti nama. Dua orang harus bisa menjalankan <a href="#k-cari">urutan mencari masalah</a> sebelum layanan pertama pindah.</li>
 </ul>
 <p>Yang dibeli dengan itu: satu node mati tanpa seorang pun bangun, dua tim yang merilis tanpa akses ke server, dan satu cara yang sama untuk semua layanan. Bagi gudang yang bekerja semalaman, Bu Ratna menganggapnya sepadan. Bagi toko di tahun ke-3, jelas tidak.</p>
-<p class="note"><b>Asal angka</b>: control plane dan high availability dari <a href="https://docs.digitalocean.com/products/kubernetes/details/pricing/">halaman harga Kubernetes</a>, load balancer dari <a href="https://docs.digitalocean.com/products/networking/load-balancers/details/pricing/">halaman harganya</a>, harga server dari pelajaran 49, server Gudang dari <a href="44-pemisahan-layanan.html">pelajaran 44</a>. Pajak dan lalu lintas data tidak dihitung. Lama kerja adalah estimasi cerita.</p>
+<p class="note"><b>Asal angka</b>: control plane dan high availability dari <a href="https://docs.digitalocean.com/products/kubernetes/details/pricing/">halaman harga Kubernetes</a>, load balancer dari <a href="https://docs.digitalocean.com/products/networking/load-balancers/details/pricing/">halaman harganya</a>, harga server dari <a href="https://www.digitalocean.com/pricing/droplets">daftar harga Droplet</a>, sama seperti di pelajaran 49, server Gudang dari <a href="44-pemisahan-layanan.html">pelajaran 44</a>. Pajak dan lalu lintas data tidak dihitung. Lama kerja adalah estimasi cerita.</p>
 
 <h3 id="k-kapan">Kapan tidak perlu</h3>
 <p>Kebanyakan toko online tidak membutuhkan Kubernetes. Usul Dimas benar kali ini, tetapi alasannya, "semua perusahaan besar memakainya", tetap salah.</p>
@@ -1036,9 +1040,9 @@ docker compose exec control-1 kubectl rollout undo deployment/katalog -n latihan
 <script type="application/json">
 [
 ["Apa beda utama Kubernetes dan tofu apply?", ["Kubernetes hanya berjalan saat perintahnya diketik", "Kubernetes terus membandingkan dan membetulkan keadaan", "Kubernetes menulis keadaan sebagai langkah, bukan hasil"], 1, "OpenTofu berhenti setelah apply. Controller di cluster tidak pernah berhenti membandingkan."],
-["Mengapa Kasus ini belum selesai dengan daftar penempatan dan find-room.sh?", ["Masih ada orang yang harus bangun dan menjalankannya", "Skripnya tidak bisa menghitung sisa memori", "Docker Compose tidak bisa dijalankan di dua server"], 0, "Skrip menjawab pertanyaannya, tetapi tidak ada yang menjalankannya pukul dua pagi."],
+["Mengapa Kasus ini belum selesai dengan daftar penempatan dan find-room.sh?", ["Masih harus ada orang yang menjalankannya", "Skripnya tidak bisa menghitung sisa memori", "Docker Compose tidak bisa dijalankan di dua server"], 0, "Skrip menjawab pertanyaannya, tetapi seseorang tetap harus bangun pukul dua pagi."],
 ["Aplikasi salah menghitung ongkir. Apa yang dilakukan Kubernetes dengan tiga salinan?", ["Memilih jawaban yang paling sering muncul", "Mengganti salinan yang salah hitung", "Memberi jawaban salah dari tiga tempat"], 2, "Kubernetes menjaga container tetap hidup. Ia tidak tahu apakah jawabannya benar."],
-["Control plane mati selama sepuluh menit. Apa akibatnya bagi pembeli?", ["Layanan tetap berjalan, hanya penjagaannya yang berhenti", "Semua Pod ikut berhenti sampai control plane kembali", "Pesanan ditolak karena etcd tidak bisa ditulis"], 0, "Container di node tetap hidup. Yang tidak bisa dilakukan adalah merilis atau mengganti yang mati."],
+["Control plane mati selama sepuluh menit. Apa akibatnya bagi pembeli?", ["Layanan tetap berjalan, penjagaannya berhenti", "Semua Pod ikut berhenti sampai control plane kembali", "Pesanan ditolak karena etcd tidak bisa ditulis"], 0, "Container di node tetap hidup. Yang tidak bisa dilakukan adalah merilis atau mengganti yang mati."],
 ["Bagian mana yang memilih node untuk Pod baru?", ["Kubelet", "etcd", "Scheduler"], 2, "Scheduler melihat request dan sisa ruang. Kubelet menjalankan Pod di node yang sudah dipilih."],
 ["Apa yang diperiksa sebelum mengetik kubectl delete?", ["Versi kubectl di laptop", "Context yang sedang aktif", "Jumlah node di cluster"], 1, "Perintah yang sama bisa mengenai cluster latihan atau cluster toko."],
 ["Apa akibat kubectl delete namespace gudang?", ["Hanya namanya yang hilang, isinya pindah", "Ditolak selama masih ada Pod berjalan", "Semua benda di dalamnya terhapus"], 2, "Deployment, Secret, dan PVC ikut terhapus, tanpa pertanyaan."],
@@ -1046,19 +1050,19 @@ docker compose exec control-1 kubectl rollout undo deployment/katalog -n latihan
 ["Perintah mana yang menampilkan perubahan tanpa menjalankannya?", ["kubectl diff -f deployment.yaml", "kubectl get deployment -o wide", "kubectl rollout restart deployment"], 0, "diff membandingkan file dengan isi cluster, mirip tofu plan."],
 ["Satu Pod milik Deployment dihapus dengan tangan. Apa yang terjadi?", ["Pod yang sama dinyalakan lagi di node lain", "Pod baru dibuat, dengan nama dan alamat baru", "Jumlah replicas di Deployment berkurang satu"], 1, "Pod tidak diperbaiki. ReplicaSet membuat yang baru supaya jumlahnya kembali."],
 ["Mengapa layanan tidak dijalankan sebagai Pod tanpa Deployment?", ["Tidak ada yang menggantinya saat node-nya mati", "Pod tanpa Deployment tidak bisa membaca Secret", "Pod tanpa Deployment tidak punya alamat IP"], 0, "Di uji kami, Pod telanjang hilang bersama node-nya."],
-["Program tidak boleh berjalan ganda, dan replicas-nya 1. Apa yang perlu diingat saat merilis?", ["Kubernetes menolak merilis jika replicas hanya satu", "Pod lama selalu berhenti dulu, jadi tidak perlu apa-apa", "Rolling update sebentar menjalankan dua, jadi pilih Recreate"], 2, "Bawaannya yang baru dinyalakan sebelum yang lama dihentikan."],
+["Program tidak boleh berjalan ganda, dan replicas-nya 1. Apa yang perlu diingat saat merilis?", ["Kubernetes menolak merilis jika replicas hanya satu", "Pod lama selalu berhenti dulu, jadi tidak perlu apa-apa", "Rilis biasa sebentar menjalankan dua, pilih Recreate"], 2, "Bawaannya yang baru dinyalakan sebelum yang lama dihentikan."],
 ["Bagaimana Service tahu Pod mana yang menerima permintaan?", ["Dari label yang cocok, dan hanya Pod yang siap", "Dari nama Pod yang ditulis di manifest Service", "Dari urutan Pod yang paling lama berjalan"], 0, "Karena memakai label, daftarnya berubah sendiri saat Pod berganti."],
 ["Aplikasi di namespace toko memanggil layanan Gudang. Alamat mana yang benar?", ["http://gudang/toko-gudang", "http://10.42.1.8:3000", "http://toko-gudang.gudang"], 2, "Nama Service, titik, namespace. Alamat Pod berubah setiap Pod diganti."],
 ["Siapa yang menulis HTTPRoute dalam pembagian di halaman ini?", ["Penyedia cloud", "Tim pemilik layanan", "Pembuat controller"], 1, "Gateway milik penjaga cluster, sedangkan arah ke layanan ditulis timnya."],
-["Gateway dan HTTPRoute sudah ada, tetapi tidak ada yang menjawab. Apa kemungkinan pertama?", ["Namespace-nya belum dimulai ulang", "Ingress harus dibuat lebih dulu", "Tidak ada controller untuk gatewayClassName itu"], 2, "Object hanya aturan. Harus ada program yang membacanya, misalnya Traefik."],
+["Gateway dan HTTPRoute sudah ada, tetapi tidak ada yang menjawab. Apa kemungkinan pertama?", ["Namespace-nya belum dimulai ulang", "Ingress dengan nama yang sama belum dibuat", "Tidak ada controller yang membacanya"], 2, "Object hanya aturan. Harus ada program untuk gatewayClassName itu, misalnya Traefik."],
 ["Apa arti kabar bahwa Ingress dibekukan?", ["Sudah dihapus dari Kubernetes terbaru", "Tetap berjalan, tetapi tidak dikembangkan lagi", "Tidak lagi mendapat perbaikan keamanan"], 1, "Yang berhenti dirawat adalah Ingress NGINX, salah satu controller-nya."],
-["ConfigMap diubah dan apply berhasil, tetapi aplikasi memakai nilai lama. Mengapa?", ["Environment variable hanya dibaca saat container menyala", "ConfigMap butuh lima menit untuk menyebar", "Nilainya harus ditulis dalam base64"], 0, "Jalankan kubectl rollout restart supaya Pod baru membaca nilai baru."],
+["ConfigMap diubah dan apply berhasil, tetapi aplikasi memakai nilai lama. Mengapa?", ["Nilainya hanya dibaca saat container menyala", "ConfigMap butuh lima menit untuk menyebar", "Nilainya harus ditulis dalam base64"], 0, "Environment variable tidak berubah di container yang sedang berjalan. Jalankan kubectl rollout restart supaya Pod baru membaca nilai baru."],
 ["Mengapa manifest Secret tidak boleh masuk Git?", ["Git menolak file yang berisi base64", "base64 bisa dibaca siapa saja", "Secret akan kedaluwarsa di Git"], 1, "base64 hanya cara menulis, bukan enkripsi."],
 ["Pod sedang memuat data dan belum bisa melayani. Probe mana yang mengeluarkannya dari Service tanpa mematikannya?", ["Readiness", "Liveness", "Startup"], 0, "Liveness yang gagal menyalakan ulang container. Readiness hanya menahan permintaan."],
-["Apa bahaya liveness probe yang memeriksa database?", ["Pod menjadi siap sebelum database siap", "Database menganggap probe sebagai serangan", "Database lambat membuat semua Pod dinyalakan ulang"], 2, "Gangguan kecil di database berubah menjadi mati total, ditambah serbuan koneksi baru."],
+["Apa bahaya liveness probe yang memeriksa database?", ["Pod menjadi siap sebelum database siap", "Database menganggap probe sebagai serangan", "Semua Pod dinyalakan ulang bersamaan"], 2, "Saat database lambat, semua Pod gagal menjawab. Gangguan kecil berubah menjadi mati total, ditambah serbuan koneksi baru."],
 ["Node menganggur, tetapi Pod baru Pending dengan Insufficient memory. Mengapa?", ["Scheduler menghitung request, bukan pemakaian", "Node yang menganggur sedang tidur", "Limit memori Pod lebih kecil dari request"], 0, "Jatah node sudah habis dijanjikan kepada Pod lain, walaupun belum dipakai."],
 ["Apa yang terjadi saat container melewati limit memorinya?", ["Diperlambat sampai memorinya turun", "Dipindahkan ke node yang lebih besar", "Dimatikan, dengan alasan OOMKilled"], 2, "CPU bisa diperlambat. Memori tidak, jadi container-nya dimatikan."],
-["Mengapa rilis dengan readiness probe saja masih gagal sebagian di uji kami?", ["Pod baru menerima permintaan sebelum siap melayani", "Pod lama menutup pintu sebelum pintu masuk mendapat kabar", "Kedua versi memakai port yang sama di satu node"], 1, "preStop memberi jeda supaya alamat lama dihapus dulu, baru aplikasinya berhenti."],
+["Mengapa rilis dengan readiness probe saja masih gagal sebagian di uji kami?", ["Pod baru menerima permintaan sebelum siap melayani", "Pod lama berhenti saat masih dikirimi permintaan", "Kedua versi memakai port yang sama di satu node"], 1, "Pintu masuk terlambat mendapat kabar. preStop memberi jeda supaya alamat lama dihapus dulu, baru aplikasinya berhenti."],
 ["Rilis memakai tag yang tidak ada. Apa yang terjadi?", ["Kubernetes langsung kembali ke versi lama", "Semua Pod lama dihentikan lebih dulu", "Pod lama tetap melayani, dan rilisnya macet"], 2, "Rilis tidak mundur sendiri. Pipeline harus memberi --timeout pada rollout status."],
 ["Setelah kubectl rollout undo, apa yang masih harus dilakukan?", ["kubectl delete pada ReplicaSet yang lama", "git revert, supaya file di Git ikut kembali", "rollout restart, supaya undo-nya berlaku"], 1, "Tanpa itu, apply berikutnya memasang lagi versi yang rusak."],
 ["HPA memakai target CPU 70%. Tujuh puluh persen dari apa?", ["Request CPU milik Pod", "Seluruh CPU di node", "Limit CPU milik Pod"], 0, "Karena itu HPA tidak bisa menghitung jika request tidak diisi."],
@@ -1066,14 +1070,14 @@ docker compose exec control-1 kubectl rollout undo deployment/katalog -n latihan
 ["Satu node mati. Apa yang melindungi pembeli selama cluster belum menyadarinya?", ["Timeout dan percobaan ulang di pemanggil", "PodDisruptionBudget pada layanan", "Liveness probe pada Pod di node itu"], 0, "Di uji kami, sekitar 45 detik pertama kira-kira separuh permintaan gagal."],
 ["Kapan PodDisruptionBudget berlaku?", ["Saat mesin node tiba-tiba rusak", "Saat container kehabisan memori", "Saat node dikosongkan dengan sengaja"], 2, "Pengosongan meminta izin dulu. Kerusakan tidak."],
 ["PVC dengan aturan Delete dihapus. Apa yang terjadi pada datanya?", ["Disk dan datanya ikut terhapus", "Datanya pindah ke etcd", "Disknya disimpan 30 hari"], 0, "Untuk data yang harus selamat, pakai aturan Retain, dan tetap punya backup."],
-["Apa alasan database toko tetap di luar cluster?", ["PostgreSQL tidak bisa berjalan di dalam container", "Pod tidak bisa menghubungi alamat di luar cluster", "Salinan database tidak bisa saling ditukar seperti aplikasi"], 2, "Database bisa di dalam, tetapi primary, disk, dan failover-nya butuh perhatian khusus."],
-["Akun pipeline tidak boleh membaca Secret, tetapi boleh membuat Deployment. Apakah Secret aman darinya?", ["Ya, karena RBAC menolak semua yang tidak disebut", "Tidak, Deployment buatannya bisa mencetak isi Secret", "Ya, selama token-nya berumur pendek"], 1, "Hak membuat Pod di sebuah namespace sama dengan hak memakai semua Secret di sana."],
+["Apa alasan database toko tetap di luar cluster?", ["PostgreSQL tidak bisa berjalan di dalam container", "Pod tidak bisa menghubungi alamat di luar cluster", "Salinan database tidak bisa saling ditukar"], 2, "Salinan aplikasi bisa. Database boleh di dalam, tetapi primary, disk, dan failover-nya butuh perhatian khusus."],
+["Akun pipeline tidak boleh membaca Secret, tetapi boleh membuat Deployment. Apakah Secret aman darinya?", ["Ya, karena RBAC menolak semua yang tidak disebut", "Tidak, Deployment-nya bisa mencetak Secret", "Ya, selama token-nya berumur pendek"], 1, "Hak membuat Pod di sebuah namespace sama dengan hak memakai semua Secret di sana."],
 ["Status Pod CrashLoopBackOff dengan exit code 1. Perintah mana yang paling cepat menjelaskan?", ["kubectl get nodes -o wide", "kubectl rollout undo NAMA", "kubectl logs NAMA --previous"], 2, "Penyebabnya ada di log container yang sudah mati, bukan yang sedang menunggu."],
 ["Semua Pod 1/1, tetapi pemanggil mendapat 503. Apa yang diperiksa?", ["Apakah limit memori Pod terlalu kecil", "Apakah endpointslices berisi alamat Pod", "Apakah image-nya bisa diunduh"], 1, "Label yang salah ketik membuat Service tidak menemukan satu Pod pun."],
-["Kapan Helm paling berguna bagi pemula?", ["Saat memasang program orang lain yang sudah punya chart", "Saat hanya ada satu layanan dengan satu manifest", "Saat ingin memeriksa log dari banyak Pod"], 0, "Untuk layanan sendiri, mulai dari manifest biasa."],
+["Kapan Helm paling berguna bagi pemula?", ["Saat memasang program buatan orang lain", "Saat hanya ada satu layanan dengan satu manifest", "Saat ingin memeriksa log dari banyak Pod"], 0, "Program seperti Traefik sudah punya chart. Untuk layanan sendiri, mulai dari manifest biasa."],
 ["Apa yang tetap menjadi tugasmu di Kubernetes terkelola?", ["Mencadangkan etcd setiap malam", "Menaikkan versi minor tepat waktu", "Memperbaiki API server yang mati"], 1, "Penyedia menjaga control plane. Kapan versi minor naik, dan apakah layananmu siap, tetap urusanmu."],
 ["Toko punya satu aplikasi dan satu database. Apa saran yang tepat?", ["Satu server dengan Docker Compose", "Kubernetes terkelola dengan tiga node", "Kubernetes yang dipasang sendiri"], 0, "Tidak ada penempatan yang perlu diatur, jadi Kubernetes hanya menambah pekerjaan."],
-["Layanan mana yang sebaiknya dipindahkan pertama?", ["Checkout, karena paling penting", "Database, karena paling sulit", "Pembaca antrean yang boleh berhenti sebentar"], 2, "Kalau gagal, pesannya menunggu di antrean dan tidak ada pembeli yang melihatnya."],
+["Layanan mana yang sebaiknya dipindahkan pertama?", ["Checkout, karena paling penting", "Database, karena paling sulit", "Pembaca antrean tanpa pemanggil"], 2, "Ia boleh berhenti sebentar. Kalau gagal, pesannya menunggu di antrean dan tidak ada pembeli yang melihatnya."],
 ["Ulangan pelajaran 5: container dihapus lalu dibuat lagi. Apa yang terjadi pada file di dalamnya yang tidak berada di volume?", ["Hilang", "Tetap ada", "Pindah ke image"], 0, "Aturan yang sama berlaku untuk Pod. Data yang harus bertahan butuh volume."],
 ["Ulangan pelajaran 27: dua aplikasi masing-masing 70% sibuk, lalu satu mati. Apa yang terjadi?", ["Yang tersisa tetap 70% karena dibagi", "Load balancer menolak semua permintaan", "Yang tersisa diminta mengerjakan 140%"], 2, "Beban puncak harus muat di yang tersisa. Node di cluster mengikuti aturan yang sama."],
 ["Ulangan pelajaran 49: plan menulis \"forces replacement\" pada cluster atau server. Apa artinya?", ["Hanya namanya yang disesuaikan", "Yang lama dihapus, lalu dibuat baru", "Perubahannya ditolak penyedia"], 1, "Baca plan sebelum apply. prevent_destroy menahan penghapusan yang tidak disengaja."]
@@ -1082,7 +1086,7 @@ docker compose exec control-1 kubectl rollout undo deployment/katalog -n latihan
 </section>
 
 <section id="sumber"><h2>Sumber dan lanjutan</h2>
-<p>Mulai dari <a href="https://kubernetes.io/docs/tutorials/kubernetes-basics/">Learn Kubernetes Basics</a>, tutorial resmi yang menjalankan satu aplikasi dari awal sampai pembaruan. Lalu baca <a href="https://kubernetes.io/docs/concepts/overview/">Overview</a>, terutama bagian tentang apa yang <b>bukan</b> tugas Kubernetes, dan <a href="https://kubernetes.io/docs/concepts/configuration/overview/">Configuration Good Practices</a> sebelum menulis manifest sendiri. Semuanya gratis dan berbahasa Inggris. Versi bahasa Indonesianya tertinggal jauh, jadi pakai versi Inggris.</p>
+<p>Mulai dari <a href="https://kubernetes.io/docs/tutorials/kubernetes-basics/">Learn Kubernetes Basics</a>, tutorial resmi yang menjalankan satu aplikasi dari awal sampai pembaruan. Lalu baca <a href="https://kubernetes.io/docs/concepts/overview/">Overview</a>, terutama bagian tentang apa yang <b>bukan</b> tugas Kubernetes, dan <a href="https://kubernetes.io/blog/2025/11/25/configuration-good-practices/">Configuration Good Practices</a> sebelum menulis manifest sendiri. Semuanya gratis dan berbahasa Inggris. Versi bahasa Indonesianya tertinggal jauh, jadi pakai versi Inggris.</p>
 <p>Lembar Ringkasan: <a href="../sheets/13-perintah-kubernetes.html">Perintah Kubernetes</a>, untuk menjalankan <code>kubectl</code>, merilis, dan mencari masalah Pod.</p>
 <p>Satu node mati kini bukan masalah besar. Kalau seluruh pusat datanya yang mati, cluster ini ikut mati. Itu bahan <a href="62-multi-region.html">Multi-region</a>.</p>
 </section>

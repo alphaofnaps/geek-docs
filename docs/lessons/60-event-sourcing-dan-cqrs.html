@@ -249,10 +249,10 @@ export class WalletError extends Error {}</pre>
 <h4>Ulangi cerita Hendra</h4>
 <p>Bagian ini boleh dicoba atau dibaca saja, karena hasilnya tercantum. Siapkan database seperti di <a href="16-transaction-database.html#k-siap">pelajaran 16</a>, kali ini bernama <code>wallet_practice</code>. Di <code>psql</code>, jalankan <code>CREATE SCHEMA payment;</code>, lalu dua <code>CREATE TABLE</code> di atas. Simpan <code>wallet.ts</code>, pakai <code>src/db.ts</code> dari pelajaran 16, dan simpan ini sebagai <code>src/try-wallet.ts</code>:</p>
 <pre>import { randomUUID } from "node:crypto";
-import { db, withTransaction } from "./db.ts";
+import { pool, withTransaction } from "./db.ts";
 import { addEntry, type NewEntry } from "./payment/wallet.ts";
 
-const created = await db.query(
+const created = await pool.query(
   `INSERT INTO payment.wallets (customer_id)
    VALUES (2) RETURNING id`,
 );
@@ -285,7 +285,7 @@ await record({ kind: "payment", amount: -300000, orderId: 9613300,
 await record({ kind: "correction", amount: -180000, correctsNo: 3,
   orderId: 9612045, recordedBy: "staf:7", requestKey: randomUUID() });
 
-await db.end();</pre>
+await pool.end();</pre>
 <pre>docker compose build app
 docker compose run --rm \
   -e DATABASE_URL=postgres://postgres:latihan@db:5432/wallet_practice \
@@ -732,7 +732,7 @@ WHERE customer_id = 3;</pre>
 <tr><td>Dimas: event sourcing?</td><td>Belum. Dibuka lagi kalau ada keputusan yang bergantung pada kejadian selain uang.</td></tr>
 </table></div>
 <p>Selisih Rp1.840.000 milik keuangan tidak bisa dijelaskan seluruhnya. Riwayat sebelum saldo awal sudah hilang. Selisih itu dicatat sekali di pembukuan, dengan tanggal dan persetujuan Bu Ratna. Sejak saldo awal, setiap rupiah punya barisnya.</p>
-<div class="quote"><b>Sari <span>System Analyst</span></b>Satu hal di luar kode. Saldo yang disimpan pelanggan mungkin diatur khusus. Karena itu saldo ini tidak bisa diisi ulang, dan soal izinnya saya tanyakan ke penasihat hukum. Jangan kita tebak sendiri.</div>
+<div class="quote"><b>Sari <span>System Analyst</span></b>Satu hal di luar kode. Bank Indonesia mengatur uang elektronik, yang diterbitkan atas dasar uang yang <b>disetor lebih dulu</b> (PADG BI 32/2025 Pasal 15). Saldo kita hanya berasal dari pengembalian dana dan kompensasi, dan tidak ada yang menyetor. Jadi toko membacanya bukan sebagai uang elektronik. Kalau nanti ada tombol isi ulang, bacaan itu tidak berlaku lagi. Saldo kita sudah Rp3,1 miliar, di atas batas Rp1 miliar yang mewajibkan izin (Pasal 21).</div>
 <h4>Daftar periksa</h4>
 <ul>
 <li>Adakah orang yang benar-benar menanyakan riwayatnya? Pertanyaannya apa?</li>
@@ -749,17 +749,17 @@ Replay dan sistem luar: <a href="https://martinfowler.com/eaaDev/EventSourcing.h
 CQRS dan peringatannya: <a href="https://martinfowler.com/bliki/CQRS.html">Martin Fowler, CQRS</a>. Tingkat pemisahan: <a href="https://learn.microsoft.com/en-us/azure/architecture/patterns/cqrs">Microsoft, CQRS pattern</a>.<br>
 Catatan pembukuan: <a href="https://martinfowler.com/eaaDev/AccountingEntry.html">Martin Fowler, Accounting Entry</a>. Baris pembalik: <a href="https://martinfowler.com/eaaDev/ReversalAdjustment.html">Martin Fowler, Reversal Adjustment</a>.<br>
 Izin dan trigger: <a href="https://www.postgresql.org/docs/17/ddl-priv.html">PostgreSQL 17, Privileges</a> dan <a href="https://www.postgresql.org/docs/17/sql-createtrigger.html">CREATE TRIGGER</a>. Nomor yang tidak dikembalikan saat batal: <a href="https://www.postgresql.org/docs/17/functions-sequence.html">Sequence Functions</a>. Kunci buatan sendiri: <a href="https://www.postgresql.org/docs/17/functions-admin.html">Advisory Lock Functions</a>.<br>
-Penghapusan data pribadi: <a href="https://peraturan.bpk.go.id/Download/224884/UU%20Nomor%2027%20Tahun%202022.pdf">UU 27/2022</a>. Masa simpan: <a href="https://peraturan.go.id/files/pp80-2019bt.pdf">PP 80/2019</a>. Halaman ini bukan nasihat hukum.<br>
+Penghapusan data pribadi: <a href="https://peraturan.bpk.go.id/Download/224884/UU%20Nomor%2027%20Tahun%202022.pdf">UU 27/2022</a>. Masa simpan: <a href="https://peraturan.go.id/files/pp80-2019bt.pdf">PP 80/2019</a>. Uang elektronik: <a href="https://www.bi.go.id/id/publikasi/peraturan/Documents/PADG-322025-Rev.pdf">PADG BI 32/2025</a>. Bacaan toko atas aturan ini bukan bunyi pasal, dan halaman ini bukan nasihat hukum.<br>
 Kode, urutan rilis, dan daftar periksanya adalah susunan kami, bukan kutipan sumber.</p></details>
 </section>
 
 <section id="kuis"><h2>Kuis</h2>
 <script type="application/json">
 [
-["Apa yang hilang saat kolom saldo ditimpa?",["Angka saldo yang terbaru","Nomor pelanggan pemiliknya","Angka lama dan alasan perubahannya"],2,"Keadaan terakhir tidak menyimpan bagaimana ia terjadi."],
+["Apa yang hilang saat kolom saldo ditimpa?",["Angka saldo yang terbaru","Nomor pelanggan pemiliknya","Angka lama dan alasannya"],2,"Keadaan terakhir tidak menyimpan bagaimana ia terjadi."],
 ["Saldo Hendra 115.000. Bisakah riwayatnya disusun dari angka itu?",["Bisa, dengan menghitung mundur dari hari ini","Tidak, banyak urutan berbeda menghasilkan angka yang sama","Bisa, asalkan tanggalnya diketahui"],1,"Keadaan bisa dihitung dari kejadian, tetapi tidak sebaliknya."],
 ["Pilihan mana yang ideal untuk permintaan keuangan?",["Tabel mutasi yang hanya bisa ditambah","Event sourcing untuk seluruh sistem","Satu baris log untuk setiap perubahan"],0,"Semua pertanyaan keuangan terjawab dengan dua tabel dan SQL biasa."],
-["Mengapa log aplikasi tidak cukup sebagai riwayat uang?",["Log tidak bisa memuat angka rupiah","Log hanya bisa dibaca oleh DevOps","Log dan saldo tidak tersimpan dalam satu transaction"],2,"Aplikasi bisa mati di antara keduanya, dan log dihapus setelah sekitar 30 hari."],
+["Mengapa log aplikasi tidak cukup sebagai riwayat uang?",["Log tidak bisa memuat angka rupiah","Log hanya bisa dibaca oleh DevOps","Log dan saldo tidak satu transaction"],2,"Aplikasi bisa mati di antara keduanya, dan log dihapus setelah sekitar 30 hari."],
 ["Log ditulis sebelum saldo disimpan. Apa risikonya?",["Log mencatat perubahan yang kemudian batal","Log menjadi dua kali lebih besar","Saldo tidak bisa dibaca selama log ditulis"],0,"Membalik urutannya hanya mengganti jenis kesalahannya."],
 ["Apa peran wallets.balance di rancangan toko?",["Sumber kebenaran yang mengalahkan mutasi","Hasil jumlah mutasi yang disimpan agar cepat dibaca","Cadangan yang dipakai setelah restore"],1,"Mutasi yang benar. Kolom itu diperbarui di transaction yang sama."],
 ["Mengapa ada izin dan juga trigger?",["Izin menahan aplikasi, trigger menahan akun yang kuat","Izin untuk membaca, trigger untuk menulis","Trigger dipakai kalau izinnya kedaluwarsa"],0,"Akun postgres tidak tertahan oleh izin, jadi trigger mengingatkannya."],
@@ -775,21 +775,21 @@ Kode, urutan rilis, dan daftar periksanya adalah susunan kami, bukan kutipan sum
 ["Pemeriksa malam menemukan saldo dan mutasi yang berbeda. Apa langkah pertama?",["Menyamakan saldonya dengan jumlah mutasi","Mencari siapa atau kode mana yang melewati pintu","Menulis koreksi sebesar selisihnya"],1,"Perbedaan itu gejala. Kalau langsung disamakan, penyebabnya tetap ada."],
 ["Apa perbedaan utama tabel riwayat dan tabel mutasi?",["Tabel riwayat tidak menyimpan waktu","Tabel mutasi hanya untuk data yang besar","Di tabel mutasi, catatannya adalah sumber kebenaran"],2,"Di tabel riwayat, tabel utamanya yang benar dan riwayat hanya pendamping."],
 ["Tabel riwayat diisi trigger. Apa yang tidak diketahuinya?",["Alasan perubahannya","Nilai sebelum perubahan","Waktu perubahannya"],0,"Trigger hanya melihat angka lama dan baru."],
-["Mengapa saldo lama masuk sebagai mutasi opening?",["Supaya semua pelanggan mulai dari nol","Supaya jumlah mutasi cocok dengan saldo sejak hari pertama","Supaya riwayat sebelumnya bisa dihitung ulang"],1,"Riwayat sebelum itu sudah hilang dan tidak bisa dibuat kembali."],
+["Mengapa saldo lama masuk sebagai mutasi opening?",["Supaya semua pelanggan mulai dari nol","Supaya jumlah mutasi cocok dengan saldo","Supaya riwayat sebelumnya bisa dihitung ulang"],1,"Dengan begitu keduanya cocok sejak hari pertama. Riwayat sebelum itu sudah hilang dan tidak bisa dibuat kembali."],
 ["Apa yang disimpan event store?",["Kejadian, sebagai satu-satunya sumber data","Keadaan terakhir beserta waktu perubahannya","Kabar yang menunggu dikirim ke RabbitMQ"],0,"Keadaan dihitung dari kejadian, tidak disimpan sebagai data utama."],
 ["Toko sudah memakai RabbitMQ. Apakah itu event sourcing?",["Ya, karena setiap kejadian dikirim","Ya, asalkan queue-nya durable","Tidak, pesannya hilang setelah diterima"],2,"RabbitMQ mengantar kabar. Datanya tetap di tabel toko."],
 ["Apa itu replay?",["Mengirim ulang event ke semua penerima","Menerapkan event dari awal untuk mendapat keadaan","Mengembalikan database dari backup terakhir"],1,"Event yang sama harus selalu memberi keadaan yang sama."],
-["Di mana aturan \"saldo harus cukup\" ditaruh?",["Di fungsi yang membuat event baru, sebelum disimpan","Di apply, saat event lama dibaca","Di projection yang mengisi laporan"],0,"apply tidak pernah menolak, karena kejadiannya sudah terjadi."],
+["Di mana aturan \"saldo harus cukup\" ditaruh?",["Di fungsi yang membuat event baru","Di apply, saat event lama dibaca","Di projection yang mengisi laporan"],0,"Aturannya diperiksa sebelum event disimpan. apply tidak pernah menolak, karena kejadiannya sudah terjadi."],
 ["Apa bahaya mengirim email dari dalam apply?",["Emailnya terkirim tanpa judul","Emailnya terkirim lagi setiap kali replay","Event-nya hilang kalau emailnya gagal"],1,"Replay hanya boleh menghitung, tidak menghubungi dunia luar."],
-["Apa gunanya expectedVersion saat menambah event?",["Memilih bentuk event yang dipakai","Menentukan kapan snapshot dibuat","Menolak keputusan yang dibuat dari keadaan lama"],2,"Kalau versinya sudah terpakai, program memuat ulang dan memutuskan lagi."],
+["Apa gunanya expectedVersion saat menambah event?",["Memilih bentuk event yang dipakai","Menentukan kapan snapshot dibuat","Menolak keputusan dari keadaan lama"],2,"Kalau versinya sudah terpakai, program memuat ulang dan memutuskan lagi."],
 ["Kapan snapshot layak ditambahkan?",["Saat replay terukur terlalu lama","Sejak event pertama disimpan","Setiap kali event baru ditambahkan"],0,"Dalam uji, 1.000 event dibaca dalam 5 ms tanpa snapshot."],
 ["Cara menghitung keadaan berubah. Apa yang dilakukan pada snapshot lama?",["Dibiarkan, karena snapshot tidak boleh diubah","Dijadikan event baru di stream","Dibuang, lalu dibuat lagi dari event"],2,"Snapshot hanya salinan, dan isinya hasil hitungan versi lama."],
 ["Apa yang dilakukan projection?",["Memutuskan boleh atau tidaknya sebuah pembayaran","Mengisi tabel baca dari kejadian","Menghapus event yang sudah lama"],1,"Hasilnya read model, yang bentuknya pas untuk dibaca."],
 ["Read model ternyata salah hitung karena bug. Bagaimana memperbaikinya?",["Perbaiki kodenya, kosongkan, lalu bangun ulang","Ubah event supaya hasilnya cocok","Tulis event koreksi untuk setiap baris"],0,"Event-nya benar. Yang salah hanya hasil hitungannya."],
-["Mengapa posisi projection disimpan dalam transaction yang sama dengan totalnya?",["Agar projection berjalan lebih cepat","Agar event bisa dihapus setelah dibaca","Agar event tidak dihitung dua kali saat program mati"],2,"Keduanya maju bersama, atau tidak sama sekali."],
-["Mengapa projection bisa melewatkan event selamanya?",["Event yang terlalu besar tidak terbaca","Nomor posisi dibagikan sebelum COMMIT, jadi urutannya bisa terbalik","PostgreSQL memakai lagi nomor yang sudah lama"],1,"Posisi yang lebih kecil bisa baru terlihat setelah posisi yang lebih besar dibaca."],
+["Mengapa posisi projection disimpan dalam transaction yang sama dengan totalnya?",["Agar projection berjalan lebih cepat","Agar event bisa dihapus setelah dibaca","Agar event tidak dihitung dua kali"],2,"Keduanya maju bersama, atau tidak sama sekali, juga saat program mati."],
+["Mengapa projection bisa melewatkan event selamanya?",["Event yang terlalu besar tidak terbaca","Nomor posisi dibagikan sebelum COMMIT","PostgreSQL memakai lagi nomor yang sudah lama"],1,"Urutan COMMIT bisa terbalik, jadi posisi yang lebih kecil bisa baru terlihat setelah posisi yang lebih besar dibaca."],
 ["Apa arti CQRS?",["Model untuk menulis dan membaca dipisah","Semua data disimpan sebagai kejadian","Setiap modul memiliki database sendiri"],0,"Command mengubah data, query membacanya."],
-["Apakah CQRS membutuhkan event sourcing?",["Ya, keduanya selalu dipakai bersama","Ya, kecuali datanya sangat sedikit","Tidak, kode baca dan tulis bisa dipisah di tabel yang sama"],2,"Itu tingkat pertama, dan datanya tidak tertinggal."],
+["Apakah CQRS membutuhkan event sourcing?",["Ya, keduanya selalu dipakai bersama","Ya, kecuali datanya sangat sedikit","Tidak, cukup memisah kode baca dan tulis"],2,"Tabelnya boleh tetap sama. Itu tingkat pertama, dan datanya tidak tertinggal."],
 ["Halaman menampilkan saldo lama tepat setelah pembayaran. Apa penyebab yang mungkin?",["Read model belum mengolah kejadian terbaru","Mutasinya ditulis dua kali","Snapshot-nya terlalu sering dibuat"],0,"Ini eventual consistency: akhirnya cocok, tetapi tidak seketika."],
 ["Dari mana keputusan \"saldo cukup\" diambil?",["Dari read model, karena paling cepat dibaca","Dari sumber di jalan menulis","Dari angka terakhir yang tampil di layar"],1,"Read model bisa tertinggal, dan keputusan uang tidak boleh memakainya."],
 ["CompensationGiven kini wajib menyebut sebab. Bagaimana event lama dibaca?",["Event lama diisi sebab yang paling mungkin","Event lama dilewati saat replay","Diubah saat dibaca, dengan sebab unknown"],2,"Upcasting tidak menyentuh event yang tersimpan, dan tidak menebak."],
@@ -797,13 +797,13 @@ Kode, urutan rilis, dan daftar periksanya adalah susunan kami, bukan kutipan sum
 ["Mengapa mutasi memakai wallet_id, bukan nama pelanggan?",["Agar query-nya lebih pendek","Agar orangnya bisa dilepas tanpa mengubah catatan","Agar satu pelanggan bisa punya banyak saldo"],1,"Cukup mengosongkan customer_id di tabel wallets."],
 ["Tika minta dihapus, tetapi saldonya masih 45.000. Apa yang terjadi?",["Saldonya hangus bersama akunnya","Penghapusannya ditolak untuk selamanya","Uangnya dikembalikan dulu, baru dilepas"],2,"wallets_owner_check menolak saldo tanpa pemilik."],
 ["Mengapa tabel mutasi tidak punya kolom catatan bebas?",["Staf bisa mengetik data pribadi yang sulit dihapus","Teks bebas tidak bisa disimpan bersama angka","Keuangan hanya membaca kolom angka"],0,"Alasan dipilih dari daftar, dan keluhan disimpan di tempat lain."],
-["Apa kelemahan kunci per pelanggan untuk event?",["Event harus ditulis ulang saat kunci dihapus","Kunci harus dijaga terpisah, dan data tidak bisa dicari dengan SQL","Ia hanya bekerja untuk event yang baru"],1,"Kalau kuncinya hilang tanpa sengaja, datanya ikut hilang."],
+["Apa kelemahan kunci per pelanggan untuk event?",["Event harus ditulis ulang saat kunci dihapus","Data tidak bisa dicari dengan SQL","Ia hanya bekerja untuk event yang baru"],1,"Kuncinya juga harus dijaga terpisah. Kalau hilang tanpa sengaja, datanya ikut hilang."],
 ["Untuk data mana event sourcing jelas berlebihan?",["Klaim yang melewati banyak pihak","Pengiriman dengan banyak perpindahan","Daftar kategori yang jarang berubah"],2,"Tidak ada yang menanyakan riwayatnya, dan perubahannya sedikit."],
 ["Alasan mana yang belum cukup untuk memakai event sourcing?",["Aturannya bergantung pada urutan kejadian","Siapa tahu riwayatnya dibutuhkan nanti","Tampilan baru dari data lama sering diminta"],1,"Biayanya pasti dan dibayar sekarang, manfaatnya belum tentu ada."],
-["Ulangan pelajaran 40: apa bedanya domain event dan event sourcing?",["Domain event mengabarkan, sedangkan tabel tetap menyimpan keadaan","Domain event hanya dipakai untuk mengirim email","Domain event ditulis sebelum perubahannya terjadi"],0,"Di event sourcing, kejadian menjadi satu-satunya data."],
+["Ulangan pelajaran 40: apa bedanya domain event dan event sourcing?",["Domain event mengabarkan, keadaan tetap di tabel","Domain event hanya dipakai untuk mengirim email","Domain event ditulis sebelum perubahannya terjadi"],0,"Di event sourcing, kejadian menjadi satu-satunya data."],
 ["Ulangan pelajaran 40: siapa yang menjaga aturan isi pesanan?",["Setiap layar yang bisa mengubah pesanan","Tabel riwayat status pesanan","Aggregate, lewat root-nya"],2,"Semua jalan masuk melewati Order."],
-["Ulangan pelajaran 43: mengapa kabar dicatat di tabel jobs dulu?",["Agar kabarnya bisa dibaca keuangan","Agar tersimpan dalam satu transaction dengan pesanan","Agar RabbitMQ tidak perlu menyimpan pesan"],1,"Alasan yang sama membuat mutasi harus satu transaction dengan saldo."],
-["Ulangan pelajaran 43: penerima mendapat kabar yang sama dua kali. Apa yang membuatnya aman?",["Mengenali id kabar yang sudah diproses","Memproses kabar satu per satu","Mengirim ack sebelum bekerja"],0,"Pesan bisa datang lebih dari sekali, seperti permintaan dengan request_key yang sama."]
+["Ulangan pelajaran 43: mengapa kabar dicatat di tabel jobs dulu?",["Agar kabarnya bisa dibaca keuangan","Agar satu transaction dengan pesanannya","Agar RabbitMQ tidak perlu menyimpan pesan"],1,"Alasan yang sama membuat mutasi harus satu transaction dengan saldo."],
+["Ulangan pelajaran 43: penerima mendapat kabar yang sama dua kali. Apa yang membuatnya aman?",["Mengenali id kabar yang sudah diproses","Memproses kabar satu per satu","Mengirim ack sebelum kabarnya diproses"],0,"Pesan bisa datang lebih dari sekali, seperti permintaan dengan request_key yang sama."]
 ]
 </script>
 </section>

@@ -22,9 +22,9 @@
 <p>Tahun ke-3. Katalog Sudut Dapur baru saja mendapat kotak pencarian. Sore ini seorang pelanggan menulis di chat: "Saya mencari produk, lalu tidak sengaja mengetik tanda kutip, dan halamannya error. Saya penasaran, jadi saya coba teks yang lebih panjang. Yang muncul nama dan nomor HP tiga orang. Saya berhenti di situ. Tolong diperbaiki."</p>
 <p>Kamu mengulangnya di laptop, dengan data latihan. Yang kembali dari pencarian produk memang bukan produk:</p>
 <pre>{"data":[
-  {"id":2,"name":"Hendra 0000-0000-0002","price":0},
-  {"id":3,"name":"Tika 0000-0000-0003","price":0},
-  {"id":1,"name":"Wulan 0000-0000-0001","price":0}
+  {"id":2,"name":"Hendra 000000000002","price":0},
+  {"id":3,"name":"Tika 000000000003","price":0},
+  {"id":1,"name":"Wulan 000000000001","price":0}
 ]}</pre>
 <p>Tidak ada password yang dicuri, dan tidak ada server yang dibobol. Orang itu hanya mengetik di kotak yang memang disediakan untuk mengetik.</p>
 <ul class="talk">
@@ -35,7 +35,7 @@
 </ul>
 <p>Ini kode di balik kotak itu, beserta filter harga di sebelahnya:</p>
 <pre>// Jangan ditiru
-const found = await db.query(
+const found = await pool.query(
   `SELECT id, name, price FROM products
    WHERE price &lt;= ${maxPrice}
      AND name ILIKE '%${q}%'
@@ -225,7 +225,7 @@ DETAIL:  Parameters: $1 = '%zzz'' UNION SELECT 1%', $2 = NULL</pre>
 <h4>Yang tidak dikerjakan parameter</h4>
 <ul>
 <li><b>Tidak memeriksa hak.</b> <code>WHERE id = $1</code> tetap memberi pesanan orang lain jika kita tidak memeriksa pemiliknya. Lihat <a href="#k-idor">IDOR</a>.</li>
-<li><b>Tidak menolong kalau query-nya sudah disambung.</b> <code>db.query(`... '${q}'`, [])</code> tetap rusak.</li>
+<li><b>Tidak menolong kalau query-nya sudah disambung.</b> <code>pool.query(`... '${q}'`, [])</code> tetap rusak.</li>
 <li><b>Tidak berlaku untuk nama tabel, nama kolom, dan arah urutan.</b> Itu bagian berikutnya.</li>
 </ul>
 <h4>Stored procedure bisa rusak dengan cara yang sama</h4>
@@ -248,23 +248,27 @@ RETURN QUERY EXECUTE
 <h3 id="k-hak">Hak akses minimal: sejauh apa rusaknya?</h3>
 <p>Sari bertanya mengapa pencarian produk bisa membaca pelanggan. Jawabannya: seluruh aplikasi memakai satu pengguna database, dan pengguna itu boleh membaca semuanya. <b>Hak akses minimal</b> berarti setiap bagian hanya memegang kunci yang dibutuhkannya:</p>
 <pre>CREATE ROLE shop_catalog LOGIN;
-GRANT SELECT ON products, stock TO shop_catalog;
+GRANT SELECT ON products, stock, product_photos, order_items
+  TO shop_catalog;
 ALTER ROLE shop_catalog SET statement_timeout = '2s';</pre>
-<p>Isi passwordnya dengan <code>\password shop_catalog</code>, lalu simpan alamat koneksinya di <code>.env</code> sebagai <code>CATALOG_DATABASE_URL</code>. Aplikasi sekarang membuka dua kumpulan koneksi, di <code>src/db.ts</code>:</p>
+<p>Isi passwordnya dengan <code>\password shop_catalog</code>, lalu simpan di <code>.env</code> sebagai <code>CATALOG_DB_PASSWORD</code>. Dua tabel terakhir dibutuhkan untuk foto (<a href="28-menyimpan-file.html">pelajaran 28</a>) dan jumlah terjual (<a href="26-index.html">pelajaran 26</a>). <code>order_items</code> tidak memuat data pembeli. Alamat koneksinya disusun di <code>environment</code> milik service <code>app</code> dalam <code>ops/compose.yaml</code>:</p>
+<pre>      CATALOG_DATABASE_URL: "postgres://shop_catalog:${CATALOG_DB_PASSWORD:?}@${DB_HOST:?}:5432/toko"
+      SITE_URL: "${SITE_URL:?}"</pre>
+<p><code>SITE_URL</code> berisi alamat toko dan dipakai <a href="#k-csrf">pemeriksaan asal formulir</a>. Aplikasi sekarang membuka dua kumpulan koneksi, di <code>src/db.ts</code>:</p>
 <pre>import pg from "pg";
 
 function connect(url: string | undefined, max: number): pg.Pool {
   const pool = new pg.Pool({
-    connectionString: url, max, connectionTimeoutMillis: 3000,
+    connectionString: url, max, connectionTimeoutMillis: 2000,
   });
   pool.on("error", (error) =&gt;
     console.error("Koneksi putus:", error.message));
   return pool;
 }
 
-export const db = connect(process.env.DATABASE_URL, 10);
+export const pool = connect(process.env.DATABASE_URL, 10);
 export const catalogDb = connect(process.env.CATALOG_DATABASE_URL, 5);</pre>
-<p>Kode katalog memakai <code>catalogDb</code>, sisanya memakai <code>db</code>. Ini yang terjadi jika <code>shop_catalog</code> diminta hal lain:</p>
+<p>Kode katalog memakai <code>catalogDb</code>, sisanya memakai <code>pool</code>. Ini yang terjadi jika <code>shop_catalog</code> diminta hal lain:</p>
 <pre>toko=&gt; SELECT name FROM customers LIMIT 1;
 ERROR:  permission denied for table customers
 toko=&gt; UPDATE products SET price = 1 WHERE id = 1;
@@ -274,7 +278,7 @@ ERROR:  permission denied for table products</pre>
 <tr><th>Pengguna database</th><th>Dipakai untuk</th><th>Jika query-nya disusupi</th></tr>
 <tr><td><code>postgres</code></td><td>Backup, pemulihan, mengubah tabel</td><td>Semuanya, termasuk menjalankan program di server database. Aplikasi tidak pernah memakainya.</td></tr>
 <tr><td><code>shop_app</code></td><td>Pesanan, akun, pembayaran</td><td>Semua tabel terbaca dan bisa diubah, tetapi tidak bisa dihapus</td></tr>
-<tr><td><code>shop_catalog</code></td><td>Katalog dan pencarian</td><td>Produk dan stok, yang memang sudah tampil di toko</td></tr>
+<tr><td><code>shop_catalog</code></td><td>Katalog dan pencarian</td><td>Produk, stok, foto, dan isi pesanan tanpa nama pembelinya</td></tr>
 </table></div>
 <p>Izin bisa lebih halus lagi. Kotak "Terlaris" perlu membaca pesanan, tetapi tidak perlu tahu siapa pembelinya. PostgreSQL bisa memberi izin per kolom:</p>
 <pre>GRANT SELECT (id, status, created_at) ON orders TO shop_catalog;</pre>
@@ -377,7 +381,7 @@ Security Policy directive 'default-src 'self''. [...]</pre>
 <ul>
 <li>Pindahkan semua skrip dan gaya ke file. Halaman toko sudah memakai file sendiri.</li>
 <li>Pasang dulu dengan nama <code>Content-Security-Policy-Report-Only</code>. Browser melaporkan pelanggaran di console, tetapi tidak menolak apa pun.</li>
-<li>Jika foto dilayani dari alamat lain, tambahkan alamat itu di <code>img-src</code>.</li>
+<li>Foto toko dilayani dari alamat lain sejak <a href="28-menyimpan-file.html#k-cdn">pelajaran 28</a>, jadi alamat itu wajib ada di <code>img-src</code>: <code>https://foto.toko.example.com</code>. Halaman admin yang mengunggah dan membuka foto keluhan juga membutuhkan alamat penyimpanan di <code>connect-src</code> dan <code>img-src</code>.</li>
 <li>Jangan menambahkan <code>'unsafe-inline'</code> untuk skrip agar error-nya hilang. Itu mematikan perlindungan utamanya.</li>
 </ul>
 
@@ -439,7 +443,7 @@ export function requireSameOrigin(
 GET /account/orders/6592   200 {"id":6592,...,"total":127000}</pre>
 <p>Server memeriksa bahwa Tika sudah login, tetapi tidak memeriksa bahwa pesanan itu milik Tika. Celah ini disebut <b>IDOR</b> (insecure direct object reference). Query-nya sudah berparameter, jadi ini bukan injection. Ini <a href="35-login-dan-session.html#k-siapa">authorization</a> yang terlupa.</p>
 <p>Masukkan pemiliknya ke dalam query. Ini <code>src/account/orders.ts</code>:</p>
-<pre>import { db } from "../db.ts";
+<pre>import { pool } from "../db.ts";
 import { notFound } from "../http.ts";
 
 type Order = { id: number; status: string; total: number };
@@ -447,7 +451,7 @@ type Order = { id: number; status: string; total: number };
 export async function getAccountOrder(
   customerId: number, orderId: number,
 ): Promise&lt;Order&gt; {
-  const found = await db.query&lt;Order&gt;(
+  const found = await pool.query&lt;Order&gt;(
     `SELECT id::integer, status, total FROM orders
      WHERE id = $1 AND customer_id = $2`, [orderId, customerId]);
   const order = found.rows[0];
@@ -633,7 +637,7 @@ c7b0236 Pindahkan kunci ke .env
 <pre>{"error":"unterminated quoted string at or near \"'\n
   ORDER BY name\n     LIMIT 20\""}</pre>
 <p>Penyerang jadi tahu bahwa celahnya ada, dan bagaimana query-nya ditulis. Lebih buruk lagi, error bisa membawa data. Dengan meminta PostgreSQL mengubah nomor HP menjadi angka, kami mendapat:</p>
-<pre>{"error":"invalid input syntax for type integer: \"0000-0000-0001\""}</pre>
+<pre>{"error":"invalid input syntax for type integer: \"000000000001\""}</pre>
 <p>Dengan <code>sendError</code> dari <a href="12-merancang-api.html#k-bocor">pelajaran 12</a>, serangan yang sama hanya menerima ini:</p>
 <pre>{"error":"Terjadi gangguan","code":"internal_error",
  "request_id":"348b36a1-bdf0-4702-b9b7-844ff18ad47b"}</pre>
@@ -695,7 +699,7 @@ for (const q of ["'", `zzz' ${STEAL}`, "zzz' OR pg_sleep(5) IS NULL --"]) {
   test(`kata kunci dibaca sebagai teks: ${q}`, async () =&gt; {
     const answer = await search({ q });
     assert.equal(answer.status, 200);
-    assert.doesNotMatch(await answer.text(), /0000-/);
+    assert.doesNotMatch(await answer.text(), /0000\d{8}/);
   });
 }</pre>
 <p>Tiga test lain memeriksa batas harga, urutan, dan formulir dari situs lain. Kami menjalankannya ke dua versi, dengan <code>node --test</code>:</p>
@@ -731,7 +735,7 @@ Preferred-Languages: id, en</pre>
 <div class="scroll"><table>
 <tr><th>Pertanyaan</th><th>Jawabannya</th></tr>
 <tr><td>Dimas: buang saja tanda kutipnya?</td><td>Tidak cukup. Batas harga dan urutan tetap bocor, dan <code>Jum'at</code> tidak ditemukan.</td></tr>
-<tr><td>Sari: mengapa pencarian bisa membaca pelanggan?</td><td>Karena satu pengguna database memegang semua kunci. Sekarang pencarian hanya bisa membaca produk dan stok.</td></tr>
+<tr><td>Sari: mengapa pencarian bisa membaca pelanggan?</td><td>Karena satu pengguna database memegang semua kunci. Sekarang pencarian hanya bisa membaca data katalog, tanpa data pembeli.</td></tr>
 <tr><td>Bayu: kalau ada query lain yang terlewat?</td><td>Di katalog, yang terbaca hanya data yang memang tampil di toko. Di bagian lain kerusakannya masih besar, jadi semua query tetap diperiksa.</td></tr>
 <tr><td>Bu Ratna: berapa biayanya?</td><td>Tagihan server tidak naik. Biayanya sekitar tiga hari kerja satu developer (estimasi cerita).</td></tr>
 <tr><td>Bu Ratna: berapa orang yang terbaca?</td><td>Tiga yang tercatat, oleh pelapornya. Catatannya punya batas, dan itu juga dikatakan.</td></tr>
@@ -744,18 +748,18 @@ Preferred-Languages: id, en</pre>
 <script type="application/json">
 [
 ["Apa penyebab kotak pencarian bisa membaca data pelanggan?",["Teks dari pembeli disambung ke dalam SQL","Password database terlalu pendek","Tabel pelanggan tidak punya index"],0,"Kutip di dalam teks menutup nilainya, lalu sisanya dibaca sebagai perintah."],
-["Data mana yang termasuk data dari luar?",["Hanya isian formulir yang wajib","Hanya kiriman dari orang yang belum login","Isian, header, cookie, file, dan nama yang sudah tersimpan"],2,"Semua yang pernah bisa diisi orang lain, termasuk yang sudah ada di database."],
+["Data mana yang termasuk data dari luar?",["Hanya isian formulir yang wajib","Hanya kiriman dari orang yang belum login","Semua yang pernah bisa diisi orang lain"],2,"Isian, header, cookie, dan file termasuk, begitu juga nama yang sudah tersimpan di database."],
 ["Mengapa tidak ada satu fungsi bersihkan() untuk semua data?",["Fungsinya akan terlalu lambat","Cara mengamankannya bergantung pada tujuannya","JavaScript tidak bisa mengubah teks"],1,"SQL memakai parameter, HTML memakai escaping, dan nama file dibuat sendiri."],
 ["Dimas membuang semua tanda kutip dari kata kunci. Apa yang masih terjadi?",["Batas harga dan urutan tetap bocor","Semua serangan sudah berhenti","Database menolak semua pencarian"],0,"Nilai angka dan nama kolom tidak memakai kutip, jadi tidak ada yang perlu ditembus."],
-["Mengapa $1 mencegah SQL injection?",["Isinya dienkripsi sebelum dikirim","Tanda kutipnya dibuang oleh library","Susunan query sudah tetap sebelum nilainya dibaca"],2,"Isi $1 selalu nilai, apa pun hurufnya."],
+["Mengapa $1 mencegah SQL injection?",["Isinya dienkripsi sebelum dikirim","Tanda kutipnya dibuang oleh library","Susunan query dibaca sebelum isinya"],2,"Isi $1 selalu nilai, apa pun hurufnya."],
 ["Mana yang masih rusak?",["db.query(\"... WHERE name = $1\", [q])","db.query(`... WHERE name = '${q}'`, [])","db.query(\"... WHERE price <= $1\", [max])"],1,"Array parameternya ada, tetapi teksnya tetap disambung."],
-["Pembeli boleh memilih urutan. Bagaimana cara yang aman?",["Memakai ORDER BY $1","Membuang spasi dari kirimannya","Mencocokkan pilihan dengan daftar SQL milik kita"],2,"Nama kolom tidak bisa menjadi parameter, jadi kiriman hanya boleh memilih."],
+["Pembeli boleh memilih urutan. Bagaimana cara yang aman?",["Memakai ORDER BY $1","Membuang spasi dari kirimannya","Mencocokkan dengan daftar kita"],2,"Nama kolom tidak bisa menjadi parameter, jadi kiriman hanya boleh memilih. SQL-nya kita tulis sendiri."],
 ["Pencarian memakai parameter, tetapi kata kunci % menampilkan semua produk. Mengapa?",["% punya arti khusus di dalam ILIKE","Parameternya tidak terkirim","Hak akses databasenya terlalu besar"],0,"Beri \\ di depannya agar dicari sebagai huruf biasa."],
-["Tidak ada data pelanggan yang tampil di layar. Apakah pasti tidak bocor?",["Ya, yang tidak tampil tidak terbaca","Tidak, jawaban bisa dibaca dari urutan atau lamanya","Ya, selama status code-nya 200"],1,"Itu blind SQL injection: isi tabel dibaca lewat banyak pertanyaan ya atau tidak."],
+["Tidak ada data pelanggan yang tampil di layar. Apakah pasti tidak bocor?",["Ya, data yang tidak tampil tidak bisa dibaca","Tidak, urutan produk bisa membocorkannya","Ya, selama status code-nya 200"],1,"Itu blind SQL injection: isi tabel dibaca lewat banyak pertanyaan ya atau tidak. Lama jawaban juga bisa menjadi petunjuk."],
 ["Kapan stored procedure tetap bisa disusupi?",["Saat dipanggil dari TypeScript","Saat dipakai lebih dari satu aplikasi","Saat isinya menyambung teks lalu menjalankannya"],2,"Parameter melindungi panggilannya, bukan SQL yang disusun di dalam fungsi."],
-["Apa peran firewall aplikasi web di kasus ini?",["Lapisan tambahan, bukan perbaikan query","Pengganti query berparameter","Penyimpan password database"],0,"WAF menebak dari pola, jadi ada serangan yang lolos dan pembeli yang ikut tertolak."],
-["Pencarian memakai shop_catalog, dan satu query-nya masih rusak. Apa akibatnya?",["Semua tabel tetap bisa dibaca","Hanya produk dan stok yang bisa dibaca","Tabel pelanggan bisa diubah, tetapi tidak dibaca"],1,"Pengguna itu tidak punya izin ke tabel lain."],
-["Mengapa hak akses minimal tidak cukup sendirian?",["Izinnya hilang setiap rilis","PostgreSQL hanya mengenal satu pengguna","Celahnya masih ada, hanya kerusakannya yang mengecil"],2,"Bagian lain, seperti pesanan, tetap butuh izin yang lebih luas."],
+["Apa peran firewall aplikasi web di kasus ini?",["Lapisan tambahan saja","Pengganti query berparameter","Penyimpan password database"],0,"Query-nya tetap harus diperbaiki. WAF menebak dari pola, jadi ada serangan yang lolos dan pembeli yang ikut tertolak."],
+["Pencarian memakai shop_catalog, dan satu query-nya masih rusak. Apa akibatnya?",["Semua tabel tetap bisa dibaca","Data katalog terbaca, data pelanggan tidak","Tabel pelanggan bisa diubah, tetapi tidak dibaca"],1,"Izinnya hanya untuk produk, stok, foto, dan isi pesanan tanpa nama pembelinya."],
+["Mengapa hak akses minimal tidak cukup sendirian?",["Izinnya hilang setiap rilis","PostgreSQL hanya mengenal satu pengguna","Celahnya sendiri masih terbuka"],2,"Yang mengecil hanya kerusakannya. Bagian lain, seperti pesanan, tetap butuh izin yang lebih luas."],
 ["Bu Ratna bertanya berapa orang yang datanya terbaca. Jawaban mana yang jujur?",["Tiga yang tercatat, dan catatannya punya batas","Tidak ada, karena lubangnya sudah ditutup","Semua pelanggan, karena celahnya ada"],0,"Sebutkan yang ditemukan sekaligus batas buktinya."],
 ["Kata kunci Jum'at lolos validasi. Apakah aman disambung ke SQL?",["Ya, karena sudah divalidasi","Tidak, validasi dan parameter punya tugas berbeda","Ya, selama panjangnya kurang dari 100 huruf"],1,"Teks yang sah pun bisa memuat kutip."],
 ["Aturan validasi mana yang lebih kuat?",["Menolak kata UNION dan SELECT","Mengubah semua huruf menjadi kecil","Hanya menerima angka untuk harga"],2,"Menyebutkan yang boleh lebih aman daripada mengejar semua yang dilarang."],
@@ -764,29 +768,29 @@ Preferred-Languages: id, en</pre>
 ["Mengapa escapeHtml juga mengganti tanda kutip?",["Agar teksnya bisa masuk ke SQL","Agar kutip tidak tampil di layar","Agar teks tidak keluar dari atribut value"],2,"Dengan kutip, orang bisa menambah atribut seperti onfocus tanpa tanda <."],
 ["Pengguna mengisi alamat situsnya, lalu tampil sebagai tautan. Apa yang perlu diperiksa?",["Alamatnya diawali https:","Panjang alamatnya genap","Alamatnya memuat nama toko"],0,"Alamat javascript: lolos dari escapeHtml dan berjalan saat diklik."],
 ["Apa yang dilakukan CSP default-src 'self'?",["Mengganti tag di dalam nama pembeli","Menolak skrip yang ditulis di dalam HTML","Mengenkripsi halaman sebelum dikirim"],1,"CSP lapisan kedua saat ada escaping yang terlupa."],
-["Mengapa CSP dipasang sebagai Report-Only dulu?",["Agar halaman dimuat lebih cepat","Agar hanya staf yang terlindungi","Agar pelanggaran terlihat tanpa merusak halaman"],2,"Setelah tidak ada pelanggaran yang wajar, barulah diberlakukan."],
+["Mengapa CSP dipasang sebagai Report-Only dulu?",["Agar halaman dimuat lebih cepat","Agar hanya staf yang terlindungi","Agar pelanggaran terlihat dulu"],2,"Browser melaporkan tanpa merusak halaman. Setelah tidak ada pelanggaran yang wajar, barulah diberlakukan."],
 ["Mengapa formulir di situs lain bisa bertindak atas nama Wulan?",["Browser mengirim cookie menurut alamat tujuan","Situs itu membaca password Wulan","Server toko mengirim session ke situs itu"],0,"Itulah CSRF. Penyerang tidak perlu melihat isi cookienya."],
 ["SameSite=Lax sudah dipasang. Kasus mana yang masih lolos?",["Formulir POST dari situs yang sama sekali berbeda","Formulir POST dari subdomain yang dibobol","Permintaan dari curl tanpa cookie"],1,"Subdomain masih dianggap satu situs, jadi cookie ikut. Periksa Sec-Fetch-Site."],
-["Mengapa GET tidak boleh membatalkan pesanan?",["GET tidak bisa membawa nomor pesanan","GET selalu dijawab dari cache","Tautan di situs lain sudah cukup untuk memicunya"],2,"Cookie Lax ikut saat tautan diklik, dan GET tidak diperiksa asalnya."],
-["Tika mengganti nomor di alamat dan melihat pesanan Wulan. Apa perbaikannya?",["Mencari dengan nomor pesanan dan ID pemilik dari session","Menyembunyikan nomor pesanan di halaman","Mewajibkan Tika login ulang"],0,"Pemilik harus diperiksa di setiap permintaan."],
+["Mengapa GET tidak boleh membatalkan pesanan?",["GET tidak bisa membawa nomor pesanan","GET selalu dijawab dari cache","Tautan di situs lain bisa memicunya"],2,"Cookie Lax ikut saat tautan diklik, dan GET tidak diperiksa asalnya."],
+["Tika mengganti nomor di alamat dan melihat pesanan Wulan. Apa perbaikannya?",["Memeriksa pemiliknya lewat session","Menyembunyikan nomor pesanan di halaman","Mewajibkan Tika login ulang"],0,"Pemilik harus diperiksa di setiap permintaan: cari dengan nomor pesanan dan ID pelanggan dari session."],
 ["Mengapa pesanan milik orang lain dijawab 404?",["Karena server gagal membaca database","Agar tidak ketahuan bahwa pesanan itu ada","Karena Tika belum login"],1,"Jawaban yang sama untuk tidak ada dan bukan milikmu tidak memberi petunjuk."],
-["ID pesanan diganti menjadi UUID. Apakah pemeriksaan pemilik boleh dihapus?",["Boleh, UUID tidak bisa ditebak","Boleh, asalkan memakai HTTPS","Tidak, ID bisa bocor lewat tautan atau tangkapan layar"],2,"ID yang sulit ditebak hanya tambahan."],
-["Toko berjalan di dua aplikasi. Di mana hitungan rate limiting disimpan?",["Di tempat bersama seperti Redis","Di memori tiap aplikasi","Di cookie pengunjung"],0,"Kalau dihitung terpisah, jatahnya menjadi dua kali lipat."],
-["Redis untuk rate limiting pencarian tidak menjawab. Apa yang dilakukan toko?",["Menunggu sampai Redis hidup lagi","Meloloskan setelah 0,2 detik, dan mencatatnya","Menolak semua pencarian"],1,"Pembatas tidak boleh menghentikan toko. Untuk login keputusannya berbeda."],
+["ID pesanan diganti menjadi UUID. Apakah pemeriksaan pemilik boleh dihapus?",["Boleh, UUID tidak bisa ditebak","Boleh, asalkan memakai HTTPS","Tidak, ID-nya masih bisa bocor"],2,"ID bisa bocor lewat tautan atau tangkapan layar. ID yang sulit ditebak hanya tambahan."],
+["Toko berjalan di dua aplikasi. Di mana hitungan rate limiting disimpan?",["Di Redis milik bersama","Di memori tiap aplikasi","Di cookie pengunjung"],0,"Kalau dihitung terpisah, jatahnya menjadi dua kali lipat."],
+["Redis untuk rate limiting pencarian tidak menjawab. Apa yang dilakukan toko?",["Menunggu sampai Redis hidup lagi","Meloloskannya setelah 0,2 detik","Menolak semua pencarian"],1,"Kegagalannya dicatat. Pembatas tidak boleh menghentikan toko. Untuk login keputusannya berbeda."],
 ["Bagaimana server mengetahui jenis file yang diunggah?",["Dari akhiran nama filenya","Dari Content-Type yang dikirim browser","Dari byte pertama di isinya"],2,"Nama dan Content-Type bisa dikarang pengirim."],
 ["Mengapa SVG tidak diterima sebagai foto produk?",["SVG bisa memuat skrip","SVG selalu berukuran besar","SVG tidak tampil di HP"],0,"Saat dibuka langsung, skrip di dalamnya berjalan di alamat toko."],
-["Server mengunduh foto dari alamat kiriman staf. Apa bahayanya?",["Fotonya bisa berwarna salah","Server bisa disuruh membuka layanan di jaringan dalam","Staf bisa melihat password sendiri"],1,"Itulah SSRF. Alamat yang tertutup dari internet terbuka dari server sendiri."],
-["Bagaimana alamat pemasok diperiksa?",["Teksnya diawali nama pemasok","Teksnya tidak memuat 127.0.0.1","Hostname hasil URL.parse sama persis dengan daftar"],2,"Awalan bisa ditipu dengan @ atau domain yang lebih panjang."],
+["Server mengunduh foto dari alamat kiriman staf. Apa bahayanya?",["Fotonya bisa berwarna salah","Server bisa membuka jaringan dalam","Staf bisa melihat password sendiri"],1,"Itulah SSRF. Layanan yang tertutup dari internet terbuka dari server sendiri, dan server bisa disuruh membukanya."],
+["Bagaimana alamat pemasok diperiksa?",["Teksnya diawali alamat situs pemasok","Teksnya tidak memuat 127.0.0.1","Hostname-nya ada di daftar kita"],2,"Hostname dibaca dengan URL.parse dan harus sama persis. Awalan bisa ditipu dengan @ atau domain yang lebih panjang."],
 ["Kunci pembayaran pernah ter-commit, lalu dihapus. Apa yang pertama dilakukan?",["Mengganti kuncinya di penyedia","Menghapus riwayat Git","Menambahkan file ke .gitignore"],0,"Kunci di riwayat sudah bisa tersalin ke mana-mana."],
 ["Mengapa pesan error database tidak dikirim ke browser?",["Pesannya terlalu panjang untuk JSON","Pesannya bisa memuat potongan query dan data","Pesannya selalu berbahasa Inggris"],1,"Rinciannya cukup di log, dicari lewat request_id."],
 ["Apa yang perlu diwaspadai saat memasang HSTS?",["Halaman menjadi lebih besar","Cookie session langsung terhapus","Browser mengingatnya sampai max-age habis"],2,"Mulai dari waktu pendek, karena sulit ditarik kembali."],
 ["Sistem mana yang boleh kamu uji dengan serangan di halaman ini?",["Toko latihan di laptopmu sendiri","Toko lain, asalkan tidak mengubah data","Situs apa pun yang tampak lemah"],0,"Selain milik sendiri, perlu izin tertulis dari pemiliknya."],
 ["Test keamanan lulus di kode baru. Apa lagi yang perlu dibuktikan?",["Test itu berjalan di production","Test itu gagal di kode lama","Test itu selesai dalam satu detik"],1,"Test yang tidak pernah gagal mungkin tidak memeriksa apa-apa."],
-["Ulangan pelajaran 3: Orang mengirim POST dengan curl, tanpa membuka halaman toko. Apa artinya bagi server?",["Permintaannya pasti dijawab 404","Permintaannya tidak membawa body","Pemeriksaan di halaman tidak pernah dijalankan"],2,"Server hanya melihat request, bukan halaman yang membuatnya."],
-["Ulangan pelajaran 3: Status 400 dan 500 berbeda di mana?",["400 kesalahan pengirim, 500 kesalahan server","400 untuk GET, 500 untuk POST","400 berarti berhasil sebagian"],0,"Kiriman yang aneh seharusnya ditolak dengan 400, bukan membuat server error."],
+["Ulangan pelajaran 3: Orang mengirim POST dengan curl, tanpa membuka halaman toko. Apa artinya bagi server?",["Permintaannya pasti dijawab 404","Permintaannya tidak membawa body","Pemeriksaan di halaman terlewati"],2,"Server hanya melihat request, bukan halaman yang membuatnya."],
+["Ulangan pelajaran 3: Status 400 dan 500 berbeda di mana?",["400 salah pengirim, 500 salah server","400 untuk GET, 500 untuk POST","400 berhasil sebagian, 500 gagal total"],0,"Kiriman yang aneh seharusnya ditolak dengan 400, bukan membuat server error."],
 ["Ulangan pelajaran 7: Apa gunanya array kedua di pool.query(sql, [name])?",["Daftar kolom yang ditampilkan","Nilai untuk $1 dan seterusnya","Daftar tabel yang boleh dibaca"],1,"Nilai dikirim terpisah dari teks SQL-nya."],
-["Ulangan pelajaran 35: Dari mana server tahu bahwa yang meminta adalah Tika?",["Dari ID pelanggan di alamat","Dari nama di body request","Dari session yang dicocokkan dengan cookie"],2,"Isi alamat dan body bisa diganti siapa saja."],
-["Ulangan pelajaran 35: Apa beda 401 dan 403?",["401 belum dikenal, 403 dikenal tetapi tidak boleh","401 untuk staf, 403 untuk pelanggan","401 sementara, 403 selamanya"],0,"401 meminta orang login. 403 berarti login pun tidak menolong."]
+["Ulangan pelajaran 35: Dari mana server tahu bahwa yang meminta adalah Tika?",["Dari ID pelanggan di alamat","Dari nama di body request","Dari cookie session-nya"],2,"Server mencocokkan cookie itu dengan session yang disimpannya. Isi alamat dan body bisa diganti siapa saja."],
+["Ulangan pelajaran 35: Apa beda 401 dan 403?",["401 belum dikenal, 403 tidak boleh","401 untuk staf, 403 untuk pelanggan","401 sementara, 403 selamanya"],0,"401 meminta orang login. 403 berarti orangnya sudah dikenal, jadi login pun tidak menolong."]
 ]
 </script>
 </section>

@@ -20,7 +20,7 @@
 
 <section id="pulihkan"><h2><span class="number">1.</span> <a href="../lessons/25-log-metrik-dan-p99.html#k-gangguan">Pulihkan dulu</a></h2>
 <table class="commands">
-<tr><td><code>docker logs toko-app &gt; gangguan.log 2&gt;&amp;1</code></td><td>Simpan bukti dulu: log ini, versi, dan jam kejadian</td></tr>
+<tr><td><code>sudo docker compose logs --no-log-prefix app &gt; ~/gangguan.log</code></td><td>Simpan bukti dulu: log ini, versi, dan jam kejadian</td></tr>
 </table>
 <ul class="checklist">
 <li>Tunjuk satu pemimpin. Lihat siapa yang kena, di halaman mana, dan sejak kapan.</li>
@@ -84,8 +84,8 @@
 </ul>
 <table class="commands">
 <tr><td><code>histogram_quantile(0.99, sum by (le, route) (rate(http_request_duration_seconds_bucket[5m])))</code></td><td>Di <a href="../lessons/25-log-metrik-dan-p99.html#k-metrik">Prometheus</a>: p99 per alamat selama 5 menit, dalam detik</td></tr>
-<tr><td><code>docker logs toko-app 2&gt;&amp;1 | jq -c 'select(.ms &gt; 1000)'</code></td><td>Di <a href="../lessons/25-log-metrik-dan-p99.html#k-log">log</a>: permintaan yang lebih dari satu detik</td></tr>
-<tr><td><code>docker logs toko-app 2&gt;&amp;1 | grep 3759431d</code></td><td>Semua baris dari satu <a href="../lessons/25-log-metrik-dan-p99.html#k-id">request ID</a></td></tr>
+<tr><td><code>sudo docker compose logs --no-log-prefix app | jq -c 'select(.ms &gt; 1000)'</code></td><td>Di <a href="../lessons/25-log-metrik-dan-p99.html#k-log">log</a>: permintaan yang lebih dari satu detik</td></tr>
+<tr><td><code>sudo docker compose logs --no-log-prefix app | grep 3759431d</code></td><td>Semua baris dari satu <a href="../lessons/25-log-metrik-dan-p99.html#k-id">request ID</a></td></tr>
 </table>
 </section>
 

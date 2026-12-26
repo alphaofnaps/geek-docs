@@ -75,7 +75,7 @@
 <tr><td><code>age -d -i backup-key.txt -o toko.dump toko.dump.age</code></td><td>Di laptop: <a href="../lessons/19-backup-database.html#k-kunci">buka dengan kunci rahasia</a>, lalu kirim ke server<span class="warning"><b>Hati-hati:</b> Kunci hilang berarti backup hilang. Simpan di dua tempat.</span></td></tr>
 <tr><td><code>db createdb -U postgres toko_restored</code></td><td>Buat database baru</td></tr>
 <tr><td><code>db pg_restore -U postgres -d toko_restored --single-transaction &lt; toko.dump</code></td><td><a href="../lessons/19-backup-database.html#k-restore">Pulihkan</a>: berhasil semua, atau tidak sama sekali<span class="warning"><b>Hati-hati:</b> Jangan menimpa yang rusak. Backupnya bisa bermasalah.</span></td></tr>
-<tr><td><code>db psql -U postgres -d toko_restored -c "SELECT count(*), sum(total), max(created_at) FROM orders"</code></td><td>Cocokkan jumlah, total, dan pesanan terakhir. Jika tidak wajar, berhenti</td></tr>
+<tr><td><code>db psql -U postgres -d toko_restored -c "SELECT count(*), sum(total), max(created_at) FROM ordering.orders"</code></td><td>Cocokkan jumlah, total, dan pesanan terakhir. Jika tidak wajar, berhenti. Tanpa modul dari pelajaran 41, tulis <code>orders</code> saja</td></tr>
 <tr><td><code>db psql -U postgres -c 'ALTER DATABASE toko RENAME TO toko_broken'</code></td><td>Sisihkan yang rusak. Jika ditolak, tutup psql yang masih terbuka</td></tr>
 <tr><td><code>db psql -U postgres -c 'ALTER DATABASE toko_restored RENAME TO toko'</code></td><td>Alihkan toko ke database yang pulih</td></tr>
 <tr><td><code>sudo docker compose start app</code></td><td>Nyalakan, buka halaman pesanan, lalu <a href="../lessons/19-backup-database.html#k-hilang">lengkapi yang hilang</a></td></tr>

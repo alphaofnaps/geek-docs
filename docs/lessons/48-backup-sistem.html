@@ -56,7 +56,7 @@
 <tr><th>Yang dibutuhkan</th><th>Jawaban hari itu</th><th>Hasil</th></tr>
 <tr><td>Data pesanan</td><td>Backup terkunci di penyimpanan luar, dibuat pukul 02.00</td><td>Ada, tertinggal 7 jam. Penyimpanannya berada di <b>akun penyedia yang sama</b> dengan server.</td></tr>
 <tr><td>Kunci pembuka backup</td><td>Pengelola password dan kertas di lemari Bu Ratna</td><td>Ada</td></tr>
-<tr><td>Foto produk</td><td>"Di server penyimpanan"</td><td>Hanya satu salinan</td></tr>
+<tr><td>Foto produk dan foto keluhan</td><td>"Di server penyimpanan"</td><td>Disalin tiap malam, tetapi di akun penyedia yang sama</td></tr>
 <tr><td>Image aplikasi</td><td>Di registry</td><td>Ada, jika registry tidak ikut mati</td></tr>
 <tr><td>Isi <code>.env</code> production</td><td>Di pengelola password, terakhir diubah setahun lalu</td><td>Tiga rahasia baru tidak ada</td></tr>
 <tr><td>Setelan server dan firewall</td><td>"Saya ingat," kata Bayu</td><td>Hanya di kepala satu orang</td></tr>
@@ -78,7 +78,7 @@
 <div class="scroll"><table>
 <tr><th>Benda</th><th>Contoh di Sudut Dapur</th><th>Disalin dengan</th></tr>
 <tr><td><b>Data</b></td><td>Database <code>toko</code></td><td>Base backup, WAL, dan dump harian</td></tr>
-<tr><td><b>File</b></td><td>Foto produk</td><td><code>rclone copy</code> ke penyedia lain, lalu ke disk offline</td></tr>
+<tr><td><b>File</b></td><td>Foto produk, dan foto keluhan yang terkunci</td><td><code>rclone copy</code> ke penyedia lain, lalu ke disk offline</td></tr>
 <tr><td><b>Konfigurasi</b></td><td><code>compose.yaml</code>, <code>Caddyfile</code>, firewall, jadwal cron</td><td>Repository Git, ditambah salinannya di luar layanan Git</td></tr>
 <tr><td><b>Rahasia</b></td><td>Isi <code>.env</code>, kunci penyedia pembayaran, kunci backup</td><td>Pengelola password, ditambah salinan terkunci</td></tr>
 <tr><td><b>Image</b></td><td>Aplikasi versi yang sedang berjalan, <code>postgres:17</code>, Caddy</td><td><code>docker save</code></td></tr>
@@ -92,13 +92,13 @@
 $ git bundle verify toko.bundle
 $ git clone toko.bundle toko-web</pre>
 <p>Image pun bisa hilang: registry mati, akun dihapus, atau versi lama dibersihkan. Membangun ulang dari kode lama belum tentu menghasilkan image yang sama. Simpan versi yang sedang berjalan sebagai file:</p>
-<pre>$ docker save toko-app:3.8.2 toko-db:17 caddy:2 \
+<pre>$ docker save toko-app:1.4.3120 toko-db:17 caddy:2 \
     | gzip &gt; images.tar.gz
 $ docker load &lt; images.tar.gz</pre>
 <p>Untuk rahasia, ekspor dari pengelola password lalu langsung kunci dengan kunci publik <code>age</code> yang sama dengan backup database. Hapus hasil ekspor yang belum terkunci:</p>
 <pre>$ age -r age1... -o secrets.env.age secrets.env
 $ rm secrets.env</pre>
-<p>Ketiganya, ditambah ekspor DNS dan panduan pemulihan, masuk satu folder bernama <b>paket pemulihan</b>, <code>recovery-kit/</code>. Bayu membuat folder baru setiap kali ada rilis yang mengubah server, dan paling sedikit sebulan sekali.</p>
+<p>Ketiganya, ditambah ekspor DNS dan panduan pemulihan, masuk satu folder bernama <b>paket pemulihan</b>, <code>recovery-kit/</code>. Setiap paket mendapat folder bertanggal sendiri di dalamnya, misalnya <code>recovery-kit/2030-11-12/</code>, karena skrip salinan offline menolak file lama yang berubah. Bayu membuat paket baru setiap kali ada rilis yang mengubah server, dan paling sedikit sebulan sekali.</p>
 <h4>Lingkaran yang mengunci diri sendiri</h4>
 <p>Periksa setiap akses dengan pertanyaan: "bisakah ini dibuka saat semua server mati?" Tiga jebakan yang sering lolos:</p>
 <ul>
@@ -151,7 +151,7 @@ Untung per jam   20%             = Rp12,5 juta</pre>
 <tr><td>Dua lokasi yang selalu aktif</td><td>Lebih dari Rp9 juta/bulan, ditambah berbulan-bulan mengubah aplikasi</td><td>Hampir nol</td><td>Hampir nol</td></tr>
 </table></div>
 <p>Baris kedua jelas sepadan. Baris ketiga menghemat Rp37,5 juta setiap kejadian, dengan biaya Rp108 juta setahun. Itu baru impas jika server hilang tiga kali dalam setahun. Jika toko tumbuh atau pusat data sering bermasalah, hitungannya diulang.</p>
-<p class="note"><b>Asal angka</b>: estimasi cerita. Untung 20% adalah anggapan. Rp92 ribu adalah sewa penyimpanan $5 di penyedia kedua dengan kurs Rp18.442. Rp9 juta kira-kira menyewa susunan server kedua yang sama dengan yang paling kecil saat ini.</p>
+<p class="note"><b>Asal angka</b>: estimasi cerita. Untung 20% adalah anggapan. Rp92 ribu adalah sewa penyimpanan $5 di penyedia kedua dengan kurs Rp18.442. Rp9 juta kira-kira menyewa seluruh susunan kedua: empat server, sekitar Rp5,3 juta, ditambah pemantauan, penyimpanan file, dan backup.</p>
 
 <h3 id="k-321">Aturan 3-2-1</h3>
 <p>Aturan yang mudah diingat untuk memeriksa susunan backup:</p>
@@ -165,8 +165,8 @@ Untung per jam   20%             = Rp12,5 juta</pre>
 <tr><th>Salinan</th><th>Letak</th><th>Isi</th><th>Tertinggal paling lama</th><th>Disimpan</th></tr>
 <tr><td>Asli</td><td>Server toko, penyedia pertama</td><td>Semuanya</td><td>-</td><td>-</td></tr>
 <tr><td>Online</td><td>Penyimpanan di <b>penyedia kedua</b>, dengan akun sendiri</td><td>Base backup dan WAL</td><td>5 menit</td><td>4 minggu</td></tr>
-<tr><td>Online</td><td>Tempat yang sama, bucket terpisah</td><td>Dump harian, foto, paket pemulihan</td><td>1 hari</td><td>Dump 30 hari</td></tr>
-<tr><td><b>Offline</b></td><td>Disk A di lemari terkunci kantor, disk B di rumah Bu Ratna</td><td>Dump harian, foto, paket pemulihan</td><td>5 hari</td><td>Dump 60 hari</td></tr>
+<tr><td>Online</td><td>Tempat yang sama, bucket terpisah</td><td>Dump harian, foto, paket pemulihan</td><td>1 hari</td><td>Dump 30 hari. Foto keluhan yang dihapus, 30 hari lagi.</td></tr>
+<tr><td><b>Offline</b></td><td>Disk A di lemari terkunci kantor, disk B di rumah Bu Ratna</td><td>Dump harian, foto, paket pemulihan</td><td>5 hari</td><td>Dump dan foto keluhan 60 hari</td></tr>
 </table></div>
 <p>Hitung dengan jujur. Dump di <code>/var/backups</code> server dan snapshot penyedia pertama tidak masuk hitungan, karena hilang bersama server atau akunnya. Dua bucket di satu akun juga hanya terhitung satu tempat.</p>
 <p>Aturan ini lebih tua daripada ransomware modern. Karena itu banyak tim menambah dua angka, menjadi <b>3-2-1-1-0</b>: satu salinan offline atau tidak bisa diubah, dan nol error saat diuji.</p>
@@ -188,16 +188,16 @@ Untung per jam   20%             = Rp12,5 juta</pre>
 <tr><td>Menimpa file dengan isi lain</td><td>Berhasil, tetapi menjadi versi baru. Versi lama tetap ada dan bisa dibaca.</td></tr>
 <tr><td>Menghapus tanpa menyebut versi</td><td>Berhasil, tetapi hanya menambah tanda "terhapus" di atas versi lama</td></tr>
 </table></div>
-<p>Baris kedua dan ketiga penting saat panik. Bucket yang tampak kosong atau penuh file rusak mungkin masih menyimpan versi yang sehat. Pilih mode yang tidak bisa dibuka oleh admin sekalipun, biasanya bernama <i>compliance</i>, dan mulai dengan masa kunci pendek. File yang terkunci setahun akan ditagih selama setahun.</p>
+<p>Ini cocok dengan <a href="https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html">dokumentasi Object Lock AWS</a>: hanya versi yang terkunci yang dilindungi, dan bucketnya harus menyimpan versi. Baris kedua dan ketiga penting saat panik. Bucket yang tampak kosong atau penuh file rusak mungkin masih menyimpan versi yang sehat. Pilih mode yang tidak bisa dibuka oleh admin sekalipun, biasanya bernama <i>compliance</i>. Mode lain, <i>governance</i>, masih bisa dilewati orang yang punya izin khusus. Batasnya: menghapus seluruh akun tetap menghapus isinya. Jaga akunnya, dan mulai dengan masa kunci pendek. File yang terkunci setahun akan ditagih selama setahun.</p>
 <p>Penyedia kedua yang dipakai Sudut Dapur belum punya fitur ini. Bayu mencatatnya sebagai alasan meninjau ulang penyedia. Sementara itu, tugas "tidak bisa dijangkau" dipegang oleh disk offline.</p>
 <h4>Disk offline: jadwal dan aturannya</h4>
 <div class="scroll"><table>
 <tr><th>Hal</th><th>Keputusan</th></tr>
 <tr><td>Jadwal</td><td>Senin pukul 10.00 WIB dengan disk A, Kamis pukul 10.00 WIB dengan disk B</td></tr>
-<tr><td>Isi</td><td>Semua dump harian yang belum ada di disk itu, foto produk, dan paket pemulihan</td></tr>
+<tr><td>Isi</td><td>Semua dump harian yang belum ada di disk itu, foto produk, foto keluhan yang terkunci, dan paket pemulihan</td></tr>
 <tr><td>Letak</td><td>Disk A di lemari terkunci kantor, disk B di rumah Bu Ratna. Tidak pernah tercolok bersamaan.</td></tr>
 <tr><td>Alat</td><td>Laptop khusus backup dengan skrip <code>offline-copy.sh</code>. Laptop itu tidak punya akses ke server.</td></tr>
-<tr><td>Masa simpan</td><td>60 hari di tiap disk</td></tr>
+<tr><td>Masa simpan</td><td>60 hari untuk dump dan foto keluhan. Foto produk tidak dibuang.</td></tr>
 <tr><td>Petugas</td><td>Bayu. Penggantinya Dimas. Keduanya mengisi buku catatan di lemari.</td></tr>
 </table></div>
 <p>Mengapa RPO-nya 5 hari, padahal disalin dua kali seminggu? Hitung kasus terburuknya. Salinan Kamis memuat dump Kamis pukul 02.00. Jika semuanya rusak Senin pukul 09.59, sebelum salinan berikutnya, yang hilang 4 hari 8 jam. Hitung dari <b>waktu dump dibuat</b>, bukan dari waktu disalin.</p>
@@ -221,12 +221,14 @@ mountpoint -q "$disk" || {
   echo "GAGAL: $disk belum terpasang"; exit 1; }
 source_bucket=offsite:sudut-dapur-backup
 cd "$disk"
-mkdir -p database photos recovery-kit
+mkdir -p database photos complaints recovery-kit
 
 # 1. Hanya menambah. File lama tidak boleh berubah.
 rclone copy --immutable --max-age 8d \
   "$source_bucket" database --include 'toko-*.dump.age'
 rclone copy --immutable offsite:sudut-dapur-photos photos
+rclone copy --immutable --max-age 60d \
+  offsite:sudut-dapur-complaints/current complaints
 rclone copy --immutable \
   "$source_bucket/recovery-kit" recovery-kit
 
@@ -245,15 +247,15 @@ size=$(stat -c %s "$newest")
 
 # 3. Catat sidik jari file baru, lalu baca ulang semuanya
 touch SHA256SUMS
-find database photos recovery-kit -type f | sort |
+find database photos complaints recovery-kit -type f | sort |
 while read -r file; do
   grep -qF "  $file" SHA256SUMS ||
     sha256sum "$file" &gt;&gt; SHA256SUMS
 done
 sha256sum --quiet -c SHA256SUMS
 
-# 4. Setelah semua lolos, buang dump yang lewat 60 hari
-find database -name '*.age' -mtime +59 -print -delete |
+# 4. Setelah semua lolos, buang yang lewat 60 hari
+find database complaints -type f -mtime +59 -print -delete |
 while read -r file; do
   grep -vF "  $file" SHA256SUMS &gt; SHA256SUMS.new
   mv SHA256SUMS.new SHA256SUMS
@@ -264,12 +266,13 @@ echo "OK $newest, $count backup. Lepas disk ini sekarang."</pre>
 <p>Pasang disknya, jalankan, lalu lepas:</p>
 <pre>$ sudo mount /dev/disk/by-label/BACKUP-A /mnt/backup-a
 $ sudo ./offline-copy.sh /mnt/backup-a
-OK database/toko-20261225T190000Z.dump.age, 5 backup. Lepas disk ini sekarang.
+OK database/toko-20301130T190000Z.dump.age, 5 backup. Lepas disk ini sekarang.
 $ sudo umount /mnt/backup-a</pre>
 <p>Langkah 2 menangkap tiga keadaan yang mudah terlewat. Kami mencoba dua yang paling berbahaya, yaitu dump berisi data acak dan dump yang tiba-tiba kecil:</p>
-<pre>GAGAL: database/toko-20261226T084011Z.dump.age bukan file age
-GAGAL: database/toko-20261226T084011Z.dump.age hanya 30107544 dari 328830970 byte</pre>
+<pre>GAGAL: database/toko-20301130T190000Z.dump.age bukan file age
+GAGAL: database/toko-20301130T190000Z.dump.age hanya 30107544 dari 328830970 byte</pre>
 <p>Pemeriksaan ini murah, karena tidak butuh kunci pembuka. Batasnya: file yang ukurannya wajar belum tentu berisi data yang benar. Untuk itu tetap ada <a href="#k-latihan">latihan pemulihan</a>. Jika skrip gagal, jangan hapus versi lama. File yang mencurigakan tetap di disk, dan skrip akan terus gagal sampai seseorang memeriksanya.</p>
+<p>Foto keluhan disalin dari bucket backup, tempat isinya sudah dikunci oleh <code>offsite-locked</code> dari <a href="28-menyimpan-file.html#k-backup">pelajaran 28</a>. Laptop menyalin file yang terkunci itu apa adanya, tanpa memegang passwordnya. Umurnya dihitung sejak foto diunggah: yang lebih tua dari 60 hari tidak disalin, dan yang sudah ada dibuang. Pembuangan hanya terjadi saat disknya tercolok, seminggu sekali. Jadi salinan yang lewat 60 hari bisa tinggal sampai <b>sekitar 67 hari</b>.</p>
 <p>Dump dan rahasia di disk sudah terkunci dengan <code>age</code>, jadi disk yang hilang di jalan tidak membocorkan data pelanggan. <b>Jangan menyimpan kunci pembukanya bersama disk.</b></p>
 <div class="quote"><b>Dimas <span>Developer</span></b>Mencolok disk dua kali seminggu terasa kuno. Lalu saya coba menghapus semua backup online di tempat uji, dengan kunci milik admin. Cukup satu perintah.</div>
 
@@ -284,25 +287,27 @@ GAGAL: database/toko-20261226T084011Z.dump.age hanya 30107544 dari 328830970 byt
 <tr><th>Dipakai oleh</th><th>Boleh</th><th>Kalau dicuri</th></tr>
 <tr><td>Skrip dump harian di server</td><td>Menambah file, jika penyedia mendukungnya</td><td>Tidak bisa membaca atau menghapus. File lama masih bisa tertimpa jika bucket tidak menyimpan versi.</td></tr>
 <tr><td>pgBackRest di server database</td><td>Membaca, menulis, dan menghapus di <b>bucketnya sendiri</b></td><td>Base backup dan WAL bisa dihapus</td></tr>
-<tr><td>Laptop backup</td><td>Hanya membaca</td><td>Isinya masih terkunci dengan <code>age</code></td></tr>
+<tr><td>Laptop backup</td><td>Hanya membaca</td><td>Isinya masih terkunci, kecuali foto produk</td></tr>
+<tr><td>Penyalin foto di <code>app-1</code></td><td>Dua bucket backup foto saja</td><td>Salinan foto bisa dirusak. Backup database tidak tersentuh.</td></tr>
 <tr><td>Server latihan</td><td>Hanya membaca</td><td>Isi backup terbaca, karena server itu juga memegang password pgBackRest. Hapus server dan kuncinya setelah latihan.</td></tr>
 <tr><td>Admin penyimpanan</td><td>Semuanya</td><td>Semua salinan online hilang. Dipakai hanya dengan verifikasi dua langkah, dari perangkat bersih.</td></tr>
 </table></div>
 <p>Dalam uji kami, laptop yang mencoba menghapus dump langsung ditolak dengan <code>403 AccessDenied</code>. Perhatikan baris kedua dan terakhir: selalu ada kunci yang bisa menghapus backup online. Itulah alasan disk offline tetap diperlukan.</p>
 
 <h3 id="k-enkripsi">Enkripsi dan penyimpanan kuncinya</h3>
-<p>Setiap salinan yang keluar dari server dikunci. Sekarang ada dua kunci, dengan sifat yang berbeda:</p>
+<p>Setiap salinan yang memuat data pelanggan atau rahasia dikunci sebelum keluar dari server. Foto produk tidak perlu, karena memang untuk umum. Sekarang ada tiga kunci, dengan sifat yang berbeda:</p>
 <div class="scroll"><table>
 <tr><th>Salinan</th><th>Cara mengunci</th><th>Apakah server bisa membukanya?</th></tr>
 <tr><td>Dump harian, <code>secrets.env.age</code></td><td><code>age</code>, kunci publik dan kunci rahasia, seperti di <a href="19-backup-database.html#k-kunci">pelajaran 19</a></td><td>Tidak. Server hanya memegang kunci publik.</td></tr>
 <tr><td>Base backup dan WAL</td><td>Satu password panjang milik pgBackRest, <code>repo1-cipher-pass</code></td><td>Ya. pgBackRest harus membaca catatannya sendiri.</td></tr>
+<tr><td>Foto keluhan</td><td>Password <code>rclone crypt</code>, seperti di <a href="28-menyimpan-file.html#k-backup">pelajaran 28</a></td><td>Ya, <code>app-1</code> menyimpannya</td></tr>
 </table></div>
-<p>Kunci yang hilang berarti backup yang hilang. Simpan kunci rahasia <code>age</code> dan password pgBackRest di dua tempat yang <b>tidak bergantung pada toko</b>:</p>
+<p>Kunci yang hilang berarti backup yang hilang. Simpan kunci rahasia <code>age</code>, password pgBackRest, dan password <code>rclone crypt</code> di dua tempat yang <b>tidak bergantung pada toko</b>:</p>
 <ul>
 <li>pengelola password, yang bisa dibuka Bayu dan Dimas dari perangkat mana pun;</li>
 <li>dua lembar kertas dalam amplop bersegel, satu di kantor dan satu di rumah Bu Ratna, di laci terkunci yang berbeda dari tempat disknya.</li>
 </ul>
-<p>Saat kunci diganti, kunci lama tetap disimpan selama masih ada backup yang terkunci dengannya, yaitu 60 hari. Beri tanggal di tiap kunci. Pada setiap latihan, buka backup dengan kunci dari <b>kertas</b>. Salah satu huruf yang tertulis keliru lebih baik ketahuan saat latihan.</p>
+<p>Saat kunci diganti, kunci lama tetap disimpan selama masih ada backup yang terkunci dengannya, yaitu sekitar 67 hari. Beri tanggal di tiap kunci. Pada setiap latihan, buka backup dengan kunci dari <b>kertas</b>. Salah satu huruf yang tertulis keliru lebih baik ketahuan saat latihan.</p>
 
 <h3 id="k-wal">Base backup dan WAL: kehilangan menit, bukan hari</h3>
 <p>Dump harian tidak akan pernah memenuhi RPO 5 menit. <a href="19-backup-database.html#k-pitr">Pelajaran 19</a> sudah memperkenalkan jalan lainnya, yang saat itu belum sepadan:</p>
@@ -347,7 +352,7 @@ pg1-path=/var/lib/postgresql/data</pre>
       -c archive_command='pgbackrest --stanza=toko archive-push %p'
     environment:
       POSTGRES_DB: toko
-      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_PASSWORD: ${DB_ADMIN_PASSWORD}
       PGBACKREST_REPO1_S3_KEY: ${BACKUP_KEY}
       PGBACKREST_REPO1_S3_KEY_SECRET: ${BACKUP_KEY_SECRET}
       PGBACKREST_REPO1_CIPHER_PASS: ${BACKUP_CIPHER_PASS}
@@ -381,7 +386,7 @@ stanza: toko
             database size: 2.4GB, database backup size: 2.4GB
             repo1: backup set size: 484.6MB, backup size: 484.6MB</pre>
 <p><code>check</code> mengirim satu file WAL sungguhan dan memastikan file itu sampai. Jalankan setiap kali pengaturan backup atau kunci aksesnya berubah.</p>
-<p class="note"><b>Stanza</b>: nama yang dipakai pgBackRest untuk satu database beserta backupnya. <b>Yang diuji</b>: data latihan yang diperbesar menjadi 6 juta pesanan, sebanyak data toko di cerita, dengan penyimpanan S3 tiruan di satu laptop.</p>
+<p class="note"><b>Stanza</b>: nama yang dipakai pgBackRest untuk satu database beserta backupnya. <b>Yang diuji</b>: data latihan yang diperbesar menjadi 6 juta pesanan, sebanyak data toko di cerita, dengan penyimpanan S3 tiruan di satu laptop. Jam di hasil pgBackRest adalah jam uji kami. Nama dump di halaman ini mengikuti tanggal data latihan.</p>
 <h4>Jadwal backup</h4>
 <p><b>Backup penuh</b> menyalin semuanya. <b>Backup selisih</b> (<code>diff</code>) hanya menyalin file yang berubah sejak backup penuh terakhir, dan tetap membutuhkan backup penuh itu. Tanpa backup baru, pemulihan harus memutar ulang WAL berminggu-minggu. Skrip <code>/usr/local/sbin/backup-db.sh</code>:</p>
 <pre>#!/usr/bin/env bash
@@ -527,7 +532,7 @@ Backup online rusak    : 24 jam, data 5 hari
 <h4>Membuka disk offline tanpa jaringan</h4>
 <p>Latihan ini dilakukan di laptop backup, dengan container yang tidak punya jaringan. Data pelanggan tidak bisa keluar, dan kamu membuktikan bahwa tidak ada yang diam-diam mengambil sesuatu dari internet:</p>
 <pre>$ age -d -i backup-key.txt -o toko.dump \
-    /mnt/backup-a/database/toko-20261225T190000Z.dump.age
+    /mnt/backup-a/database/toko-20301130T190000Z.dump.age
 $ docker run -d --name restore-drill --network none \
     -e POSTGRES_PASSWORD=latihan postgres:17
 $ docker cp toko.dump restore-drill:/tmp/
@@ -536,7 +541,8 @@ $ docker exec -u postgres restore-drill \
     pg_restore -d toko --no-owner --no-privileges \
     -j 4 /tmp/toko.dump
 $ docker exec -u postgres restore-drill psql toko -c \
-    "SELECT count(*), sum(total), max(created_at) FROM orders"
+    "SELECT count(*), sum(total), max(created_at)
+     FROM ordering.orders"
   count  |     sum      |              max              
 ---------+--------------+-------------------------------
  6000001 | 926387470500 | 2030-11-30 16:59:43.792267+00
@@ -588,7 +594,7 @@ FROM pg_stat_archiver;</pre>
 <p><b>Bahayanya ada pada lamanya.</b> PostgreSQL tidak membuang WAL yang belum terkirim. Jika penyimpanan luar mati berhari-hari, disk server database bisa penuh, dan toko ikut mati karena backupnya. Jadi awasi sisa disk, dan jangan mengakali dengan membuat <code>archive_command</code> yang selalu berhasil. Rantai WAL akan putus tanpa ada yang tahu.</p>
 
 <h3 id="k-hapus">Data yang sudah diminta dihapus</h3>
-<p>Backup menyimpan pelanggan yang datanya sudah <a href="47-hapus-data-pelanggan.html">dihapus dari toko</a>, paling lama 60 hari di disk offline. Setelah memulihkan backup, jalankan lagi semua penghapusan yang tercatat sesudah backup itu dibuat. Daftar permintaannya harus disimpan terpisah dari database, misalnya di paket pemulihan. Kalau tidak, daftar itu ikut kembali ke masa lalu.</p>
+<p>Backup menyimpan pelanggan yang datanya sudah <a href="47-hapus-data-pelanggan.html">dihapus dari toko</a>, paling lama sekitar 67 hari di disk offline: 60 hari masa simpan, ditambah sampai tujuh hari menunggu disk itu dicolok lagi. Pelajaran 47 menjanjikan 70 hari kepada pelanggan. Setelah memulihkan backup, jalankan lagi semua penghapusan yang tercatat sesudah backup itu dibuat. Daftar permintaannya harus disimpan terpisah dari database, misalnya di paket pemulihan. Kalau tidak, daftar itu ikut kembali ke masa lalu.</p>
 
 <h3 id="k-hasil">Yang berubah di Sudut Dapur</h3>
 <div class="scroll"><table>
@@ -613,46 +619,46 @@ FROM pg_stat_archiver;</pre>
 <section id="kuis"><h2>Kuis</h2>
 <script type="application/json">
 [
-["Apa beda backup sistem dari backup database?",["Backup sistem dibuat lebih sering","Backup sistem mengembalikan toko yang bisa menerima pesanan","Backup sistem hanya berisi snapshot disk"],1,"Data saja tidak cukup. Aplikasi, rahasia, konfigurasi, DNS, dan akses akun juga dibutuhkan."],
+["Apa beda backup sistem dari backup database?",["Backup sistem menyalin database yang sama, tetapi lebih sering","Backup sistem mengembalikan toko yang bisa menerima pesanan","Backup sistem hanya berisi snapshot disk"],1,"Data saja tidak cukup. Aplikasi, rahasia, konfigurasi, DNS, dan akses akun juga dibutuhkan."],
 ["Mana yang boleh hilang tanpa menghalangi toko hidup lagi?",["Isi .env production","Catatan DNS","Cache di Redis"],2,"Cache terisi lagi dengan sendirinya dari database."],
-["Akun domain memakai email di domain toko sendiri. Apa bahayanya?",["Saat DNS mati, email pemulihan password tidak sampai","Domain tidak bisa diperpanjang otomatis","Pelanggan bisa melihat alamat email itu"],0,"Akses untuk memulihkan tidak boleh bergantung pada hal yang sedang mati."],
-["Mengapa image aplikasi ikut disimpan sebagai file?",["Agar aplikasi berjalan lebih cepat","Registry bisa mati, dan membangun ulang belum tentu sama","Docker hanya menerima image dari file"],1,"docker save menyimpan versi yang sedang berjalan, dan docker load memuatnya kembali tanpa registry."],
-["Apa gunanya git bundle di paket pemulihan?",["Memuat seluruh riwayat dalam satu file yang bisa di-clone tanpa internet","Mengunci repository dengan password","Mengirim commit ke layanan Git lain"],0,"Dengan bundle, kode dan konfigurasi tidak bergantung pada layanan Git."],
+["Akun domain memakai email di domain toko sendiri. Apa bahayanya?",["Saat DNS mati, email pemulihan password tidak sampai","Domain tidak bisa diperpanjang otomatis oleh penyedianya","Pelanggan bisa melihat alamat email itu"],0,"Akses untuk memulihkan tidak boleh bergantung pada hal yang sedang mati."],
+["Mengapa image aplikasi ikut disimpan sebagai file?",["Image dari file berjalan lebih cepat daripada dari registry","Registry bisa mati, dan membangun ulang belum tentu sama","Docker hanya menerima image dari file"],1,"docker save menyimpan versi yang sedang berjalan, dan docker load memuatnya kembali tanpa registry."],
+["Apa gunanya git bundle di paket pemulihan?",["Menyimpan seluruh riwayat dalam satu file","Mengunci repository dengan password","Mengirim setiap commit ke layanan Git cadangan"],0,"File itu bisa di-clone tanpa internet, jadi kode dan konfigurasi tidak bergantung pada layanan Git."],
 ["Apa arti RTO 4 jam?",["Backup dibuat setiap 4 jam","Data 4 jam terakhir boleh hilang","Toko boleh mati paling lama 4 jam"],2,"RTO mengukur lama mati. Data yang hilang diukur dengan RPO."],
 ["Backup terakhir pukul 02.00, server hilang pukul 09.00. Angka mana yang dilampaui jika targetnya 5 menit?",["RPO","RTO","TTL"],0,"Data tujuh jam hilang. RPO membatasi seberapa jauh ke belakang data boleh hilang."],
-["Siapa yang menentukan RTO dan RPO?",["DevOps, karena mengurus server","Pemilik toko, setelah melihat akibat dan biayanya","Penyedia server, lewat kontraknya"],1,"Ini keputusan bisnis. Tim teknis menyediakan pilihan dan harganya."],
-["Bagaimana cara bertanya yang membantu Bu Ratna memutuskan?",["Berapa RPO yang Ibu inginkan?","Apakah Ibu mau data tidak pernah hilang?","Kalau 35 pesanan terakhir hilang, bisakah kita mencocokkannya?"],2,"Tanyakan akibatnya dan sebutkan harganya. Jika hanya ditanya angka, jawabannya selalu nol."],
-["Mengapa Sudut Dapur punya dua baris RTO dan RPO?",["Kejadian yang berbeda dipulihkan dari salinan yang berbeda","Setiap server harus punya target sendiri","Baris kedua hanya berlaku saat promo"],0,"Server hilang dipulihkan dari WAL. Jika semua yang online rusak, yang tersisa disk offline."],
-["Server cadangan menghemat Rp37,5 juta per kejadian, dengan biaya Rp108 juta setahun. Apa kesimpulannya?",["Langsung sepadan","Baru impas jika kejadiannya sekitar tiga kali setahun","Tidak pernah sepadan untuk toko mana pun"],1,"Bandingkan biaya setahun dengan kerugian yang dihindari, lalu ulangi saat keadaannya berubah."],
+["Siapa yang menentukan RTO dan RPO?",["DevOps, karena paling tahu batas kemampuan servernya","Pemilik toko, setelah melihat akibat dan biayanya","Penyedia server, lewat jaminan di kontraknya"],1,"Ini keputusan bisnis. Tim teknis menyediakan pilihan dan harganya."],
+["Bagaimana cara bertanya yang membantu Bu Ratna memutuskan?",["Berapa menit RPO yang Ibu inginkan untuk database kita?","Apakah Ibu mau data tidak pernah hilang?","Kalau 35 pesanan terakhir hilang, bisakah kita mencocokkannya?"],2,"Tanyakan akibatnya dan sebutkan harganya. Jika hanya ditanya angka, jawabannya selalu nol."],
+["Mengapa Sudut Dapur punya dua baris RTO dan RPO?",["Tiap kejadian dipulihkan dari salinan yang berbeda","Server aplikasi dan server database punya target sendiri","Baris kedua hanya berlaku saat promo"],0,"Server hilang dipulihkan dari WAL. Jika semua yang online rusak, yang tersisa disk offline."],
+["Server cadangan menghemat Rp37,5 juta per kejadian, dengan biaya Rp108 juta setahun. Apa kesimpulannya?",["Langsung sepadan, bahkan untuk satu kejadian setahun","Baru impas pada sekitar tiga kejadian setahun","Tidak pernah sepadan untuk toko mana pun"],1,"Bandingkan biaya setahun dengan kerugian yang dihindari, lalu ulangi saat keadaannya berubah."],
 ["Apa arti 3-2-1?",["Tiga server, dua database, satu admin","Tiga hari, dua minggu, satu bulan masa simpan","Tiga salinan, dua jenis media, satu di lokasi lain"],2,"Satu salinan asli dan dua cadangan, sehingga satu kejadian tidak menghilangkan semuanya."],
 ["Snapshot dan dump tinggal di akun penyedia yang sama dengan server. Bagaimana menghitungnya?",["Tidak dihitung sebagai salinan terpisah","Dihitung sebagai dua salinan","Dihitung jika snapshot dibuat harian"],0,"Satu akun yang terkunci atau dibobol menghilangkan semuanya sekaligus."],
 ["Mengapa salinan offline tahan terhadap ransomware?",["Karena ukurannya lebih kecil","Karena tidak bisa dijangkau lewat jaringan","Karena formatnya tidak dikenal penyerang"],1,"Penyerang menghapus atau mengunci backup yang bisa dijangkaunya."],
-["Admin menimpa file di bucket dengan object lock. Apa yang terjadi?",["Penimpaan selalu ditolak","File lama hilang selamanya","Muncul versi baru, dan versi lama tetap ada"],2,"Yang dikunci adalah versinya. Bucket yang tampak rusak mungkin masih menyimpan versi sehat."],
-["Apa kelemahan disk offline dibanding object lock?",["Tertinggal beberapa hari dan bergantung pada orang","Bisa dihapus dengan kunci akses admin","Tidak bisa menyimpan file terenkripsi"],0,"Karena itu jadwalnya dicatat, dan ada petugas pengganti."],
-["Disk disalin Senin dan Kamis pukul 10.00, dump dibuat pukul 02.00. Mengapa RPO-nya 5 hari?",["Karena disk rusak setelah lima hari","Dari dump Kamis sampai Senin sebelum disalin ada 4 hari 8 jam","Karena dump disimpan lima hari di server"],1,"Umur data dihitung dari saat dump dibuat, bukan dari saat disalin."],
+["Admin menimpa file di bucket dengan object lock. Apa yang terjadi?",["Penimpaan ditolak dengan pesan AccessDenied","File lama hilang selamanya","Muncul versi baru, dan versi lama tetap ada"],2,"Yang dikunci adalah versinya. Bucket yang tampak rusak mungkin masih menyimpan versi sehat."],
+["Apa kelemahan disk offline dibanding object lock?",["Tertinggal beberapa hari dan bergantung pada orang","Bisa dihapus dari jauh dengan kunci akses admin","Tidak bisa menyimpan file terenkripsi"],0,"Karena itu jadwalnya dicatat, dan ada petugas pengganti."],
+["Disk disalin Senin dan Kamis pukul 10.00, dump dibuat pukul 02.00. Mengapa RPO-nya 5 hari?",["Dari penyalinan Kamis sampai penyalinan Senin ada 5 hari penuh","Dari dump Kamis sampai Senin sebelum disalin ada 4 hari 8 jam","Karena dump disimpan lima hari di server"],1,"Umur data dihitung dari saat dump dibuat, bukan dari saat disalin. Jarak antara kedua penyalinan itu sendiri hanya 4 hari."],
 ["Mengapa dua disk dipakai bergantian?",["Agar proses menyalin dua kali lebih cepat","Agar tiap disk hanya menyimpan separuh data","Agar tidak semua salinan offline tersambung bersamaan"],2,"Jika laptop terinfeksi saat satu disk tercolok, disk lainnya tetap aman."],
-["Foto di penyimpanan online rusak, lalu disalin dengan rclone sync. Apa hasilnya?",["Salinan bagus di disk tertimpa, dan exit code-nya 0","rclone menolak dan menampilkan error","Foto lama disimpan sebagai versi kedua"],0,"sync membuat tujuan sama persis dengan asalnya, termasuk kerusakannya."],
-["rclone copy --immutable melaporkan \"immutable file modified\". Apa yang kamu lakukan?",["Mengulang tanpa --immutable","Menyelidiki sebelum mencolok disk lain","Menghapus file lama di disk"],1,"File backup seharusnya tidak pernah berubah. Perubahan itu tanda ada yang salah."],
+["Foto di penyimpanan online rusak, lalu disalin dengan rclone sync. Apa hasilnya?",["Salinan bagus di disk tertimpa, dan exit code-nya 0","Foto rusak ditolak, dan rclone berhenti dengan exit code 6","Foto lama disimpan sebagai versi kedua"],0,"sync membuat tujuan sama persis dengan asalnya, termasuk kerusakannya."],
+["rclone copy --immutable melaporkan \"immutable file modified\". Apa yang kamu lakukan?",["Mengulang perintahnya tanpa --immutable","Menyelidiki sebelum mencolok disk lain","Menghapus file lama di disk"],1,"File backup seharusnya tidak pernah berubah. Perubahan itu tanda ada yang salah."],
 ["Kunci akses apa yang diberikan kepada laptop backup?",["Kunci admin penyimpanan","Kunci yang sama dengan server","Kunci yang hanya boleh membaca"],2,"Laptop hanya mengambil salinan, jadi tidak perlu bisa mengubah atau menghapusnya."],
-["Mengapa akun penyimpanan backup dipisah dari akun server?",["Satu akun yang dibobol tidak bisa menghapus keduanya","Agar tagihannya lebih murah","Karena S3 mewajibkannya"],0,"Pisahkan penyedia, akun, dan kunci akses."],
-["Di mana kunci pembuka backup disimpan?",["Di disk offline, di samping backupnya","Di server database saja","Di pengelola password dan di kertas, terpisah dari disk"],2,"Kunci harus bisa diambil saat server mati, tetapi tidak boleh ikut dicuri bersama disk."],
-["Kunci age diganti hari ini. Kapan kunci lama boleh dibuang?",["Segera setelah kunci baru dibuat","Setelah semua backup yang terkunci dengannya kedaluwarsa","Setelah server dinyalakan ulang"],1,"Backup lama tetap membutuhkan kunci lama."],
+["Mengapa akun penyimpanan backup dipisah dari akun server?",["Satu akun yang dibobol tidak bisa menghapus keduanya","Agar tagihan penyimpanannya menjadi lebih murah","Karena S3 hanya menerima akun dari penyedia lain"],0,"Pisahkan penyedia, akun, dan kunci akses."],
+["Di mana kunci pembuka backup disimpan?",["Di disk offline, di samping backup yang dikuncinya","Di server database, agar pemulihan bisa otomatis","Di pengelola password dan di kertas, terpisah dari disk"],2,"Kunci harus bisa diambil saat server mati, tetapi tidak boleh ikut dicuri bersama disk."],
+["Kunci age diganti hari ini. Kapan kunci lama boleh dibuang?",["Segera setelah kunci baru dibuat dan dicetak","Setelah semua backup yang terkunci dengannya kedaluwarsa","Setelah backup pertama dengan kunci baru berhasil dibuat"],1,"Backup lama tetap membutuhkan kunci lama."],
 ["Pengaturan mana yang membatasi data yang hilang saat toko sepi?",["archive_timeout","repo1-retention-full","compress-type"],0,"File WAL yang belum penuh tetap dikirim paling lambat setiap lima menit."],
 ["Satu file WAL di tengah hilang. Apa akibatnya?",["Hanya satu pesanan yang hilang","PostgreSQL membuatnya ulang dari dump","WAL sesudahnya tidak bisa dipakai"],2,"Pemutaran ulang membutuhkan rangkaian WAL yang tidak putus."],
 ["Exit code pgbackrest verify adalah 0. Apakah backupnya pasti sehat?",["Ya, 0 selalu berarti sehat","Belum, baca juga status di laporannya","Tidak, 0 berarti ada yang rusak"],1,"Dalam uji kami, backup yang dirusak tetap menghasilkan exit code 0, tetapi laporannya berisi status: error."],
-["Mengapa dump harian tetap dibuat walaupun sudah ada WAL?",["Dibuat dengan cara berbeda, dan mudah dibawa ke tempat lain","Dump lebih baru daripada WAL","pgBackRest membutuhkan dump untuk memulihkan"],0,"Masalah di satu alat tidak mengenai yang lain, dan dump bisa dibuka di versi PostgreSQL yang lebih baru."],
+["Mengapa dump harian tetap dibuat walaupun sudah ada WAL?",["Dibuat dengan cara berbeda dan mudah dibawa","Dump lebih baru daripada WAL","pgBackRest membutuhkan dump untuk memulihkan"],0,"Masalah di satu alat tidak mengenai yang lain, dan dump bisa dibuka di versi PostgreSQL yang lebih baru."],
 ["Pesanan terhapus pukul 15:52:17 WIB. Target PITR mana yang benar?",["2026-12-26 15:52:14+00","2026-12-26 15:52:20+07","2026-12-26 15:52:14+07"],2,"Pilih saat sebelum kesalahan, dan tulis zona waktunya."],
-["Apa peran server cadangan dibanding backup?",["Mempercepat pemulihan, tetapi tidak menggantikan backup","Menggantikan backup sepenuhnya","Hanya berguna untuk menyimpan log"],0,"Cadangan yang terus mengikuti juga mengikuti penghapusan yang salah."],
-["Mengapa pekerja pengirim email dinyalakan paling akhir?",["Karena membutuhkan server terbesar","Tugas yang sudah selesai bisa tercatat belum dikirim lagi","Karena email tidak penting bagi pelanggan"],1,"Database kembali ke masa lalu, jadi daftar tugasnya harus diperiksa dulu."],
+["Apa peran server cadangan dibanding backup?",["Mempercepat pemulihan, tetapi tidak menggantikan backup","Menggantikan backup, karena datanya selalu terbaru","Hanya berguna untuk menyimpan log"],0,"Cadangan yang terus mengikuti juga mengikuti penghapusan yang salah."],
+["Mengapa pekerja pengirim email dinyalakan paling akhir?",["Pekerja itu membutuhkan server yang paling besar","Tugas yang sudah selesai bisa tercatat belum dikirim lagi","Pekerja itu baru bisa menyala setelah cache Redis terisi penuh"],1,"Database kembali ke masa lalu, jadi daftar tugasnya harus diperiksa dulu."],
 ["Kapan TTL DNS diturunkan?",["Tepat setelah server hilang","Setelah DNS diarahkan ke server baru","Jauh sebelum kejadian"],2,"Jawaban lama dengan TTL panjang sudah telanjur disimpan browser dan penyedia internet."],
 ["Apa ukuran panduan pemulihan yang baik?",["Orang lain bisa mengerjakannya tanpa penulisnya","Memuat semua password agar cepat","Hanya disimpan di wiki toko agar selalu baru"],0,"Panduan ditulis untuk orang yang lelah dan terburu-buru. Rahasia cukup disebut letaknya."],
-["Server latihan dipulihkan dengan pengaturan production. Apa yang harus dicegah?",["Server itu membaca backup","Server itu mengirim WAL ke arsip production","Server itu memakai PostgreSQL 17"],1,"Matikan pengarsipan, dan pakai kunci akses yang hanya bisa membaca."],
-["Latihan penuh selesai 6 jam 10 menit, targetnya 4 jam. Apa artinya?",["Latihan tidak perlu diulang","RTO otomatis menjadi 6 jam","Target belum tercapai, dan penyebabnya kini diketahui"],2,"Perbaiki caranya, atau minta pemilik toko menerima angka yang lebih longgar."],
+["Server latihan dipulihkan dengan pengaturan production. Apa yang harus dicegah?",["Server itu membaca backup dari bucket production","Server itu mengirim WAL ke arsip production","Server itu memakai PostgreSQL 17"],1,"Matikan pengarsipan, dan pakai kunci akses yang hanya bisa membaca."],
+["Latihan penuh selesai 6 jam 10 menit, targetnya 4 jam. Apa artinya?",["Latihannya gagal, jadi hasilnya tidak bisa dipakai","RTO otomatis berubah menjadi 6 jam 10 menit","Target belum tercapai, dan penyebabnya kini diketahui"],2,"Perbaiki caranya, atau minta pemilik toko menerima angka yang lebih longgar."],
 ["Penyimpanan luar mati berhari-hari. Apa bahayanya bagi server database?",["Disk penuh oleh WAL yang belum terkirim","Data di database terhapus","Replica berubah menjadi database utama"],0,"PostgreSQL menyimpan WAL sampai berhasil dikirim."],
-["Apa yang dilakukan setelah memulihkan backup lama, terkait pelanggan yang datanya sudah dihapus?",["Tidak ada, karena sudah pernah dihapus","Menjalankan lagi penghapusan yang tercatat sesudah backup itu","Menghapus semua pelanggan lama"],1,"Data mereka ikut kembali bersama backup."],
+["Apa yang dilakukan setelah memulihkan backup lama, terkait pelanggan yang datanya sudah dihapus?",["Tidak ada, karena penghapusannya sudah pernah dikerjakan","Mengulang penghapusan yang tercatat sesudah backup itu","Meminta setiap pelanggan mengirim permintaannya lagi"],1,"Data mereka ikut kembali bersama backup."],
 ["Ulangan pelajaran 19: mengapa replica bukan backup?",["Replica hanya menyimpan sebagian tabel","Replica tidak bisa dibaca","Penghapusan yang salah ikut tersalin ke sana"],2,"Replica mengikuti database utama, termasuk kesalahannya."],
-["Ulangan pelajaran 19: skrip backup sebaiknya mengirim kabar kapan?",["Saat berhasil, dan pemantau curiga jika kabarnya tidak datang","Hanya saat gagal","Setiap kali server dinyalakan"],0,"Server yang mati tidak bisa mengirim kabar gagal."],
-["Ulangan pelajaran 19: apa bukti terkuat bahwa sebuah dump bisa diandalkan?",["Ukuran filenya bukan nol","Dipulihkan ke database sementara, lalu dicocokkan jumlahnya","pg_restore --list menampilkan daftar isi"],1,"File yang ada, bahkan yang daftar isinya terbaca, masih bisa terpotong atau kosong."]
+["Ulangan pelajaran 19: skrip backup sebaiknya mengirim kabar kapan?",["Saat berhasil, agar kabar yang hilang dicurigai","Hanya saat gagal, agar kabarnya tidak terlalu banyak","Setiap kali server dinyalakan"],0,"Pemantau curiga jika kabarnya tidak datang. Server yang mati tidak bisa mengirim kabar gagal."],
+["Ulangan pelajaran 19: apa bukti terkuat bahwa sebuah dump bisa diandalkan?",["Ukuran filenya bukan nol","Dipulihkan ke database sementara, lalu dicocokkan jumlahnya","pg_restore --list menampilkan daftar isi tanpa error"],1,"File yang ada, bahkan yang daftar isinya terbaca, masih bisa terpotong atau kosong."]
 ]
 </script>
 </section>

@@ -326,10 +326,10 @@ curl: (60) SSL certificate OpenSSL verify result: certificate has expired (10)
 <h4>HTTP diarahkan ke HTTPS</h4>
 <p>Website biasanya tetap menerima HTTP di port 80, hanya untuk memindahkan pengunjung:</p>
 <pre>$ curl -i http://toko.example.com/products
-HTTP/1.1 301 Moved Permanently
+HTTP/1.1 308 Permanent Redirect
 Location: https://toko.example.com/products
 ...</pre>
-<p>Permintaan pertama itu masih terkirim tanpa pengaman. Karena itu, tulis <code>https://</code> langsung di tautan dan kode.</p>
+<p>Sebagian server menjawab <code>301</code>, sebagian <code>308</code>, seperti server yang dipasang di <a href="17-menyiapkan-server.html#k-https">pelajaran 17</a>. Keduanya berarti pindah selamanya. Permintaan pertama itu masih terkirim tanpa pengaman. Karena itu, tulis <code>https://</code> langsung di tautan dan kode.</p>
 <p>Untuk latihan di <code>localhost</code>, HTTP biasa sudah cukup, karena datanya tidak meninggalkan komputermu.</p>
 
 <h3 id="k-api">API: pintu untuk program</h3>
@@ -802,13 +802,13 @@ server.py</pre>
 ["Rekan di kantor lain mengirim http://192.168.1.20:3000 dan kamu tidak bisa membukanya. Mengapa?",["Port 3000 hanya untuk database","Itu IP privat di jaringan rekanmu","Alamat IP harus diawali https"],1,"IP privat hanya berlaku di dalam satu jaringan."],
 ["Apa gunanya nomor port?",["Menentukan program mana yang menerima","Menentukan kecepatan koneksi","Menentukan negara letak server"],0,"Satu komputer menjalankan banyak program, dan setiap program menunggu di port sendiri."],
 ["Kamu membuka https://toko.example.com tanpa menulis port. Port berapa yang dipakai?",["80","3000","443"],2,"443 untuk HTTPS dan 80 untuk HTTP."],
-["Rekan membuka http://localhost:3000 di laptopnya, padahal aplikasi berjalan di laptopmu. Apa yang ia tuju?",["Laptopmu","Laptopnya sendiri","Server toko"],1,"localhost selalu berarti komputer yang sedang dipakai."],
+["Rekan membuka http://localhost:3000 di laptopnya, padahal aplikasi berjalan di laptopmu. Apa yang ia tuju?",["Laptopmu","Laptopnya sendiri","Server milik toko"],1,"localhost selalu berarti komputer yang sedang dipakai."],
 ["Aplikasi di server menunggu di 127.0.0.1:3000. Siapa yang bisa menghubunginya langsung?",["Hanya program di server itu","Semua komputer di internet","Semua komputer di jaringan kantor"],0,"Untuk menerima dari jaringan, program harus menunggu di alamat lain, misalnya 0.0.0.0."],
 ["Apa tugas DNS?",["Mengenkripsi isi permintaan","Menyimpan halaman agar cepat dibuka","Menerjemahkan nama domain ke alamat IP"],2,"Komputer butuh alamat IP, sedangkan manusia lebih mudah mengingat nama."],
-["Toko pindah server dan record DNS sudah diubah. Mengapa sebagian pembeli masih ke server lama?",["Jawaban DNS lama masih disimpan sampai TTL habis","Browser mereka belum mendukung HTTPS","Status code dari server baru salah"],0,"Biarkan server lama tetap hidup sampai masa simpannya lewat."],
+["Toko pindah server dan record DNS sudah diubah. Mengapa sebagian pembeli masih ke server lama?",["Jawaban DNS lama masih disimpan","Browser mereka belum mendukung HTTPS","Status code dari server baru salah"],0,"Jawaban itu boleh dipakai sampai TTL-nya habis. Biarkan server lama tetap hidup sampai saat itu."],
 ["Di hasil curl -v, apa arti baris yang diawali tanda >?",["Dikirim oleh server","Pesan error dari shell","Dikirim oleh client"],2,"Baris yang diawali < berasal dari server."],
 ["Method mana yang dipakai untuk melihat daftar produk?",["POST","GET","DELETE"],1,"GET mengambil data tanpa mengubah apa pun."],
-["Mengapa tautan GET /products/1/delete yang menghapus produk berbahaya?",["GET tidak bisa membaca nomor produk","Mesin pencari bisa membukanya dan menghapus produk","Browser menolak semua kata delete"],1,"GET dianggap aman, sehingga bisa dibuka otomatis dan berulang kali."],
+["Mengapa tautan GET /products/1/delete yang menghapus produk berbahaya?",["GET tidak bisa membaca nomor produk","Mesin pencari bisa ikut menghapus produk","Browser menolak semua kata delete"],1,"GET dianggap aman, sehingga bisa dibuka otomatis dan berulang kali."],
 ["Kamu mengirim POST /orders yang sama dua kali. Apa yang bisa terjadi?",["Dua pesanan dibuat","Pesanan kedua selalu ditolak HTTP","Pesanan pertama otomatis diganti"],0,"HTTP tidak mencegah pengulangan. Aplikasinya yang harus mencegah pesanan ganda."],
 ["Status code dimulai dengan 4. Apa artinya secara umum?",["Server mengalami error di kodenya","Alamatnya pindah ke tempat lain","Permintaannya ditolak dan perlu diperbaiki"],2,"Kelompok 5xx yang berarti server gagal, dan 3xx berarti pindah."],
 ["Pesanan berhasil dibuat. Status code mana yang paling tepat?",["301","404","201"],2,"201 Created berarti berhasil dan sesuatu yang baru dibuat."],
@@ -820,7 +820,7 @@ server.py</pre>
 ["Client mengirim harga barang di dalam request. Mengapa server tidak boleh langsung memakainya?",["Harga tidak bisa ditulis dalam JSON","Header harga selalu dihapus browser","Semua yang dikirim client bisa diubah"],2,"Server mengambil harga dari datanya sendiri dan memeriksa setiap hal penting."],
 ["Mana JSON yang benar?",["{\"quantity\": 2}","{quantity: 2}","{'quantity': 2,}"],0,"Nama harus memakai kutip dua, dan tidak boleh ada koma setelah nilai terakhir."],
 ["Harga delapan puluh lima ribu ditulis 85.000 di JSON. Apa yang terbaca?",["Angka 85000","Angka 85","Teks \"85.000\""],1,"Titik berarti desimal. Tulis 85000 tanpa pemisah ribuan."],
-["HTTP tidak mengingat request sebelumnya. Bagaimana toko mengenali browser yang sama?",["Server membaca riwayat browser","Browser mengirim kembali cookie dari server","DNS mencatat setiap pengunjung"],1,"Server memberi Set-Cookie, lalu browser menyertakan Cookie di request berikutnya."],
+["HTTP tidak mengingat request sebelumnya. Bagaimana toko mengenali browser yang sama?",["Server membaca riwayat kunjungan di browser","Browser mengirim kembali cookie dari server","DNS mencatat setiap pengunjung"],1,"Server memberi Set-Cookie, lalu browser menyertakan Cookie di request berikutnya."],
 ["Apa guna HttpOnly pada cookie?",["Cookie hanya dikirim lewat HTTP tanpa pengaman","Cookie langsung hilang setelah satu request","Kode JavaScript di halaman tidak bisa membacanya"],2,"Agar cookie hanya dikirim lewat HTTPS, aturannya bernama Secure."],
 ["Rekan meminta tangkapan layar tab Headers saat kamu login. Apa yang harus disamarkan?",["Nilai Cookie dan Authorization","Nilai Content-Type dan Date","Angka status dan method"],0,"Siapa pun yang mendapat cookie login atau token bisa masuk sebagai kamu."],
 ["Apa yang masih bisa terlihat oleh pemilik Wi-Fi saat kamu memakai HTTPS?",["Alamat IP server yang dituju","Isi formulir yang dikirim","Cookie login yang dikirim"],0,"Path, header, dan body terenkripsi. Alamat IP dan umumnya nama domain tetap terlihat."],
@@ -828,19 +828,19 @@ server.py</pre>
 ["curl gagal karena sertifikat kedaluwarsa. Apa perbaikan yang benar?",["Selalu menambahkan -k pada curl","Mengganti https menjadi http","Memperbarui sertifikat di server"],2,"-k mematikan pemeriksaan, sehingga kamu tidak tahu siapa yang menjawab."],
 ["Apa itu API di web?",["Bagian browser yang menampilkan gambar","Kumpulan alamat dan aturan agar program bisa meminta data","Program yang mengubah nama menjadi alamat IP"],1,"Halaman web, aplikasi HP, dan program lain bisa memakai API yang sama."],
 ["Kamu ingin melihat status dan header bersama isinya. Pilihan curl mana yang dipakai?",["-i","-o","-L"],0,"-o menyimpan isi ke file, dan -L mengikuti perpindahan alamat."],
-["Mengapa URL dengan tanda & harus diberi kutip di terminal?",["curl tidak mengenal URL tanpa kutip","Server menolak URL tanpa kutip","Shell mengira & berarti jalankan di belakang layar"],2,"Tanpa kutip, bagian setelah & tidak ikut dikirim."],
-["Skrip memeriksa toko dengan curl, tetapi tidak pernah melaporkan 500. Apa yang kurang?",["Pilihan -v","Pilihan --fail","Pilihan -L"],1,"Tanpa --fail, curl memberi exit code 0 selama mendapat jawaban."],
+["Mengapa URL dengan tanda & harus diberi kutip di terminal?",["curl tidak mengenal URL tanpa kutip","Server menolak URL tanpa kutip","Tanda & punya arti khusus bagi shell"],2,"Bagi shell, & berarti jalankan di belakang layar. Tanpa kutip, bagian setelah & tidak ikut dikirim."],
+["Skrip memeriksa toko dengan curl, tetapi tidak pernah melaporkan 500. Apa yang kurang?",["Pilihan -v","Pilihan --fail","Pilihan --json"],1,"Tanpa --fail, curl memberi exit code 0 selama mendapat jawaban."],
 ["Tab Network kosong saat baru dibuka. Apa yang dilakukan?",["Memuat ulang halamannya","Memasang ulang browser","Menghapus semua cookie"],0,"Pencatatan baru dimulai setelah alat itu terbuka."],
 ["Kamu ingin melihat data yang dikirim halaman saat tombol Beli ditekan. Bagian mana yang dibuka?",["Timing","Response","Payload"],2,"Payload berisi data yang dikirim, sedangkan Response berisi jawabannya."],
 ["curl menampilkan \"Could not resolve host\". Di mana mulai mencari?",["Log error aplikasi","Ejaan nama dan DNS","Isi JSON yang dikirim"],1,"Client belum menemukan alamat IP, jadi permintaannya belum sampai ke server."],
 ["curl menampilkan \"Could not connect to server\" untuk localhost:3000. Apa yang paling mungkin?",["Ada bug di kode aplikasi","Sertifikatnya kedaluwarsa","Tidak ada program di port itu"],2,"Bug di kode menghasilkan status 500, artinya programnya hidup dan sempat menjawab."],
 ["Kamu menerima status 500. Apa yang sudah pasti?",["Permintaanmu sampai ke sebuah server","DNS untuk domain itu salah","Port yang kamu tuju tertutup"],0,"Status code hanya ada jika server menjawab. Langkah berikutnya adalah membaca log aplikasi."],
-["POST /orders berakhir dengan timeout. Apa yang harus dilakukan sebelum mengulang?",["Menghapus cookie di browser","Mengganti POST menjadi GET","Memeriksa apakah pesanan sudah tercatat"],2,"Client berhenti menunggu, tetapi server bisa saja tetap menyelesaikan pekerjaannya."],
+["POST /orders berakhir dengan timeout. Apa yang harus dilakukan sebelum mengulang?",["Menghapus cookie agar pesanan tidak ganda","Mengganti POST menjadi GET","Memeriksa apakah pesanan sudah tercatat"],2,"Client berhenti menunggu, tetapi server bisa saja tetap menyelesaikan pekerjaannya."],
 ["Request berhasil di curl, tetapi browser menampilkan \"blocked by CORS policy\". Di mana izinnya diatur?",["Di server yang dituju","Di kode halaman yang meminta","Di pengaturan DNS domain"],0,"Server yang dituju mengirim Access-Control-Allow-Origin. Browser yang memeriksanya."],
 ["Mana yang berbeda origin dari http://localhost:3000?",["http://localhost:3000/products","http://localhost:3001","http://localhost:3000/#ulasan"],1,"Origin adalah gabungan scheme, host, dan port. Path tidak dihitung."],
 ["Ulangan pelajaran 1: Server latihan berjalan di terminal yang sedang terbuka. Bagaimana menghentikannya?",["Menekan Ctrl+C","Menekan Ctrl+O","Mengetik chmod 000"],0,"Ctrl+C meminta program di terminal itu berhenti."],
 ["Ulangan pelajaran 1: Setelah curl, kamu menjalankan echo $? dan muncul 7. Apa artinya?",["curl berhasil","curl masih berjalan","curl gagal"],2,"Exit code 0 berarti berhasil, selain itu gagal. Pada curl, 7 berarti tidak bisa terhubung."],
-["Ulangan pelajaran 1: Server gagal menyala dengan \"Address already in use\". Apa langkah pertama?",["Menjalankan server dengan sudo","Mencari program lama yang masih memakai port itu","Menghapus folder latihannya"],1,"Sering kali itu aplikasimu sendiri yang belum berhenti."]
+["Ulangan pelajaran 1: Server gagal menyala dengan \"Address already in use\". Apa langkah pertama?",["Menjalankan server dengan sudo","Mencari program yang memakai port itu","Menghapus folder latihannya"],1,"Sering kali itu aplikasimu sendiri yang belum berhenti."]
 ]
 </script>
 </section>

@@ -118,7 +118,7 @@ src/                       src/
   warehouse/                 pages/       halaman gabungan
   reports/                   connect-modules.ts
   db.ts                      db.ts</pre>
-<p><code>orders/</code> dan <code>ordering/</code> digabung, begitu juga <code>payments/</code> dan <code>refunds/</code>. Laporan persediaan pindah ke Keuangan, karena merekalah yang tahu artinya.</p>
+<p><code>orders/</code> dan <code>ordering/</code> digabung, begitu juga <code>payments/</code> dan <code>refunds/</code>. Nama foldernya kini <code>payment/</code>, tanpa "s", jadi setiap <code>src/payments/...</code> dari pelajaran <a href="31-solid-1.html">31</a> sampai <a href="34-idempotency.html">34</a> menjadi <code>src/payment/...</code>. Laporan persediaan pindah ke Keuangan, karena merekalah yang tahu artinya.</p>
 <p>Mengapa tidak menurut jenis file, misalnya <code>queries/</code>, <code>pages/</code>, dan <code>services/</code>? Coba bayangkan permintaan "tampilkan letak rak di daftar ambil":</p>
 <div class="scroll"><table>
 <tr><th>Susunan</th><th>Yang disentuh</th><th>Tim lain di folder itu</th></tr>
@@ -164,7 +164,7 @@ export {
      FROM stored_items s
      JOIN inventory_costs c USING (product_id)`,</pre>
 <p>Sekarang Keuangan bertanya kepada Gudang, lalu mengalikannya dengan harga pokok miliknya sendiri. Pintu Gudang menawarkan <code>getOnHand</code>, dan ini <code>src/finance/inventory-value.ts</code>:</p>
-<pre>import { db } from "../db.ts";
+<pre>import { pool } from "../db.ts";
 import { getOnHand, type OnHand } from "../warehouse/index.ts";
 
 type Cost = { productId: number; unitCost: number };
@@ -181,7 +181,7 @@ export function totalValue(shelves: OnHand[], costs: Cost[]) {
 }
 
 export async function inventoryValue() {
-  const costs = await db.query&lt;Cost&gt;(
+  const costs = await pool.query&lt;Cost&gt;(
     `SELECT product_id AS "productId", unit_cost AS "unitCost"
      FROM finance.inventory_costs`,
   );
@@ -292,7 +292,8 @@ async function refundableAmount(client: pg.PoolClient, orderId: number) {
   );
   const result = await client.query&lt;{ amount: number }&gt;(
     `SELECT ((SELECT coalesce(sum(amount), 0)
-              FROM payment.payments WHERE order_id = $1)
+              FROM payment.payments
+              WHERE order_id = $1 AND status = 'paid')
            - (SELECT coalesce(sum(amount), 0)
               FROM payment.refunds WHERE order_id = $1))::integer
        AS amount`,
@@ -301,7 +302,7 @@ async function refundableAmount(client: pg.PoolClient, orderId: number) {
   return result.rows[0]?.amount ?? 0;
 }</pre>
 <p>Kami mencoba 20 pengembalian dana bersamaan, masing-masing Rp100.000, untuk pembayaran Rp240.000. Dengan kunci itu, tepat dua yang diterima, dalam lima putaran. Saat <code>FOR UPDATE</code> kami hapus dan pembayarannya belum pernah dikembalikan, sembilan yang lolos dan toko mengembalikan Rp900.000. Penjelasan kuncinya ada di <a href="16-transaction-database.html#k-forupdate">pelajaran 16</a>.</p>
-<p>Sekarang Pembayaran tidak mengenal Pesanan. Arahnya tinggal satu: Pesanan memakai Pembayaran. Kabar "uang masuk" dari <a href="34-idempotency.html">pelajaran 34</a> mengikuti arah yang sama. Pesanan menerima kabarnya, meminta Pembayaran mencatat uangnya, lalu memutuskan apakah pesanan menjadi lunas.</p>
+<p>Sekarang Pembayaran tidak mengenal Pesanan. Arahnya tinggal satu: Pesanan memakai Pembayaran. Ini <b>kebalikan</b> dari pelajaran 31 dan 34, yang kode pembayarannya membaca dan mengubah pesanan. Kabar "uang masuk" dari <a href="34-idempotency.html">pelajaran 34</a> mengikuti arah yang sama. Pesanan menerima kabarnya, meminta Pembayaran mencatat uangnya, lalu memutuskan apakah pesanan menjadi lunas.</p>
 <p>Cara kedua dipakai untuk <code>preparePayment</code> dari <a href="31-solid-1.html">pelajaran 31</a>, yang masih memanggil penghitung total milik Pesanan. Total adalah urusan Pesanan, jadi Pesanan yang menghitungnya, lalu memberikan angkanya saja ke Pembayaran.</p>
 <p class="note"><b>Disederhanakan</b>: key pencegah pengembalian ganda dari <a href="34-idempotency.html">pelajaran 34</a> tidak ditampilkan agar kodenya pendek. Di toko, key itu tetap dipakai. Fungsi <code>insertRefund</code> hanya berisi satu <code>INSERT</code>. Penyedia pembayaran dari pelajaran 32 ikut pindah ke <code>src/payment/providers/</code>, tetapi tidak ikut dalam uji halaman ini.</p>
 <h3 id="k-periksa">Memeriksa batas otomatis di CI</h3>
@@ -510,6 +511,7 @@ export async function catchUpPickingItems() {
   }
 }</pre>
 <p>Fungsi ini boleh dijalankan berulang kali, karena <code>addPickingItems</code> memakai <code>ON CONFLICT DO NOTHING</code>. Kami menghapus isi tabelnya, menjalankannya dua kali, dan tiap barang muncul satu kali. Cara menyimpan event agar tidak hilang ada di <a href="42-tabel-antrean-di-postgresql.html">pelajaran 42</a>.</p>
+<p>Contoh ini mengikuti pesanan yang dibayar di muka. Pesanan COD diambil dari rak sebelum uangnya diterima, jadi pertanyaan Gudang harus mencakup pesanan itu juga.</p>
 <h4>Satu pengecualian yang tertulis</h4>
 <p>Pembatalan dan pengembalian dana harus tersimpan bersama, atau tidak sama sekali. Karena itu <code>refundInFull</code> menerima <code>client</code> milik transaction Pesanan. Ini membocorkan sedikit urusan database lewat pintu, dan hanya mungkin karena keduanya satu aplikasi dan satu database. Kami menerimanya, menuliskannya di komentar, dan membatasinya pada satu fungsi. Setelah <a href="42-tabel-antrean-di-postgresql.html">pelajaran 42</a>, pengecualian ini bisa diganti event.</p>
 <h3 id="k-skema">Skema database per modul</h3>
@@ -521,8 +523,12 @@ CREATE SCHEMA warehouse;
 CREATE SCHEMA finance;
 
 GRANT USAGE ON SCHEMA
-  catalog, ordering, payment, warehouse, finance TO shop_app;</pre>
-<p>Nama tabel lalu ditulis lengkap, misalnya <code>warehouse.stored_items</code>. Pemiliknya langsung terlihat di setiap query. Databasenya tetap satu, jadi backup, transaction, dan biayanya tidak berubah.</p>
+  catalog, ordering, payment, warehouse, finance TO shop_app;
+-- Tabel yang dibuat nanti di skema ini mendapat izin yang sama.
+ALTER DEFAULT PRIVILEGES
+  IN SCHEMA catalog, ordering, payment, warehouse, finance
+  GRANT SELECT, INSERT, UPDATE ON TABLES TO shop_app;</pre>
+<p>Perintah ini dan pemindahan tabel di bawah masuk ke <a href="23-mengubah-struktur-tabel.html#k-file">file migrasi</a>. Pembuatan pengguna dan passwordnya tidak, karena password tidak boleh masuk Git. Nama tabel lalu ditulis lengkap, misalnya <code>warehouse.stored_items</code>. Pemiliknya langsung terlihat di setiap query. Databasenya tetap satu, jadi backup, transaction, dan biayanya tidak berubah.</p>
 <h4>Memindahkan tabel saat toko buka</h4>
 <p>Kode lama masih menulis <code>stored_items</code> tanpa nama skema. PostgreSQL mencari nama seperti itu di daftar <code>search_path</code>. Jadi perlebar dulu daftarnya, baru pindahkan tabelnya:</p>
 <pre>ALTER ROLE shop_app SET search_path =
@@ -544,13 +550,13 @@ GRANT SELECT, INSERT, UPDATE, DELETE
 
 -- terakhir, setelah tidak ada kode lama yang memakainya
 REVOKE USAGE ON SCHEMA warehouse FROM shop_app;</pre>
-<p>Modul Gudang memakai koneksinya sendiri, <code>warehouseDb</code> di <code>src/db.ts</code>, dengan alamat dari <code>WAREHOUSE_DATABASE_URL</code>. Lihat yang terjadi jika ia mencoba membaca pesanan, atau jika modul lain membaca rak:</p>
+<p>Modul Gudang memakai koneksinya sendiri, <code>warehouseDb</code> di <code>src/db.ts</code>, dengan alamat dari <code>WAREHOUSE_DATABASE_URL</code>. Seperti nama lain, alamat itu harus diteruskan di <code>environment</code> milik service <code>app</code> dalam <code>ops/compose.yaml</code>. Lihat yang terjadi jika ia mencoba membaca pesanan, atau jika modul lain membaca rak:</p>
 <pre>shop_warehouse=&gt; SELECT status FROM ordering.orders LIMIT 1;
 ERROR:  permission denied for schema ordering
 
 shop_app=&gt; SELECT on_hand FROM warehouse.stored_items;
 ERROR:  permission denied for schema warehouse</pre>
-<p>Penjaga ini tidak bisa ditipu oleh nama tabel di dalam variabel. Katalog sudah punya pengguna terbatas sejak <a href="36-keamanan-dasar-aplikasi.html">pelajaran 36</a>, yaitu <code>shop_catalog</code>. Izinnya membaca <code>stock</code> sekarang dicabut, karena stok ditanyakan ke Pesanan.</p>
+<p>Penjaga ini tidak bisa ditipu oleh nama tabel di dalam variabel. Katalog sudah punya pengguna terbatas sejak <a href="36-keamanan-dasar-aplikasi.html">pelajaran 36</a>, yaitu <code>shop_catalog</code>. Izinnya membaca <code>stock</code> dan <code>order_items</code> sekarang dicabut, karena stok dan jumlah terjual ditanyakan ke Pesanan. Ia dan <code>shop_read</code> juga perlu <code>GRANT USAGE</code> pada skema yang dibacanya, dan <code>search_path</code> sendiri selama kodenya masih menulis <code>products</code> tanpa nama skema.</p>
 <p>Jangan pasang untuk semua modul sekaligus. Ada dua batas:</p>
 <ul>
 <li><b>Transaction tidak bisa melewati dua pengguna.</b> Pesanan dan Pembayaran masih menyimpan pembatalan bersama, jadi keduanya tetap memakai <code>shop_app</code>. Batas di antara mereka dijaga pemeriksa kode saja.</li>
@@ -631,8 +637,8 @@ test("barang tanpa harga pokok tidak dianggap nol", () =&gt; {
 <li><b>Pindahkan tabel ke skema</b> satu per satu, lalu batasi hak aksesnya.</li>
 </ol>
 <p>Langkah ketiga adalah kuncinya. Tanpa itu, kamu menguras air sementara kerannya masih terbuka. Daftar pelanggaran lama disimpan di <code>tools/known-violations.txt</code>:</p>
-<pre>node tools/check-boundaries.ts \
-  | sed -n 's/^BARU   //p' &gt; tools/known-violations.txt</pre>
+<pre>$ node tools/check-boundaries.ts \
+    | sed -n 's/^BARU   //p' &gt; tools/known-violations.txt</pre>
 <pre>$ node tools/check-boundaries.ts
 0 pelanggaran baru, 9 yang lama</pre>
 <p>Lalu seseorang di Tim Katalog membaca letak rak langsung dari tabel Gudang. CI menolaknya, walaupun sembilan yang lama masih ada:</p>
@@ -747,22 +753,22 @@ BARU   finance/report.ts: memakai tabel stored_items milik warehouse
 [
 ["Apa itu modular monolith?",["Satu aplikasi yang isinya dibagi modul berbatas tegas","Beberapa aplikasi kecil yang memakai satu database","Satu aplikasi yang semua kodenya ada di satu file"],0,"Dirilis utuh, tetapi bagian dalamnya punya batas yang dijaga."],
 ["Tim Gudang menunggu Tim Pesanan memeriksa perubahannya. Apa penyebabnya?",["Tim Pesanan memimpin semua tim lain","Aplikasinya berjalan di server yang terlalu kecil","Query daftar ambil membaca tabel milik Pesanan"],2,"Tabel yang dipakai bersama membuat dua tim terikat pada satu perubahan."],
-["Bu Ratna bertanya apakah menambah developer mempercepat. Apa jawabannya?",["Ya, karena pekerjaannya pasti terbagi rata","Belum tentu, karena lebih banyak orang menyentuh kode yang sama","Ya, asalkan semuanya masuk ke satu tim baru"],1,"Yang membuat antre adalah hubungan antarkode, bukan kurangnya orang."],
-["Mengapa rapat dan aturan tertulis saja tidak cukup?",["Rapat dilarang selama masa rilis","Orang sering tidak tahu tabelnya dipakai tim lain","Aturan tertulis tidak bisa disimpan di Git"],1,"Hubungannya tersembunyi di dalam query, jadi tidak ada yang tahu siapa yang harus diberi tahu."],
+["Bu Ratna bertanya apakah menambah developer mempercepat. Apa jawabannya?",["Ya, karena pekerjaannya terbagi rata ke lebih banyak orang","Belum tentu, antrean di kode yang sama bisa memanjang","Ya, asalkan semuanya masuk ke satu tim baru"],1,"Lebih banyak orang akan menyentuh kode yang sama. Yang membuat antre adalah hubungan antarkode, bukan kurangnya orang."],
+["Mengapa rapat dan aturan tertulis saja tidak cukup?",["Rapat dilarang selama masa rilis","Orang sering tidak tahu tabelnya dipakai tim lain","Aturan tertulis tidak bisa disimpan bersama kodenya"],1,"Hubungannya tersembunyi di dalam query, jadi tidak ada yang tahu siapa yang harus diberi tahu."],
 ["Apa kelemahan folder menurut jenis file?",["TypeScript tidak bisa mengimpor dari folder seperti itu","Nama filenya harus sama di setiap folder","Satu fitur menyentuh semua folder, yang juga dipakai semua tim"],2,"Hal yang berubah bersama malah tinggal terpisah."],
-["Mengapa library terpisah tidak dipilih untuk toko ini?",["Perubahan lintas bagian menjadi beberapa rilis library","Library tidak bisa ditulis dengan TypeScript","Library selalu berjalan di server lain"],0,"Tokonya hanya satu aplikasi, jadi nomor versi tambahan hanya menambah langkah."],
-["Dari mana pembagian modul toko diambil?",["Dari bounded context yang sudah ditentukan","Dari jumlah tabel di database","Dari urutan developer mulai bekerja"],0,"Satu modul per context adalah titik awal yang baik."],
+["Mengapa library terpisah tidak dipilih untuk toko ini?",["Perubahan lintas bagian menjadi beberapa rilis library","Library membuat setiap panggilan fungsi lewat jaringan","Library selalu berjalan di server lain"],0,"Tokonya hanya satu aplikasi, jadi nomor versi tambahan hanya menambah langkah."],
+["Dari mana pembagian modul toko diambil?",["Dari bounded context yang sudah ditentukan","Dari jumlah tabel di database","Dari jenis file, seperti query dan halaman"],0,"Satu modul per context adalah titik awal yang baik."],
 ["Apa isi index.ts sebuah modul?",["Semua fungsi yang ada di dalam modul","Daftar pekerjaan yang belum selesai","Hal yang boleh dipakai modul lain"],2,"Yang tidak ada di sana adalah urusan dalam, jadi bebas diubah."],
 ["Mengapa index.ts milik Pesanan tidak mengekspor Order?",["Agar program memakai lebih sedikit memori","Agar bentuk pesanan bebas diubah tanpa berunding","Agar Order hanya dipakai di dalam test"],1,"Modul lain mendapat perintah jadi, bukan aggregate-nya."],
-["Modul Keuangan hanya ingin membaca tabel milik Gudang. Bolehkah?",["Tidak, karena kolomnya jadi sulit diubah pemiliknya","Boleh, karena membaca tidak mengubah data","Boleh, asalkan hanya sekali dalam sebulan"],0,"Pembaca dari luar mengikat bentuk tabel sama kuatnya."],
-["Bagaimana Keuangan menghitung nilai persediaan sekarang?",["Menggabungkan kedua tabel dengan JOIN","Bertanya lewat getOnHand, lalu mengalikan dengan harga pokoknya","Meminta staf gudang mengirim angkanya lewat chat"],1,"Tiap modul membaca tabelnya sendiri, dan hasilnya digabung di kode."],
+["Modul Keuangan hanya ingin membaca tabel milik Gudang. Bolehkah?",["Tidak, karena kolomnya jadi sulit diubah pemiliknya","Boleh, karena membaca tidak mengubah data milik Gudang","Boleh, asalkan hanya sekali dalam sebulan"],0,"Pembaca dari luar mengikat bentuk tabel sama kuatnya."],
+["Bagaimana Keuangan menghitung nilai persediaan sekarang?",["Menggabungkan tabel Gudang dan harga pokok dengan satu JOIN","Memanggil getOnHand, lalu mengalikannya dengan harga pokok","Meminta staf gudang mengirim angkanya lewat chat"],1,"Tiap modul membaca tabelnya sendiri, dan hasilnya digabung di kode."],
 ["Daftar 50 pesanan membutuhkan nama produk dari Katalog. Cara mana yang baik?",["Bertanya sekali untuk setiap baris barang","Menyalin tabel produk ke dalam browser","Kirim semua ID sekaligus dalam satu pertanyaan"],2,"Dalam uji kami, bertanya satu per satu lebih dari sepuluh kali lebih lambat."],
 ["Apa arti panah dari Gudang ke Pesanan pada gambar arah dependency?",["Pesanan mengirim barang ke Gudang","Tim Gudang harus menunggu Tim Pesanan","Kode Gudang memakai pintu Pesanan"],2,"Panah di gambar itu berarti memakai, bukan arah data."],
 ["Mengapa tidak ada modul yang boleh bergantung pada Keuangan?",["Laporannya sering berganti bentuk","Datanya disimpan di server lain","Stafnya hanya bekerja di akhir bulan"],0,"Yang jarang berubah sebaiknya dipakai oleh yang sering berubah, bukan sebaliknya."],
-["Apa akibat dua modul yang saling memakai?",["Keduanya berjalan dua kali lebih cepat","Keduanya tidak bisa dipahami atau diuji sendirian","Keduanya otomatis menjadi microservice"],1,"Lingkaran membuat dua modul itu praktis menjadi satu."],
+["Apa akibat dua modul yang saling memakai?",["Keduanya berjalan dua kali lebih cepat","Keduanya tidak bisa dipahami atau diuji sendirian","Keduanya harus dipisah menjadi dua aplikasi sendiri"],1,"Lingkaran membuat dua modul itu praktis menjadi satu."],
 ["Bagaimana lingkaran Pesanan dan Pembayaran diputus?",["Pesanan berhenti mengembalikan dana","Pembayaran mengunci catatan uangnya sendiri","Kedua tabel dihapus lalu dibuat ulang"],1,"Dengan itu Pembayaran tidak lagi membutuhkan fungsi milik Pesanan."],
 ["Apa isi uses di modules.ts?",["Tabel yang sudah tidak dipakai lagi","Nama developer yang memakai modul itu","Modul lain yang boleh dipakai modul itu"],2,"Arah yang tidak tertulis di sana ditolak pemeriksa."],
-["Mengapa pemeriksa batas dijalankan di CI?",["Pelanggaran ditolak tanpa mengandalkan ingatan orang","CI membuat aplikasi berjalan lebih cepat","TypeScript hanya bisa dijalankan di CI"],0,"Orang baik yang terburu-buru pun bisa melanggar tanpa sadar."],
+["Mengapa pemeriksa batas dijalankan di CI?",["Pelanggaran ditolak tanpa mengandalkan ingatan orang","Pemeriksaan di CI membuat test lain tidak diperlukan","TypeScript hanya bisa dijalankan di CI"],0,"Orang baik yang terburu-buru pun bisa melanggar tanpa sadar."],
 ["Pelanggaran mana yang bisa lolos dari skrip pemeriksa?",["Impor langsung ke file dalam modul lain","Lingkaran di daftar uses","Nama tabel yang disusun dari variabel"],2,"Skrip mencari pola teks, jadi hak akses database menjadi penjaga kedua."],
 ["Kapan event lebih cocok daripada panggilan langsung?",["Pengirim tidak membutuhkan jawaban","Pemanggil harus tahu harganya sekarang","Alurnya harus paling mudah ditelusuri"],0,"Event mengumumkan yang sudah terjadi, lalu pengirim melanjutkan pekerjaannya."],
 ["Pesanan bertanya harga ke Katalog. Mengapa sebelum transaction dimulai?",["Agar harga di katalog ikut terkunci selama pembelian","Agar tidak meminta koneksi kedua sambil memegang yang pertama","Agar Katalog tahu bahwa stoknya berkurang"],1,"Banyak pesanan yang melakukannya bersamaan bisa menghabiskan pool."],
@@ -771,17 +777,17 @@ BARU   finance/report.ts: memakai tabel stored_items milik warehouse
 ["search_path sudah diubah dengan ALTER ROLE. Apa yang dilakukan sebelum memindahkan tabel?",["Memulai ulang aplikasi","Menghapus semua index","Membuat ulang semua pengguna"],0,"Setelan itu baru dibaca saat koneksi dibuka."],
 ["Apa yang membuat shop_warehouse tidak bisa membaca pesanan?",["Tabel pesanan disembunyikan dari namanya","Pemeriksa di CI memblokir koneksinya","Ia tidak punya hak USAGE di skema ordering"],2,"Database menolak dengan permission denied, apa pun bentuk query-nya."],
 ["Mengapa Pesanan dan Pembayaran masih memakai pengguna database yang sama?",["PostgreSQL hanya mengizinkan dua pengguna database","Pembatalan dan pengembalian dana disimpan dalam satu transaction","Keduanya belum punya folder modul masing-masing"],1,"Satu transaction berjalan di satu koneksi, dengan satu pengguna."],
-["Apa yang membuat persetujuan pemilik kode menjadi wajib di GitHub?",["Aturan branch yang mewajibkan persetujuan pemilik","File CODEOWNERS saja sudah cukup","Nama tim yang ditulis di pesan commit"],0,"CODEOWNERS hanya meminta pemeriksa. Kewajibannya diatur di branch."],
+["Apa yang membuat persetujuan pemilik kode menjadi wajib di GitHub?",["Aturan branch yang mewajibkan persetujuan pemilik","File CODEOWNERS yang menyebut pemilik setiap folder","Nama tim yang ditulis di pesan commit"],0,"CODEOWNERS hanya meminta pemeriksa. Kewajibannya diatur di branch."],
 ["Perubahan hanya ada di src/warehouse/. Siapa yang perlu memeriksa?",["Keempat tim","Tim Gudang","Tim Pesanan dan Tim Gudang"],1,"Selama pintunya tetap, isi modul adalah urusan pemiliknya."],
 ["Test Keuangan memakai daftar rak buatan sendiri. Apa untungnya?",["Berjalan tanpa Gudang dan tanpa database","Membuktikan bahwa query Gudang benar","Menggantikan test alur utuh dari ujung ke ujung"],0,"Yang diuji hanya aturan Keuangan. Pintu Gudang diuji oleh pemiliknya."],
-["Apa guna known-violations.txt?",["Menyimpan nama orang yang melanggar batas","Mematikan pemeriksa sampai semuanya beres","Yang lama dicatat, sehingga yang baru bisa langsung ditolak"],2,"Pemeriksa bisa menyala sejak hari pertama, dan daftarnya hanya menyusut."],
+["Apa guna known-violations.txt?",["Menyimpan nama orang yang melanggar batas","Mematikan pemeriksa sampai pelanggaran lama dibereskan","Mencatat yang lama agar yang baru langsung ditolak"],2,"Pemeriksa bisa menyala sejak hari pertama, dan daftarnya hanya menyusut."],
 ["Bagaimana sebaiknya kode lama dipindahkan?",["Sekaligus, dengan menghentikan semua fitur sebulan","Bertahap, sambil aplikasi tetap bisa dirilis","Dengan menulis ulang di bahasa lain"],1,"Perubahan besar yang tertahan lama sulit digabung."],
 ["Rilis dikembalikan karena bug di Katalog. Apa yang terjadi pada perubahan Gudang?",["Tetap jalan, karena modulnya berbeda","Tetap jalan, karena skemanya berbeda","Ikut kembali, karena aplikasinya satu"],2,"Modul mengurangi sentuhan di kode, tetapi rilisnya tetap satu."],
 ["Tiga developer mengerjakan toko kecil. Apa yang cukup untuk mereka?",["Folder yang rapi","Satu pengguna database per tabel","Lima microservice"],0,"Batas yang ketat baru sepadan saat beberapa tim saling menunggu."],
 ["Ulangan pelajaran 32: Apa isi Interface Segregation Principle?",["Pemakai tidak dipaksa bergantung pada yang tidak ia pakai","Setiap interface harus berisi tepat satu fungsi","Interface hanya boleh dibuat oleh framework"],0,"Karena itu pintu modul juga dibuat kecil, sesuai kebutuhan pemakai."],
 ["Ulangan pelajaran 32: Apa tugas composition root?",["Menyimpan semua aturan usaha","Menghapus kode yang tidak dipakai","Menyambung bagian-bagian di satu tempat"],2,"Di sini tugas itu dipegang connect-modules.ts."],
-["Ulangan pelajaran 39: Mengapa stok menjadi milik Pesanan, bukan Gudang?",["Gudang tidak punya tabel di database","Stok harus berkurang tepat saat pesanan dibuat","Stok sama persis dengan jumlah di rak"],1,"Data yang harus berubah bersama ditaruh di satu context."],
-["Ulangan pelajaran 39: Apakah satu bounded context harus menjadi satu aplikasi?",["Ya, setiap context wajib punya server sendiri","Tidak, beberapa context bisa berjalan di satu aplikasi","Ya, kecuali context yang tidak punya tabel"],1,"Context menentukan arti, sedangkan aplikasi menentukan cara merilis."]
+["Ulangan pelajaran 39: Mengapa stok menjadi milik Pesanan, bukan Gudang?",["Gudang tidak punya tabel di database","Stok harus berkurang tepat saat pesanan dibuat","Stok selalu sama persis dengan jumlah barang di rak"],1,"Data yang harus berubah bersama ditaruh di satu context."],
+["Ulangan pelajaran 39: Apakah satu bounded context harus menjadi satu aplikasi?",["Ya, setiap context wajib punya server dan database sendiri","Tidak, beberapa context bisa berjalan di satu aplikasi","Ya, kecuali context yang tidak punya tabel"],1,"Context menentukan arti, sedangkan aplikasi menentukan cara merilis."]
 ]
 </script>
 </section>

@@ -242,7 +242,7 @@ jobs:
 <tr><td><b>Tipe</b></td><td>Apakah semua bagian cocok satu sama lain?</td><td>Object dibandingkan dengan angka, seperti pada Kasus</td></tr>
 </table></div>
 <p>Kita memakai <b>Biome</b>, satu alat untuk format dan lint. Pasangan Prettier dan ESLint juga umum, dan mungkin itu yang kamu temui di tempat kerja. Pasang dengan versi yang tepat, supaya semua orang mendapat hasil yang sama:</p>
-<pre>npm install --save-dev --save-exact @biomejs/biome@2.6.12</pre>
+<pre>$ npm install --save-dev --save-exact @biomejs/biome@2.6.12</pre>
 <p>Setelannya di <code>biome.json</code>. Dua aturan kita jadikan error:</p>
 <pre>{
   "$schema": "https://biomejs.dev/schemas/2.6.12/schema.json",
@@ -455,7 +455,9 @@ PROJECT=toko-try
 APP_VERSION=$version
 APP_PORT=4100
 ADMIN_PORT=4102
+DB_USER=postgres
 DB_PASSWORD=latihan
+DB_ADMIN_PASSWORD=latihan
 CHAT_URL=https://chat.example.com/uji
 EOF
 
@@ -509,7 +511,7 @@ cmFoYXNpYS11amktMTIzNDUK</pre>
 <tr><td><code>RELEASERS</code></td><td>Variable repository</td><td>Akun yang boleh merilis, misalnya <code>["dimas-sd","bayu-sd"]</code></td></tr>
 <tr><td><code>github.token</code></td><td>Dibuat GitHub untuk setiap job</td><td>Izin ke registry, mati saat job selesai</td></tr>
 </table></div>
-<p><code>DB_PASSWORD</code> dan rahasia aplikasi lain <b>tidak</b> ada di daftar. Semuanya tetap di <code>.env</code> di server. Pipeline tidak membutuhkannya, jadi pipeline tidak memilikinya.</p>
+<p><code>DB_PASSWORD</code>, <code>DB_ADMIN_PASSWORD</code>, dan rahasia aplikasi lain <b>tidak</b> ada di daftar. Semuanya tetap di <code>.env</code> di server. Pipeline tidak membutuhkannya, jadi pipeline tidak memilikinya.</p>
 <h4>Empat cara rahasia bisa keluar</h4>
 <div class="scroll"><table>
 <tr><th>Celah</th><th>Penjagaannya</th></tr>
@@ -626,10 +628,10 @@ fi</pre>
 <li><b>Staging diperiksa dengan pesanan sungguhan.</b> Stok spatulanya diisi lagi setiap kali. Tanpa itu, pipeline akan merah setelah beberapa belas rilis, hanya karena stok uji habis.</li>
 </ol>
 <p>Bayu memasangnya sekali di server, setelah folder <code>ops</code> terbaru disalin:</p>
-<pre>sudo adduser --disabled-password --gecos "" deploy
-sudo install -m 755 ~/ops/toko-deploy.sh \
-  /usr/local/sbin/toko-deploy
-sudo visudo -f /etc/sudoers.d/toko-deploy</pre>
+<pre>$ sudo adduser --disabled-password --gecos "" deploy
+$ sudo install -m 755 ~/ops/toko-deploy.sh \
+    /usr/local/sbin/toko-deploy
+$ sudo visudo -f /etc/sudoers.d/toko-deploy</pre>
 <p><code>visudo</code> memeriksa isinya sebelum menyimpan, sehingga salah ketik tidak mengunci <code>sudo</code>. Isinya satu baris. Tanda <code>\</code> menyambung baris yang panjang:</p>
 <pre>deploy ALL=(root) NOPASSWD: \
   /usr/local/sbin/toko-deploy staging, \
@@ -652,7 +654,7 @@ restrict,command="sudo /usr/local/sbin/toko-deploy production" ssh-ed25519 AAAA.
 <li><b>Perubahan <code>compose.yaml</code> dan skrip</b> masih disalin Bayu dengan tangan. Ini diselesaikan di <a href="49-infrastructure-as-code.html">Infrastructure as Code</a>.</li>
 <li><b>Perubahan tabel</b> punya langkah sendiri di <a href="23-mengubah-struktur-tabel.html">Mengubah struktur tabel</a>.</li>
 </ul>
-<p>Staging sekarang dibiarkan menyala, supaya Sari bisa mencoba perubahan sebelum pembeli melihatnya. Bayu memeriksa sisa memori server lebih dulu, karena staging berbagi tempat dengan toko.</p>
+<p>Staging sekarang dibiarkan menyala, supaya Sari bisa mencoba perubahan sebelum pembeli melihatnya. Bayu memeriksa sisa memori server lebih dulu, karena staging berbagi tempat dengan toko. Aplikasi dan database toko juga masih berada di satu server, jadi <code>SERVER</code> hanya berisi satu alamat. Setelah servernya bertambah, <a href="27-load-balancer.html#k-rilis">pelajaran 27</a> merilis ke dua server bergantian.</p>
 
 <h3 id="k-production">Persetujuan untuk production: satu tombol, satu orang</h3>
 <p>Persetujuan code review menjawab "apakah kodenya benar?". Persetujuan rilis menjawab pertanyaan lain: "apakah <b>sekarang</b> waktunya?". Mesin tidak tahu bahwa promo dimulai satu jam lagi, atau bahwa Dimas sebentar lagi pulang.</p>
@@ -740,13 +742,23 @@ package.json and package-lock.json ... are in sync.
 npm error Invalid: lock file's pg@8.23.1 does not satisfy
 pg@8.22.0</pre>
 <p>Ini kegagalan yang baik. Tanpa itu, laptop dan production bisa memakai library yang berbeda. Kalau <code>Dockerfile</code> toko masih memakai <code>npm install</code>, ganti sekarang:</p>
-<pre>FROM node:24-alpine
+<pre>FROM node:24-alpine AS build
+WORKDIR /app
+COPY package.json package-lock.json .npmrc tsconfig.browser.json ./
+RUN npm ci
+COPY src/browser ./src/browser
+RUN npm run build
+
+FROM node:24-alpine
 WORKDIR /app
 COPY package.json package-lock.json .npmrc ./
 RUN npm ci --omit=dev
 COPY src ./src
+COPY public ./public
+COPY --from=build /app/public/js ./public/js
 USER node
 CMD ["node", "src/server.ts"]</pre>
+<p>Dua tahapnya sama seperti di <a href="13-halaman-web-interaktif.html#k-sambung">pelajaran 13</a>: tahap pertama membuat JavaScript untuk browser, tahap kedua hanya mengambil hasilnya. Yang berubah hanya cara memasang library.</p>
 <p>Tambahkan juga file <code>.npmrc</code> di repository:</p>
 <pre>ignore-scripts=true
 min-release-age=3</pre>
@@ -865,7 +877,7 @@ src/server.ts:51:  if (config.orderTracking &amp;&amp; path === "/order-status")
 <div class="quote"><b>Dimas <span>Developer</span></b>Dulu saya menunggu fiturnya selesai baru berani menggabungkan. Sekarang yang belum selesai ikut dirilis, dan tidak ada yang tahu. Itu terasa aneh selama dua hari pertama.</div>
 
 <h3 id="k-latihan">Coba di laptop: dua branch hijau, gabungan merah</h3>
-<p>Kamu bisa mengalami Kasus ini sendiri, tanpa akun GitHub. Yang dibutuhkan: Docker, Git, dan folder <code>latihan-api</code> yang sudah selesai di <a href="14-red-green-refactor.html">pelajaran 14</a>. Tidak bisa menjalankannya? Baca saja perintah dan hasilnya.</p>
+<p>Kamu bisa mengalami Kasus ini sendiri, tanpa akun GitHub. Yang dibutuhkan: Docker, Git, dan folder <code>latihan-api</code> yang sudah selesai di <a href="14-red-green-refactor.html">pelajaran 14</a>. Foldernya sudah terhapus? Buat lagi dari pelajaran 12, lalu ulangi langkah pelajaran 14. Tidak bisa menjalankannya? Baca saja perintah dan hasilnya.</p>
 <h4>1. Siapkan salinan dan pipeline kecil</h4>
 <pre>cd ~
 ls -d latihan-ci</pre>
@@ -1003,12 +1015,12 @@ be applied to types 'Price' and 'number'.</pre>
 <script type="application/json">
 [
 ["Mengapa batas COD tidak bekerja, padahal test kedua branch hijau?",["Gabungan keduanya tidak pernah diuji","Rekan Dimas lupa menulis test","Git membuang salah satu perubahan"],0,"Masing-masing benar sendiri. Setelah digabung, calculateTotal mengembalikan object, dan object > 500000 selalu false."],
-["Apa itu conflict tersembunyi (semantic conflict)?",["Dua orang mengubah baris yang sama","Dua perubahan benar, tetapi salah setelah digabung","Pull request yang belum disetujui"],1,"Git hanya melihat baris yang bertabrakan, bukan arti kodenya, jadi tidak ada peringatan."],
+["Apa itu conflict tersembunyi (semantic conflict)?",["Dua orang mengubah baris yang sama, lalu Git berhenti","Dua perubahan benar, tetapi salah setelah digabung","Pull request yang belum disetujui"],1,"Git hanya melihat baris yang bertabrakan, bukan arti kodenya, jadi tidak ada peringatan."],
 ["Apa kelemahan utama \"tiap orang menjalankan test sendiri\"?",["Test di laptop selalu lebih lambat","Laptop tidak bisa menjalankan PostgreSQL","Bergantung pada ingatan, dan tidak menguji gabungan"],2,"Dimas dan rekannya sudah melakukannya, dan kesalahannya tetap lolos."],
 ["Apa beda continuous delivery dan continuous deployment?",["Delivery: orang memutuskan kapan rilis","Delivery: hanya untuk aplikasi HP","Delivery: tanpa test otomatis"],0,"Pada delivery, main selalu bisa dirilis. Pada deployment, setiap yang lulus langsung dirilis."],
 ["Tim punya pipeline lengkap, tetapi menggabungkan sebulan sekali. Apakah itu CI?",["Ya, karena test-nya otomatis","Belum, karena jarang digabung","Ya, asalkan pipeline-nya hijau"],1,"CI adalah kebiasaan sering menggabungkan. Alatnya hanya membantu."],
 ["Bagaimana Dimas sebaiknya mengubah calculateTotal yang dipakai banyak orang?",["Di branch panjang sampai semua selesai","Langsung di main pada malam hari","Tambah priceSummary, fungsi lama tetap sama"],2,"Tambah dulu, ganti belakangan. Pemakai lama dan yang belum ia ketahui tidak ikut rusak."],
-["Apa kelebihan runner yang selalu baru?",["Yang hanya ada di laptop seseorang tidak ikut","Test tidak perlu database","Kode tidak perlu diunduh"],0,"File yang lupa di-commit atau environment variable di satu laptop langsung ketahuan."],
+["Apa kelebihan runner yang selalu baru?",["Isi laptop seseorang tidak ikut","Test bisa berjalan tanpa database","Kode tidak perlu diunduh"],0,"File yang lupa di-commit atau environment variable di satu laptop langsung ketahuan."],
 ["await di depan createOrder terlupa. Siapa yang menemukannya?",["Pemeriksaan tipe","Lint","Format"],1,"tsc lulus. Aturan noFloatingPromises di lint yang melaporkannya."],
 ["Mengapa pipeline memakai format:check, bukan format?",["Agar tidak mengubah kode yang sudah disetujui","Agar hanya file test yang diperiksa","Agar npm ci bisa dilewati"],0,"Pipeline hanya memeriksa. Yang merapikan adalah penulisnya, sebelum meminta review."],
 ["Kapan sebaiknya seluruh kode lama dirapikan formatnya?",["Sedikit demi sedikit di setiap fitur","Di satu pull request khusus","Tepat sebelum rilis production"],1,"Kalau dicampur, perubahan penting tenggelam di antara ratusan baris spasi."],
@@ -1016,30 +1028,30 @@ be applied to types 'Price' and 'number'.</pre>
 ["Data apa yang dipakai PostgreSQL di pipeline?",["Skema kosong dan data karangan","Salinan pesanan minggu lalu","Backup tanpa nomor HP"],0,"Database dibuat baru dan dibuang setiap kali. Data pembeli tidak boleh ada di pipeline."],
 ["Dua pull request hijau dibuka bersamaan. Setelan mana yang memaksa gabungan terakhir diuji?",["Require approvals","Require conversation resolution","Require branches to be up to date"],2,"Setelah yang pertama masuk, yang kedua harus mengambil main terbaru dan diuji lagi."],
 ["Mengapa check, test, dan image semuanya diwajibkan, bukan hanya image?",["Job yang dilewati dianggap lulus","GitHub meminta minimal tiga","Agar pipeline lebih cepat"],0,"Jika check merah, image dilewati, dan GitHub tidak menahannya."],
-["main merah, dan penyebabnya belum jelas setelah 10 menit. Apa yang dilakukan?",["Menekan Re-run sampai hijau","Membatalkan perubahan dengan git revert","Melewati test yang gagal"],1,"Hijaukan dulu, karena semua branch baru mewarisi kerusakannya. Perbaiki dengan tenang di branch."],
+["main merah, dan penyebabnya belum jelas setelah 10 menit. Apa yang dilakukan?",["Menekan Re-run sampai hijau","Membatalkan perubahan dengan git revert","Melewati test yang gagal sampai diperbaiki"],1,"Hijaukan dulu, karena semua branch baru mewarisi kerusakannya. Perbaiki dengan tenang di branch."],
 ["Pipeline merah, lalu hijau setelah diulang tanpa perubahan. Apa artinya?",["Masalahnya sudah selesai","GitHub sedang sibuk","Ada test yang kadang gagal"],2,"Buat tiketnya hari itu. Tim yang terbiasa mengulang akan mengabaikan merah yang sungguhan."],
 ["Apa yang disimpan oleh cache: npm?",["File yang pernah diunduh npm","Hasil test terakhir","Rahasia untuk job berikutnya"],0,"Isinya tetap dicocokkan dengan lockfile. Tanpa cache, pipeline lebih lambat tetapi hasilnya sama."],
 ["Mengapa image tidak dibuat ulang untuk production?",["Registry hanya menerima satu image","Yang dirilis harus sama dengan yang dicoba","Production tidak memakai Docker"],1,"Dibuat ulang, isinya bisa berbeda walaupun kodenya sama, misalnya karena image dasarnya baru."],
 ["Container berjalan dari toko-app:1.4.37. Bagaimana menemukan commit asalnya?",["Menebak dari tanggal rilis","Mencari tag Git v1.4.37","Membaca label revision di image"],2,"Pipeline mencatat commit di label org.opencontainers.image.revision."],
-["Mengapa try-image.sh memesan satu barang, bukan hanya memanggil /health?",["Agar stok berkurang","Agar kerusakan checkout ketahuan","Agar database terisi"],1,"Kesalahan seperti di pelajaran 18 lulus health check, tetapi gagal pada pesanan lengkap."],
-["GitHub menampilkan rahasia sebagai ***. Apakah aman mencetaknya?",["Ya, semua bentuknya disamarkan","Ya, asalkan log dihapus","Tidak, setelah diubah bentuknya bisa terbaca"],2,"Kunci yang diubah ke base64 muncul utuh di log uji kami."],
+["Mengapa try-image.sh memesan satu barang, bukan hanya memanggil /health?",["Agar stok berkurang","Agar kerusakan checkout ketahuan","Agar database punya contoh pesanan"],1,"Kesalahan seperti di pelajaran 18 lulus health check, tetapi gagal pada pesanan lengkap."],
+["GitHub menampilkan rahasia sebagai ***. Apakah aman mencetaknya?",["Ya, semua bentuknya disamarkan","Ya, asalkan log dihapus setelah selesai","Tidak, dalam bentuk lain bisa terbaca"],2,"Kunci yang diubah ke base64 muncul utuh di log uji kami."],
 ["Mengapa action dikunci ke hash commit, bukan tag v7?",["Hash lebih cepat diunduh","Tag tidak bisa dipakai di GitHub","Tag bisa diarahkan ke kode lain"],2,"Kalau pemiliknya dibajak, tag yang sama bisa berisi kode jahat. Hash selalu menunjuk isi yang sama."],
 ["Bagaimana memakai judul pull request di dalam run dengan aman?",["Lewat env, lalu $TITLE","Langsung dengan ${{ }}","Dengan menambah tanda kutip"],0,"Ditempel langsung, judul bisa berisi perintah yang ikut dijalankan."],
-["Kunci deploy staging bocor. Apa yang bisa dilakukan pencurinya?",["Membaca .env production","Meminta rilis versi kita ke staging","Membuka halaman admin"],1,"command dan restrict di authorized_keys membatasi kunci itu ke satu perintah."],
+["Kunci deploy staging bocor. Apa yang bisa dilakukan pencurinya?",["Membaca .env production","Meminta rilis versi kita ke staging","Membuka halaman admin lewat terowongan"],1,"command dan restrict di authorized_keys membatasi kunci itu ke satu perintah."],
 ["Mengapa DB_PASSWORD tidak disimpan di GitHub Secrets?",["Pipeline tidak membutuhkannya","GitHub menolak password","Password database bukan rahasia"],0,"Nilainya tetap di .env di server. Yang tidak dimiliki pipeline tidak bisa bocor dari pipeline."],
 ["Apa yang diputuskan orang saat menekan tombol rilis production?",["Apakah test sudah lulus","Apakah image perlu dibuat lagi","Apakah sekarang waktu yang tepat"],2,"Mesin sudah menjaga test dan staging. Mesin tidak tahu ada promo satu jam lagi."],
 ["Bayu mengisi versi yang belum lulus staging. Apa yang terjadi?",["Versi itu dirilis dengan peringatan","Server menolaknya","Pipeline membuat image baru"],1,"toko-deploy mencocokkannya dengan passed.txt sebelum menyentuh production."],
-["Production sudah di-rollback. Mengapa main juga perlu di-revert?",["Agar image lama terhapus","Agar rilis berikutnya tidak membawa kerusakannya","Agar database ikut mundur"],1,"Rollback hanya mengganti yang berjalan. Kode yang rusak masih ada di main."],
+["Production sudah di-rollback. Mengapa main juga perlu di-revert?",["Agar image lama terhapus","Agar rilis berikutnya tidak rusak lagi","Agar database ikut mundur ke versi lama"],1,"Rollback hanya mengganti yang berjalan. Kode yang rusak masih ada di main."],
 ["Apa beda npm ci dan npm install di pipeline?",["npm ci memasang persis isi lockfile","npm ci selalu mengambil versi terbaru","npm ci hanya untuk Windows"],0,"Jika package.json dan lockfile tidak cocok, npm ci gagal, bukan diam-diam memilih versi lain."],
-["Mengapa npm audit tidak diwajibkan untuk menggabungkan?",["Hasilnya selalu salah","Celah baru bisa mendadak mengunci semua pull request","npm audit butuh database"],1,"Celah diumumkan tanpa ada yang mengubah kode. Jadwal pagi memberi tahu tanpa menahan perbaikan darurat."],
-["Apa gunanya feature flag?",["Mempercepat pipeline","Mengatur izin membaca data","Merilis kode tanpa menyalakan fiturnya"],2,"Kode setengah jadi bisa masuk main tanpa branch panjang, dan fiturnya dinyalakan belakangan."],
-["Tombol fitur disembunyikan di halaman, tetapi server tidak memeriksa flag. Apa masalahnya?",["Alamatnya masih bisa dipanggil langsung","Halaman menjadi lebih lambat","Flag tidak bisa dimatikan"],0,"Halaman bisa dilewati. Yang menentukan harus server."],
+["Mengapa npm audit tidak diwajibkan untuk menggabungkan?",["Pull request tidak pernah mengubah library","Celah baru bisa mengunci semua pull request","npm audit butuh database"],1,"Celah diumumkan mendadak, tanpa ada yang mengubah kode. Jadwal pagi memberi tahu tanpa menahan perbaikan darurat."],
+["Apa gunanya feature flag?",["Mempercepat pipeline","Mengatur siapa yang boleh melihat data","Merilis kode tanpa menyalakan fiturnya"],2,"Kode setengah jadi bisa masuk main tanpa branch panjang, dan fiturnya dinyalakan belakangan."],
+["Tombol fitur disembunyikan di halaman, tetapi server tidak memeriksa flag. Apa masalahnya?",["Alamatnya masih bisa dipanggil langsung","Halaman menjadi lebih lambat","Flag tidak bisa dimatikan lagi dari server"],0,"Halaman bisa dilewati. Yang menentukan harus server."],
 ["Kapan tiket untuk menghapus flag rilis dibuat?",["Setelah ada yang mengeluh","Bersamaan dengan flag-nya","Saat jumlahnya lebih dari sepuluh"],1,"Flag yang tertinggal menggandakan keadaan yang harus diuji, dan mudah dilupakan setelah fiturnya jalan."],
-["Ulangan pelajaran 14: Mengapa test integrasi memakai PostgreSQL sungguhan?",["Tiruan tidak menjalankan aturan tabel","Tiruan lebih lambat","Tiruan butuh internet"],0,"Tiruan menerima total nol rupiah, sedangkan database sungguhan menolaknya lewat CHECK."],
-["Ulangan pelajaran 14: Ada bug yang lolos. Apa langkah pertama sebelum memperbaikinya?",["Menghapus test yang lama","Menulis ulang seluruh file","Menulis test yang gagal karena bug itu"],2,"Test merah membuktikan bug-nya tertangkap, dan mencegahnya kembali."],
+["Ulangan pelajaran 14: Mengapa test integrasi memakai PostgreSQL sungguhan?",["Tiruan tidak menjalankan aturan tabel","Tiruan lebih lambat","Tiruan hanya bisa dipakai di laptop"],0,"Tiruan menerima total nol rupiah, sedangkan database sungguhan menolaknya lewat CHECK."],
+["Ulangan pelajaran 14: Ada bug yang lolos. Apa langkah pertama sebelum memperbaikinya?",["Menghapus test yang lama","Menulis ulang file yang memuat bug itu","Menulis test yang gagal karena bug itu"],2,"Test merah membuktikan bug-nya tertangkap, dan mencegahnya kembali."],
 ["Ulangan pelajaran 18: Apakah nomor versi yang rusak boleh dipakai lagi untuk perbaikannya?",["Boleh, jika belum ada yang tahu","Tidak, perbaikannya memakai nomor baru","Boleh, setelah image lama dihapus"],1,"Satu nomor selalu berarti satu isi. Kalau ditimpa, tidak ada versi untuk dituju saat mundur."],
 ["Ulangan pelajaran 18: Apa yang tidak ikut kembali saat rollback?",["Isi database","Nomor versi aplikasi","Kode di dalam image"],0,"Aplikasi disimpan per versi, sedangkan database hanya satu dan terus diisi."],
-["Ulangan pelajaran 21: Pipeline hijau. Apakah orang masih perlu membaca pull request?",["Tidak, mesin sudah memeriksa","Hanya jika lebih dari 200 baris","Ya, untuk mencocokkan dengan yang diminta"],2,"Mesin memeriksa yang pasti. Apakah aturannya benar dan memang diminta, itu dijawab orang."],
+["Ulangan pelajaran 21: Pipeline hijau. Apakah orang masih perlu membaca pull request?",["Tidak, mesin sudah memeriksa","Hanya jika perubahannya lebih dari 200 baris","Ya, untuk mencocokkan dengan yang diminta"],2,"Mesin memeriksa yang pasti. Apakah aturannya benar dan memang diminta, itu dijawab orang."],
 ["Ulangan pelajaran 21: Mengapa pull request dibuat kecil?",["Agar pipeline tidak perlu berjalan","Agar pemeriksa sungguh bisa membacanya","Agar tidak perlu deskripsi"],1,"Perubahan besar cenderung disetujui tanpa dibaca, dan lebih lama menunggu untuk digabung."]
 ]
 </script>

@@ -69,16 +69,16 @@ Nilai tambah: sertifikasi AWS tingkat dasar.</pre>
 <pre>#!/usr/bin/env bash
 set -euo pipefail
 
-jumlah() {
+count() {
   { grep -liE "$1" lowongan/*.txt || true; } | wc -l
 }
 
-for kata in Linux Docker AWS CI/CD \
+for word in Linux Docker AWS CI/CD \
             Kubernetes sertifikasi; do
-  printf '%-12s %d disebut, %d wajib\n' "$kata" \
-    "$(jumlah "$kata")" "$(jumlah "^Wajib:.*$kata")"
+  printf '%-12s %d disebut, %d wajib\n' "$word" \
+    "$(count "$word")" "$(count "^Wajib:.*$word")"
 done</pre>
-<pre>$ bash hitung.sh
+<pre>$ bash count.sh
 Linux        6 disebut, 6 wajib
 Docker       4 disebut, 4 wajib
 AWS          5 disebut, 3 wajib
@@ -148,7 +148,7 @@ bisa saya buktikan adalah [celah].</pre>
 <div class="scroll"><table>
 <tr><th>Sertifikasi</th><th>Biaya ujian</th><th>Berlaku</th><th>Bentuk ujian</th></tr>
 <tr><td>AWS Cloud Practitioner</td><td>$100</td><td>3 tahun</td><td>65 soal pilihan, 90 menit</td></tr>
-<tr><td>Google Cloud Digital Leader</td><td>$99</td><td>3 tahun</td><td>50-60 soal pilihan ganda, 90 menit</td></tr>
+<tr><td>Google Cloud Digital Leader</td><td>$99</td><td>3 tahun</td><td>50-60 soal pilihan, 90 menit</td></tr>
 <tr><td>Azure Fundamentals (AZ-900)</td><td>Menurut negara</td><td>Tidak kedaluwarsa</td><td>45 menit, tersedia dalam bahasa Indonesia</td></tr>
 <tr><td>SC-900</td><td>Menurut negara</td><td>Tidak kedaluwarsa</td><td>45 menit, tersedia dalam bahasa Indonesia</td></tr>
 <tr><td>Linux Essentials</td><td>$100 untuk Indonesia</td><td>Seumur hidup</td><td>40 soal, 60 menit</td></tr>
@@ -211,7 +211,7 @@ bisa saya buktikan adalah [celah].</pre>
 </table></div>
 <p>Untuk setiap jawaban yang salah, tulis <b>mengapa</b> pilihanmu salah. Menghafal hurufnya hanya menolong jika soal yang sama muncul lagi.</p>
 <p><b>Jangan mendaftar karena jadwalnya sudah tiba.</b> Tentukan batasnya dari awal. Batasmu: dua kumpulan soal yang belum pernah dilihat, masing-masing setidaknya 80% benar. Angka 80% adalah pilihan kita, bukan aturan AWS. Nilai lulus resminya 700 pada skala 100-1.000. Skala itu sudah disesuaikan, jadi 700 tidak berarti 70% soal benar.</p>
-<p>Kumpulan 20 soal gratis tadi sudah kamu lihat, jadi butuh soal baru. Ujian latihan resmi AWS memerlukan langganan Skill Builder. Periksa harganya, dan masukkan ke hitungan biaya jika kamu memakainya. Pilihan lain adalah soal dari penulis yang menyatakan membuatnya sendiri.</p>
+<p>Kumpulan 20 soal gratis tadi sudah kamu lihat, jadi butuh soal baru. Ujian latihan resmi AWS memerlukan langganan Skill Builder, mulai $29 per bulan saat halaman ini ditulis. Periksa lagi harganya, dan masukkan ke hitungan biaya jika kamu memakainya. Pilihan lain adalah soal dari penulis yang menyatakan membuatnya sendiri.</p>
 <h4>Praktik di cloud bisa menagih</h4>
 <p>Akun cloud terhubung ke kartu atau alat bayar. Server yang lupa dihapus tetap ditagih, dan access key yang bocor bisa dipakai orang lain untuk menyewa server atas namamu. Supaya aman:</p>
 <ul>
@@ -348,8 +348,8 @@ Ditinjau  : sebelum masa berlaku 3 tahun habis</pre>
 
 <details class="ref"><summary>Rujukan bagian ini</summary>
 <p class="note">Semua halaman di bawah dibaca pada 26 Desember 2026. Biaya, masa berlaku, dan bentuk ujian diambil dari halaman tiap sertifikasi yang ditautkan di tabel "Jenis sertifikasi menurut peran".</p>
-<p class="note">AWS: <a href="https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/cloud-practitioner-02.html">panduan ujian CLF-C02</a> (bobot, nilai lulus, dan tugas di luar cakupan), <a href="https://aws.amazon.com/certification/policies/before-testing/">aturan sebelum ujian</a> (harga, identitas, tambahan waktu, jadwal ulang), <a href="https://aws.amazon.com/certification/policies/after-testing/">aturan setelah ujian</a> (mengulang), <a href="https://aws.amazon.com/certification/certification-prep/">bahan persiapan</a>, <a href="https://aws.amazon.com/certification/benefits/">lencana dan voucher</a>, dan <a href="https://aws.amazon.com/certification/certification-agreement/">perjanjian peserta</a> (materi yang tidak sah).</p>
-<p class="note">Microsoft: <a href="https://learn.microsoft.com/en-us/credentials/certifications/renew-your-microsoft-certification">perpanjangan</a> dan <a href="https://learn.microsoft.com/en-us/credentials/support/exam-and-assessment-lab-security-policies">aturan keamanan ujian</a> (brain dump dan joki). LPI: <a href="https://www.lpi.org/exam-pricing/">harga menurut negara</a>. IIBA: <a href="https://www.iiba.org/business-analysis-certifications/certification-fees/">biaya</a> dan <a href="https://www.iiba.org/business-analysis-certifications/recertification/">masa berlaku</a>.</p>
+<p class="note">AWS: <a href="https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/cloud-practitioner-02.html">panduan ujian CLF-C02</a> (bobot, nilai lulus, dan tugas di luar cakupan), <a href="https://aws.amazon.com/certification/policies/before-testing/">aturan sebelum ujian</a> (harga, identitas, tambahan waktu, jadwal ulang), <a href="https://aws.amazon.com/certification/policies/after-testing/">aturan setelah ujian</a> (mengulang), <a href="https://aws.amazon.com/certification/certification-prep/">bahan persiapan</a> (20 soal gratis dan harga langganan), <a href="https://aws.amazon.com/certification/benefits/">lencana dan voucher</a>, dan <a href="https://aws.amazon.com/certification/certification-agreement/">perjanjian peserta</a> (materi yang tidak sah).</p>
+<p class="note">Microsoft: <a href="https://learn.microsoft.com/en-us/credentials/certifications/renew-your-microsoft-certification">perpanjangan</a>, <a href="https://learn.microsoft.com/en-us/credentials/support/credential-expiration-policy">masa berlaku</a> (tingkat dasar tidak kedaluwarsa), <a href="https://learn.microsoft.com/en-us/credentials/certifications/azure-administrator/">akun pribadi untuk ujian</a> (catatan di halaman AZ-104), dan <a href="https://learn.microsoft.com/en-us/credentials/support/exam-and-assessment-lab-security-policies">aturan keamanan ujian</a> (brain dump dan joki). LPI: <a href="https://www.lpi.org/exam-pricing/">harga menurut negara</a>. IIBA: <a href="https://www.iiba.org/business-analysis-certifications/certification-fees/">biaya</a> dan <a href="https://www.iiba.org/business-analysis-certifications/recertification/">masa berlaku</a>.</p>
 <p class="note">Yang dijalankan: skrip penghitung lowongan di macOS dan Linux, serta pencarian rahasia di riwayat Git. Lowongan, kurs, hasil soal latihan, dan jumlah jam adalah estimasi cerita. Ujian dan latihan di akun AWS tidak kami jalankan.</p>
 </details>
 </section>
@@ -367,15 +367,15 @@ Ditinjau  : sebelum masa berlaku 3 tahun habis</pre>
 ["Sertifikasi mana yang cocok dengan pekerjaan Sari sebagai System Analyst?",["CKA dari Linux Foundation","ECBA dari IIBA","LFCS dari Linux Foundation"],1,"ECBA tentang analisis bisnis. CKA dan LFCS menguji Kubernetes dan Linux."],
 ["Di mana biaya dan masa berlaku sertifikasi diperiksa?",["Di blog dengan pembaca terbanyak","Di video persiapan yang terbaru","Di situs resmi penyelenggaranya"],2,"Angka di tempat lain cepat usang, dan program bisa dihentikan."],
 ["Ujian $250 berlaku dua tahun. Berapa biayanya per tahun?",["$125","$250","$500"],0,"$250 / 2 = $125. Hitungan ini memudahkan perbandingan antar sertifikasi."],
-["Halaman CKA menulis \"tanpa syarat\". Apa artinya bagi pemula?",["Ujiannya dirancang untuk tingkat dasar","Boleh mendaftar, tetapi belum tentu cocok","Lulusannya tidak perlu memperpanjang"],1,"Tingkatnya menengah dan ujiannya berupa tugas di terminal."],
-["Soal latihan dasar sudah kamu jawab benar 18 dari 20. Apa langkah yang masuk akal?",["Mengambil semua ujian dasar yang ada","Membeli bootcamp untuk mengulang materi","Mempertimbangkan ujian tingkat berikutnya"],2,"Ujian dasar hampir tidak menambah pengetahuan jika materinya sudah dikuasai."],
+["Halaman CKA menulis \"tanpa syarat\". Apa artinya bagi pemula?",["Ujiannya dirancang untuk tingkat dasar","Boleh mendaftar, belum tentu cocok","Lulusannya tidak perlu memperpanjang"],1,"Tingkatnya menengah dan ujiannya berupa tugas di terminal."],
+["Soal latihan dasar sudah kamu jawab benar 18 dari 20. Apa langkah yang masuk akal?",["Mengambil semua ujian dasar yang ada","Membeli bootcamp untuk mengulang materi","Menimbang ujian tingkat berikutnya"],2,"Ujian dasar hampir tidak menambah pengetahuan jika materinya sudah dikuasai."],
 ["Dari mana pembagian jam belajar sebaiknya disusun?",["Dari bobot di panduan ujian","Dari urutan video yang populer","Dari topik yang paling disukai"],0,"Panduan resmi menyebut topik, bobot, dan hal yang tidak diuji."],
 ["Nilai lulus AWS Cloud Practitioner adalah 700 dari 1.000. Apa artinya?",["Tepat 70% soal harus dijawab benar","Nilainya memakai skala yang disesuaikan","Setiap bagian harus bernilai minimal 70%"],1,"Skala menyesuaikan tingkat kesulitan antarversi, jadi bukan persentase soal benar."],
 ["Kapan kamu mendaftar ujian menurut rencana di halaman ini?",["Tepat setelah delapan minggu berlalu","Segera setelah biayanya disetujui","Setelah dua set soal baru minimal 80% benar"],2,"Menunda lebih murah daripada membayar ujian kedua."],
-["Apa langkah aman saat praktik di akun cloud?",["Memakai akun toko agar gratis","Memasang peringatan biaya dan menghapus resource","Menyimpan access key di repository pribadi"],1,"Resource yang tertinggal tetap ditagih, dan peringatan tidak menghentikannya."],
+["Apa langkah aman saat praktik di akun cloud?",["Memakai akun toko agar gratis","Memasang peringatan biaya sejak awal","Menyimpan access key di repository pribadi"],1,"Hapus juga resource setelah selesai. Yang tertinggal tetap ditagih, dan peringatan tidak menghentikannya."],
 ["Teman mengirim PDF \"soal asli, dijamin lulus\". Apa yang kamu lakukan?",["Menolaknya dan tidak meneruskannya","Memakainya hanya untuk persiapan","Membacanya setelah ujian selesai"],0,"Memakainya untuk persiapan pun kecurangan, dan sertifikasi bisa dicabut."],
-["Mana tanda soal latihan yang sah?",["Dijamin sama dengan soal minggu lalu","Berisi kunci jawaban tanpa penjelasan","Dibuat penyelenggara dan menjelaskan jawabannya"],2,"Soal resmi melatih pemahaman tanpa mengambil isi ujian sungguhan."],
-["Apa yang membuat portofolio DevOps meyakinkan?",["Sepuluh repository dari tutorial","Satu proyek lengkap dengan bukti dan alasannya","Salinan konfigurasi server perusahaan"],1,"Pembaca bisa memeriksa hasilnya dan menanyakan alasannya."],
+["Mana tanda soal latihan yang sah?",["Dijamin sama dengan soal minggu lalu","Berisi kunci jawaban tanpa penjelasan","Dibuat sendiri oleh penyelenggaranya"],2,"Soal resmi menjelaskan jawabannya dan melatih pemahaman, tanpa mengambil isi ujian sungguhan."],
+["Apa yang membuat portofolio DevOps meyakinkan?",["Sepuluh repository dari tutorial","Satu proyek lengkap dengan buktinya","Salinan konfigurasi server perusahaan"],1,"Pembaca bisa memeriksa hasilnya dan menanyakan alasannya."],
 ["File .env sudah dihapus dari repository. Mengapa riwayatnya tetap diperiksa?",["Isinya masih terbaca di commit lama","Git menolak repository tanpa .env","File itu akan muncul lagi sendiri"],0,"Rahasia yang pernah masuk Git harus diganti sebelum repository dibuka."],
 ["Bolehkah kode toko yang kamu tulis sendiri dimasukkan ke portofolio?",["Boleh, karena kamu penulisnya","Boleh, asalkan nama tokonya dihapus","Tidak, kecuali ada izin tertulis"],2,"Kode itu milik perusahaan. Buat ulang dari nol dengan data fiktif."],
 ["Jatah Rp2 juta, sekali ujian Rp1,7 juta. Apa yang perlu disepakati lebih dulu?",["Siapa yang membayar jika harus mengulang","Siapa yang memilih warna sertifikatnya","Siapa yang membaca soal ujiannya"],0,"Ujian kedua melewati jatah, jadi harus jelas sebelum mendaftar."],

@@ -236,7 +236,7 @@ WHERE provider_ref = 'PAY-00251343'
 <p>Hasil 1 baris berarti kabar ini baru. Hasil 0 baris berarti ulangan atau kabar lama. Jangan memakai waktu kirim untuk menentukan urutan, karena dua kabar bisa punya detik yang sama dan jam server bisa berbeda.</p>
 
 <h3 id="k-catat">Kode lengkap: mencatat pembayaran satu kali</h3>
-<p>Semua bagian tadi digabung dalam satu transaction. File ini juga dipakai saat mencocokkan data nanti. Kolom baru <code>received_at</code> menyimpan waktu uang masuk menurut penyedia: <code>ALTER TABLE payments ADD COLUMN received_at timestamptz</code>.</p>
+<p>Semua bagian tadi digabung dalam satu transaction. File ini juga dipakai saat mencocokkan data nanti. Kolom <code>received_at</code> dari <a href="11-merancang-tabel.html">pelajaran 11</a> kini diisi waktu uang masuk menurut penyedia. Selama statusnya <code>pending</code>, isinya kosong.</p>
 <pre>// apply-payment.ts
 import { withTransaction } from './db.ts';
 import { log } from './log.ts';
@@ -321,7 +321,7 @@ export async function applyPayment(payment: ProviderPayment) {
 <li><code>payment_wrong_amount</code>: jumlahnya tidak sama dengan total pesanan. Pesanan tidak dianggap lunas.</li>
 <li><code>payment_order_unknown</code>: pesanannya tidak ada. Ingat pesanan 251340 di <a href="33-timeout-dan-retry.html#coba">pelajaran 33</a>, yang pembayarannya ada tetapi pesanannya hilang.</li>
 </ul>
-<p>Kode ini mencari pembayaran menurut <code>order_id</code>, jadi beri kolom itu index: <code>CREATE INDEX payments_order_id_idx ON payments (order_id)</code>. Tanpa index, setiap notifikasi membaca seluruh tabel. Dalam uji kami, p50 satu notifikasi turun dari sekitar 14 ms menjadi 5 ms.</p>
+<p>Kode ini mencari pembayaran menurut <code>order_id</code>, jadi beri kolom itu index: <code>CREATE INDEX CONCURRENTLY payments_order_id_idx ON payments (order_id)</code>, di <a href="23-mengubah-struktur-tabel.html#k-file">file migrasi</a> tersendiri. Tanpa index, setiap notifikasi membaca seluruh tabel. Dalam uji kami, p50 satu notifikasi turun dari sekitar 14 ms menjadi 5 ms.</p>
 <p>Hasil uji urutan yang terbalik dan ganda:</p>
 <pre>paid     applied
 pending  ignored
@@ -392,7 +392,7 @@ export function isFromProvider(header: string, body: Buffer) {
 <li><b>Hitung dari byte asli</b>, bukan dari hasil <code>JSON.parse</code> yang diubah menjadi teks lagi. Spasi atau urutan yang berbeda menghasilkan tanda tangan yang berbeda.</li>
 <li><b><code>timingSafeEqual</code></b> selalu memakai waktu yang sama. Pembanding <code>===</code> bisa berhenti di huruf pertama yang salah, dan selisih waktunya memberi petunjuk. Fungsi ini melempar error jika panjangnya berbeda, jadi panjangnya sudah diperiksa oleh pola di atasnya.</li>
 <li><b>Batas lima menit</b> mencegah pesan asli yang tercuri dikirim lagi berbulan-bulan kemudian. Setiap pengiriman ulang dari penyedia membawa waktu dan tanda tangan baru. Jam server harus tepat.</li>
-<li><b>Rahasianya</b> ada di environment variable, berbeda untuk staging dan production. Aplikasi menolak menyala jika kosong, karena tanda tangan dengan rahasia kosong bisa dibuat siapa pun.</li>
+<li><b>Rahasianya</b> ada di environment variable, berbeda untuk staging dan production. Aplikasi menolak menyala jika kosong, karena tanda tangan dengan rahasia kosong bisa dibuat siapa pun. Teruskan namanya di <code>environment</code> milik service <code>app</code> dalam <code>ops/compose.yaml</code>: <code>PAYMENT_WEBHOOK_SECRET: "${PAYMENT_WEBHOOK_SECRET:?}"</code>.</li>
 </ul>
 <p class="note"><b>HMAC</b>: sidik jari dari sebuah pesan yang hanya bisa dibuat oleh pemegang rahasia. Mengubah satu angka di pesan mengubah seluruh sidik jarinya. Bentuk header berbeda di setiap penyedia. Ikuti dokumentasinya, atau pakai library resminya.</p>
 <h4>Penerimanya</h4>
@@ -484,7 +484,7 @@ export async function submitOrder(order) {
 );
 GRANT SELECT, INSERT, UPDATE, DELETE
   ON idempotency_keys TO shop_app;</pre>
-<p>Aplikasi memakai pengguna database <code>shop_app</code> dari <a href="19-backup-database.html">pelajaran 19</a>, dan tabel ini nanti perlu dibersihkan, jadi izinnya ditambah di sini.</p>
+<p>Aplikasi memakai pengguna database <code>shop_app</code> dari <a href="19-backup-database.html">pelajaran 19</a>, dan tabel ini nanti perlu dibersihkan, jadi izinnya ditambah di sini. Semua perubahan tabel di halaman ini masuk ke <a href="23-mengubah-struktur-tabel.html#k-file">file migrasi</a>, bukan diketik di server.</p>
 <pre>// checkout.ts
 export class KeyReusedError extends Error {}
 
@@ -519,7 +519,7 @@ export async function saveOrderOnce(
     return { ...order, status: 'pending', response: null };
   });
 }</pre>
-<p><code>insertOrder</code> adalah isi <code>saveOrder</code> dari pelajaran 33 yang sekarang menerima <code>client</code>, supaya memakai transaction yang sama. Key dan pesanan tersimpan bersama. Kalau stoknya habis, <code>ROLLBACK</code> ikut menghapus key, dan pembeli boleh mencoba lagi dengan jumlah yang lebih kecil.</p>
+<p><code>insertOrder</code> adalah isi <code>saveOrder</code> dari pelajaran 33 yang sekarang menerima <code>client</code>, supaya memakai transaction yang sama. Kolom <code>shipping_region</code> dan <code>shipping_fee</code> dari <a href="23-mengubah-struktur-tabel.html">pelajaran 23</a> ikut ditulis di sana. Key dan pesanan tersimpan bersama. Kalau stoknya habis, <code>ROLLBACK</code> ikut menghapus key, dan pembeli boleh mencoba lagi dengan jumlah yang lebih kecil.</p>
 
 <h3 id="k-hasil-pertama">Menyimpan hasil pertama</h3>
 <p>Ulangan sebaiknya mendapat jawaban yang sama dengan yang pertama. Kalau dijawab "pesanan sudah ada" saja, pembeli yang kehilangan jawaban pertama tetap tidak tahu ke mana harus membayar.</p>
@@ -619,7 +619,7 @@ WHERE created_at &lt; now() - interval '7 days';</pre>
 
 <h3 id="k-refund">Pengembalian dana ganda</h3>
 <p>Satu dari dua panci Tika tiba penyok. Staf keuangan mengembalikan Rp40.000 dan menekan tombolnya dua kali karena halamannya lambat. Aturan A14 dari pelajaran 9, "total pengembalian tidak melebihi uang yang diterima", tidak menahannya: Rp80.000 masih di bawah Rp240.000. Dalam uji kami, dua klik tanpa key yang sama mengirim uang dua kali.</p>
-<p>Obatnya sama. Formulir membawa UUID yang dibuat saat dibuka, dan tabel <code>refunds</code> dari <a href="11-merancang-tabel.html">pelajaran 11</a> mendapat satu kolom:</p>
+<p>Obatnya sama. Formulir membawa UUID yang dibuat saat dibuka, dan tabel <code>refunds</code> dari <a href="11-merancang-tabel.html">pelajaran 11</a> mendapat satu kolom. Data latihan belum punya tabel itu, jadi salin dulu <code>CREATE TABLE</code>-nya kalau kamu mencoba di sana:</p>
 <pre>ALTER TABLE refunds ADD COLUMN request_key uuid;
 ALTER TABLE refunds ADD CONSTRAINT refunds_request_key_key
   UNIQUE (request_key);</pre>
@@ -793,25 +793,25 @@ export async function reconcile(
 ["Pada keadaan itu, yang pertama ternyata ROLLBACK. Apa yang terjadi pada yang kedua?",["Ikut dibatalkan bersama yang pertama","Mendapat 0 baris dan berhenti","Menyimpan barisnya dan melanjutkan"],2,"Kegagalan yang pertama tidak menghalangi ulangannya."],
 ["Kabar \"pending\" datang setelah kabar \"paid\". Apa yang harus terjadi?",["Status dikembalikan menjadi pending","Kabarnya diabaikan, status tetap paid","Pesanannya dibatalkan otomatis"],1,"Kabar bisa datang terbalik. Status hanya boleh maju."],
 ["Toko sudah menandai pembayaran failed, lalu datang kabar lunas yang sah. Apa yang dilakukan?",["Catat sebagai paid, karena uangnya nyata","Tolak, karena failed adalah status akhir","Buat pesanan baru dengan isi yang sama"],0,"failed di toko bisa berarti kita menyerah menunggu, bukan bahwa uangnya tidak ada."],
-["Mengapa pembayaran dan status pesanan diubah dalam satu transaction?",["Agar notifikasi tidak perlu diperiksa tanda tangannya","Agar email terkirim sebelum COMMIT","Agar tidak ada yang tersimpan sendirian jika gagal di tengah"],2,"Kalau tanda \"sudah\" tersimpan tanpa akibatnya, ulangan akan diabaikan dan pesanan tidak pernah lunas."],
-["Kunci disimpan di Redis, lalu PostgreSQL gagal. Apa bahayanya saat notifikasi diulang?",["Pembayarannya dicatat dua kali","Ulangannya dianggap sudah selesai, pembayarannya hilang","Redis menolak semua kunci berikutnya"],1,"Kunci dan data ada di dua tempat, jadi salah satunya bisa berhasil sendirian."],
+["Mengapa pembayaran dan status pesanan diubah dalam satu transaction?",["Agar notifikasi tidak perlu diperiksa tanda tangannya","Agar email terkirim sebelum COMMIT","Agar keduanya tersimpan bersama atau batal"],2,"Kalau tanda \"sudah\" tersimpan tanpa akibatnya, ulangan akan diabaikan dan pesanan tidak pernah lunas."],
+["Kunci disimpan di Redis, lalu PostgreSQL gagal. Apa bahayanya saat notifikasi diulang?",["Pembayarannya dicatat dua kali","Pembayarannya tidak pernah tercatat","Redis menolak semua kunci berikutnya"],1,"Kunci di Redis berkata \"sudah pernah\", jadi ulangannya dilewati. Kunci dan data ada di dua tempat, sehingga salah satunya bisa berhasil sendirian."],
 ["Mengapa tanda tangan webhook dihitung dari byte asli?",["Teks JSON yang ditulis ulang bisa berbeda","Byte asli lebih cepat dikirim ke database","Byte asli sudah terenkripsi oleh penyedia"],0,"Spasi atau urutan yang berubah menghasilkan tanda tangan yang berbeda."],
 ["Webhook datang tanpa tanda tangan yang sah. Apa yang dilakukan?",["Catat dulu, periksa besok pagi","Jawab 200 agar tidak dikirim lagi","Jawab 401 tanpa mengubah data"],2,"Alamat itu terbuka di internet, jadi siapa pun bisa mengirim kabar palsu."],
-["Untuk apa batas umur lima menit pada tanda tangan?",["Memberi waktu database menyimpan pembayaran","Mencegah pesan asli yang lama dikirim ulang orang lain","Membatasi waktu pembeli untuk membayar"],1,"Penyedia membuat waktu dan tanda tangan baru setiap kali mengirim."],
+["Untuk apa batas umur lima menit pada tanda tangan?",["Memberi waktu database menyimpan pembayaran","Mencegah orang mengirim ulang pesan lama","Membatasi waktu pembeli untuk membayar"],1,"Pesan asli yang tercuri tidak bisa dipakai lagi. Penyedia sendiri membuat waktu dan tanda tangan baru setiap kali mengirim."],
 ["Notifikasi yang sudah pernah dicatat datang lagi. Status code mana yang tepat?",["200","409","500"],0,"Selain 2xx berarti belum diterima, sehingga penyedia akan terus mengirim."],
 ["Database toko mati saat notifikasi datang. Apa jawaban yang benar?",["200, lalu catat di log","401, agar pengirimnya memeriksa","500, agar dikirim lagi nanti"],2,"Kalau dijawab 200, penyedia berhenti dan kabarnya hilang."],
-["Mengapa email tidak dikirim sebelum menjawab webhook?",["Email hanya boleh dikirim pada malam hari","Email lambat bisa membuat penyedia menganggapnya gagal","Email membuat tanda tangannya tidak sah"],1,"Itulah pemicu kasus ini: jawaban terlambat, lalu kabarnya dikirim lagi."],
+["Mengapa email tidak dikirim sebelum menjawab webhook?",["Email hanya boleh dikirim pada malam hari","Email bisa membuat jawabannya terlambat","Email membuat tanda tangannya tidak sah"],1,"Itulah pemicu kasus ini: penyedia menganggapnya gagal, lalu kabarnya dikirim lagi."],
 ["Pembeli sampai di halaman \"terima kasih\". Apakah pesanannya boleh langsung ditandai lunas?",["Tidak, tunggu notifikasi sah atau tanya penyedia","Ya, karena halaman itu hanya muncul setelah bayar","Ya, asalkan nomor pesanannya ada di alamat"],0,"Alamat halaman itu bisa dibuka siapa saja."],
 ["Tombol sudah dimatikan setelah diklik. Mengapa pesanan masih bisa ganda?",["Tombol mati tetap mengirim dua permintaan","Server menyimpan setiap pesanan dua kali","Pembeli bisa memuat ulang lalu mengirim lagi"],2,"Key di sessionStorage bertahan saat halaman dimuat ulang, jadi server mengenalinya."],
 ["Permintaan checkout yang sama datang lagi setelah selesai. Apa jawaban terbaik?",["Error bahwa pesanan sudah ada","Hasil pertama yang sudah disimpan","Pesanan baru dengan nomor berikutnya"],1,"Pembeli yang kehilangan jawaban pertama tetap mendapat tautan bayarnya."],
 ["Checkout pertama ditolak karena stok habis. Mengapa key-nya boleh dipakai lagi?",["ROLLBACK ikut menghapus key itu","Key hanya disimpan di browser","Key berlaku untuk tiga percobaan"],0,"Key dan pesanan ada dalam satu transaction, jadi keduanya batal bersama."],
-["Key sama, tetapi jumlah barangnya berubah dari 2 menjadi 3. Apa yang dilakukan server?",["Mengembalikan hasil lama tanpa penjelasan","Mengubah pesanan lama menjadi 3 barang","Menolak dan memberi tahu pesanannya sudah tercatat"],2,"Mengembalikan hasil lama diam-diam membuat pembeli salah mengira."],
+["Key sama, tetapi jumlah barangnya berubah dari 2 menjadi 3. Apa yang dilakukan server?",["Mengembalikan hasil lama tanpa penjelasan","Mengubah pesanan lama menjadi 3 barang","Menolak, karena pesanannya sudah tercatat"],2,"Mengembalikan hasil lama diam-diam membuat pembeli salah mengira."],
 ["Mengapa key ke penyedia memakai ID baris payments, bukan order_id?",["order_id adalah data pribadi pembeli","Satu pesanan bisa punya pembayaran kedua","ID payments lebih pendek untuk dikirim"],1,"Dengan order_id, pembayaran kedua akan mendapat hasil pembayaran pertama."],
 ["Berapa lama idempotency key harus disimpan?",["Lebih lama dari ulangan terakhir yang mungkin","Sampai permintaan pertamanya selesai dijawab","Tepat selama timeout koneksi ke database"],0,"Setelah key dihapus, permintaan yang sama dianggap baru."],
 ["Dana Rp40.000 dikembalikan dua kali untuk pesanan Rp240.000. Mengapa batas total tidak menahannya?",["Batas itu hanya berlaku untuk COD","Batas itu diperiksa setelah uang dikirim","Totalnya masih di bawah uang yang diterima"],2,"Setiap pengembalian butuh key sendiri agar klik kedua dikenali."],
 ["Apa gunanya mencocokkan data harian jika notifikasi sudah aman dari ganda?",["Mempercepat jawaban webhook ke penyedia","Menemukan kabar yang tidak pernah sampai","Menggantikan pemeriksaan tanda tangan"],1,"Idempotency menangani kabar berlebih, bukan kabar yang hilang."],
 ["Tugas pencocokan mati di tengah jalan. Mengapa aman dijalankan lagi dari awal?",["Ia memakai applyPayment yang idempotent","Ia menghapus semua hasil sebelumnya","Ia hanya membaca tanpa mengubah data"],0,"Yang sudah tercatat dikenali dan dilewati."],
-["Ulangan pelajaran 16: UPDATE bersyarat menjawab 0 baris. Apa artinya?",["Database sedang tidak bisa dihubungi","Perubahannya tersimpan tanpa kabar","Syaratnya tidak terpenuhi, tidak ada yang berubah"],2,"Untuk stok berarti habis, dan untuk pembayaran berarti kabarnya sudah pernah dicatat."],
+["Ulangan pelajaran 16: UPDATE bersyarat menjawab 0 baris. Apa artinya?",["Database sedang tidak bisa dihubungi","Perubahannya tersimpan tanpa kabar","Tidak ada baris yang memenuhi syarat"],2,"Tidak ada yang berubah. Untuk stok berarti habis, dan untuk pembayaran berarti kabarnya sudah pernah dicatat."],
 ["Ulangan pelajaran 33: POST pembayaran tanpa idempotency key berakhir timeout total. Apa yang dilakukan?",["Mengirim POST yang sama lagi","Menanyakan statusnya ke penyedia","Menandai pembayarannya gagal"],1,"Hasilnya belum diketahui. Mengulang tanpa key bisa membuat pembayaran kedua."]
 ]
 </script>

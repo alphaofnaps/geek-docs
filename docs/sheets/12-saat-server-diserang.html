@@ -13,7 +13,7 @@
 <header>
 <div class="meta">Lembar Ringkasan · Dari pelajaran <a href="../lessons/50-menahan-serangan.html">50. Menahan serangan</a>, <a href="../lessons/51-memulihkan-sistem.html">51. Memulihkan sistem</a>, <a href="../lessons/52-postmortem.html">52. Postmortem</a></div>
 <h1>Saat server diserang</h1>
-<p class="meta">Menahan (tahap 1-7), memulihkan (8-12), postmortem (13-14). Tahap 5 dimulai sejak awal. Cetak sekarang, dengan nomor telepon tim, penyedia server, dan ahli. <span class="linux-only">Linux</span>: bukan untuk macOS.</p>
+<p class="meta">Menahan (tahap 1-7), memulihkan (8-12), postmortem (13). Tahap 5 dimulai sejak awal. Cetak sekarang, dengan nomor telepon tim, penyedia server, dan ahli. <span class="linux-only">Linux</span>: bukan untuk macOS.</p>
 </header>
 <nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
 <div class="content">
@@ -36,20 +36,35 @@
 <li><a href="../lessons/50-menahan-serangan.html#k-matikan">Matikan server</a> hanya jika jaringannya tidak bisa diputus. Yang sudah mati jangan dinyalakan lagi.</li>
 </ul>
 <table class="commands">
-<tr><td><code>sudo nft -f isolate.nft</code> <span class="linux-only">Linux</span></td><td>Cadangan jika panel tidak bisa dipakai (<a href="../lessons/50-menahan-serangan.html#k-isolasi">isi file</a>)<span class="warning"><b>Hati-hati:</b> Jalankan dari console penyedia. SSH-mu ikut terputus.</span></td></tr>
+<tr><td><code>sudo nft -f isolate.nft</code> <span class="linux-only">Linux</span></td><td>Cadangan jika panel tidak bisa dipakai (<a href="../lessons/50-menahan-serangan.html#k-isolasi">isi file</a>, juga di bawah)<span class="warning"><b>Hati-hati:</b> Jalankan dari console penyedia. SSH-mu ikut terputus.</span></td></tr>
 </table>
+<pre>table inet isolate {
+  chain input { type filter hook input priority -300; policy drop; iif lo accept; }
+  chain output { type filter hook output priority -300; policy drop; oif lo accept; }
+  chain forward { type filter hook forward priority -300; policy drop; }
+}</pre>
 </section>
 
 <section id="bukti"><h2><span class="number">3.</span> <a href="../lessons/50-menahan-serangan.html#k-bukti">Simpan bukti</a></h2>
 <ul class="checklist">
 <li>Ambil snapshot disk tiap server dari panel. Beri nama yang jelas, misalnya bukti-db-1-jangan-restore.</li>
 <li>Simpan memori lewat penyedia atau ahli. Salin log terpusat, catatan akun penyedia, dan catatan penyimpanan.</li>
-<li><a href="../lessons/50-menahan-serangan.html#k-catatan">Catat</a> jam, kejadian, siapa, tindakan, dan hasil. Pisahkan yang terlihat dari yang diduga. Jangan hapus baris.</li>
+<li><a href="../lessons/50-menahan-serangan.html#k-catatan">Catat</a> jam, kejadian, siapa, tindakan, dan hasil. Pisahkan yang terlihat dari yang diduga.</li>
 <li>Kerjakan di salinan. Catat siapa yang memegang aslinya.<span class="warning"><b>Hati-hati:</b> Bukti berisi data pelanggan dan rahasia. Jangan unggah ke chat atau situs umum.</span></li>
 </ul>
 <table class="commands">
-<tr><td><code>sudo sh collect-evidence.sh /mnt/bukti</code> <span class="linux-only">Linux</span></td><td>Catat proses dan sambungan ke disk kosong yang baru dipasang (<a href="../lessons/50-menahan-serangan.html#k-bukti">isi skrip</a>)</td></tr>
+<tr><td><code>sudo sh collect-evidence.sh /mnt/bukti</code> <span class="linux-only">Linux</span></td><td>Catat proses dan sambungan ke disk kosong yang baru dipasang (<a href="../lessons/50-menahan-serangan.html#k-bukti">isi skrip</a>, juga di bawah)</td></tr>
 </table>
+<pre>#!/bin/sh
+set -eu
+out="$1/$(hostname)-$(date -u +%Y%m%dT%H%M%SZ)"; mkdir "$out"
+save() { name=$1; shift; "$@" &gt; "$out/$name" 2&gt;&amp;1 || true; }
+save time.txt date -u; save uptime.txt uptime
+save processes.txt ps -eo pid,ppid,user,lstart,args
+save connections.txt ss -tunap; save modules.txt cat /proc/modules
+save executables.txt sh -c 'ls -l /proc/[0-9]*/exe'
+save containers.txt docker ps -a --no-trunc
+cd "$out"; sha256sum ./*.txt &gt; SHA256SUMS; echo "Tersimpan di $out"</pre>
 </section>
 
 <section id="kritis"><h2><span class="number">4.</span> <a href="../lessons/50-menahan-serangan.html#k-kritis">Tentukan yang kritis, panggil ahli</a></h2>
@@ -63,10 +78,9 @@
 <section id="lapor"><h2><span class="number">5.</span> <a href="../lessons/50-menahan-serangan.html#k-lapor">Lapor dan beri kabar</a></h2>
 <ul class="checklist">
 <li>Gangguan serius akibat perbuatan pihak lain: segera lapor ke aparat penegak hukum dan kementerian atau lembaga terkait, pada kesempatan pertama (PP 71/2019 Pasal 24 ayat (3)).</li>
-<li>Pelindungan data pribadi gagal: beri tahu pemilik data dan lembaga secara tertulis, paling lambat 3 x 24 jam (UU 27/2022 Pasal 46). Awal hitungannya tidak disebut, jadi pilih yang paling hati-hati: sejak serangan diketahui.</li>
-<li>Isi minimal: data yang terungkap, kapan dan bagaimana, serta upaya penanganan dan pemulihan.</li>
+<li>Pelindungan data pribadi gagal: beri tahu pemilik data dan lembaga secara tertulis, paling lambat 3 x 24 jam (UU 27/2022 Pasal 46). Hitung dari saat yang paling awal: sejak serangan pertama diketahui.</li>
+<li>Isi minimal: data yang terungkap, kapan dan bagaimana, serta penanganannya. Ini bukan nasihat hukum: libatkan ahlinya.</li>
 <li><a href="../lessons/50-menahan-serangan.html#k-pelanggan">Kabari pelanggan</a>: apa yang terjadi, artinya bagi mereka, yang harus dilakukan, dan jam kabar berikutnya.</li>
-<li>Libatkan penasihat hukum sejak hari pertama. Lembar ini bukan nasihat hukum.</li>
 </ul>
 </section>
 
@@ -122,34 +136,24 @@
 <li><a href="../lessons/51-memulihkan-sistem.html#k-hapus">Ulangi penghapusan data</a> yang pernah diminta pelanggan, sampai tidak ada yang menunggu.</li>
 </ul>
 <table class="commands">
-<tr><td><code>SELECT setval('orders_id_seq', 6060000);</code></td><td>Lompati nomor yang pernah dipakai; ulangi di penghitung lain</td></tr>
+<tr><td><code>SELECT setval('ordering.orders_id_seq', 6060000);</code></td><td>Lompati nomor yang pernah dipakai; ulangi di penghitung lain</td></tr>
 </table>
 </section>
 
 <section id="buka"><h2><span class="number">12.</span> <a href="../lessons/51-memulihkan-sistem.html#k-buka">Buka bertahap, lalu nyatakan pulih</a></h2>
 <ul class="checklist">
 <li>Urutannya: gudang, katalog, checkout dari kantor, checkout semua orang, pekerja latar. Siapkan cara mundur.</li>
-<li>Periksa isi tabel jobs sebelum menyalakan pekerja latar. Hapus tugas untuk pesanan lama.</li>
+<li>Periksa isi tabel jobs dan queue tiap penerima sebelum menyalakan pekerja latar.</li>
 <li>Buat backup baru, lalu buktikan bisa dipulihkan. <a href="../lessons/51-memulihkan-sistem.html#k-pantau">Pantau ketat</a> selama dua minggu, dengan jaga bergantian.</li>
-<li><a href="../lessons/51-memulihkan-sistem.html#k-selesai">Selesai jika</a> semua layanan di tempat baru, pintu lama tertutup, rahasia lama ditolak, pesanan cocok, surat ke pelanggan terkirim, 48 jam tanpa tanda serangan, dan pemilik toko menyatakannya.</li>
+<li><a href="../lessons/51-memulihkan-sistem.html#k-selesai">Selesai jika</a> pintu lama tertutup, rahasia lama ditolak, pesanan cocok, surat terkirim, dan 48 jam tanpa tanda serangan.</li>
 </ul>
 </section>
 
-<section id="postmortem"><h2><span class="number">13.</span> <a href="../lessons/52-postmortem.html#k-rapat">Tulis postmortem</a></h2>
+<section id="postmortem"><h2><span class="number">13.</span> <a href="../lessons/52-postmortem.html#k-rapat">Tulis postmortem, lalu perbaiki</a></h2>
 <ul class="checklist">
-<li>Paling lambat lima hari kerja setelah pulih. Tunjuk satu pemilik dokumen, dan kirim garis waktunya sebelum rapat.</li>
-<li><a href="../lessons/52-postmortem.html#k-blameless">Tanpa menyalahkan</a>: tanyakan "apa yang kamu lihat saat itu?", bukan "siapa?".</li>
-<li>Tulis <a href="../lessons/52-postmortem.html#k-garis">garis waktu dengan bukti</a>, <a href="../lessons/52-postmortem.html#k-dampak">dampak dalam angka</a>, dan <a href="../lessons/52-postmortem.html#k-baik">yang hanya beruntung</a>.</li>
-<li>Pisahkan <a href="../lessons/52-postmortem.html#k-akar">pemicu, akar masalah, dan faktor pendukung</a>. Jangan berhenti di "kurang teliti".</li>
-</ul>
-</section>
-
-<section id="tindakan"><h2><span class="number">14.</span> <a href="../lessons/52-postmortem.html#k-tindakan">Perbaiki dan tindak lanjuti</a></h2>
-<ul class="checklist">
-<li>Tiap tindakan punya masalah yang dijawab, hasil yang bisa diperiksa, satu pemilik, tenggat, dan prioritas.</li>
-<li><a href="../lessons/52-postmortem.html#k-pilih">Menjelang tenggat besar</a>, pilih yang menutup jalan serangan, sempat diuji, aman jika gagal, dan mudah dibatalkan.</li>
-<li><a href="../lessons/52-postmortem.html#k-bagikan">Bagikan hasilnya</a> sesuai pembacanya, tanpa rahasia, data pelanggan, atau celah yang belum ditutup.</li>
-<li><a href="../lessons/52-postmortem.html#k-panduan">Perbarui panduan</a> dan latih. <a href="../lessons/52-postmortem.html#k-tindaklanjut">Bacakan yang terlambat</a> setiap minggu, dan tinjau hasilnya sebulan kemudian.</li>
+<li>Paling lambat lima hari kerja setelah pulih, dengan satu pemilik dokumen: <a href="../lessons/52-postmortem.html#k-garis">garis waktu dengan bukti</a>, <a href="../lessons/52-postmortem.html#k-dampak">dampak dalam angka</a>, <a href="../lessons/52-postmortem.html#k-akar">akar masalah</a>, dan <a href="../lessons/52-postmortem.html#k-baik">yang hanya beruntung</a>. <a href="../lessons/52-postmortem.html#k-blameless">Tanpa menyalahkan orang</a>.</li>
+<li><a href="../lessons/52-postmortem.html#k-tindakan">Tiap tindakan</a> punya hasil yang bisa diperiksa, satu pemilik, dan tenggat. <a href="../lessons/52-postmortem.html#k-tindaklanjut">Bacakan yang terlambat</a> setiap minggu.</li>
+<li><a href="../lessons/52-postmortem.html#k-bagikan">Bagikan hasilnya</a> tanpa rahasia, data pelanggan, atau celah yang belum ditutup. <a href="../lessons/52-postmortem.html#k-panduan">Perbarui panduan</a>, lalu latih.</li>
 </ul>
 </section>
 <p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>

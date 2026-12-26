@@ -383,19 +383,24 @@ export function CartLink() {
 <p>Contoh kedua, <code>src/use-draft.ts</code>, menjaga isian pembeli seperti di pelajaran 13:</p>
 <pre>import { useState } from "react";
 
-export type Contact = { name: string; phone: string; address: string };
+export type Contact = {
+  name: string; phone: string; address: string; region: string;
+};
 
 const KEY = "checkout-draft";
-const EMPTY: Contact = { name: "", phone: "", address: "" };
+const EMPTY: Contact = {
+  name: "", phone: "", address: "", region: "",
+};
 
 function loadDraft(): Contact {
   try {
     const saved: unknown = JSON.parse(
       sessionStorage.getItem(KEY) ?? "null");
     if (!Array.isArray(saved)) return EMPTY;
-    const [name, phone, address] = saved.map(String);
+    const [name, phone, address, region] = saved.map(String);
     return {
-      name: name ?? "", phone: phone ?? "", address: address ?? "",
+      name: name ?? "", phone: phone ?? "",
+      address: address ?? "", region: region ?? "",
     };
   } catch {
     return EMPTY;
@@ -409,7 +414,7 @@ export function useDraft() {
     setContact(next);
     try {
       sessionStorage.setItem(KEY, JSON.stringify(
-        [next.name, next.phone, next.address]));
+        [next.name, next.phone, next.address, next.region]));
     } catch (error) {
       console.warn("Isian tidak bisa disimpan", error);
     }
@@ -626,6 +631,14 @@ import type { Result } from "./send-order.ts";
 import { useDraft } from "./use-draft.ts";
 import { useProducts } from "./use-products.ts";
 
+// Nilai yang dikenal server, seperti di pelajaran 21.
+const REGIONS = [
+  ["java", "Jawa"], ["sumatra", "Sumatra"], ["bali", "Bali"],
+  ["kalimantan", "Kalimantan"], ["sulawesi", "Sulawesi"],
+  ["nusa_tenggara", "Nusa Tenggara"], ["maluku", "Maluku"],
+  ["papua", "Papua"],
+];
+
 const UNKNOWN = "Kami belum tahu apakah pesananmu masuk. "
   + "Tanya lewat chat, jangan memesan lagi dulu.";
 
@@ -693,7 +706,7 @@ export function Checkout() {
     if (result?.kind === "rejected") setResult(null);
   }
 
-  const input = (name: "name" | "phone" | "address") =&gt; ({
+  const input = (name: keyof typeof contact) =&gt; ({
     name,
     required: true,
     value: contact[name],
@@ -732,6 +745,18 @@ export function Checkout() {
       {errorText("phone")}
       &lt;label&gt;Alamat &lt;textarea {...input("address")} /&gt;&lt;/label&gt;
       {errorText("address")}
+      &lt;label&gt;
+        Wilayah tujuan
+        &lt;select {...input("region")}&gt;
+          &lt;option value=""&gt;Pilih wilayah&lt;/option&gt;
+          {REGIONS.map(([value, name]) =&gt; (
+            &lt;option key={value} value={value}&gt;{name}&lt;/option&gt;
+          ))}
+        &lt;/select&gt;
+      &lt;/label&gt;
+      {errorText("region")}
+      {contact.region !== "" &amp;&amp; contact.region !== "java" &amp;&amp;
+        &lt;p&gt;Total akhir ditambah ongkir menurut berat.&lt;/p&gt;}
 
       &lt;div role="alert" className="error"&gt;
         {result?.kind === "rejected" &amp;&amp; result.message}
@@ -751,6 +776,7 @@ export function Checkout() {
 <li><b>Setiap keadaan punya tampilan sendiri</b>: berhasil, kosong, memuat, gagal, lalu formulirnya.</li>
 <li><b><code>count</code> dan <code>total</code> dihitung</b> dari <code>lines</code>. Bagian atas halaman membaca <code>count</code> yang sama.</li>
 <li><b>Pesan ditolak dihapus saat keranjang berubah.</b> Server menyebut <code>items[1].quantity</code>. Jika baris di atasnya dihapus, nomor itu menunjuk barang yang salah. Pesan "belum tahu" <b>tidak</b> dihapus, agar tombol "Pesan" tetap mati.</li>
+<li><b>Wilayah wajib dipilih</b>, karena ongkirnya berbeda sejak <a href="21-code-review.html">pelajaran 21</a>. Yang menghitung ongkir tetap server, dan total dari server itulah yang ditampilkan setelah pesanan diterima.</li>
 <li><b>Tombol mati selama mengirim.</b> Itu mengurangi pesanan ganda, bukan menjaminnya. Jaminannya di <a href="34-idempotency.html">Idempotency</a>.</li>
 </ol>
 <h4>Awas: <code>action</code> mengosongkan isian</h4>
@@ -879,6 +905,16 @@ export default defineConfig({
   },
 },</pre>
 <p>Nama tetap berarti cache-nya harus pendek; toko memakai 60 detik. Untuk nama yang ikut berubah, server perlu membaca daftar nama buatan Vite. Caranya ada di <a href="https://vite.dev/guide/backend-integration">panduan Vite</a>.</p>
+<p>Bagaimana <code>cart.js</code> sampai ke image? Simpan kode React di folder <code>web/</code> di repository toko, dengan <code>package.json</code>, lockfile, dan pengaturan Vite sendiri. Lalu tambahkan satu tahap di <code>Dockerfile</code> dari <a href="22-ci-cd.html#k-library">pelajaran 22</a>, sebelum tahap terakhir:</p>
+<pre>FROM node:24-alpine AS cart
+WORKDIR /web
+COPY web/package.json web/package-lock.json ./
+RUN npm ci
+COPY web ./
+RUN npm run build</pre>
+<p>Tahap terakhir mengambil satu file, di bawah baris <code>COPY public ./public</code>:</p>
+<pre>COPY --from=cart /web/dist/cart.js ./public/cart.js</pre>
+<p>Tulis <code>web/node_modules</code> dan <code>web/dist</code> di <code>.dockerignore</code>, supaya hasil build di laptop tidak ikut masuk.</p>
 <p><b>Bahaya:</b> environment variable berawalan <code>VITE_</code> ikut ditulis ke file JavaScript, dan semua pengunjung bisa membacanya. Kami membangun dengan <code>VITE_PAYMENT_KEY=rahasia-contoh</code>, lalu menemukan tulisan <code>rahasia-contoh</code> di file hasilnya. Tidak ada rahasia yang aman di browser. Kunci penyedia pembayaran tetap di server, dan tanda login dibahas di <a href="35-login-dan-session.html">Login dan session</a>.</p>
 
 <h3 id="k-server">Render di server, secara singkat</h3>
@@ -1147,8 +1183,16 @@ export async function shopApi(
   let text = "";
   for await (const chunk of request) text += chunk;
   const order = JSON.parse(text) as {
-    phone: string; items: { product_id: number; quantity: number }[];
+    phone: string; region: string;
+    items: { product_id: number; quantity: number }[];
   };
+  if (!order.region) {
+    send(400, {
+      error: "Periksa lagi isianmu", code: "invalid_input",
+      fields: [{ field: "region", message: "Pilih wilayah tujuan" }],
+    });
+    return;
+  }
   if (order.phone.replace(/\D/g, "").length &lt; 10) {
     send(400, {
       error: "Periksa lagi isianmu", code: "invalid_input",
@@ -1253,7 +1297,7 @@ npm test</pre>
 <h4>5. Buat pesanan ditolak</h4>
 <ol>
 <li>Isi keranjang dengan 2 Set pisau dapur. Stoknya hanya 1.</li>
-<li>Isi nama <code>Wulan</code>, nomor HP <code>0000-0000-0001</code>, dan alamat <code>Jalan Contoh 4, Kota Contoh</code>, lalu tekan "Pesan". Di bawah barangnya muncul "Stok Set pisau dapur tinggal 1", dan isianmu tetap ada.</li>
+<li>Isi nama <code>Wulan</code>, nomor HP <code>0000-0000-0001</code>, alamat <code>Jalan Contoh 4, Kota Contoh</code>, dan wilayah Jawa, lalu tekan "Pesan". Tiruan API di latihan ini tidak menghitung ongkir. Di bawah barangnya muncul "Stok Set pisau dapur tinggal 1", dan isianmu tetap ada.</li>
 <li>Ubah jumlahnya menjadi 1, lalu tekan "Pesan" lagi. Keranjang menjadi 0, dan nomor pesanannya tampil.</li>
 </ol>
 <h4>6. Kembalikan bug-nya</h4>
@@ -1271,7 +1315,7 @@ export function CartLink() {
 <pre>dist/checkout.html               0.60 kB │ gzip:  0.36 kB
 dist/index.html                  0.94 kB │ gzip:  0.46 kB
 dist/assets/main-B5elxzfc.css    0.66 kB │ gzip:  0.41 kB
-dist/assets/main-DC0p-BRf.js   225.21 kB │ gzip: 71.00 kB</pre>
+dist/assets/main-CDm3j-q6.js   225.75 kB │ gzip: 71.25 kB</pre>
 <p>Coba hasilnya dengan <code>npm run preview</code>, di alamat yang sama.</p>
 <h4>8. Bersihkan</h4>
 <p>Tekan Ctrl+C, lalu ketik <code>exit</code>. Container-nya terhapus sendiri karena <code>--rm</code>. Foldernya boleh disimpan. Isi keranjang latihan tersimpan di browser untuk <code>localhost:5173</code>, dan bisa dihapus lewat DevTools, tab Application, Local storage.</p>
@@ -1314,41 +1358,41 @@ dist/assets/main-DC0p-BRf.js   225.21 kB │ gzip: 71.00 kB</pre>
 <section id="kuis"><h2>Kuis</h2>
 <script type="application/json">
 [
-["Apa penyebab angka di atas halaman berbeda dari checkout?",["Server menghitung stok dengan salah","Jumlah barang disimpan dua kali, dan satu salinan terlupa","Browser Wulan menyimpan halaman lama"],1,"cart dan cart-count menyimpan hal yang sama. Begitu satu diubah sendirian, keduanya berbeda."],
+["Apa penyebab angka di atas halaman berbeda dari checkout?",["Server menghitung stok dengan salah","Jumlah barang disimpan di dua tempat","Browser Wulan menyimpan halaman lama"],1,"cart dan cart-count menyimpan hal yang sama. Begitu satu diubah sendirian, keduanya berbeda."],
 ["Mengapa perbaikan manual belum cukup?",["Perubahan dari tab lain dan tombol Back tetap tidak terbaca","Angkanya salah setelah jumlah diubah di checkout","Ia mengunduh terlalu banyak JavaScript"],0,"Tiga kejadian di checkout sudah benar, tetapi dua kejadian dari luar halaman itu tetap tertinggal."],
-["Di kode manual, mengapa spatula yang dihapus bisa kembali ke keranjang?",["Server mengirim ulang pesanan terakhir","localStorage menyimpan riwayat semua perubahan","Halaman lama dari memori browser menyimpan variabelnya yang basi"],2,"Setelah Back, variabel cart masih berisi spatula, lalu menimpa isi penyimpanan yang baru."],
-["Apa kerugian memuat ulang halaman setiap kali jumlah berubah?",["Pembeli menunggu setelah setiap perubahan","Jumlah di checkout tetap salah","Pesanan terkirim dua kali"],0,"Angkanya benar, tetapi pada jaringan lambat setiap perubahan butuh sekitar 0,6 detik."],
-["Mengapa hanya keranjang dan checkout yang memakai React?",["React tidak bisa menampilkan daftar produk","Katalog harus dibuat dengan framework lain","Hanya bagian itu yang punya banyak tampilan dari data yang sering berubah"],2,"Katalog tidak rusak dan sudah cepat dari server. Menulis ulang yang tidak rusak hanya menambah biaya."],
+["Di kode manual, mengapa spatula yang dihapus bisa kembali ke keranjang?",["Server mengirim ulang pesanan terakhir","localStorage menyimpan riwayat semua perubahan","Halaman lama dari memori memakai isi yang basi"],2,"Setelah Back, browser menampilkan halaman lama. Variabel cart di sana masih berisi spatula, lalu menimpa isi penyimpanan yang baru."],
+["Apa kerugian memuat ulang halaman setiap kali jumlah berubah?",["Pembeli menunggu setelah setiap perubahan","Jumlah di checkout tetap salah","Pesanan terkirim lagi setiap halaman dimuat"],0,"Angkanya benar, tetapi pada jaringan lambat setiap perubahan butuh sekitar 0,6 detik."],
+["Mengapa hanya keranjang dan checkout yang memakai React?",["React tidak bisa menampilkan daftar produk dari server","Katalog harus dibuat dengan framework lain","Hanya di sana satu data dipakai banyak tampilan"],2,"Isi keranjang sering berubah dan menentukan banyak tampilan. Katalog tidak rusak dan sudah cepat dari server. Menulis ulang yang tidak rusak hanya menambah biaya."],
 ["Dua komponen React masing-masing punya useState untuk jumlah barang. Apa akibatnya?",["React menyamakannya secara otomatis","Angkanya tetap bisa berbeda","Kode tidak bisa dijalankan"],1,"React tidak tahu bahwa dua state itu seharusnya sama. State harus disimpan di satu tempat."],
 ["Apa itu props?",["Ingatan milik komponen itu sendiri","Pengaturan untuk alat build","Nilai yang diberikan induk kepada komponen"],2,"Props mengalir dari induk ke anak, dan anak tidak mengubahnya."],
 ["CartRow ingin jumlah barang diubah. Apa yang dilakukannya?",["Mengubah nilai props quantity","Memanggil fungsi onChange dari props","Menulis langsung ke bagian atas halaman"],1,"Anak melaporkan permintaan. Pemilik state yang mengubah datanya."],
 ["Apa yang salah pada onClick={remove()}?",["remove langsung dijalankan saat komponen digambar","Nama event-nya harus huruf kecil semua","Tombol tidak boleh menerima fungsi"],0,"Tanda kurung memanggil fungsi saat itu juga. Yang perlu diserahkan adalah fungsinya."],
 ["Keranjang kosong, tetapi layar menampilkan angka 0 yang aneh. Kode mana penyebabnya?",["{count > 0 && <p>Ada barang</p>}","{lines.map(showLine)}","{count && <p>Ada barang</p>}"],2,"Angka 0 tidak dianggap benar, tetapi tetap ditampilkan oleh React. Bandingkan dengan > 0."],
-["Apa yang terjadi setelah fungsi set dari useState dipanggil dengan nilai baru?",["Komponen dijalankan lagi, dan hanya yang berbeda yang diubah di halaman","Seluruh halaman dimuat ulang dari server","Semua isian dikosongkan lalu dibuat lagi"],0,"Itulah render ulang. Isian yang sedang diketik tidak dibuat ulang."],
+["Apa yang terjadi setelah fungsi set dari useState dipanggil dengan nilai baru?",["Fungsi komponennya dijalankan lagi","Seluruh halaman dimuat ulang dari server","Semua isian dikosongkan lalu dibuat lagi"],0,"Itulah render ulang. Hanya bagian yang berbeda yang diubah di halaman, jadi isian yang sedang diketik tidak dibuat ulang."],
 ["count bernilai 0. Setelah setCount(count + 1) dipanggil dua kali dalam satu event, berapa hasilnya?",["2","1","0"],1,"count tetap 0 selama render itu, jadi keduanya meminta nilai 1. Pakai bentuk fungsi untuk menambah dua kali."],
 ["Mengapa lines[0].quantity = 1 lalu setLines(lines) bisa tidak mengubah layar?",["Angka tidak boleh disimpan di state","Array-nya masih objek yang sama","setLines hanya menerima teks"],1,"React membandingkan objeknya. Buat array baru, misalnya dengan map."],
 ["Di mana hook boleh dipanggil?",["Di tingkat teratas komponen atau hook lain","Di dalam if, asalkan syaratnya jarang berubah","Di file mana saja, termasuk di server API"],0,"React mengenali state dari urutan pemanggilan, sehingga urutannya harus sama di setiap render."],
 ["Mana yang sebaiknya TIDAK menjadi state?",["Isi keranjang, karena sering berubah","Tanda sedang mengirim, karena hanya sebentar","Total harga, karena bisa dihitung dari keranjang"],2,"Nilai yang bisa dihitung tidak perlu disimpan, sehingga tidak mungkin berbeda dari sumbernya."],
-["Apa arti menaikkan state?",["Memindahkannya ke induk terdekat yang memuat semua pemakainya","Menyimpannya di database","Menyalinnya ke setiap komponen anak"],0,"Induk memegang satu state, lalu memberikannya kembali lewat props."],
-["Mengapa change memulai dari loadCart(), bukan dari variabel lines?",["loadCart lebih cepat daripada membaca variabel","React melarang membaca state di dalam fungsi","Isi penyimpanan mungkin sudah diubah dari tab atau halaman lain"],2,"Dengan begitu perubahan baru tidak menimpa isi yang lebih baru dengan salinan yang basi."],
+["Apa arti menaikkan state?",["Memindahkannya ke induk bersama","Menyimpannya di database","Menyalinnya ke setiap komponen anak"],0,"Induk terdekat yang memuat semua pemakainya memegang satu state, lalu memberikannya kembali lewat props."],
+["Mengapa change memulai dari loadCart(), bukan dari variabel lines?",["loadCart lebih cepat daripada membaca variabel","React melarang membaca state di dalam fungsi","Penyimpanan mungkin sudah diubah di tab lain"],2,"Halaman lain juga bisa mengubahnya. Dengan memulai dari penyimpanan, perubahan baru tidak menimpa isi yang lebih baru dengan salinan yang basi."],
 ["Apa yang disimpan keranjang di localStorage?",["Nama, harga, dan stok barang","Nomor barang dan jumlahnya","Alamat dan nomor HP pembeli"],1,"Harga dan stok milik server dan bisa berubah, jadi selalu diminta lagi."],
 ["Mengapa key={index} berbahaya pada daftar yang barisnya bisa dihapus?",["Daftar menjadi terurut terbalik","Server menolak nomor yang dimulai dari 0","Isian baris yang dihapus bisa menempel di baris lain"],2,"Setelah penghapusan, baris berikutnya mendapat nomor lama, dan React mengira itu baris yang sama."],
-["Kapan context pantas dipakai?",["Setiap kali komponen punya satu props","Saat banyak komponen yang berjauhan butuh data yang sama","Saat data harus dirahasiakan dari pembeli"],1,"Coba props dulu. Context berguna untuk hal seperti keranjang atau pengguna yang sedang login."],
+["Kapan context pantas dipakai?",["Setiap kali komponen menerima lebih dari satu props","Saat banyak bagian berjauhan butuh data yang sama","Saat data harus dirahasiakan dari pembeli"],1,"Coba props dulu. Context berguna untuk hal seperti keranjang atau pengguna yang sedang login."],
 ["Dua komponen memanggil useDraft. Apa yang mereka bagi?",["Cara kerjanya, bukan state-nya","Satu state yang selalu sama","Satu elemen isian di halaman"],0,"Hook buatan sendiri membuat state baru di setiap pemanggil. useCart sama karena membaca satu context."],
 ["Mana yang pantas ditulis di useEffect?",["Menghitung jumlah barang dari keranjang","Mengirim pesanan setelah tombol ditekan","Mendengarkan event dari tombol yang dibuat server"],2,"Effect menyambungkan komponen ke hal di luar React. Hitungan ditulis saat render, dan aksi pembeli di event."],
-["Apa tugas fungsi yang dikembalikan effect?",["Memutus sambungan sebelum effect diulang atau komponen dilepas","Mengirim hasil effect ke server","Menampilkan pesan saat effect gagal"],0,"Tanpa cleanup, pendengar menumpuk dan satu klik bisa diproses berkali-kali."],
-["Checkout mengirim ribuan permintaan dalam tiga detik. Apa penyebab yang paling mungkin?",["Pembeli menekan tombol terlalu cepat","Ketergantungan effect berupa array baru di setiap render","Gambar produknya terlalu besar"],1,"Setiap hasil memicu render, render membuat array baru, dan effect berjalan lagi. Pakai teks atau angka."],
+["Apa tugas fungsi yang dikembalikan effect?",["Memutus sambungan yang dibuat effect","Mengirim hasil effect ke server","Menampilkan pesan saat effect gagal"],0,"Fungsi itu berjalan sebelum effect diulang dan saat komponen dilepas. Tanpa cleanup, pendengar menumpuk dan satu klik bisa diproses berkali-kali."],
+["Checkout mengirim ribuan permintaan dalam tiga detik. Apa penyebab yang paling mungkin?",["Pembeli menekan tombol terlalu cepat","Ketergantungan effect berupa array baru","Gambar produknya terlalu besar"],1,"Setiap hasil memicu render, render membuat array baru, dan effect berjalan lagi. Pakai teks atau angka."],
 ["Barang di keranjang dijawab 404. Apa yang sebaiknya tampil?",["Isi keranjang gagal dimuat, dengan tombol Coba lagi","Barang tidak dijual lagi, dengan tombol Hapus","Barang seperti biasa, dengan harga Rp0"],1,"Mencoba lagi tidak menolong, karena barangnya memang tidak ada. Pembeli perlu bisa menghapusnya."],
-["Mengapa jumlah transfer diambil dari jawaban POST /orders?",["Server pemilik harga dan potongan, sedangkan layar bisa basi","Browser tidak bisa mengalikan angka besar","React membulatkan semua angka"],0,"Total di checkout hanya perkiraan. Yang harus benar selalu berasal dari server."],
+["Mengapa jumlah transfer diambil dari jawaban POST /orders?",["Harga dan potongan dihitung server","Browser tidak bisa mengalikan angka besar","React membulatkan semua angka"],0,"Server pemilik harga dan potongan, sedangkan layar bisa basi. Total di checkout hanya perkiraan."],
 ["Isian punya value={name} tanpa onChange. Apa yang terjadi?",["Isian dikirim dua kali","Isian menjadi milik browser","Isian tidak bisa diketik"],2,"React mengembalikan nilainya ke state setiap kali. onChange harus memperbarui state itu."],
-["Formulir React 19 memakai action dan mengembalikan pesan salah. Apa risikonya?",["Isian yang tidak terkendali dikosongkan","Tombolnya hilang dari halaman","Pesanannya tersimpan dua kali"],0,"Mengembalikan pesan dihitung sebagai selesai, sehingga formulirnya direset."],
-["Apa gunanya error boundary di sekitar checkout?",["Error jaringan otomatis dicoba lagi","Kode yang salah tidak bisa dirilis","Error di checkout tidak ikut menghapus bagian React lainnya"],2,"Tanpa boundary, satu error saat render melepas seluruh tampilan React."],
-["Skrip React gagal dimuat. Mengapa pembeli toko masih bisa memesan?",["Vite mengirim pesanan dari server","Tombol Tambah adalah tombol formulir yang membuka checkout HTML","React menyimpan salinan dirinya di keranjang"],1,"Tanpa skrip, browser membuka /checkout?item=2, formulir dari pelajaran 13."],
+["Formulir React 19 memakai action dan mengembalikan pesan salah. Apa risikonya?",["Isian yang tidak terkendali dikosongkan","Tombolnya hilang dari halaman","Pesanannya tersimpan walaupun isinya salah"],0,"Mengembalikan pesan dihitung sebagai selesai, sehingga formulirnya direset."],
+["Apa gunanya error boundary di sekitar checkout?",["Error jaringan otomatis dicoba lagi","Kode yang salah tidak bisa dirilis","Bagian React lainnya tetap tampil"],2,"Tanpa boundary, satu error saat render melepas seluruh tampilan React."],
+["Skrip React gagal dimuat. Mengapa pembeli toko masih bisa memesan?",["Vite mengirim pesanan dari server","Tombol Tambah membuka checkout HTML","React menyimpan salinan dirinya di keranjang"],1,"Tombol itu adalah tombol formulir biasa. Tanpa skrip, browser membuka /checkout?item=2, formulir dari pelajaran 13."],
 ["Mengapa skrip build menjalankan tsc sebelum vite build?",["Vite hanya berjalan di Linux","tsc mengecilkan ukuran file","Vite tidak memeriksa tipe"],2,"Vite hanya membuang tipenya, jadi kode dengan tipe yang salah tetap jadi."],
 ["Kunci pembayaran ditaruh di VITE_PAYMENT_KEY. Apa akibatnya?",["Kuncinya hanya terbaca oleh server","Semua pengunjung bisa membacanya di file JavaScript","Build gagal karena namanya terlalu panjang"],1,"Variabel berawalan VITE_ yang dipakai kode ditulis ke hasil build. Rahasia harus tetap di server."],
 ["Apa itu hydration?",["React memasang event ke HTML yang dibuat server","Browser menghapus HTML lama dari memori","Server mengirim ulang data yang hilang"],0,"Hasil di server dan browser harus sama. Kalau berbeda, React membuat ulang bagian itu."],
 ["Mengapa test merender App, bukan CartLink sendirian?",["CartLink tidak bisa dirender sendirian","App lebih cepat dijalankan","Bug-nya ada di antara dua komponen"],2,"Masing-masing komponen bisa benar sendiri, tetapi tidak cocok satu sama lain."],
-["Halaman terasa macet saat kolom cari dihapus isinya. Apa langkah pertama?",["Mengukur, lalu melihat berapa banyak yang ditampilkan","Memasang memo di semua komponen","Mengganti React dengan library lain"],0,"Dalam uji kami, membatasi menjadi 50 baris menurunkan 416 ms menjadi 24 ms, tanpa memo."],
+["Halaman terasa macet saat kolom cari dihapus isinya. Apa langkah pertama?",["Mengukur waktu dan jumlah baris yang tampil","Memasang memo di semua komponen yang dirender","Mengganti React dengan library lain"],0,"Dalam uji kami, membatasi menjadi 50 baris menurunkan 416 ms menjadi 24 ms, tanpa memo."],
 ["Bagian mana yang tidak perlu React?",["Keranjang dengan jumlah yang bisa diubah","Lacak pesanan: satu formulir dan satu jawaban","Checkout dengan total yang ikut berubah"],1,"HTML dari server cukup untuk halaman yang jarang berubah selama dibuka."],
 ["Ulangan pelajaran 13: POST /orders terputus di tengah jalan. Apa yang harus dilakukan halaman?",["Mengirim ulang pesanan secara otomatis","Mengatakan belum tahu, dan mematikan tombol Pesan","Mengatakan pesanan gagal"],1,"Pesanannya mungkin sudah tersimpan. Menekan lagi bisa membuat pesanan kedua."],
 ["Ulangan pelajaran 13: Apa empat keadaan yang harus dirancang saat mengambil data?",["Memuat, kosong, gagal, berhasil","Dibuat, diubah, dihapus, dibaca","Terkirim, tertunda, terbaca, terhapus"],0,"Pemula biasanya hanya membuat keadaan berhasil."],

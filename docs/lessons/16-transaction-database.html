@@ -27,14 +27,14 @@
 <li><b>Dimas</b><span>Mungkin cukup dibungkus transaction. Tolong kamu periksa.</span></li>
 </ul>
 <p>Disederhanakan, kode checkout Dimas berjalan seperti ini:</p>
-<pre>const stock = await db.query(
+<pre>const stock = await pool.query(
   "SELECT quantity FROM stock WHERE product_id = $1",
   [productId],
 );
 if (stock.rows[0].quantity &lt; quantity) {
   throw new OutOfStockError("Stok habis");
 }
-await db.query(
+await pool.query(
   `UPDATE stock SET quantity = quantity - $2
    WHERE product_id = $1`,
   [productId, quantity],
@@ -396,7 +396,7 @@ HINT:  See server log for query details.
 CONTEXT:  while updating tuple (0,19) in relation "stock"</pre>
 <p>Transaction Tika langsung lanjut. Data tidak rusak, tetapi Hendra mendapat error padahal barangnya ada. Jangan bergantung pada siapa yang dibatalkan, karena bisa siapa saja.</p>
 <p><b>Pencegahannya: semua kode mengunci dalam urutan yang sama.</b> Kalau keranjang selalu diproses dari ID produk terkecil, Tika juga mulai dari wajan. Ia menunggu di langkah pertama tanpa memegang apa pun, jadi lingkarannya tidak pernah terbentuk:</p>
-<pre>const items = request.items.toSorted(
+<pre>const items = order.items.toSorted(
   (a, b) =&gt; a.productId - b.productId,
 );</pre>
 <p>Urutan antartabel juga perlu disepakati. Di toko: pesanan dulu, lalu stok menurut ID produk. Kode yang membuat pesanan boleh mulai dari stok, karena pesanan barunya belum terlihat siapa pun.</p>
@@ -457,11 +457,11 @@ WHERE datname = 'transaction_practice'
 SET idle_in_transaction_session_timeout = '30s';</pre>
 
 <h3 id="k-koneksi">Satu koneksi yang sama dari TypeScript</h3>
-<p>Transaction adalah milik <b>satu koneksi</b>. Di kode toko, <code>db</code> adalah <code>pg.Pool</code>, kumpulan koneksi. <code>db.query()</code> meminjam koneksi mana saja yang sedang kosong, lalu mengembalikannya setelah satu query. Kode ini terlihat benar, tetapi salah:</p>
+<p>Transaction adalah milik <b>satu koneksi</b>. Di kode toko, <code>pool</code> adalah <code>pg.Pool</code>, kumpulan koneksi. <code>pool.query()</code> meminjam koneksi mana saja yang sedang kosong, lalu mengembalikannya setelah satu query. Kode ini terlihat benar, tetapi salah:</p>
 <pre>// SALAH: tiap baris bisa memakai koneksi berbeda
-await db.query("BEGIN");
-await db.query("UPDATE stock SET quantity = ...");
-await db.query("ROLLBACK");</pre>
+await pool.query("BEGIN");
+await pool.query("UPDATE stock SET quantity = ...");
+await pool.query("ROLLBACK");</pre>
 <p>Kami menjalankannya untuk tiga barang sekaligus. Stok awalnya 100, semuanya di-<code>ROLLBACK</code>, jadi seharusnya tetap 100. Angka di tabel adalah nomor koneksi yang dipakai pada salah satu percobaan:</p>
 <div class="scroll"><table>
 <tr><th>Barang</th><th><code>BEGIN</code></th><th><code>UPDATE</code></th><th><code>ROLLBACK</code></th><th>Stok akhir</th></tr>
@@ -470,20 +470,20 @@ await db.query("ROLLBACK");</pre>
 <tr><td>Spatula</td><td>882</td><td>882</td><td>882</td><td>100</td></tr>
 </table></div>
 <p>Perubahan panci berjalan di koneksi lain dan tersimpan, walaupun dibatalkan. Dari empat percobaan, tiga kali ada stok yang salah. Kalau dijalankan sendirian, koneksinya kebetulan selalu sama, jadi masalahnya tidak terlihat. Persis seperti pengalaman Dimas.</p>
-<p>Yang benar: pinjam satu koneksi dengan <code>db.connect()</code>, pakai untuk semua langkah, lalu kembalikan. Tulis sekali saja, di <code>src/db.ts</code>. File ini melengkapi yang ada di <a href="12-merancang-api.html">pelajaran 12</a>:</p>
+<p>Yang benar: pinjam satu koneksi dengan <code>pool.connect()</code>, pakai untuk semua langkah, lalu kembalikan. Tulis sekali saja, di <code>src/db.ts</code>. File ini melengkapi yang ada di <a href="12-merancang-api.html">pelajaran 12</a>:</p>
 <pre>import pg from "pg";
 import { setTimeout as wait } from "node:timers/promises";
 
-export const db = new pg.Pool({
+export const pool = new pg.Pool({
   connectionString: process.env.DATABASE_URL,
-  connectionTimeoutMillis: 3000,
+  connectionTimeoutMillis: 5000,
 });
 
 // Tanpa ini, koneksi yang putus mematikan seluruh aplikasi.
 const reportError = (error: Error) =&gt;
   console.error("Koneksi database putus:", error.message);
-db.on("error", reportError);
-db.on("connect", (client) =&gt; client.on("error", reportError));
+pool.on("error", reportError);
+pool.on("connect", (client) =&gt; client.on("error", reportError));
 
 const MAX_ATTEMPTS = 3;
 const RETRYABLE = ["40001", "40P01"];
@@ -509,7 +509,7 @@ export async function withTransaction&lt;T&gt;(
 async function runOnce&lt;T&gt;(
   work: (client: pg.PoolClient) =&gt; Promise&lt;T&gt;,
 ): Promise&lt;T&gt; {
-  const client = await db.connect();
+  const client = await pool.connect();
   let broken = false;
   try {
     await client.query("BEGIN");
@@ -539,17 +539,17 @@ async function runOnce&lt;T&gt;(
 </table></div>
 <p>Empat kesalahan yang sering terjadi:</p>
 <ul>
-<li><b>Memakai <code>db.query</code> di dalam <code>withTransaction</code>.</b> Query itu berjalan di luar transaction. Di uji kami, <code>client</code> membaca stok 79 sedangkan <code>db</code> masih membaca 80. Fungsi bantuan harus menerima <code>client</code> sebagai parameter.</li>
+<li><b>Memakai <code>pool.query</code> di dalam <code>withTransaction</code>.</b> Query itu berjalan di luar transaction. Di uji kami, <code>client</code> membaca stok 79 sedangkan <code>pool</code> masih membaca 80. Fungsi bantuan harus menerima <code>client</code> sebagai parameter.</li>
 <li><b>Lupa <code>release()</code>.</b> Setelah 10 koneksi bocor, query berikutnya gagal dengan <code>timeout exceeded when trying to connect</code>. Tanpa <code>connectionTimeoutMillis</code>, query itu menunggu selamanya.</li>
 <li><b>Lupa <code>await</code>.</b> Kode lanjut tanpa menunggu hasilnya, dan errornya tidak sampai ke <code>catch</code>.</li>
 <li><b>Menelan error di tengah.</b> <code>try/catch</code> yang diam di dalam <code>work</code> membuat transaction gagal tanpa kabar. Pemeriksaan <code>end.command</code> yang menangkapnya.</li>
 </ul>
 
 <h3 id="k-pesanan">Kode lengkap: membuat pesanan</h3>
-<p>Aturan A1 di <a href="09-menulis-spesifikasi.html#k-aturan">pelajaran 9</a>: semua barang cukup, atau seluruh pesanan ditolak. Dengan transaction, aturan itu cukup ditulis sebagai satu <code>throw</code>. Kalau wajannya cukup tetapi spatulanya kurang, pengurangan wajan ikut batal. Ini <code>src/orders/orders.ts</code>:</p>
+<p>Aturan A1 di <a href="09-menulis-spesifikasi.html#k-aturan">pelajaran 9</a>: semua barang cukup, atau seluruh pesanan ditolak. Dengan transaction, aturan itu cukup ditulis sebagai satu <code>throw</code>. Kalau wajannya cukup tetapi spatulanya kurang, pengurangan wajan ikut batal. Ini <code>src/orders/create-order.ts</code>:</p>
 <pre>import { withTransaction } from "../db.ts";
 
-export type OrderRequest = {
+export type NewOrder = {
   name: string;
   phone: string;
   address: string;
@@ -559,11 +559,11 @@ export type OrderRequest = {
 export class OutOfStockError extends Error {}
 
 export async function createOrder(
-  request: OrderRequest,
+  order: NewOrder,
   source: "website" | "chat",
 ) {
   // Kunci selalu diambil dari ID produk terkecil.
-  const items = request.items.toSorted(
+  const items = order.items.toSorted(
     (a, b) =&gt; a.productId - b.productId,
   );
 
@@ -595,7 +595,7 @@ export async function createOrder(
       `INSERT INTO customers (name, phone, address)
        VALUES ($1, $2, $3)
        ON CONFLICT (phone) DO NOTHING`,
-      [request.name, request.phone, request.address],
+      [order.name, order.phone, order.address],
     );
     const saved = await client.query(
       `INSERT INTO orders (customer_id, source, total, recipient_name,
@@ -604,7 +604,7 @@ export async function createOrder(
        FROM customers WHERE phone = $4
        RETURNING id`,
       [source, total,
-        request.name, request.phone, request.address],
+        order.name, order.phone, order.address],
     );
     const id = Number(saved.rows[0].id);
 
@@ -631,19 +631,19 @@ export async function createOrder(
 <li><b><code>ON CONFLICT DO NOTHING</code></b> membuat dua pesanan pertama dari HP yang sama tidak saling menggagalkan.</li>
 <li><b><code>lines</code> dan <code>total</code> dibuat di dalam <code>work</code></b>. Kalau di luar, pengulangan akan menjumlahkannya dua kali.</li>
 <li><b>Isian dianggap sudah diperiksa</b> sebelum fungsi ini dipanggil: produknya ada dan masih ditawarkan, jumlahnya wajar, dan tidak ada produk yang ditulis dua kali.</li>
-<li><b>Dibanding <a href="12-merancang-api.html">pelajaran 12</a></b>, nama fungsi dan parameternya sama. File ini dibuat bisa dicoba sendiri, jadi errornya kelas biasa dan jawabannya hanya <code>id</code> dan <code>total</code>. Di server, stok kurang tetap dijawab 409 dengan kode <code>out_of_stock</code>, dan isi jawabannya tetap lengkap.</li>
+<li><b>Dibanding <a href="12-merancang-api.html">pelajaran 12</a></b>, nama file, fungsi, dan parameternya sama. File ini dibuat bisa dicoba sendiri, jadi <code>NewOrder</code> ditulis di sini, errornya kelas biasa, dan jawabannya hanya <code>id</code> dan <code>total</code>. Di server, potongan harga dari <a href="14-red-green-refactor.html">pelajaran 14</a> tetap dihitung <code>calculateTotal</code>, stok kurang tetap dijawab 409 dengan kode <code>out_of_stock</code>, dan isi jawabannya tetap lengkap.</li>
 </ul>
 <h4>Ulangi uji wajan terakhir</h4>
 <p>Untuk mencoba, buat folder <code>src/orders</code>, simpan kedua file di atas dengan <code>nano</code>, lalu simpan ini sebagai <code>src/race.ts</code>:</p>
-<pre>import { db } from "./db.ts";
+<pre>import { pool } from "./db.ts";
 import {
   createOrder,
   OutOfStockError,
-} from "./orders/orders.ts";
+} from "./orders/create-order.ts";
 
 const buyers = Array.from({ length: 20 }, (_, index) =&gt; ({
   name: `Pembeli ${index + 1}`,
-  phone: ["0000", "0000", 1001 + index].join("-"),
+  phone: String(1001 + index).padStart(12, "0"),
   address: "Jalan Contoh 1, Kota Contoh",
   items: [{ productId: 1, quantity: 1 }],
 }));
@@ -659,12 +659,12 @@ for (const result of results) {
   else if (result.reason instanceof OutOfStockError) soldOut++;
   else console.error("Gagal:", result.reason.message);
 }
-const stock = await db.query(
+const stock = await pool.query(
   "SELECT quantity FROM stock WHERE product_id = 1",
 );
 console.log(`Diterima: ${accepted}, habis: ${soldOut}`);
 console.log(`Sisa stok: ${stock.rows[0].quantity}`);
-await db.end();</pre>
+await pool.end();</pre>
 <p>Pastikan <code>CHECK</code> sudah terpasang dan tidak ada transaction yang masih terbuka, lalu isi stok dan jalankan:</p>
 <pre>docker compose exec db psql -U postgres -d transaction_practice \
   -c 'UPDATE stock SET quantity = 1 WHERE product_id = 1'
@@ -762,7 +762,7 @@ export async function cancelOrder(
     }
   });
 }</pre>
-<p>Dan <code>src/refunds/refund.ts</code>, yang menjaga aturan A14, total pengembalian tidak melebihi uang yang diterima:</p>
+<p>Dan <code>src/refunds/refund.ts</code>, yang menjaga aturan A14, total pengembalian tidak melebihi uang yang diterima. Saat ini setiap baris <code>payments</code> adalah uang yang sudah terlihat di mutasi, jadi semuanya boleh dijumlahkan. Kalau nanti tabel itu juga mencatat pembayaran yang belum atau tidak berhasil, seperti di <a href="33-timeout-dan-retry.html">pelajaran 33</a>, penjumlahannya harus dibatasi ke pembayaran yang diterima:</p>
 <pre>import type pg from "pg";
 import { withTransaction } from "../db.ts";
 import { lockOrder } from "../orders/lock-order.ts";
@@ -804,6 +804,7 @@ export async function addRefund(
 <p>Di <a href="11-merancang-tabel.html#k-constraint">pelajaran 11</a>, aturan A14 tidak bisa dijaga <code>CHECK</code> karena menjumlahkan banyak baris. Baris pesanan dipakai sebagai pintu: siapa pun yang ingin menambah pengembalian harus mengunci pesanannya dulu, jadi penjumlahannya tidak pernah basi. Ini cara Read Committed mencegah dua tab Bu Ratna tadi, tanpa Serializable.</p>
 <p>Kami mengujinya. Untuk 10 pesanan, satu pengiriman dan dua pembatalan dijalankan bersamaan. Di setiap pesanan tepat satu yang berhasil, dan dua lainnya ditolak dengan pesan seperti <code>Pesanan 1 berstatus shipped</code>. Dua pengembalian penuh yang bersamaan menghasilkan satu yang berhasil dan satu <code>Melebihi uang yang diterima</code>.</p>
 <p>Di API, <code>OrderStatusError</code> dijawab 409 dengan kode <code>invalid_status</code>. Kode yang mencatat pembayaran juga harus memakai <code>lockOrder</code>. Kalau tidak, uang yang masuk tepat saat pembatalan bisa menandai pesanan batal sebagai dibayar.</p>
+<p><b><code>cancelOrder</code> tidak memeriksa aturan A8.</b> Toko hanya boleh membatalkan jika barangnya tidak bisa dikirim, atau jika sudah lewat 24 jam dan mutasi yang <b>sudah diperiksa</b> tidak menunjukkan uang penuh. Keadaan barang dan isi rekening tidak ada di database, jadi yang memastikannya orang. Sebelum tombol batal atas permintaan toko aktif, halaman admin menampilkan umur pesanan dan uang yang tercatat, lalu Bu Ratna memilih alasannya. Alasan itu yang tersimpan di riwayat.</p>
 <h4>Siapa yang mendapat wajannya?</h4>
 <p>Kembali ke pertanyaan Bu Ratna. Pesanan Hendra tersimpan lebih dulu, jadi wajannya untuk Hendra. Pesanan Tika dibatalkan toko karena barangnya tidak bisa dikirim, sesuai aturan A8:</p>
 <pre>await cancelOrder(2, "store", "Stok habis");</pre>
@@ -831,7 +832,7 @@ export async function addRefund(
 <li><b>Prompt-nya <code>transaction_practice=*#</code></b>: kamu masih di dalam transaction. Kalau <code>=!#</code>, transaction itu sudah gagal. Ketik <code>ROLLBACK;</code>.</li>
 <li><b><code>no configuration file provided</code></b>: terminalmu tidak berada di folder latihan. Kalau foldernya sudah dihapus, ulangi <a href="07-sql-dasar-dengan-postgresql.html#c-unduh">langkah 1 di pelajaran 7</a>.</li>
 </ul>
-<details class="ref"><summary>Rujukan bagian ini</summary><p class="note">Transaction dari awal: <a href="https://www.postgresql.org/docs/17/tutorial-transactions.html">PostgreSQL, Transactions</a>. Pemeriksaan ulang <code>WHERE</code>, dan ketiga isolation level: <a href="https://www.postgresql.org/docs/17/transaction-iso.html">Transaction Isolation</a>. <code>FOR UPDATE</code>, deadlock, dan urutan kunci: <a href="https://www.postgresql.org/docs/17/explicit-locking.html">Explicit Locking</a>. Error yang pantas diulang: <a href="https://www.postgresql.org/docs/17/mvcc-serialization-failure-handling.html">Serialization Failure Handling</a>. <code>CHECK</code>: <a href="https://www.postgresql.org/docs/17/ddl-constraints.html">Constraints</a>. Batas waktu: <a href="https://www.postgresql.org/docs/17/runtime-config-client.html">Client Connection Defaults</a>. Larangan memakai <code>db.query</code> untuk transaction: <a href="https://node-postgres.com/features/transactions">node-postgres, Transactions</a>. Kode toko dan daftar periksanya adalah susunan kami, bukan kutipan sumber.</p></details>
+<details class="ref"><summary>Rujukan bagian ini</summary><p class="note">Transaction dari awal: <a href="https://www.postgresql.org/docs/17/tutorial-transactions.html">PostgreSQL, Transactions</a>. Pemeriksaan ulang <code>WHERE</code>, dan ketiga isolation level: <a href="https://www.postgresql.org/docs/17/transaction-iso.html">Transaction Isolation</a>. <code>FOR UPDATE</code>, deadlock, dan urutan kunci: <a href="https://www.postgresql.org/docs/17/explicit-locking.html">Explicit Locking</a>. Error yang pantas diulang: <a href="https://www.postgresql.org/docs/17/mvcc-serialization-failure-handling.html">Serialization Failure Handling</a>. <code>CHECK</code>: <a href="https://www.postgresql.org/docs/17/ddl-constraints.html">Constraints</a>. Batas waktu: <a href="https://www.postgresql.org/docs/17/runtime-config-client.html">Client Connection Defaults</a>. Larangan memakai <code>pool.query</code> untuk transaction: <a href="https://node-postgres.com/features/transactions">node-postgres, Transactions</a>. Kode toko dan daftar periksanya adalah susunan kami, bukan kutipan sumber.</p></details>
 </section>
 
 <section id="kuis"><h2>Kuis</h2>
@@ -876,9 +877,9 @@ export async function addRefund(
 ["Mengapa layanan luar tidak dipanggil di dalam transaction?",["PostgreSQL memblokir semua akses internet","Kunci dan koneksi ditahan selama menunggu","Jawabannya tidak bisa disimpan di tabel"],1,"Di uji kami, pembeli kesepuluh menunggu 10 detik dan katalog ikut lambat."],
 ["Email terkirim di dalam transaction, lalu ROLLBACK. Apa yang terjadi?",["Emailnya ikut ditarik dari kotak masuk","Pesanannya tersimpan tanpa email","Pesanannya batal, emailnya tetap terkirim"],2,"ROLLBACK hanya berlaku untuk perubahan di database."],
 ["pg_stat_activity menampilkan \"idle in transaction\". Apa artinya?",["Database sedang tidak dipakai siapa pun","Transaction terbuka, tetapi tidak ada yang dikerjakan","Transaction sudah selesai dan tersimpan"],1,"Kuncinya masih ditahan sampai ada COMMIT atau ROLLBACK."],
-["Apa yang salah dengan db.query(\"BEGIN\") lalu db.query(\"UPDATE ...\")?",["Keduanya bisa memakai koneksi berbeda","Keduanya harus digabung dalam satu teks","db.query tidak boleh dipakai untuk UPDATE"],0,"Transaction milik satu koneksi, sedangkan pool meminjamkan yang kosong."],
+["Apa yang salah dengan pool.query(\"BEGIN\") lalu pool.query(\"UPDATE ...\")?",["Keduanya bisa memakai koneksi berbeda","Keduanya harus digabung dalam satu teks","db.query tidak boleh dipakai untuk UPDATE"],0,"Transaction milik satu koneksi, sedangkan pool meminjamkan yang kosong."],
 ["Mengapa release() ditaruh di finally?",["Agar koneksi kembali walaupun ada error","Agar COMMIT dijalankan dua kali","Agar koneksinya diganti setiap query"],0,"Koneksi yang tidak kembali akhirnya menghabiskan pool."],
-["Di dalam withTransaction, fungsi bantuan memakai db.query. Apa akibatnya?",["Query-nya otomatis ikut dibatalkan","Query-nya berjalan di luar transaction","Query-nya menunggu sampai COMMIT"],1,"Kirim client sebagai parameter agar koneksinya sama."],
+["Di dalam withTransaction, fungsi bantuan memakai pool.query. Apa akibatnya?",["Query-nya otomatis ikut dibatalkan","Query-nya berjalan di luar transaction","Query-nya menunggu sampai COMMIT"],1,"Kirim client sebagai parameter agar koneksinya sama."],
 ["Wajannya cukup, tetapi spatulanya kurang. Apa yang dilakukan createOrder?",["Menyimpan pesanan berisi wajan saja","Menolak pesanan, dan stok wajan kembali","Menyimpan pesanan dengan stok negatif"],1,"Error membatalkan seluruh transaction, sesuai aturan A1."],
 ["Mengapa pengembalian dana mengunci baris pesanan lebih dulu?",["Agar jumlahnya dihitung bergantian","Agar nomor rekeningnya tidak terlihat","Agar pesanannya bisa dihapus"],0,"CHECK tidak bisa menjumlahkan banyak baris, jadi pesanan dipakai sebagai pintu."],
 ["Bu Ratna membatalkan tepat saat gudang menandai \"dikirim\". Apa hasilnya?",["Keduanya berlaku, status terakhir menang","Yang pertama berlaku, yang kedua ditolak","Keduanya ditolak dan harus diulang"],1,"lockOrder membuat yang kedua menunggu, lalu membaca status terbaru."],

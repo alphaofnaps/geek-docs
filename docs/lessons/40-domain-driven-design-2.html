@@ -60,7 +60,7 @@
  6000214 | shipped |        1 | 120000 | 240000 |     6
 (1 row)</pre>
 <p>Stok awalnya 5. Browser hanya meminta, server yang memutuskan. Jadi pemeriksaan dipindahkan ke API:</p>
-<pre>const found = await db.query(
+<pre>const found = await pool.query(
   "SELECT status FROM orders WHERE id = $1", [orderId]);
 if (found.rows[0].status !== "pending_payment") {
   throw new ApiError(409, "invalid_status",
@@ -227,6 +227,7 @@ export class ShippingAddress {
 <li><b><code>Record</code> memaksa lengkap.</b> Kalau ada status baru yang belum diberi jalur, pemeriksaan tipe gagal.</li>
 <li><b>Tidak ada <code>setStatus</code>.</b> Status berubah karena ada kejadian usaha: dibayar, dikirim, selesai, dibatalkan. Tiap kejadian punya syaratnya sendiri. Dikirim butuh nomor resi, dan dibayar butuh uang yang cukup.</li>
 </ul>
+<p>Tabel ini hanya untuk pesanan yang dibayar di muka. Pesanan COD, yang dibayar saat barang tiba, juga boleh berpindah dari <code>pending_payment</code> ke <code>shipped</code>. Contoh di sini tidak memuat jalur itu. Di kode sungguhan, jalurnya perlu ditambah dengan syarat metode bayarnya COD.</p>
 <p>Constraint <code>CHECK</code> dari <a href="11-merancang-tabel.html#k-constraint">pelajaran 11</a> tetap terpasang. Kode memberi pesan yang bisa dimengerti, dan database menahan yang lolos.</p>
 
 <h3 id="k-root">Perubahan hanya lewat root</h3>
@@ -769,6 +770,7 @@ function statusChange(event: OrderEvent) {
 <li><b>Nomor pesanan diambil lebih dulu</b> dengan <code>nextval</code>, sehingga pesanan punya identitas sejak dibuat dan event-nya sudah menyebut nomor yang benar. Nomor yang terlewat karena pesanan gagal itu wajar.</li>
 <li><b>Riwayat status ditulis dari event.</b> Tidak ada perubahan status yang bisa tersimpan tanpa riwayat.</li>
 <li><b>Isi hanya ditulis ulang jika berubah.</b> Paling banyak 20 baris, jadi menghapus lalu mengisi lagi lebih sederhana daripada mencari bedanya.</li>
+<li><b>Kolom ongkir tidak ditampilkan.</b> Toko juga menyimpan <code>shipping_region</code> dan <code>shipping_fee</code> sejak <a href="23-mengubah-struktur-tabel.html">pelajaran 23</a>. Keduanya melewati <code>Order.place</code> dan <code>addOrder</code> dengan cara yang sama. Di sini dilepas agar contohnya pendek.</li>
 <li><b>Tidak ada aturan usaha di sini.</b> Repository tidak bertanya apakah pesanan boleh dikirim.</li>
 <li><b><code>changedBy</code></b> mencatat pelakunya: <code>customer</code>, <code>owner</code> untuk pihak toko, atau <code>warehouse</code>.</li>
 </ul>
@@ -778,7 +780,12 @@ function statusChange(event: OrderEvent) {
 <p><code>FOR UPDATE</code> dari pelajaran 16 tidak menolong. Kuncinya hanya bertahan selama transaction, sedangkan B berpikir selama dua menit. Menahan transaction selama itu akan menghalangi semua orang.</p>
 <p><b>Optimistic locking</b> tidak mengunci saat membaca. Setiap baris punya nomor versi, dan saat menyimpan versinya dicocokkan:</p>
 <pre>ALTER TABLE orders
-ADD COLUMN version integer NOT NULL DEFAULT 1;</pre>
+ADD COLUMN version integer NOT NULL DEFAULT 1;
+
+-- shop_app dari pelajaran 19 belum punya dua izin ini.
+GRANT USAGE ON SEQUENCE orders_id_seq TO shop_app;
+GRANT DELETE ON order_items TO shop_app;</pre>
+<p>Semuanya masuk ke <a href="23-mengubah-struktur-tabel.html#k-file">file migrasi</a>. Kedua izin itu dipakai <a href="#k-repository">repository</a>: nomor pesanan diambil langsung dari sequence, dan isi pesanan yang berubah dihapus lalu ditulis ulang. Tanpa itu, aplikasi menjawab <code>permission denied</code>.</p>
 <pre>UPDATE orders
 SET status = $3, ..., version = version + 1
 WHERE id = $1 AND version = $2;</pre>
@@ -994,9 +1001,9 @@ INSERT INTO products (slug, name, category, price) VALUES
   ('panci-20-cm', 'Panci 20 cm', 'Alat masak', 120000);
 INSERT INTO stock VALUES (1, 10), (2, 5);
 INSERT INTO customers (name, phone, address) VALUES
-  ('Hendra', '0000-0000-0002', 'Jalan Contoh 2, Kota Contoh');</pre>
+  ('Hendra', '000000000002', 'Jalan Contoh 2, Kota Contoh');</pre>
 <p>Buat folder <code>src/ordering</code> dan simpan semua file di atas. Kamu juga membutuhkan tiga file dari pelajaran 16: <code>src/db.ts</code>, <code>src/orders/lock-order.ts</code>, dan <code>src/refunds/refund.ts</code>. Lalu simpan ini sebagai <code>src/try-order.ts</code>:</p>
-<pre>import { db } from "./db.ts";
+<pre>import { pool } from "./db.ts";
 import { changeOrder, placeOrder } from "./ordering/orders.ts";
 import { onOrderEvent } from "./ordering/publish.ts";
 import { ShippingAddress } from "./ordering/values.ts";
@@ -1016,7 +1023,7 @@ const id = await placeOrder({
   customerId: 1,
   source: "website",
   address: new ShippingAddress(
-    "Hendra", "0000-0000-0002", "Jalan Contoh 2, Kota Contoh"),
+    "Hendra", "000000000002", "Jalan Contoh 2, Kota Contoh"),
   items: [{ productId: 2, quantity: 3 }],
 });
 
@@ -1033,7 +1040,7 @@ await attempt("Gudang menyerahkan paket", () =&gt;
 await attempt("Staf A: 2 panci menjadi 1", () =&gt;
   changeOrder(id, "owner", (o) =&gt; o.changeQuantity(2, 1)));
 
-await db.end();</pre>
+await pool.end();</pre>
 <pre>docker compose build app
 docker compose run --rm \
   -e DATABASE_URL=postgres://postgres:latihan@db:5432/aggregate_practice \
@@ -1078,7 +1085,7 @@ FROM orders o, stock s WHERE s.product_id = 2;
 <ol>
 <li><b>Tutup yang paling sering dulu.</b> Tombol disembunyikan dan API memeriksa status, seperti di awal. Ini mengurangi kerusakan selama pekerjaan berjalan.</li>
 <li><b>Cari semua jalan masuk:</b>
-<pre>grep -rnE "(UPDATE|INSERT INTO|DELETE FROM) (orders|order_items)" src</pre></li>
+<pre>$ grep -rnE "(UPDATE|INSERT INTO|DELETE FROM) (orders|order_items)" src</pre></li>
 <li><b>Tambahkan kolom <code>version</code></b>, lalu tulis <code>Order</code> dan test-nya dari daftar aturan.</li>
 <li><b>Pindahkan satu jalan masuk per rilis</b> ke <code>changeOrder</code>. Selama masa peralihan, kode lama juga harus menaikkan <code>version</code>.</li>
 <li><b>Hapus <code>updateOrderItem</code></b> setelah tidak ada yang memanggilnya.</li>
@@ -1170,11 +1177,11 @@ Kode toko, keputusan batasnya, dan daftar periksanya adalah susunan kami, bukan 
 [
 ["Staf mengubah isi pesanan yang sudah dikirim, dari 2 panci menjadi 1. Apa akibatnya?",["Total, stok, dan catatan kiriman menjadi salah","Paket Hendra ditarik kembali oleh kurir","Hanya tampilan di layar staf yang berubah"],0,"Total tidak cocok dengan uang yang diterima, dan stok naik tanpa ada panci yang kembali."],
 ["Mengapa menyembunyikan tombol tidak cukup?",["Staf bisa memperbesar layarnya","Tombolnya muncul lagi setiap malam","API tetap menerima perintah yang sama"],2,"Browser hanya meminta. Layar lama, skrip, dan curl masih bisa mengirim permintaannya."],
-["API sudah memeriksa status, tetapi impor pesanan grosir tetap mengubah pesanan terkirim. Mengapa?",["Impor memakai database yang berbeda","Impor memanggil fungsinya tanpa lewat API itu","Impor berjalan sebelum API dinyalakan"],1,"Pemeriksaan yang ditempel di satu jalan masuk tidak berlaku untuk jalan masuk lain."],
-["Pilihan mana yang ideal untuk kasus ini?",["Event sourcing untuk seluruh isi toko","Aggregate pesanan yang menjaga aturannya sendiri","Pemeriksaan yang disalin ke setiap API"],1,"Aturannya ditulis sekali, dan semua jalan masuk melewatinya."],
-["Mengapa event sourcing tidak dipilih?",["Mencatat perubahan yang salah tidak mencegahnya","PostgreSQL tidak bisa menyimpan kejadian","Riwayat pesanan dilarang disimpan"],0,"Masalahnya adalah perubahan yang seharusnya ditolak, dan biaya event sourcing besar."],
-["Mana yang termasuk aturan yang harus selalu benar?",["Email terkirim dalam satu menit","Laporan bulanan sudah dicetak","Total sama dengan jumlah isi pesanan"],2,"Total yang salah sebentar saja sudah bisa menagih pembeli dengan angka keliru."],
-["Dua pesanan Hendra punya isi, harga, dan alamat yang sama. Apakah itu satu pesanan?",["Ya, karena semua isinya sama","Ya, selama dibuat di hari yang sama","Tidak, karena nomor pesanannya berbeda"],2,"Pesanan adalah entity, jadi dikenali dari identitasnya."],
+["API sudah memeriksa status, tetapi impor pesanan grosir tetap mengubah pesanan terkirim. Mengapa?",["Impor memakai database lain yang belum diperbarui","Impor memanggil fungsinya tanpa lewat API itu","Impor berjalan sebelum API dinyalakan"],1,"Pemeriksaan yang ditempel di satu jalan masuk tidak berlaku untuk jalan masuk lain."],
+["Pilihan mana yang ideal untuk kasus ini?",["Event sourcing untuk seluruh isi toko","Aggregate pesanan yang menjaga aturannya sendiri","Pemeriksaan status yang disalin ke setiap jalan masuk"],1,"Aturannya ditulis sekali, dan semua jalan masuk melewatinya."],
+["Mengapa event sourcing tidak dipilih?",["Mencatat perubahan yang salah tidak mencegahnya","PostgreSQL tidak bisa menyimpan kejadian berurutan","Riwayat pesanan dilarang disimpan"],0,"Masalahnya adalah perubahan yang seharusnya ditolak, dan biaya event sourcing besar."],
+["Mana yang termasuk aturan yang harus selalu benar?",["Email konfirmasi terkirim dalam satu menit","Laporan bulanan sudah dicetak","Total sama dengan jumlah isi pesanan"],2,"Total yang salah sebentar saja sudah bisa menagih pembeli dengan angka keliru."],
+["Dua pesanan Hendra punya isi, harga, dan alamat yang sama. Apakah itu satu pesanan?",["Ya, karena semua isinya sama","Ya, selama dibuat pembeli yang sama di hari itu","Tidak, karena nomor pesanannya berbeda"],2,"Pesanan adalah entity, jadi dikenali dari identitasnya."],
 ["Mana yang cocok menjadi value object?",["Pelanggan yang bisa berganti nama","Alamat kirim di dalam pesanan","Pesanan yang berpindah status"],1,"Alamat dikenali dari isinya, dan diganti utuh saat berubah."],
 ["Bagaimana mengubah jumlah pada sebuah OrderItem?",["Membuat OrderItem baru dengan withQuantity","Mengisi item.quantity dengan angka baru","Menghapus Object.freeze lalu mengubahnya"],0,"Value object tidak diubah, tetapi diganti."],
 ["Mengapa values.ts memakai Object.freeze, padahal field-nya sudah readonly?",["readonly membuat program lebih lambat","readonly hanya dijaga saat tipe diperiksa","readonly hanya berlaku untuk teks"],1,"Saat program berjalan, readonly TypeScript sudah tidak ada."],
@@ -1184,7 +1191,7 @@ Kode toko, keputusan batasnya, dan daftar periksanya adalah susunan kami, bukan 
 ["Mengapa total dihitung dari isi, bukan disimpan sebagai field?",["Agar database tidak perlu kolom total","Agar pembeli bisa menawar harganya","Agar tidak mungkin berbeda dari isinya"],2,"Setiap kali isi berubah, total yang dibaca langsung ikut benar."],
 ["Kode luar menjalankan push pada order.items, dan pemeriksaan tipe dilewati. Apa yang terjadi?",["Pesanan mendapat barang baru gratis","Hanya salinannya yang bertambah","Seluruh pesanan ikut terhapus"],1,"Getter mengembalikan salinan, jadi isi pesanan yang asli tidak tersentuh."],
 ["Mengapa test aturan pesanan tidak membutuhkan database?",["Test selalu memakai database palsu","Order tidak mengenal SQL maupun HTTP","Database hanya hidup di server toko"],1,"Aturannya berada di objek biasa, jadi bisa dijalankan langsung."],
-["Mana tanda model tanpa perilaku?",["Aturannya tersebar di kode yang memakainya","Method-nya memakai kata kerja usaha","Field-nya tertutup dari kode luar"],0,"Kelasnya hanya wadah, jadi tidak bisa menolak perubahan yang salah."],
+["Mana tanda model tanpa perilaku?",["Aturannya tersebar di kode yang memakainya","Method-nya memakai kata kerja usaha, misalnya ship","Field-nya tertutup dari kode luar"],0,"Kelasnya hanya wadah, jadi tidak bisa menolak perubahan yang salah."],
 ["Mengapa pelanggan dan semua pesanannya tidak dijadikan satu aggregate?",["Pelanggan tidak boleh punya dua pesanan","Nomor HP tidak bisa disimpan bersama pesanan","Perubahan yang tidak terkait saling menghalangi"],2,"Mengganti alamat rumah akan bertabrakan dengan pengiriman pesanan."],
 ["Stok barang laris dijaga dengan nomor versi. Apa yang terjadi saat 20 orang membeli bersamaan?",["Semua berhasil tanpa ada yang menunggu","Stoknya menjadi negatif setelah selesai","Banyak yang ditolak padahal stoknya cukup"],2,"Semua mengubah baris yang sama, jadi sebagian besar kalah versi."],
 ["Bagaimana Order merujuk pelanggannya?",["Memuat objek Customer lengkap","Menyimpan customerId saja","Menyalin semua data pelanggan"],1,"Dengan ID, batasnya jelas dan yang dimuat tetap sedikit."],
@@ -1194,15 +1201,15 @@ Kode toko, keputusan batasnya, dan daftar periksanya adalah susunan kami, bukan 
 ["Mengapa event baru disebarkan setelah COMMIT?",["Jika COMMIT gagal, kabarnya tidak terlanjur keluar","Database melarang event saat transaction berjalan","Email lebih cepat terkirim setelah COMMIT"],0,"Email tidak bisa ditarik kembali kalau pesanannya ternyata batal tersimpan."],
 ["Program mati tepat setelah COMMIT, sebelum event diolah. Apa akibatnya?",["Pesanan tersimpan, tetapi kabarnya hilang","Pesanan ikut dibatalkan oleh database","Event dikirim ulang setelah program hidup"],0,"Karena itu, hal yang tidak boleh hilang tidak disebarkan dengan cara ini."],
 ["Berapa repository yang dibuat untuk pesanan dan isinya?",["Dua, satu untuk setiap tabel","Tiga, termasuk untuk alamat kirim","Satu, karena keduanya satu aggregate"],2,"Repository untuk order_items akan membuka jalan yang melewati Order."],
-["UPDATE dengan syarat versi mengubah 0 baris. Apa artinya?",["Database sedang mati atau sangat sibuk","Pesanan sudah diubah orang lain sejak dibaca","Isinya sama persis dengan yang lama"],1,"Nomor versinya sudah naik, jadi syaratnya tidak lagi cocok."],
+["UPDATE dengan syarat versi mengubah 0 baris. Apa artinya?",["Database sedang mati atau sangat sibuk","Pesanan sudah diubah orang lain sejak dibaca","Isi yang baru sama persis dengan isi yang lama"],1,"Nomor versinya sudah naik, jadi syaratnya tidak lagi cocok."],
 ["Mengapa FOR UPDATE tidak melindungi dua staf yang membuka layar edit?",["Kuncinya hanya berlaku untuk satu tabel","Kuncinya hanya bertahan selama transaction","Kuncinya hanya bisa dipakai oleh admin"],1,"Staf berpikir berdetik-detik atau bermenit-menit, dan transaction tidak boleh ditahan selama itu."],
-["Staf B mendapat jawaban order_changed. Apa yang sebaiknya dilakukan layar?",["Memuat data terbaru, lalu staf memutuskan lagi","Mengulang perintahnya sampai berhasil","Menyembunyikan pesan dan menutup layar"],0,"Keputusan staf dibuat dari data lama, jadi harus dilihat ulang."],
+["Staf B mendapat jawaban order_changed. Apa yang sebaiknya dilakukan layar?",["Memuat data terbaru, lalu staf memutuskan lagi","Mengulang perintah itu otomatis sampai berhasil","Menyembunyikan pesan dan menutup layar"],0,"Keputusan staf dibuat dari data lama, jadi harus dilihat ulang."],
 ["Trigger membaca status tanpa FOR UPDATE. Apa akibatnya?",["Trigger-nya ditolak oleh PostgreSQL","Semua baris pesanan ikut terhapus","Status bisa berubah setelah dibaca"],2,"Dalam uji kami, 85 sampai 94 dari 100 pesanan tetap rusak."],
 ["Halaman tanya jawab hanya punya judul dan isi. Apa yang dipakai?",["Aggregate dengan domain event","Event sourcing","CRUD biasa"],2,"Hampir tidak ada aturan yang perlu dijaga."],
 ["Satu panci Hendra penyok. Bagaimana mencatatnya?",["Jumlah panci di pesanan diubah menjadi 1","Pengembalian dana terpisah, pesanan tetap","Pesanan dibatalkan, lalu dibuat ulang"],1,"Dua panci memang dikirim. Uang yang kembali adalah fakta yang berbeda."],
-["Ulangan pelajaran 16: Apa jaminan sebuah transaction?",["Semua langkah tersimpan, atau tidak satu pun","Dua orang tidak bisa membaca bersamaan","Keputusan dari bacaan lama selalu benar"],0,"Transaction menjaga keutuhan langkah. Keputusan dari bacaan lama butuh penjaga lain."],
-["Ulangan pelajaran 16: Urutan kunci di toko adalah pesanan dulu, lalu stok. Untuk apa?",["Membuat stok selalu tampil di atas","Mencegah dua transaction saling menunggu","Mengurangi jumlah tabel yang dipakai"],1,"Urutan yang sama mencegah lingkaran yang disebut deadlock."],
-["Ulangan pelajaran 39: Apa itu bounded context?",["Kumpulan data dalam satu transaction","Server yang hanya melayani satu tim","Batas tempat satu model dan bahasa berlaku"],2,"Satu context bisa berisi beberapa aggregate, misalnya Pesanan dan Stok."],
+["Ulangan pelajaran 16: Apa jaminan sebuah transaction?",["Semua langkah tersimpan, atau tidak satu pun","Dua orang tidak bisa membaca data yang sama bersamaan","Keputusan dari bacaan lama selalu benar"],0,"Transaction menjaga keutuhan langkah. Keputusan dari bacaan lama butuh penjaga lain."],
+["Ulangan pelajaran 16: Urutan kunci di toko adalah pesanan dulu, lalu stok. Untuk apa?",["Membuat stok selalu tampil di atas","Mencegah dua transaction saling menunggu","Mengurangi jumlah tabel yang ikut dikunci"],1,"Urutan yang sama mencegah lingkaran yang disebut deadlock."],
+["Ulangan pelajaran 39: Apa itu bounded context?",["Kumpulan data yang disimpan dalam satu transaction","Server yang hanya melayani satu tim","Batas tempat satu model dan bahasa berlaku"],2,"Satu context bisa berisi beberapa aggregate, misalnya Pesanan dan Stok."],
 ["Ulangan pelajaran 39: Mengapa hanya Pesanan yang mendapat aggregate serinci ini?",["Pesanan adalah bagian utama toko","Pesanan memakai tabel yang paling baru","Pesanan dikerjakan developer paling banyak"],0,"Waktu dan ketelitian paling besar diberikan ke bagian yang membuat pembeli memilih toko ini."]
 ]
 </script>

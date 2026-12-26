@@ -33,7 +33,7 @@
 <section id="pagari"><h2><span class="number">2.</span> <a href="../lessons/62-multi-region.html#k-pindah-zona">Pindah zona: pagari zona A</a></h2>
 <ul class="checklist">
 <li>Isi <a href="../lessons/62-multi-region.html#k-otak">penanda primary</a> di tempat ketiga menjadi db-2.</li>
-<li>Matikan db-1 dan app-1 lewat panel penyedia, lalu tutup port-nya di firewall. Ulangi sampai berhasil.<span class="warning"><b>Hati-hati:</b> Jangan mempromosikan sebelum memagari. Dua primary bisa memberi satu nomor pesanan ke dua pelanggan.</span></li>
+<li><a href="https://docs.digitalocean.com/reference/doctl/reference/compute/droplet-action/power-off/">Matikan paksa</a> db-1 dan app-1 lewat panel penyedia, lalu <a href="https://docs.digitalocean.com/products/networking/firewalls/how-to/configure-rules/">hapus aturan masuknya</a> di firewall. Ulangi sampai berhasil.<span class="warning"><b>Hati-hati:</b> Jangan mempromosikan sebelum memagari. Dua primary bisa memberi satu nomor pesanan ke dua pelanggan.</span></li>
 </ul>
 </section>
 
@@ -64,10 +64,11 @@
 
 <section id="pulihkan"><h2><span class="number">6.</span> <a href="../lessons/62-multi-region.html#k-pindah-region">Pindah region: pulihkan database</a></h2>
 <ul class="checklist">
-<li>Di sg-db-1, <a href="../lessons/48-backup-sistem.html#k-pulih">pulihkan</a> base backup dan WAL dari bucket Singapura.</li>
+<li>Di sg-db-1, <a href="../lessons/48-backup-sistem.html#k-pulih">pulihkan</a> base backup dan WAL dari bucket Singapura ke folder data yang kosong.</li>
 </ul>
 <table class="commands">
-<tr><td><code>SELECT setval(format('%I.%I', schemaname, sequencename), last_value + 10000) FROM pg_sequences WHERE last_value IS NOT NULL;</code></td><td>Di psql, database toko, satu kali saja: lompati nomor yang mungkin sudah dipakai</td></tr>
+<tr><td><code>sudo docker compose run --rm --user postgres --entrypoint pgbackrest db --stanza=toko restore</code></td><td><code>--entrypoint</code> melewati <a href="../lessons/62-multi-region.html#k-otak">penjaga penanda</a>. Tanpa itu, pemulihan ditolak</td></tr>
+<tr><td><code>SELECT setval(format('%I.%I', schemaname, sequencename), last_value + 10000) FROM pg_sequences WHERE last_value IS NOT NULL;</code></td><td>Di psql, database toko, satu kali saja: lompati nomor yang mungkin sudah dipakai. <code>toko_gudang</code> tidak punya penghitung</td></tr>
 </table>
 </section>
 
@@ -88,8 +89,8 @@
 </ul>
 <table class="commands">
 <tr><td><code>sudo docker run -d --name db-old --network none -v old-db-data:/var/lib/postgresql/data toko-db:17 -c default_transaction_read_only=on</code></td><td>Buka salinannya tanpa jaringan, hanya untuk dibaca</td></tr>
-<tr><td><code>sudo docker exec db-old psql -U postgres -d toko -c "COPY (SELECT id, customer_id, total, created_at FROM orders WHERE id &gt; 7200) TO STDOUT" &gt; late.tsv</code></td><td>Ambil pesanan. Ganti 7200 dengan nomor sedikit sebelum "nomor terakhir" dari tahap 3<span class="warning"><b>Hati-hati:</b> Berisi data pelanggan. Hapus setelah selesai.</span></td></tr>
-<tr><td><code>SELECT count(*), min(l.id), max(l.id), sum(l.total) FROM late_orders l LEFT JOIN orders o ON o.id = l.id WHERE o.id IS NULL;</code></td><td>Di psql db-2, setelah late.tsv dimuat ke tabel sementara late_orders: hitung yang tertinggal</td></tr>
+<tr><td><code>sudo docker exec db-old psql -U postgres -d toko -c "COPY (SELECT id, customer_id, total, created_at FROM ordering.orders WHERE id &gt; 7200) TO STDOUT" &gt; late.tsv</code></td><td>Ambil pesanan. Ganti 7200 dengan nomor sedikit sebelum "nomor terakhir" dari tahap 3<span class="warning"><b>Hati-hati:</b> Berisi data pelanggan. Hapus setelah selesai.</span></td></tr>
+<tr><td><code>SELECT count(*), min(l.id), max(l.id), sum(l.total) FROM late_orders l LEFT JOIN ordering.orders o ON o.id = l.id WHERE o.id IS NULL;</code></td><td>Di psql db-2, setelah late.tsv dimuat ke tabel sementara late_orders: hitung yang tertinggal</td></tr>
 </table>
 <ul class="checklist">
 <li>Cocokkan stok dan pembayaran, dan hubungi pembelinya. Masukkan lewat <a href="../lessons/51-memulihkan-sistem.html#k-pesanan">jalur pemulihan pesanan</a>.</li>
@@ -99,7 +100,7 @@
 <section id="replica"><h2><span class="number">9.</span> <a href="../lessons/62-multi-region.html#k-kembali">Kembali: jadikan db-1 replica</a></h2>
 <ul class="checklist">
 <li>Simpan salinan disk db-1, lalu kosongkan folder datanya.</li>
-<li>Buat ulang db-1 dari db-2 dengan <a href="../lessons/45-replica.html#k-pasang">pg_basebackup</a>. Tunggu sampai streaming dan lag-nya mendekati nol.</li>
+<li>Buat slot db_1 di db-2, lalu salin ulang isinya dengan <a href="../lessons/62-multi-region.html#k-otak">pg_basebackup lewat <code>--entrypoint</code></a>. Tunggu sampai streaming dan lag-nya mendekati nol.</li>
 </ul>
 </section>
 
@@ -108,7 +109,8 @@
 <li>Hentikan aplikasi dan pekerja latar, sehingga tidak ada tulisan baru.</li>
 </ul>
 <table class="commands">
-<tr><td><code>sudo docker compose stop db</code></td><td>Di db-2: berhenti dengan rapi. Lalu catat posisi checkpoint terakhirnya dari pg_controldata</td></tr>
+<tr><td><code>sudo docker compose stop db</code></td><td>Di db-2: berhenti dengan rapi</td></tr>
+<tr><td><code>sudo docker compose run --rm --user postgres --entrypoint pg_controldata db | grep "checkpoint location"</code></td><td>Di db-2: catat posisi terakhirnya</td></tr>
 <tr><td><code>SELECT pg_last_wal_replay_lsn();</code></td><td>Di psql db-1: tidak boleh lebih kecil dari posisi itu</td></tr>
 </table>
 <ul class="checklist">
@@ -119,7 +121,7 @@
 </table>
 <ul class="checklist">
 <li>Arahkan aplikasi ke db-1, lalu nyalakan.</li>
-<li>Jadikan db-2 replica lagi: buat slot db_2 di db-1, taruh standby.signal di folder data db-2, isi primary_conninfo dan primary_slot_name.</li>
+<li>Jadikan db-2 replica lagi: buat slot db_2 di db-1, taruh standby.signal di folder data db-2, isi primary_conninfo dan primary_slot_name. Lalu buang slot db_1 di db-2 dengan <code>pg_drop_replication_slot</code>.</li>
 </ul>
 </section>
 

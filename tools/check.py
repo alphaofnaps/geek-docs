@@ -20,7 +20,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import NamedTuple
 
-from pack import archive_files, folder_files, open_archive
+from pack import archive_files, folder_files, is_published, open_archive
 
 ROOT = Path(__file__).resolve().parent.parent
 SUBFOLDER = '/materi/'  # GitHub Pages menaruh situs di subfolder, jadi server uji juga
@@ -115,8 +115,7 @@ class SiteHandler(SimpleHTTPRequestHandler):
 class Site:
     def __init__(self, folder):
         self.folder = folder
-        self.files = {path.relative_to(folder).as_posix() for path in folder.rglob('*')
-                      if path.is_file() and path.name != '.DS_Store'}
+        self.files = {path.relative_to(folder).as_posix() for path in folder.rglob('*') if is_published(path)}
         self.server = ThreadingHTTPServer(('127.0.0.1', 0), partial(SiteHandler, directory=str(folder)))
         threading.Thread(target=self.server.serve_forever, args=(0.02,), daemon=True).start()
         self.url = f'http://127.0.0.1:{self.server.server_port}{SUBFOLDER}'
@@ -222,11 +221,17 @@ def check_links(site, syllabus):
                     site.report(name, f'tautan kosong pada <{e.tag}> "{e.text()}"')
                 else:
                     check_url(site, name, href)
+    for name, url in stylesheet_urls(site):
+        if not url.startswith(('#', '//')):  # "//" dilaporkan sebagai aset dari pihak lain
+            check_url(site, name, url)
+
+
+def stylesheet_urls(site):
+    """(nama berkas CSS, alamat yang dimuatnya)."""
     for name in sorted(site.files):
         if name.endswith('.css'):
             for url in css_urls(site.fetch(name).decode('utf-8')):
-                if not url.startswith(('#', '//')):  # "//" dilaporkan sebagai aset dari pihak lain
-                    check_url(site, name, url)
+                yield name, url
 
 
 LOCAL_ADDRESS = re.compile(r'\s*(?:[a-z]+://|//)?(?:localhost|127(?:\.\d+){3})(?![\w.-])', re.I)
@@ -444,13 +449,16 @@ def check_quiz(site, syllabus):
                 report(f'belum ada soal "{prefix} ..." untuk Prasyarat {n}')
 
 
-def is_valid_question(s):
-    def has_text(t):
-        return isinstance(t, str) and bool(t.strip())
-    return (isinstance(s, list) and len(s) == 4 and has_text(s[0]) and has_text(s[3])
-            and has_text(re.sub(r'^Ulangan pelajaran \d+:', '', s[0]))
-            and isinstance(s[1], list) and len(s[1]) >= 2 and all(map(has_text, s[1]))
-            and type(s[2]) is int and 0 <= s[2] < len(s[1]))
+def is_valid_question(question):
+    """[pertanyaan, [pilihan, ...], indeks jawaban benar, penjelasan]"""
+    def has_text(value):
+        return isinstance(value, str) and bool(value.strip())
+    if not (isinstance(question, list) and len(question) == 4):
+        return False
+    text, options, answer, explanation = question
+    return (has_text(text) and has_text(re.sub(r'^Ulangan pelajaran \d+:', '', text)) and has_text(explanation)
+            and isinstance(options, list) and len(options) >= 2 and all(map(has_text, options))
+            and type(answer) is int and 0 <= answer < len(options))
 
 
 EMAIL = re.compile(r'[\w.+-]+@(?:[\w-]+\.)+[A-Za-z]{2,}(?![\w-])')
@@ -543,39 +551,64 @@ def practice_archives(site):
 
 
 def check_shared_assets(site, syllabus):
-    """Tampilan dan perilaku datang dari satu stylesheet dan satu skrip, tanpa aset pihak lain."""
+    """Tampilan dan perilaku datang dari satu stylesheet dan satu skrip."""
     for name, page in site.pages.items():
-        report = partial(site.report, name)
         loaded = {site.resolve_link(name, e.attributes.get('href') or e.attributes.get('src') or '')
                   for e in page.find_all('link', 'script')}
         for asset in ('assets/site.css', 'assets/site.js'):
             if Target(asset) not in loaded:
-                report(f'{asset} tidak dimuat')
-        for e in page.find_all():
-            if e.tag == 'style' or e.tag == 'script' and 'src' not in e.attributes and e.attributes.get('type') != 'application/json':
-                report(f'<{e.tag}> tidak boleh ditulis di halaman; pindahkan ke folder assets')
-            for url in urls_in(e, 'src', 'srcset', 'poster', 'data', *(['href'] if e.tag == 'link' else [])):
-                if re.match(r'(https?:)?//', url):
-                    report(f'aset dari pihak lain: {url}')
-        ids = [e.attributes['id'] for e in page.find_all() if e.attributes.get('id')]
+                site.report(name, f'{asset} tidak dimuat')
+
+
+def check_inline_code(site, syllabus):
+    """Gaya dan skrip tidak ditulis di halaman, kecuali JSON kuis."""
+    for name, page in site.pages.items():
+        for e in page.find_all('style', 'script'):
+            is_quiz = e.attributes.get('type') == 'application/json'
+            if e.tag == 'style' or 'src' not in e.attributes and not is_quiz:
+                site.report(name, f'<{e.tag}> tidak boleh ditulis di halaman; pindahkan ke folder assets')
+
+
+EXTERNAL_ADDRESS = re.compile(r'(https?:)?//')
+
+
+def check_external_assets(site, syllabus):
+    """Tidak ada font, skrip, gaya, atau gambar dari pihak lain, di halaman maupun di CSS."""
+    loaded = [(name, url) for name, page in site.pages.items() for e in page.find_all()
+              for url in urls_in(e, 'src', 'srcset', 'poster', 'data', *(['href'] if e.tag == 'link' else []))]
+    for name, url in (*loaded, *stylesheet_urls(site)):
+        if EXTERNAL_ADDRESS.match(url):
+            site.report(name, f'aset dari pihak lain: {url}')
+
+
+def check_unique_ids(site, syllabus):
+    """Id tidak kembar dalam satu halaman."""
+    for name, page in site.pages.items():
+        ids = page_ids(page)
         for i in sorted({i for i in ids if ids.count(i) > 1}):
-            report(f'id kembar: {i}')
-        if name in syllabus.by_file:
-            if Target('index.html') not in link_targets(site, name):
-                report('tidak ada tautan ke daftar pelajaran')
-            for i in ('tema', 'daftar', 'isi', 'toc'):
-                if i not in ids:
-                    report(f'elemen id="{i}" untuk skrip bersama tidak ada')
-    for name in sorted(site.files):
-        if name.endswith('.css'):
-            for url in css_urls(site.fetch(name).decode('utf-8')):
-                if re.match(r'(https?:)?//', url):
-                    site.report(name, f'aset dari pihak lain: {url}')
+            site.report(name, f'id kembar: {i}')
+
+
+def check_navigation(site, syllabus):
+    """Pelajaran dan lembar menautkan daftar pelajaran, dan punya elemen yang dicari skrip bersama."""
+    for name, page in site.pages.items():
+        if name not in syllabus.by_file:
+            continue
+        if Target('index.html') not in link_targets(site, name):
+            site.report(name, 'tidak ada tautan ke daftar pelajaran')
+        ids = page_ids(page)
+        for i in ('tema', 'daftar', 'isi', 'toc'):
+            if i not in ids:
+                site.report(name, f'elemen id="{i}" untuk skrip bersama tidak ada')
+
+
+def page_ids(page):
+    return [e.attributes['id'] for e in page.find_all() if e.attributes.get('id')]
 
 
 RULES = [check_links, check_lesson_list, check_syllabus, check_stale_references, check_extra_stories,
           check_sections, check_quiz, check_contacts, check_practice, check_download_commands,
-          check_shared_assets]
+          check_shared_assets, check_inline_code, check_external_assets, check_unique_ids, check_navigation]
 
 
 def main():

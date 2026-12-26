@@ -147,7 +147,7 @@ GRANT DELETE ON jobs TO shop_app;</pre>
 <tr><td><code>run_at</code></td><td>Paling cepat kapan tugas ini boleh diambil (lagi)</td></tr>
 <tr><td><code>last_error</code></td><td>Alasan kegagalan terakhir, untuk orang yang memeriksa</td></tr>
 </table></div>
-<p>Status hanya punya empat nilai:</p>
+<p>Tabel dan izinnya masuk ke <a href="23-mengubah-struktur-tabel.html#k-file">file migrasi</a>. Status hanya punya empat nilai:</p>
 <div class="scroll"><table>
 <tr><th>Status</th><th>Artinya</th><th>Berikutnya</th></tr>
 <tr><td><code>pending</code></td><td>Menunggu giliran, atau menunggu dicoba lagi</td><td><code>running</code></td></tr>
@@ -228,13 +228,13 @@ export function connectModules() {
 <p>Pesanan tetap tidak tahu bahwa email atau Gudang ada. Ingat juga dua utang dari pelajaran 41. Pengembalian dana saat batal kini menjadi tugas <code>order_refund</code>, jadi Pesanan tidak lagi menulis ke transaction yang sama dengan Pembayaran. Gudang mendapat kabar yang tidak bisa hilang, jadi <code>catchUpPickingItems</code> yang bertanya setiap beberapa menit boleh dihapus.</p>
 <p>Antrean menjadi bagian umum dengan foldernya sendiri, <code>src/jobs/</code>. Daftarkan di <code>tools/modules.ts</code>, supaya modul lain tidak membaca tabelnya langsung:</p>
 <pre>  jobs: { tables: ["jobs"], uses: [] },</pre>
-<p>Perhatikan parameter <code>client</code>. Kalau tugasnya disimpan lewat <code>db.query</code>, ia memakai koneksi lain dan berada <b>di luar</b> transaction. Kodenya tetap berjalan, dan celah yang tadi terbuka lagi.</p>
+<p>Perhatikan parameter <code>client</code>. Kalau tugasnya disimpan lewat <code>pool.query</code>, ia memakai koneksi lain dan berada <b>di luar</b> transaction. Kodenya tetap berjalan, dan celah yang tadi terbuka lagi.</p>
 <p>Kami mengulang uji 100 pesanan saat layanan email mati: 100 pesanan tersimpan, 100 tugas menunggu, dan pembeli menunggu sekitar 0,02 detik (p50). Lalu kami membuat 100 pesanan lagi dan mematikan paksa programnya begitu pesanan terakhir selesai. Tetap ada 100 tugas baru. Ini jawaban untuk Bayu: yang mengingat adalah database.</p>
 
 <h3 id="k-worker">Worker: program terpisah yang mengerjakan</h3>
 <p><b>Worker</b> adalah program yang tidak melayani pembeli. Ia hanya mengambil tugas, mengerjakannya, lalu mengambil lagi. Ini <code>src/worker.ts</code>, yang juga menentukan fungsi mana mengerjakan jenis tugas mana:</p>
 <pre>import { setTimeout as sleep } from "node:timers/promises";
-import { db, warehouseDb } from "./db.ts";
+import { pool, warehouseDb } from "./db.ts";
 import type { JobType } from "./connect-modules.ts";
 import { sendOrderEmail } from "./emails/order-email.ts";
 import {
@@ -276,7 +276,7 @@ while (!stop.signal.aborted) {
     await pause(5000);                   // database bermasalah
   }
 }
-await Promise.all([db.end(), warehouseDb.end()]);
+await Promise.all([pool.end(), warehouseDb.end()]);
 log("info", "worker_stopped");
 
 async function run(job: Job) {
@@ -314,8 +314,8 @@ async function run(job: Job) {
     restart: unless-stopped
     stop_grace_period: 30s
     environment:
-      DATABASE_URL: "${DATABASE_URL:?}"
-      WAREHOUSE_DATABASE_URL: "${WAREHOUSE_DATABASE_URL:?}"
+      DATABASE_URL: "postgres://${DB_USER:?}:${DB_PASSWORD:?}@${DB_HOST:?}:5432/toko"
+      WAREHOUSE_DATABASE_URL: "postgres://shop_warehouse:${WAREHOUSE_DB_PASSWORD:?}@${DB_HOST:?}:5432/toko"
       MAIL_URL: "${MAIL_URL:?}"
       MAIL_KEY: "${MAIL_KEY:?}"</pre>
 <p>Worker tidak punya <code>ports</code>, karena tidak ada yang menghubunginya. Kalau database belum siap, ia menunggu lima detik dan mencoba lagi. Ia menumpang di server yang sudah ada, jadi tagihan tidak naik.</p>
@@ -361,7 +361,7 @@ FOR UPDATE SKIP LOCKED;</pre>
 <h3 id="k-ambil">Mengambil tugas: kunci sebentar, tandai, lepas</h3>
 <p>Baris tugas bisa dikunci selama tugasnya dikerjakan. Itu sederhana, tetapi berarti memanggil layanan email di dalam transaction, dengan satu koneksi database tertahan selama menunggu. Kita memilih cara lain: transaction hanya dipakai untuk <b>menandai</b>, lalu selesai. Ini <code>src/jobs/queue.ts</code>, bagian pertama. Seperti modul lain, isinya dibuka lewat <code>src/jobs/index.ts</code>:</p>
 <pre>import type pg from "pg";
-import { db } from "../db.ts";
+import { pool } from "../db.ts";
 
 export type Job = {
   id: number;
@@ -384,7 +384,7 @@ export async function addJob(
 }
 
 export async function claimJob(): Promise&lt;Job | undefined&gt; {
-  const claimed = await db.query&lt;Job&gt;(
+  const claimed = await pool.query&lt;Job&gt;(
     `WITH next AS (
        SELECT id FROM jobs AS j
        WHERE status IN ('pending', 'running')
@@ -440,7 +440,7 @@ export async function failJob(job: Job, error: string) {
 async function change(
   job: Job, set: string, ...values: unknown[]
 ) {
-  const updated = await db.query(
+  const updated = await pool.query(
     `UPDATE jobs SET ${set}
      WHERE id = $1 AND status = 'running' AND attempts = $2`,
     [job.id, job.attempts, ...values],
@@ -485,11 +485,11 @@ function write(event: OrderEvent) {
   }
 }</pre>
 <p><code>getRecipient</code> adalah fungsi baru di pintu modul Pesanan, supaya bagian email tidak menyentuh tabel <code>orders</code>. Ini <code>src/ordering/recipient.ts</code>:</p>
-<pre>import { db } from "../db.ts";
+<pre>import { pool } from "../db.ts";
 
 // Penerima email dan status pesanan saat ini.
 export async function getRecipient(orderId: number) {
-  const found = await db.query&lt;{ status: string; email: string | null }&gt;(
+  const found = await pool.query&lt;{ status: string; email: string | null }&gt;(
     `SELECT o.status, c.email
      FROM ordering.orders o
      JOIN customers c ON c.id = o.customer_id
@@ -633,7 +633,7 @@ export async function refundCancelledOrder(orderId: number) {
 <p>Antrean memindahkan kegagalan dari layar pembeli ke tempat yang sepi. Kalau kedua worker mati, checkout tetap lancar, tidak ada error, dan tidak ada yang tahu sampai pembeli bertanya. Jadi antrean tanpa pemantauan adalah kegagalan yang disembunyikan.</p>
 <p>Ukuran terpenting adalah <b>umur tugas tertua yang belum selesai</b>, bukan jumlahnya. Seribu tugas berumur lima detik adalah hal biasa saat promo. Satu tugas berumur dua jam adalah masalah. Ini <code>src/jobs/metrics.ts</code>:</p>
 <pre>import client from "prom-client";
-import { db } from "../db.ts";
+import { pool } from "../db.ts";
 
 const age = new client.Gauge({
   name: "jobs_oldest_age_seconds",
@@ -647,7 +647,7 @@ const failed = new client.Gauge({
 });
 
 export async function measureQueue() {
-  const { rows } = await db.query(
+  const { rows } = await pool.query(
     `SELECT type,
        count(*) FILTER (WHERE status = 'failed')::integer AS failed,
        coalesce(extract(epoch FROM now() - min(created_at)
@@ -674,12 +674,12 @@ jobs_failed{type="order_email"} 1</pre>
 
 <h3 id="k-bersih">Membersihkan baris selesai</h3>
 <p>Dengan 40.000 tugas per hari, setahun menghasilkan hampir 15 juta baris yang tidak dibaca lagi. Partial index menjaga pengambilan tetap cepat, tetapi tabelnya membesar, begitu juga backup-nya. Simpan tugas selesai tujuh hari untuk menjawab "apakah emailnya sudah dikirim?", lalu hapus. Ini <code>src/jobs/clean.ts</code>, dijalankan setiap malam:</p>
-<pre>import { db } from "../db.ts";
+<pre>import { pool } from "../db.ts";
 import { log } from "../log.ts";
 
 let deleted = 0;
 for (;;) {
-  const result = await db.query(
+  const result = await pool.query(
     `DELETE FROM jobs WHERE id IN (
        SELECT id FROM jobs
        WHERE status = 'done'
@@ -690,7 +690,7 @@ for (;;) {
   deleted += result.rowCount;
 }
 log("info", "jobs_cleaned", { deleted });
-await db.end();</pre>
+await pool.end();</pre>
 <ul>
 <li><b>Sedikit demi sedikit.</b> Menghapus 5.000 baris butuh sekitar 0,1 detik dalam uji kami. Satu <code>DELETE</code> untuk jutaan baris menjadi transaction panjang yang membebani database.</li>
 <li><b>Hanya <code>done</code>.</b> Tugas <code>failed</code> disimpan sampai ada yang menyelesaikannya. Kalau pembersihan ikut menghapusnya, kegagalannya hilang diam-diam.</li>
@@ -751,7 +751,7 @@ await db.end();</pre>
 ["Email dikirim di latar tanpa dicatat, lalu layanannya mati. Apa yang terjadi?", ["Pesanan ikut dibatalkan supaya datanya tetap sama dengan email", "Email dikirim sendiri setelah layanan pulih", "Pesanan tersimpan, tetapi emailnya hilang tanpa jejak"], 2, "Tugasnya hanya ada di memori program, jadi tidak ada yang tahu apa yang perlu diulang."],
 ["Kapan tugas terjadwal sudah cukup, tanpa tabel antrean?", ["Saat tugasnya hanya satu jenis dan boleh terlambat", "Saat jenis tugasnya banyak dan sering bertambah", "Saat hasilnya ditunggu pembeli di layar"], 0, "Satu kolom penanda cukup untuk satu jenis. Banyak jenis membuat kolom dan aturannya berlipat."],
 ["Apa inti pola transactional outbox?", ["Tugas disimpan lebih dulu di Redis agar pesanan lebih cepat", "Email dikirim sebelum pesanan di-COMMIT", "Data dan tugasnya disimpan dalam satu transaction"], 2, "Keduanya tersimpan bersama atau tidak sama sekali, sehingga tidak ada celah di antaranya."],
-["addJob memakai db.query, bukan client.query. Apa akibatnya?", ["Tugas langsung dikerjakan tanpa antre", "Tugas disimpan di luar transaction pesanan", "PostgreSQL menolak perintahnya dengan error"], 1, "db.query memakai koneksi lain. Kodenya berjalan, tetapi pesanan dan tugas bisa tersimpan sendiri-sendiri."],
+["addJob memakai pool.query, bukan client.query. Apa akibatnya?", ["Tugas langsung dikerjakan tanpa antre", "Tugas disimpan di luar transaction pesanan", "PostgreSQL menolak perintahnya dengan error"], 1, "db.query memakai koneksi lain. Kodenya berjalan, tetapi pesanan dan tugas bisa tersimpan sendiri-sendiri."],
 ["Mengapa worker dijalankan sebagai program terpisah?", ["Agar worker bisa memakai database lain yang terpisah dari toko", "Tugas berat atau rusak tidak mengganggu checkout", "Agar pembeli bisa menghubungi worker langsung"], 1, "Worker juga bisa ditambah atau dimatikan tanpa menyentuh aplikasi yang melayani pembeli."],
 ["Apa yang dilakukan SKIP LOCKED?", ["Melewati baris yang dikunci dan mengambil yang berikutnya", "Menunggu sampai baris yang dikunci dilepas oleh pemiliknya", "Membuka kunci baris yang terlalu lama dipegang"], 0, "Dengan begitu beberapa worker mengambil tugas berbeda tanpa saling menunggu."],
 ["Empat worker memakai FOR UPDATE tanpa SKIP LOCKED, dan kuncinya dipegang sampai tugas selesai. Apa hasilnya?", ["Empat kali lebih cepat dan tidak ada yang dobel", "Lebih cepat, tetapi banyak tugas dikerjakan dobel", "Tidak ada yang dobel, tetapi secepat satu worker"], 2, "Semua worker menunggu baris yang sama, jadi mereka bekerja bergantian."],

@@ -323,7 +323,7 @@ ERROR:  column "on_hand" does not exist</pre>
       }
       if (!response.ok) throw new Error(`Toko: ${response.status}`);
     });
-  await db.query(
+  await pool.query(
     `UPDATE warehouse.picking_orders SET status = 'handed_over'
      WHERE order_id = $1`, [orderId]);
 }</pre>
@@ -406,7 +406,9 @@ ERROR:  column "on_hand" does not exist</pre>
   });
 }</pre>
 <p>Kabarnya dikirim ke exchange milik Gudang, <code>warehouse.events</code>. Toko menerimanya di queue <code>shop.warehouse</code>, lalu menjalankan imbangannya:</p>
-<pre>// Membatalkan pesanan yang barangnya tidak ada di rak.
+<pre>const REASON = "Barang tidak ada di rak";
+
+// Membatalkan pesanan yang barangnya tidak ada di rak.
 // Aman dipanggil dua kali untuk kabar yang sama.
 export async function cancelUnfulfillable(
   client: Client, message: ItemMissing,
@@ -423,8 +425,17 @@ export async function cancelUnfulfillable(
   }
   await client.query(
     `UPDATE ordering.orders
-     SET status = 'cancelled', cancel_reason = 'barang tidak ada'
+     SET status = 'cancelled', version = version + 1
      WHERE id = $1`, [orderId]);
+  await client.query(
+    `INSERT INTO ordering.order_status_history (order_id, from_status,
+       to_status, changed_by, requested_by, reason)
+     VALUES ($1, 'paid', 'cancelled', 'warehouse', 'store', $2)`,
+    [orderId, REASON]);
+  const { rows: items } = await client.query(
+    `SELECT product_id AS "productId", quantity
+     FROM ordering.order_items WHERE order_id = $1
+     ORDER BY product_id`, [orderId]);
   // Kembalikan stok, kecuali barang yang memang tidak ada.
   await client.query(
     `UPDATE ordering.stock s
@@ -437,14 +448,15 @@ export async function cancelUnfulfillable(
   await addJob(client, "order_event", orderId, {
     id: crypto.randomUUID(), version: 1, type: "OrderCancelled",
     orderId, occurredAt: new Date().toISOString(),
-    previousStatus: "paid", requestedBy: "warehouse",
-    reason: "barang tidak ada",
+    previousStatus: "paid", requestedBy: "store",
+    reason: REASON, items,
   });
 }</pre>
+<p>Kode ini untuk pesanan yang dibayar di muka. Pesanan COD masih berstatus <code>pending_payment</code> saat barangnya diambil dan belum ada uang yang dikembalikan, jadi butuh cabang sendiri tanpa <code>order_refund</code>.</p>
 <p>Untuk pesanan 6000301, berisi dua Panci 20 cm dan satu Rak bumbu yang hilang, hasilnya:</p>
-<pre>   id    |  status   |  cancel_reason
----------+-----------+------------------
- 6000301 | cancelled | barang tidak ada
+<pre>   id    |  status   | requested_by |         reason
+---------+-----------+--------------+-------------------------
+ 6000301 | cancelled | store        | Barang tidak ada di rak
 
  product_id | quantity        sebelum dipesan: 1000
 ------------+----------
@@ -456,8 +468,9 @@ export async function cancelUnfulfillable(
  order_event  | OrderPaid      | done
  order_refund |                | done
  order_event  | OrderCancelled | done</pre>
-<p>Empat hal yang perlu diperhatikan:</p>
+<p>Lima hal yang perlu diperhatikan:</p>
 <ul>
+<li><b>Bentuk kabarnya sama dengan pembatalan biasa.</b> Bagi pembeli, yang meminta batal adalah toko, jadi <code>requestedBy</code> berisi <code>store</code>. Bahwa gudang yang mencatatnya tersimpan di <code>changed_by</code>. Isi <code>items</code> tetap dikirim, karena penerima lain mengandalkannya.</li>
 <li><b>Imbangan bukan kebalikan persis.</b> Stok Rak bumbu tidak kembali ke 1000, karena barangnya memang tidak ada. Kalau dikembalikan, toko akan menjualnya lagi.</li>
 <li><b>Orang luar sempat melihatnya.</b> Pembeli sudah menerima email "pembayaran diterima". Email kedua harus menjelaskan pembatalannya.</li>
 <li><b>Imbangan harus idempotent</b>, karena kabarnya bisa datang dua kali. Baris <code>return</code> menjaganya.</li>
@@ -808,48 +821,48 @@ curl http://localhost:8080/produk/1</pre>
 <section id="kuis"><h2>Kuis</h2>
 <script type="application/json">
 [
-["Apa arti layanan terpisah di halaman ini?",["Folder dengan pintu index.ts dan tim pemiliknya","Aplikasi yang dirilis dan dijalankan sendiri, dengan datanya sendiri","Salinan aplikasi yang sama di server kedua"],1,"Tanpa rilis dan data sendiri, ia masih terikat pada aplikasi lama."],
-["Mengapa rilis harian dicoba sebelum memisahkan Gudang?",["Yang menahan adalah isi rilis yang besar, dan itu bisa dikecilkan dengan murah","Layanan terpisah tidak bisa dirilis setiap hari","Rilis harian membuat modul tidak lagi diperlukan"],0,"Satu perubahan bermasalah hanya memundurkan sedikit perubahan lain."],
+["Apa arti layanan terpisah di halaman ini?",["Folder dengan pintu index.ts, tabel, dan tim pemiliknya sendiri","Aplikasi yang dirilis dan dijalankan sendiri, dengan datanya sendiri","Salinan aplikasi yang sama di server kedua"],1,"Tanpa rilis dan data sendiri, ia masih terikat pada aplikasi lama."],
+["Mengapa rilis harian dicoba sebelum memisahkan Gudang?",["Isi rilis yang besar bisa dikecilkan dengan murah","Layanan terpisah tidak bisa dirilis setiap hari","Rilis harian membuat batas modul tidak lagi diperlukan"],0,"Yang menahan perubahan Gudang adalah isi rilis yang besar. Dalam rilis kecil, satu perubahan bermasalah hanya memundurkan sedikit perubahan lain."],
 ["Manakah alasan yang sah untuk memisahkan layanan?",["Kode modulnya berantakan dan sulit dibaca","Pembeli bertambah, jadi aplikasi harus dipecah","Satu tim terus tertahan rilis tim lain, dan ada catatannya"],2,"Kode berantakan dirapikan di tempat, dan pembeli yang bertambah dilayani dengan salinan aplikasi."],
-["Apa yang terjadi jika kode berantakan dipisah menjadi layanan?",["Menjadi rapi karena dipaksa kecil","Tetap berantakan, kini dengan jaringan di tengahnya","Tidak bisa dijalankan sama sekali"],1,"Rapikan batasnya di dalam satu aplikasi dulu, karena di sana lebih murah."],
+["Apa yang terjadi jika kode berantakan dipisah menjadi layanan?",["Menjadi rapi, karena setiap layanan dipaksa tetap kecil","Tetap berantakan, kini dengan jaringan di tengahnya","Tidak bisa dijalankan sama sekali"],1,"Rapikan batasnya di dalam satu aplikasi dulu, karena di sana lebih murah."],
 ["Dua layanan masing-masing hidup 99,9%. Setiap pesanan membutuhkan keduanya. Apa akibatnya?",["Waktu matinya sekitar dua kali lipat","Waktu matinya terbagi dua","Tidak berubah, karena rata-ratanya sama"],0,"99,9% x 99,9% sekitar 99,8%: dari 43 menjadi 86 menit per 30 hari."],
 ["Bagaimana cara mengurangi biaya jaringan saat butuh data 20 barang?",["Memanggil 20 kali secara berurutan","Menaikkan batas waktu setiap panggilan","Menyediakan pintu yang menerima 20 ID sekaligus"],2,"Dalam uji kami, 20 panggilan butuh sekitar 8-10 ms, satu panggilan berisi 20 ID kurang dari 1 ms."],
-["Biaya mana yang paling besar dalam rencana Gudang?",["Waktu orang, di awal dan setiap bulan","Sewa dua server tambahan","Lisensi Jaeger dan RabbitMQ"],0,"36 minggu kerja orang jauh lebih mahal daripada Rp1,2 juta per bulan."],
+["Biaya mana yang paling besar dalam rencana Gudang?",["Waktu orang, di awal dan setiap bulan","Sewa dua server tambahan dan backup-nya","Lisensi Jaeger dan RabbitMQ"],0,"36 minggu kerja orang jauh lebih mahal daripada Rp1,2 juta per bulan."],
 ["Mengapa Gudang menjadi kandidat pertama, bukan Katalog?",["Tabel Gudang paling besar","Kode Katalog tidak punya pemilik","Checkout tidak menunggu jawaban Gudang"],2,"Kalau Katalog mati, pesanan berhenti. Kalau Gudang mati, daftar ambil hanya terlambat."],
-["Mengapa memisahkan Keuangan kurang berguna?",["Ia memegang data yang paling rahasia","Ia jarang berubah, jadi tidak ada yang terbebas","Checkout selalu bertanya kepadanya"],1,"Kandidat yang aman tetapi tanpa hasil hanya menambah biaya."],
+["Mengapa memisahkan Keuangan kurang berguna?",["Ia memegang data yang paling rahasia","Ia jarang berubah, jadi tidak ada yang terbebas","Checkout selalu menunggu jawabannya, jadi berisiko"],1,"Kandidat yang aman tetapi tanpa hasil hanya menambah biaya."],
 ["Apa inti strangler fig?",["Yang baru mengambil alih sedikit demi sedikit, lalu yang lama dihapus","Aplikasi lama dimatikan setelah yang baru selesai ditulis","Setiap modul dipisah pada hari yang sama"],0,"Setiap langkah kecil bisa diperiksa dan dikembalikan."],
 ["Bagaimana halaman gudang dipindahkan ke layanan baru?",["Petugas diberi alamat baru untuk dihafal","DNS toko diarahkan ke layanan baru","Server depan mengubah tujuan untuk alamat itu"],2,"Alamat yang dilihat petugas tetap sama, dan mundur cukup dengan mengembalikan tujuannya."],
 ["Apa gunanya forward_auth di contoh Caddy?",["Mengenkripsi permintaan ke layanan Gudang","Bertanya ke Toko apakah staf sudah login","Membagi permintaan rata ke dua layanan"],1,"Layanan baru tidak mengenal session staf. Tanpa pemeriksaan ini halamannya terbuka."],
 ["Layanan baru berjalan berdampingan dengan modul lama. Apa yang dilakukan selama itu?",["Membandingkan hasil keduanya setiap hari","Menghapus tabel lama agar tidak membingungkan","Meminta petugas mengisi kedua sistem"],0,"Perbedaan ditemukan saat belum ada orang yang bergantung padanya."],
-["Mengapa menulis ulang dari nol lebih berisiko?",["Bahasa pemrogramannya harus ikut berganti","Database lamanya tidak bisa dibaca lagi","Manfaat dan risikonya menumpuk di satu hari peralihan"],2,"Selama itu fitur baru berhenti, dan aturan kecil yang tidak tertulis mudah hilang."],
-["Mengapa tidak menulis ke database lama dan baru sekaligus?",["PostgreSQL melarang dua koneksi","Salah satunya bisa gagal, lalu tidak jelas mana yang benar","Penulisannya selalu dua kali lebih lambat"],1,"Setiap data hanya boleh punya satu tempat yang mengubahnya."],
+["Mengapa menulis ulang dari nol lebih berisiko?",["Bahasa pemrogramannya harus ikut berganti","Database lama tidak bisa dibaca selama kode baru ditulis","Manfaat dan risikonya menumpuk di satu hari peralihan"],2,"Selama itu fitur baru berhenti, dan aturan kecil yang tidak tertulis mudah hilang."],
+["Mengapa tidak menulis ke database lama dan baru sekaligus?",["PostgreSQL melarang satu aplikasi membuka dua database","Salah satunya bisa gagal, lalu tidak jelas mana yang benar","Penulisannya selalu dua kali lebih lambat"],1,"Setiap data hanya boleh punya satu tempat yang mengubahnya."],
 ["Salinan skema ditolak: schema \"catalog\" does not exist. Apa penyebabnya?",["Foreign key masih merujuk ke tabel modul lain","Pengguna databasenya salah password","Database barunya terlalu kecil"],0,"Ikatan itu harus dilepas dulu, dan diganti pemeriksaan berkala."],
 ["Mengapa izin menulis di database lama dicabut sebelum menyalin?",["Agar penyalinannya lebih cepat","Agar password lama tidak bisa dipakai","Agar tidak ada penulis yang tertinggal"],2,"Perubahan yang masuk setelah penyalinan akan hilang tanpa jejak."],
-["Mengapa alamat pembeli tetap dimiliki Toko?",["Alamat terlalu panjang untuk dikirim","Salinan data pribadi menambah tempat yang harus dijaga dan dihapus","Gudang tidak pernah mencetak label"],1,"Label tetap dicetak dari halaman milik Toko."],
-["Apa bahaya dua aplikasi yang memakai tabel yang sama?",["Mengganti kolom di satu aplikasi bisa merusak yang lain","PostgreSQL menolak pengguna kedua","Backup harus dilakukan dua kali"],0,"Tabel menjadi kontrak yang tidak tertulis dan tidak diuji."],
+["Mengapa alamat pembeli tetap dimiliki Toko?",["Alamat terlalu panjang untuk dikirim lewat RabbitMQ","Salinan data pribadi menambah tempat yang harus dijaga","Gudang tidak pernah mencetak label"],1,"Salinan itu juga harus ikut dihapus saat pelanggan memintanya. Label tetap dicetak dari halaman milik Toko."],
+["Apa bahaya dua aplikasi yang memakai tabel yang sama?",["Mengganti kolom di satu aplikasi bisa merusak yang lain","PostgreSQL menolak pengguna kedua yang membaca tabel itu","Backup harus dilakukan dua kali"],0,"Tabel menjadi kontrak yang tidak tertulis dan tidak diuji."],
 ["Apa arti tidak berbagi database?",["Setiap layanan wajib punya server database sendiri","Setiap layanan memakai merek database berbeda","Tidak ada yang membaca tabel milik layanan lain"],2,"Database terpisah di server yang sama sudah cukup sebagai awal."],
 ["Gudang mati saat 200 pesanan dibayar. Apa akibatnya jika Toko mencatat kabar?",["200 pembayaran gagal","Semua pembayaran berhasil, daftar ambilnya menyusul","Pembayaran berhasil, tetapi kabarnya hilang"],1,"Kabarnya menunggu sampai Gudang hidup lagi."],
 ["Mengapa Gudang bertanya langsung ke Toko sebelum menyerahkan paket?",["Keputusannya tidak bisa ditarik, dan catatan Gudang bisa tertinggal","Panggilan langsung lebih cepat daripada membaca database","RabbitMQ tidak bisa mengirim kabar batal"],0,"Dalam uji kami, 34 dari 100 paket pesanan batal terkirim jika hanya melihat catatan sendiri."],
-["Toko tidak menjawab serah terima dalam dua detik. Apa yang aman dilakukan petugas?",["Menyerahkan paketnya, lalu mencatat nanti","Memakai nomor resi baru agar tidak bentrok","Menahan paketnya, lalu mengulang dengan nomor resi yang sama"],2,"Toko mungkin sudah mencatatnya. Permintaan yang sama dijawab berhasil lagi."],
+["Toko tidak menjawab serah terima dalam dua detik. Apa yang aman dilakukan petugas?",["Menyerahkan paketnya, lalu mencatat nanti","Menahan paketnya, lalu mengulang dengan nomor resi yang baru","Menahan paketnya, lalu mengulang dengan nomor resi yang sama"],2,"Toko mungkin sudah mencatatnya. Permintaan yang sama dijawab berhasil lagi."],
 ["Apa arti eventual consistency?",["Data selalu sama di semua tempat setiap saat","Data akan cocok, tetapi tidak pada saat yang sama","Data hanya cocok setelah diperbaiki orang"],1,"Yang dirancang adalah apa yang boleh terjadi selama belum cocok."],
-["Kabar batal sampai sebelum kabar bayar. Mengapa Gudang tetap mencatatnya?",["Agar kabar bayar yang terlambat tidak membuat barang diambil","Agar jumlah kabar di RabbitMQ tetap genap","Agar petugas bisa mengubahnya menjadi lunas"],0,"Catatan batal membuat INSERT berikutnya tidak menambah apa pun."],
-["Apa itu compensating transaction?",["ROLLBACK yang dijalankan di dua database","Percobaan ulang setelah timeout","Pekerjaan baru yang mengimbangi langkah yang sudah tersimpan"],2,"Langkah yang sudah di-commit tidak bisa di-rollback, hanya diimbangi."],
-["Rak bumbu tidak ada di rak dan pesanannya dibatalkan. Mengapa stoknya tidak dikembalikan penuh?",["Stok hanya boleh diubah oleh Gudang","Barangnya memang tidak ada, jadi akan terjual lagi","Pembeli belum menerima uangnya"],1,"Imbangan mengikuti kenyataan, bukan selalu kebalikan persis."],
+["Kabar batal sampai sebelum kabar bayar. Mengapa Gudang tetap mencatatnya?",["Agar kabar bayar yang terlambat tidak membuat barang diambil","Agar jumlah kabar di RabbitMQ tetap genap","Agar petugas bisa mengubahnya menjadi lunas saat kabar bayar tiba"],0,"Catatan batal membuat INSERT berikutnya tidak menambah apa pun."],
+["Apa itu compensating transaction?",["ROLLBACK yang dijalankan di dua database","Percobaan ulang untuk langkah yang gagal karena timeout","Pekerjaan baru yang mengimbangi langkah yang sudah tersimpan"],2,"Langkah yang sudah di-commit tidak bisa di-rollback, hanya diimbangi."],
+["Rak bumbu tidak ada di rak dan pesanannya dibatalkan. Mengapa stoknya tidak dikembalikan penuh?",["Stok hanya boleh diubah oleh Gudang, bukan oleh Toko","Barangnya memang tidak ada, jadi akan terjual lagi","Pembeli belum menerima uangnya"],1,"Imbangan mengikuti kenyataan, bukan selalu kebalikan persis."],
 ["Di mana langkah yang tidak bisa dibatalkan sebaiknya diletakkan?",["Sesudah langkah-langkah yang masih bisa gagal","Paling awal, supaya cepat selesai","Di antara pembayaran dan pengurangan stok"],0,"Kalau langkah lain gagal, belum ada yang terlanjur tidak bisa ditarik."],
-["Kapan orchestration lebih cocok daripada choreography?",["Saat hanya ada dua peserta","Saat semua peserta memakai satu database","Saat pesertanya banyak dan sulit tahu pesanan tertahan di mana"],2,"Satu bagian mencatat sudah sampai langkah mana."],
-["Bagaimana cara aman mengganti nama field di jawaban API?",["Mengganti namanya, lalu mengabari tim lain","Menyediakan yang lama dan baru bersama sampai semua pemakai pindah","Merilis kedua layanan pada menit yang sama"],1,"Versi lama dan baru selalu hidup bersamaan selama peralihan."],
+["Kapan orchestration lebih cocok daripada choreography?",["Saat hanya ada dua peserta yang saling mengirim kabar","Saat semua peserta memakai satu database","Saat pesertanya banyak dan alurnya sulit ditelusuri"],2,"Satu bagian mencatat sudah sampai langkah mana, jadi terlihat di mana pesanan tertahan."],
+["Bagaimana cara aman mengganti nama field di jawaban API?",["Mengganti namanya, lalu mengabari tim lain","Menyediakan yang lama dan baru bersama sampai semua pemakai pindah","Merilis kedua layanan pada menit yang sama, di luar jam kerja"],1,"Versi lama dan baru selalu hidup bersamaan selama peralihan."],
 ["Siapa yang menulis isi consumer-driven contract?",["Pemakai, berisi yang ia butuhkan","Pemberi, berisi semua field yang ada","Server depan, dari lalu lintas nyata"],0,"Pemberi mengujinya di CI, jadi ia tahu perubahan mana yang merusak."],
-["Apa yang dibawa traceparent?",["Nama dan alamat pembeli","Password antarlayanan","Nomor trace dan nomor span induk"],2,"Dengan itu, layanan berikutnya menyambung ke cerita yang sama."],
+["Apa yang dibawa traceparent?",["Nama pembeli dan nomor pesanannya","Password antarlayanan","Nomor trace dan nomor span induk"],2,"Dengan itu, layanan berikutnya menyambung ke cerita yang sama."],
 ["Mengapa traceparent disimpan di baris outbox?",["Kabar dikirim setelah permintaan aslinya selesai","RabbitMQ tidak mendukung header","Agar petugas bisa mencarinya di layar"],0,"Tanpa disimpan, worker tidak tahu trace mana yang harus dilanjutkan."],
-["Bagaimana menguji bahwa rilisnya benar-benar terpisah?",["Menghitung jumlah repository","Tim Gudang merilis pada hari biasa tanpa ada yang ikut dirilis","Memeriksa bahwa setiap layanan punya server sendiri"],1,"Itulah tujuan pemisahan. Kalau harus bersama, layanannya masih terikat."],
-["Pemilik data sudah berpindah ke layanan baru. Apa syarat mundur dengan aman?",["Cukup mengembalikan alamat di Caddy","Menghapus tabel di layanan baru dulu","Menyalin data balik sebelum alamatnya dikembalikan"],2,"Tabel lama sudah basi. Tanpa salinan balik, perubahan hari itu tampak hilang."],
-["Manakah tanda distributed monolith?",["Dua layanan harus selalu dirilis pada jam yang sama","Satu layanan punya database sendiri","Satu tim memegang satu layanan"],0,"Biaya layanan dibayar, tetapi kebebasannya tidak didapat."],
-["Manakah pemicu yang baik untuk meninjau keputusan?",["Kalau timnya sudah terasa terlalu besar","Empat perubahan tertahan, dua bulan berturut-turut","Kalau perusahaan lain sudah melakukannya"],1,"Bisa dijawab ya atau tidak oleh siapa pun dari catatan yang ada."],
+["Bagaimana menguji bahwa rilisnya benar-benar terpisah?",["Menghitung jumlah repository","Tim Gudang merilis pada hari biasa tanpa ada yang ikut dirilis","Memeriksa bahwa setiap layanan punya server dan database sendiri"],1,"Itulah tujuan pemisahan. Kalau harus bersama, layanannya masih terikat."],
+["Pemilik data sudah berpindah ke layanan baru. Apa syarat mundur dengan aman?",["Cukup mengembalikan alamat di Caddy, seperti langkah 3","Menghapus tabel di layanan baru dulu","Menyalin data balik sebelum alamatnya dikembalikan"],2,"Tabel lama sudah basi. Tanpa salinan balik, perubahan hari itu tampak hilang."],
+["Manakah tanda distributed monolith?",["Dua layanan harus selalu dirilis pada jam yang sama","Satu layanan punya database dan jadwal rilis sendiri","Satu tim memegang satu layanan"],0,"Biaya layanan dibayar, tetapi kebebasannya tidak didapat."],
+["Manakah pemicu yang baik untuk meninjau keputusan?",["Kalau timnya sudah terasa terlalu besar","Empat perubahan tertahan, dua bulan berturut-turut","Kalau perusahaan lain yang seukuran sudah melakukannya"],1,"Bisa dijawab ya atau tidak oleh siapa pun dari catatan yang ada."],
 ["Pemicu tercapai, tetapi belum ada yang siap bergantian menjaga. Apa langkah berikutnya?",["Tetap memisahkan, penjagaannya menyusul","Menghapus syarat itu dari catatan","Melengkapi syaratnya dulu"],2,"Pemicu menjawab apakah perlu. Syarat menjawab apakah siap."],
-["Apa keputusan akhir untuk Sudut Dapur di tahun ke-6?",["Tetap satu aplikasi, dengan rencana dan pemicu tertulis","Memisahkan Gudang bulan ini juga","Memisahkan kelima modul satu per satu"],0,"Setelah rilis harian, keuntungan memisahkan lebih kecil daripada biayanya."],
+["Apa keputusan akhir untuk Sudut Dapur di tahun ke-6?",["Tetap satu aplikasi, dengan rencana dan pemicu tertulis","Memisahkan Gudang bulan ini, dengan database tetap bersama","Memisahkan kelima modul satu per satu"],0,"Setelah rilis harian, keuntungan memisahkan lebih kecil daripada biayanya."],
 ["Ulangan pelajaran 41: masalah apa yang tidak diselesaikan modular monolith?",["Dua tim mengubah file yang sama","Semua modul tetap dirilis bersama","Query membaca tabel milik modul lain"],1,"Modul mengurangi sentuhan kode, tetapi image dan nomor versinya tetap satu."],
-["Ulangan pelajaran 41: bagaimana modul lain boleh memakai modul Gudang?",["Lewat fungsi yang ada di index.ts milik Gudang","Dengan membaca skema warehouse langsung","Dengan menyalin kodenya ke folder sendiri"],0,"Pintu yang sama nanti menjadi dasar kontrak layanannya."],
-["Ulangan pelajaran 43: mengapa layanan baru membutuhkan queue sendiri?",["RabbitMQ membatasi satu pesan per queue","Queue lama tidak bisa menyimpan pesan","Consumer di queue yang sama akan berbagi pesan, bukan masing-masing mendapat salinan"],2,"Satu queue per penerima membuat semua penerima mendapat kabar yang lengkap."],
+["Ulangan pelajaran 41: bagaimana modul lain boleh memakai modul Gudang?",["Lewat fungsi yang ada di index.ts milik Gudang","Dengan membaca tabel di skema warehouse secara langsung","Dengan menyalin kodenya ke folder sendiri"],0,"Pintu yang sama nanti menjadi dasar kontrak layanannya."],
+["Ulangan pelajaran 43: mengapa layanan baru membutuhkan queue sendiri?",["RabbitMQ membatasi satu pesan per queue","Queue lama dihapus saat layanan baru menyala","Consumer di queue yang sama akan berbagi pesan"],2,"Di queue yang sama, setiap pesan hanya sampai ke salah satu consumer. Satu queue per penerima membuat semua penerima mendapat kabar yang lengkap."],
 ["Ulangan pelajaran 43: kabar yang sama datang dua kali. Apa yang harus terjadi?",["Penerima menolak keduanya","Hasil akhirnya sama seperti datang sekali","RabbitMQ menghapus salah satunya"],1,"Pengirimannya minimal sekali, jadi penerima harus idempotent."]
 ]
 </script>

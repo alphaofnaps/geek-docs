@@ -504,20 +504,20 @@ CREATE TRIGGER products_search_change
 AFTER INSERT OR UPDATE OR DELETE ON products
 FOR EACH ROW EXECUTE FUNCTION note_product_change();</pre>
 <p><b>Trigger</b> adalah fungsi yang dijalankan database setiap kali baris berubah, termasuk saat seseorang mengubah harga lewat <code>psql</code>. <code>version</code> selalu naik, dan gunanya terlihat di worker:</p>
-<pre>import { db } from "../db.ts";
+<pre>import { pool } from "../db.ts";
 import { engine, finishTask } from "./engine.ts";
 
 type Change = { product_id: number; version: string };
 
 // Mengirim satu kelompok. Hasilnya jumlah produk yang dikirim.
 export async function syncOnce(target: string): Promise&lt;number&gt; {
-  const { rows: changes } = await db.query&lt;Change&gt;(
+  const { rows: changes } = await pool.query&lt;Change&gt;(
     `SELECT product_id, version FROM search_outbox
      WHERE target = $1 ORDER BY version LIMIT 1000`, [target]);
   if (changes.length === 0) return 0;
 
   const ids = changes.map((change) =&gt; change.product_id);
-  const { rows: products } = await db.query&lt;{ id: number }&gt;(
+  const { rows: products } = await pool.query&lt;{ id: number }&gt;(
     `SELECT id, name, category, price, description
      FROM products WHERE id = ANY($1) AND is_listed`, [ids]);
   const present = new Set(products.map((product) =&gt; product.id));
@@ -530,7 +530,7 @@ export async function syncOnce(target: string): Promise&lt;number&gt; {
   }
 
   // Baris yang berubah lagi selama pengiriman tidak ikut terhapus.
-  await db.query(
+  await pool.query(
     `DELETE FROM search_outbox AS o
      USING unnest($2::integer[], $3::bigint[]) AS sent(id, version)
      WHERE o.target = $1 AND o.product_id = sent.id
@@ -566,7 +566,7 @@ Document doesn't have a `id` attribute: `{"name":"tanpa id"}`.</pre>
 
 <h3 id="k-ulang">Membangun ulang index tanpa mati</h3>
 <p>Setelan seperti cara memecah kata sering hanya berlaku untuk data yang dimasukkan sesudahnya. Mengubahnya berarti mengisi ulang seluruh index. Mengosongkan lalu mengisi index yang sedang dipakai membuat pembeli melihat "Tidak ada produk" selama proses berjalan. Cara amannya: <b>bangun yang baru di sebelahnya, lalu tukar</b>.</p>
-<pre>import { db } from "../db.ts";
+<pre>import { pool } from "../db.ts";
 import { log } from "../log.ts";
 import { engine, finishTask } from "./engine.ts";
 import { settings } from "./settings.ts";
@@ -582,15 +582,15 @@ await run("PATCH", `/indexes/${NEXT}/settings`, settings);
 
 // 2. Mulai sekarang setiap perubahan dicatat untuk keduanya,
 //    lalu semua produk diantrekan untuk index baru.
-await db.query("INSERT INTO search_targets VALUES ($1)", [NEXT]);
-await db.query(
+await pool.query("INSERT INTO search_targets VALUES ($1)", [NEXT]);
+await pool.query(
   `INSERT INTO search_outbox (target, product_id)
    SELECT $1, id FROM products ON CONFLICT DO NOTHING`, [NEXT]);
 log("info", "rebuild_started");
 
 // 3. Worker yang mengisi. Tunggu sampai antreannya habis.
 for (;;) {
-  const { rows } = await db.query&lt;{ waiting: number }&gt;(
+  const { rows } = await pool.query&lt;{ waiting: number }&gt;(
     `SELECT count(*)::integer AS waiting FROM search_outbox
      WHERE target = $1`, [NEXT]);
   if (rows[0]!.waiting === 0) break;
@@ -598,7 +598,7 @@ for (;;) {
 }
 
 // 4. Jumlahnya harus masuk akal sebelum ditukar.
-const listed = await db.query&lt;{ total: number }&gt;(
+const listed = await pool.query&lt;{ total: number }&gt;(
   "SELECT count(*)::integer AS total FROM products WHERE is_listed");
 const stats = await engine&lt;{ numberOfDocuments: number }&gt;(
   "GET", `/indexes/${NEXT}/stats`);
@@ -609,7 +609,7 @@ if (difference &gt; 100) {
 }
 await run("POST", "/swap-indexes", [{ indexes: [LIVE, NEXT] }]);
 log("info", "rebuild_swapped", { documents: stats.numberOfDocuments });
-await db.end();</pre>
+await pool.end();</pre>
 <p><code>settings</code> berisi sinonim, stop word, dan kolom yang bisa dicari atau disaring. File itu ada di Git, jadi index bisa dibuat lagi dari nol. Kunci programnya ada di langkah 2. Begitu nama index baru masuk <code>search_targets</code>, trigger mencatat setiap perubahan dua kali, satu untuk tiap index. Pengisian awal juga lewat outbox yang sama, jadi tidak ada dua program yang saling menimpa.</p>
 <p>Kami menjalankannya untuk 40.000 produk, sambil empat pengunjung terus mencari dan harga terus berubah:</p>
 <div class="scroll"><table>
@@ -663,6 +663,7 @@ async function loadProducts(ids: number[]) {
      WHERE p.is_listed ORDER BY hit.place`, [ids]);
   return rows;
 }</pre>
+<p>Contoh ini dipersingkat. Saat mesin hidup, ia hanya meneruskan <code>q</code>. Di toko, <code>category</code>, <code>max_price</code>, dan <code>sort</code> juga harus dikirim ke mesin sebagai <code>filter</code> dan <code>sort</code>, lalu <code>total</code> dan <code>facets</code> dibaca dari jawabannya. Bentuk jawabannya harus sama dengan <code>searchProducts</code>. Kalau tidak, filter pembeli hilang setiap kali mesin menyala lagi.</p>
 <p>Tiga keputusan ada di sini:</p>
 <ul>
 <li><b>Timeout 300 ms.</b> Mesin yang mati langsung ditolak, tetapi mesin yang <b>macet</b> tidak menjawab sama sekali. Tanpa batas waktu, setiap pencarian menggantung.</li>

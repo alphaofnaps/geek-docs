@@ -125,11 +125,11 @@ Architectures: $(dpkg --print-architecture)
 Signed-By: /etc/apt/keyrings/docker.asc
 EOF</pre>
 <p>Bagian pertama menyimpan kunci untuk memeriksa keaslian paket. Bagian kedua menulis alamat paketnya ke sebuah file. Tanda <code>\</code> di akhir baris berarti perintahnya bersambung ke baris berikutnya. Setelah itu, pasang Docker:</p>
-<pre>sudo apt update
-sudo apt install docker-ce docker-ce-cli containerd.io \
-  docker-buildx-plugin docker-compose-plugin</pre>
+<pre>$ sudo apt update
+$ sudo apt install docker-ce docker-ce-cli containerd.io \
+    docker-buildx-plugin docker-compose-plugin</pre>
 <p>Di Ubuntu, daemon hanya bisa dihubungi oleh root dan anggota grup <code>docker</code>. Agar tidak perlu <code>sudo</code> setiap kali, masukkan akunmu ke grup itu, lalu keluar dan masuk lagi ke akunmu:</p>
-<pre>sudo usermod -aG docker $USER</pre>
+<pre>$ sudo usermod -aG docker $USER</pre>
 <p><b>Hati-hati:</b> anggota grup <code>docker</code> setara dengan root, karena bisa menjalankan container yang membuka semua file di komputer itu. Di laptop sendiri ini wajar. Di server, masukkan hanya orang yang memang boleh menjadi root.</p>
 
 <h4>Memeriksa pemasangan</h4>
@@ -196,9 +196,9 @@ nginx:1.30-alpine   83cc137be609        102MB         29.6MB</pre>
 
 <h4>Mengirim image sendiri</h4>
 <p>Image buatanmu juga bisa disimpan di registry. Beri nama yang memuat alamat registry-nya, lalu kirim:</p>
-<pre>docker login registry.example.com
-docker tag toko-app:1.0.0 registry.example.com/toko/app:1.0.0
-docker push registry.example.com/toko/app:1.0.0</pre>
+<pre>$ docker login registry.example.com
+$ docker tag toko-app:1.0.0 registry.example.com/toko/app:1.0.0
+$ docker push registry.example.com/toko/app:1.0.0</pre>
 <p><code>registry.example.com</code> hanya contoh, jadi perintah ini tidak bisa kamu jalankan. <code>docker tag</code> tidak menyalin apa pun, hanya menambah nama. Cara memakai image dari registry untuk merilis dan mundur ke versi lama dibahas di <a href="18-rilis-dan-rollback.html">Rilis dan rollback</a>, dan cara mempercayai image saat pemulihan di <a href="51-memulihkan-sistem.html">Memulihkan sistem</a>.</p>
 
 <h3 id="k-run">Menjalankan container dengan <code>docker run</code></h3>
@@ -586,9 +586,9 @@ Local Volumes   26        14        2.367GB   761.6MB (32%)
 Build Cache     914       0         20.46GB   15.87GB</pre>
 <p>Ini laptop yang sudah lama dipakai. RECLAIMABLE adalah yang sedang tidak dipakai. Tidak dipakai <b>bukan</b> berarti tidak penting, terutama untuk volume.</p>
 <h4>Cara teraman: hapus menurut nama</h4>
-<pre>docker rm toko-web
-docker image rm nginx:1.30-alpine
-docker volume rm toko-data</pre>
+<pre>$ docker rm toko-web
+$ docker image rm nginx:1.30-alpine
+$ docker volume rm toko-data</pre>
 <p>Docker menolak menghapus image dan volume yang masih dipakai sebuah container, termasuk container yang sudah berhenti. Itu pengaman, jadi baca pesannya sebelum memaksa.</p>
 <h4>Membersihkan sekaligus dengan <code>prune</code></h4>
 <p>Perintah <code>prune</code> menghapus semua yang tidak dipakai <b>di seluruh komputer</b>, bukan hanya di proyek yang sedang kamu buka. Urutan dari yang paling aman:</p>
@@ -964,33 +964,33 @@ server.js</pre>
 ["docker version hanya menampilkan bagian Client, lalu error. Apa langkah pertama?",["Memasang ulang sistem operasi","Membuat Dockerfile baru","Memastikan Docker daemon berjalan"],2,"Perintahnya ada, tetapi daemon tidak bisa dihubungi. Buka Docker Desktop, atau jalankan sudo systemctl start docker di Ubuntu."],
 ["Di Ubuntu muncul \"permission denied while trying to connect to the docker API\". Apa perbaikan yang benar?",["Menjalankan chmod 777 pada file milik Docker","Menambah akunmu ke grup docker, lalu masuk ulang","Menghapus semua container yang ada"],1,"Ingat bahwa anggota grup docker setara dengan root, jadi di server jangan masukkan sembarang orang."],
 ["Apa arti docker.io di nama docker.io/library/nginx:1.30-alpine?",["Alamat registry","Versi image","Nama container"],0,"library adalah pemiliknya, nginx namanya, dan 1.30-alpine tag-nya."],
-["Mengapa postgres:17 lebih baik daripada postgres tanpa tag?",["Tanpa tag, image tidak bisa diunduh","Image dengan tag selalu lebih kecil","Tanpa tag, versi utamanya bisa berbeda di tiap komputer"],2,"Tanpa tag berarti latest, dan isinya berganti kapan saja."],
+["Mengapa postgres:17 lebih baik daripada postgres tanpa tag?",["Tanpa tag, image tidak bisa diunduh","Image dengan tag selalu lebih kecil","Tanpa tag, versi utamanya bisa berbeda"],2,"Tanpa tag berarti latest, dan isinya berganti kapan saja. Dua komputer bisa mendapat versi utama yang berbeda."],
 ["Container yang baru dijalankan tidak terlihat di docker ps. Perintah apa yang dicoba dulu?",["docker ps -a","docker image ls","docker network ls"],0,"-a juga menampilkan container yang sudah berhenti, beserta exit code-nya."],
 ["Container langsung mati dengan \"Exited (1)\". Di mana mencari alasannya?",["Di docker exec","Di docker logs","Di docker pull"],1,"exec hanya bekerja pada container yang hidup, sedangkan log tetap bisa dibaca setelah container berhenti."],
 ["Mengapa memperbaiki file lewat docker exec bukan perbaikan yang benar?",["exec hanya bisa membaca file","File di container selalu terkunci","Perubahannya hilang saat container diganti"],2,"Tulis perbaikan di kode, Dockerfile, atau pengaturannya, lalu buat container baru."],
-["Apa beda docker stop dan docker rm?",["stop menghentikan, rm menghapus container beserta filenya","stop menghapus image, rm menghentikan container","Keduanya sama, hanya namanya berbeda"],0,"Container yang dihentikan bisa dinyalakan lagi dengan docker start."],
+["Apa beda docker stop dan docker rm?",["stop menghentikan, rm menghapus container-nya","stop menghapus image, rm menghentikan container","Keduanya sama, hanya namanya berbeda"],0,"Container yang dihentikan bisa dinyalakan lagi dengan docker start. rm juga menghapus file di dalam container."],
 ["Container berhenti dengan exit code 137 dan OOMKilled bernilai true. Apa sebabnya?",["Port yang dipakai sudah terisi","Memori melewati batas","Perintahnya tidak ditemukan"],1,"137 berarti dimatikan paksa. OOMKilled memberi tahu bahwa sebabnya memori."],
 ["Aplikasi harus hidup lagi jika rusak, tetapi yang kamu stop harus tetap berhenti walaupun server menyala ulang. Restart policy mana yang dipakai?",["always","no","unless-stopped"],2,"always akan menyalakannya lagi saat daemon mulai ulang, walaupun sudah kamu hentikan."],
 ["Apa arti -p 127.0.0.1:8080:80?",["Port 80 di komputermu diteruskan ke port 8080 di container","Port 8080 di komputermu diteruskan ke port 80 di container","Port 8080 dan 80 sama-sama ditutup"],1,"Luar dulu, lalu dalam. 127.0.0.1 membuatnya hanya bisa dibuka dari komputer itu sendiri."],
-["Kamu menjalankan database di server dengan -p 5432:5432, dan ufw sudah menutup port itu. Apa risikonya?",["Database tetap bisa dijangkau dari luar","Database tidak bisa menyala","Data langsung terhapus"],0,"Port yang dibuka Docker melewati aturan ufw. Untuk database, jangan buka port sama sekali."],
+["Kamu menjalankan database di server dengan -p 5432:5432, dan ufw sudah menutup port itu. Apa risikonya?",["Database tetap bisa dijangkau dari luar","Database tidak bisa menyala","Database tidak bisa dihubungi aplikasi"],0,"Port yang dibuka Docker melewati aturan ufw. Untuk database, jangan buka port sama sekali."],
 ["Aplikasi di container hanya menunggu di 127.0.0.1. Apa akibatnya?",["Aplikasi bisa dibuka dari seluruh internet","Aplikasi otomatis pindah ke 0.0.0.0","Aplikasi tidak bisa dijangkau lewat -p"],2,"127.0.0.1 di dalam container adalah container itu sendiri. Tunggu di 0.0.0.0, lalu batasi lewat -p."],
-["Container database dihapus dan dibuat ulang, lalu semua tabel hilang. Apa yang kurang?",["Volume bernama di folder data","Port yang dibuka","Healthcheck"],0,"File di dalam container ikut hilang. Volume berada di luar container."],
+["Container database dihapus dan dibuat ulang, lalu semua tabel hilang. Apa yang kurang?",["Volume bernama di folder data","Port yang dibuka","Healthcheck di service database"],0,"File di dalam container ikut hilang. Volume berada di luar container."],
 ["Kamu ingin perubahan kode di laptop langsung terlihat di container. Apa yang dipakai?",["Volume bernama","Bind mount","Tag latest"],1,"Bind mount memasang folder dari komputermu. Volume cocok untuk data yang dikelola program."],
 ["Mengapa volume belum cukup sebagai backup?",["Volume terhapus setiap container berhenti","Volume hanya bisa menyimpan teks","Volume ikut hilang jika disknya rusak"],2,"Volume hanya melindungi dari penghapusan container. Backup adalah salinan di tempat lain."],
 ["Kamu mengubah nilai environment variable. Mengapa docker restart tidak cukup?",["restart menghapus semua variable","Nilainya dibaca saat container dibuat","restart hanya berlaku untuk image"],1,"Buat container baru, atau jalankan docker compose up -d."],
-["POSTGRES_PASSWORD diganti, tetapi password lama masih berlaku. Mengapa?",["Variable itu hanya dipakai saat volume masih kosong","PostgreSQL mengabaikan semua variable","Password baru butuh port baru"],0,"Password sudah tersimpan di database dalam volume, sehingga harus diubah di database."],
+["POSTGRES_PASSWORD diganti, tetapi password lama masih berlaku. Mengapa?",["Variable itu hanya dipakai saat volume kosong","PostgreSQL mengabaikan semua variable","Password baru berlaku setelah docker restart"],0,"Password sudah tersimpan di database dalam volume, sehingga harus diubah di database."],
 ["Aplikasi dan database berjalan di dua container dalam satu network. Alamat database mana yang benar?",["localhost:5432","127.0.0.1:5432","toko-db:5432"],2,"Di dalam container, localhost adalah container itu sendiri. Pakai nama container."],
 ["Mengapa network buatan sendiri lebih baik daripada network bawaan?",["Network bawaan tidak punya internet","Nama container bisa dipakai sebagai alamat","Network buatan membuka semua port"],1,"Network bawaan bernama bridge tidak menerjemahkan nama container."],
 ["Apa beda RUN dan CMD di Dockerfile?",["RUN saat image dibuat, CMD saat container dimulai","RUN saat container dimulai, CMD saat image dibuat","RUN untuk root, CMD untuk pengguna biasa"],0,"Pemasangan library memakai RUN. Perintah untuk memulai aplikasi memakai CMD."],
-["Dockerfile memuat EXPOSE 3000, tetapi aplikasi tidak bisa dibuka dari laptop. Apa yang kurang?",["Baris WORKDIR","Pilihan -p saat menjalankan","Tag pada image"],1,"EXPOSE hanya catatan. Yang membuka port adalah -p, atau ports di Compose."],
-["Mengapa package.json disalin dan npm install dijalankan sebelum server.js disalin?",["Agar server.js tidak masuk ke image","Agar aplikasi berjalan sebagai root","Agar library tidak dipasang ulang setiap kode berubah"],2,"Begitu satu layer berubah, semua layer sesudahnya dibuat ulang. Taruh yang jarang berubah di atas."],
-["Baris pertama menyalin .env, baris berikutnya menghapusnya. Apakah password aman?",["Tidak, isinya masih ada di layer sebelumnya","Ya, karena filenya sudah dihapus","Ya, asalkan image diberi tag baru"],0,"Rahasia tidak boleh masuk ke image sama sekali. Jika sudah dibagikan, ganti rahasianya."],
+["Dockerfile memuat EXPOSE 3000, tetapi aplikasi tidak bisa dibuka dari laptop. Apa yang kurang?",["Baris WORKDIR","Pilihan -p saat menjalankan","Healthcheck untuk port 3000"],1,"EXPOSE hanya catatan. Yang membuka port adalah -p, atau ports di Compose."],
+["Mengapa package.json disalin dan npm install dijalankan sebelum server.js disalin?",["Agar server.js tidak masuk ke image","Agar aplikasi berjalan sebagai root","Agar layer library bisa dipakai lagi"],2,"Begitu satu layer berubah, semua layer sesudahnya dibuat ulang. Taruh yang jarang berubah di atas, sehingga mengubah kode tidak membuat library dipasang ulang."],
+["Baris pertama menyalin .env, baris berikutnya menghapusnya. Apakah password aman?",["Tidak, masih ada di layer sebelumnya","Ya, karena filenya sudah dihapus","Ya, asalkan image diberi tag baru"],0,"Rahasia tidak boleh masuk ke image sama sekali. Jika sudah dibagikan, ganti rahasianya."],
 ["Apa guna .dockerignore?",["Mengabaikan error saat membangun","Mencegah file tertentu ikut ke build context","Menghapus image yang tidak dipakai"],1,".env, .git, dan node_modules tidak perlu ikut. .gitignore tidak dibaca Docker."],
 ["Di Compose, service database bernama db. Bagaimana aplikasi menghubunginya?",["Lewat alamat IP laptop","Lewat localhost","Lewat nama host db"],2,"Compose membuat network sendiri, dan nama service menjadi nama host."],
 ["Perintah mana yang menghapus data database di Compose?",["docker compose down -v","docker compose down","docker compose stop"],0,"-v menghapus volume. Tanpa -v, volume tetap ada."],
 ["Kode aplikasi sudah diubah, tetapi docker compose up -d masih menjalankan versi lama. Apa yang ditambahkan?",["--quiet","--build","--wait"],1,"Kode berada di dalam image, jadi image harus dibangun ulang."],
-["Status aplikasi \"Up (unhealthy)\". Apa artinya?",["Prosesnya sudah berhenti","Image-nya rusak saat diunduh","Prosesnya hidup, tetapi pemeriksaannya gagal"],2,"Docker biasa tidak menghidupkan ulang container unhealthy. Restart policy bekerja saat proses berhenti."],
-["Aplikasi gagal karena mulai sebelum PostgreSQL siap. Apa perbaikannya di Compose?",["depends_on dengan condition: service_healthy","Menghapus volume database","Membuka port 5432 ke semua orang"],0,"depends_on yang sederhana hanya menunggu container menyala. Database juga harus punya healthcheck."],
+["Status aplikasi \"Up (unhealthy)\". Apa artinya?",["Prosesnya berhenti dan sedang dihidupkan lagi","Image-nya rusak saat diunduh","Prosesnya hidup, tetapi pemeriksaannya gagal"],2,"Docker biasa tidak menghidupkan ulang container unhealthy. Restart policy bekerja saat proses berhenti."],
+["Aplikasi gagal karena mulai sebelum PostgreSQL siap. Apa perbaikannya di Compose?",["depends_on dengan condition: service_healthy","depends_on dengan nama service database saja","Membuka port 5432 ke semua orang"],0,"depends_on yang sederhana hanya menunggu container menyala. Database juga harus punya healthcheck."],
 ["Sebuah proyek sedang dimatikan dengan docker compose down. Apa bahaya docker volume prune -a?",["Image proyek itu berganti versi","Volume database proyek itu ikut terhapus","Container proyek itu menyala lagi"],1,"Volume yang sedang tidak dipakai bukan berarti tidak penting. Perintah ini berlaku untuk seluruh komputer."],
 ["Disk hampir penuh. Apa yang dilakukan lebih dulu?",["docker volume prune -a -f","Menghapus folder data Docker","docker system df"],2,"Lihat dulu apa yang memakan tempat. Build cache biasanya paling aman dihapus."],
 ["Ulangan pelajaran 1: File .env berisi password. Izin mana yang tepat?",["chmod 777 .env","chmod 600 .env","chmod 755 .env"],1,"600 berarti hanya pemilik yang boleh membaca dan menulis."],

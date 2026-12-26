@@ -24,11 +24,16 @@ class PackedFile(NamedTuple):
     content: bytes
 
 
+def is_published(path):
+    """Berkas yang ikut terbit; .DS_Store dibuat macOS sendiri."""
+    return path.is_file() and path.name != '.DS_Store'
+
+
 def folder_files(folder):
     """Isi yang seharusnya ada di arsip sebuah folder Praktik."""
     return [PackedFile(f'{folder.name}/{path.relative_to(folder).as_posix()}',
                        0o755 if path.stat().st_mode & 0o100 else 0o644, path.read_bytes())
-            for path in sorted(folder.rglob('*')) if path.is_file() and path.name != '.DS_Store']
+            for path in sorted(folder.rglob('*')) if is_published(path)]
 
 
 def open_archive(data):

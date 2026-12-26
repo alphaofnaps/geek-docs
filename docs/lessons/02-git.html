@@ -47,7 +47,7 @@ info-toko-baru-FIX-2.txt</pre>
 <div class="scroll"><table>
 <tr><th>Pertanyaan</th><th>Dijawab dengan</th></tr>
 <tr><td>Apa saja yang berubah sejak kemarin?</td><td><code>git log</code> dan <code>git diff</code></td></tr>
-<tr><td>Siapa yang menambah baris ini, dan mengapa?</td><td><code>git show</code> dan pesan commit</td></tr>
+<tr><td>Siapa yang menambah baris ini, dan mengapa?</td><td><code>git log -p</code> dan pesan commit</td></tr>
 <tr><td>Perubahan kemarin merusak sesuatu. Bagaimana membatalkannya?</td><td><code>git revert</code></td></tr>
 <tr><td>Versi mana yang sekarang dipakai pembeli?</td><td>Tag</td></tr>
 </table></div>
@@ -401,6 +401,7 @@ $ git commit --no-edit
 <li>Coba dengan <code>ssh -T git@github.com</code>. Pada koneksi pertama, cocokkan fingerprint dengan <a href="https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/githubs-ssh-key-fingerprints">daftar resmi GitHub</a> sebelum menjawab <code>yes</code>.</li>
 </ol>
 <p>Jika berhasil, GitHub menyapa dengan nama akunmu dan memberi tahu bahwa akses shell tidak disediakan. Itu normal.</p>
+<p class="note">Langkah di situs GitHub, di sini dan di bagian <a href="#k-pr">Pull request</a>, tidak kami jalankan. Sumbernya dokumentasi GitHub: <a href="https://docs.github.com/en/authentication/connecting-to-github-with-ssh/adding-a-new-ssh-key-to-your-github-account">menambah SSH key</a>, <a href="https://docs.github.com/en/authentication/connecting-to-github-with-ssh/testing-your-ssh-connection">menguji koneksi SSH</a>, <a href="https://docs.github.com/en/pull-requests/how-tos/create-pull-requests/creating-a-pull-request">membuat pull request</a>, dan <a href="https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/about-merge-methods-on-github">cara menggabungkannya</a>.</p>
 <h4>Mengirim pertama kali</h4>
 <p>Buat repository kosong di GitHub, lalu hubungkan. Ganti alamat contoh ini dengan alamat milikmu:</p>
 <pre>$ git remote add origin git@github.com:sudut-dapur/toko.git
@@ -711,7 +712,7 @@ a3e6b90 Tambah koneksi database</pre>
 
 <section id="coba"><h2>Coba sendiri</h2>
 <p>Semua latihan berlangsung di satu folder baru dan tidak butuh akun GitHub. Server ditiru dengan folder di komputermu sendiri. Pengaturan Git milikmu yang sudah ada tidak diubah.</p>
-<p>Latihan ini mengulang contoh dari bagian Konsep, dan hasil yang ditampilkan disalin dari sana. Kode commit dan waktunya pasti berbeda di komputermu. Jalankan satu baris setiap kali. Seperti di pelajaran 1, perintah di sini ditulis tanpa <code>$</code>.</p>
+<p>Latihan ini mengulang contoh dari bagian Konsep, dan blok hasilnya disalin dari sana. Rangkaian lengkapnya belum kami jalankan dari awal sampai akhir, jadi hasil yang ditulis sebagai kalimat adalah yang seharusnya terjadi, bukan salinan layar. Kode commit dan waktunya pasti berbeda di komputermu. Jalankan satu baris setiap kali. Seperti di pelajaran 1, perintah di sini ditulis tanpa <code>$</code>.</p>
 
 <h3 id="c-siap">1. Siapkan folder</h3>
 <pre>git --version</pre>
@@ -924,7 +925,7 @@ git tag</pre>
 
 <h3 id="c-rahasia">14. Buktikan bahwa menghapus file tidak cukup</h3>
 <p>Isi file ini palsu. Jangan pernah memakai rahasia sungguhan untuk latihan.</p>
-<pre>echo "KUNCI=palsu-untuk-latihan" &gt; db.env
+<pre>echo "SECRET_KEY=palsu-untuk-latihan" &gt; db.env
 git add db.env
 git commit -m "Tambah koneksi database"
 git rm db.env
@@ -939,7 +940,7 @@ git show HEAD~1:db.env</pre>
 pwd
 ls</pre>
 <p>Hasil <code>pwd</code> harus berakhir dengan <code>latihan-git</code>, atau nama lain yang kamu pilih di langkah 1. Isinya hanya <code>rina</code>, <code>server.git</code>, dan <code>toko</code>. Jika berbeda, berhenti dan jangan menghapus.</p>
-<p>File di dalam <code>.git</code> hanya boleh dibaca, sehingga <code>rm -r</code> biasa bertanya untuk setiap file. Di sini <code>-f</code> dipakai agar tidak ditanya. Karena <code>-f</code> juga menghilangkan pengaman, periksa lagi namanya sebelum menekan Enter. Ganti <code>NAMA-FOLDER</code>:</p>
+<p>Banyak file di dalam <code>.git</code> hanya boleh dibaca, sehingga <code>rm -r</code> biasa bertanya untuk masing-masing file itu. Di sini <code>-f</code> dipakai agar tidak ditanya. Karena <code>-f</code> juga menghilangkan pengaman, periksa lagi namanya sebelum menekan Enter. Ganti <code>NAMA-FOLDER</code>:</p>
 <pre>cd ..
 ls NAMA-FOLDER
 rm -rf NAMA-FOLDER</pre>
@@ -970,9 +971,9 @@ rm -rf NAMA-FOLDER</pre>
 ["Kamu menjalankan git add, lalu mengubah file itu lagi, lalu git commit. Versi mana yang tersimpan?",["Versi terakhir di folder","Versi saat git add dijalankan","Kedua versi, sebagai dua commit"],1,"Staging menyimpan isi saat itu juga. Jalankan git add lagi untuk memasukkan perubahan baru."],
 ["File baru notes.txt belum pernah di-add. Apa yang terjadi dengan git commit -am \"Catatan\"?",["notes.txt ikut tersimpan","notes.txt tidak ikut tersimpan","notes.txt dihapus dari folder"],1,"-a hanya mengambil file yang sudah dicatat Git."],
 ["Di git status --short tertulis \" M README.md\", dengan spasi di depan M. Apa artinya?",["Sudah di-add dan siap di-commit","File baru yang belum dicatat","Diubah, tetapi belum di-add"],2,"Kolom kedua untuk perubahan yang belum dipilih. Setelah git add, M pindah ke kolom pertama."],
-["Perintah mana yang menunjukkan isi yang akan masuk ke commit berikutnya?",["git diff --staged","git diff","git log"],0,"git diff tanpa tambahan hanya menunjukkan perubahan yang belum di-add."],
+["Perintah mana yang menunjukkan isi yang akan masuk ke commit berikutnya?",["git diff --staged","git diff","git log --oneline"],0,"git diff tanpa tambahan hanya menunjukkan perubahan yang belum di-add."],
 ["Setelah git add, git diff tidak menampilkan apa pun. Mengapa?",["Perubahannya sudah terhapus","Perubahannya sudah dikirim ke remote","Perubahannya sudah pindah ke staging"],2,"Pakai git diff --staged untuk melihatnya."],
-["Kamu ingin melihat hanya commit yang mengubah store-info.txt. Perintah mana yang dipakai?",["git log --oneline -- store-info.txt","git status store-info.txt","git show --all"],0,"Nama file setelah -- menyaring riwayat."],
+["Kamu ingin melihat hanya commit yang mengubah store-info.txt. Perintah mana yang dipakai?",["git log --oneline -- store-info.txt","git status store-info.txt","git diff --staged store-info.txt"],0,"Nama file setelah -- menyaring riwayat."],
 ["Apa arti HEAD~1?",["Commit pertama di repository","Satu commit sebelum tempatmu sekarang","Branch yang dibuat paling akhir"],1,"HEAD adalah commit tempatmu berada, dan ~1 mundur satu."],
 ["Pesan commit mana yang paling membantu?",["Tolak pesanan dengan jumlah nol","Perbaikan","Update file order dan lain-lain"],0,"Pesan itu menyebut maksud perubahannya, dan hanya satu perubahan."],
 ["File mana yang sebaiknya masuk .gitignore?",[".env.example berisi nama variable","README.md berisi cara memakai",".env berisi password database"],2,"Rahasia tidak boleh masuk repository. Contoh tanpa nilai rahasia justru berguna bagi rekan."],
@@ -989,18 +990,18 @@ rm -rf NAMA-FOLDER</pre>
 ["Apa gunanya -u pada git push -u origin main?",["Mengirim file yang belum dicatat","Mengingat pasangan branch di remote","Menimpa riwayat di remote"],1,"Setelah itu cukup git push dan git pull."],
 ["Apa itu pull request?",["Perintah Git untuk mengambil commit","Cara menghapus branch di remote","Permintaan agar branch dibaca lalu digabung"],2,"Pull request adalah fitur layanan seperti GitHub, bukan perintah Git."],
 ["Reviewer meminta perbaikan di pull request. Apa yang kamu lakukan?",["Commit di branch yang sama, lalu push","Buka pull request baru untuk tiap komentar","Kirim perbaikannya langsung ke main"],0,"Pull request ikut diperbarui saat branch-nya di-push."],
-["Apa bahaya git restore README.md?",["Riwayat README.md ikut terhapus","README.md di remote ikut berubah","Perubahan yang belum di-commit hilang selamanya"],2,"Isi yang belum pernah disimpan tidak bisa dikembalikan Git. Baca git diff dulu."],
+["Apa bahaya git restore README.md?",["Riwayat README.md ikut terhapus","README.md di remote ikut berubah","Isi yang belum di-commit hilang"],2,"Isi yang belum pernah disimpan tidak bisa dikembalikan Git. Baca git diff dulu."],
 ["Kamu salah memilih file dengan git add. Perintah mana yang membatalkannya tanpa mengubah isi file?",["git restore --staged","git restore","git reset --hard"],0,"--staged hanya mengeluarkan file dari staging."],
 ["Commit yang salah sudah di-push ke main. Bagaimana membatalkannya?",["git reset --hard","git revert","git commit --amend"],1,"Revert menambah commit baru dan tidak mengubah riwayat yang dipegang orang lain."],
-["Pesan commit terakhir salah ketik dan belum di-push. Apa yang dipakai?",["git commit --amend","git revert","git stash"],0,"Amend mengganti commit terakhir, jadi hanya aman sebelum push."],
+["Pesan commit terakhir salah ketik dan belum di-push. Apa yang dipakai?",["git commit --amend","git revert HEAD","git stash"],0,"Amend mengganti commit terakhir, jadi hanya aman sebelum push."],
 ["Kamu ingin melepas commit terakhir, tetapi perubahannya tetap di staging. Perintah mana yang dipakai?",["git reset --hard HEAD~1","git revert HEAD","git reset --soft HEAD~1"],2,"--soft mempertahankan perubahan di staging. --hard membuangnya."],
-["Apa yang tidak bisa diselamatkan setelah git reset --hard?",["Commit yang baru saja terlepas","Perubahan yang belum pernah di-commit","File yang ada di commit tujuan"],1,"Commit yang terlepas masih bisa dicari lewat git reflog. Yang belum di-commit tidak tercatat."],
+["Apa yang tidak bisa diselamatkan setelah git reset --hard?",["Commit yang baru saja terlepas","Perubahan yang belum di-commit","File yang ada di commit tujuan"],1,"Commit yang terlepas masih bisa dicari lewat git reflog. Yang belum di-commit tidak tercatat."],
 ["Commit hilang karena reset, dan belum di-push. Di mana mencarinya?",["git log di komputer rekan","git reflog di komputer yang sama","git status setelah git fetch"],1,"Reflog mencatat tempat yang pernah ditunjuk HEAD, hanya di komputer itu."],
 ["Kamu harus pindah branch, tetapi pekerjaanmu belum layak di-commit. Apa yang dipakai?",["git reset --hard","git branch -D","git stash push"],2,"Stash menyimpan perubahan sementara. git stash pop mengembalikannya."],
 ["Apa yang terjadi pada file baru yang untracked jika git stash push dijalankan tanpa -u?",["Tetap tertinggal di folder","Ikut tersimpan di stash","Dihapus tanpa disimpan"],0,"Tambahkan -u agar file untracked ikut disimpan."],
 ["Mengapa hash commit berubah setelah rebase?",["Rebase mengacak isi file","Rebase mengganti nama pembuatnya","Rebase membuat commit baru"],2,"Commit diulang di atas pangkal baru, dan yang lama ditinggalkan."],
 ["Kapan rebase harus dihindari?",["Saat commit-nya sudah dipakai orang lain","Saat branch hanya ada di laptopmu","Saat main punya commit baru"],0,"Rekan masih memegang commit lama, sehingga perubahan yang sama bisa muncul dua kali."],
-["Apa kelebihan --force-with-lease dibanding --force?",["Menyimpan cadangan sebelum menimpa","Menolak jika ada commit yang belum kamu ambil","Hanya mengirim file yang berubah"],1,"Meski begitu, keduanya tetap tidak dipakai ke main."],
+["Apa kelebihan --force-with-lease dibanding --force?",["Menyimpan cadangan commit rekan sebelum menimpa","Menolak jika ada commit yang belum kamu ambil","Hanya mengirim file yang berubah"],1,"Meski begitu, keduanya tetap tidak dipakai ke main."],
 ["Kamu membuat tag v1.0.0 lalu menjalankan git push. Mengapa rekan tidak melihat tag itu?",["Tag harus dikirim dengan menyebut namanya","Tag hanya terlihat oleh pembuatnya","Tag baru muncul setelah branch dihapus"],0,"Jalankan git push origin v1.0.0."],
 ["git status menampilkan \"HEAD detached\". Apa yang dilakukan sebelum membuat commit di sana?",["Menjalankan git reset --hard","Menghapus tag yang sedang dilihat","Membuat branch dengan git switch -c"],2,"Tanpa branch, commit baru mudah terlepas saat kamu pindah."],
 ["Password database telanjur di-push. Apa yang dilakukan pertama?",["Menghapus filenya, lalu commit","Mengganti password itu","Membersihkan riwayat Git"],1,"Password dianggap bocor. Menghapus file atau riwayat tidak menjangkau salinan yang sudah diambil."],

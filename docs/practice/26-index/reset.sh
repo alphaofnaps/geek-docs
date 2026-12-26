@@ -7,5 +7,5 @@ cd "$(dirname "$0")"
 docker compose down -v
 docker compose up -d --wait
 docker compose exec -T db \
-  psql -q -U postgres -d toko < data-fiktif.sql
+  psql -q -U postgres -d toko < sample-data.sql
 echo "Siap. Database toko berisi data awal."

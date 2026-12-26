@@ -370,7 +370,7 @@ export async function closePublisher() {
 <li><b><code>createConfirmChannel</code></b> meminta jawaban untuk setiap pesan. Fungsi di akhir <code>publish</code> dipanggil saat jawabannya datang.</li>
 <li><b>Batas 5 detik.</b> Tanpa jawaban, fungsi ini gagal, dan <code>retryJob</code> dari pelajaran 42 menjadwalkan ulang. Mungkin pesannya sebenarnya sampai, jadi penerima bisa mendapatnya dua kali.</li>
 <li><b>Satu koneksi dipakai terus.</b> Membuka koneksi untuk setiap pesan lambat dan membebani RabbitMQ.</li>
-<li><b>Tambahkan <code>await closePublisher()</code></b> di akhir <code>worker.ts</code>, sebelum <code>db.end()</code>, supaya worker bisa berhenti.</li>
+<li><b>Tambahkan <code>await closePublisher()</code></b> di akhir <code>worker.ts</code>, sebelum <code>pool.end()</code>, supaya worker bisa berhenti.</li>
 </ul>
 <p>Confirm berarti "sudah disimpan RabbitMQ", <b>bukan</b> "sudah diproses penerima". Kabar yang tidak punya queue pun mendapat confirm.</p>
 <p class="note"><b>Channel</b>: jalur di dalam satu koneksi. Satu koneksi bisa punya beberapa channel, dan kesalahan pada satu channel menutup channel itu saja.</p>
@@ -443,6 +443,7 @@ export async function consume(
     log("info", "consumer_stopping", { queue });
     await channel.cancel(consumerTag);   // jangan kirim lagi
     await Promise.all(running);          // selesaikan yang ada
+    await channel.close();               // pastikan ack sampai
     await connection.close();
     process.exit(0);
   }
@@ -463,6 +464,7 @@ function parse(content: Buffer): OrderMessage {
   return message;
 }</pre>
 <p><code>PermanentError</code> berasal dari pelajaran 42: kegagalan yang tidak berubah walaupun diulang. Saat menerima <code>SIGTERM</code>, consumer berhenti meminta pesan, menyelesaikan yang sedang dipegang, lalu keluar. Dalam uji kami, email yang butuh 4 detik tetap selesai setelah sinyal itu datang.</p>
+<p><b>Tutup channel sebelum koneksi.</b> <code>ack</code> juga hanya menaruh data di koneksi, tanpa menunggu jawaban. Dalam uji kami, menutup koneksi tepat setelah <code>ack</code> membuat <code>ack</code> terakhir hilang, dan pesan yang sudah selesai kembali ke queue. <code>channel.close()</code> menunggu RabbitMQ memproses semuanya dulu. Dengan baris itu, tidak ada pesan yang kembali.</p>
 <p>Consumer email menjadi sangat pendek, <code>src/consumers/email.ts</code>:</p>
 <pre>import { sendOrderEmail } from "../emails/order-email.ts";
 import { consume } from "../messaging/index.ts";
@@ -491,7 +493,7 @@ await consume("email.orders", 10,
 <p>Yang terakhir paling mengejutkan. Kami menghapus baris <code>hostname</code> lalu membuat ulang container dengan volume yang sama. RabbitMQ menyala sehat, dan <b>semua queue hilang dari daftar</b>.</p>
 <p>Kita memakai <b>quorum queue</b> (<code>"x-queue-type": "quorum"</code>). Isinya selalu ditulis ke disk, dan pada tiga server RabbitMQ salinannya ada di beberapa server. Queue lama, <i>classic</i>, lebih ringan tetapi tidak punya salinan dan retry berjeda. Di satu server, quorum queue tidak menambah salinan. Kita tetap memakainya untuk retry-nya, dan supaya tidak perlu pindah jenis nanti.</p>
 <p>Dalam uji kami, 50 kabar menunggu di <code>finance.orders</code> saat RabbitMQ dimulai ulang, dan semuanya masih ada sesudahnya.</p>
-<p>Ini bagian RabbitMQ di <code>compose.yaml</code>:</p>
+<p>RabbitMQ berjalan di <code>app-1</code>, di sebelah Redis, jadi bagiannya ditambahkan ke <code>ops/compose.app-1.yaml</code> dari <a href="27-load-balancer.html#k-susunan">pelajaran 27</a>:</p>
 <pre>  rabbitmq:
     image: rabbitmq:4.3.5-management-alpine
     hostname: rabbitmq             # jangan diubah
@@ -502,6 +504,7 @@ await consume("email.orders", 10,
       RABBITMQ_DEFAULT_PASS: "${RABBITMQ_ADMIN_PASSWORD:?}"
       RABBITMQ_DEFAULT_VHOST: shop
     ports:
+      - "10.0.0.10:5672:5672"      # jaringan dalam saja
       - "127.0.0.1:15672:15672"    # layar pengelola
     volumes:
       - rabbitmq-data:/var/lib/rabbitmq
@@ -558,6 +561,7 @@ for (let i = 0; i &lt; messageCount; i++) {
   channel.ack(dead);                     // baru hapus dari .dead
 }
 console.log(`${messageCount} pesan dikembalikan ke ${queue}`);
+await channel.close();                   // pastikan ack sampai
 await connection.close();</pre>
 <p>Pesan dikirim langsung ke satu queue lewat default exchange, bukan ke <code>shop.events</code>. Kalau dikirim ke exchange, penerima lain yang sudah berhasil akan mendapatnya lagi. Jumlahnya dibatasi di awal, karena pesan yang masih rusak akan kembali ke <code>.dead</code> dan perulangannya tidak pernah selesai.</p>
 
@@ -572,7 +576,7 @@ await connection.close();</pre>
   amount      integer NOT NULL,
   recorded_at timestamptz NOT NULL DEFAULT now()
 );</pre>
-<pre>import { db } from "../db.ts";
+<pre>import { pool } from "../db.ts";
 import { consume, type OrderMessage } from "../messaging/index.ts";
 
 await consume("finance.orders", 10, record);
@@ -583,7 +587,7 @@ async function record(message: OrderMessage) {
   }
   if (message.type === "OrderCancelled" &amp;&amp;
       message.previousStatus === "paid") {
-    const paid = await db.query&lt;{ amount: number }&gt;(
+    const paid = await pool.query&lt;{ amount: number }&gt;(
       `SELECT amount FROM entries
        WHERE order_id = $1 AND kind = 'payment'`,
       [message.orderId]);
@@ -595,7 +599,7 @@ async function record(message: OrderMessage) {
 async function addEntry(
   message: OrderMessage, kind: string, amount: number,
 ) {
-  await db.query(
+  await pool.query(
     `INSERT INTO entries (message_id, order_id, kind, amount)
      VALUES ($1, $2, $3, $4)
      ON CONFLICT (message_id) DO NOTHING`,
@@ -603,21 +607,21 @@ async function addEntry(
 }</pre>
 <p>Pemeriksaan dan akibatnya ada di satu perintah <code>INSERT</code>, seperti di <a href="34-idempotency.html">pelajaran 34</a>. Program lain nanti mengirim isi tabel ini ke aplikasi pembukuan.</p>
 <h4>Gudang: hasil akhirnya sama</h4>
-<pre>import { db } from "../db.ts";
+<pre>import { pool } from "../db.ts";
 import { consume, type OrderMessage } from "../messaging/index.ts";
 
 await consume("warehouse.orders", 10, updatePickList);
 
 async function updatePickList(message: OrderMessage) {
   if (message.type === "OrderPaid") {
-    await db.query(
+    await pool.query(
       `INSERT INTO pick_list (order_id, status, items)
        VALUES ($1, 'to_pick', $2)
        ON CONFLICT (order_id) DO NOTHING`,
       [message.orderId, JSON.stringify(message.items)]);
   }
   if (message.type === "OrderCancelled") {
-    await db.query(
+    await pool.query(
       `INSERT INTO pick_list (order_id, status, items)
        VALUES ($1, 'cancelled', $2)
        ON CONFLICT (order_id) DO UPDATE SET status = 'cancelled'`,
@@ -931,8 +935,10 @@ rm -r 43-rabbitmq</pre>
 
 <h3 id="c-beda">Kalau hasilmu berbeda</h3>
 <ul>
-<li><b><code>mkdir: 43-rabbitmq: File exists</code></b> (di Linux: <code>mkdir: cannot create directory '43-rabbitmq': File exists</code>): folder itu sudah ada, jadi tidak ada yang diunduh atau diubah. Ganti nama yang lama dengan <code>mv 43-rabbitmq 43-rabbitmq-lama</code>, lalu ulangi langkah 1.</li>
+<li><b><code>mkdir: 43-rabbitmq: File exists</code></b> (di sebagian Linux: <code>mkdir: cannot create directory '43-rabbitmq': File exists</code>): folder itu sudah ada, jadi tidak ada yang diunduh atau diubah. Ganti nama yang lama dengan <code>mv 43-rabbitmq 43-rabbitmq-lama</code>, lalu ulangi langkah 1.</li>
 <li><b>Unduhan gagal atau terputus</b>: foldernya telanjur dibuat, tetapi kosong atau tidak lengkap. Jalankan <code>cd ~</code>, ganti namanya seperti di atas, lalu ulangi.</li>
+<li><b><code>process "/bin/sh -c npm ci" did not complete successfully</code></b>: library-nya gagal diunduh. Coba <code>./reset.sh</code> sekali lagi. Kalau tetap gagal, mungkin internetmu lambat tersambung, sedangkan Node.js hanya menunggu 0,25 detik untuk setiap alamat. Di <code>Dockerfile</code>, tambahkan baris ini tepat di atas <code>RUN npm ci</code>, lalu jalankan <code>./reset.sh</code>:
+<pre>ENV NODE_OPTIONS=--network-family-autoselection-attempt-timeout=10000</pre></li>
 <li><b><code>Cannot connect to the Docker daemon</code></b> atau <code>failed to connect to the docker API</code>: Docker belum menyala. Lihat <a href="05-docker-dasar.html#k-masalah-pasang">masalah pemasangan</a>.</li>
 <li><b><code>address already in use</code> untuk port 15672</b>: program lain memakai port itu. Di <code>compose.yaml</code>, ganti <code>127.0.0.1:15672:15672</code> menjadi <code>127.0.0.1:15673:15672</code>, jalankan <code>./reset.sh</code>, dan buka port 15673 di browser.</li>
 <li><b><code>terkirim</code> muncul, tetapi tidak ada penerima yang mencatatnya</b>: penerimanya belum pernah menyala, jadi queue-nya belum ada dan kabarnya dibuang. Jalankan <code>./reset.sh</code>.</li>

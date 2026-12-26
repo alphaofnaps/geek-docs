@@ -88,9 +88,16 @@
     });
 
     const wideScreen = matchMedia('(min-width:861px)');
+    const updateOpen = () => { $('isi').open = wideScreen.matches; };
+    wideScreen.addEventListener('change', updateOpen);
+    updateOpen();
+    setupContentsHighlight(toc, wideScreen);
+  }
+
+  // Di laptop, daftar isi menandai bagian yang sedang dibaca dan ikut bergeser.
+  function setupContentsHighlight(toc, wideScreen) {
     const panel = $('daftar');
     const links = [...toc.querySelectorAll('a')];
-    const updateOpen = () => { $('isi').open = wideScreen.matches; };
     const highlightCurrent = () => {
       if (!wideScreen.matches || !links.length) return;
       let current = links[0];
@@ -107,8 +114,6 @@
       const currentBox = current.getBoundingClientRect(), panelBox = panel.getBoundingClientRect();
       if (currentBox.top < panelBox.top + 40 || currentBox.bottom > panelBox.bottom - 40) panel.scrollTop += currentBox.top - panelBox.top - panelBox.height / 2;
     };
-    wideScreen.addEventListener('change', updateOpen);
-    updateOpen();
     addEventListener('scroll', highlightCurrent, { passive: true });
     wideScreen.addEventListener('change', highlightCurrent);
     highlightCurrent();

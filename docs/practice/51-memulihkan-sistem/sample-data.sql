@@ -1,9 +1,9 @@
 -- Data fiktif Sudut Dapur. Semua orang, alamat, dan pesanan di sini karangan.
--- Toko ramai (bawaan): psql -f data-fiktif.sql
--- Toko kecil:          psql -v kecil=1 -f data-fiktif.sql
+-- Toko ramai (bawaan): psql -f sample-data.sql
+-- Toko kecil:          psql -v small=1 -f sample-data.sql
 -- Skrip menghapus lalu membuat ulang keenam tabel. "Hari ini" di data = 2030-12-01.
 \set ON_ERROR_STOP on
-\if :{?kecil}
+\if :{?small}
   \set n_products 120
   \set n_customers 2400
   \set n_orders 7000
@@ -109,7 +109,7 @@ INSERT INTO customers
 SELECT i,
        coalesce((ARRAY['Wulan','Hendra','Tika'])[i], 'Pelanggan ' || lpad(i::text, 5, '0')),
        coalesce((ARRAY['wulan','hendra','tika'])[i], 'pelanggan' || lpad(i::text, 5, '0')) || '@example.com',
-       '0000-' || lpad((i / 10000)::text, 4, '0') || '-' || lpad((i % 10000)::text, 4, '0'),
+       '0000' || lpad(i::text, 8, '0'),
        'Jalan Contoh ' || 1 + i % 500 || ', Kota Contoh',
        coalesce(f.t, timestamptz '2030-12-01') - interval '5 minutes'
 FROM generate_series(1, :n_customers) i

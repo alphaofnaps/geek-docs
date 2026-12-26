@@ -139,8 +139,8 @@ Referenced by:
 (1 row)</pre>
 <p><code>-c</code> menjalankan satu perintah lalu keluar. Untuk menjalankan file SQL, alirkan isinya dengan <code>&lt;</code>:</p>
 <pre>$ docker compose exec -T db psql -U postgres -d toko \
-  -v kecil=1 &lt; data-fiktif.sql</pre>
-<p>Begitulah data latihan dimuat. Tanda <code>&lt;</code> adalah kebalikan <code>&gt;</code>: isi file menjadi masukan bagi perintah. <code>-T</code> memberi tahu Compose bahwa masukannya bukan dari keyboard. <code>-v kecil=1</code> mengisi variable bernama <code>kecil</code>, yang dibaca skrip itu untuk memilih ukuran toko.</p>
+  -v small=1 &lt; sample-data.sql</pre>
+<p>Begitulah data latihan dimuat. Tanda <code>&lt;</code> adalah kebalikan <code>&gt;</code>: isi file menjadi masukan bagi perintah. <code>-T</code> memberi tahu Compose bahwa masukannya bukan dari keyboard. <code>-v small=1</code> mengisi variable bernama <code>small</code>, yang dibaca skrip itu untuk memilih ukuran toko.</p>
 <p><b>File SQL bisa berisi perintah apa saja, termasuk menghapus tabel.</b> Skrip latihan ini memang menghapus enam tabelnya lalu membuat ulang. Baca dulu isi file, dan pastikan database tujuannya benar. Jangan pernah menjalankan skrip ini di database sungguhan.</p>
 
 <h3 id="k-tipe">Tipe data: apa yang boleh diisi</h3>
@@ -880,7 +880,7 @@ HINT:  Perhaps you meant to reference the column "products.name".</pre>
 <pre>ls</pre>
 <pre>Dockerfile
 compose.yaml
-data-fiktif.sql
+sample-data.sql
 package.json
 src</pre>
 <p>Pengaturan databasenya ada di <code>compose.yaml</code>:</p>
@@ -922,7 +922,7 @@ volumes:
 
 <h3 id="c-muat">2. Nyalakan database dan muat data</h3>
 <pre>docker compose up -d --wait
-docker compose exec -T db psql -U postgres -d toko -v kecil=1 &lt; data-fiktif.sql</pre>
+docker compose exec -T db psql -U postgres -d toko -v small=1 &lt; sample-data.sql</pre>
 <p>Skrip menampilkan satu baris untuk setiap perintah. Bagian akhirnya:</p>
 <pre>INSERT 0 2400
 INSERT 0 7000
@@ -1039,7 +1039,7 @@ SELECT count(*), min(price), max(price) FROM products;</pre>
 <pre>DROP TABLE reviews;
 \q</pre>
 <p>Kembali di terminal:</p>
-<pre>docker compose exec -T db psql -q -U postgres -d toko -v kecil=1 &lt; data-fiktif.sql
+<pre>docker compose exec -T db psql -q -U postgres -d toko -v small=1 &lt; sample-data.sql
 docker compose exec db psql -U postgres -d toko</pre>
 <p><code>-q</code> membuat skrip berjalan tanpa menampilkan setiap langkah. Setelah masuk lagi:</p>
 <pre>\pset pager off
@@ -1165,14 +1165,14 @@ Gagal: Tulis ID produk dan harga baru, misalnya: 1 90000</pre>
 92. Produk 00092: Rp54000</pre>
 
 <h3 id="c-ramai">11. Muat toko yang lebih ramai (boleh dilewati)</h3>
-<p>Skrip yang sama bisa membuat data toko beberapa tahun kemudian. Hilangkan <code>-v kecil=1</code>:</p>
-<pre>docker compose exec -T db psql -q -U postgres -d toko &lt; data-fiktif.sql
+<p>Skrip yang sama bisa membuat data toko beberapa tahun kemudian. Hilangkan <code>-v small=1</code>:</p>
+<pre>docker compose exec -T db psql -q -U postgres -d toko &lt; sample-data.sql
 docker compose exec db psql -U postgres -d toko -c 'SELECT count(*) FROM orders'</pre>
 <pre> count  
 --------
  250000
 (1 row)</pre>
-<p>Di laptop kami ini selesai dalam sekitar 8 detik dan memakai 113 MB. Toko kecil hanya 11 MB. Beberapa pelajaran berikutnya memakai toko ramai, karena sebagian masalah baru terasa saat datanya banyak. Untuk kembali, jalankan lagi dengan <code>-v kecil=1</code>.</p>
+<p>Di laptop kami ini selesai dalam sekitar 8 detik dan memakai 113 MB. Toko kecil hanya 11 MB. Beberapa pelajaran berikutnya memakai toko ramai, karena sebagian masalah baru terasa saat datanya banyak. Untuk kembali, jalankan lagi dengan <code>-v small=1</code>.</p>
 
 <h3 id="c-hapus">12. Bersihkan, atau simpan</h3>
 <p>Boleh menyimpan folder ini untuk mencoba query dari pelajaran lain. Matikan saja database-nya, dan datanya tetap ada di volume:</p>
@@ -1187,7 +1187,7 @@ rm -r 07-sql-dasar-dengan-postgresql</pre>
 
 <h3 id="c-beda">Kalau hasilmu berbeda</h3>
 <ul>
-<li><b><code>mkdir: 07-sql-dasar-dengan-postgresql: File exists</code></b> (di Linux: <code>cannot create directory ... File exists</code>): folder itu sudah ada, jadi tidak ada yang diunduh atau diubah. Ganti nama yang lama dengan <code>mv 07-sql-dasar-dengan-postgresql 07-sql-dasar-dengan-postgresql-lama</code>, lalu ulangi.</li>
+<li><b><code>mkdir: 07-sql-dasar-dengan-postgresql: File exists</code></b> (di sebagian Linux: <code>cannot create directory ... File exists</code>): folder itu sudah ada, jadi tidak ada yang diunduh atau diubah. Ganti nama yang lama dengan <code>mv 07-sql-dasar-dengan-postgresql 07-sql-dasar-dengan-postgresql-lama</code>, lalu ulangi.</li>
 <li><b>Unduhan gagal atau terputus</b>: foldernya telanjur dibuat, tetapi kosong atau tidak lengkap. Jalankan <code>cd ~</code>, ganti namanya seperti di atas, lalu ulangi.</li>
 <li><b>"no configuration file provided"</b>: terminalmu tidak berada di folder latihan.</li>
 <li><b><code>cannot drop desired object(s) because other objects depend on them</code></b> saat memuat data: tabel <code>reviews</code> masih ada. Tidak ada data yang berubah. Jalankan <code>DROP TABLE reviews;</code> di <code>psql</code>, lalu muat lagi.</li>
@@ -1202,7 +1202,7 @@ rm -r 07-sql-dasar-dengan-postgresql</pre>
 <section id="kuis"><h2>Kuis</h2>
 <script type="application/json">
 [
-["Di data latihan, satu baris order_items berarti apa?",["Satu pesanan lengkap","Satu jenis barang di satu pesanan","Satu produk di katalog"],1,"Pesanan dengan tiga jenis barang punya tiga baris. Salah mengartikan baris membuat hitungan salah."],
+["Di data latihan, satu baris order_items berarti apa?",["Satu pesanan lengkap dengan semua barangnya","Satu jenis barang di satu pesanan","Satu produk di katalog"],1,"Pesanan dengan tiga jenis barang punya tiga baris. Salah mengartikan baris membuat hitungan salah."],
 ["Prompt psql berubah menjadi toko-# setelah kamu menekan Enter. Apa artinya?",["Kamu berpindah database","Query sedang dikerjakan","Perintahmu belum selesai"],2,"psql menunggu titik koma. Lanjutkan perintahnya, atau batalkan dengan Ctrl+C."],
 ["Kamu ingin tahu kolom dan aturan tabel orders. Perintah mana yang tepat?",["\\d orders","\\l orders","\\x orders"],0,"\\d menampilkan kolom, tipe, primary key, dan foreign key. \\l untuk daftar database, \\x untuk tampilan memanjang."],
 ["Apa yang terjadi jika skrip data latihan dijalankan di database sungguhan?",["Datanya digabung dengan data lama","Tabel bernama sama dihapus lalu diganti","Skripnya selalu menolak berjalan"],1,"Skrip itu menghapus keenam tabelnya sebelum membuat ulang. Selalu periksa database tujuan sebelum menjalankan file SQL."],
@@ -1213,18 +1213,18 @@ rm -r 07-sql-dasar-dengan-postgresql</pre>
 ["SELECT name FROM products LIMIT 3 memberi hasil berbeda dari kemarin. Mengapa?",["Tidak ada ORDER BY, jadi urutannya tidak dijamin","LIMIT mengambil baris secara acak","Tabelnya rusak dan harus dimuat ulang"],0,"Urutan baris bisa berubah, misalnya setelah UPDATE. Tulis ORDER BY setiap kali urutan penting."],
 ["Bagaimana mencari pembayaran yang tidak punya provider_ref?",["WHERE provider_ref = NULL","WHERE provider_ref IS NULL","WHERE provider_ref = ''"],1,"Perbandingan dengan NULL menghasilkan NULL, sehingga tidak ada baris yang lolos. NULL juga berbeda dari teks kosong."],
 ["Dari 7.000 pembayaran, WHERE provider_ref <> 'PAY-00000001' hanya menemukan 5.594. Ke mana sisanya?",["Dihapus karena nilainya kembar","Tidak tampil karena LIMIT bawaan","Tersaring karena nilainya NULL"],2,"NULL dibandingkan dengan apa pun hasilnya NULL. Pakai IS DISTINCT FROM jika baris itu juga dibutuhkan."],
-["Apa tugas primary key?",["Mengenali satu baris dengan pasti","Mengurutkan isi tabel","Menyimpan password tabel"],0,"Nilainya tidak boleh kembar dan tidak boleh NULL."],
+["Apa tugas primary key?",["Mengenali satu baris dengan pasti","Mengurutkan isi tabel","Menunjuk baris yang terkait di tabel lain"],0,"Nilainya tidak boleh kembar dan tidak boleh NULL. Yang menunjuk baris di tabel lain adalah foreign key."],
 ["DELETE FROM products WHERE id = 1 ditolak: still referenced from table \"stock\". Apa artinya?",["Kamu tidak punya izin menghapus","Baris lain masih menunjuk produk itu","Produk itu sudah dihapus orang lain"],1,"Foreign key mencegah data yang menunjuk ke baris yang sudah hilang."],
 ["Kolom comment dibuat tanpa NOT NULL. Apa akibatnya?",["Isinya otomatis teks kosong","Kolomnya tidak bisa diisi","Kolomnya boleh berisi NULL"],2,"Kolom boleh kosong kecuali kamu mewajibkannya."],
 ["Aplikasi butuh ID pesanan yang baru disimpan. Apa yang ditambahkan pada INSERT?",["RETURNING id","ORDER BY id","LIMIT 1"],0,"RETURNING mengembalikan nilai dari baris yang baru disimpan, termasuk ID buatan PostgreSQL."],
 ["Kamu menjalankan UPDATE products SET price = 90000 dan hasilnya UPDATE 120. Apa yang terjadi?",["Produk dengan ID 120 berubah","Semua 120 produk berubah harganya","Harga 120 produk gagal diubah"],1,"Tanpa WHERE, semua baris berubah. Angka di hasil adalah jumlah baris."],
-["Apa langkah paling aman sebelum UPDATE atau DELETE?",["Menjalankannya dua kali","Menghapus foreign key dulu","Menjalankan SELECT dengan WHERE yang sama"],2,"Kamu melihat dulu baris yang akan terkena, lalu mencocokkan jumlahnya."],
+["Apa langkah paling aman sebelum UPDATE atau DELETE?",["Menjalankannya dua kali","Menghapus foreign key agar perintahnya tidak ditolak","Menjalankan SELECT dengan WHERE yang sama"],2,"Kamu melihat dulu baris yang akan terkena, lalu mencocokkan jumlahnya."],
 ["Hasilnya UPDATE 0. Apa artinya?",["Tidak ada baris yang cocok","Perintahnya salah tulis","Harganya menjadi nol"],0,"Ini bukan error, jadi mudah terlewat. Periksa ID atau syaratnya."],
 ["Kamu butuh daftar semua pembeli, termasuk yang belum pernah memesan. Join mana yang tepat?",["INNER JOIN dari orders","LEFT JOIN dari customers","JOIN tanpa syarat ON"],1,"LEFT JOIN mempertahankan semua baris tabel kiri. INNER JOIN membuang yang tidak punya pasangan."],
 ["Setelah LEFT JOIN orders, WHERE o.status <> 'cancelled' menghilangkan pembeli tanpa pesanan. Apa perbaikannya?",["Mengganti <> dengan !=","Menambahkan DISTINCT","Memindahkan syarat itu ke ON"],2,"Status pembeli tanpa pesanan adalah NULL, sehingga WHERE membuangnya."],
 ["Pada LEFT JOIN, mengapa jumlah pesanan dihitung dengan count(o.id), bukan count(*)?",["count(*) menghitung 1 untuk yang belum memesan","count(*) tidak boleh dipakai setelah join","count(o.id) menghitung pesanan batal dua kali"],0,"Baris pembeli tetap ada walaupun pesanannya kosong. count(o.id) melewati NULL, jadi hasilnya 0."],
 ["Kamu ingin kategori yang punya lebih dari 10 produk. Di mana syarat itu ditulis?",["Di WHERE","Di HAVING","Di LIMIT"],1,"WHERE bekerja sebelum pengelompokan. Jumlah per kelompok baru ada sesudahnya."],
-["Omzet dari orders naik lebih dari dua kali lipat setelah join ke order_items. Mengapa?",["Harga di order_items lebih baru","Pesanan batal ikut dihitung","Total pesanan diulang di setiap barisnya"],2,"Pesanan dengan tiga jenis barang muncul tiga kali, sehingga totalnya dijumlahkan tiga kali."],
+["Omzet dari orders naik lebih dari dua kali lipat setelah join ke order_items. Mengapa?",["Harga di order_items lebih baru daripada di orders","Pesanan batal ikut dihitung","Total pesanan diulang di setiap barisnya"],2,"Pesanan dengan tiga jenis barang muncul tiga kali, sehingga totalnya dijumlahkan tiga kali."],
 ["Bagaimana menggabungkan orders dan order_items tanpa membuat omzet membengkak?",["Ringkas order_items per pesanan, lalu join","Pakai sum(DISTINCT total) setelah join","Tambahkan ORDER BY sebelum menjumlahkan"],0,"Hasil ringkasan punya tepat satu baris per pesanan. sum(DISTINCT) salah jika dua pesanan bernilai sama."],
 ["Apa gunanya WITH?",["Mengunci tabel selama query berjalan","Memberi nama pada hasil sebuah langkah","Menyimpan hasilnya sebagai tabel tetap"],1,"Query panjang menjadi langkah bernama yang bisa diperiksa satu per satu."],
 ["Pesanan pukul 01.21 WIB tercatat di laporan hari sebelumnya. Apa penyebab yang paling mungkin?",["Jam laptop pembeli salah","Pesanannya tersimpan dua kali","Harinya dihitung menurut UTC"],2,"01.21 WIB adalah 18.21 UTC di hari sebelumnya. Sebutkan zonanya dengan AT TIME ZONE."],

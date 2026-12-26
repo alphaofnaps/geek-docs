@@ -62,7 +62,7 @@
 <p>Pilihan murah berikutnya adalah <b>API key</b>: satu teks acak yang dikirim mitra di setiap permintaan. Kamu membuatnya dalam 15 baris. Kuncinya disimpan sebagai hash, dan izinnya hanya membaca paket:</p>
 <pre>export async function requireKey(request: IncomingMessage, scope: string) {
   const key = String(request.headers["x-api-key"] ?? "");
-  const found = await db.query&lt;{ client_id: string }&gt;(
+  const found = await pool.query&lt;{ client_id: string }&gt;(
     `SELECT client_id FROM partner_keys
      WHERE key_hash = $1 AND $2 = ANY (scopes)`, [sha256(key), scope]);
   if (!found.rows[0]) {
@@ -171,11 +171,14 @@ CREATE INDEX oauth_records_expires_idx ON oauth_records (expires_at);
 CREATE TABLE shipments (
   order_id bigint PRIMARY KEY REFERENCES orders (id),
   courier_id text NOT NULL REFERENCES oauth_clients (id),
+  -- Naik setiap paket siap, tidak mengikuti nomor pesanan.
+  ready_no bigint GENERATED ALWAYS AS IDENTITY,
   status text NOT NULL DEFAULT 'ready'
     CHECK (status IN ('ready', 'picked_up', 'delivered')),
   created_at timestamptz NOT NULL DEFAULT now()
 );
-CREATE INDEX shipments_courier_idx ON shipments (courier_id, status);
+CREATE INDEX shipments_courier_idx
+  ON shipments (courier_id, status, ready_no);
 
 -- Catatan akses: pembukanya staf atau aplikasi, tidak keduanya.
 ALTER TABLE customer_access_log
@@ -187,7 +190,7 @@ GRANT DELETE ON oauth_records TO shop_app;</pre>
 <ul>
 <li><b><code>secret_hash</code></b> menyimpan hash dari client secret, bukan rahasianya. SHA-256 cukup, karena rahasianya acak 32 byte. Alasannya sama dengan ID session di <a href="35-login-dan-session.html#k-session">pelajaran 35</a>.</li>
 <li><b><code>oauth_records</code></b> menyimpan token dan persetujuan. Isinya diurus library, dan kuncinya juga hash.</li>
-<li><b><code>shipments</code></b> menjawab "paket ini milik kurir yang mana".</li>
+<li><b><code>shipments</code></b> menjawab "paket ini milik kurir yang mana". Barisnya ditambahkan modul Gudang saat paket selesai dibungkus. Statusnya milik kurir, terpisah dari status pesanan. Nomor resi tetap dicatat <code>handOver</code> di <a href="44-pemisahan-layanan.html#k-cara">pelajaran 44</a>. Tabel di halaman ini ditulis tanpa nama skema, karena data latihan belum memakai skema per modul dari <a href="41-modular-monolith.html#k-skema">pelajaran 41</a>.</li>
 <li><b><code>client_id</code> di catatan akses</b> membuat pertanyaan "siapa yang membuka data ini?" tetap terjawab saat pembukanya sebuah mesin.</li>
 </ul>
 <p>Lalu kedua aplikasi mitra didaftarkan:</p>
@@ -278,7 +281,7 @@ export class OauthStore implements Adapter {
 
   async upsert(id: string, payload: AdapterPayload, seconds: number) {
     const { jti, ...rest } = payload; // jti adalah tokennya sendiri
-    await db.query(
+    await pool.query(
       `INSERT INTO oauth_records (kind, id_hash, payload, client_id,
          customer_id, grant_hash, expires_at)
        VALUES ($1, $2, $3, $4, $5, $6, now() + make_interval(secs =&gt; $7))
@@ -290,7 +293,7 @@ export class OauthStore implements Adapter {
 
   async find(id: string) {
     if (this.kind === "Client") return findClient(id);
-    const found = await db.query(
+    const found = await pool.query(
       `SELECT payload, used_at FROM oauth_records
        WHERE kind = $1 AND id_hash = $2 AND expires_at &gt; now()`,
       [this.kind, hash(id)]);
@@ -319,7 +322,7 @@ export class OauthStore implements Adapter {
  "scope":"shipments:read","token_type":"Bearer"}</pre>
 <p><b>Access token</b> adalah kartu tamunya. <b>Bearer</b> berarti "siapa pun yang membawanya": server tidak memeriksa siapa pembawanya. Karena itu token diperlakukan seperti password, tetapi umurnya hanya sepuluh menit. Token dikirim di header <code>Authorization</code>, yang di sini juga ditaruh di file:</p>
 <pre>$ curl -sS -K token.conf http://localhost:3000/partner/shipments
-{"data":[{"order_id":249006,"name":"Pelanggan 31187",
+{"data":[{"ready_no":1,"order_id":249006,"name":"Pelanggan 31187",
   "phone":"0000-...","address":"Jalan Contoh 188, ..."},
   ...]}</pre>
 <p>Nomor dan alamatnya dipotong di halaman ini. Kurir menerima yang lengkap, karena tanpa itu paketnya tidak bisa diantar.</p>
@@ -366,24 +369,25 @@ export async function requirePartner(
 <p>Setelah itu, query-nya menyaring menurut <code>clientId</code> dan mencatat setiap pelanggan yang datanya keluar. Ini <code>src/partners/shipments.ts</code>:</p>
 <pre>// Satu perintah: datanya tidak bisa keluar tanpa catatannya.
 export async function listShipments(partner: Partner, after: number) {
-  const found = await db.query(
+  const found = await pool.query(
     `WITH mine AS (
-       SELECT s.order_id::integer, c.id AS customer_id,
+       SELECT s.ready_no::integer, s.order_id::integer,
+              c.id AS customer_id,
               c.name, c.phone, c.address
        FROM shipments s
        JOIN orders o ON o.id = s.order_id
        JOIN customers c ON c.id = o.customer_id
        WHERE s.courier_id = $1 AND s.status = 'ready'
-         AND s.order_id &gt; $2
-       ORDER BY s.order_id LIMIT 100
+         AND s.ready_no &gt; $2
+       ORDER BY s.ready_no LIMIT 100
      ), logged AS (
        INSERT INTO customer_access_log
          (client_id, action, outcome, reason, order_id, customer_id)
        SELECT $1, 'export', 'allowed', 'shipping', order_id, customer_id
        FROM mine
      )
-     SELECT order_id, name, phone, address FROM mine
-     ORDER BY order_id`, [partner.clientId, after]);
+     SELECT ready_no, order_id, name, phone, address FROM mine
+     ORDER BY ready_no`, [partner.clientId, after]);
   return found.rows;
 }
 
@@ -391,20 +395,20 @@ export async function updateShipment(
   partner: Partner, orderId: number, status: "picked_up" | "delivered",
 ) {
   const from = status === "picked_up" ? "ready" : "picked_up";
-  const changed = await db.query(
+  const changed = await pool.query(
     `UPDATE shipments SET status = $3
      WHERE order_id = $1 AND courier_id = $2 AND status = $4`,
     [orderId, partner.clientId, status, from]);
   if (changed.rowCount === 0) throw notFound("Paket tidak ditemukan");
 }</pre>
-<p>Perhatikan pola yang sama dengan <a href="37-data-sensitif-pelanggan.html#k-keluar">ekspor untuk gudang</a>: satu perintah SQL mengambil dan mencatat, jadi data tidak bisa keluar tanpa jejak. Mitra mengirim <code>?after=249008</code> untuk mendapat paket sesudah nomor itu. Dengan begitu alamat yang sama tidak dikirim ulang tiap lima menit. Paket yang sudah diambil hilang dari daftar.</p>
+<p>Perhatikan pola yang sama dengan <a href="37-data-sensitif-pelanggan.html#k-keluar">ekspor untuk gudang</a>: satu perintah SQL mengambil dan mencatat, jadi data tidak bisa keluar tanpa jejak. Mitra mengirim <code>?after=1208</code>, yaitu <code>ready_no</code> terakhir yang sudah diterimanya. Dengan begitu alamat yang sama tidak dikirim ulang tiap lima menit. <b>Nomor pesanan tidak bisa dipakai untuk ini.</b> Pesanan 249006 bisa selesai dibungkus sesudah 249008, lalu tidak akan pernah muncul. Dua paket yang selesai pada detik yang sama juga bisa tersimpan tidak berurutan, jadi sekali sehari mitra meminta daftarnya tanpa <code>after</code>. Paket yang sudah diambil hilang dari daftar.</p>
 <p>Untuk Wulan, ID pelanggan diambil dari token, tidak pernah dari alamat:</p>
 <pre>export async function listMyOrders(partner: Partner) {
   if (partner.customerId === null) {
     throw new ApiError(403, "customer_required",
       "Alamat ini hanya untuk aplikasi yang mewakili pelanggan");
   }
-  const found = await db.query(
+  const found = await pool.query(
     `SELECT id::integer, status FROM orders
      WHERE customer_id = $1 ORDER BY id DESC LIMIT 20`,
     [partner.customerId]);
@@ -553,7 +557,7 @@ WHERE id = 'kurir-sistem';</pre>
 <p>Kami meminta token, memastikan token itu bekerja, lalu menjalankan perintah tadi. Permintaan berikutnya dijawab <code>401</code>, walaupun umur tokennya masih sembilan menit lebih. Meminta token baru dijawab <code>invalid_client</code>. Mitra lain tidak terganggu, dan tidak ada password yang diganti. Lacak Paket punya pendaftaran sendiri, jadi matikan juga jika kerja samanya putus seluruhnya.</p>
 <p>Halaman Akun memakai <code>src/account/connected-apps.ts</code>:</p>
 <pre>export async function listConnectedApps(customerId: number) {
-  const found = await db.query(
+  const found = await pool.query(
     `SELECT c.id, c.name, max(r.payload-&gt;'openid'-&gt;&gt;'scope') AS scopes
      FROM oauth_records r JOIN oauth_clients c ON c.id = r.client_id
      WHERE r.kind = 'Grant' AND r.customer_id = $1 AND r.expires_at &gt; now()
@@ -563,7 +567,7 @@ WHERE id = 'kurir-sistem';</pre>
 
 // Persetujuan, refresh token, dan access token sekaligus.
 export async function disconnectApp(customerId: number, clientId: string) {
-  await db.query(
+  await pool.query(
     `DELETE FROM oauth_records
      WHERE customer_id = $1 AND client_id = $2`, [customerId, clientId]);
 }</pre>
@@ -659,7 +663,7 @@ export async function startGoogleLogin(
   const state = oidc.randomState();
   const nonce = oidc.randomNonce();
   const verifier = oidc.randomPKCECodeVerifier();
-  await db.query(
+  await pool.query(
     `INSERT INTO google_logins
        (token_hash, state, nonce, code_verifier, link_customer_id)
      VALUES ($1, $2, $3, $4, $5)`,
@@ -710,7 +714,7 @@ export async function startGoogleLogin(
   request: IncomingMessage, response: ServerResponse,
 ) {
   // Sekali pakai: baris dihapus saat dibaca.
-  const found = await db.query(
+  const found = await pool.query(
     `DELETE FROM google_logins WHERE token_hash = $1
      RETURNING state, nonce, code_verifier, link_customer_id,
        expires_at &gt; now() AS is_valid`,
@@ -767,7 +771,7 @@ export async function startGoogleLogin(
 <tr><td><code>sub</code> baru, emailnya belum ada</td><td>Akun baru dibuat, tanpa password</td></tr>
 </table></div>
 <pre>async function findOrCreate(person: Person): Promise&lt;number&gt; {
-  const linked = await db.query&lt;{ customer_id: number }&gt;(
+  const linked = await pool.query&lt;{ customer_id: number }&gt;(
     "SELECT customer_id FROM google_accounts WHERE subject = $1",
     [person.subject]);
   if (linked.rows[0]) return linked.rows[0].customer_id;
@@ -799,7 +803,7 @@ export async function startGoogleLogin(
 <h4>Menghubungkan dari halaman Akun</h4>
 <p>Wulan yang sudah login menekan "Hubungkan Google" dan mengetik password tokonya sekali lagi. Hanya setelah itu <code>startGoogleLogin</code> dipanggil dengan ID pelanggannya. Password diminta lagi karena menghubungkan akun berarti menambah kunci baru yang permanen. Orang yang menemukan HP Wulan dalam keadaan login tidak boleh bisa melakukannya.</p>
 <pre>async function linkGoogle(customerId: number, subject: string) {
-  const added = await db.query(
+  const added = await pool.query(
     `INSERT INTO google_accounts (subject, customer_id) VALUES ($1, $2)
      ON CONFLICT DO NOTHING`, [subject, customerId]);
   if (added.rowCount === 0) {
@@ -809,7 +813,7 @@ export async function startGoogleLogin(
 }
 
 export async function unlinkGoogle(customerId: number) {
-  const removed = await db.query(
+  const removed = await pool.query(
     `DELETE FROM google_accounts g USING customer_accounts a
      WHERE g.customer_id = $1 AND a.customer_id = g.customer_id
        AND a.password_hash IS NOT NULL`, [customerId]);
@@ -868,39 +872,39 @@ export async function unlinkGoogle(customerId: number) {
 <section id="kuis"><h2>Kuis</h2>
 <script type="application/json">
 [
-["Mengapa password admin tidak diberikan kepada sistem mitra kurir?",["Password hanya berlaku untuk satu browser","Password membuka semua hak dan tidak bisa dicabut satu per satu","Password terlalu pendek untuk dipakai mesin"],1,"Mitra hanya butuh alamat paketnya, sedangkan password memberi semua yang bisa dilakukan pemiliknya."],
-["Untuk satu sistem kurir saja, kapan API key sudah cukup?",["Jika kuncinya terbatas, bisa dicabut, dan tidak mewakili pelanggan","Jika kuncinya ditanam di aplikasi HP","Jika semua mitra memakai kunci yang sama"],0,"Yang membuat toko pindah ke OAuth adalah Lacak Paket, yang harus mendapat izin dari Wulan."],
+["Mengapa password admin tidak diberikan kepada sistem mitra kurir?",["Password hanya berlaku untuk satu browser","Password membuka semua hak pemiliknya","Password terlalu pendek untuk dipakai mesin"],1,"Mitra hanya butuh alamat paketnya, sedangkan password memberi semua yang bisa dilakukan pemiliknya. Password juga tidak bisa dicabut satu per satu."],
+["Untuk satu sistem kurir saja, kapan API key sudah cukup?",["Jika kuncinya terbatas dan bisa dicabut","Jika kuncinya ditanam di aplikasi HP","Jika semua mitra memakai kunci yang sama"],0,"Sistem kurir tidak mewakili pelanggan. Yang membuat toko pindah ke OAuth adalah Lacak Paket, yang harus mendapat izin dari Wulan."],
 ["Lacak Paket membaca pesanan Wulan dari API toko. Siapa resource owner?",["Lacak Paket","API toko","Wulan"],2,"Wulan pemilik datanya. Lacak Paket adalah client, dan API toko adalah resource server."],
 ["Dalam OAuth, apa arti client?",["Orang yang membeli barang","Aplikasi yang meminta izin","Database yang menyimpan token"],1,"Client adalah aplikasinya, bukan penggunanya."],
 ["Mengapa aplikasi HP tidak diberi client secret?",["Isi aplikasi bisa dibongkar pemilik HP","HP tidak bisa memakai HTTPS","Client secret hanya untuk orang"],0,"Rahasia yang dibagikan ke semua pengguna bukan rahasia lagi."],
-["Mitra meminta scope admin \"untuk jaga-jaga\". Apa jawaban yang tepat?",["Berikan, lalu pantau pemakaiannya","Berikan selama sebulan pertama","Berikan hanya scope yang dibutuhkan pekerjaannya"],2,"Jika tokennya bocor, kerugiannya sebesar scope yang diberikan."],
-["Token kurir A punya shipments:read. Mengapa query tetap menyaring menurut kurir?",["Agar query lebih cepat","Scope tidak menyebut data milik siapa","Agar token lebih pendek"],1,"Scope menjawab boleh apa, bukan terhadap data yang mana."],
+["Mitra meminta scope admin \"untuk jaga-jaga\". Apa jawaban yang tepat?",["Berikan, lalu pantau pemakaiannya tiap hari","Berikan selama sebulan pertama","Berikan hanya scope yang dibutuhkannya"],2,"Jika tokennya bocor, kerugiannya sebesar scope yang diberikan."],
+["Token kurir A punya shipments:read. Mengapa query tetap menyaring menurut kurir?",["Agar query lebih cepat","Scope tidak menyebut data milik siapa","Scope hanya diperiksa saat token dibuat"],1,"Scope menjawab boleh apa, bukan terhadap data yang mana."],
 ["Sistem kurir mengambil daftar paket tiap lima menit, tanpa mewakili pelanggan. Alur mana yang dipakai?",["Client credentials","Authorization code","Alur password"],0,"Aplikasi bertindak atas namanya sendiri dan bisa menjaga rahasianya."],
-["Mengapa alur client credentials tidak memberi refresh token?",["Access tokennya berlaku selamanya","Aplikasi bisa meminta token baru dengan rahasianya","Refresh token hanya untuk Google"],1,"Client secret sudah cukup untuk meminta access token berikutnya."],
-["API menjawab 403 insufficient_scope. Apa artinya?",["Token sudah kedaluwarsa","Server sedang mati","Token sah, tetapi izinnya kurang"],2,"Token yang tidak berlaku dijawab 401. Meminta token baru dengan scope yang sama tidak akan menolong."],
-["Mengapa toko mengirim code ke browser, bukan langsung token?",["Alamat browser bisa tercatat, sedangkan code sekali pakai dan perlu verifier","Browser tidak bisa menerima teks panjang","Code bisa dibaca oleh Wulan"],0,"Code yang tercatat di riwayat atau log tidak berguna bagi orang lain."],
+["Mengapa alur client credentials tidak memberi refresh token?",["Access tokennya berlaku selamanya","Rahasianya cukup untuk meminta token baru","Refresh token hanya untuk login dengan Google"],1,"Selama punya client secret, aplikasi bisa meminta access token berikutnya kapan saja."],
+["API menjawab 403 insufficient_scope. Apa artinya?",["Token dikenal, tetapi sudah kedaluwarsa","Server sedang mati","Token sah, tetapi izinnya kurang"],2,"Token yang tidak berlaku dijawab 401. Meminta token baru dengan scope yang sama tidak akan menolong."],
+["Mengapa toko mengirim code ke browser, bukan langsung token?",["Alamat di browser bisa tercatat","Browser tidak bisa menerima teks panjang","Code bisa dibaca oleh Wulan"],0,"Code yang tercatat di riwayat atau log tidak berguna bagi orang lain, karena sekali pakai dan perlu verifier."],
 ["Seseorang mencuri code milik Lacak Paket. Apa yang membuatnya gagal menukar code itu?",["Pencuri tidak tahu nama Wulan","Pencuri tidak punya code verifier","Pencuri tidak punya cookie toko"],1,"Yang terlihat di jalan hanya code challenge, dan hash tidak bisa dihitung mundur."],
-["Code yang sama ditukar dua kali. Apa yang dilakukan toko?",["Memberi token yang sama lagi","Menunggu satu menit, lalu mencoba lagi","Menolak, dan mematikan token dari penukaran pertama"],2,"Dua pemegang code berarti salah satunya mungkin pencuri."],
-["Mengapa redirect URI dibandingkan sama persis dengan yang terdaftar?",["Agar code tidak terkirim ke alamat penyerang","Agar alamatnya lebih mudah diingat","Agar browser membuka lebih cepat"],0,"Pola yang longgar membuka jalan lewat subdomain yang terlupakan."],
-["Redirect URI di permintaan tidak terdaftar. Ke mana toko mengarahkan browser?",["Ke alamat itu, dengan pesan error","Tidak ke mana pun; error tampil di halaman toko","Ke halaman login Google"],1,"Alamat yang belum dipercaya tidak boleh menerima apa pun."],
-["Apa gunanya state?",["Menyimpan password sementara","Mempercepat penukaran code","Memastikan jawaban kembali ke browser yang memulai"],2,"Tanpa state, penyerang bisa menitipkan jawaban dari akunnya sendiri."],
-["Tombol Izinkan tidak melakukan apa-apa di Chrome, padahal uji dengan curl berhasil. Apa penyebabnya di pelajaran ini?",["CSP form-action menghalangi pengalihan ke alamat aplikasi","Cookie Wulan sudah kedaluwarsa","Refresh token belum diputar"],0,"Halaman izin perlu mengizinkan alamat aplikasi yang sudah diperiksa."],
-["Apa beda utama refresh token dari access token?",["Refresh token dikirim ke setiap API","Refresh token hanya ditukar di /oauth/token dan berumur lebih panjang","Refresh token bisa dibaca pelanggan"],1,"Access token dipakai di setiap permintaan, jadi umurnya dibuat pendek."],
-["Refresh token yang sudah ditukar muncul lagi. Mengapa semua token dari persetujuan itu dimatikan?",["Karena database penuh","Karena scope-nya berubah","Karena mungkin ada dua pemegang, dan toko tidak tahu mana yang asli"],2,"Wulan cukup memberi izin lagi, sedangkan pencuri kehilangan aksesnya."],
-["Kerja sama dengan mitra putus. Apa yang dilakukan Bu Ratna?",["Menonaktifkan pendaftaran aplikasi mitra itu","Mengganti password semua staf","Menunggu semua token kedaluwarsa"],0,"Token yang masih punya sisa waktu pun langsung ditolak, dan mitra lain tidak terganggu."],
+["Code yang sama ditukar dua kali. Apa yang dilakukan toko?",["Memberi token yang sama lagi","Menolak, tetapi token dari penukaran pertama tetap berlaku","Menolak, dan mematikan token dari penukaran pertama"],2,"Dua pemegang code berarti salah satunya mungkin pencuri."],
+["Mengapa redirect URI dibandingkan sama persis dengan yang terdaftar?",["Agar code tidak terkirim ke alamat penyerang","Agar alamatnya lebih mudah diingat","Agar browser tidak perlu menampilkan halaman izin"],0,"Pola yang longgar membuka jalan lewat subdomain yang terlupakan."],
+["Redirect URI di permintaan tidak terdaftar. Ke mana toko mengarahkan browser?",["Ke alamat itu, dengan pesan error","Tidak ke mana pun; error tampil di halaman toko","Ke alamat terdaftar yang pertama, dengan pesan error"],1,"Alamat yang belum dipercaya tidak boleh menerima apa pun."],
+["Apa gunanya state?",["Menyimpan password sementara","Memastikan code yang dicuri tidak bisa ditukar orang lain","Memastikan jawaban kembali ke browser yang memulai"],2,"Tanpa state, penyerang bisa menitipkan jawaban dari akunnya sendiri. Code yang dicuri ditahan PKCE."],
+["Tombol Izinkan tidak melakukan apa-apa di Chrome, padahal uji dengan curl berhasil. Apa penyebabnya di pelajaran ini?",["CSP form-action menghalangi pengalihannya","Cookie Wulan sudah kedaluwarsa","Redirect URI Lacak Paket belum terdaftar di toko"],0,"Halaman izin perlu mengizinkan alamat aplikasi yang sudah diperiksa. Alamat yang tidak terdaftar sudah ditolak sebelum halaman izin tampil."],
+["Apa beda utama refresh token dari access token?",["Refresh token dikirim ke setiap API","Refresh token hanya dikirim ke /oauth/token","Refresh token berlaku lebih singkat daripada access token"],1,"Access token dipakai di setiap permintaan, jadi umurnya dibuat pendek. Refresh token berumur lebih panjang."],
+["Refresh token yang sudah ditukar muncul lagi. Mengapa semua token dari persetujuan itu dimatikan?",["Karena database penuh","Karena pelanggan sudah mencabut izinnya","Karena mungkin ada dua pemegang"],2,"Toko tidak tahu mana yang asli. Wulan cukup memberi izin lagi, sedangkan pencuri kehilangan aksesnya."],
+["Kerja sama dengan mitra putus. Apa yang dilakukan Bu Ratna?",["Menonaktifkan pendaftaran mitra itu","Mengganti password admin dan semua staf","Menunggu semua token kedaluwarsa"],0,"Token yang masih punya sisa waktu pun langsung ditolak, dan mitra lain tidak terganggu."],
 ["Wulan mencabut izin Lacak Paket. Apa yang tidak ikut hilang?",["Refresh token di database toko","Persetujuan di halaman Akun","Data yang sudah disalin ke server mitra"],2,"Mencabut izin menghentikan pengambilan berikutnya. Penghapusan di pihak mitra diatur di kontrak."],
 ["Toko mendapat access token Google saat pelanggan masuk, tetapi hanya butuh identitasnya. Apa yang dilakukan dengan token itu?",["Disimpan untuk berjaga-jaga","Dibuang","Dikirim ke browser"],1,"Token yang tidak disimpan tidak bisa bocor."],
 ["Pertanyaan apa yang dijawab OpenID Connect, tetapi tidak dijawab OAuth?",["Siapa orang ini?","Boleh membaca data apa?","Berapa lama tokennya berlaku?"],0,"OpenID Connect menambahkan ID token di atas OAuth."],
-["Mengapa access token Google tidak boleh diterima sebagai bukti login?",["Access token selalu kedaluwarsa","Access token tidak dienkripsi","Token itu bisa saja dibuat untuk aplikasi lain"],2,"ID token menyebut penerimanya di aud, sehingga token untuk aplikasi lain bisa ditolak."],
+["Mengapa access token Google tidak boleh diterima sebagai bukti login?",["Access token sudah kedaluwarsa saat sampai di toko","Access token tidak dienkripsi","Token itu bisa dibuat untuk aplikasi lain"],2,"ID token menyebut penerimanya di aud, sehingga token untuk aplikasi lain bisa ditolak."],
 ["ID token punya tanda tangan yang benar, tetapi aud berisi aplikasi lain. Apa yang dilakukan toko?",["Menerimanya, karena Google yang menulis","Menolaknya","Menerimanya jika emailnya cocok"],1,"Token itu asli, tetapi bukan dibuat untuk toko."],
-["Apa yang diajarkan percobaan dengan tanda tangan palsu?",["Uji library dengan token yang cacat, bukan hanya yang benar","Tanda tangan tidak pernah berguna","Google sering mengirim token palsu"],0,"Library boleh melewati pemeriksaan itu di jalur tertentu, jadi pastikan pengaturannya."],
+["Apa yang diajarkan percobaan dengan tanda tangan palsu?",["Uji library dengan token yang cacat","Tanda tangan tidak pernah berguna","Google sering mengirim token palsu"],0,"Library boleh melewati pemeriksaan itu di jalur tertentu. Uji dengan token yang benar saja tidak akan memperlihatkannya."],
 ["Dengan apa toko mengenali akun Google yang sama?",["email","name","sub"],2,"Email dan nama bisa berganti, sedangkan sub tetap untuk satu akun Google."],
-["Orang masuk dengan Google, dan emailnya sudah punya data di toko, tetapi sub-nya belum dikenal. Apa yang terjadi?",["Langsung masuk ke akun itu","Diminta login dengan password dulu, lalu menghubungkan Google","Akun lama dihapus dan dibuat ulang"],1,"Email yang sama belum membuktikan orang yang sama."],
+["Orang masuk dengan Google, dan emailnya sudah punya data di toko, tetapi sub-nya belum dikenal. Apa yang terjadi?",["Langsung masuk jika emailnya sudah diverifikasi Google","Diminta login dengan password dulu","Akun lama dihapus dan dibuat ulang"],1,"Email yang sama belum membuktikan orang yang sama. Setelah login dengan password, barulah Google dihubungkan."],
 ["Mengapa Wulan mengetik password lagi sebelum menghubungkan Google?",["Karena menghubungkan berarti menambah kunci baru yang permanen","Karena Google memintanya","Karena session tidak boleh dipakai di halaman Akun"],0,"Orang yang memegang HP Wulan dalam keadaan login tidak boleh bisa menambah jalan masuk."],
-["Bagian mana yang sebaiknya kamu tulis sendiri?",["Pemeriksaan tanda tangan ID token","Penukaran code dan rotasi token","Scope, halaman izin, dan aturan menghubungkan akun"],2,"Alur bakunya diserahkan ke library yang sudah teruji, sedangkan aturan toko hanya kamu yang tahu."],
-["Ulangan pelajaran 35: Mengapa cookie session memakai HttpOnly?",["Agar JavaScript di halaman tidak bisa membacanya","Agar cookie berlaku di semua situs","Agar cookie tidak pernah kedaluwarsa"],0,"Kode jahat yang menyusup ke halaman tidak bisa mengambil ID session."],
+["Bagian mana yang sebaiknya kamu tulis sendiri?",["Pemeriksaan tanda tangan ID token","Pembuatan code, pemeriksaan PKCE, dan rotasi refresh token","Scope, halaman izin, dan aturan menghubungkan akun"],2,"Alur bakunya diserahkan ke library yang sudah teruji, sedangkan aturan toko hanya kamu yang tahu."],
+["Ulangan pelajaran 35: Mengapa cookie session memakai HttpOnly?",["Agar JavaScript di halaman tidak bisa membacanya","Agar cookie hanya terkirim lewat koneksi HTTPS","Agar cookie tidak pernah kedaluwarsa"],0,"Kode jahat yang menyusup ke halaman tidak bisa mengambil ID session."],
 ["Ulangan pelajaran 35: Setelah Google membuktikan siapa orangnya, siapa yang membuat session toko?",["Google","Toko","Browser"],1,"Session, logout, dan masa berlakunya tetap urusan toko."],
-["Ulangan pelajaran 37: Mengapa mencatat akses dan mengambil data dilakukan dalam satu perintah SQL?",["Agar hasilnya terurut","Agar tabelnya lebih kecil","Agar data tidak bisa keluar tanpa catatannya"],2,"Kalau pencatatannya gagal, datanya juga tidak terkirim."],
+["Ulangan pelajaran 37: Mengapa mencatat akses dan mengambil data dilakukan dalam satu perintah SQL?",["Agar hasilnya terurut","Agar catatannya bisa dihapus bersama datanya","Agar data tidak bisa keluar tanpa catatannya"],2,"Kalau pencatatannya gagal, datanya juga tidak terkirim."],
 ["Ulangan pelajaran 37: Peran saja belum cukup untuk membuka alamat pembeli. Syarat apa yang ditambahkan?",["Pesanannya sedang ditangani orang itu","Orangnya sudah bekerja setahun","Alamatnya sudah disamarkan"],0,"Pola yang sama dipakai untuk kurir: hanya paket yang diserahkan kepadanya."]
 ]
 </script>
