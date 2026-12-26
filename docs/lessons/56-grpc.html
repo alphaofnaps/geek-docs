@@ -689,7 +689,7 @@ baru/warehouse/v1/package.proto:7:19:Field "2" on message "Package" changed name
 <tr><td>Field diganti nama atau tipenya</td><td>oasdiff menolak pull request Gudang</td></tr>
 <tr><td>Kode diubah, file kontrak lupa diubah</td><td>Test <code>toko-packages.json</code> merah di CI Gudang</td></tr>
 <tr><td>Satuannya berubah, namanya tetap</td><td>Test yang sama merah, karena contohnya berisi 2500</td></tr>
-<tr><td>Semuanya lolos, atau Gudang mati</td><td>Ongkir diperkirakan, penjualan jalan terus, alert berbunyi</td></tr>
+<tr><td>Semuanya lolos, atau Gudang mati</td><td>Tagihan kurir diperkirakan, ongkir pembeli tetap, penjualan jalan terus, alert berbunyi</td></tr>
 </table></div>
 <ul>
 <li><b>Untuk Dimas:</b> gRPC akan menolong hanya karena pemeriksaan kontraknya. Tanpa itu, berat paket tetap hilang. Kita mengambil pemeriksaannya dulu, di atas REST yang sudah ada.</li>
@@ -716,7 +716,7 @@ baru/warehouse/v1/package.proto:7:19:Field "2" on message "Package" changed name
 ["Mengapa checkout sekarang bertanya langsung ke Gudang, padahal pelajaran 44 melarangnya?", ["Event RabbitMQ terlalu mahal untuk dua gudang", "Jumlah dan berat paket hanya diketahui Gudang", "Gudang lebih cepat menjawab daripada database Toko"], 1, "Pembeli harus melihat jumlah paketnya sebelum memesan, jadi jawabannya dibutuhkan saat itu juga. Yang salah bukan bertanya, tetapi bertanya tanpa pengaman."],
 ["Semua test Gudang hijau, tetapi checkout rusak. Mengapa?", ["Tidak ada test yang mewakili kebutuhan Toko", "Test Gudang dijalankan di jam yang salah", "Toko belum dirilis ulang hari itu"], 0, "Gudang tidak tahu ada yang membaca weight_grams. Contoh dari pemakai membuatnya terlihat."],
 ["Apa langkah pertama saat rilis Gudang merusak checkout?", ["Mengubah Toko agar membaca nama baru", "Memindahkan panggilan itu ke gRPC", "Mengembalikan Gudang ke versi sebelumnya"], 2, "Rollback mengembalikan keadaan yang sudah dikenal. Perbaikan dikerjakan setelah toko pulih."],
-["Apa bahaya menulis weight_grams ?? 0?", ["Kodenya tidak lolos pemeriksaan tipe", "Ongkir menjadi nol tanpa ada error", "Gudang menerima permintaan dua kali"], 1, "Nilai yang hilang berubah menjadi angka yang terlihat sah. Lebih baik ditolak, lalu memakai perkiraan."],
+["Apa bahaya menulis weight_grams ?? 0?", ["Kodenya tidak lolos pemeriksaan tipe", "Tagihan kurir tercatat Rp0 tanpa error", "Gudang menerima permintaan dua kali"], 1, "Nilai yang hilang berubah menjadi angka yang terlihat sah. Lebih baik ditolak, lalu memakai perkiraan."],
 ["Mengapa pemakaian berat perkiraan perlu dihitung dan diberi alert?", ["Karena perkiraan menaikkan harga bagi pembeli", "Karena log wajib berisi semua berat paket", "Karena kerusakannya mudah tidak terlihat"], 2, "Toko tetap berjualan, jadi cadangan yang diam menyembunyikan masalah, dan selisihnya terus ditanggung toko."],
 ["Apa kelemahan library tipe bersama untuk dua layanan yang dirilis terpisah?", ["Tipe hanya diperiksa saat kode dibuat", "TypeScript tidak bisa memakai library", "Library selalu lebih lambat daripada JSON"], 0, "Saat berjalan, dua versi berbeda tidak diperiksa lagi. Gudang versi baru dan Toko versi lama tetap bisa bertemu di production."],
 ["Apa yang TIDAK bisa diketahui oasdiff?", ["Field wajib dihapus dari file kontrak", "Kode server sudah berbeda dari file kontraknya", "Alamat dihapus dari file kontrak"], 1, "Alat itu hanya membandingkan dua dokumen. Test terhadap server menutup lubangnya."],
