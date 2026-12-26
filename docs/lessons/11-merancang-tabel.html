@@ -407,7 +407,7 @@ SELECT count(*) FROM cart_items;
 
 ERROR:  new row for relation "orders" violates check constraint "orders_tracking_number_check"
 DETAIL:  Failing row contains (1042, 1, website, shipped, 170000, Tika, 0000-0000-0003, ...</pre>
-<p><b>Hati-hati dengan <code>DETAIL</code>.</b> Baris itu memuat nama, HP, dan alamat pembeli; di sini akhirnya kami potong. Jangan menampilkan pesan error database kepada pembeli, dan jangan menyalinnya ke chat. Cara menjawab error dengan aman dibahas di <a href="../index.html#p12">pelajaran 12</a>.</p>
+<p><b>Hati-hati dengan <code>DETAIL</code>.</b> Baris itu memuat nama, HP, dan alamat pembeli; di sini akhirnya kami potong. Jangan menampilkan pesan error database kepada pembeli, dan jangan menyalinnya ke chat. Cara menjawab error dengan aman dibahas di <a href="12-merancang-api.html">pelajaran 12</a>.</p>
 <h4>Mulai dari <code>NOT NULL</code></h4>
 <p>Anggap semua kolom wajib, lalu tanyakan mana yang memang bisa <b>belum diketahui</b>. Nomor resi belum ada sebelum dikirim, jadi boleh <code>NULL</code>. Alamat selalu ada, jadi tidak boleh. Perlu diingat, <code>NOT NULL</code> tidak menolak teks kosong <code>''</code>. Itu diperiksa aplikasi saat menerima isian.</p>
 <h4>Jebakan <code>NULL</code> di dalam <code>CHECK</code></h4>
@@ -571,7 +571,7 @@ ORDER BY id;
 <p>Karena setiap baris memuat status lama dan baru, enam perpindahan dari pelajaran 9 bisa dijaga dengan <code>CHECK</code>. Mencatat <code>pending_payment</code> ke <code>shipped</code> langsung ditolak. Jaga tiga kebiasaan:</p>
 <ul>
 <li><b>Riwayat hanya ditambah</b>, tidak diubah atau dihapus. Kalau salah, tambahkan catatan yang membetulkan.</li>
-<li><b>Tulis riwayat dan statusnya bersamaan.</b> Kalau hanya salah satu yang tersimpan, keduanya bertentangan. Caranya ada di <a href="../index.html#p16">pelajaran 16</a>.</li>
+<li><b>Tulis riwayat dan statusnya bersamaan.</b> Kalau hanya salah satu yang tersimpan, keduanya bertentangan. Caranya ada di <a href="16-transaction-database.html">pelajaran 16</a>.</li>
 <li><b>Ketahui batasnya.</b> Staf belum punya akun, jadi <code>owner</code> dan <code>warehouse</code> hanya sebaik pilihan orang di halaman admin. Itu catatan kerja, bukan bukti siapa orangnya.</li>
 </ul>
 
@@ -717,7 +717,7 @@ VALUES (1042, 'pending_payment', 'customer', '2030-12-02 09:10+07');</pre>
 ------+-----------------+---------
  1042 | pending_payment | website
 (1 row)</pre>
-<p>Status dan asalnya terisi dari <code>DEFAULT</code>. Di aplikasi, keenam langkah ini harus berhasil semua atau batal semua. Kalau listrik padam setelah langkah kedua, tersisa pesanan tanpa isi. Itu tugas <a href="../index.html#p16">transaction</a>.</p>
+<p>Status dan asalnya terisi dari <code>DEFAULT</code>. Di aplikasi, keenam langkah ini harus berhasil semua atau batal semua. Kalau listrik padam setelah langkah kedua, tersisa pesanan tanpa isi. Itu tugas <a href="16-transaction-database.html">transaction</a>.</p>
 <h4>Uji 2: ulangi Kasusnya</h4>
 <p>Naikkan harga panci, lalu bandingkan rancangan baru dengan cara hitung yang lama:</p>
 <pre>UPDATE products SET price = 130000 WHERE id = 2;
@@ -763,13 +763,13 @@ ERROR:  new row for relation "order_status_history" violates check constraint "o
 <p>Terakhir, telusuri aturan di pelajaran 9 satu per satu. Setiap aturan harus punya penjaga, dan kolom yang dibutuhkannya harus ada:</p>
 <div class="scroll"><table>
 <tr><th>Aturan</th><th>Dijaga database</th><th>Dijaga aplikasi</th></tr>
-<tr><td>A1, A2, A10: stok</td><td>Belum ada larangan stok negatif</td><td>Memeriksa dan mengubah stok bersama pesanan (<a href="../index.html#p16">16</a>)</td></tr>
+<tr><td>A1, A2, A10: stok</td><td>Belum ada larangan stok negatif</td><td>Memeriksa dan mengubah stok bersama pesanan (<a href="16-transaction-database.html">16</a>)</td></tr>
 <tr><td>A3: total tidak berubah</td><td>Harga dan total tersimpan di pesanan</td><td>Menyalin harga, lalu tidak mengubahnya</td></tr>
 <tr><td>A4: alamat bisa diubah sebelum dikirim</td><td>Alamat milik pesanan</td><td>Memeriksa status sebelum mengubah</td></tr>
 <tr><td>A5, A6: bayar penuh dalam 24 jam</td><td>Waktu dan jumlah setiap transfer</td><td>Menjumlahkan dan membandingkan</td></tr>
 <tr><td>A7 sampai A9: kapan boleh batal</td><td><code>CHECK</code> perpindahan di riwayat</td><td>Memeriksa status dan batas waktu</td></tr>
 <tr><td>A11: waktu, peminta, alasan</td><td><code>CHECK</code> pembatalan di riwayat</td><td>Mengisi catatannya</td></tr>
-<tr><td>A12 sampai A15: pengembalian dana</td><td><code>sent</code> wajib punya waktu dan nomor referensi</td><td>Total pengembalian tidak melebihi uang diterima (<a href="../index.html#p16">16</a>)</td></tr>
+<tr><td>A12 sampai A15: pengembalian dana</td><td><code>sent</code> wajib punya waktu dan nomor referensi</td><td>Total pengembalian tidak melebihi uang diterima (<a href="16-transaction-database.html">16</a>)</td></tr>
 <tr><td>A16: barang bermasalah</td><td><code>refunds</code> bisa diisi tanpa mengubah status pesanan</td><td>Memeriksa batas lapor</td></tr>
 </table></div>
 <p>Perhatikan baris pertama. Stok dua pembeli yang datang bersamaan adalah masalah tersendiri, jadi aturannya sengaja belum dipasang dan menjadi Kasus di pelajaran 16.</p>
@@ -785,7 +785,7 @@ ERROR:  new row for relation "order_status_history" violates check constraint "o
 <tr><td><code>payments.received_at</code>, status <code>pending_payment</code>, dan aturan <code>CHECK</code></td><td>ID yang diisi skrip, bukan dibuat database</td></tr>
 </table></div>
 <p>Rancangan memang akan terus berubah. Menambah kolom ke tabel yang sudah berisi pesanan, tanpa mematikan toko, dibahas di <a href="../index.html#p23">Mengubah struktur tabel</a>.</p>
-<p>Sekarang pertanyaan Bu Ratna punya jawaban. Dibetulkan hari ini, biayanya beberapa jam kerja Dimas. Dibetulkan setahun lagi, 539 pesanan wajan sudah kehilangan harga aslinya, dan tidak ada jumlah jam kerja yang bisa mengembalikannya. Berikutnya, <a href="../index.html#p12">pelajaran 12</a> menentukan cara browser meminta dan mengirim data ini.</p>
+<p>Sekarang pertanyaan Bu Ratna punya jawaban. Dibetulkan hari ini, biayanya beberapa jam kerja Dimas. Dibetulkan setahun lagi, 539 pesanan wajan sudah kehilangan harga aslinya, dan tidak ada jumlah jam kerja yang bisa mengembalikannya. Berikutnya, <a href="12-merancang-api.html">pelajaran 12</a> menentukan cara browser meminta dan mengirim data ini.</p>
 <details class="ref"><summary>Rujukan bagian ini</summary><p class="note">Relasi, tabel penghubung, dan tiga bentuk normal: <a href="https://support.microsoft.com/en-us/access/database-design-basics">Microsoft, Database design basics</a>; halaman itu juga menyarankan untuk tidak menyimpan hasil hitungan. <code>CHECK</code> yang meluluskan <code>NULL</code>, <code>CHECK</code> yang hanya melihat satu baris, dan <code>ON DELETE</code>: <a href="https://www.postgresql.org/docs/17/ddl-constraints.html">PostgreSQL, Constraints</a>. Tipe uang: <a href="https://www.postgresql.org/docs/17/datatype-numeric.html">Numeric Types</a> dan <a href="https://www.postgresql.org/docs/17/datatype-money.html">Monetary Types</a>. Nilai <code>ENUM</code> yang tidak bisa dihapus: <a href="https://www.postgresql.org/docs/17/datatype-enum.html">Enumerated Types</a>. <code>uuidv7()</code>: <a href="https://www.postgresql.org/docs/18/functions-uuid.html">PostgreSQL 18, UUID Functions</a>. JSON: <a href="https://www.postgresql.org/docs/17/datatype-json.html">JSON Types</a>. Alasan menyalin harga dan total adalah kesimpulan kami dari aturan toko, bukan kutipan sumber.</p></details>
 </section>
 
@@ -851,7 +851,7 @@ ERROR:  new row for relation "order_status_history" violates check constraint "o
 <p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
 <nav class="pager" aria-label="Pindah pelajaran">
 <a href="10-desain-termurah.html"><span>Sebelumnya</span>10. Desain termurah</a>
-<a href="../index.html#p12"><span>Berikutnya</span>12. Merancang API</a>
+<a href="12-merancang-api.html"><span>Berikutnya</span>12. Merancang API</a>
 </nav>
 </div>
 </article>
