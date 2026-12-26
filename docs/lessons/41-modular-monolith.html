@@ -532,7 +532,7 @@ GRANT USAGE ON SCHEMA
 SET LOCAL lock_timeout = '2s';
 ALTER TABLE stored_items SET SCHEMA warehouse;
 COMMIT;</pre>
-<p>Isi tabel tidak disalin. Index, constraint, dan sequence-nya ikut pindah, dan izin yang sudah diberikan pada tabelnya tetap berlaku. Perintah ini membutuhkan kunci penuh sebentar. <code>lock_timeout</code> membuatnya menyerah setelah dua detik daripada menahan antrean pembeli; alasannya ada di <a href="../index.html#p23">pelajaran 23</a>.</p>
+<p>Isi tabel tidak disalin. Index, constraint, dan sequence-nya ikut pindah, dan izin yang sudah diberikan pada tabelnya tetap berlaku. Perintah ini membutuhkan kunci penuh sebentar. <code>lock_timeout</code> membuatnya menyerah setelah dua detik daripada menahan antrean pembeli; alasannya ada di <a href="23-mengubah-struktur-tabel.html">pelajaran 23</a>.</p>
 <p>Kami memindahkan sembilan tabel, lalu menjalankan kode <a href="40-domain-driven-design-2.html">pelajaran 40</a> yang tidak diubah sama sekali. Hasilnya sama seperti sebelum pindah. Artinya, versi aplikasi yang lama tetap bisa dipakai kalau rilisnya harus dikembalikan. Tabel <code>customers</code> dibiarkan di <code>public</code>, karena akun adalah bagian umum.</p>
 <p class="note">Pastikan tidak ada dua tabel bernama sama di skema yang berbeda selama <code>search_path</code> masih lebar. PostgreSQL memakai yang pertama ditemukan, tanpa peringatan.</p>
 <h4>Hak akses: penjaga kedua</h4>

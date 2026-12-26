@@ -146,7 +146,7 @@ DETAIL:  Key (id)=(3) is still referenced from table "orders".</pre>
 <tr><td>Database utama</td><td>Profil, akun, pesanan</td><td>Dihapus atau dipindah oleh program</td></tr>
 <tr><td><a href="../index.html#p45">Replica</a></td><td>Salinan database</td><td>Ikut terhapus sendiri, biasanya dalam hitungan detik. Periksa kalau tertinggal.</td></tr>
 <tr><td><a href="29-cache.html">Cache</a> Redis</td><td>Ringkasan akun, <code>akun:3</code></td><td>Dihapus <b>setelah</b> database</td></tr>
-<tr><td><a href="../index.html#p28">File</a></td><td>Foto keluhan, bukti transfer</td><td>Dipindah ke arsip, dibuang bersama masa simpannya</td></tr>
+<tr><td><a href="28-menyimpan-file.html">File</a></td><td>Foto keluhan, bukti transfer</td><td>Dipindah ke arsip, dibuang bersama masa simpannya</td></tr>
 <tr><td><a href="25-log-metrik-dan-p99.html">Log</a> aplikasi</td><td>ID pelanggan, alamat IP</td><td>Habis sendiri dalam sekitar 30 hari</td></tr>
 <tr><td>Catatan akses</td><td>Staf mana membuka pelanggan nomor 3</td><td>Habis dalam 12 bulan. Isinya ID, tanpa nama.</td></tr>
 <tr><td><a href="42-tabel-antrean-di-postgresql.html">Antrean</a></td><td>Tugas email dan gudang</td><td>Tugas yang selesai dibersihkan. Pesannya membawa ID, bukan nama.</td></tr>
@@ -222,7 +222,7 @@ ALTER TABLE ordering.orders
 <p><code>orders_buyer_check</code> menjaga dua kesalahan. Data pembeli harus lengkap atau kosong seluruhnya, jadi tidak ada yang tertinggal separuh. Pesanan yang masih berjalan tidak bisa kehilangan alamatnya. Saat kami mengosongkan nama saja, database menjawab:</p>
 <pre>ERROR:  new row for relation "orders" violates check constraint
   "orders_buyer_check"</pre>
-<p><code>NOT VALID</code> membuat aturan ini berlaku untuk perubahan baru tanpa memeriksa seluruh tabel sambil menguncinya. Pemeriksaan data lama dijalankan terpisah dengan <code>VALIDATE CONSTRAINT</code>, seperti dijelaskan di <a href="../index.html#p23">Mengubah struktur tabel</a>. Bagian program yang membaca pesanan juga harus siap menerima pembeli kosong: tampilkan "Pembeli sudah dihapus".</p>
+<p><code>NOT VALID</code> membuat aturan ini berlaku untuk perubahan baru tanpa memeriksa seluruh tabel sambil menguncinya. Pemeriksaan data lama dijalankan terpisah dengan <code>VALIDATE CONSTRAINT</code>, seperti dijelaskan di <a href="23-mengubah-struktur-tabel.html">Mengubah struktur tabel</a>. Bagian program yang membaca pesanan juga harus siap menerima pembeli kosong: tampilkan "Pembeli sudah dihapus".</p>
 <h4>Akses terbatas</h4>
 <p>Tabel terpisah baru berguna kalau izinnya juga terpisah. Aplikasi toko (<code>shop_app</code>) tidak mendapat izin apa pun di sana:</p>
 <pre>-- Boleh menulis dan membuang arsip, tidak boleh membaca isinya.
