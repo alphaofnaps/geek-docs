@@ -19,7 +19,7 @@
 <div class="content">
 
 <section id="kasus"><h2>Kasus</h2>
-<p>Toko sudah buka dua minggu. Jumat pukul 16.40, Dimas memasang perubahan kecil: setelah memesan, pembeli mendapat tautan chat yang sudah berisi nomor pesanannya. Ia membuka katalog, semuanya tampil, lalu ia pulang. Pukul 19.10 Tika mengirim chat. Ia sudah menekan "Pesan" tiga kali, dan layarnya selalu berkata "Kami belum tahu apakah pesananmu masuk".</p>
+<p>Toko sudah buka dua minggu. Jumat pukul 16.40, Dimas memasang perubahan kecil: setelah memesan, pembeli mendapat tautan chat yang sudah berisi nomor pesanannya. Ia membuka katalog, semuanya tampil, lalu ia pulang. Pukul 19.10 Tika mengirim chat. Ia sudah tiga kali memuat ulang halaman dan menekan "Pesan". Layarnya selalu berkata "Kami belum tahu apakah pesananmu masuk".</p>
 <ul class="talk">
 <li><b>Bu Ratna</b><span>Sejak sore tidak ada yang berhasil memesan. Kembalikan saja ke yang kemarin.</span></li>
 <li><b>Dimas</b><span>Yang kemarin sudah tertimpa. Saya harus membuatnya lagi dari kode lama.</span></li>
@@ -326,6 +326,7 @@ fi
 
 exit "$failed"</pre>
 <p>Setiap baris menyebut status yang <b>diharapkan</b>. Pesanan kosong memang harus ditolak dengan 400. Itu membuktikan alamatnya hidup dan pemeriksaan isian bekerja, tanpa meninggalkan pesanan.</p>
+<p>Skrip ini memakai alamat API dari <a href="12-merancang-api.html">pelajaran 12</a>. Kalau <a href="13-halaman-web-interaktif.html">halaman toko</a> sudah ikut dirilis, tambahkan dua baris <code>check</code> untuk <code>/</code> dan <code>/checkout?item=1</code>. Keduanya harus menjawab 200.</p>
 <h4>Pesanan sungguhan di production?</h4>
 <p>Pesanan kosong tidak akan menemukan kesalahan Dimas, karena ditolak sebelum sampai ke <code>chatUrl</code>. Hanya pesanan lengkap yang menemukannya, tetapi pesanan lengkap mengurangi stok dan muncul di halaman admin. Pembagiannya:</p>
 <ul>
@@ -481,9 +482,9 @@ GAGAL  pesanan lengkap: 500, seharusnya 201</pre>
 <p>Skrip tidak tahu apakah hari ini hari yang tepat. Bagian ini dijawab orang, sebelum <code>release.sh</code> dijalankan di production:</p>
 <ol>
 <li><b>Isinya jelas.</b> <code>git log --oneline v1.0.0..v1.1.1</code> hanya berisi perubahan yang memang mau dirilis. Makin sedikit isinya, makin mudah mencari penyebab jika rusak.</li>
-<li><b>Sudah diperiksa.</b> <code>npm run check</code> dan test dari <a href="../index.html#p14">pelajaran 14</a> lulus.</li>
+<li><b>Sudah diperiksa.</b> <code>npm run check</code> dan test dari <a href="14-red-green-refactor.html">pelajaran 14</a> lulus.</li>
 <li><b>Konfigurasi siap.</b> Bandingkan <code>.env.example</code> dengan versi sebelumnya. Nama baru sudah diisi di staging <b>dan</b> production.</li>
-<li><b>Database aman.</b> Tidak ada perubahan tabel, atau versi lama terbukti tetap jalan dengannya. <a href="../index.html#p19">Backup</a> terakhir berhasil.</li>
+<li><b>Database aman.</b> Tidak ada perubahan tabel, atau versi lama terbukti tetap jalan dengannya. <a href="19-backup-database.html">Backup</a> terakhir berhasil.</li>
 <li><b>Jalan mundur siap.</b> <code>sudo docker image ls toko-app</code> masih menampilkan versi yang sekarang berjalan, dan kamu tahu nomornya.</li>
 <li><b>Staging lulus</b>, dengan <code>--order</code>, memakai image yang sama.</li>
 <li><b>Waktunya tepat</b>, dan kamu bisa menunggui satu jam sesudahnya.</li>
@@ -561,6 +562,7 @@ HAVING count(*) &gt; 1;
 <ul>
 <li><b>Pisahkan.</b> Ubah tabel lebih dulu, dengan cara yang masih cocok untuk versi lama. Setelah terbukti aman, baru rilis aplikasinya.</li>
 <li><b>Tambah dulu, hapus belakangan.</b> Kolom lama dihapus beberapa rilis kemudian, setelah tidak ada versi yang mungkin dituju saat mundur masih memakainya.</li>
+<li><b>Buat backup tepat sebelum mengubah tabel</b>, dengan cara di <a href="19-backup-database.html">pelajaran 19</a>. Makin baru backupnya, makin sedikit yang hilang jika terpaksa dipakai.</li>
 <li><b>Coba mundurnya di staging.</b> Setelah tabel diubah, jalankan versi lama di sana dengan <code>--order</code>, seperti yang kami lakukan.</li>
 </ul>
 <p>Cara mengganti nama kolom dengan aman, langkah demi langkah, ada di <a href="../index.html#p23">Mengubah struktur tabel</a>.</p>
@@ -790,7 +792,7 @@ docker image rm toko-app:1.0.0 toko-app:1.1.0</pre>
 <p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
 <nav class="pager" aria-label="Pindah pelajaran">
 <a href="17-menyiapkan-server.html"><span>Sebelumnya</span>17. Menyiapkan server</a>
-<a href="../index.html#p19"><span>Berikutnya</span>19. Backup database</a>
+<a href="19-backup-database.html"><span>Berikutnya</span>19. Backup database</a>
 </nav>
 </div>
 </article>

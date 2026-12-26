@@ -178,7 +178,7 @@ context.run(current, async () =&gt; {
 <p>Perhatikan <code>'close'</code>, bukan <code>'finish'</code>. <code>'finish'</code> hanya terjadi jika jawaban selesai dikirim. Pengunjung yang bosan lalu menutup halaman tidak akan tercatat, padahal justru mereka yang paling lama menunggu. Dengan <code>'close'</code>, mereka tercatat dengan <code>"aborted":true</code>:</p>
 <pre>{"time":"2030-12-01T12:37:27.850Z",...,"route":"/products",
  "ms":51,"db_calls":6,"db_ms":49,"wait_ms":0,"aborted":true}</pre>
-<p><code>request_id</code> ditulis langsung di baris ini, tidak diambil dari titipan. Dalam uji kami, saat pengunjung memutus sambungan, <code>'close'</code> terjadi di luar <code>context.run</code>, dan kodenya hilang dari log. Baris log ini juga baru muncul setelah request berakhir. Request yang macet tidak terlihat sampai salah satu pihak menyerah; batas waktunya dibahas di <a href="../index.html#p33">pelajaran 33</a>.</p>
+<p><code>request_id</code> ditulis langsung di baris ini, tidak diambil dari titipan. Dalam uji kami, saat pengunjung memutus sambungan, <code>'close'</code> terjadi di luar <code>context.run</code>, dan kodenya hilang dari log. Baris log ini juga baru muncul setelah request berakhir. Request yang macet tidak terlihat sampai salah satu pihak menyerah; batas waktunya dibahas di <a href="33-timeout-dan-retry.html">pelajaran 33</a>.</p>
 <p>Saat terjadi gangguan, tampilkan kode itu kepada pengunjung, tanpa rincian error-nya. Kami mematikan database di server uji, lalu membuka halaman produk:</p>
 <pre>$ curl -i http://localhost:3000/products/1
 HTTP/1.1 500 Internal Server Error
