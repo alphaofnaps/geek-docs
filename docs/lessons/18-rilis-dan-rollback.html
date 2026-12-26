@@ -513,7 +513,7 @@ OK     pesanan kosong ditolak
 <tr><td>Error baru di log yang belum kamu pahami</td><td>Rollback jika belum jelas dalam 10 menit</td></tr>
 <tr><td>Salah ketik, atau tampilan sedikit bergeser</td><td>Biarkan, perbaiki di versi berikutnya</td></tr>
 </table></div>
-<p>Kamu tidak perlu tahu penyebabnya untuk mundur. Cukup dua fakta: rusaknya mulai setelah rilis, dan versi lama tidak begitu. Mencari penyebabnya dengan tenang dibahas di <a href="../index.html#p15">Debugging</a>.</p>
+<p>Kamu tidak perlu tahu penyebabnya untuk mundur. Cukup dua fakta: rusaknya mulai setelah rilis, dan versi lama tidak begitu. Mencari penyebabnya dengan tenang dibahas di <a href="15-debugging.html">Debugging</a>.</p>
 <p>Sebelum mundur, simpan bukti dengan satu perintah. Log container ikut hilang saat containernya diganti:</p>
 <pre>sudo docker compose logs app &gt; ~/log-1.1.0.txt</pre>
 <h4>Setelah mundur, pekerjaan belum selesai</h4>
@@ -529,7 +529,7 @@ HAVING count(*) &gt; 1;
  recipient_name | jumlah |      nomor
 ----------------+--------+------------------
  Tika           |      3 | {1043,1044,1045}</pre>
-<p>Stok pancinya juga sudah turun tiga. Bu Ratna menanyakan lewat chat pesanan mana yang dimaksud, lalu membatalkan dua lainnya di halaman admin, agar stoknya kembali dan alasannya tercatat. <b>Jangan menghapus barisnya langsung di database.</b> Pembeli yang hanya mencoba sekali juga perlu dikabari, karena pesanannya ternyata masuk. Mencegah pesanan ganda sejak awal dibahas di <a href="../index.html#p34">pelajaran 34</a>.</p>
+<p>Stok pancinya juga sudah turun tiga. Bu Ratna menanyakan lewat chat pesanan mana yang dimaksud, lalu membatalkan dua lainnya di halaman admin, agar stoknya kembali dan alasannya tercatat. <b>Jangan menghapus barisnya langsung di database.</b> Pembeli yang hanya mencoba sekali juga perlu dikabari, karena pesanannya ternyata masuk. Mencegah pesanan ganda sejak awal dibahas di <a href="34-idempotency.html">pelajaran 34</a>.</p>
 <p>Terakhir, rapikan Git. Tag 1.1.0 dibiarkan, dan <code>main</code> harus kembali ke keadaan yang boleh dirilis: betulkan kodenya, atau batalkan dengan <code>git revert</code>. Kalau tidak, rilis berikutnya membawa kesalahan yang sama.</p>
 
 <h3 id="k-maju">Memperbaiki maju: kapan lebih baik daripada mundur</h3>
@@ -739,7 +739,7 @@ docker image rm toko-app:1.0.0 toko-app:1.1.0</pre>
 <tr><td>Tagihan server per bulan</td><td>Rp380 ribu</td><td>Rp380 ribu</td></tr>
 </table></div>
 <p>Permintaan Bu Ratna, "kembalikan saja ke yang kemarin", sekarang punya jawaban: bisa, selama versinya disimpan dan databasenya masih cocok. Menit dan jam di kolom tengah adalah estimasi cerita, sedangkan 13 detik diukur di server uji.</p>
-<p>Yang belum ada: orang lain yang memeriksa kode Dimas (<a href="../index.html#p21">pelajaran 21</a>), dan mesin yang menjalankan test, membuat image, serta merilisnya (<a href="../index.html#p22">pelajaran 22</a>).</p>
+<p>Yang belum ada: orang lain yang memeriksa kode Dimas (<a href="21-code-review.html">pelajaran 21</a>), dan mesin yang menjalankan test, membuat image, serta merilisnya (<a href="../index.html#p22">pelajaran 22</a>).</p>
 <p class="note"><b>Tentang uji ini</b>: servernya container Ubuntu 26.04 dengan SSH, Docker, dan Caddy tanpa HTTPS, di satu laptop. Prosesornya lebih cepat daripada VPS 1 vCPU, jadi waktu di servermu bisa lebih lama. Server uji kami memakai prosesor ARM, sehingga image-nya dibuat dengan <code>PLATFORM=linux/arm64</code>.</p>
 <details class="ref"><summary>Rujukan bagian ini</summary><p class="note">Nomor versi: <a href="https://semver.org/lang/id/">Pemversian Semantik</a>. Konfigurasi di luar kode: <a href="https://12factor.net/config">The Twelve-Factor App, Config</a>. Variabel wajib <code>:?</code>: <a href="https://docs.docker.com/reference/compose-file/interpolation/">Docker, Interpolation</a>. <code>--wait</code> dan <code>--wait-timeout</code>: <a href="https://docs.docker.com/reference/cli/docker/compose/up/">docker compose up</a>. Menunggu 10 detik sebelum dihentikan paksa: <a href="https://docs.docker.com/reference/cli/docker/container/stop/">docker container stop</a>. Image untuk prosesor lain: <a href="https://docs.docker.com/build/building/multi-platform/">Docker, Multi-platform builds</a>. Isi satu tag: <a href="https://git-scm.com/docs/git-archive">git archive</a>. Perubahan bentuk data dan rilis dua tahap: <a href="https://aws.amazon.com/builders-library/ensuring-rollback-safety-during-deployments/">AWS, Ensuring rollback safety during deployments</a>. Memisahkan perubahan tabel dari rilis aplikasi: <a href="https://martinfowler.com/bliki/BlueGreenDeployment.html">Martin Fowler, Blue Green Deployment</a>. Canary: <a href="https://martinfowler.com/bliki/CanaryRelease.html">Martin Fowler, Canary Release</a>. Versi kecil dan versi utama PostgreSQL: <a href="https://www.postgresql.org/docs/17/upgrading.html">PostgreSQL, Upgrading</a>.</p></details>
 </section>

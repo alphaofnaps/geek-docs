@@ -48,7 +48,7 @@ await showForm(response.ok
 <tr><th>Pilihan</th><th>Alasan dipilih</th><th>Konsekuensi</th><th>Di kasus ini</th></tr>
 <tr><td><b>Formulir HTML biasa tanpa JavaScript</b></td><td>Berjalan di hampir semua browser. Isian dan pesan error diatur di satu tempat, yaitu server.</td><td>Setiap kiriman memuat ulang halaman. Tombol bisa ditekan dua kali selagi menunggu.</td><td>Dicoba pertama</td></tr>
 <tr class="ideal"><td><b>HTML dari server ditambah sedikit TypeScript</b></td><td>Dasarnya tetap berjalan tanpa skrip. Skrip hanya menambah kenyamanan dan mencegah tekan dua kali.</td><td>Sebagian tampilan ditulis dua kali: di server dan di browser</td><td><b>Pilihan ideal</b>: sekitar dua hari kerja, tagihan server tidak naik</td></tr>
-<tr><td><b>Aplikasi satu halaman dengan React</b></td><td>Tampilan rumit yang sering berubah lebih mudah dijaga</td><td>HP mengunduh dan menjalankan lebih banyak skrip. Jika skripnya gagal, halamannya kosong lagi.</td><td>Belum perlu untuk satu formulir. Dibahas di <a href="../index.html#p24">pelajaran 24</a>.</td></tr>
+<tr><td><b>Aplikasi satu halaman dengan React</b></td><td>Tampilan rumit yang sering berubah lebih mudah dijaga</td><td>HP mengunduh dan menjalankan lebih banyak skrip. Jika skripnya gagal, halamannya kosong lagi.</td><td>Belum perlu untuk satu formulir. Dibahas di <a href="24-komponen-frontend-dengan-react.html">pelajaran 24</a>.</td></tr>
 <tr><td><b>Aplikasi HP</b></td><td>Bisa memakai kamera dan notifikasi, dan ikonnya ada di layar utama</td><td>Aplikasi terpisah untuk dibuat, diperiksa toko aplikasi, dan diperbarui. Pembeli harus memasangnya dulu.</td><td>Terlalu mahal untuk 20 pesanan per hari</td></tr>
 </table></div>
 <p>Untuk memilih, ajukan tiga pertanyaan:</p>
@@ -177,7 +177,7 @@ ${body}
 <tr><td>Skrip di browser</td><td><code>element.textContent = name</code></td><td><code>element.innerHTML = name</code></td></tr>
 </table></div>
 <p>Kami memasukkan teks tadi ke sebuah halaman dengan dua cara. Dengan <code>textContent</code>, seluruh tulisannya tampil apa adanya dan tidak ada yang dijalankan. Dengan <code>innerHTML</code>, kodenya berjalan.</p>
-<p><code>escapeHtml</code> mengganti <code>&lt;</code> menjadi <code>&amp;lt;</code> dan seterusnya. Tanda kutip ikut diganti, karena teksnya juga dipakai di dalam <code>value="..."</code>. Tanpa itu, nama yang memuat tanda kutip bisa keluar dari atributnya. Fungsi ini cukup untuk isi elemen dan atribut yang diapit kutip. Jangan memakainya untuk menaruh teks pengguna di dalam <code>&lt;script&gt;</code> atau di <code>href</code>. Serangan dan pertahanan lainnya dibahas di <a href="../index.html#p36">Keamanan dasar aplikasi</a>.</p>
+<p><code>escapeHtml</code> mengganti <code>&lt;</code> menjadi <code>&amp;lt;</code> dan seterusnya. Tanda kutip ikut diganti, karena teksnya juga dipakai di dalam <code>value="..."</code>. Tanpa itu, nama yang memuat tanda kutip bisa keluar dari atributnya. Fungsi ini cukup untuk isi elemen dan atribut yang diapit kutip. Jangan memakainya untuk menaruh teks pengguna di dalam <code>&lt;script&gt;</code> atau di <code>href</code>. Serangan dan pertahanan lainnya dibahas di <a href="36-keamanan-dasar-aplikasi.html">Keamanan dasar aplikasi</a>.</p>
 <p>Jangan membersihkan teksnya saat menyimpan. Simpan apa yang diketik pembeli, lalu amankan <b>saat menampilkan</b>. Nama seperti <code>D'Angelo</code> tetap utuh di database, dan tetap benar jika kelak dicetak di label kertas.</p>
 
 <h3 id="k-form">Formulir: validasi, pesan di dekat isian, dan isian yang tetap</h3>
@@ -365,7 +365,7 @@ async function addProducts(items: FormItem[]): Promise&lt;CheckoutItem[]&gt; {
   return rows;
 }</pre>
 <p><code>submitCheckout</code> memakai <code>parseNewOrder</code> dan <code>createOrder</code> yang sama dengan API. Aturannya hanya satu, dan pintunya dua. Status code-nya pun tetap jujur: 201 untuk pesanan tersimpan, 400 dan 409 untuk yang ditolak, walaupun isinya HTML.</p>
-<p>Jika halaman "Pesanan diterima" dimuat ulang, browser bertanya apakah formulirnya mau dikirim lagi. Kalau pembeli setuju, pesanannya menjadi dua. Pencegahannya di server dibahas di <a href="../index.html#p34">Idempotency</a>.</p>
+<p>Jika halaman "Pesanan diterima" dimuat ulang, browser bertanya apakah formulirnya mau dikirim lagi. Kalau pembeli setuju, pesanannya menjadi dua. Pencegahannya di server dibahas di <a href="34-idempotency.html">Idempotency</a>.</p>
 
 <h3 id="k-gagal">Tetap berguna saat JavaScript gagal</h3>
 <p>Jarang ada pembeli yang sengaja mematikan JavaScript. Yang sering terjadi, skripnya tidak sampai atau tidak jalan:</p>
@@ -617,7 +617,7 @@ function span(className: string, text: string): HTMLSpanElement {
 <ul>
 <li><b>Jawaban bisa tiba terbalik.</b> Pembeli memilih "Pisau", lalu cepat-cepat "Penyimpanan". Jika jawaban "Pisau" datang belakangan, layar menampilkan daftar yang salah. <code>turn</code> dan <code>latest</code> membuang jawaban yang sudah usang.</li>
 <li><b><code>history.replaceState</code></b> menyamakan alamat dengan yang tampil. Memuat ulang atau membagikan alamatnya memberi hasil yang sama.</li>
-<li><b><code>productItem</code> ditulis dua kali</b>, di server dan di sini. Itulah harga dari pilihan ini. Kalau tampilan yang disalin makin banyak, pertimbangkan <a href="../index.html#p24">React</a>.</li>
+<li><b><code>productItem</code> ditulis dua kali</b>, di server dan di sini. Itulah harga dari pilihan ini. Kalau tampilan yang disalin makin banyak, pertimbangkan <a href="24-komponen-frontend-dengan-react.html">React</a>.</li>
 </ul>
 <p>Kedua sisi memakai satu fungsi kecil, <code>src/browser/money.ts</code>. File ini tidak menyentuh halaman, sehingga server boleh ikut memakainya:</p>
 <pre>export function formatRupiah(amount: number): string {
@@ -821,7 +821,7 @@ function useStorage(action: () =&gt; void): void {
 <tr><td>Formulir HTML biasa</td><td>2</td></tr>
 <tr><td>Dengan TypeScript</td><td>1</td></tr>
 </table></div>
-<p>Ini mengurangi kejadiannya, bukan menghilangkannya. Pembeli bisa membuka dua tab, atau memesan lagi setelah koneksi putus. Jaminannya harus ada di server, dan itu bahan <a href="../index.html#p34">Idempotency</a>.</p>
+<p>Ini mengurangi kejadiannya, bukan menghilangkannya. Pembeli bisa membuka dua tab, atau memesan lagi setelah koneksi putus. Jaminannya harus ada di server, dan itu bahan <a href="34-idempotency.html">Idempotency</a>.</p>
 <div class="quote"><b>Dimas <span>Developer</span></b>Dulu saya kira tugas halaman selesai saat pesanannya berhasil. Ternyata sebagian besar kodenya mengurus yang tidak berhasil.</div>
 
 <h3 id="k-simpan">Menyimpan data di browser, dan yang tidak boleh</h3>

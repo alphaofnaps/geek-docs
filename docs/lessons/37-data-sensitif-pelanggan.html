@@ -1,0 +1,738 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>37. Data sensitif pelanggan (mengulang alur): siapa boleh melihat apa</title>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/site.js"></script>
+</head>
+<body>
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Babak 2: Toko ramai · Pelajaran 37 · Peran Utama: System Analyst</div>
+<h1>Data sensitif pelanggan (mengulang alur): siapa boleh melihat apa</h1>
+<p class="meta">Buka lagi bila perlu: <a href="08-menggali-kebutuhan.html">8. Menggali kebutuhan</a>, <a href="25-log-metrik-dan-p99.html">25. Log, metrik, dan p99</a>, <a href="36-keamanan-dasar-aplikasi.html">36. Keamanan dasar aplikasi</a></p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="kasus"><h2>Kasus</h2>
+<p>Tahun ke-3, sehari setelah celah di kotak pencarian ditutup. Rabu pagi, seorang staf gudang ragu dengan satu alamat kirim. Staf itu membuka halaman Pelanggan, memotret layarnya, lalu bertanya di grup chat gudang: "Yang nomor tiga ini masuk kecamatan mana?" Pertanyaannya terjawab dalam dua menit, dan paketnya berangkat.</p>
+<p>Fotonya memuat sepuluh pelanggan: nama, nomor HP, email, dan alamat. Grup itu juga berisi kurir dan dua orang yang sudah tidak bekerja di toko. Seseorang meneruskannya ke grup lain. Pukul 09.30, Pelanggan 79996 mengirim foto yang sama ke chat toko: "Kenapa nomor dan alamat saya ada di sini?"</p>
+<ul class="talk">
+<li><b>Dimas</b><span>Larang tangkapan layar, dan sembunyikan nomor HP di halaman itu. Sore ini selesai.</span></li>
+<li><b>Sari</b><span>Staf gudang hanya butuh satu alamat. Mengapa layarnya menampilkan semua pelanggan?</span></li>
+<li><b>Bayu</b><span>Kalau akun gudang ini dibobol, bukan sekadar difoto, berapa banyak yang bisa diambil?</span></li>
+<li><b>Bu Ratna</b><span>Berapa biayanya? Dan apa yang harus kita katakan kepada orang-orang di foto itu?</span></li>
+</ul>
+<p>Masih ada satu urusan dari kemarin. Lewat <a href="36-keamanan-dasar-aplikasi.html">celah pencarian</a>, seorang pelapor sempat membaca nama dan nomor HP Wulan, Hendra, dan Tika. Ketiganya belum diberi tahu.</p>
+</section>
+
+<section id="pilihan"><h2>Pilihan yang tersedia</h2>
+<p>Ini pilihan yang biasa dibahas tim, diurutkan kira-kira dari yang paling sedikit menambah biaya dan pekerjaan. Baris hijau adalah pilihan ideal untuk kasus ini.</p>
+<div class="scroll"><table>
+<tr><th>Pilihan</th><th>Alasan dipilih</th><th>Konsekuensi</th><th>Di kasus ini</th></tr>
+<tr><td><b>Melarang tangkapan layar</b></td><td>Gratis, dan berlaku hari ini</td><td>Tidak bisa ditegakkan. HP lain tetap bisa memotret layar, dan staf tetap butuh cara bertanya.</td><td>Tetap dijadikan aturan, tetapi bukan perlindungan</td></tr>
+<tr><td><b>Menyembunyikan di tampilan saja</b></td><td>Beberapa baris JavaScript, dan fotonya langsung lebih aman</td><td>Server tetap mengirim data lengkap. Siapa pun yang membuka tab Network bisa membacanya.</td><td>Dicoba pertama, tidak cukup</td></tr>
+<tr class="ideal"><td><b>Penyamaran di server, akses sesuai tugas, dan catatan akses</b></td><td>Data yang tidak dibutuhkan tidak pernah dikirim. Yang dibuka tercatat.</td><td>Kebutuhan tiap peran harus digali dulu, dan setiap alamat admin diperiksa ulang</td><td><b>Pilihan ideal</b></td></tr>
+<tr><td><b>Mengenkripsi semua kolom</b></td><td>File database yang dicuri tidak terbaca tanpa kunci</td><td>Aplikasi tetap membukanya untuk siapa pun yang meminta. Mencari dan mengurutkan menjadi sulit, dan kunci yang hilang berarti data hilang.</td><td>Menjawab ancaman yang berbeda. Dipakai untuk beberapa kolom saja.</td></tr>
+<tr><td><b>Aplikasi terpisah untuk gudang</b></td><td>Gudang mendapat layar yang pas, tanpa menu lain</td><td>Dua aplikasi yang harus dirawat. Tetap bocor jika API-nya mengirim semua pelanggan.</td><td>Belum perlu. Satu halaman khusus gudang sudah cukup.</td></tr>
+</table></div>
+<p>Untuk memilih, ajukan tiga pertanyaan:</p>
+<ol>
+<li>Data mana yang benar-benar dibutuhkan untuk tugas ini, dan untuk berapa orang?</li>
+<li>Kalau akunnya jatuh ke tangan orang lain, berapa banyak yang keluar?</li>
+<li>Kalau tetap bocor, bisakah kita menjawab data siapa, kapan, dan lewat siapa?</li>
+</ol>
+</section>
+
+<section id="coba"><h2>Coba yang termurah dulu</h2>
+<p>Usul Dimas bisa diuji dalam setengah jam. Di halaman Pelanggan, skrip mengganti angka tengah nomor HP dengan bintang. Lalu kamu meminta data yang sama langsung ke server, memakai cookie akun gudang:</p>
+<pre>$ curl -sS -b cookie-gudang \
+    'http://localhost:3002/admin/customers?limit=1&amp;page=79997'
+{"data":[{"id":4,"name":"Pelanggan 00004",
+  "email":"pelanggan00004@example.com",
+  "phone":"0000-0000-0004",
+  "address":"Jalan Contoh 5, Kota Contoh",...}]}</pre>
+<p>Bintangnya hanya ada di layar. Tab Network di browser memperlihatkan jawaban lengkap yang sama. Untuk menjawab Bayu, kamu menulis skrip yang membuka halaman itu satu per satu:</p>
+<div class="scroll"><table>
+<tr><th>Percobaan dengan akun gudang</th><th>Yang keluar</th></tr>
+<tr><td>Tangkapan layar, sesudah disembunyikan di tampilan</td><td>10 nama, email, dan alamat. Nomor HP tersamar.</td></tr>
+<tr><td>Tab Network, halaman yang sama</td><td>10 pelanggan, lengkap</td></tr>
+<tr><td>Skrip yang membaca semua halaman</td><td><b>80.000 pelanggan, lengkap, dalam 6 detik</b></td></tr>
+</table></div>
+<p>Lalu coba yang termurah berikutnya: kunci halaman itu untuk Bu Ratna saja, dengan <code>requireStaff(request, "owner")</code> dari pelajaran 35. Satu baris, dan akun gudang menerima 403. Namun gudang mengirim 500 paket per hari, dan setiap paket butuh alamat. Kalau semuanya harus ditanyakan ke Bu Ratna, tangkapan layar yang berikutnya datang dari Bu Ratna sendiri.</p>
+<p>Jadi kunci itu dipasang <b>sekarang</b> sebagai penahan, sambil membuat jalan yang benar untuk gudang.</p>
+<div class="quote"><b>Sari <span>System Analyst</span></b>Foto itu gejala. Staf gudang memakai satu-satunya layar yang kita berikan. Yang salah adalah kita tidak pernah bertanya apa yang dibutuhkan untuk mengirim satu paket.</div>
+<p class="note"><b>Angka 6 detik</b>: dua kali diukur di satu laptop, dengan data latihan toko ramai, 800 permintaan berisi 100 pelanggan. Di server sungguhan lamanya berbeda, tetapi tetap hitungan detik atau menit.</p>
+</section>
+
+<section id="konsep"><h2>Konsep: melindungi data pelanggan</h2>
+<p>Di <a href="35-login-dan-session.html">Login dan session</a>, kamu memastikan siapa yang datang. Di <a href="36-keamanan-dasar-aplikasi.html">Keamanan dasar aplikasi</a>, kamu menutup jalan orang luar. Di kasus ini tidak ada yang membobol apa pun. Orang yang sah melihat terlalu banyak. Peta isinya:</p>
+<div class="scroll"><table>
+<tr><th>Pertanyaan</th><th>Dibahas di</th></tr>
+<tr><td>Data apa yang kita punya, dan perlukah?</td><td>Mengenali data, Mengumpulkan seperlunya</td></tr>
+<tr><td>Bagaimana data itu boleh tampil?</td><td>Tiga kelompok aturan, Penyamaran di server</td></tr>
+<tr><td>Siapa boleh membuka yang mana?</td><td>Akses per peran dan per pesanan, Memeriksa setiap request</td></tr>
+<tr><td>Siapa yang sudah membukanya?</td><td>Catatan akses</td></tr>
+<tr><td>Lewat mana lagi data bisa keluar?</td><td>Log, ekspor, file, foto; Data uji; Data kartu</td></tr>
+<tr><td>Bagaimana kalau kabel, disk, atau backup dicuri?</td><td>Enkripsi</td></tr>
+<tr><td>Apa kewajiban toko?</td><td>UU PDP, Lapor kebocoran</td></tr>
+<tr><td>Bagaimana saat staf keluar?</td><td>Mencabut akses</td></tr>
+</table></div>
+<p>Contoh di halaman ini memakai data latihan toko ramai dan akun staf dari pelajaran 35. <code>ApiError</code>, <code>notFound</code>, <code>invalidInput</code>, dan <code>readJson</code> berasal dari <a href="12-merancang-api.html">pelajaran 12</a>.</p>
+
+<h3 id="k-kenali">Mengenali data: apa, di mana, untuk apa?</h3>
+<p><b>Data pribadi</b> adalah data tentang orang yang bisa dikenali, sendiri atau digabung dengan data lain. Nomor HP jelas termasuk. Riwayat belanja juga, begitu terhubung ke nama atau ID pelanggan. "Pelanggan 31187 membeli rak bumbu" tetap tentang satu orang selama kita bisa mencari siapa 31187.</p>
+<p>Kamu tidak bisa melindungi data yang tidak kamu ketahui ada. Jadi Sari membuat <b>daftar data</b> lebih dulu. Tabel database hanya sebagian isinya:</p>
+<div class="scroll"><table>
+<tr><th>Data</th><th>Untuk apa</th><th>Tersimpan di</th></tr>
+<tr><td>Nama, nomor HP, alamat</td><td>Mengirim pesanan</td><td>Database, label kertas, file untuk kurir, backup</td></tr>
+<tr><td>Email</td><td>Login, reset password</td><td>Database, layanan email, backup</td></tr>
+<tr><td>Riwayat pesanan</td><td>Mengirim, menjawab keluhan, pembukuan</td><td>Database, laporan, backup</td></tr>
+<tr><td>Password (hash), kode login, token session</td><td>Mengenali orangnya</td><td>Database, cookie</td></tr>
+<tr><td>Bukti transfer, foto barang rusak</td><td>Memeriksa pembayaran dan keluhan</td><td>Chat, folder file</td></tr>
+<tr><td>Alamat IP, jejak halaman</td><td>Mencari gangguan dan serangan</td><td>Log aplikasi, log server depan</td></tr>
+</table></div>
+<p>Cara mengisinya: ikuti satu pesanan dari formulir sampai paket diterima, dan catat setiap tempat datanya disalin. Tanyakan juga ke gudang dan keuangan. Spreadsheet pribadi dan grup chat tidak akan muncul di <code>\dt</code>.</p>
+<p>Daftar ini dipakai lagi saat ada yang bocor, dan saat pelanggan meminta datanya <a href="../index.html#p47">dihapus</a>. Perbarui setiap ada kolom, laporan, atau layanan baru.</p>
+
+<h3 id="k-seperlunya">Mengumpulkan seperlunya: yang tidak ada tidak bisa bocor</h3>
+<p>Untuk setiap isian, ajukan satu pertanyaan: "Pekerjaan apa yang gagal kalau data ini tidak ada?" Kalau jawabannya "mungkin berguna nanti", jangan diminta.</p>
+<div class="scroll"><table>
+<tr><th>Isian</th><th>Keputusan</th><th>Alasan</th></tr>
+<tr><td>Nama, nomor HP, alamat</td><td>Wajib</td><td>Paket tidak sampai tanpanya</td></tr>
+<tr><td>Email</td><td>Hanya untuk yang membuat akun</td><td>Pembeli tanpa akun tidak memerlukannya</td></tr>
+<tr><td>Tanggal lahir, untuk ucapan promo</td><td>Tidak diminta</td><td>Tidak ada pekerjaan yang gagal tanpanya</td></tr>
+<tr><td>Foto KTP</td><td>Tidak diminta</td><td>Tidak dibutuhkan untuk menjual wajan, dan sangat merugikan jika bocor</td></tr>
+<tr><td>Nomor rekening pembeli</td><td>Tidak disimpan</td><td>Diminta saat ada pengembalian dana saja, seperti di pelajaran 9</td></tr>
+</table></div>
+<p>Aturan ini berlaku juga <b>di dalam</b> toko. Gudang tidak butuh nama pembeli untuk mengambil barang dari rak. Laporan penjualan tidak butuh nomor HP. Setiap layar, query, dan file mengambil kolom yang diperlukannya saja.</p>
+<p>Seperlunya juga soal waktu. Tentukan kapan data berhenti dibutuhkan, lalu hapus. Data transaksi punya kewajiban simpan tersendiri, dan benturan keduanya dibahas di <a href="../index.html#p47">Hapus data pelanggan</a>.</p>
+
+<h3 id="k-aturan">Tiga kelompok: tidak pernah, disamarkan, sesuai tugas</h3>
+<p>Membuat aturan untuk setiap kolom melelahkan, dan kolom baru akan terlupa. Jadi setiap data dimasukkan ke salah satu dari tiga kelompok:</p>
+<div class="scroll"><table>
+<tr><th>Kelompok</th><th>Isinya</th><th>Aturan tampil</th></tr>
+<tr><td><b>Tidak pernah ditampilkan</b></td><td>Password, OTP, token, nomor kartu lengkap, CVV</td><td>Tidak muncul di layar, respons API, atau log. Token hanya dikirim ke pemiliknya saat login. Password disimpan sebagai hash Argon2id.</td></tr>
+<tr><td><b>Disamarkan</b></td><td>Nomor HP, email</td><td>Tampil sebagai <code>0000-****-0004</code> dan <code>w***@example.com</code>. Versi lengkap hanya untuk peran yang membutuhkannya, dan pembukaannya dicatat. Di log: ID pelanggan.</td></tr>
+<tr><td><b>Sesuai tugas</b></td><td>Alamat, riwayat pesanan</td><td>Hanya untuk peran terkait, dan hanya untuk pesanan yang ditanganinya</td></tr>
+</table></div>
+<p>Kalau sebuah kolom baru belum punya kelompok, kolom itu belum boleh tampil. Tuliskan kelompoknya di spesifikasi, bukan di kepala Dimas.</p>
+<p>Ini aturan desain toko, bukan bunyi undang-undang. Toko lain boleh memilih yang lebih ketat. Rumah sakit, misalnya, akan mencatat setiap kali alamat dibuka, dan memang harus lebih hati-hati.</p>
+
+<h3 id="k-samar">Penyamaran di server: jangan kirim yang tidak perlu</h3>
+<p><b>Penyamaran</b> (masking) berarti menampilkan sebagian data, cukup untuk mencocokkan tetapi tidak cukup untuk memakainya. Ini <code>src/privacy/mask.ts</code>:</p>
+<pre>// "0000-0000-0004" menjadi "0000-****-0004".
+export function maskPhone(phone: string): string {
+  const digits = phone.replace(/\D/g, "");
+  if (digits.length &lt; 9) return "****";
+  // Minimal empat angka selalu tertutup, juga untuk nomor pendek.
+  const start = digits.slice(0, Math.min(4, digits.length - 8));
+  return `${start}-****-${digits.slice(-4)}`;
+}
+
+// "wulan@example.com" menjadi "w***@example.com".
+export function maskEmail(email: string): string {
+  const at = email.lastIndexOf("@");
+  if (at &lt; 1) return "***";
+  return `${email[0]}***${email.slice(at)}`;
+}</pre>
+<div class="scroll"><table>
+<tr><th>Masuk</th><th>Keluar</th></tr>
+<tr><td><code>0000-0000-0004</code></td><td><code>0000-****-0004</code></td></tr>
+<tr><td><code>0000000004</code>, nomor pendek</td><td><code>00-****-0004</code></td></tr>
+<tr><td><code>0004</code></td><td><code>****</code></td></tr>
+<tr><td><code>wulan@example.com</code></td><td><code>w***@example.com</code></td></tr>
+</table></div>
+<p>Baris kedua penting. Aturan "tampilkan empat angka pertama dan terakhir" akan membuka delapan dari sepuluh angka. Kode ini selalu menutup empat. Jumlah bintang pada email juga tetap, sehingga panjang aslinya tidak terbaca.</p>
+<p>Fungsi itu dipakai <b>sebelum</b> JSON dikirim. Ini layar untuk staf layanan chat, di <code>src/admin/customers.ts</code>:</p>
+<pre>export async function searchCustomer(staff: Staff, phone: string) {
+  const found = await db.query&lt;Found&gt;(
+    `SELECT id, name, phone, email FROM customers
+     WHERE phone = $1`, [phone]);
+  const customer = found.rows[0];
+
+  await recordAccess({
+    staffId: staff.id, action: "search", reason: "complaint",
+    outcome: customer ? "allowed" : "denied", customerId: customer?.id,
+  });
+  if (!customer) throw notFound("Pelanggan tidak ditemukan");
+
+  const orders = await db.query(
+    `SELECT id::integer, status, total, created_at FROM orders
+     WHERE customer_id = $1 ORDER BY id DESC LIMIT 20`, [customer.id]);
+  return {
+    id: customer.id,
+    name: customer.name,
+    phone: maskPhone(customer.phone),
+    email: maskEmail(customer.email),
+    orders: orders.rows,
+  };
+}</pre>
+<ul>
+<li><b>Kolom disebut satu per satu</b>, di query dan di jawabannya. Dengan <code>SELECT *</code>, kolom baru ikut terkirim tanpa ada yang memutuskan.</li>
+<li><b>Tidak ada daftar pelanggan.</b> Staf harus memasukkan nomor lengkap yang disebut pelanggan, dan menerima paling banyak satu orang.</li>
+<li><b>Nomor dikirim lewat <code>POST</code>.</b> Dengan <code>?phone=...</code>, nomor itu tersimpan di riwayat browser dan log server.</li>
+</ul>
+<pre>$ curl -sS -b cookie-chat --json '{"phone":"0000-0000-0001"}' \
+    http://localhost:3002/admin/customers/search
+{"id":1,"name":"Wulan","phone":"0000-****-0001",
+ "email":"w***@example.com","orders":[{"id":180487,...},...]}</pre>
+<h4>Batas penyamaran</h4>
+<p>Data tersamar masih data pribadi. Nama <code>Wulan</code> di sebelah <code>0000-****-0001</code> tetap menunjuk satu orang, dan empat angka yang tertutup hanya punya 10.000 kemungkinan. Layar pencarian tadi bahkan bisa dipakai memeriksa tebakan satu per satu. Karena itu pencarian yang gagal ikut dicatat, dan <a href="36-keamanan-dasar-aplikasi.html#k-batas">jumlah permintaannya dibatasi</a>.</p>
+
+<h3 id="k-peran">Akses per peran dan per pesanan: siapa butuh apa?</h3>
+<p>Sari duduk satu jam di gudang, lalu bertanya ke keuangan dan staf chat. Pertanyaannya bukan "data apa yang diinginkan?", melainkan "ceritakan paket terakhir yang kamu kirim". Hasilnya menjadi satu tabel, dan Bu Ratna menyetujuinya:</p>
+<div class="scroll"><table>
+<tr><th>Data</th><th>Pemilik</th><th>Gudang</th><th>Layanan chat</th><th>Keuangan</th></tr>
+<tr><td>Isi pesanan</td><td>Semua</td><td>Yang menunggu dikirim</td><td>Pelanggan yang menghubungi</td><td>Tidak</td></tr>
+<tr><td>Total dan status bayar</td><td>Semua</td><td>Tidak</td><td>Pelanggan yang menghubungi</td><td>Semua</td></tr>
+<tr><td>Nama</td><td>Semua</td><td>Pesanan yang diambilnya</td><td>Pelanggan yang menghubungi</td><td>Pada pembayaran</td></tr>
+<tr><td>Nomor HP</td><td>Tersamar, dibuka dengan alasan</td><td>Lengkap, pesanan yang diambilnya</td><td>Tersamar</td><td>Tidak</td></tr>
+<tr><td>Email</td><td>Tersamar</td><td>Tidak</td><td>Tersamar</td><td>Tidak</td></tr>
+<tr><td>Alamat</td><td>Dibuka dengan alasan</td><td>Pesanan yang diambilnya</td><td>Tidak</td><td>Tidak</td></tr>
+<tr><td>Password, OTP, token, kartu</td><td><b>Tidak</b></td><td><b>Tidak</b></td><td><b>Tidak</b></td><td><b>Tidak</b></td></tr>
+</table></div>
+<p>Perhatikan bahwa Bu Ratna pun tidak otomatis melihat semuanya. Akun pemilik adalah sasaran paling menarik, jadi layarnya juga tersamar sampai dibuka dengan alasan.</p>
+<p>Peran saja belum cukup. Kalau setiap staf gudang boleh membuka setiap alamat, akun yang jatuh tetap membawa semua alamat. Jadi ada syarat kedua: <b>pesanan itu sedang ditanganinya</b>. Staf menekan "Ambil" di daftar, dan sejak itu alamatnya terbuka. Tabelnya, bersama peran baru <code>support</code> untuk layanan chat, yang juga ditambahkan ke tipe <code>Role</code>:</p>
+<pre>ALTER TABLE staff DROP CONSTRAINT staff_role_check;
+ALTER TABLE staff ADD CONSTRAINT staff_role_check
+  CHECK (role IN ('owner', 'warehouse', 'finance', 'support'));
+
+-- Siapa sedang mengerjakan pesanan ini. Satu pesanan, satu orang.
+CREATE TABLE order_handlers (
+  order_id bigint PRIMARY KEY REFERENCES orders (id),
+  staff_id integer NOT NULL REFERENCES staff (id),
+  taken_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX order_handlers_staff_id_idx ON order_handlers (staff_id);
+GRANT DELETE ON order_handlers TO shop_app;</pre>
+<p>Mengubah batasan pada tabel yang sedang dipakai punya caranya sendiri, dibahas di <a href="../index.html#p23">Mengubah struktur tabel</a>.</p>
+<p>Daftar gudang sekarang hanya berisi nomor pesanan dan barang. Fotonya boleh beredar tanpa merugikan pembeli:</p>
+<pre>$ curl -sS -b cookie-gudang \
+    http://localhost:3002/admin/orders/to-pack
+{"data":[...,{"id":249008,"mine":false,"items":[
+  {"name":"Rak bumbu","quantity":2},
+  {"name":"Produk 00577","quantity":1},...]},...]}</pre>
+<p>Mengambil pesanan ada di <code>src/admin/handlers.ts</code>:</p>
+<pre>const MAX_OPEN_ORDERS = 20;
+
+export async function takeOrder(
+  staff: Staff, orderId: number,
+): Promise&lt;void&gt; {
+  await withTransaction(async (client) =&gt; {
+    // Permintaan dari staf yang sama antre di sini.
+    await client.query(
+      "SELECT 1 FROM staff WHERE id = $1 FOR UPDATE", [staff.id]);
+    const open = await client.query&lt;{ count: number }&gt;(
+      `SELECT count(*)::integer AS count
+       FROM order_handlers h JOIN orders o ON o.id = h.order_id
+       WHERE h.staff_id = $1 AND o.status = 'paid'`, [staff.id]);
+    if (open.rows[0]!.count &gt;= MAX_OPEN_ORDERS) {
+      throw new ApiError(409, "too_many_open_orders",
+        `Selesaikan dulu ${MAX_OPEN_ORDERS} pesanan yang sudah diambil`);
+    }
+    const taken = await client.query(
+      `INSERT INTO order_handlers (order_id, staff_id)
+       SELECT id, $2 FROM orders WHERE id = $1 AND status = 'paid'
+       ON CONFLICT (order_id) DO NOTHING`, [orderId, staff.id]);
+    if (taken.rowCount === 0) {
+      throw new ApiError(409, "order_not_available",
+        "Pesanan ini sudah diambil atau tidak menunggu dikirim");
+    }
+  });
+}</pre>
+<p>Satu orang memegang paling banyak 20 pesanan yang belum dikirim. Kami mengirim 100 permintaan "Ambil" bersamaan dari satu akun: 20 berhasil dan 80 ditolak. <code>FOR UPDATE</code> dari <a href="16-transaction-database.html">pelajaran 16</a> membuat permintaan dari staf yang sama antre, sehingga batasnya tidak terlewati.</p>
+<p>Bandingkan dengan pertanyaan Bayu: dari 80.000 pelanggan dalam 6 detik menjadi paling banyak 20 alamat sekaligus. Pembobol yang sabar bisa mengirim pesanan lalu mengambil yang lain, tetapi itu mengubah status pesanan sungguhan dan meninggalkan jejak.</p>
+<h4>Dimas dan Bayu juga orang</h4>
+<p>Izin di aplikasi tidak berlaku bagi yang membuka database langsung. Pengguna <code>shop_read</code> dari <a href="19-backup-database.html">pelajaran 19</a>, yang dipakai Dimas untuk melihat-lihat, boleh membaca semua tabel. Sekarang tidak lagi:</p>
+<pre>REVOKE pg_read_all_data FROM shop_read;
+GRANT SELECT ON products, stock, orders, order_items, payments
+  TO shop_read;
+GRANT SELECT (id, created_at) ON customers TO shop_read;</pre>
+<pre>toko=&gt; SELECT phone FROM customers LIMIT 1;
+ERROR:  permission denied for table customers
+toko=&gt; SELECT count(id) FROM customers;
+ count
+-------
+ 80000</pre>
+<p>Menghitung pelanggan masih bisa, membaca nomornya tidak. Di rancangan pelajaran 11, <code>orders</code> juga memuat nama, nomor, dan alamat penerima. Di sana, beri izin per kolom untuk <code>orders</code> juga. Kalau suatu saat Dimas benar-benar perlu data lengkap untuk satu kasus, Bayu membukanya sebentar, dengan alasan tertulis.</p>
+
+<h3 id="k-periksa">Memeriksa setiap request: tombol yang hilang bukan kunci</h3>
+<p>Menghilangkan menu "Pelanggan" dari layar gudang tidak menutup alamatnya. Server harus bertanya di <b>setiap</b> request: siapa ini, apa perannya, dan apakah pesanan ini ditanganinya? Peran diperiksa di <code>src/server.ts</code>:</p>
+<pre>case "POST /admin/orders/{id}/contact": {
+  const staff = await requireStaff(request, "owner", "warehouse");
+  // ... baca alasannya, lalu panggil openContact
+}</pre>
+<p>Alasan dari Bu Ratna dibaca dari body dan harus salah satu pilihan yang ada. Untuk gudang, alasannya selalu <code>shipping</code>. Setelah itu, hubungan dengan pesanannya diperiksa di query, di <code>src/admin/contact.ts</code>:</p>
+<pre>export async function openContact(
+  staff: Staff, orderId: number, reason: Reason,
+): Promise&lt;Contact&gt; {
+  const found = await db.query&lt;Contact &amp; { customer_id: number }&gt;(
+    `SELECT c.id AS customer_id, c.name, c.phone, c.address
+     FROM orders o
+     JOIN customers c ON c.id = o.customer_id
+     LEFT JOIN order_handlers h ON h.order_id = o.id
+     WHERE o.id = $1
+       AND ($2 = 'owner'
+         OR ($2 = 'warehouse' AND h.staff_id = $3
+             AND o.status = 'paid'))`,
+    [orderId, staff.role, staff.id]);
+  const row = found.rows[0];
+
+  await recordAccess({
+    staffId: staff.id, action: "contact", reason, orderId,
+    outcome: row ? "allowed" : "denied", customerId: row?.customer_id,
+  });
+  if (!row) throw notFound("Pesanan tidak ditemukan");
+  return { name: row.name, phone: row.phone, address: row.address };
+}</pre>
+<p>Contoh ini mengambil kontak dari <code>customers</code>, karena data latihan menyimpannya di sana. Di rancangan <a href="11-merancang-tabel.html">pelajaran 11</a>, ambil <code>recipient_name</code>, <code>recipient_phone</code>, dan <code>shipping_address</code> dari <code>orders</code>, sebab penerima bisa berbeda dari pembeli.</p>
+<div class="scroll"><table>
+<tr><th>Percobaan</th><th>Jawaban</th></tr>
+<tr><td>Gudang 1 membuka kontak pesanan 249006, belum diambil</td><td>404</td></tr>
+<tr><td>Gudang 1 mengambilnya, lalu membuka lagi</td><td>204, lalu nama, nomor, dan alamat satu orang</td></tr>
+<tr><td>Gudang 2 mengambil pesanan yang sama</td><td>409 <code>order_not_available</code></td></tr>
+<tr><td>Gudang 2 membuka kontaknya</td><td>404</td></tr>
+<tr><td>Keuangan membuka kontaknya</td><td>403</td></tr>
+<tr><td>Bu Ratna membuka tanpa alasan</td><td>400</td></tr>
+<tr><td>Gudang 1 membuka lagi setelah pesanan dikirim</td><td>404</td></tr>
+</table></div>
+<p>403 dipakai jika fiturnya memang bukan untuk peran itu. 404 dipakai jika pesanannya tidak ada <b>atau</b> bukan miliknya, sehingga jawabannya tidak memberi petunjuk. Itu pola yang sama dengan <a href="36-keamanan-dasar-aplikasi.html#k-idor">IDOR di pelajaran 36</a>.</p>
+<p>Baris terakhir juga disengaja. Akses mengikuti tugas, dan tugasnya selesai saat paket diserahkan ke kurir. Paket yang kembali ditangani lewat Bu Ratna. Pesanan COD dikirim sebelum dibayar, jadi di toko sungguhan syarat <code>status = 'paid'</code> ditambah COD yang masih <code>pending_payment</code>. Data latihan tidak punya contohnya.</p>
+<p>Semua jawaban admin juga memakai <code>Cache-Control: no-store</code>, agar data satu orang tidak tersimpan di cache dan muncul untuk orang lain.</p>
+
+<h3 id="k-catat">Catatan akses: siapa membuka data siapa?</h3>
+<p>Kemarin dan hari ini, pertanyaan pertama selalu sama: "Data siapa saja yang sudah dilihat?" Log aplikasi untuk foto itu hanya berkata:</p>
+<pre>{"event":"request","method":"GET",
+ "path":"/admin/customers","status":200,"ms":9}</pre>
+<p>Tidak ada nama staf, dan tidak ada pelanggan yang tampil. <b>Catatan akses</b> (access log atau audit log) dibuat khusus untuk menjawabnya. Isinya siapa, kapan, data siapa, dan untuk apa:</p>
+<pre>-- Siapa membuka data siapa. Isi datanya sendiri tidak dicatat.
+CREATE TABLE customer_access_log (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  staff_id integer NOT NULL REFERENCES staff (id),
+  action text NOT NULL
+    CHECK (action IN ('contact', 'search', 'export')),
+  outcome text NOT NULL CHECK (outcome IN ('allowed', 'denied')),
+  reason text NOT NULL
+    CHECK (reason IN ('shipping', 'complaint', 'data_request')),
+  order_id bigint,
+  customer_id integer,
+  accessed_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX customer_access_log_customer_idx
+  ON customer_access_log (customer_id, accessed_at);
+CREATE INDEX customer_access_log_staff_idx
+  ON customer_access_log (staff_id, accessed_at);
+REVOKE UPDATE ON customer_access_log FROM shop_app;</pre>
+<p>Yang <b>tidak</b> ada di sana sama pentingnya: tidak ada nomor HP, alamat, atau kata pencarian. Kalau ikut ditulis, catatan ini menjadi salinan data pelanggan yang harus dijaga lagi. Alasannya dipilih dari daftar, karena kolom bebas cepat berisi "telepon Tika di 0000...".</p>
+<p>Fungsi penulisnya, di <code>src/privacy/access-log.ts</code>:</p>
+<pre>// Ditunggu sebelum data dikirim. Kalau gagal, datanya tidak keluar.
+export async function recordAccess(access: Access): Promise&lt;void&gt; {
+  await db.query(
+    `INSERT INTO customer_access_log
+       (staff_id, action, outcome, reason, order_id, customer_id)
+     VALUES ($1, $2, $3, $4, $5, $6)`,
+    [access.staffId, access.action, access.outcome, access.reason,
+      access.orderId ?? null, access.customerId ?? null]);
+}</pre>
+<p>Tiga keputusan di sini:</p>
+<ol>
+<li><b>Catat dulu, baru kirim.</b> Kami mencabut izin menulis ke tabel ini, lalu membuka kontak. Jawabannya 500, dan datanya tidak keluar. Untuk data pelanggan, itu lebih baik daripada terbuka tanpa jejak.</li>
+<li><b>Yang ditolak juga dicatat</b>, dan ditulis sebelum error dilempar. Jika keduanya berada dalam satu transaction, <code>ROLLBACK</code> akan ikut menghapus catatannya.</li>
+<li><b>Aplikasi tidak bisa mengubahnya.</b> <code>shop_app</code> boleh menambah dan membaca, tetapi <code>UPDATE</code> dan <code>DELETE</code> dijawab <code>permission denied</code>.</li>
+</ol>
+<p>Sekarang pertanyaan pelanggan 31187 bisa dijawab dengan satu query:</p>
+<pre>SELECT to_char(l.accessed_at, 'HH24:MI') AS wib, s.name,
+       l.action, l.order_id
+FROM customer_access_log l JOIN staff s ON s.id = l.staff_id
+WHERE l.customer_id = 31187 AND l.outcome = 'allowed'
+ORDER BY l.accessed_at LIMIT 2;</pre>
+<pre>  wib  |   name   | action  | order_id
+-------+----------+---------+----------
+ 16:05 | Gudang 1 | contact |   249006
+ 16:05 | Gudang 1 | export  |   249006</pre>
+<p>Jam di atas memakai <code>SET timezone = 'Asia/Jakarta'</code>. Seminggu sekali, Bu Ratna melihat ringkasannya: berapa pelanggan yang dibuka tiap orang, dan berapa yang ditolak. Staf dengan 200 pembukaan saat yang lain 60 belum tentu bersalah, tetapi layak ditanya.</p>
+<pre>SELECT s.name, count(DISTINCT l.customer_id) AS customers,
+       count(*) FILTER (WHERE l.outcome = 'denied') AS denied
+FROM customer_access_log l JOIN staff s ON s.id = l.staff_id
+WHERE l.accessed_at &gt; now() - interval '7 days'
+GROUP BY s.name ORDER BY customers DESC;</pre>
+<h4>Batasnya</h4>
+<ul>
+<li>Catatan ini berisi data tentang <b>staf</b>. Beri tahu mereka apa yang dicatat dan untuk apa. Hanya Bu Ratna dan Bayu yang membacanya.</li>
+<li>Bayu, sebagai pengguna <code>postgres</code>, tetap bisa mengubahnya. Salinan di tempat lain dibutuhkan jika itu menjadi masalah.</li>
+<li>Yang ditolak karena perannya (403) hanya muncul di log aplikasi. Kejadian keamanan lain yang wajib dicatat dibahas di <a href="../index.html#p38">OWASP Top 10</a>.</li>
+<li>Toko menyimpannya 12 bulan, lebih lama dari log aplikasi yang 30 hari, karena kebocoran sering baru ketahuan belakangan. Ini keputusan toko. Yang lama dihapus dengan pengguna database lain, bukan <code>shop_app</code>.</li>
+</ul>
+<div class="quote"><b>Bayu <span>DevOps</span></b>Catatan tidak menghentikan siapa pun. Gunanya baru terasa pukul sembilan pagi, saat ada yang bertanya "data siapa saja?" dan kita bisa menjawab dengan angka.</div>
+
+<h3 id="k-keluar">Jalan keluar lain: log, ekspor, file, tangkapan layar</h3>
+<p>Database sudah dijaga. Data yang sama masih bisa keluar lewat empat pintu lain.</p>
+<h4>Log</h4>
+<p>Yang boleh dan tidak boleh masuk log sudah ditetapkan di <a href="25-log-metrik-dan-p99.html#k-rahasia">pelajaran 25</a>: pakai ID, bukan nomor HP atau email. Periksa apakah aturan itu benar-benar dipatuhi. Perintah ini menghitung baris yang tampak seperti nomor HP atau email:</p>
+<pre>$ docker logs toko-app 2&gt;&amp;1 \
+  | grep -cE '0[0-9]{3}-?[0-9]{4}-?[0-9]{2,5}|[^" ]+@[^" ]+'
+0</pre>
+<p>Coba dulu dengan satu baris buatan yang memuat nomor, untuk memastikan polanya memang menangkapnya. Kami melakukannya, dan hasilnya naik. Alamat rumah tidak bisa ditemukan dengan pola seperti ini, jadi tetap baca kodenya.</p>
+<h4>Ekspor</h4>
+<p>Kurir meminta daftar alamat dalam file. Begitu diunduh, file itu keluar dari semua penjagaan tadi: tidak ada peran, tidak ada catatan, dan bisa diteruskan. Jadi batasi sejak dibuat. Ini <code>src/admin/shipping-export.ts</code>:</p>
+<pre>export async function exportShipping(staff: Staff): Promise&lt;string&gt; {
+  // Satu perintah: datanya tidak bisa keluar tanpa catatannya.
+  const found = await db.query&lt;Row&gt;(
+    `WITH mine AS (
+       SELECT o.id::integer AS order_id, c.id AS customer_id,
+              c.name, c.phone, c.address
+       FROM order_handlers h
+       JOIN orders o ON o.id = h.order_id
+       JOIN customers c ON c.id = o.customer_id
+       WHERE h.staff_id = $1 AND o.status = 'paid'
+     ), logged AS (
+       INSERT INTO customer_access_log
+         (staff_id, action, outcome, reason, order_id, customer_id)
+       SELECT $1, 'export', 'allowed', 'shipping', order_id, customer_id
+       FROM mine
+     )
+     SELECT order_id, name, phone, address FROM mine
+     ORDER BY order_id`, [staff.id]);
+
+  const lines = found.rows.map((row) =&gt;
+    [String(row.order_id), row.name, row.phone, row.address]
+      .map(csvCell).join(","));
+  return ["order_id,name,phone,address", ...lines].join("\r\n") + "\r\n";
+}
+
+// Teks berawalan =, +, -, @ bisa dibaca spreadsheet sebagai rumus.
+function csvCell(text: string): string {
+  const safe = /^[=+\-@\t\r\n]/.test(text) ? `'${text}` : text;
+  return `"${safe.replaceAll('"', '""')}"`;
+}</pre>
+<ul>
+<li>Isinya hanya pesanan yang diambil staf itu, dengan empat kolom. Tidak ada email dan total.</li>
+<li>Satu perintah SQL membaca data dan menulis satu catatan per pelanggan. Kalau pencatatannya gagal, filenya juga gagal dibuat. Kami mengujinya dengan cara yang sama.</li>
+<li><code>csvCell</code> melindungi orang yang membuka file. Pembeli bernama <code>=1+1</code> menjadi <code>'=1+1</code>, sehingga spreadsheet umumnya membacanya sebagai teks, bukan rumus. Perlindungan ini bisa hilang jika filenya disimpan ulang oleh Excel.</li>
+<li>Kirim ke kurir lewat jalur yang disepakati, bukan grup, lalu hapus dari laptop setelah paketnya diserahkan.</li>
+</ul>
+<h4>File unggahan</h4>
+<p>Bukti transfer memuat nama dan nomor rekening. Foto barang rusak sering memuat label alamat. Foto dari HP juga bisa menyimpan lokasi pengambilan di dalam filenya, yang disebut <b>EXIF</b>. Kami membuat satu foto dengan lokasi, lalu menyimpannya ulang dengan library <code>sharp</code>:</p>
+<pre>import sharp from "sharp";
+
+const clean = await sharp(original).rotate().jpeg().toBuffer();</pre>
+<div class="scroll"><table>
+<tr><th>File</th><th>Lokasi di dalamnya</th></tr>
+<tr><td>Asli</td><td>7° lintang selatan, 110° 25' bujur timur</td></tr>
+<tr><td>Setelah disimpan ulang</td><td>Tidak ada</td></tr>
+</table></div>
+<p>Secara bawaan, <code>sharp</code> membuang data tambahan itu. <code>rotate()</code> tanpa angka memutar gambar sesuai arah kameranya lebih dulu, karena petunjuk arah itu ikut terbuang.</p>
+<p>Foto dari pelanggan tidak boleh berada di folder publik bersama foto produk. Simpan di tempat tertutup, dan kirimkan lewat alamat yang memeriksa peran, seperti <code>openContact</code>. Tempat penyimpanan dan tautan sementara dibahas di <a href="../index.html#p28">Menyimpan file</a>.</p>
+<h4>Tangkapan layar</h4>
+<p>Tidak ada kode yang bisa mencegah orang memotret layar. Yang bisa kita atur adalah isinya:</p>
+<ul>
+<li><b>Layar yang sering dibuka tidak memuat data pembeli.</b> Kontak satu orang baru muncul setelah ditekan, dan hanya satu.</li>
+<li><b>Ada cara bertanya yang aman.</b> Staf menulis "pesanan 249006, kecamatannya apa?" Yang berwenang membukanya sendiri.</li>
+<li><b>Aturannya pendek:</b> jangan kirim layar berisi data pelanggan ke chat, termasuk ke Dimas saat melaporkan bug. Pakai nomor pesanan.</li>
+<li><b>Grup punya daftar anggota yang dirawat.</b> Yang sudah keluar dari toko, keluar juga dari grup.</li>
+</ul>
+<p>Karena itu usul pertama Dimas tetap dipakai. Larangan bekerja kalau jalan yang benar juga tersedia dan lebih mudah.</p>
+
+<h3 id="k-uji">Data uji: jangan memindahkan data asli ke laptop</h3>
+<p>Menyalin database production ke staging terasa praktis. Akibatnya, 80.000 pelanggan pindah ke tempat dengan password lemah, tanpa catatan akses, dan di laptop yang bisa tertinggal di kafe. Tombol uji di sana juga bisa mengirim email sungguhan.</p>
+<div class="scroll"><table>
+<tr><th>Cara</th><th>Kapan</th></tr>
+<tr><td><b>Data buatan</b>, dari skrip</td><td>Pilihan utama. Data latihan kursus ini dibuat begitu: 80.000 pelanggan karangan, dan hasilnya selalu sama.</td></tr>
+<tr><td>Salinan yang disamarkan</td><td>Saat bug hanya muncul dengan bentuk data asli. Samarkan di server, sebelum file keluar.</td></tr>
+<tr><td>Salinan asli</td><td>Tidak untuk pengujian. Pengecualiannya uji pemulihan backup, di tempat yang dijaga seketat production, lalu dihapus.</td></tr>
+</table></div>
+<p>Menyamarkan salinan berarti mengganti <b>semua</b> kolom yang mengenali orang:</p>
+<pre>UPDATE customers SET
+  name = 'Pelanggan ' || id,
+  email = 'pelanggan' || id || '@example.com',
+  phone = regexp_replace(lpad(id::text, 12, '0'),
+    '(.{4})(.{4})(.{4})', '\1-\2-\3'),
+  address = 'Jalan Contoh ' || id || ', Kota Contoh';</pre>
+<p><b>Hati-hati:</b> perintah ini mengganti seluruh pelanggan. Jalankan hanya pada salinan, setelah memeriksa nama server dan database di prompt. Kami menjalankannya pada tabel salinan.</p>
+<p>Hasilnya tetap belum anonim. ID-nya sama dengan production, dan riwayat belanjanya asli. Catatan bebas, file unggahan, tabel session, dan penerima di <code>orders</code> juga perlu dibersihkan. Kalau ragu, kembali ke data buatan.</p>
+
+<h3 id="k-kartu">Data kartu: biarkan penyedia pembayaran yang memegang</h3>
+<p>Nomor kartu bisa langsung dipakai berbelanja oleh pencurinya. Industri kartu punya standar sendiri untuk siapa pun yang menyentuhnya, bernama <b>PCI DSS</b>. Standar itu berlaku lewat perjanjian dengan bank dan merek kartu, bukan undang-undang.</p>
+<p>Jalan termurah dan teraman bagi toko: jangan pernah menerimanya. Pembeli mengisi kartu di halaman penyedia pembayaran, dan toko hanya menerima hasilnya.</p>
+<div class="scroll"><table>
+<tr><th>Data</th><th>Di toko</th></tr>
+<tr><td>Nomor kartu lengkap</td><td>Tidak pernah diterima, dicatat, atau disimpan</td></tr>
+<tr><td>CVV</td><td>Sama. Menurut PCI DSS, CVV tidak boleh disimpan setelah pembayaran disetujui, walaupun dienkripsi dan walaupun pelanggan mengizinkan.</td></tr>
+<tr><td>Nomor referensi penyedia, misalnya <code>PAY-00000001</code></td><td>Disimpan, untuk mencocokkan pembayaran</td></tr>
+<tr><td>Empat angka terakhir, jika dikirim penyedia</td><td>Boleh ditampilkan: "kartu berakhiran 1234"</td></tr>
+</table></div>
+<p>Memakai halaman penyedia mengurangi kewajiban toko, tidak menghilangkannya. Halaman toko yang mengarahkan ke sana tetap harus aman. Saat ini Sudut Dapur hanya menerima transfer, e-wallet, dan COD, jadi aturan ini disiapkan sebelum kartu dibuka.</p>
+<p>Kalau pelanggan mengirim foto kartunya lewat chat, jangan diteruskan. Hapus fotonya, lalu beri tahu pelanggan bahwa toko tidak memerlukannya.</p>
+
+<h3 id="k-enkripsi">Enkripsi: saat dikirim dan saat disimpan</h3>
+<p>Enkripsi mengubah data menjadi bentuk yang hanya terbaca oleh pemegang kunci. Pertanyaannya selalu: "dicuri lewat mana?"</p>
+<div class="scroll"><table>
+<tr><th>Yang terjadi</th><th>HTTPS dan TLS</th><th>Enkripsi disk</th><th>Enkripsi kolom</th><th>Aturan akses</th></tr>
+<tr><td>Jaringan disadap</td><td><b>Menolong</b></td><td>Tidak</td><td>Tidak untuk jawaban API</td><td>Tidak</td></tr>
+<tr><td>Disk atau file database dicuri</td><td>Tidak</td><td><b>Menolong</b> jika kuncinya tidak ikut</td><td><b>Menolong</b> jika kuncinya tidak ikut</td><td>Tidak</td></tr>
+<tr><td>SQL injection</td><td>Tidak</td><td>Tidak</td><td>Kolom itu saja</td><td>Mengurangi</td></tr>
+<tr><td>Akun gudang dipakai orang lain</td><td>Tidak</td><td>Tidak</td><td>Tidak</td><td><b>Menolong</b></td></tr>
+<tr><td>Staf memotret layar</td><td>Tidak</td><td>Tidak</td><td>Tidak</td><td>Mengurangi isinya</td></tr>
+</table></div>
+<p>Dua baris terakhir adalah kasus kita. Itu sebabnya mengenkripsi semua kolom tidak menjawabnya: aplikasi punya kuncinya, dan dengan patuh membukakan data untuk halaman Pelanggan.</p>
+<h4>Saat dikirim</h4>
+<p>Pembeli ke toko sudah memakai <a href="03-cara-kerja-web.html">HTTPS</a>, dan halaman admin lewat SSH. Yang sering terlewat adalah jalur <b>aplikasi ke database</b>, karena sejak Babak 2 keduanya berada di server berbeda. Di sisi PostgreSQL, nyalakan <code>ssl</code> dan ganti <code>host</code> menjadi <code>hostssl</code> di <code>pg_hba.conf</code>. Di sisi aplikasi, minta servernya diperiksa:</p>
+<pre>DATABASE_URL=postgres://shop_app:PASSWORD@db:5432/toko
+  ?sslmode=verify-full&amp;sslrootcert=/etc/toko/db-ca.crt</pre>
+<p>Tulis keduanya dalam satu baris. Hasil uji kami dengan library <code>pg</code>:</p>
+<div class="scroll"><table>
+<tr><th>Cara menyambung</th><th>Hasil</th></tr>
+<tr><td>Tanpa <code>sslmode</code>, server memakai <code>hostssl</code></td><td>Ditolak: <code>no encryption</code></td></tr>
+<tr><td><code>sslmode=no-verify</code></td><td>Tersambung dan terenkripsi, tetapi server palsu pun diterima</td></tr>
+<tr><td><code>verify-full</code> dengan sertifikat CA</td><td>Tersambung, TLSv1.3</td></tr>
+<tr><td><code>verify-full</code>, nama server tidak cocok</td><td>Ditolak</td></tr>
+</table></div>
+<p>Periksa sambungan yang sedang berjalan dengan <code>SELECT ssl, version FROM pg_stat_ssl</code>.</p>
+<h4>Saat disimpan</h4>
+<ul>
+<li><b>Backup</b> dienkripsi sebelum keluar dari server, dan kunci rahasianya disimpan di tempat lain. Itu sudah berjalan sejak <a href="19-backup-database.html#k-kunci">pelajaran 19</a>.</li>
+<li><b>Disk</b> laptop dan server: nyalakan enkripsi bawaannya. Ini menolong saat perangkatnya hilang, bukan saat sistemnya sedang berjalan.</li>
+<li><b>Kolom</b> tertentu: hanya yang sangat merugikan jika terbaca dan tidak pernah dicari, seperti <code>totp_secret</code> di pelajaran 35. Kuncinya di <code>.env</code>, tidak di database.</li>
+<li><b>Password</b> tidak dienkripsi, tetapi di-hash, karena tidak ada yang perlu membacanya lagi.</li>
+</ul>
+
+<h3 id="k-uu">UU PDP: apa yang diminta dari toko?</h3>
+<p>UU Nomor 27 Tahun 2022 tentang Pelindungan Data Pribadi (<b>UU PDP</b>) sudah berlaku. Toko adalah <b>pengendali data</b>: pihak yang menentukan untuk apa data dipakai. Pelanggan adalah pemiliknya, yang di undang-undang disebut subjek data. Bagian yang mengubah cara kita membuat sistem:</p>
+<div class="scroll"><table>
+<tr><th>Isi aturannya</th><th>Pasal</th><th>Di toko</th></tr>
+<tr><td>Pengendali data wajib mencegah akses tidak sah</td><td>39</td><td>Peran, syarat pesanan, dan pencabutan akses</td></tr>
+<tr><td>Seluruh kegiatan pemrosesan data pribadi wajib direkam</td><td>31</td><td>Daftar data, ditambah catatan akses</td></tr>
+<tr><td>Permintaan perbaikan data dipenuhi paling lambat 3 x 24 jam sejak diterima</td><td>30</td><td>Permintaan dicatat dengan jam masuknya</td></tr>
+<tr><td>Akses atas data dan rekam jejak pemrosesannya diberikan paling lambat 3 x 24 jam</td><td>32</td><td>Alasan <code>data_request</code>, dan data satu orang bisa dicari</td></tr>
+<tr><td>Jika persetujuan ditarik, pemrosesan dihentikan paling lambat 3 x 24 jam</td><td>40</td><td>Persetujuan promosi disimpan terpisah dari pesanan</td></tr>
+<tr><td>Data dihapus antara lain jika tidak lagi diperlukan atau diminta pemiliknya, dan penghapusan itu diberitahukan</td><td>43, 45</td><td><a href="../index.html#p47">Hapus data pelanggan</a></td></tr>
+<tr><td>Pemrosesan oleh prosesor atas perintah toko tetap tanggung jawab toko</td><td>51</td><td>Daftar layanan luar yang menerima data, misalnya layanan email</td></tr>
+<tr><td>Jika pelindungan data gagal, pemiliknya dan lembaga diberi tahu</td><td>46</td><td>Bagian berikutnya</td></tr>
+</table></div>
+<p>Kolom kanan adalah pilihan desain kami, bukan bunyi pasalnya. Punya tabel <code>customer_access_log</code> tidak otomatis berarti toko sudah memenuhi Pasal 31.</p>
+<p>Aturan pelaksananya, PP 33/2026, mulai berlaku 16 Januari 2027. Sebelum memakai halaman ini di tempat kerja, baca naskah resmi yang berlaku saat itu.</p>
+<p class="note"><b>Bukan nasihat hukum.</b> Halaman ini membantu kamu tahu kapan harus bertanya. Keputusan tentang kewajiban perusahaan diambil bersama orang yang memahami hukumnya. <b>Prosesor</b>: pihak yang memproses data atas perintah pengendali.</p>
+
+<h3 id="k-lapor">Lapor kebocoran: 3 x 24 jam</h3>
+<p>Menurut Pasal 46, jika pelindungan data gagal, pemberitahuan <b>tertulis</b> dikirim paling lambat 3 x 24 jam kepada <b>pemilik data dan lembaga</b>. Isinya minimal data yang terungkap, kapan dan bagaimana, serta upaya penanganan dan pemulihan. Dalam hal tertentu masyarakat juga diberi tahu.</p>
+<p>"Bocor" tidak harus berarti dibobol. Tiga orang terbaca lewat kotak pencarian, dan sepuluh orang tersebar lewat foto. Sari dan Bu Ratna memperlakukan keduanya sebagai kegagalan pelindungan. Karena itu ada dua tenggat:</p>
+<div class="scroll"><table>
+<tr><th>Kejadian</th><th>Pertama diketahui</th><th>Tenggat toko</th></tr>
+<tr><td>Kotak pencarian: Wulan, Hendra, Tika</td><td>Selasa 16.00</td><td>Jumat 16.00</td></tr>
+<tr><td>Foto di grup chat: sepuluh pelanggan</td><td>Rabu 09.30</td><td>Sabtu 09.30</td></tr>
+</table></div>
+<p>Pasal 46 tidak menyebut sejak kapan waktunya dihitung. Toko memilih yang paling hati-hati: sejak <b>pertama kali diketahui</b>, dan malam serta hari libur ikut dihitung. Jangan menunggu penyelidikan selesai. Kirim yang sudah pasti, sebutkan yang belum, lalu susulkan sisanya.</p>
+<h4>Yang dikerjakan, berurutan</h4>
+<ol>
+<li><b>Catat jamnya.</b> Kapan diketahui, dari siapa, dan siapa yang memimpin. Di sini Sari.</li>
+<li><b>Hentikan.</b> Halaman Pelanggan dikunci. Foto dihapus dari grup, dan admin grup lain diminta menghapusnya. Mintalah konfirmasi, tetapi jangan berjanji fotonya sudah hilang.</li>
+<li><b>Simpan bukti</b> di satu tempat tertutup: satu salinan foto, potongan log, dan jamnya. Bukti itu juga data pribadi, jadi jangan dikirim ke grup lain.</li>
+<li><b>Tentukan siapa yang terdampak.</b> Tiga orang dari jejak query kemarin, sepuluh orang dari foto.</li>
+<li><b>Putuskan dan kirim.</b> Bu Ratna menyetujui isi pemberitahuan ke pemilik data dan ke lembaga.</li>
+<li><b>Catat semua yang dilakukan</b>, termasuk alasan setiap keputusan.</li>
+</ol>
+<p>Lembaga penerima dan cara melapornya bisa berubah, dan bahan kursus ini tidak bisa memastikannya untuk hari kamu membacanya. Cari di pengumuman resmi pemerintah <b>sebelum</b> ada kejadian, lalu simpan alamatnya di catatan tim. Mencarinya dengan jam yang berjalan jauh lebih sulit.</p>
+<h4>Surat untuk Wulan, Hendra, dan Tika</h4>
+<p>Dikirim satu per satu ke email masing-masing, bukan satu email dengan tiga penerima. Itu akan membocorkan data sekali lagi.</p>
+<pre>Kepada: Wulan
+Perihal: Nama dan nomor HP-mu sempat terbaca
+
+Hai Wulan,
+
+Nama dan nomor HP-mu sempat terbaca oleh
+orang yang tidak berhak. Kami minta maaf.
+
+DATA YANG TERUNGKAP
+Nama dan nomor HP. Kami tidak menemukan
+tanda bahwa alamat atau password ikut
+terbaca.
+
+KAPAN DAN BAGAIMANA
+Kami mengetahuinya Selasa pukul 16.00.
+Kesalahan di kotak pencarian toko
+menampilkan data pelanggan. Orang yang
+menemukannya melapor kepada kami.
+
+YANG SUDAH DILAKUKAN
+Pencarian dimatikan hari itu juga, lalu
+diperbaiki dan diuji. Sekarang pencarian
+tidak punya akses ke data pelanggan.
+
+YANG BELUM PASTI
+Catatan kami terbatas. Kami tidak bisa
+menjamin tidak ada orang lain yang pernah
+melihatnya.
+
+YANG BISA KAMU LAKUKAN
+Waspadai telepon atau pesan yang mengaku
+dari toko. Kami tidak pernah meminta
+password atau kode OTP.
+
+Pertanyaan: keamanan@toko.example.com
+Sudut Dapur</pre>
+<p>Untuk sepuluh pelanggan di foto, bagian tengahnya berbeda: yang terungkap adalah nama, nomor HP, email, dan alamat; caranya lewat tangkapan layar staf di grup chat; dan yang dilakukan adalah penghapusan serta perubahan layar gudang. Orang yang alamat rumahnya tersebar perlu tahu bahwa alamatnya tersebar.</p>
+<div class="scroll"><table>
+<tr><th>Hindari</th><th>Mengapa</th><th>Tulis</th></tr>
+<tr><td>"Data Anda aman bersama kami"</td><td>Tidak benar, dan pembaca tahu itu</td><td>Apa yang terungkap, dengan nama datanya</td></tr>
+<tr><td>"Tidak ada yang menyalahgunakan"</td><td>Kita tidak bisa mengetahuinya</td><td>"Kami belum menemukan tanda penyalahgunaan"</td></tr>
+<tr><td>"Akibat kelalaian staf gudang"</td><td>Menyalahkan orang, padahal sistemnya yang membuka data</td><td>"Halaman kami menampilkan lebih banyak data dari yang diperlukan"</td></tr>
+<tr><td>Menulis lengkap nomor yang bocor</td><td>Menambah satu salinan lagi</td><td>"Nomor HP-mu", atau versi tersamar</td></tr>
+</table></div>
+<p>Pemberitahuan ke lembaga memuat isi yang sama tanpa nama pelanggan yang tidak diminta: jenis data, jumlah orang, waktu, cara, penanganan, dan orang yang bisa dihubungi. Kejadian yang disebabkan penyerang, seperti server yang dikunci, punya langkah tambahan di <a href="../index.html#p50">Menahan serangan</a>.</p>
+<div class="quote"><b>Bu Ratna <span>Pemilik toko</span></b>Saya lebih suka mereka mendengarnya dari saya daripada dari grup chat. Yang membuat pelanggan pergi bukan surat ini, tetapi kalau ketahuan kita diam.</div>
+
+<h3 id="k-cabut">Mencabut akses: saat staf keluar atau pindah tugas</h3>
+<p>Dua mantan staf masih berada di grup gudang. Mereka tidak berniat buruk, hanya tidak pernah dikeluarkan. Akses menumpuk diam-diam, karena memberi akses ada yang meminta, sedangkan mencabutnya tidak ada yang menagih.</p>
+<p>Di pelajaran 35, <code>disableStaff</code> menonaktifkan akun dan menghapus session-nya. Sekarang pesanan yang sedang dipegangnya juga dilepas, agar bisa diambil orang lain:</p>
+<pre>BEGIN;
+UPDATE staff SET is_active = false WHERE id = 3;
+DELETE FROM sessions WHERE staff_id = 3;
+DELETE FROM order_handlers h USING orders o
+WHERE h.staff_id = 3 AND o.id = h.order_id
+  AND o.status = 'paid';
+COMMIT;</pre>
+<p>Dalam uji kami, akun Gudang 2 sedang memegang 20 pesanan. Setelah perintah itu, semuanya terlepas, dan cookie lamanya dijawab 401 di request berikutnya. Baris di <code>staff</code> tidak dihapus, karena catatan akses masih menunjuk ke sana.</p>
+<p>Akun toko hanya satu dari banyak pintu. Pakai daftar ini di <b>hari terakhir</b> orangnya bekerja:</p>
+<ul>
+<li>Akun staf dan session-nya.</li>
+<li>Kunci SSH dan akun di server.</li>
+<li>Akun GitHub, penyedia server, penyedia pembayaran, dan layanan email.</li>
+<li>Grup chat, folder bersama, dan spreadsheet.</li>
+<li>Password atau kunci yang pernah diketahui bersama: diganti, bukan hanya dilupakan.</li>
+<li>File pelanggan di HP dan laptop pribadinya: diminta dihapus. Laptop toko dikembalikan.</li>
+</ul>
+<p>Pindah tugas diperlakukan sama: cabut yang lama, lalu beri yang baru. Setiap tiga bulan, Bu Ratna membaca daftar staf aktif dan bertanya untuk setiap nama, "Masih perlu?"</p>
+
+<h3 id="k-alur">Kembali ke Kasus: dari identifikasi hingga rilis</h3>
+<p>Alur dari <a href="08-menggali-kebutuhan.html#k-rilis">pelajaran 8</a> dipakai lagi, kali ini untuk satu perubahan kecil:</p>
+<div class="scroll"><table>
+<tr><th>Langkah</th><th>Yang dikerjakan</th><th>Hasilnya</th></tr>
+<tr><td>1. Identifikasi</td><td>Bertanya "mengapa" sampai ke penyebabnya, lalu mengamati gudang satu jam</td><td>Gudang butuh satu alamat, dan layar yang tersedia menampilkan 80.000 pelanggan</td></tr>
+<tr><td>2. Spesifikasi</td><td>Tiga kelompok data, tabel peran, dan contoh yang ditolak</td><td>Disetujui Bu Ratna</td></tr>
+<tr><td>3. Desain</td><td>Dua tabel dan satu halaman gudang, di aplikasi yang sama</td><td>Tidak ada server atau aplikasi baru</td></tr>
+<tr><td>4. Membuat dan menguji</td><td>Test yang gagal di kode lama lebih dulu</td><td>6 test: 0 lulus di kode lama, 6 di kode baru</td></tr>
+<tr><td>5. Rilis</td><td>Halaman baru dirilis dan dicoba gudang sebelum halaman Pelanggan dihapus</td><td>Pengiriman tidak berhenti</td></tr>
+<tr><td>6. Mengukur</td><td>Membandingkan catatan akses dengan jumlah paket</td><td>Dilihat setelah dua minggu</td></tr>
+</table></div>
+<h4>Langkah 1: empat kali "mengapa"</h4>
+<ol>
+<li>Mengapa foto itu beredar? Karena staf gudang bertanya soal alamat di grup.</li>
+<li>Mengapa lewat foto? Karena alamat hanya ada di halaman Pelanggan, dan menyalinnya lama.</li>
+<li>Mengapa halaman itu menampilkan semua orang? Karena dibuat Dimas untuk Bu Ratna, lalu dibuka untuk gudang agar cepat.</li>
+<li>Mengapa tidak ada yang keberatan? Karena belum ada aturan tentang siapa boleh melihat apa.</li>
+</ol>
+<p>Jawaban keempat yang diperbaiki. Memarahi staf hanya menjawab yang pertama.</p>
+<h4>Langkah 2: aturan yang bisa diuji</h4>
+<p>"Data pelanggan harus aman" tidak bisa diuji. Kalimat ini bisa:</p>
+<ul>
+<li>Staf gudang melihat alamat hanya untuk pesanan yang diambilnya dan belum dikirim.</li>
+<li>Satu staf memegang paling banyak 20 pesanan yang belum dikirim.</li>
+<li>Setiap pembukaan kontak tercatat. Jika pencatatan gagal, kontaknya tidak tampil.</li>
+<li>Staf yang dinonaktifkan ditolak di request berikutnya.</li>
+</ul>
+<h4>Langkah 4: aturan menjadi test</h4>
+<p>Ini dua dari enam test di <code>integration/privacy.test.ts</code>. <code>call</code> mengirim permintaan dengan cookie staf yang disebut:</p>
+<pre>test("daftar gudang tidak memuat data pembeli", async () =&gt; {
+  const answer = await call(packer, "GET", "/admin/orders/to-pack");
+  assert.equal(answer.status, 200);
+  assert.doesNotMatch(await answer.text(), PERSONAL);
+});
+
+test("kontak terbuka hanya bagi yang mengambil", async () =&gt; {
+  const path = `/admin/orders/${orderId}`;
+  assert.equal((await call(packer, "POST", `${path}/handler`)).status, 204);
+  assert.equal((await call(packer, "POST", `${path}/contact`)).status, 200);
+  assert.equal((await call(other, "POST", `${path}/handler`)).status, 409);
+  assert.equal((await call(other, "POST", `${path}/contact`)).status, 404);
+});</pre>
+<p><code>PERSONAL</code> adalah pola nomor HP, email, dan alamat di data latihan. Test pertama menjaga hal yang mudah rusak nanti: seseorang menambah satu kolom ke daftar gudang.</p>
+<h4>Langkah 5 dan 6: rilis, lalu ukur</h4>
+<p>Urutannya menjaga gudang tetap bekerja: tabel baru dulu, lalu halaman baru, lalu gudang mencobanya untuk beberapa paket, dan terakhir halaman lama dihapus. Kalau halaman baru gagal, aplikasinya <a href="18-rilis-dan-rollback.html">dikembalikan ke versi sebelumnya</a>. Halaman lama tetap terkunci untuk gudang; alamatnya sementara dibacakan Bu Ratna.</p>
+<div class="scroll"><table>
+<tr><th>Ukuran</th><th>Sebelum</th><th>Target setelah dua minggu</th></tr>
+<tr><td>Pelanggan yang bisa dibuka satu akun gudang</td><td>80.000</td><td>Paling banyak 20 sekaligus</td></tr>
+<tr><td>Pembukaan yang bisa ditelusuri ke satu staf</td><td>Tidak ada</td><td>Semua</td></tr>
+<tr><td>Foto data pelanggan di grup</td><td>Satu yang diketahui</td><td>Tidak ada</td></tr>
+<tr><td>Penjaga: paket terkirim per hari</td><td>500</td><td>Tidak turun</td></tr>
+</table></div>
+<p>Sebelum dan target di tabel ini adalah angka cerita, kecuali 80.000 yang terbaca dalam uji tadi. Baris terakhir penting. Kalau pengiriman melambat, gudang akan mencari jalan pintas lagi, dan jalan pintas itu mungkin tidak terlihat.</p>
+<h4>Jawaban untuk semua orang</h4>
+<div class="scroll"><table>
+<tr><th>Pertanyaan</th><th>Jawabannya</th></tr>
+<tr><td>Dimas: larang tangkapan layar dan sembunyikan nomornya?</td><td>Larangannya dipakai. Penyamaran dipindah ke server, karena di tampilan saja datanya tetap terkirim.</td></tr>
+<tr><td>Sari: mengapa layarnya menampilkan semua pelanggan?</td><td>Karena kebutuhan gudang tidak pernah digali. Sekarang layarnya mengikuti satu paket.</td></tr>
+<tr><td>Bayu: kalau akun gudang dibobol?</td><td>Paling banyak 20 kontak terbuka sekaligus, dan setiap pembukaan tercatat.</td></tr>
+<tr><td>Bu Ratna: berapa biayanya?</td><td>Tagihan server tidak naik. Sekitar lima hari kerja satu developer dan dua hari kerja Sari (estimasi cerita).</td></tr>
+<tr><td>Bu Ratna: apa yang kita katakan?</td><td>Apa yang terungkap, kapan, bagaimana, dan apa yang kita lakukan. Tiga belas surat, sebelum Jumat sore dan Sabtu pagi.</td></tr>
+</table></div>
+<p>Calon mitra juga akan bertanya seaman apa toko ini. Jawaban yang lebih menyeluruh disusun di <a href="../index.html#p38">OWASP Top 10</a>.</p>
+<details class="ref"><summary>Rujukan bagian ini</summary><p class="note">Mengelompokkan data, data seminimal mungkin, URL, cache, dan data di dalam file: <a href="https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x23-V14-Data-Protection.md">OWASP ASVS 5.0, V14</a>. Akses per data dan pemeriksaan di server: <a href="https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x17-V8-Authorization.md">OWASP ASVS 5.0, V8</a> dan <a href="https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html">OWASP, Authorization</a>. Memilih kolom satu per satu: <a href="https://api-security.owasp.org/editions/2023/en/0xa3-broken-object-property-level-authorization/">OWASP API3:2023</a>. Data yang tersisa sebagian tetap bisa mengenali orang: <a href="https://nvlpubs.nist.gov/nistpubs/Legacy/SP/nistspecialpublication800-122.pdf">NIST SP 800-122</a>. Catatan akses dan isi log: <a href="https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x25-V16-Security-Logging-and-Error-Handling.md">OWASP ASVS 5.0, V16</a> dan <a href="https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html">OWASP, Logging</a>. Izin tabel: <a href="https://www.postgresql.org/docs/17/sql-revoke.html">PostgreSQL, REVOKE</a>. Rumus di CSV: <a href="https://owasp.org/www-community/attacks/CSV_Injection">OWASP, CSV Injection</a>. Data tambahan di foto: <a href="https://sharp.pixelplumbing.com/api-output/">sharp, Output options</a>. Data kartu: <a href="https://www.pcisecuritystandards.org/faqs/1280/">PCI SSC, FAQ 1280</a> dan <a href="https://www.pcisecuritystandards.org/faqs/1492/">FAQ 1492</a>. Enkripsi: <a href="https://www.postgresql.org/docs/17/encryption-options.html">PostgreSQL, Encryption Options</a>, <a href="https://www.postgresql.org/docs/17/ssl-tcp.html">Secure TCP/IP Connections</a>, dan <a href="https://node-postgres.com/features/ssl">node-postgres, SSL</a>. Kewajiban toko: <a href="https://peraturan.bpk.go.id/Download/224884/UU%20Nomor%2027%20Tahun%202022.pdf">UU 27/2022</a>, dibaca dari salinan JDIH BPK. Penyamaran nomor HP dan email adalah keputusan desain kami; tidak ada sumber resmi yang menetapkan bentuknya. Hasil percobaan: uji materi ini, di satu laptop dengan Node.js 24, PostgreSQL 17, dan data latihan toko ramai.</p></details>
+</section>
+
+<section id="kuis"><h2>Kuis</h2>
+<script type="application/json">
+[
+["Apa penyebab utama foto data pelanggan beredar?",["Layar gudang menampilkan lebih banyak data dari yang diperlukan","Staf gudang memakai HP yang terlalu baru","Grup chat gudang tidak memakai password"],0,"Staf hanya butuh satu alamat, tetapi satu-satunya layar yang ada menampilkan semua orang."],
+["Mengapa melarang tangkapan layar tidak cukup?",["Browser akan menolak halaman admin","Larangan hanya berlaku untuk pemilik toko","Larangan tidak bisa ditegakkan, dan staf tetap butuh cara bertanya"],2,"Larangan tetap berguna sebagai aturan, asalkan jalan yang benar tersedia."],
+["Nomor HP disembunyikan dengan JavaScript di halaman. Apa yang masih bocor?",["Tidak ada, karena layarnya sudah tersamar","Jawaban server tetap memuat nomor lengkap","Hanya nomor yang belum dimuat browser"],1,"Tab Network dan curl memperlihatkan jawaban yang sama."],
+["Mana yang termasuk data pribadi?",["Jumlah wajan yang terjual bulan ini","Riwayat belanja yang terhubung ke ID pelanggan","Harga semua produk di katalog"],1,"Selama orangnya bisa dicari dari ID itu, datanya tentang satu orang."],
+["Mengapa daftar data tidak cukup dibuat dari tabel database?",["Salinannya ada di file, chat, log, dan layanan lain","Nama tabel memakai bahasa Inggris","Tabel database tidak memuat data pribadi"],0,"Data yang tidak diketahui tempatnya tidak bisa dijaga atau dihapus."],
+["Tim ingin meminta tanggal lahir untuk ucapan promo. Pertanyaan pertama?",["Tipe kolom apa yang paling hemat?","Di halaman mana isian itu paling menarik?","Pekerjaan apa yang gagal kalau data ini tidak ada?"],2,"Data yang hanya mungkin berguna nanti sebaiknya tidak dikumpulkan."],
+["Kelompok mana yang tepat untuk OTP dan token?",["Disamarkan sebagian","Ditampilkan sesuai tugas","Tidak pernah ditampilkan"],2,"Token hanya dikirim ke pemiliknya saat login, dan OTP tidak ditulis ke log."],
+["Alamat kirim masuk kelompok sesuai tugas. Apa artinya?",["Semua staf boleh, asalkan sudah login","Hanya peran terkait, dan hanya pesanan yang ditanganinya","Hanya tampil pada jam kerja toko"],1,"Peran saja masih membuka terlalu banyak orang."],
+["Mengapa kolom ditulis satu per satu, bukan SELECT *?",["Kolom baru tidak ikut terkirim tanpa diputuskan","PostgreSQL menolak SELECT * dari aplikasi","Nama kolom otomatis menjadi tersamar"],0,"Setiap data yang keluar harus dipilih dengan sengaja."],
+["Mengapa maskPhone selalu menutup empat angka, juga pada nomor pendek?",["Aturan 4 awal dan 4 akhir hampir membuka nomor pendek","Nomor pendek tidak bisa disimpan di database","Bintang harus sama banyak dengan angkanya"],0,"Dari sepuluh angka, delapan akan terlihat."],
+["Nama Wulan dan nomor 0000-****-0001 tampil bersama. Apakah masih data pribadi?",["Tidak, karena nomornya sudah tersamar","Tidak, karena email tidak ikut tampil","Ya, keduanya tetap menunjuk satu orang"],2,"Penyamaran mengurangi kerugian, bukan membuat data menjadi anonim."],
+["Mengapa pencarian nomor HP memakai POST, bukan ?phone= di alamat?",["GET tidak bisa membawa angka","Isi alamat bisa tersimpan di riwayat browser dan log","POST otomatis mengenkripsi database"],1,"Data sensitif tidak ditaruh di URL."],
+["Apa syarat staf gudang melihat alamat di rancangan baru?",["Pesanannya dibuat pada hari yang sama","Pesanan diambil olehnya dan belum dikirim","Alamatnya berada di kota yang sama"],1,"Akses mengikuti tugas, dan berakhir saat tugasnya selesai."],
+["Akun gudang dibobol setelah perubahan ini. Apa yang berubah?",["Paling banyak 20 kontak terbuka sekaligus, dan tercatat","Semua kontak terbuka, tetapi lebih lambat","Tidak ada kontak yang bisa dibuka sama sekali"],0,"Pembatasan mengecilkan kerugian, tidak menghilangkannya."],
+["Mengapa akun pemilik toko juga melihat nomor tersamar?",["Pemilik toko tidak boleh membuka data pelanggan","Layar pemilik tidak bisa memuat nomor panjang","Akun itu sasaran menarik, dan jarang butuh nomor lengkap"],2,"Bu Ratna tetap bisa membukanya, dengan alasan yang tercatat."],
+["Izin di aplikasi sudah rapi. Mengapa shop_read juga dibatasi?",["shop_read dipakai pembeli untuk login","shop_read memperlambat halaman gudang","Yang membuka database langsung melewati izin aplikasi"],2,"Developer pun hanya mendapat kolom yang diperlukannya."],
+["Menu Pelanggan dihapus dari layar gudang. Apa yang masih harus dilakukan?",["Mengganti warna menu untuk pemilik","Memeriksa peran di server untuk alamat itu","Menghapus riwayat browser staf"],1,"Alamatnya masih bisa dipanggil tanpa tombol."],
+["Gudang 2 membuka pesanan yang diambil Gudang 1. Mengapa jawabannya 404?",["Agar tidak memberi tahu bahwa pesanan itu ada","Karena pesanannya sudah dihapus","Karena Gudang 2 belum login"],0,"403 dipakai jika fiturnya memang bukan untuk peran itu."],
+["Apa yang tidak boleh ditulis di catatan akses?",["Nomor HP pelanggan yang dibuka","ID staf yang membuka","Waktu pembukaannya"],0,"Kalau ikut ditulis, catatan ini menjadi salinan data yang harus dijaga lagi."],
+["Catatan akses gagal ditulis. Apa yang dilakukan server?",["Mengirim datanya, lalu mencoba lagi besok","Mengirim datanya dalam bentuk CSV","Menolak mengirim datanya"],2,"Data tidak boleh terbuka tanpa jejak."],
+["Mengapa shop_app tidak boleh UPDATE di customer_access_log?",["Agar tabelnya memakai lebih sedikit disk","Agar jejaknya tidak bisa diubah lewat aplikasi","Agar pemilik toko tidak bisa membacanya"],1,"Orang yang menyusup lewat aplikasi pun tidak bisa menghapus jejaknya di sana."],
+["Mengapa file ekspor lebih berbahaya daripada layar?",["File CSV tidak bisa dibaca kurir","Setelah diunduh, tidak ada peran dan catatan yang menjaganya","File CSV selalu memuat password"],1,"Karena itu isinya dibatasi sejak dibuat, dan tiap pelanggan dicatat."],
+["Foto barang rusak dari HP pelanggan bisa membocorkan apa?",["Lokasi pengambilan yang tersimpan di dalam filenya","Password akun pelanggan di toko","Isi keranjang belanja terakhirnya"],0,"Menyimpan ulang gambar membuang data EXIF itu."],
+["Staf ingin bertanya soal satu alamat di grup. Cara yang aman?",["Mengirim foto layar yang dipotong rapi","Menyalin alamat tanpa nama","Menulis nomor pesanannya saja"],2,"Yang berwenang bisa membuka alamatnya sendiri lewat halaman admin."],
+["Data apa yang paling tepat untuk menguji di laptop?",["Salinan production terbaru","Salinan production bulan lalu","Data karangan yang dibuat skrip"],2,"Laptop tidak dijaga seketat server, dan pengujian tidak butuh orang sungguhan."],
+["Bagaimana toko sebaiknya menangani nomor kartu dan CVV?",["Disimpan terenkripsi di tabel payments","Diisi di halaman penyedia pembayaran, tidak pernah lewat toko","Disimpan 30 hari, lalu dihapus"],1,"CVV bahkan tidak boleh disimpan setelah pembayaran disetujui, walaupun dienkripsi."],
+["Mengapa mengenkripsi semua kolom tidak menyelesaikan kasus ini?",["Aplikasi tetap membuka data untuk layar yang memintanya","Enkripsi hanya bekerja untuk angka","PostgreSQL tidak bisa menyimpan data terenkripsi"],0,"Enkripsi kolom menjawab pencurian file, bukan akses yang terlalu luas."],
+["sslmode=no-verify ke database sudah terenkripsi. Apa kekurangannya?",["Server palsu juga diterima","Password dikirim tanpa enkripsi","Query menjadi hanya bisa membaca"],0,"verify-full memeriksa sertifikat dan nama servernya."],
+["Menurut Pasal 46 UU PDP, siapa yang diberi tahu dalam 3 x 24 jam?",["Seluruh staf toko, lewat grup chat","Penyedia server, lewat telepon","Pemilik data dan lembaga, secara tertulis"],2,"Dalam hal tertentu, masyarakat juga diberi tahu."],
+["Kapan toko mulai menghitung 3 x 24 jam?",["Setelah penyelidikan selesai seluruhnya","Sejak pertama diketahui, pilihan yang paling hati-hati","Pada hari kerja berikutnya"],1,"Pasal 46 tidak menyebut titik mulainya, jadi toko tidak mengambil risiko."],
+["Apa isi minimal pemberitahuan kebocoran?",["Nama staf yang bersalah dan sanksinya","Data yang terungkap, kapan dan bagaimana, serta penanganannya","Kode program yang rusak dan perbaikannya"],1,"Sebutkan juga yang belum pasti, jangan menunggu semuanya jelas."],
+["Kalimat mana yang jujur di surat ke pelanggan?",["Kami belum menemukan tanda penyalahgunaan","Tidak ada yang menyalahgunakan datamu","Datamu tetap aman bersama kami"],0,"Kita hanya bisa mengatakan apa yang ditemukan, beserta batasnya."],
+["Mengapa surat untuk Wulan, Hendra, dan Tika dikirim terpisah?",["Email hanya bisa memuat satu nama","Isi suratnya wajib berbeda untuk tiap orang","Satu email bersama membuka alamat email mereka"],2,"Pemberitahuan kebocoran tidak boleh menjadi kebocoran baru."],
+["Staf berhenti bekerja. Apa yang cukup di sisi aplikasi?",["Baris staf dihapus beserta catatan aksesnya","Password diganti, session dibiarkan habis","Akun dinonaktifkan, session dihapus, pesanannya dilepas"],2,"Baris staf tetap ada, karena catatan akses menunjuk ke sana."],
+["Selain akun toko, apa yang sering terlupa saat staf keluar?",["Nama staf di pesanan yang sudah selesai","Grup chat, kunci SSH, dan password bersama","Riwayat harga produk di katalog"],1,"Di kasus ini, dua mantan staf masih berada di grup gudang."],
+["Mengapa jumlah paket per hari ikut diukur setelah rilis?",["Kalau gudang melambat, jalan pintas baru akan muncul","Agar gaji staf gudang bisa dihitung","Agar tabel catatan akses tidak penuh"],0,"Itu ukuran penjaga: hal yang tidak boleh memburuk."],
+["Ulangan pelajaran 8: Dimas berkata \"larang tangkapan layar\". Itu masalah atau solusi?",["Solusi, jadi tanyakan dulu masalah di baliknya","Masalah, karena sudah terjadi sekali","Batasan, karena tidak menambah biaya"],0,"Masalahnya: gudang butuh satu alamat, dan layarnya membuka semua."],
+["Ulangan pelajaran 8: Apa langkah setelah identifikasi masalah?",["Rilis ke separuh pengguna","Memilih server yang lebih besar","Spesifikasi: aturan dan contoh yang disetujui"],2,"Baru setelah aturannya disetujui, desain dan kode dibuat."],
+["Ulangan pelajaran 25: Apa pengganti nomor HP di log aplikasi?",["Nomor HP yang dibalik urutannya","ID pelanggan atau nomor tersamar","Nama lengkap pelanggan"],1,"ID cukup untuk mencari masalah, tanpa menyebar datanya."],
+["Ulangan pelajaran 25: Mengapa route dan path dipisah di log?",["Agar isi query string ikut tersimpan","Agar semua halaman sejenis bisa dihitung bersama","Agar log bisa dibaca tanpa jq"],1,"path berisi alamat sebenarnya, route berisi polanya."],
+["Ulangan pelajaran 36: Tika membuka /account/orders milik Wulan dengan mengganti angkanya. Celah apa ini?",["IDOR, karena pemiliknya tidak diperiksa","SQL injection, karena angkanya berubah","XSS, karena datanya tampil di browser"],0,"Halaman admin punya celah yang sama jika pesanannya tidak diperiksa."],
+["Ulangan pelajaran 36: Mengapa pencarian produk memakai shop_catalog?",["Agar pencarian tidak perlu parameter","Agar hasil pencarian tersimpan di cache","Agar query yang rusak tidak bisa membaca pelanggan"],2,"Hak akses minimal membatasi kerusakan, dan gagasannya sama dengan akses per peran."]
+]
+</script>
+</section>
+
+<section id="sumber"><h2>Sumber dan lanjutan</h2>
+<p>Baca <a href="https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html">OWASP, Logging</a>, terutama bagian data yang tidak boleh dicatat. Untuk lebih dalam: <a href="https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x23-V14-Data-Protection.md">OWASP ASVS 5.0, V14 Data Protection</a>, daftar syarat yang cocok dijadikan bahan spesifikasi. Keduanya berbahasa Inggris. Naskah <a href="https://peraturan.bpk.go.id/Download/224884/UU%20Nomor%2027%20Tahun%202022.pdf">UU 27/2022</a> berbahasa Indonesia; mulai dari Pasal 46.</p>
+<p>Daftar periksanya untuk pekerjaan sehari-hari ada di <a href="../index.html#l11">Lembar 11: Periksa sebelum digabung</a>.</p>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+<nav class="pager" aria-label="Pindah pelajaran">
+<a href="36-keamanan-dasar-aplikasi.html"><span>Sebelumnya</span>36. Keamanan dasar aplikasi</a>
+<a href="../index.html#p38"><span>Berikutnya</span>38. OWASP Top 10</a>
+</nav>
+</div>
+</article>
+</body>
+</html>

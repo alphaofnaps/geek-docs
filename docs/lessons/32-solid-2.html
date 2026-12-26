@@ -1,0 +1,1079 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>32. SOLID 2: Liskov, Interface Segregation, Dependency Inversion</title>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/site.js"></script>
+</head>
+<body>
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Babak 2: Toko ramai · Pelajaran 32 · Peran Utama: Developer</div>
+<h1>SOLID 2: Liskov, Interface Segregation, Dependency Inversion</h1>
+<p class="meta">Buka lagi bila perlu: <a href="31-solid-1.html">31. SOLID 1: Single Responsibility, Open/Closed</a></p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="kasus"><h2>Kasus</h2>
+<p>Tahun ke-3. Mulai bulan depan, penyedia pembayaran toko menaikkan biaya transfer dari Rp4.000 menjadi Rp6.500. Penyedia lain menawarkan Rp4.000, dengan biaya e-wallet yang sama. Sore itu Dimas mengganti kode checkout, dan halaman bayar penyedia baru langsung muncul di staging. Sari membayar pesanan 251301 sebesar Rp170.000. Uangnya diterima penyedia, tetapi toko tetap menulis "Menunggu pembayaran". Lebih buruk lagi, pesanan itu masuk daftar "lewat 24 jam, boleh dibatalkan".</p>
+<ul class="talk">
+<li><b>Bu Ratna</b><span>Kalau tidak pindah, berapa tambahan biayanya sebulan?</span></li>
+<li><b>Sari</b><span>Pesanan yang sudah dibayar bisa kita batalkan. Mengapa tidak ada error sama sekali?</span></li>
+<li><b>Dimas</b><span>Ternyata ada dua tempat lain yang memanggil penyedia. Saya ganti juga, selesai.</span></li>
+<li><b>Bayu</b><span>Kalau penyedia baru bermasalah di hari pertama, bagaimana kita kembali?</span></li>
+</ul>
+<p>Untuk Bu Ratna: dari 500 pesanan sehari, kira-kira separuh memakai transfer. Selisih Rp2.500 x 250 x 30 hari adalah <b>Rp18.750.000 sebulan</b>. Pindah memang layak. Yang harus dijawab adalah caranya.</p>
+<p>Ini <code>src/payments/start-payment.ts</code> sebelum disentuh. Checkout memanggilnya untuk transfer dan e-wallet:</p>
+<pre>const { PAYMENT_URL, PAYMENT_KEY = "" } = process.env;
+
+export async function startPayment(
+  order: { id: number; total: number },
+) {
+  const res = await fetch(`${PAYMENT_URL}/charges`, {
+    method: "POST",
+    headers: { "X-Api-Key": PAYMENT_KEY,
+      "Content-Type": "application/json" },
+    body: JSON.stringify({
+      invoice: String(order.id),
+      gross_amount: `${order.total}.00`,
+    }),
+  });
+  const answer = await res.json() as any;
+  if (answer.code !== "00") return { payment: "failed" };
+  return { payment: "pending", payUrl: answer.redirect };
+}</pre>
+<p>Lalu <code>src/payments/payment-status.ts</code>, yang dipakai halaman status pesanan:</p>
+<pre>const { PAYMENT_URL, PAYMENT_KEY = "" } = process.env;
+
+export async function isPaid(orderId: number) {
+  const res = await fetch(`${PAYMENT_URL}/charges/${orderId}`, {
+    headers: { "X-Api-Key": PAYMENT_KEY } });
+  const answer = await res.json() as any;
+  return answer.state === "SETTLED";
+}</pre>
+<p>Dan <code>src/payments/overdue.ts</code>, yang menyusun daftar pesanan lewat 24 jam untuk Bu Ratna:</p>
+<pre>const { PAYMENT_URL, PAYMENT_KEY = "" } = process.env;
+
+export async function overdueOrders(orderIds: number[]) {
+  const unpaid: number[] = [];
+  for (const id of orderIds) {
+    const res = await fetch(`${PAYMENT_URL}/charges/${id}`, {
+      headers: { "X-Api-Key": PAYMENT_KEY } });
+    const answer = await res.json() as any;
+    if (answer.state !== "SETTLED") unpaid.push(id);
+  }
+  return unpaid;
+}</pre>
+<p class="note"><b>Penyedia pembayaran</b>: perusahaan yang menerima uang pembeli untuk toko. Di halaman ini yang lama disebut <b>penyedia A</b> dan yang baru <b>penyedia B</b>. Keduanya, API-nya, dan semua angka biaya adalah karangan. <b>Staging</b>: salinan toko untuk mencoba sebelum rilis. Aturan 24 jam berasal dari <a href="09-menulis-spesifikasi.html">pelajaran 9</a>.</p>
+</section>
+
+<section id="pilihan"><h2>Pilihan yang tersedia</h2>
+<p>Pertanyaannya: bagaimana mengganti layanan milik orang lain tanpa mengubah aturan toko? Pilihan ini diurutkan kira-kira dari yang paling sedikit pekerjaannya. Baris hijau adalah pilihan ideal untuk kasus ini.</p>
+<div class="scroll"><table>
+<tr><th>Pilihan</th><th>Alasan dipilih</th><th>Konsekuensi</th><th>Di kasus ini</th></tr>
+<tr><td><b>Mengganti semua panggilan langsung</b></td><td>Paling sedikit kode, tanpa lapisan baru</td><td>Harus menemukan semua tempat. Semua pesanan pindah sekaligus, dan kembali berarti rilis ulang.</td><td>Sudah dicoba Dimas: satu tempat diganti, dua terlewat</td></tr>
+<tr><td><b><code>if</code> per penyedia</b></td><td>Kedua penyedia bisa hidup bersama, jadi mudah kembali</td><td>Setiap tempat berisi aturan dua penyedia. Tempat baru harus ingat menulis <code>if</code> yang sama.</td><td>Bisa jalan, kita coba di bawah</td></tr>
+<tr class="ideal"><td><b>Interface kecil milik toko, dengan satu adapter per penyedia</b></td><td>Perbedaan penyedia tinggal di satu file. Pindah, kembali, dan test memakai pintu yang sama.</td><td>Beberapa file baru, dan janji di pintu itu harus dijaga test</td><td><b>Pilihan ideal</b>: sekitar tiga hari kerja, server tidak bertambah</td></tr>
+<tr><td><b>Framework dependency injection</b></td><td>Menyambung ratusan bagian secara otomatis di aplikasi besar</td><td>Satu alat lagi untuk dipelajari. Sambungannya tidak terlihat dengan membaca kode biasa.</td><td>Belum perlu: hanya ada satu sambungan yang diatur</td></tr>
+<tr><td><b>Layanan perantara pembayaran</b></td><td>Satu API untuk banyak penyedia, diurus perusahaan lain</td><td>Biaya tambahan per transaksi, dan satu pihak lagi yang bisa mati</td><td>Terlalu besar untuk dua penyedia, dan mengurangi penghematan yang dicari</td></tr>
+</table></div>
+<p>Untuk memilih, ajukan tiga pertanyaan:</p>
+<ol>
+<li><b>Di berapa tempat layanan itu dipanggil?</b> Kalau hanya satu, mengganti langsung sering sudah cukup.</li>
+<li><b>Apakah yang lama dan yang baru harus hidup bersama?</b> Kalau ya, keduanya butuh bentuk yang sama.</li>
+<li><b>Seberapa mahal kalau salah?</b> Uang pembeli berarti kita ingin mulai dari sedikit pesanan.</li>
+</ol>
+<p class="note"><b>Adapter</b>: potongan kode yang menerjemahkan bentuk milik orang lain ke bentuk milik kita, seperti colokan pengubah untuk stopkontak di negara lain. <b>Tiga hari kerja</b> adalah estimasi cerita.</p>
+</section>
+
+<section id="coba"><h2>Coba yang termurah dulu</h2>
+<p>Kami menjalankan dua versi terhadap tiruan penyedia B di laptop. Yang pertama hanya mengganti <code>start-payment.ts</code>, seperti yang dilakukan Dimas. Yang kedua menambahkan <code>if</code> di ketiga file. Bentuk yang kedua seperti ini:</p>
+<pre>if (useB) {
+  // alamat, header, isi, dan status milik B
+} else {
+  // alamat, header, isi, dan status milik A
+}</pre>
+<div class="scroll"><table>
+<tr><th>Yang dicoba</th><th>Seharusnya</th><th>Checkout saja diganti</th><th><code>if</code> di tiga file</th></tr>
+<tr><td>Membuat pembayaran Rp170.000</td><td>Dapat halaman bayar</td><td>Dapat halaman bayar</td><td>Dapat halaman bayar</td></tr>
+<tr><td>Rp5.000, di bawah batas B</td><td>Ditolak</td><td><b>Dianggap berhasil</b>, halaman bayarnya <code>undefined</code></td><td>Ditolak</td></tr>
+<tr><td>Membaca status setelah dibayar</td><td>Sudah dibayar</td><td><b>Belum dibayar</b></td><td>Sudah dibayar</td></tr>
+<tr><td>Daftar yang boleh dibatalkan</td><td>Kosong</td><td><b>Berisi 251301</b></td><td>Kosong</td></tr>
+<tr><td>Penyedia menjawab 503 saat daftar dibuat</td><td>Daftar tidak dibuat</td><td><b>Berisi 251301</b></td><td>Berhenti dengan <code>TypeError</code></td></tr>
+</table></div>
+<p>Inilah jawaban untuk Sari. Kode status masih memakai alamat dan kata milik A. B menjawab 404, isinya tidak punya <code>state</code>, dan <code>undefined === "SETTLED"</code> bernilai <code>false</code>. Program mengartikannya "belum dibayar". Tidak ada yang rusak menurut komputer.</p>
+<p>Versi <code>if</code> memberi hasil yang benar. Kalau tokonya hanya punya satu tempat panggilan dan satu kali pindah, kita boleh berhenti di sini. Namun, kode pemanggil penyedia naik dari 38 menjadi 65 baris, termasuk satu file pengaturan, dan bertambah lagi jika ada penyedia ketiga atau tempat keempat. Lalu lihat baris terakhir: <code>TypeError</code> itu menyelamatkan kita karena <b>kebetulan</b>. Saat kami mengujinya dengan penyedia A, pesanan yang sudah dibayar masuk daftar batal ketika A menjawab 503. Bug itu sudah ada sebelum Kasus ini.</p>
+<div class="quote"><b>Bayu <span>DevOps</span></b>Jadi selama ini, kalau penyedia mati saat daftar dibuat, semua pesanan terlihat belum dibayar. Saya lebih suka tidak ada daftar daripada daftar yang salah.</div>
+<p>Perubahan Dimas dibatalkan. Kita punya tiga minggu sebelum biaya baru berlaku.</p>
+</section>
+
+<section id="konsep"><h2>Konsep: bagian yang bisa ditukar dengan aman</h2>
+<p><a href="31-solid-1.html">Pelajaran 31</a> membahas apa yang dipisah. Tiga huruf berikutnya membahas bagaimana bagian yang sudah terpisah <b>disambung</b>:</p>
+<div class="scroll"><table>
+<tr><th>Huruf</th><th>Prinsip</th><th>Pertanyaan yang dijawab</th><th>Di Kasus</th></tr>
+<tr><td><b>L</b></td><td>Liskov Substitution</td><td>Apakah pengganti menepati janji yang sama?</td><td>B menolak dengan cara berbeda dari A</td></tr>
+<tr><td><b>I</b></td><td>Interface Segregation</td><td>Apakah pemakai hanya bergantung pada yang ia perlukan?</td><td>Daftar batal tidak perlu tahu cara membuat pembayaran</td></tr>
+<tr><td><b>D</b></td><td>Dependency Inversion</td><td>Siapa yang menentukan bentuk sambungannya?</td><td>Toko, bukan penyedia</td></tr>
+</table></div>
+<p>Kita mulai dari janjinya, karena dua huruf lain bergantung padanya.</p>
+
+<h3 id="k-kontrak">Kontrak: hasil dan error adalah bagian janji</h3>
+<p><b>Kontrak</b> adalah semua yang boleh diandalkan pemakai dari sebuah fungsi. Tipe TypeScript hanya sebagian. Tanyakan empat hal:</p>
+<div class="scroll"><table>
+<tr><th>Bagian kontrak</th><th>Untuk "buat pembayaran"</th><th>Dijaga TypeScript?</th></tr>
+<tr><td>Apa yang boleh diberikan?</td><td>Nomor pesanan dan rupiah bulat</td><td>Sebagian: <code>number</code>, tetapi bukan "bulat"</td></tr>
+<tr><td>Apa arti hasilnya?</td><td>Pembayaran <b>sudah ada</b>, dan <code>payUrl</code> bisa dibuka</td><td>Tidak, teks kosong juga <code>string</code></td></tr>
+<tr><td>Bagaimana ia gagal?</td><td>Melempar <code>PaymentError</code> yang menyebut apakah pembayaran pasti tidak dibuat</td><td>Tidak, error tidak terlihat di tipe</td></tr>
+<tr><td>Apa akibat sampingnya?</td><td>Satu pembayaran tercatat di penyedia</td><td>Tidak</td></tr>
+</table></div>
+<p>Baris ketiga paling sering dilupakan. "Gagal" punya beberapa arti, dan tiap arti butuh tindakan berbeda. Maka toko menulis janjinya sendiri, dengan kata toko, di <code>src/payments/payment-provider.ts</code>:</p>
+<pre>export type PaymentStatus = "pending" | "paid" | "failed";
+
+export type Payment = {
+  ref: string;            // nomor dari penyedia
+  status: PaymentStatus;
+  payUrl: string;         // halaman bayar untuk pembeli
+};
+
+export interface PaymentCreator {
+  // Selesai: pembayaran ada dan payUrl bisa dibuka.
+  // Selain itu: melempar PaymentError.
+  createPayment(orderId: number, amount: number): Promise&lt;Payment&gt;;
+}
+
+export interface PaymentFinder {
+  // undefined: penyedia menjawab "tidak ada".
+  // Tidak bisa bertanya: melempar PaymentError.
+  findPayment(orderId: number): Promise&lt;Payment | undefined&gt;;
+}
+
+export type PaymentProvider = PaymentCreator &amp; PaymentFinder;
+
+// rejected: pasti tidak dibuat. unknown: mungkin sudah dibuat.
+export type PaymentOutcome = "rejected" | "unknown";
+
+export class PaymentError extends Error {
+  readonly outcome: PaymentOutcome;
+
+  constructor(
+    outcome: PaymentOutcome, message: string, options?: ErrorOptions,
+  ) {
+    super(message, options);
+    this.outcome = outcome;
+  }
+}</pre>
+<p>Komentar di atas kedua fungsi itu bukan hiasan. TypeScript tidak bisa menulis janji tersebut, jadi kita menulisnya dalam kalimat, lalu memeriksanya dengan test.</p>
+<p>Perhatikan <code>findPayment</code>. "Penyedia bilang tidak ada" dan "kita tidak bisa bertanya" punya dua jalan keluar yang berbeda. Kalau keduanya <code>undefined</code>, pemakainya tidak mungkin membedakan. Itulah bug daftar batal tadi.</p>
+<p class="note"><b><code>outcome</code></b>: hasil akhir yang diketahui toko. Baru ada dua. <a href="33-timeout-dan-retry.html#k-tidak-tahu">Pelajaran 33</a> menambah yang ketiga saat membahas penyedia yang lambat. <b>Dilempar</b>: dihentikan dengan <code>throw</code>, lihat <a href="06-typescript-dasar.html#k-error">pelajaran 6</a>.</p>
+
+<h3 id="k-liskov">Liskov: pengganti tidak boleh melanggar janji</h3>
+<p><b>Liskov Substitution Principle</b> (LSP), dinamai menurut Barbara Liskov, berbunyi: kode yang memakai sebuah interface tidak boleh dibuat bingung oleh salah satu isinya. Kalau A bisa dipakai di suatu tempat, B juga harus bisa, <b>tanpa tempat itu diubah</b>.</p>
+<p>Dimas menulis adapter pertama untuk B. Ia ingin kodenya "tidak pernah error":</p>
+<pre>async createPayment(orderId, amount) {
+  try {
+    return toPayment(await call("/v1/payments", { /* ... */ }));
+  } catch {
+    return { ref: "", status: "failed", payUrl: "" };
+  }
+},
+async findPayment(orderId) {
+  try {
+    // ambil pembayaran pertama dari jawaban B
+  } catch {
+    return undefined;
+  }
+},</pre>
+<p>Bentuknya cocok, dan <code>npm run check</code> lulus. Lalu kami memasangnya ke kode toko yang percaya pada kontrak:</p>
+<div class="scroll"><table>
+<tr><th>Yang terjadi</th><th>Yang dilakukan adapter</th><th>Akibatnya di toko</th></tr>
+<tr><td>B menolak pesanan Rp5.000</td><td>Mengembalikan <code>payUrl</code> kosong</td><td>Checkout menganggap berhasil. Pembeli diarahkan ke alamat <code>""</code>.</td></tr>
+<tr><td>B menjawab 503</td><td>Mengembalikan <code>undefined</code>, "tidak ada"</td><td>Pesanan yang sudah dibayar masuk daftar batal</td></tr>
+</table></div>
+<p>Ada dua cara melanggar janji, dan keduanya bisa dihafal dengan satu kalimat: <b>pengganti tidak boleh meminta lebih, dan tidak boleh memberi kurang</b>.</p>
+<ul>
+<li><b>Memberi kurang</b>: mengembalikan alamat kosong, menelan error, melempar jenis error yang tidak dikenal, atau memakai arti lain untuk nilai yang sama.</li>
+<li><b>Meminta lebih</b>: menolak masukan yang tadinya boleh. A menerima mulai Rp1.000, sedangkan B mulai Rp10.000. Karena batasnya berbeda, kontrak kita tidak menjanjikan "semua jumlah diterima". Kontrak menyebut bahwa penyedia boleh menolak, dan bagaimana caranya.</li>
+</ul>
+<p>Contoh kedua penting. Kadang yang salah bukan penggantinya, melainkan janji yang terlalu mirip satu penyedia. Perbaiki janjinya, lalu periksa semua pemakainya.</p>
+<p>Tanda lain pelanggaran Liskov:</p>
+<ul>
+<li>Pemakai bertanya "kamu yang mana?", misalnya <code>if (provider.name === "b")</code>.</li>
+<li>Sebuah fungsi berisi <code>throw new Error("Tidak didukung")</code>.</li>
+<li>Komentar seperti "khusus B, panggil ini dulu".</li>
+</ul>
+<p>Prinsip ini sering diajarkan hanya untuk class yang mewarisi class lain. Sebenarnya ia berlaku untuk <b>setiap</b> isi interface, termasuk object biasa seperti milik kita.</p>
+<div class="quote"><b>Sari <span>System Analyst</span></b>Dua orang yang sama-sama berkata "gagal" bisa memaksudkan hal berbeda. Di spesifikasi saya menulis artinya. Rupanya kode juga perlu begitu.</div>
+
+<h3 id="k-isp">Interface Segregation: minta hanya yang dipakai</h3>
+<p>Dokumentasi B memuat banyak kemampuan. Dimas ingin menyalin semuanya, "supaya lengkap":</p>
+<pre>export interface PaymentService {
+  createPayment(orderId: number, amount: number): Promise&lt;Payment&gt;;
+  findPayment(orderId: number): Promise&lt;Payment | undefined&gt;;
+  cancelPayment(ref: string): Promise&lt;void&gt;;
+  refund(ref: string, amount: number): Promise&lt;void&gt;;
+  listPayments(day: Date): Promise&lt;Payment[]&gt;;
+  saveCard(customerId: number, token: string): Promise&lt;void&gt;;
+}</pre>
+<p><b>Interface Segregation Principle</b> (ISP) berbunyi: jangan memaksa pemakai bergantung pada hal yang tidak ia pakai. Interface selebar ini merugikan di tiga tempat:</p>
+<ul>
+<li><b>Adapter A.</b> Penyedia A tidak menyimpan kartu, jadi <code>saveCard</code> terpaksa berisi "Tidak didukung". Interface yang terlalu lebar melahirkan pelanggaran Liskov.</li>
+<li><b>Pembaca.</b> Dari <code>overdueOrders(ids, service)</code>, kamu tidak tahu apakah fungsi itu hanya membaca atau juga mengembalikan uang.</li>
+<li><b>Test.</b> Tiruan dengan dua fungsi yang benar-benar dipakai ditolak:</li>
+</ul>
+<pre>error TS2739: Type '{ createPayment(...): ...; findPayment(): ...; }'
+is missing the following properties from type 'PaymentService':
+cancelPayment, refund, listPayments, saveCard</pre>
+<p>Karena itu mulailah dari pemakainya, bukan dari dokumentasi penyedia:</p>
+<div class="scroll"><table>
+<tr><th>Pemakai</th><th>Yang dibutuhkan</th><th>Interface</th></tr>
+<tr><td>Checkout, <code>startPayment</code></td><td>Membuat pembayaran</td><td><code>PaymentCreator</code></td></tr>
+<tr><td>Halaman status, <code>isPaid</code></td><td>Mencari pembayaran</td><td><code>PaymentFinder</code></td></tr>
+<tr><td>Daftar batal, <code>overdueOrders</code></td><td>Mencari pembayaran</td><td><code>PaymentFinder</code></td></tr>
+</table></div>
+<p>Dua peran, dua interface. Satu adapter boleh memenuhi keduanya, dan <code>PaymentProvider</code> hanyalah gabungannya. Pengembalian dana tidak ada di daftar, karena Bu Ratna mentransfernya sendiri sejak <a href="09-menulis-spesifikasi.html">pelajaran 9</a>. Tambahkan saat ada yang memakainya, seperti nanti di <a href="34-idempotency.html">pelajaran 34</a>.</p>
+<p><b>Jangan memecah terlalu halus.</b> Satu interface per fungsi untuk segalanya hanya menambah nama. Pisahkan jika pemakainya memang berbeda, seperti "yang membuat" dan "yang hanya membaca".</p>
+
+<h3 id="k-dip">Dependency Inversion: toko yang menentukan bentuknya</h3>
+<p><b>Dependency</b> adalah hal yang dibutuhkan sebuah modul agar bisa bekerja. Di Kasus, aturan toko bergantung langsung pada A: alamatnya, header-nya, dan kata <code>SETTLED</code>.</p>
+<pre>Sebelum
+  startPayment, isPaid, overdueOrders  --&gt;  API penyedia A
+
+Sesudah
+  startPayment, isPaid, overdueOrders  --&gt;  interface milik toko
+                                                 ^
+                               providerA, providerB, fakeProvider</pre>
+<p><b>Dependency Inversion Principle</b> (DIP) berbunyi: aturan penting tidak bergantung pada rincian teknis. Keduanya bergantung pada sebuah abstraksi. Kata "inversion", dibalik, merujuk pada panah bawah: sekarang <b>penyedia yang mengikuti toko</b>.</p>
+<p>Interface saja belum cukup. Yang menentukan adalah <b>siapa pemiliknya</b>:</p>
+<div class="scroll"><table>
+<tr><th></th><th>Interface tiruan dari API A</th><th>Interface milik toko</th></tr>
+<tr><td>Isi</td><td><code>charge(invoice, gross_amount)</code>, <code>state: "SETTLED"</code></td><td><code>createPayment(orderId, amount)</code>, <code>status: "paid"</code></td></tr>
+<tr><td>Jumlah uang</td><td>Teks <code>"170000.00"</code></td><td>Angka rupiah bulat</td></tr>
+<tr><td>Saat A diganti</td><td>Interface dan pemakainya ikut berubah</td><td>Hanya adapter yang ditulis</td></tr>
+</table></div>
+<p>Ujinya sederhana: baca interface itu tanpa mengetahui penyedianya. Kalau kamu bisa menebak penyedianya, bentuknya masih milik mereka.</p>
+
+<h3 id="k-di">Dependency injection tanpa framework</h3>
+<p>Kalau <code>startPayment</code> tidak lagi menyebut A, dari mana ia mendapat penyedianya? Diberi dari luar. <b>Dependency injection</b> berarti sebuah modul <b>menerima</b> yang ia butuhkan, bukan membuat atau mencarinya sendiri. Di TypeScript, itu hanya satu parameter:</p>
+<pre>import { PaymentError, type PaymentCreator }
+  from "./payment-provider.ts";
+
+type Order = { id: number; total: number };
+
+export async function startPayment(
+  order: Order, payments: PaymentCreator,
+) {
+  try {
+    const { payUrl } =
+      await payments.createPayment(order.id, order.total);
+    return { payment: "pending", payUrl };
+  } catch (error) {
+    if (!(error instanceof PaymentError)) throw error;
+    return {
+      payment: error.outcome === "rejected" ? "failed" : "pending",
+      payUrl: null,
+    };
+  }
+}</pre>
+<p>Isi akhir <code>src/payments/payment-status.ts</code>:</p>
+<pre>import type { PaymentFinder } from "./payment-provider.ts";
+
+export async function isPaid(
+  orderId: number, payments: PaymentFinder,
+) {
+  const payment = await payments.findPayment(orderId);
+  return payment?.status === "paid";
+}</pre>
+<p>Dan <code>src/payments/overdue.ts</code>:</p>
+<pre>import { isPaid } from "./payment-status.ts";
+import type { PaymentFinder } from "./payment-provider.ts";
+
+// Pesanan yang lewat 24 jam dan belum dibayar
+export async function overdueOrders(
+  orderIds: number[], payments: PaymentFinder,
+) {
+  const unpaid: number[] = [];
+  for (const id of orderIds) {
+    if (!await isPaid(id, payments)) unpaid.push(id);
+  }
+  return unpaid;
+}</pre>
+<p>Lihat apa yang <b>tidak</b> ada: alamat, header, <code>SETTLED</code>, dan nama penyedia. Yang tersisa adalah aturan toko. Kalau penyedia tidak bisa ditanya, <code>findPayment</code> melempar, <code>overdueOrders</code> ikut berhenti, dan daftar yang salah tidak pernah dibuat. Itu yang diminta Bayu.</p>
+<p>DIP dan dependency injection sering tertukar. DIP adalah <b>aturan arah</b>: siapa bergantung pada bentuk milik siapa. Dependency injection adalah <b>cara memberikannya</b>. Kamu bisa menyuntikkan object yang bentuknya masih milik penyedia A. Itu injection, tetapi bukan inversion.</p>
+<p><b>Satu tempat menyambung.</b> Harus ada satu file yang tahu isi sebenarnya. File itu dipanggil sekali saat aplikasi menyala, lalu hasilnya diteruskan ke yang membutuhkan. Tempat seperti ini disebut <b>composition root</b>. Milik kita ada di <a href="#k-pindah">bagian perpindahan</a>.</p>
+<p><b>Kapan framework membantu?</b> Saat ada puluhan bagian yang saling membutuhkan dan menyambungnya dengan tangan memakan banyak baris. Toko punya satu sambungan. Parameter biasa bisa diikuti dengan "go to definition", diperiksa TypeScript, dan tidak perlu dipelajari orang baru.</p>
+
+<h3 id="k-adapter">Adapter: menerjemahkan status dan error</h3>
+<p>Kedua penyedia mengerjakan hal yang sama dengan bahasa yang jauh berbeda:</p>
+<div class="scroll"><table>
+<tr><th></th><th>Penyedia A</th><th>Penyedia B</th><th>Di toko</th></tr>
+<tr><td>Jumlah</td><td><code>"170000.00"</code></td><td><code>170000</code></td><td><code>170000</code></td></tr>
+<tr><td>Menunggu</td><td><code>WAITING</code></td><td><code>pending</code></td><td><code>pending</code></td></tr>
+<tr><td>Dibayar</td><td><code>SETTLED</code></td><td><code>paid</code></td><td><code>paid</code></td></tr>
+<tr><td>Tidak jadi</td><td><code>EXPIRED</code></td><td><code>expired</code>, <code>declined</code></td><td><code>failed</code></td></tr>
+<tr><td>Jumlah ditolak</td><td>HTTP 200, <code>code: "14"</code></td><td>HTTP 422</td><td><code>PaymentError</code>, <code>rejected</code></td></tr>
+<tr><td>Pembayaran tidak ada</td><td>HTTP 200, <code>code: "40"</code></td><td>Daftar kosong</td><td><code>undefined</code></td></tr>
+<tr><td>Gangguan</td><td>HTTP 503</td><td>HTTP 503</td><td><code>PaymentError</code>, <code>unknown</code></td></tr>
+</table></div>
+<p>Kolom terakhir hanya satu bahasa. Tugas adapter adalah mengisi kolom itu, dan tidak lebih. Aturan toko, seperti kapan pesanan boleh dibatalkan, tidak boleh masuk ke sana.</p>
+<p>Jawaban dari luar diperiksa dulu, seperti di <a href="06-typescript-dasar.html#k-luar">pelajaran 6</a>. Pembantunya di <code>src/payments/providers/<wbr>read-text.ts</code>:</p>
+<pre>import { PaymentError } from "../payment-provider.ts";
+
+// Data dari luar diperiksa sebelum dipercaya
+export function readText(
+  data: Record&lt;string, unknown&gt;, key: string,
+): string {
+  const value = data[key];
+  if (typeof value === "string" &amp;&amp; value !== "") return value;
+  throw new PaymentError("unknown", `Jawaban tanpa ${key}`);
+}</pre>
+<p>Adapter untuk B, <code>src/payments/providers/<wbr>provider-b.ts</code>:</p>
+<pre>import {
+  PaymentError, type Payment, type PaymentProvider,
+  type PaymentStatus,
+} from "../payment-provider.ts";
+import { readText } from "./read-text.ts";
+
+type Config = { url: string; key: string };
+type Answer = Record&lt;string, unknown&gt;;
+
+const statuses = new Map&lt;string, PaymentStatus&gt;([
+  ["pending", "pending"],
+  ["paid", "paid"],
+  ["expired", "failed"],
+  ["declined", "failed"],
+]);
+
+export function providerB({ url, key }: Config): PaymentProvider {
+  async function call(
+    path: string, init?: RequestInit,
+  ): Promise&lt;Answer&gt; {
+    try {
+      const res = await fetch(url + path, {
+        ...init,
+        headers: { Authorization: `Bearer ${key}`,
+          "Content-Type": "application/json" },
+      });
+      if (res.status &gt;= 400 &amp;&amp; res.status &lt; 500) {
+        throw new PaymentError("rejected", `HTTP ${res.status}`);
+      }
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return await res.json() as Answer;
+    } catch (error) {
+      if (error instanceof PaymentError) throw error;
+      throw new PaymentError("unknown",
+        "Penyedia B tidak menjawab dengan benar", { cause: error });
+    }
+  }
+
+  return {
+    async createPayment(orderId, amount) {
+      return toPayment(await call("/v1/payments", {
+        method: "POST",
+        body: JSON.stringify({ order_id: orderId, amount }),
+      }));
+    },
+
+    async findPayment(orderId) {
+      const { payments } =
+        await call(`/v1/payments?order_id=${orderId}`);
+      if (!Array.isArray(payments)) {
+        throw new PaymentError("unknown", "Jawaban tanpa payments");
+      }
+      return payments[0] &amp;&amp; toPayment(payments[0]);
+    },
+  };
+}
+
+function toPayment(answer: Answer): Payment {
+  const state = readText(answer, "status");
+  const status = statuses.get(state);
+  if (!status) {
+    throw new PaymentError("unknown", `Status asing: ${state}`);
+  }
+  return {
+    ref: readText(answer, "id"),
+    status,
+    payUrl: readText(answer, "pay_url"),
+  };
+}</pre>
+<p>Adapter untuk A, <code>src/payments/providers/<wbr>provider-a.ts</code>. Kode lamanya tidak dibuang, hanya pindah ke sini:</p>
+<pre>import {
+  PaymentError, type Payment, type PaymentProvider,
+  type PaymentStatus,
+} from "../payment-provider.ts";
+import { readText } from "./read-text.ts";
+
+type Config = { url: string; key: string };
+type Answer = Record&lt;string, unknown&gt;;
+
+const statuses = new Map&lt;string, PaymentStatus&gt;([
+  ["WAITING", "pending"],
+  ["SETTLED", "paid"],
+  ["EXPIRED", "failed"],
+]);
+const rejectedCodes = ["14", "15"]; // jumlah ditolak
+
+export function providerA({ url, key }: Config): PaymentProvider {
+  // Penyedia ini menjawab HTTP 200 juga saat menolak
+  async function call(
+    path: string, init?: RequestInit,
+  ): Promise&lt;Answer&gt; {
+    try {
+      const res = await fetch(url + path, {
+        ...init,
+        headers: { "X-Api-Key": key,
+          "Content-Type": "application/json" },
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return await res.json() as Answer;
+    } catch (error) {
+      throw new PaymentError("unknown",
+        "Penyedia A tidak menjawab dengan benar", { cause: error });
+    }
+  }
+
+  return {
+    async createPayment(orderId, amount) {
+      const answer = await call("/charges", {
+        method: "POST",
+        body: JSON.stringify({
+          invoice: String(orderId), gross_amount: `${amount}.00`,
+        }),
+      });
+      const code = readText(answer, "code");
+      if (rejectedCodes.includes(code)) {
+        throw new PaymentError("rejected", `Kode ${code}`);
+      }
+      return toPayment(answer);
+    },
+
+    async findPayment(orderId) {
+      const answer = await call(`/charges/${orderId}`);
+      if (answer.code === "40") return undefined; // tidak ada
+      return toPayment(answer);
+    },
+  };
+}
+
+function toPayment(answer: Answer): Payment {
+  if (answer.code !== "00") {
+    throw new PaymentError("unknown", `Kode ${answer.code}`);
+  }
+  const state = readText(answer, "state");
+  const status = statuses.get(state);
+  if (!status) {
+    throw new PaymentError("unknown", `Status asing: ${state}`);
+  }
+  return {
+    ref: readText(answer, "trx_id"),
+    status,
+    payUrl: readText(answer, "redirect"),
+  };
+}</pre>
+<p>Empat keputusan di kedua file ini:</p>
+<ol>
+<li><b>Status asing tidak ditebak.</b> Suatu hari penyedia bisa menambah status, misalnya <code>ON_HOLD</code>. Menganggapnya "menunggu" atau "gagal" berarti mengarang. Adapter melempar <code>unknown</code>, dan log menunjukkan katanya.</li>
+<li><b>Ragu berarti <code>unknown</code>.</b> <code>rejected</code> hanya untuk jawaban yang jelas menolak. Salah menulis "pasti tidak dibuat" bisa membuat pembeli membayar dua kali.</li>
+<li><b>Error asli disimpan sebagai <code>cause</code>.</b> Pemakai membaca <code>outcome</code>, sedangkan orang yang mencari penyebab tetap bisa melihat aslinya.</li>
+<li><b>Kunci API tidak ikut ke pesan error.</b> Isi permintaan dan header juga tidak, karena pesan error berakhir di log.</li>
+</ol>
+<p class="note"><b>Yang belum ada di sini</b>: batas waktu. <code>fetch</code> ini menunggu penyedia selama mungkin, sama seperti kode lama. Itu Kasus <a href="33-timeout-dan-retry.html">pelajaran 33</a>. Jaminan bahwa permintaan ganda tidak menjadi dua pembayaran dibahas di <a href="34-idempotency.html">pelajaran 34</a>.</p>
+
+<h3 id="k-palsu">Penyedia palsu untuk test</h3>
+<p>Test yang memanggil penyedia sungguhan itu lambat, bisa gagal karena internet, dan bisa membuat tagihan. Dengan interface milik toko, kita bisa membuat isi ketiga yang hidup di memori. <code>src/payments/providers/<wbr>fake.ts</code>:</p>
+<pre>import {
+  PaymentError, type Payment, type PaymentProvider,
+  type PaymentStatus,
+} from "../payment-provider.ts";
+
+const MIN_AMOUNT = 10_000;
+
+export function fakeProvider() {
+  const payments = new Map&lt;number, Payment&gt;();
+  let broken = false;
+
+  function check() {
+    if (broken) throw new PaymentError("unknown", "Dibuat rusak");
+  }
+
+  const provider: PaymentProvider = {
+    async createPayment(orderId, amount) {
+      check();
+      if (amount &lt; MIN_AMOUNT) {
+        throw new PaymentError("rejected", "Jumlah terlalu kecil");
+      }
+      const payment: Payment = {
+        ref: `FAKE-${orderId}`, status: "pending",
+        payUrl: `https://pay.example.com/FAKE-${orderId}`,
+      };
+      payments.set(orderId, payment);
+      return payment;
+    },
+    async findPayment(orderId) {
+      check();
+      return payments.get(orderId);
+    },
+  };
+
+  return {
+    provider,
+    setStatus(orderId: number, status: PaymentStatus) {
+      const payment = payments.get(orderId);
+      if (payment) payments.set(orderId, { ...payment, status });
+    },
+    breakDown() { broken = true; },
+  };
+}</pre>
+<p>Ini <b>fake</b>, salah satu jenis tiruan dari <a href="14-red-green-refactor.html#k-double">pelajaran 14</a>: benar-benar bekerja, hanya lebih sederhana. <code>setStatus</code> dan <code>breakDown</code> adalah tombol untuk test, jadi keduanya tidak masuk ke interface.</p>
+<p>Sekarang aturan toko bisa diuji tanpa jaringan. Buat <code>src/payments/start-payment.test.ts</code>:</p>
+<pre>import assert from "node:assert/strict";
+import { test } from "node:test";
+import { overdueOrders } from "./overdue.ts";
+import { fakeProvider } from "./providers/fake.ts";
+import { startPayment } from "./start-payment.ts";
+
+test("berhasil: pembeli mendapat halaman bayar", async () =&gt; {
+  const { provider } = fakeProvider();
+
+  assert.deepEqual(
+    await startPayment({ id: 251301, total: 170_000 }, provider), {
+      payment: "pending",
+      payUrl: "https://pay.example.com/FAKE-251301",
+    });
+});
+
+test("ditolak penyedia: pembayaran gagal", async () =&gt; {
+  const { provider } = fakeProvider();
+
+  assert.deepEqual(
+    await startPayment({ id: 251301, total: 5_000 }, provider),
+    { payment: "failed", payUrl: null });
+});
+
+test("penyedia rusak: belum tahu, jadi tidak disebut gagal",
+  async () =&gt; {
+    const { provider, breakDown } = fakeProvider();
+    breakDown();
+
+    assert.deepEqual(
+      await startPayment({ id: 251301, total: 170_000 }, provider),
+      { payment: "pending", payUrl: null });
+  });
+
+test("yang sudah dibayar tidak masuk daftar batal", async () =&gt; {
+  const { provider, setStatus } = fakeProvider();
+  await provider.createPayment(251301, 170_000);
+  await provider.createPayment(251302, 85_000);
+  setStatus(251301, "paid");
+
+  assert.deepEqual(
+    await overdueOrders([251301, 251302], provider), [251302]);
+});
+
+test("penyedia rusak: daftar batal tidak dibuat", async () =&gt; {
+  const { provider, breakDown } = fakeProvider();
+  breakDown();
+
+  await assert.rejects(overdueOrders([251301], provider),
+    { outcome: "unknown" });
+});</pre>
+<pre>/app $ npm run test:unit
+...
+✔ berhasil: pembeli mendapat halaman bayar (1.296583ms)
+✔ ditolak penyedia: pembayaran gagal (0.184208ms)
+✔ penyedia rusak: belum tahu, jadi tidak disebut gagal (0.096ms)
+✔ yang sudah dibayar tidak masuk daftar batal (0.16875ms)
+✔ penyedia rusak: daftar batal tidak dibuat (0.436041ms)
+...</pre>
+<p>Penyedia palsu yang sama bisa dipakai di laptop, sehingga developer baru tidak perlu kunci API. Pastikan ia tidak mungkin terpilih di production: composition root kita tidak mengenalnya sama sekali.</p>
+<p>Namun, ada satu lubang. Bagaimana kalau penyedia palsu lebih baik hati daripada yang asli? Test hijau, toko rusak.</p>
+
+<h3 id="k-test-kontrak">Test kontrak: satu daftar untuk semua adapter</h3>
+<p>Jawabannya: tulis janji itu <b>sekali</b> sebagai test, lalu jalankan untuk setiap isi. Ini disebut <b>contract test</b>. <code>src/payments/providers/<wbr>contract.ts</code>:</p>
+<pre>import assert from "node:assert/strict";
+import { test, type TestContext } from "node:test";
+import type { PaymentProvider } from "../payment-provider.ts";
+
+export type Lab = {
+  provider: PaymentProvider;
+  markPaid(orderId: number): void;
+  markExpired(orderId: number): void;
+  breakDown(): void;
+};
+
+export function testContract(
+  name: string, open: (t: TestContext) =&gt; Promise&lt;Lab&gt; | Lab,
+) {
+  test(`${name}: pembayaran baru belum dibayar`, async (t) =&gt; {
+    const { provider } = await open(t);
+    const payment = await provider.createPayment(251301, 170_000);
+
+    assert.equal(payment.status, "pending");
+    assert.match(payment.payUrl, /^https:\/\//);
+    assert.deepEqual(await provider.findPayment(251301), payment);
+  });
+
+  test(`${name}: status dibayar dan batal terbaca`, async (t) =&gt; {
+    const lab = await open(t);
+    await lab.provider.createPayment(251301, 170_000);
+    await lab.provider.createPayment(251302, 85_000);
+    lab.markPaid(251301);
+    lab.markExpired(251302);
+
+    const paid = await lab.provider.findPayment(251301);
+    const expired = await lab.provider.findPayment(251302);
+    assert.equal(paid?.status, "paid");
+    assert.equal(expired?.status, "failed");
+  });
+
+  test(`${name}: belum pernah dibuat berarti undefined`, async (t) =&gt; {
+    const { provider } = await open(t);
+
+    assert.equal(await provider.findPayment(251399), undefined);
+  });
+
+  test(`${name}: penolakan dilempar sebagai rejected`, async (t) =&gt; {
+    const { provider } = await open(t);
+
+    await assert.rejects(
+      provider.createPayment(251301, 500), { outcome: "rejected" });
+    assert.equal(await provider.findPayment(251301), undefined);
+  });
+
+  test(`${name}: gangguan dilempar sebagai unknown`, async (t) =&gt; {
+    const { provider, breakDown } = await open(t);
+    breakDown();
+
+    await assert.rejects(
+      provider.createPayment(251301, 170_000), { outcome: "unknown" });
+    await assert.rejects(
+      provider.findPayment(251301), { outcome: "unknown" });
+  });
+}</pre>
+<p>Test ini tidak menyebut A atau B. Ia menerima <code>Lab</code>: penyedia yang diuji, ditambah tombol untuk membuatnya "dibayar", "batal", dan "rusak". Untuk A dan B, tombol itu mengatur server HTTP kecil yang meniru jawaban mereka, <code>src/payments/providers/<wbr>simulators.ts</code>:</p>
+<pre>import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+import { json } from "node:stream/consumers";
+
+type Row = { order: number; status: string };
+type Reply = { status?: number; body: object };
+type Handle = (
+  request: { method: string; url: URL; body: any }, rows: Row[],
+) =&gt; Reply;
+
+// Server HTTP kecil yang meniru jawaban satu penyedia
+async function simulate(handle: Handle) {
+  const rows: Row[] = [];
+  let broken = false;
+  const server = createServer(async (req, res) =&gt; {
+    const method = req.method ?? "GET";
+    const body = method === "POST" ? await json(req) : null;
+    const url = new URL(req.url ?? "/", "http://localhost");
+    const reply = broken
+      ? { status: 503, body: {} }
+      : handle({ method, url, body }, rows);
+    res.writeHead(reply.status ?? 200);
+    res.end(JSON.stringify(reply.body));
+  });
+  await new Promise&lt;void&gt;((done) =&gt; {
+    server.listen(0, "127.0.0.1", done);
+  });
+  const { port } = server.address() as AddressInfo;
+  return {
+    url: `http://127.0.0.1:${port}`,
+    setStatus(order: number, status: string) {
+      const row = rows.find((item) =&gt; item.order === order);
+      if (row) row.status = status;
+    },
+    breakDown() { broken = true; },
+    stop() {
+      server.closeAllConnections();
+      server.close();
+    },
+  };
+}
+
+export const simulateA = () =&gt; simulate((request, rows) =&gt; {
+  const { method, url, body } = request;
+  const show = (row: Row) =&gt; ({ body: {
+    code: "00", trx_id: `TRX-${row.order}`, state: row.status,
+    redirect: `https://pay.example.com/TRX-${row.order}`,
+  } });
+  if (method === "GET" &amp;&amp; url.pathname.startsWith("/charges/")) {
+    const order = Number(url.pathname.split("/")[2]);
+    const row = rows.find((item) =&gt; item.order === order);
+    return row ? show(row) : { body: { code: "40" } };
+  }
+  if (Number(body.gross_amount) &lt; 1_000) {
+    return { body: { code: "14" } };
+  }
+  const row = { order: Number(body.invoice), status: "WAITING" };
+  rows.push(row);
+  return show(row);
+});
+
+export const simulateB = () =&gt; simulate((request, rows) =&gt; {
+  const { method, url, body } = request;
+  const show = (row: Row) =&gt; ({
+    id: `PAY-${row.order}`, order_id: row.order, status: row.status,
+    pay_url: `https://pay.example.com/PAY-${row.order}`,
+  });
+  if (url.pathname !== "/v1/payments") {
+    return { status: 404, body: { error: "not_found" } };
+  }
+  if (method === "GET") {
+    const order = Number(url.searchParams.get("order_id"));
+    const found = rows.filter((item) =&gt; item.order === order);
+    return { body: { payments: found.map(show) } };
+  }
+  if (body.amount &lt; 10_000) {
+    return { status: 422, body: { error: "amount_too_small" } };
+  }
+  const row = { order: body.order_id, status: "pending" };
+  rows.push(row);
+  return { status: 201, body: show(row) };
+});</pre>
+<p>Lalu semuanya dijalankan dari <code>src/payments/providers/<wbr>contract.test.ts</code>:</p>
+<pre>import assert from "node:assert/strict";
+import { test, type TestContext } from "node:test";
+import { testContract } from "./contract.ts";
+import { fakeProvider } from "./fake.ts";
+import { providerA } from "./provider-a.ts";
+import { providerB } from "./provider-b.ts";
+import { simulateA, simulateB } from "./simulators.ts";
+
+async function openA(t: TestContext) {
+  const { url, setStatus, breakDown, stop } = await simulateA();
+  t.after(stop);
+  return {
+    provider: providerA({ url, key: "uji" }), setStatus, breakDown,
+    markPaid: (id: number) =&gt; setStatus(id, "SETTLED"),
+    markExpired: (id: number) =&gt; setStatus(id, "EXPIRED"),
+  };
+}
+
+async function openB(t: TestContext) {
+  const { url, setStatus, breakDown, stop } = await simulateB();
+  t.after(stop);
+  return {
+    provider: providerB({ url, key: "uji" }), setStatus, breakDown,
+    markPaid: (id: number) =&gt; setStatus(id, "paid"),
+    markExpired: (id: number) =&gt; setStatus(id, "expired"),
+  };
+}
+
+function openFake() {
+  const { provider, setStatus, breakDown } = fakeProvider();
+  return {
+    provider, breakDown,
+    markPaid: (id: number) =&gt; setStatus(id, "paid"),
+    markExpired: (id: number) =&gt; setStatus(id, "failed"),
+  };
+}
+
+testContract("penyedia A", openA);
+testContract("penyedia B", openB);
+testContract("penyedia palsu", openFake);
+
+for (const [name, open] of [["A", openA], ["B", openB]] as const) {
+  test(`penyedia ${name}: status asing tidak ditebak`, async (t) =&gt; {
+    const { provider, setStatus } = await open(t);
+    await provider.createPayment(251301, 170_000);
+    setStatus(251301, "ON_HOLD");
+
+    await assert.rejects(
+      provider.findPayment(251301), { outcome: "unknown" });
+  });
+}</pre>
+<p>Adapter "tidak pernah error" milik Dimas langsung ketahuan, padahal TypeScript meluluskannya:</p>
+<pre>✔ penyedia B: pembayaran baru belum dibayar (42.745ms)
+✔ penyedia B: status dibayar dan batal terbaca (16.627834ms)
+✔ penyedia B: belum pernah dibuat berarti undefined (2.890292ms)
+✖ penyedia B: penolakan dilempar sebagai rejected (4.511125ms)
+  AssertionError [ERR_ASSERTION]: Missing expected rejection.
+✖ penyedia B: gangguan dilempar sebagai unknown (2.261041ms)
+  AssertionError [ERR_ASSERTION]: Missing expected rejection.</pre>
+<p>Dengan adapter yang benar, lima test itu hijau untuk A, B, dan penyedia palsu. Inilah Liskov dalam bentuk yang bisa dijalankan.</p>
+<h4>Tiruan tetap dugaan kita</h4>
+<p>Server kecil tadi ditulis dari dokumentasi. Kalau dokumentasinya salah, atau penyedia mengubah API, test tetap hijau. Karena itu jalankan kontrak yang sama ke <b>sandbox</b>, lingkungan uji milik penyedia:</p>
+<ul>
+<li>sebelum rilis pertama, dan sesudah itu terjadwal, misalnya sekali sehari;</li>
+<li>terpisah dari test yang menentukan boleh tidaknya sebuah pull request, karena sandbox bisa mati tanpa salahmu;</li>
+<li>dengan kunci API khusus sandbox, bukan kunci production.</li>
+</ul>
+<p>Beberapa keadaan, seperti "rusak", tidak bisa dibuat di sandbox. Untuk itu server tiruan tetap dipakai.</p>
+
+<h3 id="k-pindah">Berpindah bertahap: sedikit pesanan dulu</h3>
+<p>Sekarang pertanyaan Bayu: bagaimana kita kembali? Jangan memindahkan semuanya sekaligus. Karena kedua penyedia punya bentuk yang sama, pembaginya juga bisa berbentuk sama. <code>src/payments/providers/<wbr>gradual.ts</code>:</p>
+<pre>import type { PaymentProvider } from "../payment-provider.ts";
+
+type Options = {
+  current: PaymentProvider;
+  next: PaymentProvider;
+  nextPercent: number; // 0 sampai 100
+};
+
+export function gradualProvider(
+  { current, next, nextPercent }: Options,
+): PaymentProvider {
+  return {
+    createPayment(orderId, amount) {
+      const chosen = orderId % 100 &lt; nextPercent ? next : current;
+      return chosen.createPayment(orderId, amount);
+    },
+    // Persennya bisa berubah setelah pembayaran dibuat
+    async findPayment(orderId) {
+      return await next.findPayment(orderId)
+        ?? await current.findPayment(orderId);
+    },
+  };
+}</pre>
+<p>Bagi <code>startPayment</code>, ini penyedia biasa. Dua hal perlu diperhatikan.</p>
+<p><b>Pembagiannya memakai nomor pesanan, bukan acak.</b> Dengan 5%, pesanan yang dua angka terakhirnya 00 sampai 04 selalu ke B. Hasilnya bisa diulang, dan Sari bisa menebak pesanan mana yang ke mana.</p>
+<p><b>Mencari dilakukan di keduanya.</b> Pesanan 251335 dibuat di A saat persennya 5. Kemudian persennya naik menjadi 50. Kami mencoba versi yang mencari hanya di penyedia pilihan hari ini:</p>
+<pre>5%   { ref: 'FAKE-251335', status: 'paid', ... }
+50%  undefined</pre>
+<p>Pembayaran yang sudah lunas menghilang hanya karena sebuah angka pengaturan diubah. Maka <code>findPayment</code> bertanya ke B, lalu ke A. Harganya satu panggilan tambahan selama masa pindah, dan status pesanan A ikut tidak terbaca saat B mati. Alternatif yang lebih rapi adalah mencatat nama penyedia di baris pembayaran saat dibuat. Itu butuh kolom baru, yang caranya ada di <a href="../index.html#p23">pelajaran 23</a>.</p>
+<p>Test-nya, <code>src/payments/providers/<wbr>gradual.test.ts</code>, menjalankan kontrak yang sama ditambah tiga persentase dan kejadian di atas:</p>
+<pre>import assert from "node:assert/strict";
+import { test } from "node:test";
+import { testContract } from "./contract.ts";
+import { fakeProvider } from "./fake.ts";
+import { gradualProvider } from "./gradual.ts";
+
+function open(nextPercent: number) {
+  const current = fakeProvider();
+  const next = fakeProvider();
+  const provider = gradualProvider({
+    current: current.provider, next: next.provider, nextPercent });
+  return { current, next, provider };
+}
+
+testContract("bertahap", () =&gt; {
+  const { current, next, provider } = open(2);
+  return {
+    provider,
+    markPaid(id: number) {
+      current.setStatus(id, "paid");
+      next.setStatus(id, "paid");
+    },
+    markExpired(id: number) {
+      current.setStatus(id, "failed");
+      next.setStatus(id, "failed");
+    },
+    breakDown() {
+      current.breakDown();
+      next.breakDown();
+    },
+  };
+});
+
+for (const percent of [0, 5, 100]) {
+  test(`${percent}%: ${percent} dari 100 pesanan ke penyedia baru`,
+    async () =&gt; {
+      const { next, provider } = open(percent);
+      let count = 0;
+      for (let id = 251300; id &lt; 251400; id += 1) {
+        await provider.createPayment(id, 50_000);
+        if (await next.provider.findPayment(id)) count += 1;
+      }
+
+      assert.equal(count, percent);
+    });
+}
+
+test("persen naik: pembayaran di penyedia lama tetap ditemukan",
+  async () =&gt; {
+    const { current, next, provider } = open(5);
+    await provider.createPayment(251335, 170_000); // ke yang lama
+    const later = gradualProvider({
+      current: current.provider, next: next.provider,
+      nextPercent: 50 });
+
+    const payment = await later.findPayment(251335);
+    assert.equal(payment?.ref, "FAKE-251335");
+  });</pre>
+<p>Terakhir, composition root, <code>src/payments/provider-setup.ts</code>. Hanya file ini yang mengenal kedua penyedia sekaligus:</p>
+<pre>import type { PaymentProvider } from "./payment-provider.ts";
+import { gradualProvider } from "./providers/gradual.ts";
+import { providerA } from "./providers/provider-a.ts";
+import { providerB } from "./providers/provider-b.ts";
+
+type Env = Record&lt;string, string | undefined&gt;;
+
+export function createPaymentProvider(env: Env): PaymentProvider {
+  const nextPercent = Number(required(env, "PAYMENT_NEXT_PERCENT"));
+  if (!Number.isInteger(nextPercent)
+    || nextPercent &lt; 0 || nextPercent &gt; 100) {
+    throw new Error("PAYMENT_NEXT_PERCENT harus 0 sampai 100");
+  }
+  return gradualProvider({
+    current: providerA({
+      url: required(env, "PAYMENT_URL"),
+      key: required(env, "PAYMENT_KEY"),
+    }),
+    next: providerB({
+      url: required(env, "PAYMENT_NEXT_URL"),
+      key: required(env, "PAYMENT_NEXT_KEY"),
+    }),
+    nextPercent,
+  });
+}
+
+function required(env: Env, name: string): string {
+  const value = env[name];
+  if (!value) throw new Error(`${name} belum diisi`);
+  return value;
+}</pre>
+<p>Aplikasi memanggilnya sekali saat menyala, <code>const payments = createPaymentProvider(process.env)</code>, lalu memberikannya ke <code>startPayment(order, payments)</code>. Pengaturan yang salah menghentikan aplikasi saat menyala, bukan saat pembeli pertama membayar:</p>
+<pre>Error: PAYMENT_NEXT_PERCENT belum diisi
+Error: PAYMENT_NEXT_PERCENT harus 0 sampai 100
+Error: PAYMENT_NEXT_KEY belum diisi</pre>
+<h4>Rencana pindah tiga minggu</h4>
+<div class="scroll"><table>
+<tr><th>Langkah</th><th>Pesanan ke B</th><th>Lanjut jika</th></tr>
+<tr><td>1. Rilis interface dan kedua adapter</td><td>0%</td><td>Perilaku toko sama seperti kemarin</td></tr>
+<tr><td>2. Mulai kecil</td><td>5%, sekitar 20 sehari</td><td>Setiap pembayaran cocok dengan laporan B, dan uangnya sampai di rekening toko</td></tr>
+<tr><td>3. Perluas</td><td>25%, lalu 50%</td><td>Bagian pembayaran yang gagal tidak lebih tinggi daripada di A</td></tr>
+<tr><td>4. Pindah penuh</td><td>100%</td><td>Tidak ada lagi pembayaran A yang masih menunggu</td></tr>
+<tr><td>5. Bersihkan</td><td>100%</td><td><code>provider-a.ts</code>, <code>gradual.ts</code>, dan pengaturan A dihapus</td></tr>
+</table></div>
+<p>Angka 20 berasal dari 5% dari sekitar 400 pesanan sehari yang dibayar online (estimasi cerita). Kembali berarti mengubah <code>PAYMENT_NEXT_PERCENT</code> menjadi 0 dan menyalakan ulang aplikasi. Pembayaran yang telanjur dibuat di B tetap terbaca, karena pencariannya ke dua tempat.</p>
+<p>Lima hal yang mudah terlupa:</p>
+<ul>
+<li><b>Langkah 5 benar-benar dikerjakan.</b> Pembagi yang tertinggal menjadi kode yang dibaca semua orang tanpa guna. Interface-nya boleh tinggal, karena test memakainya.</li>
+<li><b>Jangan pindah otomatis setelah <code>unknown</code>.</b> Pembayaran di B mungkin sudah dibuat. Membuat lagi di A berarti dua tagihan untuk satu pesanan. Membuat ulang pembayaran untuk pesanan yang sama setelah persennya berubah punya risiko serupa. Kunci pengaman di <a href="34-idempotency.html">pelajaran 34</a> pun tidak menolong di sini, karena tiap penyedia hanya mengenali kuncinya sendiri.</li>
+<li><b>Jangan memutar arti nama pengaturan.</b> Selama masa pindah, <code>PAYMENT_URL</code> tetap milik A. Kalau diisi alamat B, versi lama yang dipasang lagi saat <a href="18-rilis-dan-rollback.html">rollback</a> akan mengirim bahasa A ke B. Setelah langkah 5, barulah <code>PAYMENT_URL</code> dan <code>PAYMENT_KEY</code> diisi milik B.</li>
+<li><b>Akun A jangan langsung ditutup.</b> Laporan, uang yang belum disetor, dan pertanyaan pembeli tentang pembayaran lama masih ada di sana.</li>
+<li><b>Aturan toko ikut diperiksa.</b> Batas dan biaya di <code>transfer.ts</code> dan <code>ewallet.ts</code> dari pelajaran 31 berasal dari kontrak penyedia. Di Kasus ini angkanya sama, jadi kedua file itu tidak berubah.</li>
+</ul>
+<p>Mengganti sesuatu di balik abstraksi sambil tetap merilis dikenal sebagai <b>branch by abstraction</b>. Persen seperti ini adalah bentuk sederhana dari feature flag, yang dibahas di <a href="../index.html#p22">pelajaran 22</a>.</p>
+<div class="quote"><b>Bu Ratna <span>Pemilik toko</span></b>Lima persen dulu, lalu saya cocokkan uangnya di rekening. Kalau cocok seminggu, baru saya setuju ditambah.</div>
+
+<h3 id="k-tidak-perlu">Kapan interface tidak perlu?</h3>
+<p>Setelah melihat hasilnya, Dimas ingin interface untuk semua file. Interface punya biaya: satu lompatan lagi saat membaca, dan satu tempat lagi yang diubah bersama. Ia sepadan jika memisahkan sesuatu yang <b>nyata</b>.</p>
+<div class="scroll"><table>
+<tr><th>Bagian</th><th>Interface?</th><th>Alasan</th></tr>
+<tr><td>Penyedia pembayaran</td><td>Ya</td><td>Dua isi nyata, milik orang lain, dan sulit dipanggil di test</td></tr>
+<tr><td><code>calculateTotal</code>, <code>taxIncluded</code></td><td>Tidak</td><td>Hitungan murni. Panggil langsung, juga di test.</td></tr>
+<tr><td>PostgreSQL</td><td>Tidak</td><td>Toko memakai kemampuan khususnya, dan <a href="14-red-green-refactor.html#k-integrasi">integration test</a> memakai database sungguhan</td></tr>
+<tr><td>Waktu sekarang</td><td>Tidak</td><td>Cukup parameter <code>now: Date</code>, seperti di <code>preparePayment</code></td></tr>
+<tr><td>Satu fungsi yang ingin diganti di test</td><td>Biasanya tidak</td><td>Tipe fungsi sebagai parameter sudah cukup</td></tr>
+<tr><td>Class dengan pasangan interface berisi hal yang sama</td><td>Tidak</td><td>Hanya menulis hal yang sama dua kali</td></tr>
+</table></div>
+<p>TypeScript juga memudahkan menunggu. Object cocok dengan interface jika <b>bentuknya</b> cocok, tanpa harus menyebut namanya. Jadi interface bisa ditarik keluar belakangan, saat isi kedua benar-benar datang, tanpa mengubah isi yang pertama. Dalam satu aplikasi milik sendiri, itu pekerjaan sebentar.</p>
+<p>Apakah toko seharusnya membuat interface ini sejak penyedia pertama? Tidak harus. Yang seharusnya ada sejak awal adalah <b>satu tempat</b> yang memanggil penyedia, bukan tiga. Itu sudah cukup untuk membuat minggu ini jauh lebih ringan.</p>
+
+<h3 id="k-sesudah">Kembali ke Kasus: sebelum dan sesudah</h3>
+<div class="scroll"><table>
+<tr><th></th><th>Sebelum</th><th>Sesudah</th></tr>
+<tr><td>Tempat yang mengenal bahasa penyedia</td><td>3 file aturan toko</td><td>1 adapter per penyedia</td></tr>
+<tr><td>Pesanan lunas saat penyedia menjawab 503</td><td>Masuk daftar batal</td><td>Daftar tidak dibuat</td></tr>
+<tr><td>Status yang tidak dikenal</td><td>Dianggap belum dibayar</td><td>Error yang menyebut statusnya</td></tr>
+<tr><td>Kembali ke penyedia lama</td><td>Rilis ulang</td><td>Satu angka, lalu nyalakan ulang</td></tr>
+<tr><td>Menguji checkout</td><td>Butuh penyedia</td><td>Di memori</td></tr>
+<tr><td>Test di <code>src/payments/</code></td><td>12, dari pelajaran 31</td><td>43</td></tr>
+<tr><td>File kode untuk memanggil penyedia</td><td>3</td><td>10, turun menjadi 8 setelah A dihapus</td></tr>
+</table></div>
+<p>Baris terakhir adalah harganya. Untuk layanan yang memegang uang pembeli dan memang sedang diganti, harga itu sepadan.</p>
+<h4>Susunan akhir</h4>
+<pre>src/payments/
+  payment-provider.ts    janji milik toko
+  start-payment.ts       memakai PaymentCreator
+  payment-status.ts      memakai PaymentFinder
+  overdue.ts             memakai PaymentFinder
+  provider-setup.ts      composition root
+  providers/
+    provider-a.ts        adapter A
+    provider-b.ts        adapter B
+    gradual.ts           pembagi selama masa pindah
+    fake.ts              penyedia palsu
+    read-text.ts
+    contract.ts          test kontrak
+    simulators.ts        server tiruan A dan B
+  prepare-payment.ts     dari pelajaran 31, tidak berubah
+  tax.ts, payment-method.ts, methods.ts, methods/</pre>
+<p><code>PaymentMethod</code> dan <code>PaymentProvider</code> menjawab pertanyaan berbeda. Yang pertama aturan toko untuk <b>cara bayar</b>: batas, biaya, petunjuk. Yang kedua <b>pihak luar</b> yang memproses uangnya. Transfer dan e-wallet melewati penyedia yang sama, sedangkan COD tidak melewati siapa pun.</p>
+<p>Arah panah bisa diperiksa. Cari siapa yang mengimpor isi folder <code>providers/</code>:</p>
+<pre>$ grep -rl 'providers/' src/payments | sort
+src/payments/provider-setup.ts
+src/payments/start-payment.test.ts</pre>
+<p>Hanya composition root dan test. Kalau suatu hari <code>overdue.ts</code> muncul di daftar itu, seseorang mengambil jalan pintas. Di <a href="41-modular-monolith.html">pelajaran 41</a>, pemeriksaan seperti ini dijalankan otomatis untuk batas antarmodul.</p>
+<h4>Mencoba sendiri</h4>
+<p>Lanjutkan folder <code>latihan-api</code> dan container <code>latihan-test</code> dari <a href="31-solid-1.html#k-jaring">pelajaran 31</a>. Buat folder <code>src/payments/providers</code>, lalu file dengan isi di halaman ini. Untuk <code>start-payment.ts</code>, <code>payment-status.ts</code>, dan <code>overdue.ts</code>, pakai isi yang di bagian Dependency injection, bukan yang di Kasus. Jalankan <code>npm run check</code>, lalu <code>npm run test:unit</code>. Tidak ada penyedia sungguhan yang dipanggil. Membaca saja juga cukup.</p>
+<h4>Kalau hasilmu berbeda</h4>
+<ul>
+<li><b><code>ERR_MODULE_NOT_FOUND</code></b>: file di <code>providers/</code> memakai <code>../payment-provider.ts</code>, sedangkan sesama isi folder memakai <code>./</code>.</li>
+<li><b><code>tsc</code> menyebut <code>PaymentError</code> "cannot be used as a value"</b>: ia class yang dipakai saat program berjalan, jadi jangan diimpor dengan <code>import type</code>.</li>
+<li><b>Satu test kontrak merah di satu penyedia saja</b>: adapter itu belum menepati janji. Perbaiki adapternya, jangan test-nya.</li>
+<li><b>Jumlah test bukan 43</b>: periksa apakah 12 test dari pelajaran 31 masih ada.</li>
+<li><b>Lama waktunya berbeda</b>: wajar. Angka dalam kurung diukur di satu laptop.</li>
+</ul>
+<h4>Daftar periksa sebelum mengganti layanan luar</h4>
+<ol>
+<li>Semua tempat yang memanggil layanan lama sudah ditemukan.</li>
+<li>Interface ditulis dari kebutuhan pemakai, dengan kata milik toko.</li>
+<li>Arti hasil, "tidak ada", dan setiap jenis kegagalan tertulis.</li>
+<li>Kontrak yang sama lulus untuk layanan lama, layanan baru, dan yang palsu.</li>
+<li>Layanan baru sudah dicoba di sandbox, bukan hanya di tiruan buatan sendiri.</li>
+<li>Pindahnya bertahap, cara kembalinya sudah dicoba, dan tanggal membersihkannya ada.</li>
+</ol>
+<details class="ref"><summary>Rujukan bagian ini</summary><p class="note">Liskov berlaku untuk semua isi interface, bukan hanya pewarisan, serta ISP dan DIP: <a href="https://blog.cleancoder.com/uncle-bob/2020/10/18/Solid-Relevance.html">Robert C. Martin, Solid Relevance</a>. Definisi satu kalimat: <a href="http://butunclebob.com/ArticleS.UncleBob.PrinciplesOfOod">The Principles of OOD</a> (tanpa HTTPS). Interface menurut peran pemakainya: <a href="https://martinfowler.com/bliki/RoleInterface.html">Martin Fowler, Role Interface</a>. Pola adapter: <a href="https://refactoring.guru/design-patterns/adapter">Refactoring.Guru, Adapter</a>. Dependency injection dan composition: <a href="https://martinfowler.com/articles/injection.html">Martin Fowler, Dependency Injection</a>. Beda DIP dan injection, dengan contoh nyata: <a href="https://martinfowler.com/articles/dipInTheWild.html">Brett L. Schuchert, DIP in the Wild</a>. Memeriksa tiruan terhadap layanan asli, di luar pipeline biasa: <a href="https://martinfowler.com/bliki/ContractTest.html">Contract Test</a>. Jenis tiruan, termasuk fake: <a href="https://martinfowler.com/bliki/TestDouble.html">Test Double</a>. Mengganti isi secara bertahap: <a href="https://martinfowler.com/bliki/BranchByAbstraction.html">Branch By Abstraction</a>. Interface tanpa isi kedua: <a href="https://martinfowler.com/bliki/InterfaceImplementationPair.html">Interface Implementation Pair</a>. Kecocokan berdasarkan bentuk: <a href="https://www.typescriptlang.org/docs/handbook/type-compatibility.html">TypeScript Handbook, Type Compatibility</a>.</p></details>
+</section>
+
+<section id="kuis"><h2>Kuis</h2>
+<script type="application/json">
+[
+["Setelah checkout pindah ke penyedia B, mengapa pesanan yang sudah dibayar tetap terlihat belum dibayar?",["Penyedia B lupa mencatat uangnya","Kode status masih memakai alamat dan kata milik penyedia A","Database toko belum dinyalakan ulang"],1,"Kode itu mencari SETTLED di jawaban yang tidak memilikinya, lalu mengartikannya belum dibayar."],
+["Kapan mengganti panggilan langsung sudah cukup?",["Jika hanya ada satu tempat panggilan dan pindahnya sekali","Jika layanannya memegang uang","Jika kedua penyedia harus hidup bersama"],0,"Tanpa tempat lain yang terlewat dan tanpa masa pindah, lapisan tambahan belum memberi manfaat."],
+["Apa kelemahan if per penyedia di kasus ini?",["Hasilnya pasti salah","Penyedia lama tidak bisa dipakai lagi","Setiap tempat panggilan harus memuat aturan semua penyedia"],2,"Versi if memberi hasil benar, tetapi tiap penyedia atau tempat baru menambah cabang lagi."],
+["Mengapa layanan perantara pembayaran tidak dipilih?",["Biayanya mengurangi penghematan, dan menambah satu pihak yang bisa mati","Layanan seperti itu tidak menerima transfer","Kodenya harus ditulis ulang dalam bahasa lain"],0,"Toko hanya punya dua penyedia. Perantara baru sepadan jika penyedianya banyak."],
+["Bagian kontrak mana yang TIDAK dijaga tipe TypeScript?",["Jumlah parameternya","Bahwa payUrl benar-benar bisa dibuka","Bahwa status berupa salah satu dari tiga teks"],1,"Teks kosong juga string. Janji seperti itu ditulis dalam kalimat dan diperiksa dengan test."],
+["Mengapa findPayment melempar error saat penyedia menjawab 503, bukan mengembalikan undefined?",["Karena undefined lebih lambat","Karena TypeScript melarang undefined","Karena tidak bisa bertanya berbeda dari pembayaran tidak ada"],2,"Kalau keduanya undefined, pesanan yang sudah dibayar bisa dianggap belum dibayar lalu dibatalkan."],
+["Apa inti Liskov Substitution?",["Pengganti menepati janji yang sama, tanpa pemakainya diubah","Setiap class harus punya induk","Semua penyedia harus memakai API yang sama"],0,"Kalau A bisa dipakai di suatu tempat, B juga harus bisa di tempat itu."],
+["Adapter Dimas mengembalikan payUrl kosong saat ditolak. Apa yang dilanggar?",["Ia meminta lebih dari kontrak","Ia memberi kurang dari kontrak","Tidak ada, karena lulus TypeScript"],1,"Kontrak menjanjikan halaman bayar yang bisa dibuka, atau PaymentError. Teks kosong bukan keduanya."],
+["B menolak jumlah di bawah Rp10.000, A di bawah Rp1.000. Bagaimana kontrak menanganinya?",["Kontrak menjanjikan semua jumlah diterima","Pemakai memeriksa nama penyedia lebih dulu","Kontrak menyebut bahwa penyedia boleh menolak, dan bagaimana caranya"],2,"Janji yang hanya cocok untuk satu penyedia harus diperbaiki, lalu pemakainya menangani penolakan."],
+["Mana yang menjadi tanda pelanggaran Liskov?",["Fungsi berisi throw Tidak didukung","Dua adapter berada di dua file","Adapter memakai fetch"],0,"Isi itu tidak bisa memenuhi janji interface, jadi pemakai harus tahu isi mana yang sedang dipakai."],
+["Apakah Liskov hanya berlaku untuk class yang mewarisi class lain?",["Ya, hanya untuk extends","Tidak, juga untuk setiap isi interface","Ya, dan hanya di Java"],1,"Yang penting adalah satu bentuk dengan beberapa isi, termasuk object biasa."],
+["Interface disalin dari seluruh dokumentasi penyedia, enam fungsi. Apa akibatnya?",["Program berjalan lebih lambat","Penyedia menagih lebih mahal","Tiruan dan adapter harus mengisi fungsi yang tidak dipakai siapa pun"],2,"Itulah yang dihindari Interface Segregation: bergantung pada hal yang tidak dibutuhkan."],
+["overdueOrders menerima PaymentFinder, bukan seluruh PaymentProvider. Apa manfaatnya?",["Dari tipenya terlihat bahwa ia hanya membaca","Ia bisa membuat pembayaran sendiri","Ia tidak perlu diuji"],0,"Pemakai hanya mendapat kemampuan yang dibutuhkannya, dan pembaca kode bisa mempercayainya."],
+["Mengapa refund tidak dimasukkan ke interface?",["Penyedia tidak pernah punya refund","Belum ada bagian toko yang memakainya","Refund dilarang di toko"],1,"Bu Ratna mentransfer sendiri. Interface dibuat dari kebutuhan pemakai yang nyata."],
+["Dalam Dependency Inversion, siapa yang menentukan bentuk interface pembayaran?",["Penyedia dengan dokumentasi terlengkap","Framework yang dipakai","Toko, sebagai pemakainya"],2,"Penyedia mengikuti bentuk milik toko lewat adapter, sehingga aturan toko tidak berubah saat ia diganti."],
+["Interface berisi charge(invoice, gross_amount) dan status SETTLED. Apa masalahnya?",["Bentuknya masih milik penyedia A","Namanya terlalu pendek","Interface tidak boleh memuat status"],0,"Saat A diganti, interface dan semua pemakainya ikut berubah. Panahnya belum terbalik."],
+["Apa arti dependency injection?",["Memasang library lewat npm","Modul menerima yang dibutuhkannya dari luar","Modul mencari sendiri penyedianya lewat environment variable"],1,"Di sini cukup satu parameter. Pemanggilnya yang menentukan isi sebenarnya."],
+["Apa beda Dependency Inversion dan dependency injection?",["Keduanya sama","Yang pertama untuk server, yang kedua untuk browser","Yang pertama mengatur arah ketergantungan, yang kedua cara memberikannya"],2,"Menyuntikkan object berbentuk milik penyedia tetap injection, tetapi bukan inversion."],
+["Apa tugas composition root?",["Satu tempat yang memilih dan menyambung isi sebenarnya","Menyimpan semua aturan toko","Menjalankan test kontrak"],0,"Bagian lain hanya mengenal interface, jadi pilihan penyedia berubah di satu file."],
+["Kapan framework dependency injection mulai membantu?",["Sejak ada satu interface","Saat puluhan bagian saling membutuhkan dan disambung dengan tangan","Saat memakai TypeScript"],1,"Untuk satu sambungan, parameter biasa lebih mudah dibaca dan diikuti."],
+["Penyedia mengirim status baru, ON_HOLD. Apa yang dilakukan adapter?",["Menganggapnya menunggu","Menganggapnya gagal","Melempar PaymentError dengan outcome unknown"],2,"Menebak berarti mengarang keadaan uang pembeli. Error yang jelas membuat status itu diketahui."],
+["Penyedia A menjawab HTTP 200 dengan kode 14 saat menolak. Di mana hal itu ditangani?",["Di startPayment","Di adapter penyedia A","Di halaman checkout"],1,"Kebiasaan satu penyedia berhenti di adapternya. Aturan toko hanya melihat rejected."],
+["Kapan adapter memakai outcome rejected?",["Hanya jika penyedia jelas menolak","Setiap kali terjadi error","Saat penyedia menjawab 503"],0,"Rejected berarti pasti tidak dibuat. Kalau ragu, pakai unknown, agar pembeli tidak membayar dua kali."],
+["Apa risiko penyedia palsu tanpa test kontrak?",["Test menjadi lebih lambat","Ia bisa berperilaku lebih baik daripada yang asli","Ia mengirim tagihan sungguhan"],1,"Test aturan toko tetap hijau, padahal penyedia sungguhan menolak atau gagal dengan cara lain."],
+["Bagaimana test kontrak ditulis?",["Satu daftar test berbeda untuk tiap adapter","Hanya untuk penyedia palsu","Sekali, lalu dijalankan untuk semua adapter"],2,"Janjinya satu, jadi pemeriksaannya satu. Adapter yang melanggar terlihat merah."],
+["Mengapa kontrak juga dijalankan ke sandbox penyedia?",["Tiruan kita bisa berbeda dari penyedia sebenarnya","Sandbox lebih cepat daripada memori","Agar pull request selalu menunggu penyedia"],0,"Server tiruan ditulis dari dokumentasi. Hanya penyedia yang bisa membuktikan dugaan itu benar."],
+["Persen ke penyedia B naik dari 5 ke 50. Mengapa findPayment harus bertanya ke kedua penyedia?",["Agar jawabannya lebih cepat","Agar kedua penyedia mendapat beban sama","Pembayaran lama mungkin dibuat di penyedia yang bukan pilihan hari ini"],2,"Pesanan 251335 dibuat di A. Mencari hanya di B membuat pembayaran yang lunas seolah hilang."],
+["createPayment di B berakhir unknown. Bolehkah langsung membuat pembayaran di A?",["Boleh, agar pembeli tidak menunggu","Tidak, karena pembayaran di B mungkin sudah ada","Boleh, jika persennya di bawah 50"],1,"Pembeli bisa menerima dua tagihan untuk satu pesanan."],
+["Penyedia B bermasalah saat persennya 25. Apa cara kembali yang paling singkat?",["Mengubah persennya menjadi 0 lalu menyalakan ulang aplikasi","Menghapus provider-b.ts","Mengembalikan database dari backup"],0,"Pesanan baru kembali ke A, dan pembayaran yang telanjur dibuat di B tetap terbaca."],
+["Bagian mana yang TIDAK membutuhkan interface?",["Penyedia pembayaran yang sedang diganti","Layanan luar yang punya dua isi nyata","Hitungan murni seperti taxIncluded"],2,"Ia cepat, tidak punya pihak luar, dan hanya punya satu isi. Panggil langsung."],
+["Ulangan pelajaran 31: apa arti Open/Closed?",["Bisa ditambah tanpa mengubah kode lama","Kode lama tidak boleh diperbaiki","Semua file bisa diubah siapa saja"],0,"Penyedia baru di pelajaran ini juga begitu: satu adapter ditambah, aturan toko tidak dibuka lagi."],
+["Ulangan pelajaran 31: kapan sebuah modul punya terlalu banyak tanggung jawab?",["Saat barisnya lebih dari seratus","Saat perubahannya diminta pihak yang berbeda-beda","Saat punya lebih dari satu fungsi"],1,"Ukurannya alasan berubah. Aturan batal milik toko dan bahasa milik penyedia adalah dua alasan."]
+]
+</script>
+</section>
+
+<section id="sumber"><h2>Sumber dan lanjutan</h2>
+<p>Mulai dari <a href="https://blog.cleancoder.com/uncle-bob/2020/10/18/Solid-Relevance.html">Robert C. Martin, Solid Relevance</a>, untuk L, I, dan D dalam beberapa paragraf. Lalu <a href="https://martinfowler.com/bliki/ContractTest.html">Martin Fowler, Contract Test</a>, satu halaman pendek yang langsung bisa dipakai di pekerjaan. Kalau ingin contoh DIP yang lebih banyak, baca <a href="https://martinfowler.com/articles/dipInTheWild.html">DIP in the Wild</a>. Semuanya berbahasa Inggris. Yang berbahasa Indonesia: <a href="https://learn.microsoft.com/id-id/dotnet/architecture/modern-web-apps-azure/architectural-principles">Prinsip arsitektur dari Microsoft</a>, terjemahan mesin dengan contoh .NET.</p>
+<p>Pelajaran berikutnya, <a href="33-timeout-dan-retry.html">Timeout dan retry</a>, terjadi setelah perpindahan ini selesai: penyedia baru menjadi lambat pada hari promo. Agar perhatianmu tertuju pada waktu tunggu, kodenya di sana ditulis sebagai satu file <code>payment.ts</code> tanpa interface, dengan nama <code>createPayment</code>, <code>findPayment</code>, dan <code>PaymentError</code> yang sama.</p>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+<nav class="pager" aria-label="Pindah pelajaran">
+<a href="31-solid-1.html"><span>Sebelumnya</span>31. SOLID 1: Single Responsibility, Open/Closed</a>
+<a href="33-timeout-dan-retry.html"><span>Berikutnya</span>33. Timeout dan retry</a>
+</nav>
+</div>
+</article>
+</body>
+</html>
