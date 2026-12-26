@@ -53,7 +53,7 @@ LIMIT 10;</pre>
 <tr><td><b>Tabel ringkasan</b></td><td>Jumlah terjual per hari sudah siap dibaca</td><td>Kode harus menjaga ringkasan tetap cocok, termasuk saat pesanan dibatalkan</td><td>Bisa dipakai, tetapi kodenya lebih banyak</td></tr>
 <tr class="ideal"><td><b>Cache di Redis</b></td><td>Sangat cepat, dan satu salinan dipakai semua aplikasi</td><td>Satu sistem lagi yang harus dijaga, dan data bisa basi</td><td><b>Pilihan ideal</b>, setelah index terbukti tidak cukup</td></tr>
 <tr><td><b>Server lebih besar</b></td><td>Cepat dilakukan tanpa mengubah kode</td><td>Tagihan naik setiap bulan, dan hitungan yang sama tetap diulang</td><td>Tidak mengatasi penyebabnya</td></tr>
-<tr><td><b>Replica database</b></td><td>Pembacaan berat dipindah dari database utama</td><td>Biaya server kedua, dan datanya bisa tertinggal sebentar</td><td>Terlalu besar untuk satu query. Dibahas di pelajaran 45.</td></tr>
+<tr><td><b>Replica database</b></td><td>Pembacaan berat dipindah dari database utama</td><td>Biaya server kedua, dan datanya bisa tertinggal sebentar</td><td>Terlalu besar untuk satu query. Dibahas di <a href="../index.html#p45">pelajaran 45</a>.</td></tr>
 </table></div>
 <p>Beberapa pilihan bisa digabung. Untuk memilih, ajukan tiga pertanyaan:</p>
 <ol>
@@ -71,7 +71,7 @@ ON orders (created_at);</pre>
 <tr><td>Tanpa index</td><td>52 ms</td><td>12,9 detik</td></tr>
 <tr><td>Dengan index</td><td>39 ms</td><td>8,0 detik, belum cukup</td></tr>
 </table></div>
-<p>Di pelajaran 26, index menyelesaikan masalah karena query hanya mencari sedikit baris. Di sini index cepat menemukan 14.681 pesanan. Namun, database masih membaca 500.000 baris isi pesanan dan menjumlahkannya. Pekerjaan itu diulang untuk setiap pengunjung, padahal jawabannya hampir sama.</p>
+<p>Di <a href="../index.html#p26">pelajaran 26</a>, index menyelesaikan masalah karena query hanya mencari sedikit baris. Di sini index cepat menemukan 14.681 pesanan. Namun, database masih membaca 500.000 baris isi pesanan dan menjumlahkannya. Pekerjaan itu diulang untuk setiap pengunjung, padahal jawabannya hampir sama.</p>
 <p>Jadi pertanyaannya berubah. Bukan "bagaimana menghitung lebih cepat?", melainkan "mengapa dihitung ulang terus?"</p>
 <div class="kata"><b>Sari <span>System Analyst</span></b>Saya tanya Bu Ratna: daftar terlaris yang terlambat satu menit tidak merugikan siapa pun. Itu keputusan bisnis, bukan keputusan teknis.</div>
 <p class="note"><b>Angka di halaman ini</b>: diukur di satu laptop dengan data latihan, 15 detik per uji. Angka di komputermu akan berbeda.</p>

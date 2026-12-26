@@ -18,6 +18,7 @@ from html import unescape
 from html.parser import HTMLParser
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from typing import NamedTuple
 
 AKAR = Path(__file__).resolve().parent.parent
 SUBFOLDER = '/materi/'  # GitHub Pages menaruh situs di subfolder, jadi server uji juga
@@ -93,6 +94,12 @@ class Pembaca(HTMLParser):
 
 # --- Situs lewat HTTP -----------------------------------------------------
 
+class Tujuan(NamedTuple):
+    """Tempat yang dituju sebuah tautan internal."""
+    berkas: str
+    anchor: str = ''
+
+
 class Penyaji(SimpleHTTPRequestHandler):
     def translate_path(self, path):
         if not path.startswith(SUBFOLDER):
@@ -127,7 +134,7 @@ class Situs:
         self.salah.append((nama, pesan))
 
     def tujuan(self, dari, href):
-        """(berkas, anchor) untuk tautan internal yang wajar, selain itu None."""
+        """Tujuan sebuah tautan internal yang wajar, selain itu None."""
         if urllib.parse.urlsplit(href).scheme or href.startswith('/'):
             return None
         penuh, anchor = urllib.parse.urldefrag(urllib.parse.urljoin(self.alamat + dari, href))
@@ -136,7 +143,7 @@ class Situs:
         nama = urllib.parse.unquote(urllib.parse.urlsplit(penuh).path)[len(SUBFOLDER):]
         if not nama or nama.endswith('/'):
             nama += 'index.html'
-        return nama, urllib.parse.unquote(anchor)
+        return Tujuan(nama, urllib.parse.unquote(anchor))
 
 
 # --- Silabus --------------------------------------------------------------
@@ -170,35 +177,73 @@ class Silabus:
 
     def yang_dituju(self, tuju):
         """Butir yang dituju sebuah tautan, lewat halamannya atau barisnya di daftar."""
-        if tuju and tuju[0] == 'index.html':
-            return self.menurut_baris.get(tuju[1])
-        return tuju and self.menurut_berkas.get(tuju[0])
+        if tuju and tuju.berkas == 'index.html':
+            return self.menurut_baris.get(tuju.anchor)
+        return tuju and self.menurut_berkas.get(tuju.berkas)
+
+    def halaman(self, situs):
+        """(nama berkas, isi halaman, butir) untuk setiap halaman yang ada di silabus."""
+        for nama, hal in situs.halaman.items():
+            if nama in self.menurut_berkas:
+                yield nama, hal, self.menurut_berkas[nama]
 
 
 # --- Aturan ---------------------------------------------------------------
+
+def alamat_di(e, *atribut):
+    """Alamat di atribut yang disebut. Hanya srcset yang bisa memuat lebih dari satu."""
+    for a in atribut:
+        isi = e.atribut.get(a)
+        if isi is None:
+            continue
+        if a == 'srcset':
+            # Koma di dalam alamat, misalnya data:image/png;base64,..., bukan pemisah.
+            yield from re.findall(r'[\s,]*(\S*[^\s,])(?:,|\s[^,]*|$)', isi)
+        else:
+            yield isi
+
+
+def alamat_css(isi):
+    """Alamat di url(...) dan @import, selain yang ada di komentar."""
+    isi = re.sub(r'/\*.*?\*/', '', isi, flags=re.S)
+    pola = r'(?:url\(|@import(?=\s*["\']))\s*(?:"([^"]*)"|\'([^\']*)\'|([^"\')\s]+))'
+    return [''.join(alamat) for alamat in re.findall(pola, isi)]
+
 
 def periksa_tautan(situs, silabus):
     """Semua tautan internal dan anchor mengarah ke tempat yang ada."""
     for nama, hal in situs.halaman.items():
         for e in hal.semua():
-            for atribut in ('href', 'src'):
-                href = e.atribut.get(atribut)
-                if href is None:
-                    continue
+            for href in alamat_di(e, 'href', 'src', 'srcset', 'poster'):
                 if href.strip() in ('', '#'):
                     situs.lapor(nama, f'tautan kosong pada <{e.tag}> "{e.teks()}"')
-                elif href.startswith('/'):
-                    situs.lapor(nama, f'tautan tidak relatif: {href}')
-                elif urllib.parse.urlsplit(href).scheme:
-                    continue
                 else:
-                    tuju = situs.tujuan(nama, href)
-                    if not tuju:
-                        situs.lapor(nama, f'tautan keluar dari folder situs: {href}')
-                    elif tuju[0] not in situs.berkas:
-                        situs.lapor(nama, f'tautan ke berkas yang tidak ada: {href}')
-                    elif tuju[1] and tuju[0] in situs.halaman and not situs.halaman[tuju[0]].id(tuju[1]):
-                        situs.lapor(nama, f'anchor tidak ada: {href}')
+                    periksa_alamat(situs, nama, href)
+    for nama in sorted(situs.berkas):
+        if nama.endswith('.css'):
+            for alamat in alamat_css(situs.ambil(nama).decode('utf-8')):
+                if not alamat.startswith(('#', '//')):  # "//" dilaporkan sebagai aset dari pihak lain
+                    periksa_alamat(situs, nama, alamat)
+
+
+KOMPUTER_SENDIRI = re.compile(r'\s*(?:[a-z]+://|//)?(?:localhost|127(?:\.\d+){3})(?![\w.-])', re.I)
+
+
+def periksa_alamat(situs, nama, href):
+    if KOMPUTER_SENDIRI.match(href):
+        situs.lapor(nama, f'tautan ke alamat yang hanya ada di komputer sendiri: {href}')
+    elif href.startswith('/'):
+        situs.lapor(nama, f'tautan tidak relatif: {href}')
+    elif urllib.parse.urlsplit(href).scheme:
+        return
+    else:
+        tuju = situs.tujuan(nama, href)
+        if not tuju:
+            situs.lapor(nama, f'tautan keluar dari folder situs: {href}')
+        elif tuju.berkas not in situs.berkas:
+            situs.lapor(nama, f'tautan ke berkas yang tidak ada: {href}')
+        elif tuju.anchor and tuju.berkas in situs.halaman and not situs.halaman[tuju.berkas].id(tuju.anchor):
+            situs.lapor(nama, f'anchor tidak ada: {href}')
 
 
 def periksa_daftar(situs, silabus):
@@ -218,8 +263,6 @@ def periksa_daftar(situs, silabus):
         situs.lapor(nama, f'kelompok atau urutannya berbeda dari silabus: {", ".join(tampil)}')
     for judul, butir in silabus.kelompok:
         mulai, baris = tampil.get(judul, (0, []))
-        if not baris:
-            continue
         if [li.atribut['id'] for li in baris] != [b.baris for b in butir]:
             situs.lapor(nama, f'{judul}: urutan atau jumlah baris berbeda dari silabus')
             continue
@@ -242,7 +285,7 @@ def periksa_baris(situs, li, b):
     if b.berkas in situs.berkas:
         if ditandai:
             lapor(f'{b.baris}: "{BELUM}" padahal {b.berkas} sudah ada')
-        elif [situs.tujuan('index.html', a.atribut.get('href', '')) for a in li.semua('a')] != [(b.berkas, '')]:
+        elif [situs.tujuan('index.html', a.atribut.get('href', '')) for a in li.semua('a')] != [Tujuan(b.berkas)]:
             lapor(f'{b.baris}: harus menautkan {b.berkas}')
     elif not ditandai:
         lapor(f'{b.baris}: tanda "{BELUM}" hilang padahal {b.berkas} tidak ada')
@@ -250,12 +293,10 @@ def periksa_baris(situs, li, b):
 
 def periksa_silabus(situs, silabus):
     """Nama berkas, nomor, judul, Prasyarat, dan tautan sebelumnya/berikutnya sesuai silabus."""
-    for nama, hal in situs.halaman.items():
-        b = silabus.menurut_berkas.get(nama)
-        if not b:
-            if nama != 'index.html' and not nama.startswith('praktik/'):
-                situs.lapor(nama, 'nama berkas tidak ada di silabus')
-            continue
+    for nama in situs.halaman:
+        if nama not in silabus.menurut_berkas and nama != 'index.html' and not nama.startswith('praktik/'):
+            situs.lapor(nama, 'nama berkas tidak ada di silabus')
+    for nama, hal, b in silabus.halaman(situs):
         lapor = partial(situs.lapor, nama)
         kepala = hal.pertama('header') or Elemen('header')
         h1 = (hal.pertama('h1') or Elemen('h1')).teks()
@@ -278,7 +319,7 @@ def periksa_silabus(situs, silabus):
                 lapor(f'title "{title}" harus "{b.judul} · Lembar Ringkasan"')
             periksa_rujukan(situs, nama, kepala, asal, 'pelajaran asal')
             for p in asal:
-                if p.berkas in situs.halaman and (nama, '') not in semua_tujuan(situs, p.berkas):
+                if p.berkas in situs.halaman and Tujuan(nama) not in semua_tujuan(situs, p.berkas):
                     situs.lapor(p.berkas, f'belum menautkan {nama}, lembar yang merangkumnya')
 
 
@@ -288,7 +329,7 @@ def semua_tujuan(situs, nama, elemen=None):
 
 def letak(situs, b):
     """Tujuan yang benar untuk menautkan sebuah butir: halamannya, atau barisnya jika belum ditulis."""
-    return (b.berkas, '') if b.berkas in situs.berkas else ('index.html', b.baris)
+    return Tujuan(b.berkas) if b.berkas in situs.berkas else Tujuan('index.html', b.baris)
 
 
 def periksa_rujukan(situs, nama, kepala, butir, sebutan):
@@ -310,7 +351,7 @@ def periksa_pindah(situs, silabus, nama, hal, b):
         if lain:
             if not any(tautan.get(f'{kata}{lain.no}. {n}') == letak(situs, lain) for n in lain.nama):
                 situs.lapor(nama, f'{kata} harus menautkan "{lain.no}. {lain.judul}"')
-        elif len(tautan) != 2 or ('index.html', '') not in tautan.values():
+        elif len(tautan) != 2 or Tujuan('index.html') not in tautan.values():
             situs.lapor(nama, f'{kata} tidak ada, jadi harus menautkan daftar pelajaran')
 
 
@@ -319,15 +360,14 @@ def periksa_rujukan_basi(situs, silabus):
     for nama in situs.halaman:
         for tuju in semua_tujuan(situs, nama):
             b = silabus.yang_dituju(tuju)
-            if b and tuju[0] == 'index.html' and b.berkas in situs.berkas:
+            if b and tuju.berkas == 'index.html' and b.berkas in situs.berkas:
                 situs.lapor(nama, f'rujukan ke index.html#{b.baris} sudah basi, arahkan ke {b.berkas}')
 
 
 def periksa_cerita_tambahan(situs, silabus):
     """Cerita utama tidak menautkan ke Cerita Tambahan."""
-    for nama in situs.halaman:
-        dari = silabus.menurut_berkas.get(nama)
-        if not dari or dari.tambahan:
+    for nama, _, dari in silabus.halaman(situs):
+        if dari.tambahan:
             continue
         for tuju in semua_tujuan(situs, nama):
             b = silabus.yang_dituju(tuju)
@@ -346,10 +386,7 @@ def judul_bagian(bagian):
 
 def periksa_bagian(situs, silabus):
     """Bagian wajib ada, berurutan, berisi, dan bisa dibuka dari daftar isi."""
-    for nama, hal in situs.halaman.items():
-        b = silabus.menurut_berkas.get(nama)
-        if not b:
-            continue
+    for nama, hal, b in silabus.halaman(situs):
         lapor = partial(situs.lapor, nama)
         bagian = list(hal.semua('section'))
         judul = [judul_bagian(s) for s in bagian]
@@ -381,12 +418,11 @@ def periksa_bagian(situs, silabus):
 
 def periksa_kuis(situs, silabus):
     """Soal terbaca, bisa dijawab, dan tiap Prasyarat punya soal ulangan."""
-    for nama, hal in situs.halaman.items():
-        b = silabus.menurut_berkas.get(nama)
-        if not b or b.macam != 'pelajaran':
+    for nama, hal, b in silabus.halaman(situs):
+        if b.macam != 'pelajaran':
             continue
         lapor = partial(situs.lapor, nama)
-        kuis = next((s for s in hal.semua('section') if s.atribut.get('id') == 'kuis'), Elemen('section'))
+        kuis = hal.id('kuis') or Elemen('section')
         data = next((s for s in kuis.semua('script') if s.atribut.get('type') == 'application/json'), None)
         try:
             soal = json.loads(data.mentah()) if data else []
@@ -409,15 +445,17 @@ def soal_benar(s):
     def berisi(t):
         return isinstance(t, str) and bool(t.strip())
     return (isinstance(s, list) and len(s) == 4 and berisi(s[0]) and berisi(s[3])
+            and berisi(re.sub(r'^Ulangan pelajaran \d+:', '', s[0]))
             and isinstance(s[1], list) and len(s[1]) >= 2 and all(map(berisi, s[1]))
             and type(s[2]) is int and 0 <= s[2] < len(s[1]))
 
 
 EMAIL = re.compile(r'[\w.+-]+@(?:[\w-]+\.)+[A-Za-z]{2,}(?![\w-])')
-EMAIL_FIKTIF = re.compile(r'.+@(?:[\w-]+\.)*example\.com|git@.+', re.I)  # git@github.com adalah alamat SSH
-NOMOR = re.compile(r'(?<![\w.,-])(?:\+62[\s-]?\d|62[\s-]?8|0[\s-]?8)(?:[\s.-]?\d){7,11}(?!\d)'
-                   r'|\(0\d{2,3}\)\s?\d(?:[\s-]?\d){5,8}'
-                   r'|(?<![\d-])0000-\d[\d-]*')
+EMAIL_FIKTIF = re.compile(r'.+@(?:[\w-]+\.)*example\.com|git@(?:github\.com|gitlab\.com|bitbucket\.org)', re.I)  # git@ di sini alamat SSH
+# Nomor bisa ditulis dengan tanda hubung (-) atau tanda pisah (–).
+NOMOR = re.compile(r'(?<![\w.,–-])(?:\+62[\s–-]?\d|62[\s–-]?8|0[\s–-]?8)(?:[\s.–-]?\d){7,11}(?!\d)'
+                   r'|\(0\d{2,3}\)\s?\d(?:[\s–-]?\d){5,8}'
+                   r'|(?<![\d–-])0000[–-]\d[\d–-]*')
 NOMOR_FIKTIF = re.compile(r'0000-0000-\d{4}')
 
 
@@ -442,27 +480,28 @@ def periksa_kerangka(situs, silabus):
         dimuat = {situs.tujuan(nama, e.atribut.get('href') or e.atribut.get('src') or '')
                   for e in hal.semua('link', 'script')}
         for aset in ('aset/situs.css', 'aset/situs.js'):
-            if (aset, '') not in dimuat:
+            if Tujuan(aset) not in dimuat:
                 lapor(f'{aset} tidak dimuat')
         for e in hal.semua():
             if e.tag == 'style' or e.tag == 'script' and 'src' not in e.atribut and e.atribut.get('type') != 'application/json':
                 lapor(f'<{e.tag}> tidak boleh ditulis di halaman; pindahkan ke folder aset')
-            for atribut in ('src', 'srcset', 'poster', 'data', *(['href'] if e.tag == 'link' else [])):
-                if re.match(r'(https?:)?//', e.atribut.get(atribut) or ''):
-                    lapor(f'aset dari pihak lain: {e.atribut[atribut]}')
+            for alamat in alamat_di(e, 'src', 'srcset', 'poster', 'data', *(['href'] if e.tag == 'link' else [])):
+                if re.match(r'(https?:)?//', alamat):
+                    lapor(f'aset dari pihak lain: {alamat}')
         ids = [e.atribut['id'] for e in hal.semua() if e.atribut.get('id')]
         for i in sorted({i for i in ids if ids.count(i) > 1}):
             lapor(f'id kembar: {i}')
         if nama in silabus.menurut_berkas:
-            if ('index.html', '') not in semua_tujuan(situs, nama):
+            if Tujuan('index.html') not in semua_tujuan(situs, nama):
                 lapor('tidak ada tautan ke daftar pelajaran')
             for i in ('tema', 'daftar', 'isi', 'toc'):
                 if i not in ids:
                     lapor(f'elemen id="{i}" untuk skrip bersama tidak ada')
     for nama in sorted(situs.berkas):
         if nama.endswith('.css'):
-            for alamat in re.findall(r'(?:url\(|@import)\s*["\']?((?:https?:)?//[^"\')\s]+)', situs.ambil(nama).decode('utf-8')):
-                situs.lapor(nama, f'aset dari pihak lain: {alamat}')
+            for alamat in alamat_css(situs.ambil(nama).decode('utf-8')):
+                if re.match(r'(https?:)?//', alamat):
+                    situs.lapor(nama, f'aset dari pihak lain: {alamat}')
 
 
 ATURAN = [periksa_tautan, periksa_daftar, periksa_silabus, periksa_rujukan_basi, periksa_cerita_tambahan,

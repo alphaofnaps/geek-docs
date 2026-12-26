@@ -103,8 +103,8 @@
         if (a === kini) a.setAttribute('aria-current', 'location');
         else a.removeAttribute('aria-current');
       });
-      const y = kini.getBoundingClientRect(), z = daftar.getBoundingClientRect();
-      if (y.top < z.top + 40 || y.bottom > z.bottom - 40) daftar.scrollTop += y.top - z.top - z.height / 2;
+      const butir = kini.getBoundingClientRect(), panel = daftar.getBoundingClientRect();
+      if (butir.top < panel.top + 40 || butir.bottom > panel.bottom - 40) daftar.scrollTop += butir.top - panel.top - panel.height / 2;
     };
     lebar.addEventListener('change', buka);
     buka();

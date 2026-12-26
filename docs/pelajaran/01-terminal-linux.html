@@ -181,8 +181,8 @@ bash: cd: Log: No such file or directory</pre>
 <tr><td><code>mkdir log</code></td><td>Membuat folder</td></tr>
 <tr><td><code>mkdir -p toko/log</code></td><td>Membuat folder beserta folder induknya jika belum ada</td></tr>
 <tr><td><code>touch catatan.txt</code></td><td>Membuat file kosong. Jika filenya sudah ada, isinya tidak berubah.</td></tr>
-<tr><td><code>cp a.txt b.txt</code></td><td>Menyalin file</td></tr>
-<tr><td><code>cp -r log cadangan</code></td><td>Menyalin folder beserta isinya</td></tr>
+<tr><td><code>cp a.txt b.txt</code></td><td>Menyalin file. Jika <code>b.txt</code> sudah ada, isinya ditimpa.</td></tr>
+<tr><td><code>cp -r log cadangan</code></td><td>Menyalin folder beserta isinya. Pastikan <code>cadangan</code> belum ada.</td></tr>
 <tr><td><code>mv a.txt arsip/</code></td><td>Memindahkan file ke folder <code>arsip</code></td></tr>
 <tr><td><code>mv a.txt b.txt</code></td><td>Mengganti nama file</td></tr>
 </table></div>
@@ -200,6 +200,16 @@ rencana.txt</pre>
 <pre>$ cp -i rencana.txt arsip/catatan-lama.txt
 cp: overwrite 'arsip/catatan-lama.txt'?</pre>
 <p>Ketik <code>y</code> untuk menimpa, atau <code>n</code> untuk batal.</p>
+<h4>Bahaya: <code>cp -r</code> ke folder yang sudah ada</h4>
+<p>Jika <code>cadangan</code> belum ada, <code>cp -r log cadangan</code> membuatnya sebagai salinan <code>log</code>. Jika sudah ada, salinannya masuk <b>ke dalam</b> folder itu:</p>
+<pre>$ cp -r log cadangan
+$ ls cadangan
+app.log
+$ cp -r log cadangan
+$ ls cadangan
+app.log
+log</pre>
+<p>Sekarang <code>cadangan/app.log</code> berisi salinan pertama, dan yang terbaru ada di <code>cadangan/log/app.log</code>. Jika dijalankan sekali lagi, <code>cadangan/log/app.log</code> ditimpa tanpa bertanya. Karena itu, periksa dengan <code>ls</code> dulu, atau pakai nama folder baru untuk setiap salinan.</p>
 
 <h3 id="k-hapus">Menghapus file: tidak ada tempat sampah</h3>
 <div class="scroll"><table>
@@ -342,7 +352,7 @@ app.log</pre>
 <h3 id="k-izin">Izin file dan <code>sudo</code></h3>
 <p>Setiap file punya pemilik, grup, dan aturan siapa yang boleh melakukan apa:</p>
 <pre>$ ls -l hitung-error.sh
--rwxr-xr-x 1 budi budi 210 Dec 26 05:51 hitung-error.sh</pre>
+-rwxr-xr-x 1 budi budi 218 Dec 26 05:51 hitung-error.sh</pre>
 <p>Bagian <code>-rwxr-xr-x</code> dibaca dalam empat potongan:</p>
 <div class="scroll"><table>
 <tr><th>Potongan</th><th>Untuk siapa</th><th>Di contoh ini</th></tr>
@@ -537,7 +547,7 @@ if [ ! -f "$file" ]; then
   exit 1
 fi
 
-jumlah=$(grep -c "ERROR" "$file" || true)
+jumlah=$(grep -c "ERROR" "$file") || [ $? -eq 1 ]
 echo "Jumlah error di $file: $jumlah"</pre>
 <div class="scroll"><table>
 <tr><th>Bagian</th><th>Gunanya</th></tr>
@@ -548,16 +558,22 @@ echo "Jumlah error di $file: $jumlah"</pre>
 <tr><td><code>&gt;&amp;2</code></td><td>Mengirim pesan ke jalur error</td></tr>
 <tr><td><code>exit 1</code></td><td>Berhenti dengan exit code 1, agar pemanggilnya tahu bahwa skrip gagal</td></tr>
 <tr><td><code>$( ... )</code></td><td>Menjalankan perintah dan memakai hasilnya sebagai nilai</td></tr>
-<tr><td><code>|| true</code></td><td>Tetap lanjut saat <code>grep</code> tidak menemukan apa pun, karena nol error bukan kegagalan</td></tr>
+<tr><td><code>|| [ $? -eq 1 ]</code></td><td>Jika <code>grep</code> gagal, periksa apakah exit code-nya 1. <code>-eq</code> berarti "sama dengan".</td></tr>
 </table></div>
+<p>Baris <code>jumlah=...</code> membedakan dua arti gagal dari <code>grep</code>. Exit code 1 berarti tidak ada baris yang cocok. Itu wajar, jadi skrip lanjut dan menampilkan 0. Exit code 2 berarti ada kesalahan, misalnya file tidak boleh dibaca. Skrip berhenti, karena jumlahnya memang tidak diketahui.</p>
 <p>Jalankan dengan salah satu cara ini:</p>
 <pre>$ bash hitung-error.sh log/app.log
 Jumlah error di log/app.log: 3
 $ chmod +x hitung-error.sh
 $ ./hitung-error.sh log/app.log
 Jumlah error di log/app.log: 3
+$ ./hitung-error.sh rencana.txt
+Jumlah error di rencana.txt: 0
 $ ./hitung-error.sh salah.log
-File tidak ditemukan: salah.log</pre>
+File tidak ditemukan: salah.log
+$ ./hitung-error.sh /etc/shadow
+grep: /etc/shadow: Permission denied</pre>
+<p><code>/etc/shadow</code> menyimpan data password dan hanya bisa dibaca administrator. Skrip menampilkan pesan dari <code>grep</code> lalu berhenti, tanpa menulis jumlah yang salah.</p>
 <h4>Mengapa <code>set -euo pipefail</code>?</h4>
 <p>Tanpa baris itu, bash tetap melanjutkan skrip walaupun satu perintah gagal. Itu berbahaya: jika <code>cd</code> gagal lalu baris berikutnya menghapus file, yang terhapus adalah isi folder lain.</p>
 <ul>
@@ -666,7 +682,7 @@ Connection to 203.0.113.10 closed.</pre>
 </section>
 
 <section id="coba"><h2>Coba sendiri</h2>
-<p>Semua latihan berlangsung di folder baru bernama <code>latihan-terminal</code>, jadi file lain di komputermu tidak tersentuh. Tidak ada yang perlu dipasang dan tidak ada yang memakai <code>sudo</code>.</p>
+<p>Semua latihan berlangsung di satu folder baru, jadi file lain di komputermu tidak tersentuh. Tidak ada yang perlu dipasang dan tidak ada yang memakai <code>sudo</code>.</p>
 <p>Jalankan satu baris setiap kali, lalu cocokkan hasilnya. Di bagian ini perintah ditulis tanpa <code>$</code> agar mudah disalin. Nama pengguna, tanggal, dan nomor proses di komputermu akan berbeda.</p>
 
 <h3 id="c-siap">1. Siapkan folder</h3>
@@ -675,7 +691,11 @@ mkdir latihan-terminal &amp;&amp; cd latihan-terminal
 pwd</pre>
 <p>Hasilnya, dengan nama penggunamu:</p>
 <pre>/home/budi/latihan-terminal</pre>
-<p>Di macOS awalannya <code>/Users</code>. Jika muncul "File exists", kamu sudah punya folder bernama sama. Pakai nama lain, dan ganti juga di langkah terakhir.</p>
+<p>Di macOS awalannya <code>/Users</code>. Ini alamat <b>folder latihanmu</b>. Kamu memakainya lagi di langkah 7 dan 11.</p>
+<p><b>Jika muncul "File exists"</b>, kamu sudah punya folder bernama sama. Folder itu tidak berubah, dan kamu masih berada di folder utama. Buat folder dengan nama lain:</p>
+<pre>mkdir latihan-terminal-2 &amp;&amp; cd latihan-terminal-2
+pwd</pre>
+<p>Kalau nama itu juga sudah ada, ganti angkanya. Lanjutkan ke langkah 2 hanya jika hasil <code>pwd</code> berakhir dengan nama folder yang baru kamu buat.</p>
 
 <h3 id="c-buat">2. Buat folder dan file</h3>
 <pre>mkdir -p log arsip
@@ -738,7 +758,7 @@ if [ ! -f "$file" ]; then
   exit 1
 fi
 
-jumlah=$(grep -c "ERROR" "$file" || true)
+jumlah=$(grep -c "ERROR" "$file") || [ $? -eq 1 ]
 echo "Jumlah error di $file: $jumlah"</pre>
 <p>Coba jalankan sebelum diberi izin:</p>
 <pre>./hitung-error.sh log/app.log</pre>
@@ -753,13 +773,26 @@ echo $?</pre>
 <pre>Jumlah error di log/app.log: 2
 File tidak ditemukan: log/ap.log
 1</pre>
+<p>Sekarang coba file tanpa ERROR, lalu file yang tidak boleh dibaca. <code>chmod 000</code> mencabut semua izin, dan <code>chmod 644</code> mengembalikannya:</p>
+<pre>./hitung-error.sh rencana.txt
+chmod 000 arsip/app-lama.log
+./hitung-error.sh arsip/app-lama.log
+echo $?
+chmod 644 arsip/app-lama.log</pre>
+<p>Hasilnya:</p>
+<pre>Jumlah error di rencana.txt: 0
+grep: arsip/app-lama.log: Permission denied
+1</pre>
+<p>File tanpa ERROR menghasilkan 0. File yang tidak bisa dibaca membuat skrip gagal dengan pesan yang jelas, bukan menampilkan jumlah yang salah.</p>
 
 <h3 id="c-ikuti">7. Ikuti log dari terminal kedua</h3>
-<p>Di terminal pertama:</p>
-<pre>tail -f log/app.log</pre>
-<p>Buka terminal kedua, lalu tambahkan satu baris:</p>
-<pre>cd ~/latihan-terminal
-echo "08:20:31 INFO Pesanan 102 dibuat" &gt;&gt; log/app.log</pre>
+<p>Di terminal pertama, tampilkan alamat folder latihanmu, lalu ikuti log-nya:</p>
+<pre>pwd
+tail -f log/app.log</pre>
+<p>Buka terminal kedua. Terminal baru biasanya mulai dari folder utama, jadi pindah dulu ke folder latihanmu. Ketik <code>cd</code> dan satu spasi, tempelkan hasil <code>pwd</code> dari terminal pertama, lalu tekan Enter. Contohnya, untuk pengguna <code>budi</code>:</p>
+<pre>cd /home/budi/latihan-terminal</pre>
+<p>Jalankan <code>pwd</code> di terminal kedua. Jika hasilnya sama dengan di terminal pertama, tambahkan satu baris:</p>
+<pre>echo "08:20:31 INFO Pesanan 102 dibuat" &gt;&gt; log/app.log</pre>
 <p>Hasilnya, baris itu langsung muncul di terminal pertama. Tekan Ctrl+C di sana untuk berhenti.</p>
 
 <h3 id="c-proses">8. Hentikan sebuah proses</h3>
@@ -789,12 +822,15 @@ ls -l kunci-latihan kunci-latihan.pub</pre>
 <p>Izin private key sudah <code>rw-------</code>, jadi hanya kamu yang bisa membacanya. Key ini tidak dipasang di server mana pun.</p>
 
 <h3 id="c-hapus">11. Bersihkan dengan aman</h3>
-<p>Naik ke folder utama, lihat dulu isinya, baru hapus:</p>
-<pre>cd ~
-ls latihan-terminal
-rm -r latihan-terminal
-cd latihan-terminal</pre>
-<p>Hasilnya, daftar isi folder lalu satu pesan error, karena foldernya memang sudah tidak ada:</p>
+<p>Lihat nama folder latihanmu, lalu naik satu folder:</p>
+<pre>pwd
+cd ..</pre>
+<p>Nama foldernya adalah bagian terakhir dari hasil <code>pwd</code>, misalnya <code>latihan-terminal</code>. Kalau di langkah 1 kamu memakai nama lain, nama itulah yang muncul.</p>
+<p>Ganti <code>NAMA-FOLDER</code> di bawah ini dengan nama tersebut. Lihat dulu isinya, baru hapus:</p>
+<pre>ls NAMA-FOLDER
+rm -r NAMA-FOLDER
+cd NAMA-FOLDER</pre>
+<p>Hasilnya, daftar isi folder lalu satu pesan error, karena foldernya memang sudah tidak ada. Contoh ini untuk folder bernama <code>latihan-terminal</code>:</p>
 <pre>arsip
 hasil.txt
 hitung-error.sh
@@ -808,7 +844,7 @@ bash: cd: latihan-terminal: No such file or directory</pre>
 <h3 id="c-beda">Kalau hasilmu berbeda</h3>
 <div class="scroll"><table>
 <tr><th>Yang kamu lihat</th><th>Yang bisa dicoba</th></tr>
-<tr><td>"No such file or directory" di awal latihan</td><td>Jalankan <code>pwd</code>. Jika bukan di <code>latihan-terminal</code>, jalankan <code>cd ~/latihan-terminal</code>.</td></tr>
+<tr><td>"No such file or directory" di awal latihan</td><td>Jalankan <code>pwd</code>. Jika bukan di folder latihanmu, jalankan <code>cd ~/NAMA-FOLDER</code>, dengan nama folder yang kamu buat di langkah 1.</td></tr>
 <tr><td>Prompt berubah menjadi <code>&gt;</code>, <code>quote&gt;</code>, atau <code>dquote&gt;</code></td><td>Ada tanda kutip yang belum ditutup. Tekan Ctrl+C, lalu ulangi perintahnya.</td></tr>
 <tr><td>Terminal diam dan tidak ada prompt</td><td>Ada program yang masih berjalan. Tekan Ctrl+C, atau <code>q</code> jika kamu di dalam <code>less</code> atau <code>man</code>.</td></tr>
 <tr><td>Kalimat error berbeda di macOS</td><td>Wajar. zsh menulisnya dengan urutan lain, misalnya <code>command not found: gti</code>.</td></tr>
@@ -838,6 +874,7 @@ bash: cd: latihan-terminal: No such file or directory</pre>
 ["File log berisi ratusan ribu baris, dan kamu ingin membacanya per layar. Apa yang dipakai?",["less","cat","touch"],0,"less menampilkan satu layar setiap kali. Tekan q untuk keluar."],
 ["Kamu ingin melihat baris log baru muncul sambil mencoba aplikasi. Apa yang dipakai?",["head -n 20 app.log","tail -f app.log","cat app.log"],1,"tail -f menunggu dan menampilkan setiap baris baru. Tekan Ctrl+C untuk berhenti."],
 ["Kamu mencari semua file yang berisi kata \"diskon\" di folder src. Perintah mana yang cocok?",["find src -name \"diskon\"","ls src/diskon","grep -rn \"diskon\" src"],2,"grep mencari teks di dalam file. find mencari nama file."],
+["Kamu lupa di mana menyimpan harga.txt, tetapi yakin ada di dalam folder toko. Perintah mana yang menemukan letaknya?",["grep -rn \"harga.txt\" toko","find toko -name \"harga.txt\"","cat toko/harga.txt"],1,"find mencari file berdasarkan nama, termasuk di semua folder di dalam toko. grep mencari teks di dalam file."],
 ["grep \"error\" app.log tidak menampilkan apa pun, padahal ada baris ERROR. Apa yang perlu ditambahkan?",["-i","-n","-v"],0,"-i membuat grep tidak membedakan huruf besar dan kecil."],
 ["Apa yang dilakukan grep \"ERROR\" app.log | wc -l?",["Menyimpan baris ERROR ke file wc","Menghitung baris yang memuat ERROR","Menghapus baris yang memuat ERROR"],1,"Pipe mengirim hasil grep ke wc -l, yang menghitung barisnya."],
 ["Kamu ingin menambah satu baris di akhir catatan.txt tanpa menghapus isinya. Tanda mana yang dipakai?",[">","|",">>"],2,"Satu tanda > mengganti seluruh isi file."],
@@ -860,6 +897,7 @@ bash: cd: latihan-terminal: No such file or directory</pre>
 ["Pada perintah A && B, kapan B dijalankan?",["Selalu, setelah A selesai","Hanya jika A berhasil","Hanya jika A gagal"],1,"Berhasil berarti exit code A adalah 0. Untuk kebalikannya, pakai ||."],
 ["Tanpa set -e, apa yang terjadi saat satu perintah di tengah skrip gagal?",["Skrip langsung berhenti","Skrip mengulang dari awal","Skrip tetap lanjut ke baris berikutnya"],2,"Itu berbahaya jika baris berikutnya bergantung pada yang gagal, misalnya cd lalu rm."],
 ["Di dalam skrip, apa isi \"$1\"?",["Argumen pertama setelah nama skrip","Baris pertama dari skrip","Exit code perintah terakhir"],0,"Pada ./hitung-error.sh log/app.log, \"$1\" berisi log/app.log."],
+["Skrip hitung-error.sh berhenti dengan pesan dari grep: Permission denied. Mengapa skrip tidak menampilkan jumlah 0 saja?",["File itu tidak memuat kata ERROR","Skripnya belum diberi izin menjalankan","File tidak terbaca, jadi jumlahnya tidak diketahui"],2,"grep memberi exit code 1 jika tidak ada yang cocok, dan 2 jika ada kesalahan. Angka 0 di sini akan menyesatkan."],
 ["Rekan meminta key agar kamu bisa diberi akses ke server. File mana yang dikirim?",["id_ed25519","id_ed25519.pub","Keduanya"],1,"File berakhiran .pub boleh dibagikan. Private key tidak pernah dikirim kepada siapa pun."],
 ["Apa gunanya passphrase pada private key?",["Membuat koneksi lebih cepat","Menggantikan nama pengguna di server","Melindungi key jika filenya tercuri"],2,"Tanpa passphrase, siapa pun yang mendapat filenya bisa langsung memakainya."],
 ["SSH menampilkan \"REMOTE HOST IDENTIFICATION HAS CHANGED!\". Apa yang kamu lakukan?",["Berhenti dan bertanya kepada pengelola server","Menjawab yes agar bisa masuk","Menjalankan ulang dengan sudo"],0,"Server mungkin dipasang ulang, tetapi mungkin juga ada yang menyamar."],

@@ -1,4 +1,5 @@
 """Uji pemeriksa situs lewat perintahnya sendiri, terhadap salinan situs mini yang sengaja dirusak."""
+import re
 import shutil
 import subprocess
 import sys
@@ -91,6 +92,38 @@ class Tautan(SitusMini):
         self.ganti('pelajaran/03-index.html', 'https://developer.mozilla.org/', '../praktik/index.zip')
         self.gagal('pelajaran/03-index.html', 'praktik/index.zip')
 
+    def test_gambar_di_srcset_dan_poster_yang_tidak_ada(self):
+        for elemen in ('<img src="../aset/situs.css" srcset="../aset/situs.css, ../aset/hilang.png 2x" alt="">',
+                       '<video poster="../aset/hilang.png"></video>'):
+            with self.subTest(elemen):
+                self.tulis('pelajaran/03-index.html', (UJI / 'situs-mini/pelajaran/03-index.html').read_text(encoding='utf-8')
+                           .replace('Penjelasan.', elemen))
+                self.gagal('pelajaran/03-index.html', 'berkas yang tidak ada: ../aset/hilang.png')
+
+    def test_gambar_di_stylesheet_yang_tidak_ada(self):
+        self.tulis('aset/tambahan.css', '/* url(contoh.png) */ p { background: url("situs.css"), url(data:image/png;base64,AA==) }')
+        self.lulus()
+        self.tulis('aset/tambahan.css', 'p { background: url( "gambar/hilang.png" ) }')
+        self.gagal('aset/tambahan.css', 'berkas yang tidak ada: gambar/hilang.png')
+
+    def test_tautan_ke_komputer_penulis(self):
+        asli = (UJI / 'situs-mini/pelajaran/03-index.html').read_text(encoding='utf-8')
+        for alamat in ('http://localhost:8000/index.html', 'https://LOCALHOST/', 'http://127.0.0.1:8000/aset/situs.css', 'localhost:8000'):
+            for elemen in (f'<a href="{alamat}">x</a>', f'<img src="{alamat}" alt="">'):
+                with self.subTest(elemen):
+                    self.tulis('pelajaran/03-index.html', asli.replace('Penjelasan.', elemen))
+                    self.gagal('pelajaran/03-index.html', f'hanya ada di komputer sendiri: {alamat}')
+
+    def test_alamat_localhost_di_stylesheet(self):
+        self.tulis('aset/tambahan.css', 'p { background: url(http://localhost:8000/x.png) }')
+        self.gagal('aset/tambahan.css', 'hanya ada di komputer sendiri: http://localhost:8000/x.png')
+
+    def test_alamat_localhost_boleh_dibahas(self):
+        self.ganti('pelajaran/03-index.html', 'Penjelasan.',
+                   'Buka <code>http://localhost:3000</code>. <a href="https://localhost.example.com/">x</a> <pre>curl http://127.0.0.1:3000/</pre>')
+        self.ganti('pelajaran/03-index.html', 'Benar begitu.', 'Buka http://localhost:3000.')
+        self.lulus()
+
 
 class DaftarPelajaran(SitusMini):
     def test_baris_belum_ditulis_padahal_halamannya_ada(self):
@@ -126,6 +159,14 @@ class DaftarPelajaran(SitusMini):
     def test_pelajaran_hilang_dari_daftar(self):
         self.ganti('index.html', '<li id="p2">Git <span class="belum">belum ditulis</span></li>', '')
         self.gagal('index.html', 'Pelajaran Dasar: urutan')
+
+    def test_semua_baris_satu_kelompok_hilang(self):
+        for kelompok in ('Babak 1: Toko kecil', 'Lembar Ringkasan'):
+            with self.subTest(kelompok):
+                isi = (UJI / 'situs-mini/index.html').read_text(encoding='utf-8')
+                awal = isi.index('<li id=', isi.index(f'<h2>{kelompok}</h2>'))
+                self.tulis('index.html', isi[:awal] + isi[isi.index('</ol>', awal):])
+                self.gagal('index.html', f'{kelompok}: urutan')
 
     def test_pelajaran_di_kelompok_yang_salah(self):
         self.ganti('index.html', '<h2>Cerita Tambahan</h2>', '<h2>Babak 2: Toko ramai</h2>')
@@ -264,6 +305,12 @@ class Kuis(SitusMini):
         self.ganti('pelajaran/03-index.html', 'Ulangan pelajaran 2:', 'Ulangan pelajaran 1:')
         self.gagal('pelajaran/03-index.html', 'Ulangan pelajaran 2:')
 
+    def test_soal_ulangan_tanpa_pertanyaan(self):
+        jalur = self.situs / 'pelajaran/03-index.html'
+        isi = re.sub(r'(Ulangan pelajaran 2:)[^"]*', r'\1 ', jalur.read_text(encoding='utf-8'))
+        jalur.write_text(isi, encoding='utf-8')
+        self.gagal('pelajaran/03-index.html', 'belum ada soal "Ulangan pelajaran 2:')
+
     def test_soal_bukan_json(self):
         self.ganti('pelajaran/03-index.html', '"Benar begitu."],', '"Benar begitu.",')
         self.gagal('pelajaran/03-index.html', 'kuis bukan JSON')
@@ -290,8 +337,13 @@ class Kontak(SitusMini):
         self.ganti('pelajaran/03-index.html', 'Penjelasan.', 'Kirim ke wulan@example.com.id')
         self.gagal('pelajaran/03-index.html', 'wulan@example.com.id')
 
+    def test_nama_git_bukan_pengecualian_untuk_email_biasa(self):
+        self.ganti('pelajaran/03-index.html', 'Penjelasan.', 'Kirim ke git@gmail.com')
+        self.gagal('pelajaran/03-index.html', 'git@gmail.com')
+
     def test_nomor_hp_yang_mungkin_milik_orang(self):
-        for nomor in ('0812-3456-7890', '081234567890', '+62 812 3456 7890', '6281234567890', '(024) 555-1234', '0000-0000-12'):
+        for nomor in ('0812-3456-7890', '081234567890', '+62 812 3456 7890', '6281234567890', '(024) 555-1234', '0000-0000-12',
+                      '0812–3456–7890', '+62 812–3456–7890', '(024) 555–1234', '0000–0000–12'):
             with self.subTest(nomor):
                 self.tulis('pelajaran/03-index.html', (UJI / 'situs-mini/pelajaran/03-index.html').read_text(encoding='utf-8')
                            .replace('Penjelasan.', f'Hubungi {nomor}.'))
@@ -309,7 +361,7 @@ class Kontak(SitusMini):
 
     def test_yang_mirip_kontak_boleh_ada(self):
         self.ganti('pelajaran/03-index.html', 'Penjelasan.',
-                   'tika@example.com 0000-0000-0003 budi@203.0.113.10 git@github.com:contoh/toko.git '
+                   'tika@example.com 0000-0000-0003 budi@203.0.113.10 git@github.com:contoh/toko.git ssh://git@gitlab.com/contoh/toko.git '
                    'import x from "@types/node"; redis@8.0.1 2030-12-01 08:12:33 Rp85.000 0.81234567891 500.000')
         self.lulus()
 
@@ -334,6 +386,11 @@ class SatuTampilan(SitusMini):
     def test_aset_dari_pihak_lain(self):
         self.ganti('pelajaran/03-index.html', '</head>', '<link rel="stylesheet" href="https://fonts.example.com/x.css"></head>')
         self.gagal('pelajaran/03-index.html', 'pihak lain: https://fonts.example.com/x.css')
+
+    def test_aset_dari_pihak_lain_di_srcset(self):
+        self.ganti('pelajaran/03-index.html', 'Penjelasan.',
+                   '<img src="../aset/situs.css" srcset="../aset/situs.css 1x, https://cdn.example.com/x.png 2x" alt="">')
+        self.gagal('pelajaran/03-index.html', 'pihak lain: https://cdn.example.com/x.png')
 
     def test_aset_dari_pihak_lain_di_stylesheet(self):
         jalur = self.situs / 'aset/situs.css'
