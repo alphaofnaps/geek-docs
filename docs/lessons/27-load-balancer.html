@@ -656,7 +656,7 @@ app-2 sudah dikerjakan yang lain</pre>
 <li>Tunggu DNS berubah, lalu nyalakan Caddy di <code>app-2</code>. Ia meminta sertifikat baru sendiri.</li>
 <li>Kabari Bu Ratna, lalu arahkan terowongan halaman admin ke <code>app-2</code>.</li>
 </ol>
-<p>TTL record itu 300 detik, jadi sebagian pembeli baru pindah setelah lima menit atau lebih. Beberapa penyedia punya alamat IP yang bisa dipindah antarserver, sehingga DNS tidak perlu diubah. Load balancer terkelola menghapus langkah ini sama sekali. Rencana ini belum kami uji, jadi latih dulu di jam sepi sebelum mengandalkannya.</p>
+<p>TTL record itu 300 detik, jadi sebagian pembeli baru pindah setelah lima menit atau lebih. Beberapa penyedia punya <a href="https://docs.digitalocean.com/products/networking/reserved-ips/">alamat IP yang bisa dipindah</a> antarserver di pusat data yang sama, sehingga DNS tidak perlu diubah. Load balancer terkelola menghapus langkah ini sama sekali. Rencana ini belum kami uji, jadi latih dulu di jam sepi sebelum mengandalkannya.</p>
 <h4>Jangan mati bersamaan</h4>
 <p>Dua server yang disetel sama bisa mati pada saat yang sama. Di pelajaran 17, server menyala ulang pukul 20:00 UTC jika ada pembaruan. Kalau <code>app-2</code> memakai file yang sama, keduanya menyala ulang bersamaan. Beri jarak di <code>/etc/apt/apt.conf.d/52toko-upgrades</code> milik <code>app-2</code>:</p>
 <pre>Unattended-Upgrade::Automatic-Reboot-Time "20:30";</pre>

@@ -561,7 +561,7 @@ export async function resize(original: Buffer, width: number) {
 </table></div>
 <p>Lalu satu foto kami hapus dari bucket. Bucket menjawab <code>404</code>, tetapi CDN <b>masih menjawab 200</b>. Artinya:</p>
 <ul>
-<li><b>Menghapus file tidak langsung menghapus salinannya.</b> Untuk foto yang harus segera hilang, hapus juga lewat fitur purge di CDN. Salinan di browser orang tidak bisa ditarik.</li>
+<li><b>Menghapus file tidak langsung menghapus salinannya.</b> Untuk foto yang harus segera hilang, hapus juga lewat fitur <a href="https://docs.digitalocean.com/products/spaces/how-to/manage-cdn-cache/">purge</a> di CDN. Salinan di browser orang tidak bisa ditarik.</li>
 <li><b>Mengganti isi di alamat yang sama tidak terlihat.</b> Nama acak menyelesaikannya: foto baru, alamat baru. Karena itu header <code>max-age=31536000, immutable</code> di kode tadi aman. Arti header itu ada di <a href="29-cache.html#k-tempat">pelajaran 29</a>.</li>
 <li><b>File privat tidak boleh lewat CDN umum.</b> Bucket <code>sudut-dapur-private</code> tidak disambungkan ke CDN, dan filenya dikirim dengan <code>no-store</code>.</li>
 </ul>

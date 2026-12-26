@@ -509,8 +509,42 @@ resource "digitalocean_firewall" "db" {
   }
 }</pre>
 <p>Firewall <code>app</code> bentuknya sama. Port 22, 80, dan 443 terbuka untuk internet, sedangkan 3000, 5672, dan 6379 hanya untuk sesama server aplikasi, karena <a href="27-load-balancer.html">server depan</a>, <a href="43-rabbitmq.html">RabbitMQ</a>, dan Redis dipakai bersama. <code>variables.tf</code> memuat <code>environment</code>, <code>ip_range</code>, <code>servers</code>, <code>provision_key</code>, dan <code>protect_servers</code> yang bawaannya <code>true</code>. Komentar di atas aturan 5432 sama berharganya dengan aturannya: orang berikutnya tahu <b>mengapa</b>.</p>
+<p>Bucket foto dari <a href="28-menyimpan-file.html#k-bucket">pelajaran 28</a> juga ditulis di sini, beserta dua aturan masa simpannya. Aturan yang hanya ada di panel akan terlupa saat bucketnya dibuat ulang:</p>
+<pre>resource "digitalocean_spaces_bucket" "private" {
+  name   = "sudut-dapur-private"
+  region = "sgp1"
+  acl    = "private"
+
+  versioning {
+    enabled = true
+  }
+
+  # Unggahan yang tidak dilanjutkan
+  lifecycle_rule {
+    id      = "incoming"
+    prefix  = "incoming/"
+    enabled = true
+    expiration {
+      days = 1
+    }
+  }
+
+  # Versi lama foto yang dihapus atau diganti
+  lifecycle_rule {
+    id      = "old-versions"
+    enabled = true
+    noncurrent_version_expiration {
+      days = 30
+    }
+  }
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}</pre>
+<p>Isinya mengikuti <a href="https://github.com/digitalocean/terraform-provider-digitalocean/blob/main/docs/resources/spaces_bucket.md">dokumentasi resource-nya</a> dan lolos <code>tofu validate</code>. Kami tidak membuat bucketnya. Foto keluhan yang tersimpan di luar negeri juga harus mengikuti aturan transfer data, jadi pilih region di Indonesia jika penyediamu memilikinya.</p>
 <p>Jangan terburu-buru membuat modul. Mulailah dengan file biasa, dan buat modul saat susunan yang sama dibutuhkan untuk kedua kalinya. Modul buatan orang lain dari internet diperlakukan seperti library: baca isinya, dan tetapkan versinya.</p>
-<p class="note"><b>Droplet</b>: nama server virtual di DigitalOcean. <b>VPC</b>: jaringan dalam yang tidak terlihat dari internet. <b>Yang tidak ditampilkan</b>: bagian lain yang mengikuti pola yang sama, misalnya bucket foto dan backup dari <a href="28-menyimpan-file.html">pelajaran 28</a> dengan <a href="https://docs.digitalocean.com/products/spaces/">resource penyimpanannya</a>.</p>
+<p class="note"><b>Droplet</b>: nama server virtual di DigitalOcean. <b>VPC</b>: jaringan dalam yang tidak terlihat dari internet. <b>Yang tidak ditampilkan</b>: bagian lain yang mengikuti pola yang sama, misalnya bucket foto produk dan bucket backup.</p>
 
 <h3 id="k-lingkungan">Lingkungan terpisah</h3>
 <p>Setiap lingkungan punya folder sendiri yang memanggil modul yang sama. Ini <code>environments/production/main.tf</code>, dengan <code>db-1</code> sebagai database utama dan <code>db-2</code> sebagai <a href="45-replica.html">replica</a>:</p>
