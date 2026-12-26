@@ -33,7 +33,7 @@
   return order;
 });</pre>
 <p>Sekarang keduanya memang selalu bersama, termasuk saat gagal. <code>sendMail</code> melempar error, transaction di-<code>ROLLBACK</code>, dan pesanannya ikut hilang.</p>
-<p class="note"><b>Kode dan data di halaman ini</b> melanjutkan <code>src/ordering/</code> dari pelajaran 40, dengan rancangan tabel dari <a href="11-merancang-tabel.html">pelajaran 11</a>. Tabel <code>customers</code> di sini sudah punya kolom <code>email</code>, yang ada sejak toko memiliki akun pelanggan. Angka 40 menit dan 412 pembeli adalah cerita; hasil uji diberi tanda "uji kami".</p>
+<p class="note"><b>Kode dan data di halaman ini</b> melanjutkan pesanan dari pelajaran 40 dan susunan modul dari <a href="41-modular-monolith.html">pelajaran 41</a>. Tabel <code>customers</code> di sini sudah punya kolom <code>email</code>, yang ada sejak toko memiliki akun pelanggan. Angka 40 menit dan 412 pembeli adalah cerita; hasil uji diberi tanda "uji kami".</p>
 </section>
 
 <section id="pilihan"><h2>Pilihan yang tersedia</h2>
@@ -42,16 +42,16 @@
 <tr><th>Pilihan</th><th>Alasan dipilih</th><th>Konsekuensi</th><th>Di kasus ini</th></tr>
 <tr><td><b>Mengirim email saat checkout</b></td><td>Kodenya paling pendek, dan kegagalan langsung terlihat</td><td>Pembeli menunggu layanan lain. Kalau layanan itu mati, checkout ikut mati.</td><td>Inilah yang membuat 412 pembeli gagal</td></tr>
 <tr><td><b>Mengirim di latar tanpa mencatat</b></td><td>Satu kata <code>await</code> dihapus, dan pembeli tidak menunggu</td><td>Tugasnya hanya ada di memori program. Gagal atau mati berarti hilang tanpa jejak.</td><td>Pesanan aman, tagihan hilang</td></tr>
-<tr><td><b>Tugas terjadwal</b></td><td>Tanpa tabel baru: setiap beberapa menit, cari pesanan yang belum diemail</td><td>Butuh satu kolom penanda untuk setiap jenis tugas, dan selalu terlambat sampai jadwal berikutnya</td><td>Cukup jika tugasnya hanya satu jenis. Kita sudah punya lima email dan pengembalian dana.</td></tr>
+<tr><td><b>Tugas terjadwal</b></td><td>Tanpa tabel baru: setiap beberapa menit, cari pesanan yang belum diemail</td><td>Butuh satu kolom penanda untuk setiap jenis tugas, dan selalu terlambat sampai jadwal berikutnya</td><td>Cukup jika tugasnya hanya satu jenis. Kita punya email, pengembalian dana, dan daftar ambil Gudang.</td></tr>
 <tr class="ideal"><td><b>Tabel antrean dalam transaction yang sama</b></td><td>Pesanan dan tugasnya tersimpan bersama atau tidak sama sekali. Memakai database yang sudah ada.</td><td>Ada program baru yang harus dijalankan dan dipantau. Tugas bisa dikerjakan dua kali.</td><td><b>Pilihan ideal</b></td></tr>
 <tr><td><b>Antrean di Redis</b></td><td>Sangat cepat, dan banyak library siap pakai</td><td>Pesanan dan tugas disimpan di dua tempat, jadi salah satunya bisa berhasil sendirian</td><td>Cocok untuk tugas yang boleh hilang</td></tr>
-<tr><td><b>Message broker</b></td><td>Dibuat khusus untuk membagikan pesan ke banyak sistem</td><td>Server baru yang harus dirawat, diamankan, dan dipahami tim. Celah dua tempat tetap ada.</td><td>Belum perlu: penerimanya baru satu</td></tr>
+<tr><td><b>Message broker</b></td><td>Dibuat khusus untuk membagikan pesan ke banyak sistem</td><td>Server baru yang harus dirawat, diamankan, dan dipahami tim. Celah dua tempat tetap ada.</td><td>Belum perlu: semua penerimanya masih di satu aplikasi</td></tr>
 </table></div>
 <p>Untuk memilih, ajukan tiga pertanyaan:</p>
 <ol>
 <li>Apakah pembeli butuh hasilnya sekarang? Kalau ya, itu bukan pekerjaan untuk antrean.</li>
 <li>Kalau tugas ini hilang, apakah ada yang dirugikan? Kalau ya, tugasnya harus tersimpan bersama datanya.</li>
-<li>Berapa bagian yang harus mendengar kabar yang sama? Satu atau dua cukup dengan tabel. Kalau banyak, baca <a href="../index.html#p43">pelajaran 43</a>.</li>
+<li>Apakah penerimanya masih satu aplikasi dengan pengirim? Kalau ya, tabel cukup. Kalau sudah menjadi aplikasi terpisah, baca <a href="../index.html#p43">pelajaran 43</a>.</li>
 </ol>
 </section>
 
@@ -68,7 +68,7 @@ return order.id;</pre>
 </table></div>
 <p>Kolom kiri menyimpan dua kejutan. Pertama, saat layanannya sehat pun pembeli menunggu 1,7 detik, bukan 0,2 detik. Baris stok terkunci selama email dikirim, jadi sepuluh pembeli produk yang sama antre satu per satu. Kedua, kalau layanan itu diam dan tidak menjawab, keadaannya lebih buruk. Kami mengulang dengan 20 pesanan dan batas waktu 5 detik: semuanya gagal, dan pembeli menunggu sampai 50 detik. Itulah alasan <a href="16-transaction-database.html">pelajaran 16</a> melarang memanggil layanan luar di dalam transaction.</p>
 <p>Kolom kanan menyelamatkan pesanan, dan itu sudah kemajuan besar. Namun, 100 tagihan hilang. Tidak ada daftar siapa saja yang belum menerima email, dan tidak ada yang mencoba lagi setelah layanannya pulih. Mengulang di dalam program hanya menolong sebentar, karena programnya diganti pada setiap rilis.</p>
-<p><b>Bagaimana dengan tugas terjadwal?</b> Tambahkan kolom <code>invoice_sent_at</code>, lalu setiap lima menit cari pesanan yang kolomnya masih kosong. Cara ini benar dan tidak menghilangkan email. Masalahnya muncul saat jenis tugas bertambah: tagihan baru, tanda lunas, nomor resi, kabar batal, pengembalian dana. Masing-masing butuh kolom, aturan pengulangan, dan jadwal sendiri. Begitu kita memberi "yang belum dikerjakan" satu tabel bersama, kita sudah membuat antrean.</p>
+<p><b>Bagaimana dengan tugas terjadwal?</b> Tambahkan kolom <code>invoice_sent_at</code>, lalu setiap lima menit cari pesanan yang kolomnya masih kosong. Cara ini benar dan tidak menghilangkan email. Masalahnya muncul saat jenis tugas bertambah: tagihan baru, tanda lunas, nomor resi, kabar batal, pengembalian dana, barang yang harus diambil Gudang. Masing-masing butuh kolom, aturan pengulangan, dan jadwal sendiri. Begitu kita memberi "yang belum dikerjakan" satu tabel bersama, kita sudah membuat antrean.</p>
 <p>Kesimpulannya, cara termurah belum cukup, tetapi langkah berikutnya dekat: satu tabel, satu program kecil, tanpa server baru.</p>
 <p class="note"><b>Angka uji di halaman ini</b>: diukur di satu laptop, PostgreSQL 17 dibatasi 2 CPU, Node.js 24, dengan layanan email tiruan di komputer yang sama.</p>
 </section>
@@ -109,6 +109,7 @@ return order.id;</pre>
 <tr><td>Memeriksa password saat login</td><td><b>Tidak</b></td><td>Jawabannya ditunggu di layar</td></tr>
 <tr><td>Email tagihan, resi, dan pembatalan</td><td>Ya, beberapa menit</td><td>Pembeli tetap melihat hal yang sama di halaman toko</td></tr>
 <tr><td>Mencatat pengembalian dana saat batal</td><td>Ya, tetapi tidak boleh hilang</td><td>Batas dari spesifikasi adalah dua hari kerja</td></tr>
+<tr><td>Menambah barang ke daftar ambil Gudang</td><td>Ya, beberapa menit, tetapi tidak boleh hilang</td><td>Barang yang sudah dibayar harus diambil</td></tr>
 <tr><td>Mengecilkan foto, membuat laporan</td><td>Ya</td><td>Berat, dan tidak ada yang menunggu di depan layar</td></tr>
 </table></div>
 <p>Layar juga harus jujur. Tulis "Tagihan akan kami kirim ke emailmu", bukan "Email sudah terkirim". Tampilkan juga jumlah yang harus dibayar di halaman itu, supaya pembeli tidak bergantung pada email.</p>
@@ -138,7 +139,7 @@ CREATE INDEX jobs_order_idx ON jobs (order_id, type, id)
 GRANT DELETE ON jobs TO shop_app;</pre>
 <div class="scroll"><table>
 <tr><th>Kolom</th><th>Gunanya</th></tr>
-<tr><td><code>type</code></td><td>Jenis tugas, menentukan fungsi mana yang mengerjakannya: <code>order_email</code> atau <code>refund_order</code></td></tr>
+<tr><td><code>type</code></td><td>Untuk siapa tugas ini: <code>order_email</code>, <code>order_refund</code>, atau <code>order_picking</code>. Satu jenis untuk satu penerima.</td></tr>
 <tr><td><code>order_id</code></td><td>Pesanan yang dibicarakan, dipakai untuk menjaga urutan</td></tr>
 <tr><td><code>payload</code></td><td>Isi tugas. Di sini kejadian dari pelajaran 40, apa adanya.</td></tr>
 <tr><td><code>status</code></td><td>Sampai di mana tugas ini</td></tr>
@@ -155,73 +156,103 @@ GRANT DELETE ON jobs TO shop_app;</pre>
 <tr><td><code>failed</code></td><td>Menyerah, menunggu orang</td><td>Diperbaiki, lalu <code>pending</code> lagi</td></tr>
 </table></div>
 <p>Kedua index memakai <code>WHERE</code>, jadi hanya memuat tugas yang belum selesai. Ini disebut <b>partial index</b>. Dalam uji kami, tabelnya berisi 400.000 tugas selesai dan 20 yang menunggu. Mengambil satu tugas butuh 0,03 ms dengan kedua index itu, dan 114 ms tanpa keduanya. Index <code>jobs_ready_idx</code> hanya 16 kB, sedangkan tabelnya 116 MB.</p>
-<p><b>Isi payload secukupnya.</b> Tabel antrean mudah terlupakan saat orang memikirkan data pribadi. Di sini hanya ada nomor pesanan, jumlah, dan barang. Alamat email dibaca dari <code>customers</code> saat emailnya dikirim, sehingga alamatnya juga selalu yang terbaru. Jangan pernah menaruh password atau token di payload, misalnya tautan reset password dari <a href="35-login-dan-session.html">pelajaran 35</a>, karena baris itu ikut tersimpan di backup.</p>
+<p><b>Isi payload secukupnya.</b> Tabel antrean mudah terlupakan saat orang memikirkan data pribadi. Di sini hanya ada nomor pesanan, total, barang, nomor resi, dan alasan batal. Alamat email dibaca dari <code>customers</code> saat emailnya dikirim, sehingga alamatnya juga selalu yang terbaru. Jangan pernah menaruh password atau token di payload, misalnya tautan reset password dari <a href="35-login-dan-session.html">pelajaran 35</a>, karena baris itu ikut tersimpan di backup.</p>
 <p class="note"><b>Izin</b>: <code>shop_app</code> adalah pengguna database aplikasi dari <a href="19-backup-database.html">pelajaran 19</a>. Ia tidak boleh menghapus baris secara bawaan, sedangkan antrean perlu dibersihkan. <b><code>jsonb</code></b>: tipe PostgreSQL untuk menyimpan JSON.</p>
 
 <h3 id="k-outbox">Outbox: pesanan dan tugas dalam satu transaction</h3>
 <p>Dua tempat penyimpanan selalu menyisakan celah. Simpan pesanan dulu, lalu program mati: tugasnya tidak pernah ada. Simpan tugas dulu, lalu pesanan gagal: email dikirim untuk pesanan yang tidak ada. Mengubah urutannya hanya memindahkan celahnya.</p>
 <p>Tabel <code>jobs</code> berada di database yang sama dengan <code>orders</code>, jadi keduanya bisa masuk ke <b>satu transaction</b>. Pola ini bernama <b>transactional outbox</b>. <i>Outbox</i> adalah kotak surat keluar: suratnya ditaruh sekarang, dan petugas mengambilnya nanti.</p>
-<p>Pertama, siapa yang butuh apa. Ini <code>src/jobs/order-jobs.ts</code>:</p>
+<p>Kode toko sudah hampir siap. Pesanan mengumpulkan kejadian di <code>order.events</code>, dan <code>connect-modules.ts</code> menyambungkannya ke penerima. Yang berubah hanya <b>kapan</b> kejadian itu disebarkan: dulu setelah <code>COMMIT</code>, sekarang di dalam transaction. Ini <code>src/ordering/publish.ts</code> yang baru:</p>
 <pre>import type pg from "pg";
-import type { OrderEvent } from "../ordering/events.ts";
-import { addJob } from "./queue.ts";
-import type { JobType } from "./queue.ts";
+import type { OrderEvent } from "./events.ts";
 
-const jobsFor: Record&lt;OrderEvent["type"], JobType[]&gt; = {
-  OrderPlaced: ["order_email"],
-  OrderItemsChanged: ["order_email"],
-  ShippingAddressChanged: [],
-  OrderPaid: ["order_email"],
-  OrderShipped: ["order_email"],
-  OrderCompleted: [],
-  OrderCancelled: ["order_email", "refund_order"],
-};
+type Handler =
+  (client: pg.PoolClient, event: OrderEvent) =&gt; Promise&lt;void&gt;;
+const handlers: Handler[] = [];
 
-export async function addOrderJobs(
+export function onOrderEvent(handler: Handler) {
+  handlers.push(handler);
+}
+
+// Dipanggil di dalam transaction. Error di sini membatalkan pesanan.
+export async function publish(
   client: pg.PoolClient, events: readonly OrderEvent[],
 ) {
+  if (handlers.length === 0) {
+    throw new Error("connectModules() belum dipanggil");
+  }
   for (const event of events) {
-    for (const type of jobsFor[event.type]) {
-      await addJob(client, type, event);
-    }
+    for (const handler of handlers) await handler(client, event);
   }
 }</pre>
-<p>Pesanan tidak tahu bahwa email ada. Ia tetap hanya mengumpulkan kejadian di <code>order.events</code>, dan file ini yang menerjemahkannya menjadi tugas. Lalu <code>src/ordering/orders.ts</code> dari pelajaran 40 berubah sedikit. Di <code>placeOrder</code>:</p>
+<p>Versi lama menelan error penerima, karena pesanannya sudah tersimpan. Versi baru membiarkannya lewat: kalau tugas tidak bisa dicatat, pesanannya juga batal. Pemeriksaan di awal menjaga dari satu kelalaian, yaitu program yang lupa memanggil <code>connectModules()</code>. Tanpa pemeriksaan itu, pesanannya tersimpan dan semua tugasnya hilang diam-diam.</p>
+<p>Di <code>src/ordering/orders.ts</code>, <code>publish</code> pindah ke dalam. Untuk pesanan baru:</p>
 <pre>    await adjustStock(client, [], order.items);
     await addOrder(client, order,
       request.source === "website" ? "customer" : "owner");
-    await addOrderJobs(client, order.events); // baru
+    await publish(client, order.events); // sebelum COMMIT
     return order;
   });
-  return order.id; // publish() sudah tidak dipakai</pre>
+  return order.id;</pre>
 <p>Dan di akhir <code>applyChange</code>, yang dipakai semua perubahan:</p>
 <pre>  await saveOrder(client, order, changedBy);
 
   const cancelled = order.status === "cancelled";
   await adjustStock(client, before, cancelled ? [] : order.items);
-  await addOrderJobs(client, order.events); // baru
+  await publish(client, order.events); // sebelum COMMIT
 }</pre>
-<p>Nilai <code>return</code>-nya tidak diperlukan lagi, dan <code>publish.ts</code> dihapus. <code>createRefund</code> juga pindah ke tugas <code>refund_order</code>, sehingga satu pengecualian "satu transaction per aggregate" dari pelajaran 40 hilang.</p>
+<p>Lalu siapa yang butuh apa. Ini <code>src/connect-modules.ts</code>, yang sekarang hanya mencatat tugas:</p>
+<pre>import { addJob } from "./jobs/index.ts";
+import { onOrderEvent, type OrderEvent } from "./ordering/index.ts";
+
+export type JobType =
+  "order_email" | "order_refund" | "order_picking";
+
+const jobsFor: Record&lt;OrderEvent["type"], JobType[]&gt; = {
+  OrderPlaced: ["order_email"],
+  OrderItemsChanged: ["order_email"],
+  ShippingAddressChanged: [],
+  OrderPaid: ["order_email", "order_picking"],
+  OrderShipped: ["order_email"],
+  OrderCompleted: [],
+  OrderCancelled: ["order_email", "order_refund", "order_picking"],
+};
+
+export function connectModules() {
+  onOrderEvent(async (client, event) =&gt; {
+    for (const type of jobsFor[event.type]) {
+      await addJob(client, type, event.orderId, event);
+    }
+  });
+}</pre>
+<p>Pesanan tetap tidak tahu bahwa email atau Gudang ada. Ingat juga dua utang dari pelajaran 41. Pengembalian dana saat batal kini menjadi tugas <code>order_refund</code>, jadi Pesanan tidak lagi menulis ke transaction yang sama dengan Pembayaran. Gudang mendapat kabar yang tidak bisa hilang, jadi <code>catchUpPickingItems</code> yang bertanya setiap beberapa menit boleh dihapus.</p>
+<p>Antrean menjadi bagian umum dengan foldernya sendiri, <code>src/jobs/</code>. Daftarkan di <code>tools/modules.ts</code>, supaya modul lain tidak membaca tabelnya langsung:</p>
+<pre>  jobs: { tables: ["jobs"], uses: [] },</pre>
 <p>Perhatikan parameter <code>client</code>. Kalau tugasnya disimpan lewat <code>db.query</code>, ia memakai koneksi lain dan berada <b>di luar</b> transaction. Kodenya tetap berjalan, dan celah yang tadi terbuka lagi.</p>
-<p>Kami mengulang uji 100 pesanan saat layanan email mati: 100 pesanan tersimpan, 100 tugas menunggu, dan pembeli menunggu 0,02 detik (p50). Lalu kami membuat 100 pesanan lagi dan mematikan paksa programnya begitu pesanan terakhir selesai. Tetap ada 100 tugas baru. Ini jawaban untuk Bayu: yang mengingat adalah database.</p>
+<p>Kami mengulang uji 100 pesanan saat layanan email mati: 100 pesanan tersimpan, 100 tugas menunggu, dan pembeli menunggu sekitar 0,02 detik (p50). Lalu kami membuat 100 pesanan lagi dan mematikan paksa programnya begitu pesanan terakhir selesai. Tetap ada 100 tugas baru. Ini jawaban untuk Bayu: yang mengingat adalah database.</p>
 
 <h3 id="k-worker">Worker: program terpisah yang mengerjakan</h3>
-<p><b>Worker</b> adalah program yang tidak melayani pembeli. Ia hanya mengambil tugas, mengerjakannya, lalu mengambil lagi. Ini <code>src/worker.ts</code>:</p>
+<p><b>Worker</b> adalah program yang tidak melayani pembeli. Ia hanya mengambil tugas, mengerjakannya, lalu mengambil lagi. Ini <code>src/worker.ts</code>, yang juga menentukan fungsi mana mengerjakan jenis tugas mana:</p>
 <pre>import { setTimeout as sleep } from "node:timers/promises";
-import { db } from "./db.ts";
-import { sendOrderEmail } from "./jobs/order-email.ts";
+import { db, warehouseDb } from "./db.ts";
+import type { JobType } from "./connect-modules.ts";
+import { sendOrderEmail } from "./emails/order-email.ts";
 import {
-  claimJob, failJob, finishJob, retryJob,
-} from "./jobs/queue.ts";
-import type { Job } from "./jobs/queue.ts";
-import { refundOrder } from "./jobs/refund-order.ts";
+  claimJob, failJob, finishJob, type Job, retryJob,
+} from "./jobs/index.ts";
 import { log } from "./log.ts";
 import { PermanentError } from "./mail.ts";
+import type { OrderEvent } from "./ordering/index.ts";
+import { refundCancelledOrder } from "./payment/index.ts";
+import { updatePicking } from "./warehouse/index.ts";
 
 const MAX_ATTEMPTS = 10;
-const handlers = {
+
+type Handler = (event: OrderEvent, key: string) =&gt; Promise&lt;void&gt;;
+const handlers: Record&lt;JobType, Handler&gt; = {
   order_email: sendOrderEmail,
-  refund_order: refundOrder,
+  order_refund: (event) =&gt; refundCancelledOrder(event.orderId),
+  order_picking: updatePicking,
 };
 
 const stop = new AbortController();
@@ -245,7 +276,7 @@ while (!stop.signal.aborted) {
     await pause(5000);                   // database bermasalah
   }
 }
-await db.end();
+await Promise.all([db.end(), warehouseDb.end()]);
 log("info", "worker_stopped");
 
 async function run(job: Job) {
@@ -257,7 +288,9 @@ async function run(job: Job) {
     return;
   }
   try {
-    await handlers[job.type](job);
+    const handler = handlers[job.type as JobType];
+    if (!handler) throw new Error(`Jenis ${job.type} tidak dikenal`);
+    await handler(job.payload as OrderEvent, `job-${job.id}`);
   } catch (error) {
     const message = String(error);
     if (error instanceof PermanentError ||
@@ -282,10 +315,11 @@ async function run(job: Job) {
     stop_grace_period: 30s
     environment:
       DATABASE_URL: "${DATABASE_URL:?}"
+      WAREHOUSE_DATABASE_URL: "${WAREHOUSE_DATABASE_URL:?}"
       MAIL_URL: "${MAIL_URL:?}"
       MAIL_KEY: "${MAIL_KEY:?}"</pre>
 <p>Worker tidak punya <code>ports</code>, karena tidak ada yang menghubunginya. Kalau database belum siap, ia menunggu lima detik dan mencoba lagi. Ia menumpang di server yang sudah ada, jadi tagihan tidak naik.</p>
-<p>Berapa worker yang dibutuhkan? Toko menerima 10.000 pesanan per hari dan mengirim sekitar tiga email untuk masing-masing, jadi 30.000 tugas per hari. Kalau satu email butuh 0,2 detik, satu worker sanggup sekitar 18.000 per jam. Satu sudah cukup, dan kita jalankan <b>dua</b> supaya salah satunya boleh mati: <code>docker compose up -d --scale worker=2</code>.</p>
+<p>Berapa worker yang dibutuhkan? Toko menerima 10.000 pesanan per hari dan membuat sekitar empat tugas untuk masing-masing: tiga email dan satu untuk Gudang. Jadi ada 40.000 tugas per hari. Kalau satu tugas butuh 0,2 detik, satu worker sanggup sekitar 18.000 per jam. Satu sudah cukup, dan kita jalankan <b>dua</b> supaya salah satunya boleh mati: <code>docker compose up -d --scale worker=2</code>.</p>
 
 <h3 id="k-skip">FOR UPDATE SKIP LOCKED: dua worker tidak berebut</h3>
 <p>Dua worker berarti dua program membaca antrean yang sama. Cara polosnya, baca satu tugas lalu tandai, adalah race condition dari pelajaran 16. Kami menguji 200 tugas yang masing-masing butuh 0,05 detik, beberapa kali:</p>
@@ -325,29 +359,27 @@ FOR UPDATE SKIP LOCKED;</pre>
 <pre>docker compose exec db psql -U postgres -c 'DROP DATABASE queue_practice'</pre>
 
 <h3 id="k-ambil">Mengambil tugas: kunci sebentar, tandai, lepas</h3>
-<p>Baris tugas bisa dikunci selama tugasnya dikerjakan. Itu sederhana, tetapi berarti memanggil layanan email di dalam transaction, dengan satu koneksi database tertahan selama menunggu. Kita memilih cara lain: transaction hanya dipakai untuk <b>menandai</b>, lalu selesai. Ini <code>src/jobs/queue.ts</code>, bagian pertama:</p>
+<p>Baris tugas bisa dikunci selama tugasnya dikerjakan. Itu sederhana, tetapi berarti memanggil layanan email di dalam transaction, dengan satu koneksi database tertahan selama menunggu. Kita memilih cara lain: transaction hanya dipakai untuk <b>menandai</b>, lalu selesai. Ini <code>src/jobs/queue.ts</code>, bagian pertama. Seperti modul lain, isinya dibuka lewat <code>src/jobs/index.ts</code>:</p>
 <pre>import type pg from "pg";
 import { db } from "../db.ts";
-import type { OrderEvent } from "../ordering/events.ts";
-
-export type JobType = "order_email" | "refund_order";
 
 export type Job = {
   id: number;
-  type: JobType;
+  type: string;
   orderId: number;
-  payload: OrderEvent;
+  payload: unknown;
   attempts: number;
 };
 
 // Dipanggil di dalam transaction milik pemanggil.
 export async function addJob(
-  client: pg.PoolClient, type: JobType, event: OrderEvent,
+  client: pg.PoolClient, type: string,
+  orderId: number, payload: object,
 ) {
   await client.query(
     `INSERT INTO jobs (type, order_id, payload)
      VALUES ($1, $2, $3)`,
-    [type, event.orderId, event],
+    [type, orderId, payload],
   );
 }
 
@@ -416,28 +448,20 @@ async function change(
   return updated.rowCount === 1;
 }</pre>
 <p>Teks <code>set</code> digabung ke dalam SQL, dan itu aman hanya karena isinya selalu ditulis di file ini. Nilai dari luar, seperti pesan error, tetap lewat <code>$3</code>.</p>
-<p>Lalu yang mengerjakan emailnya, <code>src/jobs/order-email.ts</code>:</p>
-<pre>import { db } from "../db.ts";
-import type { OrderEvent } from "../ordering/events.ts";
-import { sendMail } from "../mail.ts";
-import type { Job } from "./queue.ts";
+<p>Lalu yang mengerjakan emailnya, <code>src/emails/order-email.ts</code>:</p>
+<pre>import { sendMail } from "../mail.ts";
+import { getRecipient, type OrderEvent } from "../ordering/index.ts";
 
-export async function sendOrderEmail({ id, payload }: Job) {
-  const found = await db.query&lt;{ status: string; email: string | null }&gt;(
-    `SELECT o.status, c.email
-     FROM orders o JOIN customers c ON c.id = o.customer_id
-     WHERE o.id = $1`,
-    [payload.orderId],
-  );
-  const order = found.rows[0];
+export async function sendOrderEmail(event: OrderEvent, key: string) {
+  const order = await getRecipient(event.orderId);
   if (!order?.email) return;             // tidak punya alamat email
 
-  const isInvoice = payload.type === "OrderPlaced" ||
-    payload.type === "OrderItemsChanged";
+  const isInvoice = event.type === "OrderPlaced" ||
+    event.type === "OrderItemsChanged";
   if (isInvoice &amp;&amp; order.status !== "pending_payment") return; // basi
 
-  const { subject, text } = write(payload);
-  await sendMail(order.email, subject, text, `job-${id}`);
+  const { subject, text } = write(event);
+  await sendMail(order.email, subject, text, key);
 }
 
 function write(event: OrderEvent) {
@@ -459,6 +483,20 @@ function write(event: OrderEvent) {
     default:
       throw new Error(`Tidak ada email untuk ${event.type}`);
   }
+}</pre>
+<p><code>getRecipient</code> adalah fungsi baru di pintu modul Pesanan, supaya bagian email tidak menyentuh tabel <code>orders</code>. Ini <code>src/ordering/recipient.ts</code>:</p>
+<pre>import { db } from "../db.ts";
+
+// Penerima email dan status pesanan saat ini.
+export async function getRecipient(orderId: number) {
+  const found = await db.query&lt;{ status: string; email: string | null }&gt;(
+    `SELECT o.status, c.email
+     FROM ordering.orders o
+     JOIN customers c ON c.id = o.customer_id
+     WHERE o.id = $1`,
+    [orderId],
+  );
+  return found.rows[0];
 }</pre>
 
 <h3 id="k-ulang">Retry dengan jeda yang makin panjang</h3>
@@ -528,7 +566,7 @@ FROM jobs WHERE status = 'failed' ORDER BY id;
 UPDATE jobs
 SET status = 'pending', attempts = 0,
     run_at = now(), finished_at = NULL
-WHERE id = 448233 AND status = 'failed';</pre>
+WHERE id = 18 AND status = 'failed';</pre>
 <p>Tugas lama bisa sudah tidak berguna. Kalau pesanan sudah dibayar atau batal, tagihannya basi. <code>sendOrderEmail</code> membaca status pesanan yang <b>sekarang</b>, lalu melewati tagihan yang basi. Dalam uji kami, pesanan yang telanjur dibayar lalu dibatalkan hanya menerima dua email, tanpa tagihan.</p>
 
 <h3 id="k-mati">Worker mati di tengah kerja</h3>
@@ -560,52 +598,42 @@ WHERE id = 448233 AND status = 'failed';</pre>
 </table></div>
 <p>Antrean kita minimal sekali. Jadi <b>setiap fungsi yang mengerjakan tugas harus aman dijalankan dua kali</b>. Caranya bergantung pada tempat akibatnya:</p>
 <h4>Akibatnya di layanan lain: kirim key</h4>
-<p><code>sendOrderEmail</code> mengirim <code>Idempotency-Key: job-204</code>. ID tugas sama di setiap percobaan, sehingga layanan email mengenali ulangannya. Dalam uji tadi, dua permintaan menghasilkan satu email. Kalau layananmu tidak mendukung key, pembeli sesekali menerima email kembar. Untuk email itu bisa diterima. Untuk uang tidak: tanyakan dulu statusnya, seperti di pelajaran 33.</p>
+<p><code>sendOrderEmail</code> mengirim <code>Idempotency-Key: job-1</code>. ID tugas sama di setiap percobaan, sehingga layanan email mengenali ulangannya. Dalam uji tadi, dua permintaan menghasilkan satu email. Kalau layananmu tidak mendukung key, pembeli sesekali menerima email kembar. Untuk email itu bisa diterima. Untuk uang tidak: tanyakan dulu statusnya, seperti di pelajaran 33.</p>
 <h4>Akibatnya di database kita: periksa dan simpan dalam satu transaction</h4>
-<p>Ini <code>src/jobs/refund-order.ts</code>, yang mencatat pengembalian dana setelah pesanan dibatalkan:</p>
-<pre>import { withTransaction } from "../db.ts";
-import { lockOrder } from "../orders/lock-order.ts";
-import { refundableAmount } from "../refunds/refund.ts";
-import type { Job } from "./queue.ts";
-
-export async function refundOrder({ orderId }: Job) {
-  await withTransaction(async (client) =&gt; {
-    await lockOrder(client, orderId);
-    const amount = await refundableAmount(client, orderId);
-    if (amount === 0) return; // tidak ada uang, atau sudah dicatat
-    await client.query(
-      `INSERT INTO refunds (order_id, amount, reason)
-       VALUES ($1, $2, 'Pesanan dibatalkan')`,
-      [orderId, amount],
-    );
-  });
+<p>Tugas <code>order_refund</code> memanggil fungsi baru di pintu modul Pembayaran. Ia membungkus <code>refundInFull</code> dari pelajaran 41, yang sekarang tidak perlu keluar dari modulnya:</p>
+<pre>// Aman dijalankan berulang kali.
+export async function refundCancelledOrder(orderId: number) {
+  await withTransaction((client) =&gt;
+    refundInFull(client, orderId, "Pesanan dibatalkan"));
 }</pre>
-<p><code>refundableAmount</code> dari pelajaran 16 (diperketat di pelajaran 34 agar hanya menghitung pembayaran <code>paid</code>) menghitung uang masuk dikurangi pengembalian yang sudah tercatat. Pada kali kedua hasilnya 0, jadi tidak ada yang ditambah. Baris pesanannya dikunci, sehingga dua worker bersamaan pun antre. Kami menjalankannya dua kali bersamaan dan sekali lagi sesudahnya untuk pesanan Rp240.000: satu baris Rp240.000.</p>
+<p><code>refundInFull</code> mengunci catatan uang masuk, lalu menghitung uang yang diterima dikurangi pengembalian yang sudah tercatat. Pada kali kedua hasilnya 0, jadi tidak ada yang ditambah. Karena ada kunci, dua worker bersamaan pun antre. Kami menjalankannya dua kali bersamaan dan sekali lagi sesudahnya untuk pesanan Rp240.000: satu baris Rp240.000.</p>
+<p>Tugas <code>order_picking</code> memanggil <code>updatePicking</code> di pintu modul Gudang. Untuk <code>OrderPaid</code> ia memanggil <code>addPickingItems</code>, yang sudah memakai <code>ON CONFLICT DO NOTHING</code>. Untuk <code>OrderCancelled</code> ia memanggil <code>removePickingItems</code>, dan menghapus baris yang sudah tidak ada tidak mengubah apa pun.</p>
 <p>Tidak semua tugas punya hitungan seperti itu. Untuk yang lain, pakai pola dari pelajaran 34: simpan ID tugas di tabel dengan <code>ON CONFLICT DO NOTHING</code>, di transaction yang sama dengan akibatnya.</p>
-<p>Tugas ini baru <b>mencatat</b> pengembalian dengan status <code>pending</code>. Mengirim uangnya tetap memakai key <code>refund-</code> ditambah ID pengembalian dari pelajaran 34.</p>
+<p>Tugas <code>order_refund</code> baru <b>mencatat</b> pengembalian dengan status <code>pending</code>. Mengirim uangnya tetap memakai key <code>refund-</code> ditambah ID pengembalian dari pelajaran 34.</p>
 
 <h3 id="k-urutan">Urutan: kabar tidak boleh terbalik</h3>
 <p>Dua worker dan pengulangan membuat urutan tidak terjamin. Email "menunggu pembayaran" gagal lalu dijadwalkan ulang satu menit lagi. Sementara itu "sudah dibayar" berhasil terkirim. Pembeli lalu menerima tagihan untuk pesanan yang sudah lunas.</p>
 <p>Urutan seluruh antrean tidak kita butuhkan. Email Hendra dan email Tika boleh saling mendahului. Yang harus berurutan hanya kabar tentang <b>pesanan yang sama</b>. Itulah tugas <code>NOT EXISTS</code> di <code>claimJob</code>: tugas dilewati selama masih ada tugas sejenis yang lebih awal untuk pesanan itu.</p>
-<p>Kami membuat satu pesanan, membayarnya, dan mengirimnya, lalu meminta tugas dua kali. Permintaan pertama mendapat <code>OrderPlaced</code>. Permintaan kedua tidak mendapat apa pun, walaupun dua tugas menunggu:</p>
-<pre>   id   |    event     | status  | attempts
---------+--------------+---------+----------
- 448226 | OrderPlaced  | running |        1
- 448227 | OrderPaid    | pending |        0
- 448228 | OrderShipped | pending |        0</pre>
+<p>Kami membuat satu pesanan, membayarnya, dan mengirimnya, lalu meminta tugas tiga kali. Dua permintaan pertama mendapat email <code>OrderPlaced</code> dan tugas Gudang. Permintaan ketiga tidak mendapat apa pun, walaupun dua email menunggu:</p>
+<pre> id |     type      |    event     | status  | attempts
+----+---------------+--------------+---------+----------
+  2 | order_email   | OrderPlaced  | running |        1
+  3 | order_email   | OrderPaid    | pending |        0
+  4 | order_picking | OrderPaid    | running |        1
+  5 | order_email   | OrderShipped | pending |        0</pre>
+<p>Gudang tidak ikut menunggu email yang macet, karena urutan dijaga per <code>type</code>. Itu juga alasan satu penerima hanya punya satu <code>type</code>. Kalau "tambah ke daftar ambil" dan "hapus dari daftar ambil" memakai jenis berbeda, penghapusan bisa berjalan lebih dulu, lalu barang dari pesanan yang batal tetap diambil.</p>
 <p>Dua batasnya perlu diketahui:</p>
 <ul>
 <li><b>Satu tugas yang macet menahan tugas berikutnya untuk pesanan itu</b>, paling lama sekitar tiga jam. Setelah tugas itu <code>failed</code>, yang berikutnya jalan. Kalau tugas lama kemudian dikembalikan ke antrean, ia sampai terlambat, dan pemeriksaan tagihan basi yang menahannya.</li>
 <li><b>ID tugas berurutan hanya karena baris pesanannya dikunci dulu.</b> <code>saveOrder</code> mengubah pesanan sebelum menambah tugas, jadi dua perubahan pada satu pesanan antre. Antarpesanan, ID yang lebih kecil bisa saja di-<code>COMMIT</code> belakangan.</li>
 </ul>
-<p>Urutan dijaga per <code>type</code>, jadi <code>refund_order</code> tidak menunggu email yang macet.</p>
 <p>Cara lain yang sering cukup adalah tidak bergantung pada urutan: tugas hanya membawa nomor pesanan, dan penerima membaca keadaan terbaru. Lebih sederhana, tetapi kejadian di antaranya tidak terlihat.</p>
 
 <h3 id="k-pantau">Memantau umur antrean</h3>
 <p>Antrean memindahkan kegagalan dari layar pembeli ke tempat yang sepi. Kalau kedua worker mati, checkout tetap lancar, tidak ada error, dan tidak ada yang tahu sampai pembeli bertanya. Jadi antrean tanpa pemantauan adalah kegagalan yang disembunyikan.</p>
-<p>Ukuran terpenting adalah <b>umur tugas tertua yang belum selesai</b>, bukan jumlahnya. Seribu tugas berumur lima detik adalah hal biasa saat promo. Satu tugas berumur dua jam adalah masalah.</p>
+<p>Ukuran terpenting adalah <b>umur tugas tertua yang belum selesai</b>, bukan jumlahnya. Seribu tugas berumur lima detik adalah hal biasa saat promo. Satu tugas berumur dua jam adalah masalah. Ini <code>src/jobs/metrics.ts</code>:</p>
 <pre>import client from "prom-client";
-import { db } from "./db.ts";
+import { db } from "../db.ts";
 
 const age = new client.Gauge({
   name: "jobs_oldest_age_seconds",
@@ -645,9 +673,9 @@ jobs_failed{type="order_email"} 1</pre>
 <div class="quote"><b>Bayu <span>DevOps</span></b>Dulu saya tahu email mati karena checkout ikut mati. Sekarang checkout diam saja, jadi alert umur antrean harus terpasang sebelum fitur ini dirilis.</div>
 
 <h3 id="k-bersih">Membersihkan baris selesai</h3>
-<p>Dengan 30.000 tugas per hari, setahun menghasilkan sekitar 11 juta baris yang tidak dibaca lagi. Partial index menjaga pengambilan tetap cepat, tetapi tabelnya membesar, begitu juga backup-nya. Simpan tugas selesai tujuh hari untuk menjawab "apakah emailnya sudah dikirim?", lalu hapus. Ini <code>src/clean-jobs.ts</code>, dijalankan setiap malam:</p>
-<pre>import { db } from "./db.ts";
-import { log } from "./log.ts";
+<p>Dengan 40.000 tugas per hari, setahun menghasilkan hampir 15 juta baris yang tidak dibaca lagi. Partial index menjaga pengambilan tetap cepat, tetapi tabelnya membesar, begitu juga backup-nya. Simpan tugas selesai tujuh hari untuk menjawab "apakah emailnya sudah dikirim?", lalu hapus. Ini <code>src/jobs/clean.ts</code>, dijalankan setiap malam:</p>
+<pre>import { db } from "../db.ts";
+import { log } from "../log.ts";
 
 let deleted = 0;
 for (;;) {
@@ -675,24 +703,24 @@ await db.end();</pre>
 <p><code>docker compose stop</code> dan rilis mengirim sinyal <code>SIGTERM</code> dulu. Worker kita menanggapinya dengan tiga langkah: berhenti mengambil tugas baru, menyelesaikan yang sedang dikerjakan, lalu menutup koneksi database. Jeda tidurnya juga langsung dibangunkan.</p>
 <p>Kami menghentikan worker saat ia mengirim email yang butuh 4 detik, sementara satu tugas lain menunggu:</p>
 <pre>{"event":"worker_stopping"}
-{"event":"job_done","job_id":202,"attempts":1}
+{"event":"job_done","job_id":1,"attempts":1}
 {"event":"worker_stopped"}
 
- id  | status  | attempts
------+---------+----------
- 202 | done    |        1
- 203 | pending |        0</pre>
-<p>Tugas 202 selesai, dan 203 tetap <code>pending</code> untuk worker versi baru. Docker hanya menunggu sebentar, 10 detik secara bawaan, lalu mematikan paksa. <code>stop_grace_period: 30s</code> memperpanjangnya. Urutan angkanya harus begini:</p>
+ id | status  | attempts
+----+---------+----------
+  1 | done    |        1
+  2 | pending |        0</pre>
+<p>Tugas 1 selesai, dan tugas 2 tetap <code>pending</code> untuk worker versi baru. Docker hanya menunggu sebentar, 10 detik secara bawaan, lalu mematikan paksa. <code>stop_grace_period: 30s</code> memperpanjangnya. Urutan angkanya harus begini:</p>
 <p><b>batas waktu satu tugas (5 detik) &lt; waktu berhenti (30 detik) &lt; masa pinjam (60 detik)</b></p>
 <p>Berhenti dengan rapi adalah kenyamanan, bukan jaminan. Listrik padam tidak mengirim <code>SIGTERM</code>, jadi masa pinjam dan idempotency tetap diperlukan.</p>
 <p>Satu hal lagi saat rilis: tugas yang ditulis versi lama akan dibaca versi baru. Kalau bentuk <code>payload</code> berubah, versi baru harus tetap mengerti bentuk lama sampai antreannya habis. Tabel <code>jobs</code> juga harus dibuat sebelum aplikasi yang memakainya dirilis.</p>
 
 <h3 id="k-batas">Mengapa bukan Redis atau message broker?</h3>
 <p><b>Redis</b> bisa menjadi antrean yang baik, tetapi ia tidak ikut dalam transaction PostgreSQL. Celah "pesanan tersimpan, tugas tidak" terbuka lagi. Dengan penyimpanan ke disk yang umum dipakai, Redis juga bisa kehilangan data sekitar satu detik terakhir saat mati mendadak. Untuk mengecilkan foto produk, itu tidak masalah. Untuk tagihan dan pengembalian dana, itu masalah.</p>
-<p><b>Message broker</b> seperti RabbitMQ berguna saat satu kabar harus sampai ke banyak penerima yang dirilis terpisah. Kita baru punya satu penerima. Celahnya juga sama: menyimpan pesanan dan mengirim ke broker adalah dua tempat. Jadi tabel antrean ini tidak dibuang saat broker datang. Ia menjadi langkah pertama yang mengantar kabar ke broker.</p>
+<p><b>Message broker</b> seperti RabbitMQ berguna saat satu kabar harus sampai ke banyak penerima yang dirilis terpisah. Tiga penerima kita masih berada di satu aplikasi dan satu database. Celahnya juga sama: menyimpan pesanan dan mengirim ke broker adalah dua tempat. Jadi tabel antrean ini tidak dibuang saat broker datang. Ia menjadi langkah pertama yang mengantar kabar ke broker.</p>
 <div class="scroll"><table>
 <tr><th>Tanda tabel antrean mulai tidak cukup</th><th>Langkah</th></tr>
-<tr><td>Tiga tim atau lebih butuh kejadian yang sama, masing-masing dengan kecepatannya sendiri</td><td><a href="../index.html#p43">RabbitMQ</a></td></tr>
+<tr><td>Beberapa sistem yang dirilis terpisah butuh kejadian yang sama, masing-masing dengan kecepatannya sendiri</td><td><a href="../index.html#p43">RabbitMQ</a></td></tr>
 <tr><td>Penerimanya aplikasi lain yang tidak boleh membuka database kita</td><td>RabbitMQ</td></tr>
 <tr><td>Antrean membuat database toko sibuk, dibuktikan dengan pengukuran</td><td>Tambah worker dulu, ambil beberapa tugas sekaligus, lalu pertimbangkan sistem lain</td></tr>
 </table></div>
@@ -703,7 +731,7 @@ await db.end();</pre>
 <tr><th>Uji kami, 100 pesanan</th><th>Sebelum</th><th>Sesudah</th></tr>
 <tr><td>Pesanan yang tersimpan saat layanan email mati</td><td>0</td><td><b>100</b></td></tr>
 <tr><td>Email yang akhirnya terkirim setelah layanan pulih</td><td>0</td><td><b>100</b></td></tr>
-<tr><td>Pembeli menunggu, layanan email mati (p50)</td><td>0,03 detik, lalu ditolak</td><td>0,02-0,04 detik, diterima</td></tr>
+<tr><td>Pembeli menunggu, layanan email mati (p50)</td><td>0,03 detik, lalu ditolak</td><td>0,01-0,04 detik, diterima</td></tr>
 <tr><td>Program mati setelah pesanan tersimpan</td><td>Email bisa hilang</td><td>Tugas tetap ada</td></tr>
 </table></div>
 <ul>
@@ -738,29 +766,31 @@ await db.end();</pre>
 ["Mengapa attempts dinaikkan saat tugas diambil, bukan saat gagal?", ["Penghitungannya menjadi lebih cepat", "Tugas yang mematikan worker ikut terhitung", "Tugas yang berhasil tidak perlu dicatat"], 1, "Worker yang mati tidak sempat mencatat kegagalan. Tanpa itu, tugasnya bisa berputar selamanya."],
 ["Email terkirim, lalu worker mati sebelum menulis done. Apa akibatnya?", ["Emailnya ditarik kembali oleh layanan", "Emailnya bisa dikirim sekali lagi", "Tugasnya hilang dari tabel antrean"], 1, "Itulah minimal sekali: tidak hilang, tetapi bisa ganda."],
 ["Apa yang membuat pengiriman ulang email aman?", ["Key dari ID tugas, yang sama di setiap percobaan", "Key acak yang dibuat baru pada setiap percobaan kirim", "Waktu pengiriman di dalam isi email"], 0, "Layanan mengenali key yang sama dan tidak mengirim email kedua."],
-["Mengapa refundOrder aman dijalankan dua kali?", ["Tabel refunds hanya boleh berisi satu baris untuk seluruh toko", "Worker tidak pernah mengambil tugas dua kali", "Pesanan dikunci, dan sisa yang bisa dikembalikan menjadi 0"], 2, "Pada kali kedua, refundableAmount sudah memperhitungkan pengembalian yang pertama."],
-["Urutan mana yang dijaga oleh claimJob?", ["Tugas sejenis untuk pesanan yang sama", "Semua tugas dari semua pesanan", "Semua tugas yang dibuat pada hari yang sama"], 0, "Email pembeli yang berbeda boleh saling mendahului, jadi worker tetap bisa bekerja bersamaan."],
-["Tagihan baru sempat dikirim setelah pesanannya dibayar. Apa yang dilakukan sendOrderEmail?", ["Mengirim tagihan itu karena tugasnya sudah telanjur tercatat", "Mengembalikan pesanan ke menunggu pembayaran", "Membaca status sekarang, lalu melewati tagihan basi"], 2, "Tugas bisa menunggu lama, jadi keadaan terbaru diperiksa sebelum mengirim."],
-["Ukuran mana yang paling baik untuk memantau antrean?", ["Jumlah seluruh baris di tabel jobs", "Umur tugas tertua yang belum selesai", "Jumlah tugas yang selesai hari ini"], 1, "Banyak tugas baru itu wajar saat ramai. Satu tugas yang lama menunggu menandakan masalah."],
-["Mengapa angka antrean diukur di aplikasi, bukan di worker?", ["Aplikasi membaca database lebih cepat daripada worker", "Angkanya tetap keluar saat semua worker mati", "Worker tidak boleh membaca tabel jobs"], 1, "Worker yang mati adalah salah satu hal yang ingin kita ketahui."],
+["Mengapa tugas order_refund aman dijalankan dua kali?", ["Tabel refunds hanya boleh berisi satu baris untuk seluruh toko", "Worker tidak pernah mengambil tugas dua kali", "Uang masuk dikunci, dan sisa yang bisa dikembalikan menjadi 0"], 2, "Pada kali kedua, hitungannya sudah memuat pengembalian yang pertama."],
+["Mengapa publish dipanggil sebelum COMMIT, bukan sesudahnya?", ["Agar tugas tersimpan bersama perubahan pesanannya", "Agar worker bisa mulai mengirim email sebelum pesanan tersimpan", "Agar error penerima bisa diabaikan"], 0, "Kalau program mati setelah COMMIT, kejadian yang belum disebarkan hilang."],
+["Mengapa Gudang memakai satu type untuk menambah dan menghapus barang ambil?", ["Tabel jobs hanya bisa menyimpan tiga jenis tugas yang berbeda", "Agar tugasnya dikerjakan worker yang sama", "Urutan hanya dijaga antara tugas dengan type yang sama"], 2, "Dengan type berbeda, penghapusan bisa mendahului penambahan, dan barang pesanan batal tetap diambil."],
+["Urutan mana yang dijaga oleh claimJob?", ["Semua tugas dari semua pesanan", "Tugas sejenis untuk pesanan yang sama", "Semua tugas yang dibuat pada hari yang sama"], 1, "Email pembeli yang berbeda boleh saling mendahului, jadi worker tetap bisa bekerja bersamaan."],
+["Tagihan baru sempat dikirim setelah pesanannya dibayar. Apa yang dilakukan sendOrderEmail?", ["Mengirim tagihan itu karena tugasnya sudah telanjur tercatat", "Membaca status sekarang, lalu melewati tagihan basi", "Mengembalikan pesanan ke menunggu pembayaran"], 1, "Tugas bisa menunggu lama, jadi keadaan terbaru diperiksa sebelum mengirim."],
+["Ukuran mana yang paling baik untuk memantau antrean?", ["Umur tugas tertua yang belum selesai", "Jumlah seluruh baris di tabel jobs", "Jumlah tugas yang selesai hari ini"], 0, "Banyak tugas baru itu wajar saat ramai. Satu tugas yang lama menunggu menandakan masalah."],
+["Mengapa angka antrean diukur di aplikasi, bukan di worker?", ["Aplikasi membaca database lebih cepat daripada worker", "Worker tidak boleh membaca tabel jobs", "Angkanya tetap keluar saat semua worker mati"], 2, "Worker yang mati adalah salah satu hal yang ingin kita ketahui."],
 ["Baris mana yang dihapus oleh pembersihan malam?", ["Tugas done yang lebih dari tujuh hari", "Semua tugas done dan failed", "Tugas pending yang lebih dari tujuh hari"], 0, "Tugas failed menunggu orang, dan pending belum dikerjakan. Menghapusnya berarti kehilangan pekerjaan."],
 ["Apa yang membuat pengambilan tugas tetap cepat walaupun banyak tugas selesai?", ["Tabel jobs yang selalu disimpan seluruhnya di dalam memori", "Jumlah worker yang ditambah setiap minggu", "Partial index yang hanya memuat tugas belum selesai"], 2, "Dalam uji, 0,03 ms dengan index dan 114 ms tanpa index."],
-["Apa yang dilakukan worker saat menerima SIGTERM?", ["Menyelesaikan tugas yang sedang dikerjakan, lalu berhenti", "Mengerjakan seluruh isi antrean sampai habis, lalu berhenti", "Menandai semua tugas menjadi failed"], 0, "Tugas lain tetap pending dan dikerjakan worker versi baru."],
-["Urutan waktu mana yang aman?", ["Masa pinjam, lalu waktu berhenti, lalu batas satu tugas", "Waktu berhenti, lalu masa pinjam, lalu batas satu tugas", "Batas satu tugas, lalu waktu berhenti, lalu masa pinjam"], 2, "Dari yang terpendek: tugas selesai sebelum dimatikan paksa, dan masa pinjam tidak habis saat masih dikerjakan."],
-["Apa kelemahan antrean di Redis untuk tagihan?", ["Redis terlalu lambat untuk menerima 30.000 tugas dalam satu hari", "Pesanan dan tugas tidak bisa disimpan dalam satu transaction", "Redis tidak bisa menyimpan daftar tugas"], 1, "Salah satunya bisa tersimpan sendirian, seperti celah yang ingin kita tutup."],
-["Kapan message broker mulai layak dipertimbangkan?", ["Saat satu email gagal terkirim lebih dari sepuluh kali", "Saat banyak sistem terpisah butuh kabar yang sama", "Saat worker pertama selesai dibuat"], 1, "Untuk satu penerima, tabel antrean lebih murah dan sudah cukup."],
+["Apa yang dilakukan worker saat menerima SIGTERM?", ["Mengerjakan seluruh isi antrean sampai habis, lalu berhenti", "Menyelesaikan tugas yang sedang dikerjakan, lalu berhenti", "Menandai semua tugas menjadi failed"], 1, "Tugas lain tetap pending dan dikerjakan worker versi baru."],
+["Urutan waktu mana yang aman?", ["Masa pinjam, lalu waktu berhenti, lalu batas satu tugas", "Batas satu tugas, lalu waktu berhenti, lalu masa pinjam", "Waktu berhenti, lalu masa pinjam, lalu batas satu tugas"], 1, "Dari yang terpendek: tugas selesai sebelum dimatikan paksa, dan masa pinjam tidak habis saat masih dikerjakan."],
+["Apa kelemahan antrean di Redis untuk tagihan?", ["Pesanan dan tugas tidak bisa disimpan dalam satu transaction", "Redis terlalu lambat untuk menerima 40.000 tugas dalam satu hari", "Redis tidak bisa menyimpan daftar tugas"], 0, "Salah satunya bisa tersimpan sendirian, seperti celah yang ingin kita tutup."],
+["Kapan message broker mulai layak dipertimbangkan?", ["Saat satu email gagal terkirim lebih dari sepuluh kali", "Saat worker pertama selesai dibuat", "Saat banyak sistem terpisah butuh kabar yang sama"], 2, "Selama penerimanya masih satu aplikasi, tabel antrean lebih murah dan sudah cukup."],
 ["Mengapa alamat email pembeli tidak ditulis di payload?", ["Data pribadi tidak tersalin, dan alamatnya selalu terbaru", "Kolom jsonb tidak bisa menyimpan teks yang memuat alamat email", "Layanan email tidak membutuhkan alamat"], 0, "Alamatnya dibaca dari customers saat email dikirim."],
 ["Ulangan pelajaran 16: apa yang terjadi pada semua perubahan jika transaction berakhir dengan ROLLBACK?", ["Yang pertama tetap tersimpan", "Semuanya tersimpan setelah satu menit", "Semuanya dibatalkan"], 2, "Transaction berarti semua atau tidak sama sekali. Sifat ini yang dipakai outbox."],
-["Ulangan pelajaran 16: apa yang dilakukan SELECT ... FOR UPDATE?", ["Mengunci baris yang dibaca sampai transaction selesai", "Menyalin baris ke memori agar bisa dibaca lebih cepat oleh yang lain", "Mengubah baris tanpa perlu perintah UPDATE"], 0, "Transaction lain yang ingin mengunci atau mengubah baris itu harus menunggu."],
-["Ulangan pelajaran 34: apa arti operasi yang idempotent?", ["Hanya bisa dijalankan satu kali oleh server", "Selalu berhasil pada percobaan pertama", "Dilakukan berkali-kali, akibatnya sama dengan sekali"], 2, "Karena antrean bisa mengerjakan tugas dua kali, setiap tugas harus bersifat seperti ini."],
-["Ulangan pelajaran 34: INSERT ... ON CONFLICT DO NOTHING mengubah 0 baris. Apa artinya?", ["Database sedang penuh", "Kejadian itu sudah pernah dicatat", "Transaction-nya harus diulang"], 1, "Penerima tahu ini ulangan, jadi akibatnya tidak dibuat lagi."]
+["Ulangan pelajaran 16: apa yang dilakukan SELECT ... FOR UPDATE?", ["Menyalin baris ke memori agar bisa dibaca lebih cepat oleh yang lain", "Mengunci baris yang dibaca sampai transaction selesai", "Mengubah baris tanpa perlu perintah UPDATE"], 1, "Transaction lain yang ingin mengunci atau mengubah baris itu harus menunggu."],
+["Ulangan pelajaran 34: apa arti operasi yang idempotent?", ["Hanya bisa dijalankan satu kali oleh server", "Dilakukan berkali-kali, akibatnya sama dengan sekali", "Selalu berhasil pada percobaan pertama"], 1, "Karena antrean bisa mengerjakan tugas dua kali, setiap tugas harus bersifat seperti ini."],
+["Ulangan pelajaran 34: INSERT ... ON CONFLICT DO NOTHING mengubah 0 baris. Apa artinya?", ["Kejadian itu sudah pernah dicatat", "Database sedang penuh", "Transaction-nya harus diulang"], 0, "Penerima tahu ini ulangan, jadi akibatnya tidak dibuat lagi."]
 ]
 </script>
 </section>
 
 <section id="sumber"><h2>Sumber dan lanjutan</h2>
 <p>Baca <a href="https://microservices.io/patterns/data/transactional-outbox.html">Chris Richardson, Transactional outbox</a>, yang menjelaskan mengapa pesan disimpan bersama datanya. Untuk <code>SKIP LOCKED</code>, cukup satu paragraf di <a href="https://www.postgresql.org/docs/17/sql-select.html#SQL-FOR-UPDATE-SHARE">PostgreSQL, The Locking Clause</a>. Keduanya berbahasa Inggris.</p>
-<p>Gudang dan keuangan sebentar lagi juga ingin mendengar kabar pesanan. Membagikan satu kabar ke banyak penerima dibahas di <a href="../index.html#p43">pelajaran 43</a>.</p>
+<p>Semua penerima di sini masih satu aplikasi. Membagikan satu kabar ke penerima yang berdiri sendiri dibahas di <a href="../index.html#p43">pelajaran 43</a>.</p>
 </section>
 <p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
 <nav class="pager" aria-label="Pindah pelajaran">
