@@ -1,0 +1,907 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>16. Transaction database: semua langkah berhasil, atau tidak satu pun</title>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/site.js"></script>
+</head>
+<body>
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Babak 1: Toko kecil · Pelajaran 16 · Peran Utama: Developer</div>
+<h1>Transaction database: semua langkah berhasil, atau tidak satu pun</h1>
+<p class="meta">Buka lagi bila perlu: <a href="07-sql-dasar-dengan-postgresql.html">7. SQL dasar dengan PostgreSQL</a>, <a href="11-merancang-tabel.html">11. Merancang tabel</a></p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="kasus"><h2>Kasus</h2>
+<p>Website belum dirilis, tetapi Bu Ratna mengadakan uji coba sehari di toko. Aplikasinya berjalan di laptop Dimas, dan beberapa pelanggan memesan barang sungguhan dari HP lewat Wi-Fi toko. Sore itu stok Wajan 28 cm tinggal 1. Hendra dan Tika menekan "Pesan" hampir bersamaan. Keduanya melihat "Pesanan diterima", dan keduanya mentransfer Rp85.000. Di rak hanya ada satu wajan.</p>
+<ul class="talk">
+<li><b>Bu Ratna</b><span>Wajannya satu, yang bayar dua orang. Siapa yang harus saya kecewakan?</span></li>
+<li><b>Dimas</b><span>Aneh. Kodenya sudah memeriksa stok, dan waktu saya coba sendiri selalu benar.</span></li>
+<li><b>Bu Ratna</b><span>Kamu mencobanya sendirian. Pembeli tidak datang satu-satu. Berapa biayanya supaya tidak terulang?</span></li>
+<li><b>Dimas</b><span>Mungkin cukup dibungkus transaction. Tolong kamu periksa.</span></li>
+</ul>
+<p>Disederhanakan, kode checkout Dimas berjalan seperti ini:</p>
+<pre>const stock = await db.query(
+  "SELECT quantity FROM stock WHERE product_id = $1",
+  [productId],
+);
+if (stock.rows[0].quantity &lt; quantity) {
+  throw new OutOfStockError("Stok habis");
+}
+await db.query(
+  `UPDATE stock SET quantity = quantity - $2
+   WHERE product_id = $1`,
+  [productId, quantity],
+);
+// lalu menyimpan pesanan dan isinya</pre>
+<p>Kodenya benar untuk satu pembeli. Untuk dua pembeli, urutan kejadiannya bisa seperti ini:</p>
+<div class="scroll"><table>
+<tr><th>Urutan</th><th>Permintaan Hendra</th><th>Permintaan Tika</th><th>Stok</th></tr>
+<tr><td>1</td><td>Membaca stok: 1</td><td></td><td>1</td></tr>
+<tr><td>2</td><td></td><td>Membaca stok: 1</td><td>1</td></tr>
+<tr><td>3</td><td>Cukup, kurangi 1</td><td></td><td>0</td></tr>
+<tr><td>4</td><td></td><td>Cukup, kurangi 1</td><td><b>-1</b></td></tr>
+</table></div>
+<p>Tika memutuskan berdasarkan angka yang sudah tidak berlaku.</p>
+</section>
+
+<section id="pilihan"><h2>Pilihan yang tersedia</h2>
+<p>Ini cara yang biasa dipakai untuk mengurangi stok, diurutkan kira-kira dari yang paling sedikit kode dan aturannya. Baris hijau adalah pilihan ideal untuk kasus ini.</p>
+<div class="scroll"><table>
+<tr><th>Pilihan</th><th>Alasan dipilih</th><th>Konsekuensi</th><th>Di kasus ini</th></tr>
+<tr><td><b>Periksa lalu kurangi</b></td><td>Paling mudah ditulis dan dibaca</td><td>Ada celah di antara memeriksa dan mengurangi</td><td>Penyebab masalahnya, juga jika dibungkus transaction</td></tr>
+<tr><td><b>Kunci di aplikasi</b></td><td>Pesanan diproses bergantian, tanpa mengubah SQL</td><td>Hanya berlaku di satu proses. Aplikasi kedua, skrip, dan <code>psql</code> tidak tahu ada kunci.</td><td>Bekerja hari ini, bocor saat aplikasinya dua</td></tr>
+<tr class="ideal"><td><b><code>UPDATE</code> bersyarat dalam transaction, ditambah <code>CHECK</code></b></td><td>Pemeriksaan dan pengurangan menjadi satu perintah. Database yang mengatur giliran.</td><td>Kode harus memeriksa jumlah baris yang berubah</td><td><b>Pilihan ideal</b></td></tr>
+<tr><td><b><code>SELECT ... FOR UPDATE</code></b></td><td>Baris dikunci dulu, lalu bebas dibaca, dihitung, dan diputuskan</td><td>Satu query lebih banyak, dan pembeli lain menunggu lebih lama</td><td>Berlebihan untuk stok, tepat untuk pembatalan pesanan</td></tr>
+<tr><td><b><code>SERIALIZABLE</code></b></td><td>Database menjamin hasilnya sama seperti dikerjakan satu per satu</td><td>Sebagian transaction ditolak, dan aplikasi <b>wajib</b> mengulangnya</td><td>Benar, tetapi lebih banyak pengulangan daripada yang perlu</td></tr>
+<tr><td><b>Memesan stok sementara</b></td><td>Barang ditahan beberapa menit sejak masuk keranjang</td><td>Butuh batas waktu, tabel, dan pekerjaan rutin untuk melepas yang kedaluwarsa</td><td>Belum perlu: stok sudah berkurang saat pesanan dibuat, sebelum dibayar</td></tr>
+</table></div>
+<p>Untuk memilih, ajukan tiga pertanyaan:</p>
+<ol>
+<li>Bisakah syaratnya ditulis di <code>WHERE</code> pada baris yang diubah? Jika ya, pakai <code>UPDATE</code> bersyarat.</li>
+<li>Apakah keputusannya perlu membaca dulu beberapa nilai? Jika ya, kunci barisnya dengan <code>FOR UPDATE</code>.</li>
+<li>Apakah tidak ada satu baris yang bisa dikunci, karena keputusannya bergantung pada banyak baris? Barulah pertimbangkan <code>SERIALIZABLE</code>.</li>
+</ol>
+</section>
+
+<section id="coba"><h2>Coba yang termurah dulu</h2>
+<p>Usul Dimas hanya menambah dua baris: <code>BEGIN</code> di awal dan <code>COMMIT</code> di akhir. Kami mengujinya bersama cara lain. Stok diisi 1, lalu 20 pembeli memesan bersamaan. Setiap cara diulang 10 kali, dan hasilnya selalu sama:</p>
+<div class="scroll"><table>
+<tr><th>Cara</th><th>Pesanan diterima</th><th>Sisa stok</th></tr>
+<tr><td>Periksa lalu kurangi</td><td><b>20</b></td><td>-19</td></tr>
+<tr><td>Periksa lalu kurangi, di dalam transaction</td><td><b>10</b></td><td>-9</td></tr>
+<tr><td>Kunci di aplikasi, satu proses</td><td>1</td><td>0</td></tr>
+<tr class="ideal"><td><code>UPDATE</code> bersyarat</td><td>1</td><td>0</td></tr>
+</table></div>
+<p>Transaction saja <b>tidak</b> menyelesaikan masalah. Angkanya turun dari 20 menjadi 10 bukan karena lebih aman. Aplikasi kami memakai 10 koneksi, jadi hanya 10 pembeli yang bisa membaca stok pada saat yang sama. Sisanya antre dan baru membaca setelah stok habis.</p>
+<p>Kunci di aplikasi terlihat berhasil. Lalu kami menjalankan <b>dua</b> proses aplikasi, masing-masing melayani pembelinya sendiri secara bergantian. Dari tiga percobaan, dua kali wajan terakhir terjual kepada dua pembeli. Toko memang baru punya satu aplikasi, tetapi perbaikan yang rusak begitu aplikasinya bertambah tidak perlu dipilih kalau ada yang sama murahnya.</p>
+<p>Perbaikan yang benar-benar menutup celahnya hanya satu syarat:</p>
+<pre>UPDATE stock SET quantity = quantity - 1
+WHERE product_id = 1 AND quantity &gt;= 1;</pre>
+<p>Jadi jawaban untuk Bu Ratna: tidak ada server atau layanan baru, dan tagihan bulanan tidak naik. Biayanya hanya waktu Dimas memperbaiki kode dan menambah satu constraint.</p>
+<p class="note"><b>Angka di halaman ini</b>: diukur di satu laptop dengan PostgreSQL 17 dan Node.js 24. Jumlah pesanan yang lolos bisa berbeda di komputermu, karena bergantung pada waktu.</p>
+</section>
+
+<section id="konsep"><h2>Konsep: transaction database</h2>
+<p><b>Transaction</b> membungkus beberapa perintah menjadi satu kesatuan: semuanya tersimpan, atau tidak satu pun. Bayangkan nota yang baru sah setelah distempel. Selama belum distempel, nota itu masih bisa disobek, dan orang lain belum menganggapnya ada.</p>
+<p>Ada dua masalah berbeda di pelajaran ini, dan alatnya juga berbeda:</p>
+<div class="scroll"><table>
+<tr><th>Pertanyaan</th><th>Dibahas di</th></tr>
+<tr><td>Bagaimana jika prosesnya berhenti di tengah jalan?</td><td><code>BEGIN</code>, <code>COMMIT</code>, <code>ROLLBACK</code>; ACID</td></tr>
+<tr><td>Bagaimana jika dua orang mengubah hal yang sama?</td><td>Race condition, <code>UPDATE</code> bersyarat, <code>CHECK</code>, <code>FOR UPDATE</code></td></tr>
+<tr><td>Apa yang dilihat satu transaction dari yang lain?</td><td>Isolation level</td></tr>
+<tr><td>Bagaimana jika mereka saling menunggu?</td><td>Deadlock, mengulang, transaction singkat</td></tr>
+<tr><td>Bagaimana menulisnya di aplikasi?</td><td>Satu koneksi, pesanan lengkap, pembatalan</td></tr>
+</table></div>
+
+<h3 id="k-siap">Siapkan database latihan</h3>
+<p>Pelajaran ini memakai <a href="11-merancang-tabel.html#k-skema">rancangan tabel pelajaran 11</a>, di database terpisah agar data latihan <code>toko</code> tidak tersentuh. Buka folder latihan pelajaran 7, lalu jalankan:</p>
+<pre>docker compose up -d --wait
+docker compose exec db psql -U postgres -c 'CREATE DATABASE transaction_practice'
+docker compose exec db psql -U postgres -d transaction_practice</pre>
+<p>Salin tiga blok <code>CREATE TABLE</code> dari <a href="11-merancang-tabel.html#k-skema">Rancangan lengkap</a> ke <code>psql</code>, lalu isi barangnya:</p>
+<pre>INSERT INTO products (slug, name, category, price) VALUES
+  ('wajan-28-cm',  'Wajan 28 cm',  'Alat masak',  85000),
+  ('panci-20-cm',  'Panci 20 cm',  'Alat masak', 120000),
+  ('spatula-kayu', 'Spatula kayu', 'Alat masak',  25000);
+
+INSERT INTO stock (product_id, quantity)
+VALUES (1, 1), (2, 5), (3, 12);</pre>
+<p>Untuk meniru dua pembeli, buka <b>terminal kedua</b> di folder yang sama, dan jalankan perintah <code>psql</code> terakhir sekali lagi. Setiap <code>psql</code> adalah satu koneksi. Di contoh, <code>-- Hendra</code> berarti terminal pertama dan <code>-- Tika</code> terminal kedua. Kalau hanya ingin membaca, semua hasilnya sudah tercantum.</p>
+
+<h3 id="k-begin"><code>BEGIN</code>, <code>COMMIT</code>, <code>ROLLBACK</code></h3>
+<div class="scroll"><table>
+<tr><th>Perintah</th><th>Artinya</th></tr>
+<tr><td><code>BEGIN</code></td><td>Mulai transaction. Perubahan sesudah ini belum tersimpan tetap.</td></tr>
+<tr><td><code>COMMIT</code></td><td>Simpan semuanya</td></tr>
+<tr><td><code>ROLLBACK</code></td><td>Batalkan semuanya</td></tr>
+</table></div>
+<p>Tanpa <code>BEGIN</code>, setiap perintah menjadi transaction sendiri dan langsung tersimpan. Itulah sebabnya <code>UPDATE</code> yang lupa <code>WHERE</code> di <a href="07-sql-dasar-dengan-postgresql.html#k-bahaya">pelajaran 7</a> tidak bisa ditarik kembali. Dengan <code>BEGIN</code>, kesalahan yang sama masih bisa dibatalkan:</p>
+<pre>BEGIN;
+UPDATE products SET price = 90000;
+
+UPDATE 3
+
+ROLLBACK;
+SELECT id, price FROM products ORDER BY id;
+
+ id | price  
+----+--------
+  1 |  85000
+  2 | 120000
+  3 |  25000
+(3 rows)</pre>
+<p><code>UPDATE 3</code> adalah peringatannya: seharusnya hanya 1. Sebelum <code>ROLLBACK</code>, terminal ini melihat ketiga harga menjadi 90000, sedangkan terminal lain tetap melihat harga lama. Biasakan pola ini saat mengubah data dengan tangan: <code>BEGIN</code>, ubah, periksa jumlah dan isinya, barulah <code>COMMIT</code> atau <code>ROLLBACK</code>. Jangan meninggalkannya terbuka, karena baris yang diubah tetap terkunci bagi orang lain.</p>
+<h4>Satu error membatalkan semuanya</h4>
+<p>Pesanan dengan 2 spatula sudah mengurangi stok, lalu menyimpan isinya gagal karena nomor pesanannya tidak ada:</p>
+<pre>BEGIN;
+UPDATE stock SET quantity = quantity - 2 WHERE product_id = 3;
+
+UPDATE 1
+
+INSERT INTO order_items VALUES (9999, 3, 2, 25000);
+
+ERROR:  insert or update on table "order_items" violates foreign key constraint "order_items_order_id_fkey"
+DETAIL:  Key (order_id)=(9999) is not present in table "orders".
+
+SELECT quantity FROM stock WHERE product_id = 3;
+
+ERROR:  current transaction is aborted, commands ignored until end of transaction block
+
+COMMIT;
+
+ROLLBACK
+
+SELECT quantity FROM stock WHERE product_id = 3;
+
+ quantity 
+----------
+       12
+(1 row)</pre>
+<ul>
+<li><b><code>current transaction is aborted</code></b> bukan penyebabnya. Cari error <b>pertama</b> di atasnya.</li>
+<li><b><code>COMMIT</code> dijawab <code>ROLLBACK</code>.</b> Transaction yang sudah gagal tidak bisa disimpan. PostgreSQL membatalkannya tanpa error baru, jadi kode yang tidak memeriksa jawabannya bisa mengira pesanannya tersimpan.</li>
+<li><b>Stok kembali 12.</b> Tidak ada kode perbaikan yang perlu ditulis.</li>
+</ul>
+<p class="note"><b><code>SAVEPOINT</code></b>: titik simpan di dalam transaction, supaya hanya sebagian langkah yang dibatalkan. Jarang dibutuhkan di toko, karena pesanan memang harus utuh. Nomor dari <code>IDENTITY</code> juga tidak ikut mundur, jadi nomor pesanan yang terlompat itu wajar.</p>
+
+<h3 id="k-acid">ACID: empat janji database</h3>
+<div class="scroll"><table>
+<tr><th>Huruf</th><th>Janjinya</th><th>Di toko</th></tr>
+<tr><td><b>Atomicity</b></td><td>Semua langkah tersimpan, atau tidak satu pun</td><td>Tidak ada stok yang berkurang tanpa pesanan</td></tr>
+<tr><td><b>Consistency</b></td><td>Constraint tetap terpenuhi setelah transaction selesai</td><td>Isi pesanan selalu menunjuk pesanan yang ada</td></tr>
+<tr><td><b>Isolation</b></td><td>Transaction yang berjalan bersamaan tidak saling mengganggu, <b>sebatas level yang dipilih</b></td><td>Orang lain tidak melihat pesanan yang baru setengah jadi</td></tr>
+<tr><td><b>Durability</b></td><td>Yang sudah di-<code>COMMIT</code> tetap ada walaupun database mati mendadak</td><td>Pesanan yang sudah dijawab "diterima" tidak hilang karena listrik padam</td></tr>
+</table></div>
+<p>Kami menguji janji pertama dan terakhir. Stok panci diubah menjadi 7 dan tersimpan. Lalu dalam transaction baru stoknya diubah menjadi 0, dan container database dimatikan paksa sebelum <code>COMMIT</code>. Setelah dinyalakan lagi, stoknya 7.</p>
+<p>Perhatikan batasnya:</p>
+<ul>
+<li><b>Consistency hanya sebaik constraint-mu.</b> Database tidak tahu stok -1 itu salah, sampai kamu memberitahunya.</li>
+<li><b>Isolation punya tingkatan.</b> Tingkat bawaannya tidak mencegah masalah wajan. Ini jawaban untuk usul Dimas.</li>
+<li><b>Durability bukan backup.</b> Disk yang rusak dan <code>DELETE</code> yang salah tetapi sudah di-<code>COMMIT</code> butuh <a href="19-backup-database.html">backup</a>.</li>
+</ul>
+
+<h3 id="k-race">Race condition: hasil yang bergantung pada siapa lebih cepat</h3>
+<p><b>Race condition</b> terjadi ketika hasil akhirnya bergantung pada urutan kerja yang tidak bisa kamu atur. Pola yang paling sering: <b>baca, putuskan, lalu tulis</b>. Di antara membaca dan menulis, keadaan bisa berubah. Kalau dicoba sendirian, celahnya tidak pernah terlihat.</p>
+<p>Mari buktikan bahwa transaction saja tidak menutupnya. Stok wajan 1, dan kedua pembeli memakai <code>BEGIN</code>:</p>
+<pre>-- Hendra
+BEGIN;
+SELECT quantity FROM stock WHERE product_id = 1;   -- 1
+
+-- Tika
+BEGIN;
+SELECT quantity FROM stock WHERE product_id = 1;   -- 1
+
+-- Hendra
+UPDATE stock SET quantity = quantity - 1 WHERE product_id = 1;
+
+UPDATE 1
+
+-- Tika
+UPDATE stock SET quantity = quantity - 1 WHERE product_id = 1;
+-- belum ada jawaban: menunggu Hendra
+
+-- Hendra
+COMMIT;
+
+-- Tika, langsung mendapat jawaban
+UPDATE 1
+
+COMMIT;
+SELECT quantity FROM stock WHERE product_id = 1;
+
+ quantity 
+----------
+       -1
+(1 row)</pre>
+<p>Ada tiga hal yang terjadi:</p>
+<ol>
+<li><b><code>SELECT</code> biasa tidak mengunci apa pun.</b> Keduanya boleh membaca 1.</li>
+<li><b><code>UPDATE</code> mengunci barisnya</b> sampai transaction selesai. Karena itu Tika menunggu.</li>
+<li><b>Setelah menunggu, Tika tetap mengurangi.</b> Perintahnya tidak menyebut syarat apa pun. Database tidak tahu keputusan Tika dibuat dari angka lama.</li>
+</ol>
+<p>Jadi transaction menjaga <b>keutuhan langkah</b>, bukan <b>kebenaran keputusan</b> yang diambil dari bacaan lama.</p>
+<p class="note"><b>Lebih buruk lagi</b>: kalau aplikasi menghitung sendiri lalu mengirim <code>SET quantity = 0</code>, pengurangan orang lain tertimpa. Ini disebut <b>lost update</b>. Tulis <code>quantity = quantity - 1</code>, agar database menghitung dari nilai terbaru.</p>
+
+<h3 id="k-update"><code>UPDATE</code> bersyarat: memeriksa dan mengurangi sekaligus</h3>
+<p>Kembalikan stoknya dengan <code>UPDATE stock SET quantity = 1 WHERE product_id = 1;</code>, lalu ulangi dengan syarat di <code>WHERE</code>:</p>
+<pre>-- Hendra
+BEGIN;
+UPDATE stock SET quantity = quantity - 1
+WHERE product_id = 1 AND quantity &gt;= 1;
+
+UPDATE 1
+
+-- Tika
+BEGIN;
+UPDATE stock SET quantity = quantity - 1
+WHERE product_id = 1 AND quantity &gt;= 1;
+-- menunggu
+
+-- Hendra
+COMMIT;
+
+-- Tika
+UPDATE 0
+
+ROLLBACK;</pre>
+<p>Tika tetap menunggu. Bedanya, setelah Hendra selesai, PostgreSQL <b>memeriksa ulang syaratnya pada baris terbaru</b>. Stok sudah 0, jadi tidak ada baris yang cocok. <code>UPDATE 0</code> bukan error. Artinya: habis.</p>
+<p>Bagaimana jika Hendra membatalkan? Kami mencobanya dengan <code>ROLLBACK</code> sebagai ganti <code>COMMIT</code>. Stok kembali 1, dan Tika mendapat <code>UPDATE 1</code>. Wajannya tidak hilang di antara dua orang.</p>
+<p>Di aplikasi, jumlah baris itu ada di <code>rowCount</code>:</p>
+<pre>if (reduced.rowCount === 0) {
+  throw new OutOfStockError(`Stok produk ${productId} kurang`);
+}</pre>
+<p><b>Jangan lupa memeriksanya.</b> Tanpa <code>if</code> itu, stoknya aman, tetapi pesanan Tika tetap tersimpan dan ia tetap mentransfer. Selalu pakai jumlah yang dipesan di syaratnya, bukan angka 1: untuk 3 wajan, tulis <code>quantity &gt;= 3</code>.</p>
+<p>Pola yang sama berlaku untuk hal lain yang jumlahnya terbatas, misalnya kuota ongkir gratis atau voucher sekali pakai: <code>UPDATE ... WHERE id = $1 AND used_at IS NULL</code>.</p>
+
+<h3 id="k-check"><code>CHECK</code>: jaring pengaman di database</h3>
+<p>Di pelajaran 11, larangan stok negatif sengaja belum dipasang. Sekarang pasang. Kalau stoknya telanjur -1, database menolak:</p>
+<pre>ALTER TABLE stock ADD CHECK (quantity &gt;= 0);
+
+ERROR:  check constraint "stock_quantity_check" of relation "stock" is violated by some row</pre>
+<p>Constraint baru juga berlaku untuk baris lama. Betulkan datanya dulu, lalu ulangi. Setelah berhasil, pengurangan tanpa syarat pun ditolak:</p>
+<pre>UPDATE stock SET quantity = 1 WHERE product_id = 1;
+ALTER TABLE stock ADD CHECK (quantity &gt;= 0);
+
+ALTER TABLE
+
+UPDATE stock SET quantity = quantity - 2 WHERE product_id = 1;
+
+ERROR:  new row for relation "stock" violates check constraint "stock_quantity_check"
+DETAIL:  Failing row contains (1, -1).</pre>
+<p>Dimas menambahkan aturan yang sama di <code>db/schema.sql</code>. Kalau <code>CHECK</code> sudah menolak, mengapa <code>UPDATE</code> bersyarat masih perlu? Kami mengulang uji 20 pembeli dengan kode lama ditambah <code>CHECK</code>: satu berhasil, dan 19 lainnya mendapat error <code>23514</code>. Stoknya aman, tetapi barang habis adalah kejadian biasa yang pantas mendapat jawaban "Stok habis", bukan error database.</p>
+<div class="scroll"><table>
+<tr><th>Penjaga</th><th>Tugasnya</th></tr>
+<tr><td><code>UPDATE</code> bersyarat</td><td>Menjawab pembeli dengan benar saat barangnya habis</td></tr>
+<tr><td><code>CHECK</code></td><td>Menolak kode, skrip, atau orang yang lupa memakai syarat</td></tr>
+</table></div>
+<div class="quote"><b>Bu Ratna <span>Pemilik toko</span></b>Kalau begitu, kalau nanti ada yang salah ketik di program, stoknya tetap tidak bisa minus? Itu yang saya mau.</div>
+
+<h3 id="k-forupdate"><code>SELECT ... FOR UPDATE</code>: kunci dulu, putuskan kemudian</h3>
+<p>Kadang syaratnya tidak muat dalam satu <code>WHERE</code>. Untuk membatalkan pesanan, kamu harus membaca statusnya, mencatat status lama di riwayat, lalu menghitung uang yang harus dikembalikan. <code>FOR UPDATE</code> membaca sekaligus mengunci:</p>
+<pre>-- Hendra
+BEGIN;
+SELECT quantity FROM stock WHERE product_id = 1 FOR UPDATE;
+
+ quantity 
+----------
+        1
+(1 row)
+
+-- Tika
+BEGIN;
+SELECT quantity FROM stock WHERE product_id = 1 FOR UPDATE;
+-- menunggu
+
+-- Hendra
+UPDATE stock SET quantity = quantity - 1 WHERE product_id = 1;
+COMMIT;
+
+-- Tika
+ quantity 
+----------
+        0
+(1 row)
+
+ROLLBACK;</pre>
+<p>Tika baru mendapat jawaban setelah Hendra selesai, dan jawabannya sudah yang terbaru. Pola "baca, putuskan, tulis" menjadi aman, dengan tiga syarat:</p>
+<ul>
+<li><b>Semua yang memutuskan harus ikut mengunci.</b> <code>SELECT</code> biasa tetap lewat tanpa menunggu. Itu bagus untuk katalog, tetapi satu kode checkout yang lupa <code>FOR UPDATE</code> membuka lagi celahnya.</li>
+<li><b>Harus di dalam <code>BEGIN</code>.</b> Tanpa itu, kuncinya langsung lepas begitu <code>SELECT</code> selesai.</li>
+<li><b>Barisnya harus ada.</b> Tidak ada yang terkunci kalau hasilnya nol baris.</li>
+</ul>
+<p>Untuk stok, <code>FOR UPDATE</code> juga benar: di uji 20 pembeli, hanya satu yang lolos. Namun <code>UPDATE</code> bersyarat mencapai hal yang sama dengan satu perintah.</p>
+<p class="note"><b>Tidak mau menunggu?</b> Tambahkan <code>NOWAIT</code> untuk langsung mendapat error jika barisnya terkunci, atau <code>SKIP LOCKED</code> untuk melewatinya. Yang kedua berguna untuk antrean pekerjaan di <a href="../index.html#p42">pelajaran 42</a>.</p>
+
+<h3 id="k-level">Isolation level: apa yang terlihat dari transaction lain?</h3>
+<p><b>Isolation level</b> menentukan seberapa terpisah sebuah transaction dari yang berjalan bersamaan. Bawaan PostgreSQL adalah <b>Read Committed</b>:</p>
+<pre>SHOW default_transaction_isolation;
+
+ default_transaction_isolation 
+-------------------------------
+ read committed
+(1 row)</pre>
+<div class="scroll"><table>
+<tr><th>Level</th><th>Yang terlihat</th><th>Yang masih bisa terjadi</th></tr>
+<tr><td>Read Uncommitted</td><td>Di PostgreSQL sama dengan Read Committed</td><td>Sama</td></tr>
+<tr><td><b>Read Committed</b> (bawaan)</td><td>Setiap <b>perintah</b> melihat data yang sudah tersimpan saat perintah itu dimulai</td><td>Dua <code>SELECT</code> yang sama memberi hasil berbeda, dan keputusan memakai bacaan lama</td></tr>
+<tr><td>Repeatable Read</td><td>Seluruh <b>transaction</b> memakai satu potret, diambil saat perintah pertamanya</td><td>Dua transaction menulis baris <b>berbeda</b> berdasarkan bacaan yang sama</td></tr>
+<tr><td>Serializable</td><td>Hasilnya sama seperti dikerjakan satu per satu</td><td>Tidak ada, tetapi sebagian ditolak dan harus diulang</td></tr>
+</table></div>
+<p>Tidak ada level di PostgreSQL yang memperlihatkan perubahan orang lain yang <b>belum</b> di-<code>COMMIT</code>.</p>
+<h4>Read Committed: angka bisa berubah di tengah jalan</h4>
+<p>Isi stok wajan dengan 1 lagi. Hendra membacanya dua kali, dan di antaranya Tika mengubahnya:</p>
+<pre>-- Hendra
+BEGIN;
+SELECT quantity FROM stock WHERE product_id = 1;   -- 1
+
+-- Tika, tanpa BEGIN
+UPDATE stock SET quantity = 0 WHERE product_id = 1;
+
+-- Hendra, masih di transaction yang sama
+SELECT quantity FROM stock WHERE product_id = 1;   -- 0
+COMMIT;</pre>
+<h4>Repeatable Read: angkanya tetap, tetapi menulis bisa ditolak</h4>
+<p>Isi stoknya dengan 1 lagi, lalu ulangi dengan <code>BEGIN ISOLATION LEVEL REPEATABLE READ;</code> di terminal Hendra. Setelah Tika mengubah stok menjadi 0, Hendra masih membaca 1. Begitu Hendra mencoba menguranginya:</p>
+<pre>UPDATE stock SET quantity = quantity - 1 WHERE product_id = 1;
+
+ERROR:  could not serialize access due to concurrent update
+
+ROLLBACK;</pre>
+<p>Database menolak karena barisnya sudah berubah sejak potret diambil. Potret yang tetap berguna untuk laporan yang terdiri dari beberapa query, agar semua angkanya berasal dari saat yang sama.</p>
+<h4>Serializable: bahkan baris yang berbeda ikut dijaga</h4>
+<p>Tika sudah membayar Rp170.000 dan pesanannya batal. Bu Ratna membuka halaman admin di dua tab, dan keduanya menjalankan pengembalian dana. Masing-masing menghitung uang yang sudah dikembalikan, mendapat 0, lalu menambah <b>baris baru</b> di <code>refunds</code>. Tidak ada baris yang diubah bersama, jadi tidak ada yang saling menunggu:</p>
+<div class="scroll"><table>
+<tr><th>Level</th><th>Tab pertama</th><th>Tab kedua</th><th>Total dikembalikan</th></tr>
+<tr><td>Repeatable Read</td><td><code>COMMIT</code> berhasil</td><td><code>COMMIT</code> berhasil</td><td><b>Rp340.000</b></td></tr>
+<tr><td>Serializable</td><td><code>COMMIT</code> berhasil</td><td>Ditolak</td><td>Rp170.000</td></tr>
+</table></div>
+<pre>COMMIT;
+
+ERROR:  could not serialize access due to read/write dependencies among transactions
+DETAIL:  Reason code: Canceled on identification as a pivot, during commit attempt.
+HINT:  The transaction might succeed if retried.</pre>
+<p>Perhatikan, errornya baru muncul saat <code>COMMIT</code>. Kejadian di baris pertama tabel disebut <b>write skew</b>.</p>
+<p>Harganya terlihat pada uji 20 pembeli, kali ini dengan stok 5. Dengan <code>SERIALIZABLE</code> <b>tanpa</b> pengulangan, hanya 2 atau 3 pesanan yang diterima, dan 2 atau 3 wajan tersisa padahal masih ada yang mau membeli. Dengan paling banyak tiga percobaan, kelima wajan terjual tepat, setelah rata-rata 18 kali mengulang per putaran. <code>UPDATE</code> bersyarat mendapat hasil yang sama tanpa mengulang.</p>
+<p>Toko tetap memakai Read Committed dan mengunci baris yang tepat. Serializable cocok saat aturannya melibatkan banyak baris dan sulit ditentukan mana yang harus dikunci. Kalau dipakai, semua transaction yang terlibat harus memakainya.</p>
+
+<h3 id="k-deadlock">Deadlock: saling menunggu tanpa akhir</h3>
+<p>Hendra memesan wajan lalu spatula. Tika memesan spatula lalu wajan. Masing-masing mengunci satu barang dan menunggu barang yang dipegang lawannya. Isi semua stok dengan 5 dulu:</p>
+<pre>UPDATE stock SET quantity = 5;
+
+-- Hendra
+BEGIN;
+UPDATE stock SET quantity = quantity - 1 WHERE product_id = 1;
+
+-- Tika
+BEGIN;
+UPDATE stock SET quantity = quantity - 1 WHERE product_id = 3;
+
+-- Hendra: menunggu Tika
+UPDATE stock SET quantity = quantity - 1 WHERE product_id = 3;
+
+-- Tika: menunggu Hendra
+UPDATE stock SET quantity = quantity - 1 WHERE product_id = 1;</pre>
+<p>Setelah menunggu sekitar satu detik, PostgreSQL memeriksa apakah ada lingkaran, lalu membatalkan salah satunya. Di uji kami, Hendra yang kena:</p>
+<pre>ERROR:  deadlock detected
+DETAIL:  Process 599 waits for ShareLock on transaction 3000; blocked by process 600.
+Process 600 waits for ShareLock on transaction 2999; blocked by process 599.
+HINT:  See server log for query details.
+CONTEXT:  while updating tuple (0,19) in relation "stock"</pre>
+<p>Transaction Tika langsung lanjut. Data tidak rusak, tetapi Hendra mendapat error padahal barangnya ada. Jangan bergantung pada siapa yang dibatalkan, karena bisa siapa saja.</p>
+<p><b>Pencegahannya: semua kode mengunci dalam urutan yang sama.</b> Kalau keranjang selalu diproses dari ID produk terkecil, Tika juga mulai dari wajan. Ia menunggu di langkah pertama tanpa memegang apa pun, jadi lingkarannya tidak pernah terbentuk:</p>
+<pre>const items = request.items.toSorted(
+  (a, b) =&gt; a.productId - b.productId,
+);</pre>
+<p>Urutan antartabel juga perlu disepakati. Di toko: pesanan dulu, lalu stok menurut ID produk. Kode yang membuat pesanan boleh mulai dari stok, karena pesanan barunya belum terlihat siapa pun.</p>
+
+<h3 id="k-ulang">Mengulang transaction yang gagal</h3>
+<p>Sebagian kegagalan hanya soal waktu. Kalau diulang sebentar kemudian, kemungkinan besar berhasil. Bedakan dari kode errornya:</p>
+<div class="scroll"><table>
+<tr><th>Kejadian</th><th>Kode</th><th>Diulang?</th></tr>
+<tr><td>Serialization failure</td><td><code>40001</code></td><td><b>Ya</b></td></tr>
+<tr><td>Deadlock</td><td><code>40P01</code></td><td><b>Ya</b>, lalu cari urutan kunci yang berbeda</td></tr>
+<tr><td>Stok habis (0 baris)</td><td>Bukan error</td><td>Tidak, beri tahu pembeli</td></tr>
+<tr><td>Melanggar <code>CHECK</code>, <code>UNIQUE</code>, foreign key</td><td><code>23514</code>, <code>23505</code>, <code>23503</code></td><td>Umumnya tidak, hasilnya akan sama</td></tr>
+<tr><td>Koneksi putus saat <code>COMMIT</code></td><td>Bermacam-macam</td><td><b>Jangan otomatis.</b> Pesanannya mungkin sudah tersimpan.</td></tr>
+</table></div>
+<p>Aturan mengulang:</p>
+<ul>
+<li><b>Ulangi seluruh transaction dari <code>BEGIN</code></b>, termasuk membaca dan memutuskan. Mengulang perintah terakhir saja berarti memakai bacaan lama, dan PostgreSQL juga menolaknya.</li>
+<li><b>Batasi jumlahnya</b>, misalnya tiga kali, dan beri jeda acak agar dua yang bertabrakan tidak bertabrakan lagi.</li>
+<li><b>Isi transaction harus aman diulang.</b> Mengirim email di dalamnya bisa mengirim dua kali.</li>
+</ul>
+<p>Baris terakhir di tabel adalah masalah tersendiri. Jawabannya hilang, sehingga aplikasi tidak tahu apakah pesanannya jadi. Cara membuat permintaan aman diulang dibahas di <a href="../index.html#p34">Idempotency</a>, dan pengulangan ke layanan luar di <a href="../index.html#p33">Timeout dan retry</a>.</p>
+
+<h3 id="k-singkat">Transaction singkat: jangan menunggu sambil memegang kunci</h3>
+<p>Selama transaction terbuka, dua hal ditahan: <b>kunci</b> pada baris yang diubah, dan <b>satu koneksi</b> dari kumpulan koneksi aplikasi. Bayangkan suatu hari checkout memanggil layanan pembayaran yang butuh satu detik. Kami meniru sepuluh orang yang membeli wajan bersamaan, dengan stok cukup dan jeda satu detik sebagai pengganti layanan itu:</p>
+<div class="scroll"><table>
+<tr><th>Panggilan ke luar</th><th>Pembeli tercepat</th><th>Pembeli terlama</th><th>Katalog, paling lambat</th></tr>
+<tr><td>Di dalam transaction</td><td>1,0 detik</td><td><b>10,0 detik</b></td><td>0,9 detik</td></tr>
+<tr><td>Setelah <code>COMMIT</code></td><td>1,0 detik</td><td>1,0 detik</td><td>2 ms</td></tr>
+</table></div>
+<p>Pembeli kesepuluh menunggu sembilan orang di depannya. Halaman katalog, yang tidak menyentuh stok, ikut lambat karena semua koneksi sedang dipegang pembeli yang menunggu.</p>
+<p>Ada alasan kedua yang lebih penting: <b><code>ROLLBACK</code> tidak bisa menarik kembali email atau transfer uang.</b> Jika pembayaran sudah terkirim lalu <code>COMMIT</code> gagal, uangnya berpindah tanpa pesanan. Karena itu:</p>
+<ol>
+<li>Periksa isian dan siapkan semua data <b>sebelum</b> <code>BEGIN</code>.</li>
+<li>Di dalam transaction, hanya jalankan query.</li>
+<li>Panggil layanan luar <b>setelah</b> <code>COMMIT</code>. Bagaimana jika aplikasi mati tepat di antara keduanya? Pelajaran <a href="../index.html#p42">42</a> menyimpannya sebagai tugas di dalam transaction yang sama.</li>
+</ol>
+<h4>Menemukan transaction yang tertinggal</h4>
+<p>Penyebab yang sering terjadi adalah <code>psql</code> yang ditinggalkan setelah <code>BEGIN</code>. Tandanya: satu perintah sederhana tidak kunjung selesai. Cari siapa yang menahannya dari terminal lain:</p>
+<pre>SELECT pid, state, pg_blocking_pids(pid) AS blocked_by,
+       left(query, 24) AS query
+FROM pg_stat_activity
+WHERE datname = 'transaction_practice'
+  AND pid &lt;&gt; pg_backend_pid();
+
+ pid |        state        | blocked_by |          query           
+-----+---------------------+------------+--------------------------
+ 466 | idle in transaction | {}         | SELECT quantity FROM sto
+ 473 | active              | {466}      | UPDATE stock SET quantit
+(2 rows)</pre>
+<p>Koneksi 473 ditahan 466, yang sedang diam di dalam transaction. Selesaikan dari terminalnya dengan <code>COMMIT</code> atau <code>ROLLBACK</code>. Database juga bisa diberi batas waktu:</p>
+<div class="scroll"><table>
+<tr><th>Setelan</th><th>Yang dibatasi</th><th>Saat terlampaui</th></tr>
+<tr><td><code>lock_timeout</code></td><td>Lama menunggu kunci</td><td>Perintahnya gagal: <code>canceling statement due to lock timeout</code></td></tr>
+<tr><td><code>idle_in_transaction_session_timeout</code></td><td>Lama diam di dalam transaction</td><td><b>Koneksinya diputus</b>, dan perubahannya dibatalkan</td></tr>
+</table></div>
+<p>Keduanya bawaannya mati. Setelan berikut berlaku untuk koneksi baru ke satu database:</p>
+<pre>ALTER DATABASE transaction_practice
+SET idle_in_transaction_session_timeout = '30s';</pre>
+
+<h3 id="k-koneksi">Satu koneksi yang sama dari TypeScript</h3>
+<p>Transaction adalah milik <b>satu koneksi</b>. Di kode toko, <code>db</code> adalah <code>pg.Pool</code>, kumpulan koneksi. <code>db.query()</code> meminjam koneksi mana saja yang sedang kosong, lalu mengembalikannya setelah satu query. Kode ini terlihat benar, tetapi salah:</p>
+<pre>// SALAH: tiap baris bisa memakai koneksi berbeda
+await db.query("BEGIN");
+await db.query("UPDATE stock SET quantity = ...");
+await db.query("ROLLBACK");</pre>
+<p>Kami menjalankannya untuk tiga barang sekaligus. Stok awalnya 100, semuanya di-<code>ROLLBACK</code>, jadi seharusnya tetap 100. Angka di tabel adalah nomor koneksi yang dipakai pada salah satu percobaan:</p>
+<div class="scroll"><table>
+<tr><th>Barang</th><th><code>BEGIN</code></th><th><code>UPDATE</code></th><th><code>ROLLBACK</code></th><th>Stok akhir</th></tr>
+<tr><td>Wajan</td><td>880</td><td>880</td><td>880</td><td>100</td></tr>
+<tr><td>Panci</td><td>881</td><td><b>882</b></td><td>882</td><td><b>99</b></td></tr>
+<tr><td>Spatula</td><td>882</td><td>882</td><td>882</td><td>100</td></tr>
+</table></div>
+<p>Perubahan panci berjalan di koneksi lain dan tersimpan, walaupun dibatalkan. Dari empat percobaan, tiga kali ada stok yang salah. Kalau dijalankan sendirian, koneksinya kebetulan selalu sama, jadi masalahnya tidak terlihat. Persis seperti pengalaman Dimas.</p>
+<p>Yang benar: pinjam satu koneksi dengan <code>db.connect()</code>, pakai untuk semua langkah, lalu kembalikan. Tulis sekali saja, di <code>src/db.ts</code>. File ini melengkapi yang ada di <a href="12-merancang-api.html">pelajaran 12</a>:</p>
+<pre>import pg from "pg";
+import { setTimeout as wait } from "node:timers/promises";
+
+export const db = new pg.Pool({
+  connectionString: process.env.DATABASE_URL,
+  connectionTimeoutMillis: 3000,
+});
+
+// Tanpa ini, koneksi yang putus mematikan seluruh aplikasi.
+const reportError = (error: Error) =&gt;
+  console.error("Koneksi database putus:", error.message);
+db.on("error", reportError);
+db.on("connect", (client) =&gt; client.on("error", reportError));
+
+const MAX_ATTEMPTS = 3;
+const RETRYABLE = ["40001", "40P01"];
+
+function canRetry(error: unknown) {
+  return error instanceof pg.DatabaseError &amp;&amp;
+    RETRYABLE.includes(error.code ?? "");
+}
+
+export async function withTransaction&lt;T&gt;(
+  work: (client: pg.PoolClient) =&gt; Promise&lt;T&gt;,
+): Promise&lt;T&gt; {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await runOnce(work);
+    } catch (error) {
+      if (attempt === MAX_ATTEMPTS || !canRetry(error)) throw error;
+      await wait(Math.random() * 100 * attempt);
+    }
+  }
+}
+
+async function runOnce&lt;T&gt;(
+  work: (client: pg.PoolClient) =&gt; Promise&lt;T&gt;,
+): Promise&lt;T&gt; {
+  const client = await db.connect();
+  let broken = false;
+  try {
+    await client.query("BEGIN");
+    const result = await work(client);
+    const end = await client.query("COMMIT");
+    if (end.command !== "COMMIT") {
+      throw new Error("Transaction dibatalkan database");
+    }
+    return result;
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() =&gt; {
+      broken = true;
+    });
+    throw error;
+  } finally {
+    client.release(broken);
+  }
+}</pre>
+<div class="scroll"><table>
+<tr><th>Bagian</th><th>Gunanya</th></tr>
+<tr><td><code>work(client)</code></td><td>Langkah-langkahmu, dikirim sebagai fungsi. Semuanya memakai <code>client</code> yang sama.</td></tr>
+<tr><td><code>catch</code> lalu <code>ROLLBACK</code></td><td>Error apa pun membatalkan semuanya, termasuk error buatan sendiri seperti <code>OutOfStockError</code></td></tr>
+<tr><td><code>finally</code> lalu <code>release()</code></td><td>Koneksi selalu dikembalikan. Yang rusak dibuang dengan <code>release(true)</code>.</td></tr>
+<tr><td><code>end.command</code></td><td>Menangkap <code>COMMIT</code> yang dijawab <code>ROLLBACK</code></td></tr>
+<tr><td><code>canRetry</code></td><td>Hanya <code>40001</code> dan <code>40P01</code> yang diulang, dari <code>BEGIN</code></td></tr>
+<tr><td><code>reportError</code></td><td>Library <code>pg</code> mengirim kabar koneksi putus sebagai event. Kalau tidak ada yang mendengarkan, aplikasinya mati; ini terjadi di uji kami.</td></tr>
+</table></div>
+<p>Empat kesalahan yang sering terjadi:</p>
+<ul>
+<li><b>Memakai <code>db.query</code> di dalam <code>withTransaction</code>.</b> Query itu berjalan di luar transaction. Di uji kami, <code>client</code> membaca stok 79 sedangkan <code>db</code> masih membaca 80. Fungsi bantuan harus menerima <code>client</code> sebagai parameter.</li>
+<li><b>Lupa <code>release()</code>.</b> Setelah 10 koneksi bocor, query berikutnya gagal dengan <code>timeout exceeded when trying to connect</code>. Tanpa <code>connectionTimeoutMillis</code>, query itu menunggu selamanya.</li>
+<li><b>Lupa <code>await</code>.</b> Kode lanjut tanpa menunggu hasilnya, dan errornya tidak sampai ke <code>catch</code>.</li>
+<li><b>Menelan error di tengah.</b> <code>try/catch</code> yang diam di dalam <code>work</code> membuat transaction gagal tanpa kabar. Pemeriksaan <code>end.command</code> yang menangkapnya.</li>
+</ul>
+
+<h3 id="k-pesanan">Kode lengkap: membuat pesanan</h3>
+<p>Aturan A1 di <a href="09-menulis-spesifikasi.html#k-aturan">pelajaran 9</a>: semua barang cukup, atau seluruh pesanan ditolak. Dengan transaction, aturan itu cukup ditulis sebagai satu <code>throw</code>. Kalau wajannya cukup tetapi spatulanya kurang, pengurangan wajan ikut batal. Ini <code>src/orders/orders.ts</code>:</p>
+<pre>import { withTransaction } from "../db.ts";
+
+export type OrderRequest = {
+  name: string;
+  phone: string;
+  address: string;
+  items: { productId: number; quantity: number }[];
+};
+
+export class OutOfStockError extends Error {}
+
+export async function createOrder(
+  request: OrderRequest,
+  source: "website" | "chat",
+) {
+  // Kunci selalu diambil dari ID produk terkecil.
+  const items = request.items.toSorted(
+    (a, b) =&gt; a.productId - b.productId,
+  );
+
+  return withTransaction(async (client) =&gt; {
+    const lines = [];
+    let total = 0;
+
+    for (const { productId, quantity } of items) {
+      const reduced = await client.query(
+        `UPDATE stock SET quantity = quantity - $2
+         WHERE product_id = $1 AND quantity &gt;= $2`,
+        [productId, quantity],
+      );
+      if (reduced.rowCount === 0) {
+        throw new OutOfStockError(`Stok produk ${productId} kurang`);
+      }
+
+      const product = await client.query(
+        "SELECT price FROM products WHERE id = $1",
+        [productId],
+      );
+      const unitPrice: number = product.rows[0].price;
+      lines.push({ productId, quantity, unitPrice });
+      total += quantity * unitPrice;
+    }
+
+    // HP yang sudah dikenal memakai baris lama, tanpa mengubahnya.
+    await client.query(
+      `INSERT INTO customers (name, phone, address)
+       VALUES ($1, $2, $3)
+       ON CONFLICT (phone) DO NOTHING`,
+      [request.name, request.phone, request.address],
+    );
+    const saved = await client.query(
+      `INSERT INTO orders (customer_id, source, total, recipient_name,
+                           recipient_phone, shipping_address)
+       SELECT id, $1, $2, $3, $4, $5
+       FROM customers WHERE phone = $4
+       RETURNING id`,
+      [source, total,
+        request.name, request.phone, request.address],
+    );
+    const id = Number(saved.rows[0].id);
+
+    for (const line of lines) {
+      await client.query(
+        `INSERT INTO order_items
+           (order_id, product_id, quantity, unit_price)
+         VALUES ($1, $2, $3, $4)`,
+        [id, line.productId, line.quantity, line.unitPrice],
+      );
+    }
+    await client.query(
+      `INSERT INTO order_status_history
+         (order_id, to_status, changed_by)
+       VALUES ($1, 'pending_payment', $2)`,
+      [id, source === "website" ? "customer" : "owner"],
+    );
+    return { id, total };
+  });
+}</pre>
+<ul>
+<li><b>Urutannya</b>: stok dulu, karena di situlah pesanan bisa ditolak. Pembeli, pesanan, isi, dan riwayat menyusul.</li>
+<li><b>Harga dibaca satu kali</b>, lalu dipakai untuk isi dan total. Kalau dibaca dua kali, perubahan harga di tengahnya membuat keduanya berbeda.</li>
+<li><b><code>ON CONFLICT DO NOTHING</code></b> membuat dua pesanan pertama dari HP yang sama tidak saling menggagalkan.</li>
+<li><b><code>lines</code> dan <code>total</code> dibuat di dalam <code>work</code></b>. Kalau di luar, pengulangan akan menjumlahkannya dua kali.</li>
+<li><b>Isian dianggap sudah diperiksa</b> sebelum fungsi ini dipanggil: produknya ada dan masih ditawarkan, jumlahnya wajar, dan tidak ada produk yang ditulis dua kali.</li>
+<li><b>Dibanding <a href="12-merancang-api.html">pelajaran 12</a></b>, nama fungsi dan parameternya sama. File ini dibuat bisa dicoba sendiri, jadi errornya kelas biasa dan jawabannya hanya <code>id</code> dan <code>total</code>. Di server, stok kurang tetap dijawab 409 dengan kode <code>out_of_stock</code>, dan isi jawabannya tetap lengkap.</li>
+</ul>
+<h4>Ulangi uji wajan terakhir</h4>
+<p>Untuk mencoba, buat folder <code>src/orders</code>, simpan kedua file di atas dengan <code>nano</code>, lalu simpan ini sebagai <code>src/race.ts</code>:</p>
+<pre>import { db } from "./db.ts";
+import {
+  createOrder,
+  OutOfStockError,
+} from "./orders/orders.ts";
+
+const buyers = Array.from({ length: 20 }, (_, index) =&gt; ({
+  name: `Pembeli ${index + 1}`,
+  phone: ["0000", "0000", 1001 + index].join("-"),
+  address: "Jalan Contoh 1, Kota Contoh",
+  items: [{ productId: 1, quantity: 1 }],
+}));
+
+const results = await Promise.allSettled(
+  buyers.map((buyer) =&gt; createOrder(buyer, "website")),
+);
+
+let accepted = 0;
+let soldOut = 0;
+for (const result of results) {
+  if (result.status === "fulfilled") accepted++;
+  else if (result.reason instanceof OutOfStockError) soldOut++;
+  else console.error("Gagal:", result.reason.message);
+}
+const stock = await db.query(
+  "SELECT quantity FROM stock WHERE product_id = 1",
+);
+console.log(`Diterima: ${accepted}, habis: ${soldOut}`);
+console.log(`Sisa stok: ${stock.rows[0].quantity}`);
+await db.end();</pre>
+<p>Pastikan <code>CHECK</code> sudah terpasang dan tidak ada transaction yang masih terbuka, lalu isi stok dan jalankan:</p>
+<pre>docker compose exec db psql -U postgres -d transaction_practice \
+  -c 'UPDATE stock SET quantity = 1 WHERE product_id = 1'
+docker compose build app
+docker compose run --rm \
+  -e DATABASE_URL=postgres://postgres:latihan@db:5432/transaction_practice \
+  app node src/race.ts</pre>
+<pre>Diterima: 1, habis: 19
+Sisa stok: 0</pre>
+<p>Dua puluh pembeli, satu wajan, satu pesanan. Kasusnya selesai. Aturan ini pantas dijaga test otomatis seperti di <a href="../index.html#p14">pelajaran 14</a>. Jalankan pembelinya <b>bersamaan</b> dengan <code>Promise.allSettled</code>. Kalau satu per satu, kode lama pun lulus.</p>
+
+<h3 id="k-batal">Pembatalan: status, stok, dan uang berubah bersama</h3>
+<p>Spesifikasi juga meminta hasil yang jelas saat Bu Ratna membatalkan pesanan tepat ketika gudang menandainya "dikirim": yang tersimpan lebih dulu berlaku, yang kedua ditolak. Kuncinya adalah <b>baris pesanan</b>. Semua kode yang mengubah pesanan mulai dari fungsi yang sama, <code>src/orders/lock-order.ts</code>:</p>
+<pre>import type pg from "pg";
+
+export class OrderStatusError extends Error {}
+
+export async function lockOrder(client: pg.PoolClient, id: number) {
+  const found = await client.query&lt;{ status: string }&gt;(
+    "SELECT status FROM orders WHERE id = $1 FOR UPDATE",
+    [id],
+  );
+  const order = found.rows[0];
+  if (!order) throw new OrderStatusError(`Pesanan ${id} tidak ada`);
+  return order;
+}</pre>
+<p>Lalu <code>src/orders/change-status.ts</code>:</p>
+<pre>import { withTransaction } from "../db.ts";
+import { refundableAmount } from "../refunds/refund.ts";
+import { lockOrder, OrderStatusError } from "./lock-order.ts";
+
+export async function shipOrder(id: number, trackingNumber: string) {
+  return withTransaction(async (client) =&gt; {
+    const { status } = await lockOrder(client, id);
+    if (status !== "paid") {
+      throw new OrderStatusError(`Pesanan ${id} berstatus ${status}`);
+    }
+    await client.query(
+      `UPDATE orders SET status = 'shipped', tracking_number = $2
+       WHERE id = $1`,
+      [id, trackingNumber],
+    );
+    await client.query(
+      `INSERT INTO order_status_history
+         (order_id, from_status, to_status, changed_by)
+       VALUES ($1, $2, 'shipped', 'warehouse')`,
+      [id, status],
+    );
+  });
+}
+
+export async function cancelOrder(
+  id: number,
+  requestedBy: "customer" | "store",
+  reason: string | null,
+) {
+  return withTransaction(async (client) =&gt; {
+    const { status } = await lockOrder(client, id);
+    if (status !== "pending_payment" &amp;&amp; status !== "paid") {
+      throw new OrderStatusError(`Pesanan ${id} berstatus ${status}`);
+    }
+
+    await client.query(
+      "UPDATE orders SET status = 'cancelled' WHERE id = $1",
+      [id],
+    );
+    await client.query(
+      `INSERT INTO order_status_history
+         (order_id, from_status, to_status, changed_by,
+          requested_by, reason)
+       VALUES ($1, $2, 'cancelled', 'owner', $3, $4)`,
+      [id, status, requestedBy, reason],
+    );
+
+    const items = await client.query(
+      `SELECT product_id, quantity FROM order_items
+       WHERE order_id = $1 ORDER BY product_id`,
+      [id],
+    );
+    for (const item of items.rows) {
+      await client.query(
+        `UPDATE stock SET quantity = quantity + $2
+         WHERE product_id = $1`,
+        [item.product_id, item.quantity],
+      );
+    }
+
+    const amount = await refundableAmount(client, id);
+    if (amount &gt; 0) {
+      await client.query(
+        `INSERT INTO refunds (order_id, amount, reason)
+         VALUES ($1, $2, 'Pesanan dibatalkan')`,
+        [id, amount],
+      );
+    }
+  });
+}</pre>
+<p>Dan <code>src/refunds/refund.ts</code>, yang menjaga aturan A14, total pengembalian tidak melebihi uang yang diterima:</p>
+<pre>import type pg from "pg";
+import { withTransaction } from "../db.ts";
+import { lockOrder } from "../orders/lock-order.ts";
+
+export class RefundError extends Error {}
+
+// Panggil hanya setelah pesanannya dikunci dengan lockOrder.
+export async function refundableAmount(
+  client: pg.PoolClient,
+  orderId: number,
+): Promise&lt;number&gt; {
+  const result = await client.query&lt;{ amount: number }&gt;(
+    `SELECT ((SELECT coalesce(sum(amount), 0)
+              FROM payments WHERE order_id = $1)
+           - (SELECT coalesce(sum(amount), 0)
+              FROM refunds WHERE order_id = $1))::integer AS amount`,
+    [orderId],
+  );
+  return result.rows[0]?.amount ?? 0;
+}
+
+export async function addRefund(
+  orderId: number,
+  amount: number,
+  reason: string,
+) {
+  return withTransaction(async (client) =&gt; {
+    await lockOrder(client, orderId);
+    if (amount &gt; (await refundableAmount(client, orderId))) {
+      throw new RefundError("Melebihi uang yang diterima");
+    }
+    await client.query(
+      `INSERT INTO refunds (order_id, amount, reason)
+       VALUES ($1, $2, $3)`,
+      [orderId, amount, reason],
+    );
+  });
+}</pre>
+<p>Di <a href="11-merancang-tabel.html#k-constraint">pelajaran 11</a>, aturan A14 tidak bisa dijaga <code>CHECK</code> karena menjumlahkan banyak baris. Baris pesanan dipakai sebagai pintu: siapa pun yang ingin menambah pengembalian harus mengunci pesanannya dulu, jadi penjumlahannya tidak pernah basi. Ini cara Read Committed mencegah dua tab Bu Ratna tadi, tanpa Serializable.</p>
+<p>Kami mengujinya. Untuk 10 pesanan, satu pengiriman dan dua pembatalan dijalankan bersamaan. Di setiap pesanan tepat satu yang berhasil, dan dua lainnya ditolak dengan pesan seperti <code>Pesanan 1 berstatus shipped</code>. Dua pengembalian penuh yang bersamaan menghasilkan satu yang berhasil dan satu <code>Melebihi uang yang diterima</code>.</p>
+<p>Di API, <code>OrderStatusError</code> dijawab 409 dengan kode <code>invalid_status</code>. Kode yang mencatat pembayaran juga harus memakai <code>lockOrder</code>. Kalau tidak, uang yang masuk tepat saat pembatalan bisa menandai pesanan batal sebagai dibayar.</p>
+<h4>Siapa yang mendapat wajannya?</h4>
+<p>Kembali ke pertanyaan Bu Ratna. Pesanan Hendra tersimpan lebih dulu, jadi wajannya untuk Hendra. Pesanan Tika dibatalkan toko karena barangnya tidak bisa dikirim, sesuai aturan A8:</p>
+<pre>await cancelOrder(2, "store", "Stok habis");</pre>
+<p>Kami menjalankannya pada tiruan keadaan sore itu. Pesanan 2 menjadi <code>cancelled</code>, stok naik dari -1 menjadi 0, dan pengembalian Rp85.000 tercatat <code>pending</code>. Dijalankan sekali lagi, jawabannya <code>Pesanan 2 berstatus cancelled</code>, jadi stoknya tidak kembali dua kali. Setelah itu barulah <code>CHECK</code> bisa dipasang.</p>
+<div class="quote"><b>Dimas <span>Developer</span></b>Dulu saya memeriksa stok di kode, lalu berharap tidak berubah. Sekarang saya bertanya ke database sekaligus menyuruhnya, dan ia yang menjawab boleh atau tidak.</div>
+
+<h3 id="k-periksa">Daftar periksa sebelum menulis transaction</h3>
+<ol>
+<li>Langkah mana saja yang harus berhasil bersama? Masukkan semuanya, dan hanya itu.</li>
+<li>Apakah ada keputusan dari data yang bisa berubah? Pindahkan syaratnya ke <code>WHERE</code>, atau kunci barisnya.</li>
+<li>Aturan mana yang bisa dijaga constraint? Pasang juga.</li>
+<li>Apakah kuncinya selalu diambil dalam urutan yang sama?</li>
+<li>Adakah panggilan ke luar di dalamnya? Pindahkan ke setelah <code>COMMIT</code>.</li>
+<li>Apakah semua query memakai <code>client</code> yang sama?</li>
+<li>Sudahkah dicoba oleh banyak pembeli bersamaan, bukan sendirian?</li>
+</ol>
+<p>Transaction mencegah satu wajan terjual dua kali. Ia <b>tidak</b> mencegah Tika menekan "Pesan" dua kali dan mendapat dua pesanan yang sama-sama sah. Itu tugas <a href="../index.html#p34">Idempotency</a>. Cara mengumpulkan aturan isi pesanan di satu tempat dibahas di <a href="../index.html#p40">Domain-Driven Design 2</a>.</p>
+<h4>Selesai mencoba</h4>
+<p>Keluar dari kedua <code>psql</code> dengan <code>\q</code>, lalu hapus database percobaannya. Data di <code>toko</code> tidak ikut terhapus. File di <code>src</code> boleh disimpan:</p>
+<pre>docker compose exec db psql -U postgres -c 'DROP DATABASE transaction_practice'</pre>
+<ul>
+<li><b><code>database "transaction_practice" already exists</code></b>: sisa percobaan sebelumnya. Hapus dengan perintah di atas, lalu buat lagi.</li>
+<li><b><code>is being accessed by other users</code></b>: masih ada <code>psql</code> yang terbuka.</li>
+<li><b>Perintah tidak kunjung selesai</b>: mungkin memang menunggu terminal lain. Selesaikan transaction di sana, atau tekan Ctrl+C.</li>
+<li><b>Prompt-nya <code>transaction_practice=*#</code></b>: kamu masih di dalam transaction. Kalau <code>=!#</code>, transaction itu sudah gagal. Ketik <code>ROLLBACK;</code>.</li>
+<li><b><code>no configuration file provided</code></b>: terminalmu tidak berada di folder latihan. Kalau foldernya sudah dihapus, ulangi <a href="07-sql-dasar-dengan-postgresql.html#c-unduh">langkah 1 di pelajaran 7</a>.</li>
+</ul>
+<details class="ref"><summary>Rujukan bagian ini</summary><p class="note">Transaction dari awal: <a href="https://www.postgresql.org/docs/17/tutorial-transactions.html">PostgreSQL, Transactions</a>. Pemeriksaan ulang <code>WHERE</code>, dan ketiga isolation level: <a href="https://www.postgresql.org/docs/17/transaction-iso.html">Transaction Isolation</a>. <code>FOR UPDATE</code>, deadlock, dan urutan kunci: <a href="https://www.postgresql.org/docs/17/explicit-locking.html">Explicit Locking</a>. Error yang pantas diulang: <a href="https://www.postgresql.org/docs/17/mvcc-serialization-failure-handling.html">Serialization Failure Handling</a>. <code>CHECK</code>: <a href="https://www.postgresql.org/docs/17/ddl-constraints.html">Constraints</a>. Batas waktu: <a href="https://www.postgresql.org/docs/17/runtime-config-client.html">Client Connection Defaults</a>. Larangan memakai <code>db.query</code> untuk transaction: <a href="https://node-postgres.com/features/transactions">node-postgres, Transactions</a>. Kode toko dan daftar periksanya adalah susunan kami, bukan kutipan sumber.</p></details>
+</section>
+
+<section id="kuis"><h2>Kuis</h2>
+<script type="application/json">
+[
+["Mengapa Hendra dan Tika sama-sama mendapat wajan terakhir?",["Dimas lupa menulis pemeriksaan stok di kodenya","Keduanya membaca stok 1 sebelum ada yang mengurangi","Database menyimpan stok wajan di dua tempat"],1,"Pemeriksaannya ada, tetapi keadaan berubah di antara memeriksa dan mengurangi."],
+["Mengapa Dimas tidak menemukan masalah itu saat mencoba sendiri?",["Celahnya hanya muncul jika ada yang bersamaan","Laptopnya terlalu cepat untuk menjalankan test","Stok di laptopnya selalu lebih dari seratus"],0,"Satu pembeli selalu membaca angka terbaru, jadi hasilnya selalu benar."],
+["Pilihan mana yang ideal untuk mengurangi stok?",["Periksa lalu kurangi, dengan BEGIN dan COMMIT","UPDATE bersyarat dalam transaction, ditambah CHECK","Kunci di aplikasi, ditambah server yang lebih besar"],1,"Satu perintah memeriksa sekaligus mengurangi, dan CHECK menahan kode yang lupa."],
+["Membungkus \"periksa lalu kurangi\" dengan transaction menurunkan pesanan yang lolos dari 20 menjadi 10. Mengapa 10?",["Transaction mencegah separuh kesalahan","Sepuluh pembeli lainnya mendapat deadlock","Aplikasinya hanya memakai 10 koneksi"],2,"Hanya 10 pembeli bisa membaca bersamaan. Itu kebetulan, bukan pengaman."],
+["Apa kelemahan kunci di aplikasi?",["Stoknya harus disimpan di browser pembeli","PostgreSQL menolak aplikasi yang memakainya","Proses lain dan psql tidak mengetahuinya"],2,"Kuncinya hanya ada di memori satu proses."],
+["Mengapa toko belum perlu memesan stok sementara?",["Pembeli toko tidak pernah membatalkan","PostgreSQL tidak bisa menyimpan batas waktu","Stok sudah berkurang saat pesanan dibuat"],2,"Menahan sejak keranjang butuh batas waktu dan pekerjaan rutin untuk melepasnya."],
+["Apa yang dilakukan ROLLBACK?",["Membatalkan semua perubahan sejak BEGIN","Membatalkan hanya perintah yang terakhir","Mengembalikan data dari backup semalam"],0,"Transaction adalah satu kesatuan, jadi seluruhnya batal."],
+["Kamu menjalankan UPDATE di psql tanpa BEGIN. Kapan perubahannya tersimpan?",["Setelah kamu keluar dari psql","Setelah kamu mengetik COMMIT","Langsung setelah perintahnya selesai"],2,"Tanpa BEGIN, setiap perintah adalah transaction sendiri."],
+["Setelah BEGIN, UPDATE menjawab UPDATE 3, padahal seharusnya 1. Apa langkahmu?",["Jalankan COMMIT, lalu betulkan dua sisanya","Jalankan ROLLBACK, lalu periksa WHERE","Tutup terminal dan tunggu sampai kembali"],1,"Selama belum COMMIT, semuanya masih bisa dibatalkan."],
+["Muncul \"current transaction is aborted\". Apa yang kamu cari?",["Password database yang kedaluwarsa","Tabel yang ikut terhapus sebelumnya","Error pertama yang muncul sebelumnya"],2,"Pesan itu hanya akibat. Penyebabnya adalah error yang lebih dulu."],
+["Transaction sudah gagal, lalu kode mengirim COMMIT. Apa jawabannya?",["COMMIT, dan separuh langkah tersimpan","Koneksinya langsung diputus","ROLLBACK, tanpa error baru"],2,"Karena itu withTransaction memeriksa jawaban dari COMMIT."],
+["Huruf A di ACID menjanjikan apa?",["Data selalu bisa dibaca dari mana saja","Hanya admin yang boleh mengubah data","Semua langkah tersimpan, atau tidak satu pun"],2,"Atomicity mencegah pesanan yang tersimpan separuh."],
+["Pesanan sudah di-COMMIT, lalu listrik padam. Janji mana yang menjaganya?",["Durability","Isolation","Consistency"],0,"Yang sudah di-COMMIT tetap ada setelah database menyala lagi."],
+["Mengapa Consistency tidak mencegah stok -1 di Kasus?",["Belum ada constraint yang melarangnya","Consistency hanya berlaku untuk teks","Consistency mati saat ada dua pembeli"],0,"Database hanya menjaga aturan yang kamu pasang."],
+["DELETE yang salah sudah di-COMMIT. Apa yang menolong?",["Backup","ROLLBACK","Durability"],0,"Durability justru membuat kesalahan itu tersimpan tetap."],
+["Pola mana yang rawan race condition?",["Satu INSERT yang tidak membaca apa pun","SELECT untuk menampilkan nama produk","Baca, putuskan di aplikasi, lalu tulis"],2,"Keadaan bisa berubah di antara membaca dan menulis."],
+["Dua transaction mengubah baris yang sama. Apa yang terjadi pada yang kedua?",["Langsung ditolak dengan error","Menunggu sampai yang pertama selesai","Mengubah salinan barisnya sendiri"],1,"UPDATE mengunci baris sampai COMMIT atau ROLLBACK."],
+["Mengapa quantity = quantity - 1 lebih aman daripada SET quantity = 0?",["Perintahnya lebih pendek untuk dikirim","Database menghitung dari nilai terbaru","Hasilnya tidak mungkin menjadi negatif"],1,"Nilai yang dihitung aplikasi bisa menimpa perubahan orang lain."],
+["Tika menunggu, lalu Hendra COMMIT dan stok menjadi 0. Apa yang terjadi pada UPDATE bersyarat Tika?",["Stoknya menjadi -1, hasilnya UPDATE 1","Syaratnya diperiksa ulang, hasilnya UPDATE 0","Perintahnya gagal dengan deadlock"],1,"PostgreSQL memeriksa WHERE lagi pada baris terbaru setelah menunggu."],
+["Hendra ROLLBACK saat Tika menunggu dengan UPDATE bersyarat. Apa hasilnya?",["Keduanya harus mengulang","Tika mendapat wajannya","Wajannya hilang dari stok"],1,"Stok kembali 1, jadi syarat Tika terpenuhi."],
+["UPDATE bersyarat menghasilkan rowCount 0, tetapi kode tidak memeriksanya. Apa akibatnya?",["Stok menjadi negatif dan pesanannya hilang","Stok aman, tetapi pesanannya tetap tersimpan","PostgreSQL membatalkan pesanannya sendiri"],1,"Nol baris bukan error, jadi aplikasi yang harus menolak pesanannya."],
+["Pembeli memesan 3 wajan. Syarat mana yang benar?",["quantity >= 3","quantity >= 1","quantity <> 0"],0,"Syaratnya harus memakai jumlah yang dipesan."],
+["Stok wajan sudah -1. Apa yang terjadi saat CHECK (quantity >= 0) dipasang?",["Diterima, dan -1 diubah menjadi 0","Diterima, hanya berlaku untuk baris baru","Ditolak sampai datanya dibetulkan"],2,"Constraint ini juga diperiksa pada baris yang sudah ada."],
+["Mengapa CHECK saja belum cukup?",["CHECK hanya berlaku untuk satu pembeli per hari","CHECK tidak berlaku untuk perintah dari psql","Pembeli mendapat error, bukan jawaban \"habis\""],2,"Barang habis itu biasa, jadi perlu jawaban yang jelas dari aplikasi."],
+["Kapan FOR UPDATE lebih cocok daripada UPDATE bersyarat?",["Saat hanya menampilkan katalog kepada pembeli","Saat tabelnya belum punya primary key","Saat harus membaca beberapa nilai sebelum memutuskan"],2,"Barisnya dikunci dulu, sehingga bacaannya tidak berubah selama dihitung."],
+["Satu fungsi memakai FOR UPDATE, fungsi lain memutuskan dari SELECT biasa. Apa masalahnya?",["SELECT biasa menghapus kuncinya","SELECT biasa tidak ikut menunggu","SELECT biasa selalu menjadi deadlock"],1,"Kunci hanya berguna jika semua yang memutuskan ikut mengunci."],
+["Apa isolation level bawaan PostgreSQL?",["Serializable","Read Committed","Repeatable Read"],1,"Setiap perintah melihat data yang sudah tersimpan saat perintah itu dimulai."],
+["Pada Read Committed, dua SELECT yang sama dalam satu transaction bisa berbeda. Mengapa?",["SELECT kedua membaca data yang belum COMMIT","PostgreSQL mengacak hasil SELECT","Ada yang COMMIT di antara keduanya"],2,"Setiap perintah melihat keadaan terbaru saat dimulai."],
+["Laporan terdiri dari beberapa query dan semua angkanya harus dari saat yang sama. Level mana yang cukup?",["Read Committed","Read Uncommitted","Repeatable Read"],2,"Seluruh transaction memakai satu potret data."],
+["Dua tab sama-sama membaca \"belum ada pengembalian\", lalu masing-masing menambah baris. Level mana yang menolak salah satunya?",["Serializable","Repeatable Read","Read Committed"],0,"Barisnya berbeda, jadi hanya Serializable yang melihat pertentangannya."],
+["Apa yang wajib ada di aplikasi jika memakai Serializable?",["Pengulangan transaction yang ditolak","Server database kedua sebagai cadangan","Kunci tambahan di memori aplikasi"],0,"Tanpa pengulangan, uji kami menyisakan wajan padahal masih ada pembeli."],
+["Bagaimana deadlock terbentuk?",["Dua transaction saling menunggu kunci lawannya","Satu transaction menunggu jawaban pembeli","Dua transaction membaca baris yang sama"],0,"Masing-masing memegang satu kunci dan menunggu kunci yang lain."],
+["Bagaimana mencegah deadlock pada keranjang berisi beberapa barang?",["Kurangi stok menurut urutan yang diklik pembeli","Kurangi stok selalu menurut urutan ID produk","Tambah jumlah koneksi di aplikasi"],1,"Dengan urutan yang sama, yang kedua menunggu di langkah pertama."],
+["Error mana yang pantas diulang otomatis?",["40P01, deadlock","23514, melanggar CHECK","23503, melanggar foreign key"],0,"Deadlock hanya soal waktu. Dua lainnya akan gagal lagi dengan cara yang sama."],
+["Transaction ditolak dengan 40001. Dari mana mengulangnya?",["Dari BEGIN, termasuk membaca data","Dari perintah terakhir yang gagal","Dari COMMIT saja, sampai diterima"],0,"Keputusannya harus dibuat lagi dari data terbaru."],
+["Koneksi putus tepat saat COMMIT. Mengapa jangan langsung diulang?",["Pesanannya mungkin sudah tersimpan","PostgreSQL melarang COMMIT kedua","Stoknya pasti sudah menjadi negatif"],0,"Jawabannya hilang, jadi hasilnya tidak diketahui dan bisa menjadi pesanan ganda."],
+["Mengapa layanan luar tidak dipanggil di dalam transaction?",["PostgreSQL memblokir semua akses internet","Kunci dan koneksi ditahan selama menunggu","Jawabannya tidak bisa disimpan di tabel"],1,"Di uji kami, pembeli kesepuluh menunggu 10 detik dan katalog ikut lambat."],
+["Email terkirim di dalam transaction, lalu ROLLBACK. Apa yang terjadi?",["Emailnya ikut ditarik dari kotak masuk","Pesanannya tersimpan tanpa email","Pesanannya batal, emailnya tetap terkirim"],2,"ROLLBACK hanya berlaku untuk perubahan di database."],
+["pg_stat_activity menampilkan \"idle in transaction\". Apa artinya?",["Database sedang tidak dipakai siapa pun","Transaction terbuka, tetapi tidak ada yang dikerjakan","Transaction sudah selesai dan tersimpan"],1,"Kuncinya masih ditahan sampai ada COMMIT atau ROLLBACK."],
+["Apa yang salah dengan db.query(\"BEGIN\") lalu db.query(\"UPDATE ...\")?",["Keduanya bisa memakai koneksi berbeda","Keduanya harus digabung dalam satu teks","db.query tidak boleh dipakai untuk UPDATE"],0,"Transaction milik satu koneksi, sedangkan pool meminjamkan yang kosong."],
+["Mengapa release() ditaruh di finally?",["Agar koneksi kembali walaupun ada error","Agar COMMIT dijalankan dua kali","Agar koneksinya diganti setiap query"],0,"Koneksi yang tidak kembali akhirnya menghabiskan pool."],
+["Di dalam withTransaction, fungsi bantuan memakai db.query. Apa akibatnya?",["Query-nya otomatis ikut dibatalkan","Query-nya berjalan di luar transaction","Query-nya menunggu sampai COMMIT"],1,"Kirim client sebagai parameter agar koneksinya sama."],
+["Wajannya cukup, tetapi spatulanya kurang. Apa yang dilakukan createOrder?",["Menyimpan pesanan berisi wajan saja","Menolak pesanan, dan stok wajan kembali","Menyimpan pesanan dengan stok negatif"],1,"Error membatalkan seluruh transaction, sesuai aturan A1."],
+["Mengapa pengembalian dana mengunci baris pesanan lebih dulu?",["Agar jumlahnya dihitung bergantian","Agar nomor rekeningnya tidak terlihat","Agar pesanannya bisa dihapus"],0,"CHECK tidak bisa menjumlahkan banyak baris, jadi pesanan dipakai sebagai pintu."],
+["Bu Ratna membatalkan tepat saat gudang menandai \"dikirim\". Apa hasilnya?",["Keduanya berlaku, status terakhir menang","Yang pertama berlaku, yang kedua ditolak","Keduanya ditolak dan harus diulang"],1,"lockOrder membuat yang kedua menunggu, lalu membaca status terbaru."],
+["Bagaimana menguji bahwa wajan terakhir tidak terjual ganda?",["Jalankan banyak pesanan satu per satu","Jalankan satu pesanan lalu baca stok","Jalankan banyak pesanan bersamaan"],2,"Kalau satu per satu, kode yang salah pun lulus."],
+["Tika menekan \"Pesan\" dua kali dan stoknya cukup. Apakah transaction mencegah pesanan ganda?",["Ya, karena pembelinya sama","Ya, karena stoknya dikunci","Tidak, keduanya pesanan yang sah bagi database"],2,"Permintaan ganda adalah masalah lain, dibahas di pelajaran Idempotency."],
+["Ulangan pelajaran 7: UPDATE dijalankan tanpa WHERE. Baris mana yang berubah?",["Semua baris di tabel","Baris pertama saja","Tidak ada baris"],0,"Tanpa WHERE tidak ada yang disaring. Mulai dengan BEGIN agar masih bisa dibatalkan."],
+["Ulangan pelajaran 7: Apa gunanya $1 di dalam query?",["Tanda bahwa kolomnya berisi uang","Tempat nilai yang dikirim terpisah","Nomor baris yang akan diubah"],1,"Nilainya tidak pernah menjadi bagian dari teks SQL."],
+["Ulangan pelajaran 11: Mengapa unit_price disalin ke order_items?",["Harga pesanan lama tidak ikut berubah","Harga produk tidak boleh diubah lagi","Tabel products tidak menyimpan harga"],0,"Harga saat dibeli dan harga sekarang adalah dua fakta berbeda."],
+["Ulangan pelajaran 11: Aturan mana yang bisa dijaga CHECK?",["Total pengembalian tidak melebihi uang diterima","Setiap pesanan punya minimal satu isi","Stok satu produk tidak negatif"],2,"CHECK hanya melihat satu baris yang sedang disimpan."]
+]
+</script>
+</section>
+
+<section id="sumber"><h2>Sumber dan lanjutan</h2>
+<p>Baca <a href="https://www.postgresql.org/docs/17/tutorial-transactions.html">PostgreSQL, Transactions</a>. Halamannya pendek, dengan contoh transfer antarrekening. Setelah itu, bagian Read Committed di <a href="https://www.postgresql.org/docs/17/transaction-iso.html">Transaction Isolation</a> menjelaskan mengapa <code>UPDATE</code> bersyarat aman. Untuk kodenya, lihat <a href="https://node-postgres.com/features/transactions">node-postgres, Transactions</a>. Ketiganya berbahasa Inggris.</p>
+<p>Perintah transaction yang sering dipakai diringkas di lembar <a href="../sheets/05-sql-dan-psql.html">SQL dan psql</a>.</p>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+<nav class="pager" aria-label="Pindah pelajaran">
+<a href="../index.html#p15"><span>Sebelumnya</span>15. Debugging</a>
+<a href="17-menyiapkan-server.html"><span>Berikutnya</span>17. Menyiapkan server</a>
+</nav>
+</div>
+</article>
+</body>
+</html>

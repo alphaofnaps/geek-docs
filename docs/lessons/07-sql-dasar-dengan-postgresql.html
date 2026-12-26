@@ -65,7 +65,7 @@
 <tr><td><code>order_items</code></td><td>Satu jenis barang di dalam satu pesanan</td><td>order_id, product_id, quantity, unit_price</td></tr>
 <tr><td><code>payments</code></td><td>Satu pembayaran</td><td>id, order_id, method, status, amount, provider_ref, created_at</td></tr>
 </table></div>
-<p>Kalimat "satu baris berarti" adalah hal pertama yang perlu kamu tahu tentang sebuah tabel. Banyak hitungan salah karena orang mengira satu baris <code>order_items</code> adalah satu pesanan. Alasan data dibagi seperti ini dibahas di <a href="../index.html#p11">Merancang tabel</a>.</p>
+<p>Kalimat "satu baris berarti" adalah hal pertama yang perlu kamu tahu tentang sebuah tabel. Banyak hitungan salah karena orang mengira satu baris <code>order_items</code> adalah satu pesanan. Alasan data dibagi seperti ini dibahas di <a href="11-merancang-tabel.html">Merancang tabel</a>.</p>
 <p class="note"><b>Slug</b>: nama yang aman dipakai di alamat halaman, misalnya <code>wajan-28-cm</code>. <b>Rupiah</b>: semua uang di data ini adalah bilangan bulat rupiah, jadi 85000 berarti Rp85.000.</p>
 
 <h3 id="k-psql"><code>psql</code>: berbicara dengan database</h3>
@@ -182,7 +182,7 @@ Referenced by:
 ERROR:  column "Wajan 28 cm" does not exist
 LINE 1: SELECT id, name FROM products WHERE name = "Wajan 28 cm";
                                                    ^</pre>
-<p>Tipe mana yang tepat untuk uang, waktu, dan status dibahas lebih dalam di <a href="../index.html#p11">Merancang tabel</a>.</p>
+<p>Tipe mana yang tepat untuk uang, waktu, dan status dibahas lebih dalam di <a href="11-merancang-tabel.html">Merancang tabel</a>.</p>
 
 <h3 id="k-select"><code>SELECT</code>: mengambil data</h3>
 <pre>SELECT name, price
@@ -363,7 +363,7 @@ DETAIL:  Key (product_id)=(999) is not present in table "products".</pre>
 ERROR:  update or delete on table "products" violates foreign key constraint "stock_product_id_fkey" on table "stock"
 DETAIL:  Key (id)=(1) is still referenced from table "stock".</pre>
 <p>Yang pertama menolak ulasan untuk produk yang tidak ada. Yang kedua menolak penghapusan produk yang masih dipakai. Tanpa aturan ini, pesanan lama bisa menunjuk produk yang sudah hilang.</p>
-<p>Pesan error menyebut nama aturannya. Bacalah "DETAIL", karena di situ tertulis nilai yang bermasalah. Memilih kunci dan aturan penghapusan dibahas di <a href="../index.html#p11">Merancang tabel</a>.</p>
+<p>Pesan error menyebut nama aturannya. Bacalah "DETAIL", karena di situ tertulis nilai yang bermasalah. Memilih kunci dan aturan penghapusan dibahas di <a href="11-merancang-tabel.html">Merancang tabel</a>.</p>
 
 <h3 id="k-ubah"><code>INSERT</code>, <code>UPDATE</code>, <code>DELETE</code>: mengubah isi</h3>
 <h4>Menambah baris</h4>
@@ -420,7 +420,7 @@ SELECT id, name, price FROM products ORDER BY id LIMIT 4;
 <li><b>Cocokkan jumlahnya.</b> Kalau <code>SELECT</code> menemukan 1 baris, hasilnya harus <code>UPDATE 1</code>.</li>
 <li><b>Pastikan databasenya.</b> Prompt menampilkan nama database, dan <code>\conninfo</code> menampilkan servernya.</li>
 </ol>
-<p>Pengaman yang lebih kuat adalah <b>transaction</b>. Perubahan baru tersimpan setelah kamu menyetujuinya, dan bisa dibatalkan sebelum itu. Itu dibahas di <a href="../index.html#p16">Transaction database</a>. Kalau sudah telanjur, satu-satunya jalan adalah <a href="../index.html#p19">backup</a>.</p>
+<p>Pengaman yang lebih kuat adalah <b>transaction</b>. Perubahan baru tersimpan setelah kamu menyetujuinya, dan bisa dibatalkan sebelum itu. Itu dibahas di <a href="16-transaction-database.html">Transaction database</a>. Kalau sudah telanjur, satu-satunya jalan adalah <a href="19-backup-database.html">backup</a>.</p>
 <p>Foreign key membantu menahan penghapusan yang salah, tetapi jangan mengandalkannya. Kata <code>CASCADE</code>, yang disarankan di sebagian pesan error, justru ikut menghapus yang masih terhubung. Jangan menambahkannya hanya agar error-nya hilang.</p>
 <p>Contoh-contoh berikutnya memakai data yang sudah dipulihkan. Caranya kamu coba di <a href="#c-rusak">langkah 7</a>.</p>
 
@@ -1008,7 +1008,7 @@ DETAIL:  Failing row contains (5, 1, null, null, 2026-12-26 07:47:26.377613+00).
 ERROR:  invalid input syntax for type integer: "bagus"
 LINE 1: ...NSERT INTO reviews (product_id, rating) VALUES (1, 'bagus');
                                                               ^</pre>
-<p>Waktu di baris keempat mengikuti jam komputermu. Tidak ada satu pun yang tersimpan. Yang <b>tidak</b> ditolak: nilai 100 bintang. Aturan untuk itu, <code>CHECK</code>, dibahas di <a href="../index.html#p11">Merancang tabel</a>.</p>
+<p>Waktu di baris keempat mengikuti jam komputermu. Tidak ada satu pun yang tersimpan. Yang <b>tidak</b> ditolak: nilai 100 bintang. Aturan untuk itu, <code>CHECK</code>, dibahas di <a href="11-merancang-tabel.html">Merancang tabel</a>.</p>
 
 <h3 id="c-ubah">6. Ubah harga dengan aman</h3>
 <p>Lihat dulu barisnya, ubah dengan <code>WHERE</code> yang sama, lalu cocokkan jumlahnya:</p>
@@ -1242,7 +1242,7 @@ rm -r 07-sql-dasar-dengan-postgresql</pre>
 
 <section id="sumber"><h2>Sumber dan lanjutan</h2>
 <p>Ulangi dasarnya dengan <a href="https://sqlbolt.com/">SQLBolt</a>, pelajaran pendek yang langsung dikerjakan di browser. Setelah itu, latih join dan agregat di <a href="https://pgexercises.com/">PostgreSQL Exercises</a>. Untuk penjelasan resmi, baca <a href="https://www.postgresql.org/docs/17/tutorial.html">tutorial PostgreSQL</a>, lalu <a href="https://wiki.postgresql.org/wiki/Don%27t_Do_This">Don't Do This</a>, daftar kebiasaan yang sebaiknya dihindari. Semuanya gratis dan berbahasa Inggris.</p>
-<p>Ringkasan untuk dibuka sambil bekerja: <a href="../index.html#l5">Lembar Ringkasan SQL dan psql</a>.</p>
+<p>Ringkasan untuk dibuka sambil bekerja: <a href="../sheets/05-sql-dan-psql.html">Lembar Ringkasan SQL dan psql</a>.</p>
 </section>
 <p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
 <nav class="pager" aria-label="Pindah pelajaran">
