@@ -1,0 +1,519 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>45. Replica: database kedua untuk membaca</title>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/site.js"></script>
+</head>
+<body>
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Babak 3: Penjual nasional · Pelajaran 45 · Peran Utama: DevOps</div>
+<h1>Replica: database kedua untuk membaca</h1>
+<p class="meta">Buka lagi bila perlu: <a href="25-log-metrik-dan-p99.html">25. Log, metrik, dan p99</a>, <a href="26-index.html">26. Index</a></p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="kasus"><h2>Kasus</h2>
+<p>Tahun ke-6, hari pertama bulan baru. Tim keuangan menutup buku. Delapan layar di kantor membuka halaman laporan penjualan, dan setiap layar memuat ulang sendiri. Pukul sepuluh, alert berbunyi: bagian database dari checkout, yang biasanya selesai dalam 1,9 ms, kini butuh 73 ms. Satu dari seratus pembeli menunggu 403 ms. Laporannya sendiri baru muncul setelah hampir satu menit.</p>
+<ul class="talk">
+<li><b>Dimas</b><span>Pasang database kedua, lalu pindahkan semua pembacaan ke sana. Katalog, checkout, laporan, semuanya.</span></li>
+<li><b>Sari</b><span>Keuangan butuh angka hari ini, atau angka sampai kemarin sudah cukup?</span></li>
+<li><b>Bu Ratna</b><span>Berapa biayanya?</span></li>
+<li><b>Bayu</b><span>Kalau database kedua tertinggal dari yang pertama, siapa yang tahu?</span></li>
+</ul>
+<p>Ini query di balik halaman itu, omzet per bulan dan per kategori selama setahun:</p>
+<pre>SELECT date_trunc('month', o.created_at
+         AT TIME ZONE 'Asia/Jakarta')::date AS month,
+       p.category,
+       sum(oi.quantity * oi.unit_price) AS revenue
+FROM orders o
+JOIN order_items oi ON oi.order_id = o.id
+JOIN products p     ON p.id = oi.product_id
+WHERE o.created_at &gt;= timestamptz '2029-12-01 00:00+07'
+  AND o.status &lt;&gt; 'cancelled'
+GROUP BY 1, 2
+ORDER BY 1, 2;</pre>
+<p>Checkout dan laporan tidak menyentuh baris yang sama, dan tidak saling mengunci. Mereka hanya berebut CPU di server yang sama. Dijalankan sendirian, laporan ini selesai dalam empat sampai lima detik, tetapi selama itu ia memakai kedua CPU database.</p>
+<p class="note"><b>Angka di halaman ini</b>: diukur di satu laptop yang juga dipakai pekerjaan lain, PostgreSQL 17 dengan 2 CPU dan memori 4 GB per server. Datanya data latihan toko ramai yang digandakan menjadi 6 juta pesanan, seukuran toko nasional di cerita. Bebannya 370 kelompok query per detik, sekitar 19 di antaranya checkout. Itu jauh lebih banyak daripada checkout di hari biasa, supaya cukup banyak yang bisa diukur. Yang dihitung hanya waktu di database.</p>
+</section>
+
+<section id="pilihan"><h2>Pilihan yang tersedia</h2>
+<p>Ini yang biasa dilakukan tim saat laporan mengganggu transaksi, diurutkan kira-kira dari yang paling sedikit menambah biaya dan pekerjaan. Baris hijau adalah pilihan ideal untuk kasus ini.</p>
+<div class="scroll"><table>
+<tr><th>Pilihan</th><th>Alasan dipilih</th><th>Konsekuensi</th><th>Di kasus ini</th></tr>
+<tr><td><b>Laporan dijadwalkan malam</b></td><td>Tanpa server baru. Laporan berjalan saat pembeli sedikit.</td><td>Angkanya sampai kemarin. Pertanyaan mendadak di siang hari tidak terjawab.</td><td>Dipakai untuk laporan bulanan yang bentuknya tetap</td></tr>
+<tr><td><b>Memperbaiki query dan index</b></td><td>Tanpa biaya bulanan, dan sering kali cukup</td><td>Index hanya menolong jika yang dicari sedikit. Laporan setahun memang membaca jutaan baris.</td><td>Dicoba pertama, belum cukup</td></tr>
+<tr><td><b>Tabel ringkasan</b></td><td>Jutaan baris menjadi ribuan. Beban laporan hampir hilang.</td><td>Hanya menjawab pertanyaan yang sudah disiapkan. Pembatalan harus ikut dihitung ulang.</td><td>Dipakai untuk delapan layar itu</td></tr>
+<tr class="ideal"><td><b>Satu replica untuk laporan</b></td><td>Laporan apa pun tidak lagi memakai CPU database utama</td><td>Biaya satu server lagi, datanya bisa tertinggal, dan ada satu database lagi yang dirawat</td><td><b>Pilihan ideal</b>, karena pertanyaan keuangan terus berganti</td></tr>
+<tr><td><b>Replica untuk semua pembacaan</b></td><td>Beban baca database utama turun banyak</td><td>Setiap halaman harus siap menerima data yang tertinggal, termasuk pesanan yang baru dibuat pembeli</td><td>Belum perlu. Tanpa laporan, checkout selesai dalam 1,9 ms.</td></tr>
+<tr><td><b>Data warehouse</b></td><td>Database khusus analisis, bisa menggabungkan data dari banyak sistem</td><td>Sistem baru, proses pengisian data, dan orang yang merawatnya</td><td>Terlalu besar selama sumber datanya satu database</td></tr>
+</table></div>
+<p>Untuk memilih, ajukan empat pertanyaan secara berurutan:</p>
+<ol>
+<li>Bolehkah laporannya menunggu sampai malam? Jika ya, jadwalkan.</li>
+<li>Apakah query membaca lebih banyak daripada yang ditampilkan? Jika ya, perbaiki dulu.</li>
+<li>Apakah pertanyaannya selalu sama? Jika ya, simpan ringkasannya.</li>
+<li>Apakah pertanyaannya berganti-ganti, berat, dan boleh tertinggal beberapa detik? Jika ya, barulah replica sepadan.</li>
+</ol>
+</section>
+
+<section id="coba"><h2>Coba yang termurah dulu</h2>
+<h3 id="c-malam">Menunda ke malam</h3>
+<p>Laporan bulanan bisa dibuat pukul 04.00 WIB, sesudah backup, lalu disimpan sebagai file. Sari menanyakan sisanya ke tim keuangan. Jawabannya: angka hari ini tetap dibutuhkan saat tutup buku dan saat promo, dan pertanyaannya berubah-ubah. Jadwal malam mengurangi beban, tetapi tidak menghilangkan laporan siang hari.</p>
+<h3 id="c-query">Memperbaiki query</h3>
+<p>Kolom <code>created_at</code> sudah punya index sejak <a href="29-cache.html">pelajaran 29</a>. Untuk laporan setahun, PostgreSQL tidak memakainya, karena lebih dari separuh pesanan memang dibutuhkan. Jadi rentangnya dipersempit: layar hanya menghitung bulan berjalan. Sekali jalan, waktunya turun menjadi sekitar 1,2 detik.</p>
+<p>Lalu tabel ringkasan. Satu baris untuk setiap hari dan kategori, 5.413 baris untuk tiga tahun:</p>
+<pre>CREATE TABLE sales_daily (
+  day      date   NOT NULL,
+  category text   NOT NULL,
+  revenue  bigint NOT NULL,
+  PRIMARY KEY (day, category)
+);</pre>
+<div class="scroll"><table>
+<tr><th>Delapan layar menjalankan</th><th>Checkout, nilai tengah</th><th>Checkout, p99</th><th>Lama laporan</th></tr>
+<tr><td>Tidak ada laporan</td><td>1,9 ms</td><td>10 ms</td><td>-</td></tr>
+<tr><td>Laporan setahun</td><td>73 ms</td><td>403 ms</td><td>49 detik</td></tr>
+<tr><td>Laporan bulan ini saja</td><td>73 ms</td><td>479 ms</td><td>22 detik</td></tr>
+<tr><td>Tabel ringkasan</td><td>1,8 ms</td><td>6,7 ms</td><td>beberapa milidetik</td></tr>
+</table></div>
+<p class="note"><b>Cara membaca tabel</b>: nilai tengah dari tiga putaran, masing-masing 36 detik. Setelah hasilnya muncul, setiap layar menunggu lima detik lalu meminta lagi. Nilai p99 berubah-ubah antarputaran karena laptopnya dipakai bersama; nilai tengahnya stabil.</p>
+<p>Ada dua kejutan. Query yang empat kali lebih cepat <b>tidak menolong checkout</b>: layar mendapat jawaban lebih cepat, lalu segera bertanya lagi, sehingga CPU tetap penuh. Sebaliknya, tabel ringkasan menghapus masalahnya tanpa server baru.</p>
+<p>Mengapa tidak berhenti di situ? Untuk delapan layar itu, tim memang berhenti di situ; angkanya cukup sampai kemarin. Namun, minggu yang sama keuangan bertanya tentang omzet per produk, per cara bayar, dan pesanan bernilai besar. Setiap pertanyaan baru butuh ringkasan baru, atau kembali membaca jutaan baris di database yang melayani pembeli. Satu orang dengan satu query berat masih bisa memperlambat checkout.</p>
+<div class="quote"><b>Sari <span>System Analyst</span></b>Keuangan menerima data yang tertinggal satu menit, asalkan jamnya tertulis di laporan. Yang tidak boleh tertinggal hanya angka yang dipakai untuk menerima atau menolak pesanan.</div>
+</section>
+
+<section id="konsep"><h2>Konsep: replica</h2>
+<p>Bayangkan buku besar di meja kasir. Setiap kasir menulis di sana, dan bagian keuangan ikut membacanya. Saat tutup buku, kasir harus menunggu giliran. Jadi dibuatlah buku kedua di ruangan lain. Seorang petugas menyalin setiap baris baru ke buku itu, dan keuangan hanya membaca buku kedua.</p>
+
+<h3 id="k-dua">Primary dan replica: satu tempat menulis</h3>
+<p><b>Primary</b> adalah database utama, satu-satunya yang menerima perubahan. <b>Replica</b> adalah database kedua yang terus menyalin perubahan dari primary dan hanya bisa dibaca. Di dokumentasi PostgreSQL, replica disebut <b>standby</b>, dan standby yang bisa dibaca disebut <b>hot standby</b>.</p>
+<p>Di Sudut Dapur, primary bernama <code>db-1</code> dan replica bernama <code>db-2</code>. Keduanya server terpisah yang terhubung lewat alamat pribadi, <code>10.0.0.12</code> dan <code>10.0.0.13</code>. Satu query memberi tahu kamu sedang berada di mana:</p>
+<pre>-- di db-1, primary
+toko=# SELECT pg_is_in_recovery();
+ f
+
+-- di db-2, replica
+toko=# SELECT pg_is_in_recovery();
+ t</pre>
+<p><code>t</code> (true) berarti server ini sedang mengikuti server lain. Biasakan menjalankannya sebelum mengetik perintah apa pun yang mengubah data atau file. Pada kejadian GitLab tahun 2017, seorang engineer bermaksud mengosongkan folder data di server kedua, tetapi perintahnya berjalan di server utama. Sekitar 300 GB terhapus sebelum dihentikan.</p>
+
+<h3 id="k-wal">Streaming replication: mengirim catatan perubahan</h3>
+<p>PostgreSQL tidak mengirim ulang isi tabel. Sebelum mengubah data, primary selalu mencatat perubahannya di <b>WAL</b> (write-ahead log), catatan berurutan yang juga dipakai untuk pulih setelah server mati mendadak. <b>Streaming replication</b> mengirim catatan yang sama ke replica lewat koneksi yang selalu terbuka:</p>
+<pre>db-1: COMMIT -&gt; tulis WAL -&gt; jawab "berhasil"
+                    |
+                    +-- kirim --&gt; db-2: terima WAL
+                                        tulis ke disk
+                                        terapkan ke data
+                                        baru terlihat</pre>
+<p>Posisi di dalam WAL disebut <b>LSN</b>, misalnya <code>0/C4000000</code>. Dengan membandingkan LSN di kedua server, kamu tahu seberapa jauh replica tertinggal.</p>
+<p>Karena yang disalin adalah perubahan di tingkat file data, ada beberapa akibat:</p>
+<ul>
+<li><b>Semuanya ikut:</b> semua database, tabel, index, pengguna database, dan izinnya. Kamu tidak bisa memilih satu tabel saja.</li>
+<li><b>Index tidak bisa dibuat di replica saja.</b> Buat di primary, lalu ia ikut tersalin. Primary jadi menanggung biaya menulisnya.</li>
+<li><b>File pengaturan tidak ikut diperbarui.</b> <code>postgresql.conf</code> dan <code>pg_hba.conf</code> hanya tersalin saat replica dibuat. Perubahan sesudah itu harus dikerjakan di kedua server.</li>
+<li><b>Versi utamanya harus sama.</b> Replica versi 18 tidak bisa mengikuti primary versi 17.</li>
+</ul>
+<p class="note"><b>Logical replication</b>: cara lain yang mengirim perubahan per baris, sehingga bisa memilih tabel dan melewati batas versi. Pengaturannya lebih banyak, misalnya perubahan tabel tidak ikut terkirim. Untuk laporan ini tidak dibutuhkan.</p>
+
+<h3 id="k-pasang">Memasang replica</h3>
+<p>Primary PostgreSQL 17 sudah siap mengirim WAL tanpa mengubah pengaturan: <code>wal_level</code> bawaannya <code>replica</code>, dan <code>max_wal_senders</code> bawaannya 10. Yang perlu disiapkan adalah pengguna, tempat menunggu, dan izin masuk. Jalankan di <code>db-1</code>:</p>
+<pre>CREATE ROLE replicator WITH LOGIN REPLICATION;
+\password replicator
+SELECT pg_create_physical_replication_slot('db_2');
+ALTER SYSTEM SET max_slot_wal_keep_size = '20GB';</pre>
+<ul>
+<li><b><code>replicator</code></b> hanya untuk replikasi. Ia tidak bisa mengubah data, tetapi bisa menyalin seluruh isi database, jadi password-nya dijaga seperti password <code>postgres</code>.</li>
+<li><b>Replication slot</b> membuat primary menyimpan WAL sampai <code>db_2</code> menerimanya. Tanpa slot, WAL yang dibutuhkan bisa keburu dihapus saat replica mati sebentar.</li>
+<li><b><code>max_slot_wal_keep_size</code></b> membatasi simpanan itu. Bawaannya tanpa batas.</li>
+</ul>
+<p><b>Hati-hati dengan slot.</b> Tanpa batas ukuran, replica yang mati berhari-hari membuat WAL menumpuk sampai disk <code>db-1</code> penuh, lalu toko ikut mati. Dengan batas 20 GB, toko tetap hidup, dan replica yang tertinggal terlalu jauh harus dibuat ulang. Pilih angka yang jauh di bawah sisa diskmu. Hapus juga slot milik replica yang tidak dipakai lagi dengan <code>pg_drop_replication_slot</code>.</p>
+<p>Lalu tambahkan satu baris izin di <code>pg_hba.conf</code> milik <code>db-1</code>, dan muat ulang dengan <code>SELECT pg_reload_conf();</code>:</p>
+<pre># hanya db-2, hanya dengan koneksi terenkripsi
+hostssl replication replicator 10.0.0.13/32 scram-sha-256</pre>
+<p>Di <code>db-2</code>, siapkan <code>compose.yaml</code> dengan folder data yang masih kosong:</p>
+<pre>services:
+  db:
+    image: postgres:17
+    command: &gt;
+      postgres
+      -c cluster_name=db_2
+      -c hot_standby_feedback=on
+      -c max_slot_wal_keep_size=20GB
+    ports:
+      - "10.0.0.13:5432:5432"       # alamat pribadi
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./ca.crt:/etc/ssl/toko/ca.crt:ro
+    restart: unless-stopped
+volumes:
+  db-data:</pre>
+<p>Salin seluruh isi <code>db-1</code> dengan <code>pg_basebackup</code>, lalu nyalakan. Perintahnya meminta password <code>replicator</code>:</p>
+<pre>$ sudo docker compose run --rm --user postgres db \
+    pg_basebackup -d "host=db-1 user=replicator \
+      sslmode=verify-full \
+      sslrootcert=/etc/ssl/toko/ca.crt" \
+    -D /var/lib/postgresql/data \
+    -S db_2 -R --checkpoint=fast -P
+waiting for checkpoint
+2562405/2562405 kB (100%), 1/1 tablespace
+$ sudo docker compose up -d</pre>
+<div class="scroll"><table>
+<tr><th>Bagian</th><th>Gunanya</th></tr>
+<tr><td><code>-S db_2</code></td><td>Memakai slot yang tadi dibuat</td></tr>
+<tr><td><code>-R</code></td><td>Menulis alamat primary ke <code>postgresql.auto.conf</code>, dan membuat file kosong <code>standby.signal</code>. File itulah yang membuat server menyala sebagai replica. Password-nya ikut tertulis di folder data.</td></tr>
+<tr><td><code>--checkpoint=fast</code></td><td>Langsung mulai menyalin. Tanpa ini, percobaan pertama kami diam hampir tiga menit menunggu checkpoint. Dengan ini, 2,4 GB selesai dalam 7 detik.</td></tr>
+</table></div>
+<p>Toko tidak perlu dihentikan selama penyalinan. Pada server sungguhan, lamanya mengikuti ukuran data dan jaringan, dan penyalinan ikut memakai disk <code>db-1</code>, jadi kerjakan saat sepi. Terakhir, periksa dari <code>db-1</code>:</p>
+<pre>toko=# SELECT application_name, state, sync_state
+       FROM pg_stat_replication;
+ application_name |   state   | sync_state
+------------------+-----------+------------
+ db_2             | streaming | async</pre>
+<p><code>streaming</code> berarti replica sudah tersusul dan mengikuti langsung. Jika hasilnya kosong, tidak ada replica yang terhubung; baca log <code>db-2</code>.</p>
+<p>Satu jebakan saat merawatnya: beberapa pengaturan, misalnya <code>max_connections</code>, tidak boleh lebih kecil di replica daripada di primary. Jika dilanggar, replica berhenti mengikuti. Saat menaikkannya, ubah replica dulu, baru primary.</p>
+
+<h3 id="k-sinkron">Asinkron dibanding sinkron: menunggu replica atau tidak?</h3>
+<p>Kapan pembeli boleh melihat "Pesanan diterima"? Ada dua jawaban.</p>
+<ul>
+<li><b>Asinkron</b>, bawaan PostgreSQL: primary menjawab setelah WAL tersimpan di disknya sendiri. Replica menyusul. Jika primary hancur sebelum WAL terakhir terkirim, transaksi itu hilang.</li>
+<li><b>Sinkron</b>: primary menunggu kabar dari replica sebelum menjawab. Transaksi yang sudah dijawab ada di dua server.</li>
+</ul>
+<p>Mode sinkron dinyalakan dengan menyebut nama replica di <code>synchronous_standby_names</code>. Kami mengukur satu koneksi yang terus mengubah satu baris, dua putaran:</p>
+<div class="scroll"><table>
+<tr><th>Mode</th><th>Primary menunggu sampai</th><th>Lama satu perubahan</th></tr>
+<tr><td>Asinkron</td><td>WAL ada di disk primary</td><td>1,2-1,5 ms</td></tr>
+<tr><td>Sinkron, <code>synchronous_commit = on</code></td><td>WAL juga ada di disk replica</td><td>2,1-2,5 ms</td></tr>
+<tr><td>Sinkron, <code>remote_apply</code></td><td>Perubahan sudah terlihat di replica</td><td>1,6-4,5 ms</td></tr>
+</table></div>
+<p>Kedua server uji berada di satu laptop. Di dua server sungguhan, tambahkan waktu bolak-balik jaringan ke setiap <code>COMMIT</code>.</p>
+<p>Bayaran yang lebih mahal muncul saat replica mati. Kami menghentikan <code>db-2</code> dalam mode sinkron, lalu mengurangi stok di <code>db-1</code>. Perintahnya diam, tanpa error. <code>pg_stat_activity</code> menunjukkan sebabnya:</p>
+<pre> state  | wait_event | query
+--------+------------+-------------------------------
+ active | SyncRep    | UPDATE stock SET quantity=...</pre>
+<p>Dengan satu replica sinkron, <b>matinya replica ikut menghentikan checkout</b>. Saat kami membatalkan perintah itu, PostgreSQL memberi peringatan bahwa transaksinya sudah tersimpan di primary, tetapi mungkin belum sampai ke replica. Jadi batas waktu di aplikasi tidak berarti pesanannya batal.</p>
+<p>Karena itu mode sinkron biasanya memakai minimal dua replica, dan primary cukup menunggu salah satu: <code>ANY 1 (db_2, db_3)</code>. Untuk replica yang hanya melayani laporan, toko memilih asinkron. Laporan tidak boleh ikut menentukan apakah pembeli bisa memesan.</p>
+
+<h3 id="k-lambat">Keterlambatan: berapa, dan bagaimana mengukurnya</h3>
+<p><b>Replication lag</b> adalah jarak antara perubahan di primary dan saat perubahan itu terlihat di replica. Dokumentasi PostgreSQL menyebutnya biasanya di bawah satu detik, asalkan replica cukup kuat. Lihat dari <code>db-1</code>:</p>
+<pre>toko=# SELECT application_name, replay_lag,
+         pg_wal_lsn_diff(pg_current_wal_lsn(),
+                         replay_lsn) AS behind_bytes
+       FROM pg_stat_replication;
+ application_name |   replay_lag    | behind_bytes
+------------------+-----------------+--------------
+ db_2             | 00:00:00.000462 |            0</pre>
+<p>Setengah milidetik, saat sepi dan di satu laptop. Saat replica dibebani delapan laporan, data yang terlihat di sana pernah tertinggal 11 detik dalam uji kami. Lag naik karena primary menulis sangat banyak sekaligus, jaringan lambat, CPU atau disk replica penuh, atau ada query yang menahan penerapan WAL. Yang terakhir dibahas di bagian "Query panjang yang dibatalkan".</p>
+<p>Bayu bertanya siapa yang tahu kalau replica tertinggal. Kami memutus jaringan <code>db-2</code> selama 67 detik, lalu menanyai <code>db-2</code> dengan tiga cara:</p>
+<div class="scroll"><table>
+<tr><th>Cara di replica</th><th>Hasil</th><th>Masalahnya</th></tr>
+<tr><td>Bandingkan WAL yang diterima dan yang sudah diterapkan</td><td>Sama persis, seolah tidak tertinggal</td><td>Replica tidak tahu ada WAL baru yang belum dikirim kepadanya</td></tr>
+<tr><td><code>now() - pg_last_xact_replay_timestamp()</code></td><td>67 detik</td><td>Benar di sini. Namun, angkanya juga naik saat tidak ada yang menulis, padahal replica tidak tertinggal.</td></tr>
+<tr><td>Umur <b>heartbeat</b></td><td>67 detik</td><td>Perlu satu tabel kecil dan satu penulisan berkala</td></tr>
+</table></div>
+<p>Heartbeat adalah satu baris berisi waktu, yang ditulis aplikasi ke primary setiap lima detik. Jika di replica baris itu berumur 67 detik, datanya tertinggal paling lama 67 detik, apa pun sebabnya:</p>
+<pre>CREATE SCHEMA reporting;
+CREATE TABLE reporting.heartbeat (
+  id      integer PRIMARY KEY CHECK (id = 1),
+  beat_at timestamptz NOT NULL
+);
+INSERT INTO reporting.heartbeat VALUES (1, now());</pre>
+<pre>// src/heartbeat.ts, berjalan di aplikasi
+setInterval(() =&gt; {
+  db.query('UPDATE reporting.heartbeat SET beat_at = now()')
+    .catch((error) =&gt;
+      console.error('heartbeat_failed', error.message));
+}, 5000);</pre>
+<p>Umurnya tidak pernah tepat nol; sampai lima detik masih normal. Cara ini juga membandingkan jam dua server, jadi keduanya harus menyamakan jam secara otomatis, seperti bawaan Ubuntu.</p>
+
+<h3 id="k-sendiri">Membaca tulisan sendiri</h3>
+<p>Tika menekan "Pesan", pesanannya tersimpan di <code>db-1</code>, lalu halaman "Pesanan saya" membaca dari <code>db-2</code>. Jika replica tertinggal sepersekian detik, pesanannya tidak ada. Tika mengira gagal dan memesan lagi.</p>
+<p>Ini bukan kejadian langka. Kami mengubah satu baris di primary, lalu langsung membacanya di replica, 1.000 kali. <b>Antara 939 dan 952 kali, yang terbaca masih nilai lama</b>, padahal lag-nya hanya beberapa milidetik. Kode memang bisa secepat itu.</p>
+<p>Kebutuhan ini disebut <b>read your own writes</b>: orang yang baru mengubah sesuatu harus melihat perubahannya. Cara memenuhinya, dari yang paling sederhana:</p>
+<ol>
+<li><b>Baca dari primary</b> untuk data milik orang itu sendiri dan untuk halaman yang muncul setelah menyimpan. Ini yang dipakai toko.</li>
+<li><b>Baca dari primary selama beberapa detik</b> setelah orang itu menulis, dengan mencatat waktunya di session. Lag yang lebih lama tetap lolos.</li>
+<li><b>Tunggu replica menyusul.</b> Setelah <code>COMMIT</code>, ambil posisi WAL primary, lalu tanyakan ke replica apakah posisi itu sudah diterapkan.</li>
+</ol>
+<pre>-- di primary, setelah COMMIT
+SELECT pg_current_wal_lsn();          -- 0/CE102E08
+-- di replica, ulangi sampai hasilnya t
+SELECT pg_last_wal_replay_lsn() &gt;= '0/CE102E08'::pg_lsn;</pre>
+<p>Dengan cara ketiga, 0 dari 1.000 pembacaan basi. Penantian terlama 110-200 ms, dan kode harus punya batas waktu untuk replica yang mati. Ada juga gejala lain: pembacaan pertama dijawab replica yang cepat, lalu yang kedua dijawab replica yang lebih tertinggal, sehingga data seolah mundur. Karena itu satu orang sebaiknya selalu diarahkan ke tempat yang sama.</p>
+
+<h3 id="k-larang">Query yang tidak boleh ke replica</h3>
+<p>Sebagian ditolak PostgreSQL sendiri. Kami mencoba semuanya di <code>db-2</code>:</p>
+<div class="scroll"><table>
+<tr><th>Perintah di replica</th><th>Jawabannya</th></tr>
+<tr><td><code>INSERT</code>, juga <code>UPDATE</code> dan <code>DELETE</code></td><td><code>cannot execute INSERT in a read-only transaction</code></td></tr>
+<tr><td><code>SELECT ... FOR UPDATE</code></td><td><code>cannot execute SELECT FOR UPDATE in a read-only transaction</code></td></tr>
+<tr><td><code>nextval(...)</code></td><td><code>cannot execute nextval() in a read-only transaction</code></td></tr>
+<tr><td><code>CREATE INDEX</code>, <code>CREATE TEMP TABLE</code></td><td>Ditolak, termasuk tabel sementara untuk laporan</td></tr>
+<tr><td><code>ANALYZE</code></td><td><code>cannot execute ANALYZE during recovery</code></td></tr>
+</table></div>
+<p>Yang lebih berbahaya adalah query yang <b>berhasil</b> tetapi jawabannya basi. PostgreSQL tidak akan memperingatkanmu. Aturan toko: jika jawabannya dipakai untuk mengambil keputusan atau menulis, baca dari primary.</p>
+<div class="scroll"><table>
+<tr><th>Query</th><th>Baca dari</th><th>Kalau basi</th></tr>
+<tr><td>Stok dan harga saat checkout</td><td>Primary</td><td>Barang habis terjual lagi, atau harga lama ditagih</td></tr>
+<tr><td>Status pembayaran sebelum mengirim barang atau mengembalikan dana</td><td>Primary</td><td>Uang dikembalikan dua kali</td></tr>
+<tr><td>Session dan izin staf</td><td>Primary</td><td>Staf yang baru dinonaktifkan masih bisa masuk</td></tr>
+<tr><td>Idempotency key dan tabel antrean</td><td>Primary</td><td>Permintaan yang sama diproses dua kali</td></tr>
+<tr><td>"Pesanan saya" dan halaman setelah menyimpan</td><td>Primary</td><td>Pembeli mengira pesanannya hilang</td></tr>
+<tr><td>Laporan penjualan, analisis, ekspor besar</td><td>Replica</td><td>Angka tertinggal beberapa detik, dan jamnya tertulis</td></tr>
+</table></div>
+<div class="quote"><b>Dimas <span>Developer</span></b>Usul saya memindahkan semua pembacaan ternyata termasuk pemeriksaan stok. <code>SELECT</code> kelihatannya aman karena tidak mengubah apa-apa. Yang berbahaya adalah keputusan sesudahnya.</div>
+
+<h3 id="k-arah">Mengarahkan query dari aplikasi</h3>
+<p>PostgreSQL tidak memindahkan query sendiri. Aplikasi yang memilih koneksinya. Mulailah dari database: laporan mendapat pengguna sendiri yang hanya bisa membaca apa yang dibutuhkan. Semua ini dijalankan di <code>db-1</code>, lalu tersalin:</p>
+<pre>CREATE VIEW reporting.sales AS
+SELECT o.id AS order_id, o.created_at AS ordered_at,
+       p.id AS product_id, p.name AS product_name,
+       p.category, oi.quantity, oi.unit_price
+FROM orders o
+JOIN order_items oi ON oi.order_id = o.id
+JOIN products p     ON p.id = oi.product_id
+WHERE o.status &lt;&gt; 'cancelled';
+
+CREATE ROLE shop_report LOGIN;
+\password shop_report
+GRANT USAGE ON SCHEMA reporting TO shop_report, shop_app;
+GRANT SELECT ON reporting.sales, reporting.heartbeat
+  TO shop_report;
+GRANT SELECT, UPDATE ON reporting.heartbeat TO shop_app;
+ALTER ROLE shop_report SET statement_timeout = '5min';</pre>
+<p>View itu adalah pintu yang disepakati di <a href="41-modular-monolith.html">pelajaran 41</a>: tim pemilik tabel menerbitkannya, dan laporan tidak menyentuh tabel aslinya. Nama, HP, dan alamat pelanggan tidak ada di dalamnya. Saat <code>shop_report</code> mencoba membaca <code>customers</code>, jawabannya <code>permission denied</code>.</p>
+<p>Pengguna <code>shop_report</code> juga tersalin, jadi ia bisa masuk ke kedua server. Supaya laporan tidak kembali ke primary karena salah alamat, taruh baris ini <b>paling atas</b> di <code>pg_hba.conf</code> milik <code>db-1</code>:</p>
+<pre>host all shop_report all reject</pre>
+<p>Lalu aplikasi punya dua kumpulan koneksi:</p>
+<pre>// src/db.ts
+export const db = new pg.Pool({
+  connectionString: process.env.DATABASE_URL,        // db-1
+  max: 10, connectionTimeoutMillis: 2000,
+});
+export const reportDb = new pg.Pool({
+  connectionString: process.env.REPORT_DATABASE_URL, // db-2
+  max: 4, connectionTimeoutMillis: 2000,
+});
+reportDb.on('error', (error) =&gt;
+  console.error('report_db_lost', error.message));</pre>
+<p><code>max: 4</code> membuat laporan kelima mengantre di setiap aplikasi, alih-alih membuat semua laporan sama-sama lambat. Setelah dua detik menunggu, permintaan itu gagal dan halamannya meminta staf mencoba lagi. Semua laporan lewat satu fungsi:</p>
+<pre>// src/reports/query-report.ts
+const MAX_LAG_SECONDS = 60;
+const RECOVERY_CONFLICT = '40001';
+
+export async function queryReport(
+  sql: string, values: unknown[] = [], attempts = 2,
+) {
+  try {
+    const beat = await reportDb.query(`
+      SELECT beat_at, extract(epoch FROM
+        clock_timestamp() - beat_at)::float8 AS lag
+      FROM reporting.heartbeat`);
+    const { beat_at, lag } = beat.rows[0];
+    const { rows } = await reportDb.query(sql, values);
+    return {
+      rows,
+      asOf: beat_at as Date,
+      isStale: lag &gt; MAX_LAG_SECONDS,
+    };
+  } catch (error) {
+    const { code } = error as { code?: string };
+    if (code === RECOVERY_CONFLICT &amp;&amp; attempts &gt; 1) {
+      return queryReport(sql, values, attempts - 1);
+    }
+    throw error;
+  }
+}</pre>
+<p>Tiga keputusan ada di sana:</p>
+<ul>
+<li><b>Pemanggil memilih dengan sengaja.</b> Laporan memanggil <code>queryReport</code>, kode lain memakai <code>db</code>. Alat yang mengirim setiap <code>SELECT</code> ke replica secara otomatis tidak tahu mana yang boleh basi.</li>
+<li><b>Umur data ikut dikirim.</b> <code>asOf</code> dibaca sebelum laporannya, jadi isinya tidak lebih tua dari itu. Halaman menulis "Data sampai 10.31 WIB", dan jika <code>isStale</code>, "Data sedang tertinggal".</li>
+<li><b>Tidak ada cadangan ke primary.</b> Saat kami mematikan replica, laporan gagal dan halamannya cukup menulis "Laporan sedang tidak tersedia". Kalau laporan dialihkan ke <code>db-1</code>, masalah awal kembali tepat saat sistem sedang terganggu.</li>
+</ul>
+<p>Hasilnya setelah laporan pindah, dengan delapan layar yang sama dan query setahun yang sama:</p>
+<div class="scroll"><table>
+<tr><th>Laporan berjalan di</th><th>Checkout, nilai tengah</th><th>Checkout, p99</th><th>Lama laporan</th></tr>
+<tr><td>Tidak ada laporan</td><td>1,9 ms</td><td>10 ms</td><td>-</td></tr>
+<tr><td><code>db-1</code>, bersama checkout</td><td>73 ms</td><td>403 ms</td><td>49 detik</td></tr>
+<tr><td><code>db-2</code>, replica</td><td>2,3 ms</td><td>244 ms</td><td>51 detik</td></tr>
+</table></div>
+<p>Nilai tengah checkout kembali seperti tanpa laporan. p99-nya belum. Kemungkinan karena di uji kami kedua server berbagi CPU dan disk satu laptop, tetapi kami tidak bisa membuktikannya. Di server yang benar-benar terpisah, perebutan itu tidak ada, tetapi ukurlah sendiri sebelum percaya. Halaman produk membaik di kedua ukuran: p99-nya 5 ms tanpa laporan, 93 ms saat laporan di <code>db-1</code>, dan 15 ms saat laporan di <code>db-2</code>.</p>
+<p>Namun, <b>laporannya tidak menjadi cepat</b>, karena delapan layar masih berebut dua CPU di <code>db-2</code>. Replica memindahkan beban, bukan menguranginya. Itulah mengapa tabel ringkasan tetap dipakai untuk layar yang selalu menanyakan hal yang sama. Tabel itu diisi di <code>db-1</code> setiap malam, karena replica tidak bisa ditulis.</p>
+
+<h3 id="k-batal">Query panjang yang dibatalkan di replica</h3>
+<p>Hari pertama memakai replica, keuangan menerima pesan ini di tengah laporan:</p>
+<pre>ERROR:  canceling statement due to conflict with recovery
+DETAIL:  User query might have needed to see row versions
+         that must be removed.</pre>
+<p>Penyebabnya begini. <code>UPDATE</code> di PostgreSQL menyimpan versi baru dan meninggalkan versi lama, lalu <code>VACUUM</code> membersihkan yang lama. Di primary, <code>VACUUM</code> membiarkan versi yang masih dibutuhkan query lain. Namun, primary tidak tahu ada laporan yang berjalan di replica. Perintah pembersihan ikut terkirim lewat WAL, dan replica harus memilih: menunda WAL, atau membatalkan laporan.</p>
+<p>Bawaannya, replica menunda paling lama 30 detik (<code>max_standby_streaming_delay</code>), lalu membatalkan. Tabelnya tidak harus tabel yang dibaca laporan. Dalam uji, laporannya hanya membaca pesanan, sedangkan yang dibersihkan adalah stok. Mengubah struktur tabel di primary juga bisa memicunya.</p>
+<p>Kami menjalankan query 60 detik di <code>db-2</code>, lalu mengubah dan membersihkan <code>stock</code> di <code>db-1</code>, dengan tiga pengaturan:</p>
+<div class="scroll"><table>
+<tr><th>Pengaturan di replica</th><th>Query 60 detik</th><th>Umur data di replica</th><th>Akibat di primary</th></tr>
+<tr><td>Bawaan, tunda 30 detik</td><td>Dibatalkan pada detik ke-34</td><td>Naik sampai 32 detik, lalu 2</td><td>Tidak ada</td></tr>
+<tr><td><code>max_standby_streaming_delay = 15min</code></td><td>Selesai</td><td>Naik sampai 51 detik</td><td>Tidak ada</td></tr>
+<tr><td><code>hot_standby_feedback = on</code></td><td>Selesai</td><td>Tetap 2 detik</td><td>1.000 versi lama belum bisa dibersihkan</td></tr>
+</table></div>
+<p><b><code>hot_standby_feedback</code></b> membuat replica memberi tahu primary query apa yang masih berjalan, sehingga primary menunda pembersihannya. Toko memilih ini karena umur datanya tetap muda. Bayarannya, tabel di primary bisa membengkak selama ada laporan panjang. Karena itu <code>shop_report</code> diberi <code>statement_timeout</code> 5 menit: tidak ada laporan yang boleh menahan pembersihan lebih lama dari itu.</p>
+<p>Batas 30 detik tadi juga bukan jatah setiap query. Ia dihitung sejak WAL diterima. Jika satu query sudah menghabiskannya, query berikutnya langsung dibatalkan. Pengaturan apa pun yang dipilih, pembatalan masih bisa terjadi, dan kode error-nya <code>40001</code>. Laporan hanya membaca, jadi aman diulang. Itulah yang dilakukan <code>queryReport</code>: dalam uji, query 45 detik dibatalkan, diulang, dan selesai setelah 79 detik.</p>
+
+<h3 id="k-failover">Failover: replica menjadi primary</h3>
+<p>Suatu malam <code>db-1</code> mati dan tidak bisa dinyalakan. Data ada di <code>db-2</code>. Menjadikan replica sebagai primary baru disebut <b>failover</b>, dan perintahnya disebut <b>promote</b>. PostgreSQL tidak melakukannya sendiri: ia tidak memeriksa apakah primary mati, dan tidak memindahkan alamat aplikasi.</p>
+<p>Kami melatihnya di server uji. Jaringan <code>db-2</code> diputus enam detik selagi pesanan masuk, lalu <code>db-1</code> dimatikan paksa:</p>
+<pre>-- pesanan terakhir di db-1 sebelum mati:  6222055
+-- pesanan terakhir yang sampai ke db-2:   6221948
+toko=# SELECT pg_promote();
+ t
+Time: 101.803 ms
+toko=# SELECT pg_is_in_recovery();
+ f</pre>
+<p>Promosinya hanya 0,1 detik. Harganya ada di dua baris pertama: <b>107 pesanan hilang</b>, padahal semuanya sudah dijawab "berhasil". Itulah arti asinkron. Tanpa gangguan jaringan, yang hilang biasanya jauh lebih sedikit, tetapi tidak dijamin nol. Pesanan yang hilang dicari lewat catatan penyedia pembayaran.</p>
+<p>Urutan lengkapnya, sebagai panduan tertulis:</p>
+<ol>
+<li><b>Pastikan <code>db-1</code> benar-benar mati</b>, bukan hanya tidak terlihat dari komputermu.</li>
+<li><b>Kunci <code>db-1</code> agar tidak bisa kembali</b>: matikan servernya lewat panel penyedia, dan tutup port database-nya di firewall.</li>
+<li>Catat posisi terakhir <code>db-2</code> dengan <code>SELECT pg_last_wal_replay_lsn();</code>.</li>
+<li>Jalankan <code>SELECT pg_promote();</code> di <code>db-2</code>.</li>
+<li>Arahkan <code>DATABASE_URL</code> ke <code>db-2</code>, dan nyalakan ulang aplikasi serta pekerja latar.</li>
+<li>Matikan laporan sementara, karena <code>db-2</code> kini melayani checkout.</li>
+<li>Periksa satu pesanan uji, backup, dan jadwal malam. Semuanya harus berjalan di primary yang baru.</li>
+<li>Buat replica baru, lalu cari pesanan yang hilang.</li>
+</ol>
+<p>Setelah langkah 4, toko hanya punya satu database. Server lama <b>dibuat ulang sebagai replica</b> dengan <code>pg_basebackup</code> dari primary baru, ke folder data yang kosong. Alat <code>pg_rewind</code> bisa mempercepatnya untuk database besar, tetapi harus disiapkan sejak awal. Dalam uji kami, ia menolak karena <code>wal_log_hints</code> belum menyala. Simpan dulu isi <code>db-1</code> yang lama, karena hanya di sana 107 pesanan itu masih ada.</p>
+
+<h3 id="k-dua-primary">Bahaya dua primary</h3>
+<p>Bagaimana kalau langkah 2 dilewati? Kami menyalakan <code>db-1</code> lagi setelah <code>db-2</code> dipromosikan. Ia tidak tahu apa yang terjadi, menyala sebagai primary, dan siap menerima pesanan. Inilah <b>split-brain</b>: dua database sama-sama merasa sebagai yang utama. Lalu kami membuat satu pesanan di <code>db-2</code>:</p>
+<pre>-- di db-2, primary baru
+   id    | customer_id | total
+---------+-------------+--------
+ 6221979 |           3 | 120000
+
+-- di db-1, primary lama
+   id    | customer_id | total
+---------+-------------+-------
+ 6221979 |       47358 | 24000</pre>
+<p>Satu nomor pesanan, dua pelanggan, dua jumlah uang. Selama sebagian aplikasi menulis ke <code>db-1</code> dan sebagian ke <code>db-2</code>, stok berkurang di dua tempat dan setiap menit menambah data yang bertentangan. PostgreSQL tidak punya cara menggabungkannya kembali. Orang yang harus memilih, baris demi baris.</p>
+<p>Karena itu primary lama harus <b>dipagari</b> (fencing) sebelum promosi. Dokumentasi PostgreSQL menyebutnya STONITH, "tembak server yang satunya di kepala". Kedengarannya kasar, tetapi database yang mati sepuluh menit lebih mudah dipulihkan daripada dua database yang sama-sama hidup.</p>
+<p>Failover otomatis lebih sulit daripada kelihatannya. Jika <code>db-2</code> tidak bisa menghubungi <code>db-1</code>, ia tidak tahu apakah <code>db-1</code> mati atau jaringan di antara mereka yang putus. Dibutuhkan pihak ketiga untuk memutuskan. Alat seperti Patroni memakai penyimpanan bersama di beberapa server untuk itu. Toko memilih promosi manual oleh Bayu, dengan panduan di atas dan latihan berkala.</p>
+<div class="quote"><b>Bayu <span>DevOps</span></b>Pukul tiga pagi, orang cenderung langsung mengetik <code>pg_promote</code>. Jadi langkah pertama di panduan adalah mematikan <code>db-1</code>, dan harus dicentang sebelum membaca langkah berikutnya.</div>
+
+<h3 id="k-backup">Replica bukan backup</h3>
+<p>Replica menyalin semua perubahan, termasuk yang salah. Di server uji, kami menghapus satu pesanan di primary. Satu detik kemudian, pesanan itu juga tidak ada di replica. Di <a href="19-backup-database.html">pelajaran 19</a>, hal yang sama terjadi pada <code>TRUNCATE</code>.</p>
+<div class="scroll"><table>
+<tr><th>Kejadian</th><th>Replica</th><th>Backup</th></tr>
+<tr><td>Server database rusak</td><td>Siap dalam hitungan menit</td><td>Dipulihkan dalam hitungan jam</td></tr>
+<tr><td>Salah hapus, atau bug yang merusak data</td><td>Ikut rusak</td><td>Bisa kembali ke sebelum kejadian</td></tr>
+<tr><td>Penyerang mengunci semua server yang tersambung</td><td>Ikut terkunci</td><td>Selamat, jika disimpan terpisah</td></tr>
+</table></div>
+<p>PostgreSQL punya <code>recovery_min_apply_delay</code>, yang membuat replica sengaja tertinggal, misalnya satu jam. Itu memberi waktu untuk membatalkan kesalahan, tetapi replica seperti itu tidak cocok untuk laporan dan tetap bukan pengganti backup. Backup seluruh sistem dibahas di <a href="48-backup-sistem.html">pelajaran 48</a>.</p>
+
+<h3 id="k-tulis">Replica tidak menambah kapasitas tulis</h3>
+<p>Setiap pesanan tetap ditulis di <code>db-1</code>, lalu ditulis lagi di <code>db-2</code>. Kami mengirim checkout sebanyak mungkin dari 16 koneksi, dengan dan tanpa replica, dua kali:</p>
+<div class="scroll"><table>
+<tr><th>Checkout per detik</th><th>Putaran 1</th><th>Putaran 2</th></tr>
+<tr><td>Replica hidup</td><td>3.510</td><td>2.990</td></tr>
+<tr><td>Replica mati</td><td>3.483</td><td>3.058</td></tr>
+</table></div>
+<p>Tidak ada bedanya. Sepuluh replica pun tidak menambah satu pesanan per detik, dan setiap replica menyimpan salinan penuh datanya. Jadi replica juga tidak menolong saat data tidak muat lagi di satu server. OpenAI menulis bahwa mereka melayani ratusan juta pengguna dengan satu primary dan hampir 50 replica, dan yang membatasi mereka justru penulisan.</p>
+<p>Untuk toko, batas itu masih jauh. 10.000 pesanan sehari rata-rata hanya satu pesanan setiap 9 detik. Kapan penulisan atau ukuran data menjadi masalah dihitung di <a href="../index.html#p46">pelajaran 46</a>.</p>
+
+<h3 id="k-biaya">Biaya: jawaban untuk Bu Ratna</h3>
+<div class="scroll"><table>
+<tr><th>Susunan</th><th>Per bulan</th><th>Yang didapat</th></tr>
+<tr><td>Sekarang, satu server database</td><td>Rp9,4 juta</td><td>Laporan berebut CPU dengan checkout</td></tr>
+<tr><td><b>Ditambah satu replica</b></td><td><b>Rp13,9 juta</b></td><td>Laporan terpisah, dan ada calon pengganti <code>db-1</code></td></tr>
+<tr><td>Ditambah dua replica</td><td>Rp18,4 juta</td><td>Laporan tetap jalan saat <code>db-2</code> menggantikan <code>db-1</code></td></tr>
+</table></div>
+<p class="note"><b>Asal angka</b>: estimasi cerita. Satu server database 16 GB dihitung $244,35 atau Rp4,5 juta per bulan, dengan kurs Rp18.442 per dolar. Replica dihitung seharga primary. Pajak dan tenaga orang belum termasuk.</p>
+<p>Bu Ratna menyetujui satu replica. Tambahannya Rp4,5 juta sebulan, sekitar 0,01% dari omzet Rp45 miliar. Ada juga biaya yang tidak tertulis di tagihan: Bayu mendapat satu server lagi untuk diperbarui, dipantau, dan dilatih. Jangan menghemat dengan server yang jauh lebih kecil. Replica harus menerapkan semua tulisan primary sambil melayani laporan, dan suatu hari mungkin harus menggantikannya.</p>
+<p>Satu catatan untuk nanti: jika <code>db-1</code> mati, <code>db-2</code> mengambil alih, dan laporan berhenti sampai ada replica baru. Keuangan sudah menyetujuinya.</p>
+
+<h3 id="k-pantau">Pemantauan</h3>
+<p>Replica yang rusak tidak mengganggu pembeli, jadi tidak ada yang mengeluh. Keuangan hanya melihat angka lama. Tambahkan pemeriksaan ini ke metrik dari pelajaran 25:</p>
+<div class="scroll"><table>
+<tr><th>Yang diawasi</th><th>Diperiksa di</th><th>Peringatan jika</th></tr>
+<tr><td>Umur <code>reporting.heartbeat</code></td><td>Replica</td><td>Lebih dari 60 detik selama 5 menit</td></tr>
+<tr><td>Jumlah baris <code>streaming</code> di <code>pg_stat_replication</code></td><td>Primary</td><td>Kurang dari 1 selama 5 menit</td></tr>
+<tr><td>WAL yang ditahan slot</td><td>Primary</td><td>Lebih dari 10 GB, separuh dari batasnya</td></tr>
+<tr><td><code>confl_snapshot</code> di <code>pg_stat_database_conflicts</code></td><td>Replica</td><td>Terus naik: laporan sering dibatalkan</td></tr>
+<tr><td>CPU, memori, dan sisa disk</td><td>Keduanya</td><td>Sama seperti server database lain</td></tr>
+<tr><td>Hasil <code>pg_is_in_recovery()</code></td><td>Keduanya</td><td>Tidak tepat satu primary</td></tr>
+</table></div>
+<p>WAL yang ditahan slot dibaca seperti ini. Saat jaringan replica putus dalam uji tadi:</p>
+<pre>toko=# SELECT slot_name, active, wal_status,
+         pg_size_pretty(pg_wal_lsn_diff(
+           pg_current_wal_lsn(), restart_lsn)) AS retained
+       FROM pg_replication_slots;
+ slot_name | active | wal_status | retained
+-----------+--------+------------+----------
+ db_2      | f      | reserved   | 6405 kB</pre>
+<p>Setelah jaringannya tersambung lagi, replica mengejar sendiri dalam beberapa detik, karena slot menyimpan WAL yang terlewat. Jika <code>wal_status</code> menjadi <code>lost</code>, WAL-nya sudah dibuang dan replica harus dibuat ulang.</p>
+
+<h3 id="k-hasil">Yang berubah di Sudut Dapur</h3>
+<ul>
+<li>Delapan layar keuangan membaca <code>sales_daily</code>, berisi angka sampai kemarin. Laporan bulanan dibuat malam hari.</li>
+<li>Angka hari ini dan pertanyaan yang berganti-ganti dijalankan lewat <code>queryReport</code> di <code>db-2</code>, dengan jam data tertulis di atasnya.</li>
+<li>Katalog, checkout, akun, dan antrean tetap membaca <code>db-1</code>.</li>
+<li>Ada panduan failover, dilatih di server uji setiap tiga bulan.</li>
+</ul>
+<p>Replica dilepas lagi jika laporannya ternyata cukup dilayani tabel ringkasan. Data warehouse baru dipertimbangkan saat laporan harus menggabungkan data dari banyak sistem, bukan hanya database toko.</p>
+<details class="ref"><summary>Rujukan bagian ini</summary><p class="note">Primary, standby, sinkron, dan asinkron: <a href="https://www.postgresql.org/docs/17/high-availability.html">PostgreSQL 17, High Availability</a>. Streaming replication, slot, dan mode sinkron: <a href="https://www.postgresql.org/docs/17/warm-standby.html">Log-Shipping Standby Servers</a>. Perintah yang ditolak dan query yang dibatalkan: <a href="https://www.postgresql.org/docs/17/hot-standby.html">Hot Standby</a>. Failover dan STONITH: <a href="https://www.postgresql.org/docs/17/warm-standby-failover.html">Failover</a>. Pengaturan: <a href="https://www.postgresql.org/docs/17/runtime-config-replication.html">Replication settings</a>. Mengukur lag: <a href="https://www.postgresql.org/docs/17/monitoring-stats.html">Monitoring statistics</a>. Membuat replica: <a href="https://www.postgresql.org/docs/17/app-pgbasebackup.html">pg_basebackup</a> dan <a href="https://www.postgresql.org/docs/17/app-pgrewind.html">pg_rewind</a>. Failover otomatis: <a href="https://patroni.github.io/latest/">Patroni</a>. Salah server: <a href="https://about.gitlab.com/blog/postmortem-of-database-outage-of-january-31/">GitLab, Postmortem of database outage</a>. Satu primary dengan banyak replica: <a href="https://openai.com/index/scaling-postgresql/">OpenAI, Scaling PostgreSQL</a>. Angka uji: hasil uji materi ini.</p></details>
+</section>
+
+<section id="kuis"><h2>Kuis</h2>
+<script type="application/json">
+[
+["Laporan dan checkout tidak menyentuh baris yang sama. Mengapa checkout tetap melambat?",["Laporan mengunci tabel pesanan","Keduanya berebut CPU di server yang sama","Checkout menunggu laporan selesai ditulis"],1,"Tidak ada kunci yang bentrok. Laporan memakai CPU yang juga dibutuhkan checkout."],
+["Pertanyaan laporannya selalu sama, dan angka sampai kemarin sudah cukup. Apa yang dicoba lebih dulu?",["Tabel ringkasan yang diisi malam hari","Satu replica untuk laporan","Data warehouse"],0,"Tanpa server baru, dan jutaan baris menjadi ribuan."],
+["Query laporan dibuat empat kali lebih cepat, tetapi checkout tetap lambat. Mengapa?",["Index-nya belum dipakai checkout","Query yang cepat mengunci lebih banyak baris","Layar segera meminta lagi, jadi CPU tetap penuh"],2,"Lama satu query turun, tetapi jumlahnya naik. Yang menentukan adalah total pekerjaan."],
+["Kapan satu replica untuk laporan mulai sepadan?",["Saat laporannya berat, berganti-ganti, dan boleh sedikit tertinggal","Saat satu query belum punya index","Saat pesanan yang masuk terlalu banyak untuk ditulis"],0,"Query yang bisa diperbaiki diperbaiki dulu, dan replica tidak menolong penulisan."],
+["Apa beda primary dan replica?",["Primary menyimpan data baru, replica data lama","Primary menerima perubahan, replica hanya bisa dibaca","Primary untuk pembeli, replica untuk staf"],1,"Replica menyalin semua perubahan primary, tetapi tidak menerima perubahan sendiri."],
+["pg_is_in_recovery() menjawab t. Kamu sedang berada di mana?",["Di primary","Di server yang datanya rusak","Di replica"],2,"Server itu sedang mengikuti server lain. Periksa ini sebelum perintah yang berbahaya."],
+["Apa yang dikirim streaming replication?",["Hasil setiap query SELECT","Salinan seluruh tabel setiap menit","Catatan perubahan, yaitu WAL"],2,"WAL yang sama dipakai untuk pulih setelah server mati mendadak."],
+["Laporan butuh index baru. Di mana index itu dibuat?",["Di replica saja","Di primary, lalu ikut tersalin","Di keduanya, satu per satu"],1,"Replica hanya bisa dibaca dan isinya mengikuti primary."],
+["Kamu mengubah pg_hba.conf di primary. Apa yang terjadi di replica?",["Tidak berubah, harus diubah sendiri","Ikut berubah lewat WAL","Replica langsung berhenti"],0,"File pengaturan hanya tersalin saat replica dibuat."],
+["Apa guna replication slot?",["Mempercepat query di replica","Membuat primary menyimpan WAL sampai replica menerimanya","Mengunci replica agar tidak bisa ditulis"],1,"Dengan slot, replica yang mati sebentar bisa mengejar sendiri."],
+["Replica mati seminggu, dan slot tidak diberi batas ukuran. Apa bahayanya?",["Data di primary ikut terhapus","Replica berubah menjadi primary","Disk primary penuh oleh WAL"],2,"WAL terus disimpan untuk replica yang tidak datang. Pasang max_slot_wal_keep_size."],
+["Pada replikasi asinkron, kapan pembeli mendapat jawaban \"berhasil\"?",["Setelah tersimpan di primary","Setelah terlihat di replica","Setelah semua replica menjawab"],0,"Replica menyusul. Itulah sebabnya transaksi terakhir bisa hilang jika primary hancur."],
+["Hanya ada satu replica, modenya sinkron, lalu replica itu mati. Apa yang terjadi pada checkout?",["Berjalan seperti biasa","Berhenti menunggu","Langsung dibatalkan dan tidak tersimpan"],1,"Primary menunggu kabar yang tidak datang. Karena itu mode sinkron biasanya memakai minimal dua replica."],
+["Jaringan replica putus. Di replica, WAL yang diterima sama dengan yang diterapkan. Apa artinya?",["Replica tidak tertinggal","Primary juga berhenti menulis","Belum tentu, replica tidak tahu apa yang belum dikirim"],2,"Dari dalam replica semuanya tampak selesai. Umur heartbeat menunjukkan keadaan sebenarnya."],
+["Mengapa heartbeat ditulis setiap lima detik?",["Agar umur data tetap terukur walaupun tidak ada pesanan","Agar replica tidak mematikan diri","Agar WAL lebih cepat dikirim"],0,"Tanpa heartbeat, sepi dan tertinggal terlihat sama."],
+["Lag hanya beberapa milidetik. Amankah membaca di replica tepat setelah menulis di primary?",["Ya, manusia tidak secepat itu","Tidak, kode bisa membaca sebelum datanya tiba","Ya, PostgreSQL menunggu sendiri"],1,"Dalam uji, lebih dari 90% pembacaan seketika itu masih mendapat nilai lama."],
+["Tika baru memesan dan membuka \"Pesanan saya\". Dari mana halaman itu membaca?",["Dari replica, karena hanya membaca","Dari tabel ringkasan malam","Dari primary"],2,"Orang yang baru menulis harus melihat tulisannya sendiri."],
+["Query mana yang boleh dikirim ke replica?",["Omzet per produk bulan ini","Stok sebelum menerima pesanan","Status bayar sebelum mengembalikan dana"],0,"Dua yang lain dipakai untuk mengambil keputusan, jadi tidak boleh basi."],
+["Apa jawaban replica untuk SELECT ... FOR UPDATE?",["Barisnya dikunci di kedua server","Ditolak, karena mengunci termasuk menulis","Dikirim otomatis ke primary"],1,"PostgreSQL menjawab \"cannot execute SELECT FOR UPDATE in a read-only transaction\"."],
+["Replica mati. Apa yang sebaiknya terjadi pada halaman laporan?",["Laporan dialihkan ke primary","Checkout ikut ditutup sementara","Menulis bahwa laporan sedang tidak tersedia"],2,"Mengalihkannya ke primary mengembalikan masalah awal pada saat terburuk."],
+["Setelah laporan pindah ke replica, apa yang terjadi pada lama laporannya?",["Kurang lebih sama","Menjadi beberapa milidetik","Selalu dua kali lebih lama"],0,"Replica memindahkan beban. Pekerjaan laporannya tetap sama."],
+["Laporan di replica dibatalkan dengan \"conflict with recovery\". Apa sebabnya?",["Laporannya salah menulis nama tabel","Pembersihan dari primary menghapus versi baris yang mungkin masih dibutuhkan","Password replicator sudah kedaluwarsa"],1,"Replica hanya menunda WAL sebentar, lalu memilih mengikuti primary."],
+["Apa bayaran dari hot_standby_feedback = on?",["Data di replica makin tertinggal","Semua laporan dibatalkan setelah 30 detik","Versi baris lama menumpuk di primary selama laporan berjalan"],2,"Karena itu lama laporan tetap dibatasi dengan statement_timeout."],
+["db-1 tidak bisa dihubungi. Apa yang dilakukan sebelum pg_promote() di db-2?",["Memastikan db-1 mati dan tidak bisa kembali","Mengosongkan folder data db-2","Mengarahkan laporan ke db-1"],0,"Kalau db-1 hidup lagi sebagai primary, ada dua database yang menerima pesanan."],
+["Setelah failover asinkron, apa yang harus diperiksa?",["Apakah semua index masih ada","Pesanan terakhir yang mungkin belum sampai ke replica","Apakah stok kembali ke angka awal"],1,"Dalam uji, 107 pesanan yang sudah dijawab berhasil tidak ada di primary baru."],
+["Apa itu split-brain?",["Replica yang tertinggal jauh","Satu tabel yang dibagi ke dua server","Dua database sama-sama menerima perubahan sebagai primary"],2,"Datanya saling bertentangan, dan tidak ada cara otomatis untuk menggabungkannya."],
+["Primary lama hidup lagi setelah failover. Bagaimana memakainya kembali?",["Dibuat ulang sebagai replica dari primary baru","Dinyalakan begitu saja di samping primary baru","Dijadikan primary lagi tanpa menyalin data"],0,"Isinya sudah berbeda. Simpan dulu data lamanya untuk mencari pesanan yang hilang."],
+["Seseorang menghapus tabel yang salah di primary. Apakah replica menolong?",["Ya, replica menyimpan versi kemarin","Tidak, penghapusan ikut tersalin","Ya, jika modenya sinkron"],1,"Replica mengikuti semua perubahan. Yang menolong adalah backup."],
+["Checkout melambat karena terlalu banyak penulisan. Apakah menambah replica menolong?",["Ya, penulisan dibagi rata","Ya, asalkan modenya asinkron","Tidak, semua penulisan tetap di primary"],2,"Setiap replica bahkan harus mengulang semua penulisan itu."],
+["Mengapa replica yang rusak bisa lama tidak ketahuan?",["Pembeli tidak terganggu, jadi tidak ada yang mengeluh","PostgreSQL menyembunyikan error-nya","Replica memperbaiki dirinya setiap malam"],0,"Karena itu umur heartbeat dan jumlah replica yang terhubung diberi alert."],
+["Ulangan pelajaran 25: pg_stat_statements diurutkan menurut apa untuk mencari query yang paling membebani?",["Rata-rata waktunya","Total waktunya","Abjad nama tabelnya"],1,"Query 47 ms yang dijalankan puluhan ribu kali lebih berat daripada satu query 3 detik."],
+["Ulangan pelajaran 25: CPU database hampir penuh, lalu beban naik sedikit. Apa yang terjadi pada waktu tunggu?",["Naik sedikit, sebanding dengan bebannya","Tidak berubah sampai CPU 100%","Bisa melonjak jauh"],2,"Mendekati penuh, antrean tidak sempat habis sebelum permintaan berikutnya datang."],
+["Ulangan pelajaran 26: mengapa index pada created_at tidak menolong laporan setahun?",["Terlalu banyak baris yang memang dibutuhkan","Index tidak bisa dipakai untuk tanggal","Index hanya bekerja di replica"],0,"Index menolong saat yang dicari sedikit. Untuk lebih dari separuh tabel, membaca semuanya lebih murah."]
+]
+</script>
+</section>
+
+<section id="sumber"><h2>Sumber dan lanjutan</h2>
+<p>Baca pengantar <a href="https://www.postgresql.org/docs/17/high-availability.html">PostgreSQL 17, High Availability</a>, lalu <a href="https://www.postgresql.org/docs/17/hot-standby.html">Hot Standby</a> untuk aturan membaca di replica. Untuk kisah nyata, baca <a href="https://about.gitlab.com/blog/postmortem-of-database-outage-of-january-31/">postmortem GitLab</a>. Ketiganya berbahasa Inggris.</p>
+<p>Lanjutan: penulisan dan ukuran data di <a href="../index.html#p46">Keputusan sharding</a>, dan memulihkan seluruh toko di <a href="48-backup-sistem.html">Backup sistem</a>.</p>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+<nav class="pager" aria-label="Pindah pelajaran">
+<a href="44-pemisahan-layanan.html"><span>Sebelumnya</span>44. Pemisahan layanan</a>
+<a href="../index.html#p46"><span>Berikutnya</span>46. Keputusan sharding</a>
+</nav>
+</div>
+</article>
+</body>
+</html>

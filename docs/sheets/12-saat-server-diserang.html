@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Saat server diserang · Lembar Ringkasan</title>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/site.js"></script>
+</head>
+<body class="sheet">
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Lembar Ringkasan · Dari pelajaran <a href="../lessons/50-menahan-serangan.html">50. Menahan serangan</a>, <a href="../lessons/51-memulihkan-sistem.html">51. Memulihkan sistem</a>, <a href="../lessons/52-postmortem.html">52. Postmortem</a></div>
+<h1>Saat server diserang</h1>
+<p class="meta">Menahan (tahap 1-7), memulihkan (8-12), postmortem (13-14). Tahap 5 dimulai sejak awal. Cetak sekarang, dengan nomor telepon tim, penyedia server, dan ahli. <span class="linux-only">Linux</span>: bukan untuk macOS.</p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="tanda"><h2><span class="number">1.</span> <a href="../lessons/50-menahan-serangan.html#k-tanda">Kenali tandanya, lalu telepon</a></h2>
+<ul class="checklist">
+<li>Curigai: file terkunci atau berganti nama, pesan tebusan, backup hilang, log kosong, akun atau login asing.</li>
+<li>Catat jam dan zona waktunya, lalu foto layarnya dengan HP.<span class="warning"><b>Hati-hati:</b> Jangan menyalakan ulang, memperbaiki, atau menghapus apa pun. Bukti bisa hilang.</span></li>
+<li><a href="../lessons/50-menahan-serangan.html#k-peran">Bagi peran</a>: siapa memutuskan, memimpin, mengerjakan, mengabari, dan mencatat. Hentikan semua rilis.</li>
+<li><a href="../lessons/50-menahan-serangan.html#k-jalur">Bicara lewat telepon</a> atau grup baru di HP pribadi. Penyerang mungkin membaca chat dan email kantor.</li>
+</ul>
+</section>
+
+<section id="putus"><h2><span class="number">2.</span> <a href="../lessons/50-menahan-serangan.html#k-isolasi">Putuskan jaringan, biarkan server menyala</a></h2>
+<ul class="checklist">
+<li>Dari perangkat bersih, cabut token penyedia server dan keluarkan semua session lain dari akunnya.</li>
+<li>Lewat firewall penyedia, putuskan semua server terkena sekaligus: tanpa izin masuk, keluar, dan jaringan privat.</li>
+<li><a href="../lessons/50-menahan-serangan.html#k-backup">Matikan kunci akses backup</a>. Jangan mencolokkan disk offline.</li>
+<li>Buktikan: coba tersambung dari luar, dan lihat lalu lintasnya turun ke nol. Sambungan lama bisa bertahan.</li>
+<li><a href="../lessons/50-menahan-serangan.html#k-matikan">Matikan server</a> hanya jika jaringannya tidak bisa diputus. Yang sudah mati jangan dinyalakan lagi.</li>
+</ul>
+<table class="commands">
+<tr><td><code>sudo nft -f isolate.nft</code> <span class="linux-only">Linux</span></td><td>Cadangan jika panel tidak bisa dipakai (<a href="../lessons/50-menahan-serangan.html#k-isolasi">isi file</a>)<span class="warning"><b>Hati-hati:</b> Jalankan dari console penyedia. SSH-mu ikut terputus.</span></td></tr>
+</table>
+</section>
+
+<section id="bukti"><h2><span class="number">3.</span> <a href="../lessons/50-menahan-serangan.html#k-bukti">Simpan bukti</a></h2>
+<ul class="checklist">
+<li>Ambil snapshot disk tiap server dari panel. Beri nama yang jelas, misalnya bukti-db-1-jangan-restore.</li>
+<li>Simpan memori lewat penyedia atau ahli. Salin log terpusat, catatan akun penyedia, dan catatan penyimpanan.</li>
+<li><a href="../lessons/50-menahan-serangan.html#k-catatan">Catat</a> jam, kejadian, siapa, tindakan, dan hasil. Pisahkan yang terlihat dari yang diduga. Jangan hapus baris.</li>
+<li>Kerjakan di salinan. Catat siapa yang memegang aslinya.<span class="warning"><b>Hati-hati:</b> Bukti berisi data pelanggan dan rahasia. Jangan unggah ke chat atau situs umum.</span></li>
+</ul>
+<table class="commands">
+<tr><td><code>sudo sh collect-evidence.sh /mnt/bukti</code> <span class="linux-only">Linux</span></td><td>Catat proses dan sambungan ke disk kosong yang baru dipasang (<a href="../lessons/50-menahan-serangan.html#k-bukti">isi skrip</a>)</td></tr>
+</table>
+</section>
+
+<section id="kritis"><h2><span class="number">4.</span> <a href="../lessons/50-menahan-serangan.html#k-kritis">Tentukan yang kritis, panggil ahli</a></h2>
+<ul class="checklist">
+<li>Tulis sistem yang terkena dan yang sehat. Urutkan layanan yang harus hidup dulu, beserta yang menopangnya.</li>
+<li><a href="../lessons/50-menahan-serangan.html#k-ahli">Panggil ahli</a> jika serangan belum berhenti, bukti atau pintunya belum didapat, atau data mungkin disalin.</li>
+<li><a href="../lessons/50-menahan-serangan.html#k-tebusan">Jangan mengandalkan tebusan</a>. Membayar tidak menjamin data kembali atau tidak disebarkan.</li>
+</ul>
+</section>
+
+<section id="lapor"><h2><span class="number">5.</span> <a href="../lessons/50-menahan-serangan.html#k-lapor">Lapor dan beri kabar</a></h2>
+<ul class="checklist">
+<li>Gangguan serius akibat perbuatan pihak lain: segera lapor ke aparat penegak hukum dan kementerian atau lembaga terkait, pada kesempatan pertama (PP 71/2019 Pasal 24 ayat (3)).</li>
+<li>Pelindungan data pribadi gagal: beri tahu pemilik data dan lembaga secara tertulis, paling lambat 3 x 24 jam (UU 27/2022 Pasal 46). Awal hitungannya tidak disebut, jadi pilih yang paling hati-hati: sejak serangan diketahui.</li>
+<li>Isi minimal: data yang terungkap, kapan dan bagaimana, serta upaya penanganan dan pemulihan.</li>
+<li><a href="../lessons/50-menahan-serangan.html#k-pelanggan">Kabari pelanggan</a>: apa yang terjadi, artinya bagi mereka, yang harus dilakukan, dan jam kabar berikutnya.</li>
+<li>Libatkan penasihat hukum sejak hari pertama. Lembar ini bukan nasihat hukum.</li>
+</ul>
+</section>
+
+<section id="pintu"><h2><span class="number">6.</span> <a href="../lessons/50-menahan-serangan.html#k-pintu">Cari pintu masuk, lalu cabut akses</a></h2>
+<ul class="checklist">
+<li>Telusuri mundur di salinan log, mulai dari login yang berhasil: akun apa, dari alamat mana, dan sejak kapan.</li>
+<li>Buka salinan snapshot hanya untuk dibaca. Cari akun, SSH key, jadwal, dan service yang tidak ada di Git.</li>
+<li><a href="../lessons/50-menahan-serangan.html#k-cabut">Dari perangkat bersih, cabut</a> semua kunci dan session yang bisa dipakai dari luar. Coba lagi: harus ditolak.</li>
+</ul>
+</section>
+
+<section id="syarat"><h2><span class="number">7.</span> <a href="../lessons/50-menahan-serangan.html#k-hasil">Periksa: boleh mulai memulihkan?</a></h2>
+<ul class="checklist">
+<li>Semua sistem yang terkena diketahui dan terputus. Buktinya tersimpan di tempat lain, dengan sidiknya.</li>
+<li>Pintu masuk diketahui, dan tidak akan ada di server baru. Rahasia yang bisa dipakai dari luar terbukti ditolak.</li>
+<li>Ada backup dari sebelum penyerang mencapai produksi, dan masih offline.</li>
+</ul>
+</section>
+
+<section id="bangun"><h2><span class="number">8.</span> <a href="../lessons/51-memulihkan-sistem.html#k-bersih">Bangun lingkungan bersih</a></h2>
+<ul class="checklist">
+<li>Pakai akun penyedia, token, jaringan, dan SSH key baru. Buat server dari kode di Git, lalu pasang pembaruan.<span class="warning"><b>Hati-hati:</b> Jangan menyalin apa pun dari <a href="../lessons/51-memulihkan-sistem.html#k-server">server lama</a>, dan jangan menyambungkan jaringannya.</span></li>
+<li><a href="../lessons/51-memulihkan-sistem.html#k-pintu">Tutup pintu lama</a> sebelum port dibuka: tanpa login password, SSH hanya dari kantor, tanpa kunci admin di server.</li>
+</ul>
+<table class="commands">
+<tr><td><code>docker pull postgres@sha256:DIGEST</code></td><td>Unduh <a href="../lessons/51-memulihkan-sistem.html#k-image">image</a> dengan digest dari catatan yang tepercaya</td></tr>
+</table>
+</section>
+
+<section id="backup"><h2><span class="number">9.</span> <a href="../lessons/51-memulihkan-sistem.html#k-periksa">Pilih backup yang terbukti sehat</a></h2>
+<ul class="checklist">
+<li><a href="../lessons/51-memulihkan-sistem.html#k-waktu">Perkirakan waktu infeksi</a>. Jika ragu, mundur ke sebelum tanda paling awal. Terbaru belum tentu benar.</li>
+<li>Salin disk offline dulu, lalu periksa salinannya di container tanpa jaringan (--network none).</li>
+<li>Pulihkan di sana. Cocokkan jumlah, pembayaran di penyedia, struktur tabel, dan daftar akun staf.</li>
+</ul>
+<table class="commands">
+<tr><td><code>sha256sum --quiet -c SHA256SUMS</code> <span class="linux-only">Linux</span></td><td>Periksa sidik; tanpa pesan berarti semua cocok</td></tr>
+<tr><td><code>pg_restore -f /dev/null toko.dump</code></td><td>Baca dump sampai akhir tanpa memulihkan</td></tr>
+</table>
+</section>
+
+<section id="pulih"><h2><span class="number">10.</span> <a href="../lessons/51-memulihkan-sistem.html#k-pulih">Pulihkan dan ganti semua rahasia</a></h2>
+<ul class="checklist">
+<li>Pulihkan ke database kosong (<a href="10-backup-dan-pemulihan-database.html">perintahnya di lembar 10</a>), lalu samakan jumlahnya dengan hasil pemeriksaan.</li>
+<li><a href="../lessons/51-memulihkan-sistem.html#k-rahasia">Ganti setiap rahasia</a> yang pernah ada di server lama. Hapus semua session. Buktikan yang lama ditolak.</li>
+</ul>
+</section>
+
+<section id="cocok"><h2><span class="number">11.</span> <a href="../lessons/51-memulihkan-sistem.html#k-cocok">Cocokkan data</a></h2>
+<ul class="checklist">
+<li><a href="../lessons/51-memulihkan-sistem.html#k-pesanan">Masukkan pesanan yang hilang</a> dari catatan penyedia pembayaran, email, kurir, gudang, lalu pembeli.</li>
+<li>Statusnya pending_payment, lalu cocokkan pembayaran, lalu terapkan daftar kurir. Hitung ulang stok.</li>
+<li><a href="../lessons/51-memulihkan-sistem.html#k-hapus">Ulangi penghapusan data</a> yang pernah diminta pelanggan, sampai tidak ada yang menunggu.</li>
+</ul>
+<table class="commands">
+<tr><td><code>SELECT setval('orders_id_seq', 6060000);</code></td><td>Lompati nomor yang pernah dipakai; ulangi di penghitung lain</td></tr>
+</table>
+</section>
+
+<section id="buka"><h2><span class="number">12.</span> <a href="../lessons/51-memulihkan-sistem.html#k-buka">Buka bertahap, lalu nyatakan pulih</a></h2>
+<ul class="checklist">
+<li>Urutannya: gudang, katalog, checkout dari kantor, checkout semua orang, pekerja latar. Siapkan cara mundur.</li>
+<li>Periksa isi tabel jobs sebelum menyalakan pekerja latar. Hapus tugas untuk pesanan lama.</li>
+<li>Buat backup baru, lalu buktikan bisa dipulihkan. <a href="../lessons/51-memulihkan-sistem.html#k-pantau">Pantau ketat</a> selama dua minggu, dengan jaga bergantian.</li>
+<li><a href="../lessons/51-memulihkan-sistem.html#k-selesai">Selesai jika</a> semua layanan di tempat baru, pintu lama tertutup, rahasia lama ditolak, pesanan cocok, surat ke pelanggan terkirim, 48 jam tanpa tanda serangan, dan pemilik toko menyatakannya.</li>
+</ul>
+</section>
+
+<section id="postmortem"><h2><span class="number">13.</span> <a href="../lessons/52-postmortem.html#k-rapat">Tulis postmortem</a></h2>
+<ul class="checklist">
+<li>Paling lambat lima hari kerja setelah pulih. Tunjuk satu pemilik dokumen, dan kirim garis waktunya sebelum rapat.</li>
+<li><a href="../lessons/52-postmortem.html#k-blameless">Tanpa menyalahkan</a>: tanyakan "apa yang kamu lihat saat itu?", bukan "siapa?".</li>
+<li>Tulis <a href="../lessons/52-postmortem.html#k-garis">garis waktu dengan bukti</a>, <a href="../lessons/52-postmortem.html#k-dampak">dampak dalam angka</a>, dan <a href="../lessons/52-postmortem.html#k-baik">yang hanya beruntung</a>.</li>
+<li>Pisahkan <a href="../lessons/52-postmortem.html#k-akar">pemicu, akar masalah, dan faktor pendukung</a>. Jangan berhenti di "kurang teliti".</li>
+</ul>
+</section>
+
+<section id="tindakan"><h2><span class="number">14.</span> <a href="../lessons/52-postmortem.html#k-tindakan">Perbaiki dan tindak lanjuti</a></h2>
+<ul class="checklist">
+<li>Tiap tindakan punya masalah yang dijawab, hasil yang bisa diperiksa, satu pemilik, tenggat, dan prioritas.</li>
+<li><a href="../lessons/52-postmortem.html#k-pilih">Menjelang tenggat besar</a>, pilih yang menutup jalan serangan, sempat diuji, aman jika gagal, dan mudah dibatalkan.</li>
+<li><a href="../lessons/52-postmortem.html#k-bagikan">Bagikan hasilnya</a> sesuai pembacanya, tanpa rahasia, data pelanggan, atau celah yang belum ditutup.</li>
+<li><a href="../lessons/52-postmortem.html#k-panduan">Perbarui panduan</a> dan latih. <a href="../lessons/52-postmortem.html#k-tindaklanjut">Bacakan yang terlambat</a> setiap minggu, dan tinjau hasilnya sebulan kemudian.</li>
+</ul>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+</div>
+</article>
+</body>
+</html>

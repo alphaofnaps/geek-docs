@@ -146,7 +146,7 @@ Pesanan     5.000 x 20% / 3.600 x 3  = 0,8</pre>
 <tr><td><b>Jeda berpikir</b></td><td>Pembeli membaca beberapa detik di antara dua halaman</td><td>Penting jika kamu meniru satu orang dari awal sampai akhir, misalnya karena ada login</td></tr>
 </table></div>
 <p>Skrip kita tidak meniru perjalanan satu orang. Setiap permintaan berdiri sendiri, dan campurannya mengikuti log. Itu cukup karena toko belum punya akun, dan server tidak mengingat pembeli di antara dua halaman. Setelah ada <a href="35-login-dan-session.html">login</a>, skripnya perlu masuk, membuka beberapa halaman dengan jeda, lalu memesan.</p>
-<p>Porsi "separuh ke produk promo" adalah dugaan. Kalau ada log promo lalu, hitung dari sana. Gambar juga tidak ikut diuji di sini, karena bebannya dibaca dari log aplikasi. Kalau gambar masih dikirim server yang sama, tambahkan.</p>
+<p>Porsi "separuh ke produk promo" adalah dugaan. Kalau ada log promo lalu, hitung dari sana. Foto produk sengaja tidak diuji, karena <a href="28-menyimpan-file.html">penyimpanan file dan CDN</a> yang mengirimnya, bukan server toko, dan keduanya milik orang lain.</p>
 
 <h3 id="k-lingkungan">Lingkungan dan data uji</h3>
 <p>Hasil uji hanya berlaku untuk lingkungan yang diuji. Staging toko tidak bisa dipakai. Seperti ditulis di <a href="18-rilis-dan-rollback.html">pelajaran 18</a>, staging berbagi prosesor dengan production, jadi mengujinya sama dengan membebani toko.</p>
@@ -421,7 +421,7 @@ export function checkout() {
 <p>Perhatikan urutannya. p99 katalog melonjak lebih dulu, throughput tertinggal kemudian, dan error baru muncul di 1.960 per detik atau sesudahnya. Saat error muncul, pembeli sudah lama pergi. Itulah mengapa batas lulus tidak cukup berupa "tidak ada error".</p>
 <p>Di luar batas, toko juga tidak kembali sendiri selama bebannya tetap. Antrean dan lonjakan ini sudah dijelaskan di <a href="25-log-metrik-dan-p99.html#k-antre">pelajaran 25</a>.</p>
 <h4>Satu kali uji belum cukup</h4>
-<p>Kami menjalankan stress test yang sama empat kali. p99 katalog di 1.120 per detik adalah 159 ms, <b>3.036 ms</b>, 76 ms, dan 23 ms. Tokonya tidak berubah. Yang berubah adalah laptopnya, karena pekerjaan lain ikut memakai CPU pada uji kedua. Bahkan beban ringan 280 per detik gagal di uji itu.</p>
+<p>Kami menjalankan stress test yang sama empat kali. p99 katalog di 1.120 per detik adalah 159 ms, <b>3.036 ms</b>, 76 ms, dan 23 ms. Tokonya tidak berubah. Kemungkinan besar yang berubah adalah laptopnya: pada uji kedua, pekerjaan lain ikut memakai CPU. Bahkan beban ringan 280 per detik gagal di uji itu.</p>
 <p>Jadi ulangi uji penting paling sedikit tiga kali, dan jangan memilih hasil yang paling bagus. Di halaman ini kami memakai nilai tengahnya. Kalau hasilnya berjauhan, cari dulu apa yang mengganggu. Di server uji, pengganggunya bisa berupa backup, pembaruan otomatis, atau tetangga di mesin yang sama.</p>
 
 <h3 id="k-penuh">Mencari bagian yang penuh lebih dulu</h3>
@@ -523,7 +523,7 @@ Batas   : satu laptop, bukan server toko</pre>
 <tr><td>Cukup, terpakai 21%</td><td>10 ms</td><td>0</td><td>10%</td></tr>
 <tr><td>Dibatasi 10%, terpakai seluruhnya</td><td><b>400 ms</b></td><td><b>979</b></td><td>6%</td></tr>
 </table></div>
-<p>Toko yang sama, beban yang sama, tetapi p99 menjadi empat puluh kali lebih lama. Perhatikan kolom terakhir: aplikasinya santai. Pembeli tiruan kita mengantre di dalam komputernya sendiri, sebelum permintaannya berangkat. Cara membedakannya:</p>
+<p>Toko yang sama, beban yang sama, tetapi p99 menjadi empat puluh kali lebih lama. Perhatikan kolom terakhir: aplikasinya santai. k6 terlambat mengirim dan terlambat membaca jawabannya, lalu menghitung keterlambatannya sendiri sebagai waktu toko. Cara membedakannya:</p>
 <ul>
 <li><b>Lihat CPU alat uji.</b> Dokumentasi k6 menyarankan sisa 20%. Lebih dari 80% berarti angkanya sudah diragukan.</li>
 <li><b>Bandingkan dengan p99 di server.</b> Kalau k6 berkata satu detik, sedangkan metrik aplikasi berkata 5 ms, waktunya hilang di alat uji atau jaringan.</li>
@@ -542,7 +542,7 @@ Batas   : satu laptop, bukan server toko</pre>
 <tr><td>10</td><td>23 ms</td><td>51 MB</td><td>45 MB</td><td>119 MB</td></tr>
 </table></div>
 <p>Dari 176.655 permintaan, tidak ada yang gagal, dan memorinya mendatar. Tetapi sepuluh menit <b>bukan</b> soak test yang sebenarnya. Kebocoran 1 MB per menit baru menghabiskan memori 512 MB setelah tujuh jam lebih. Di server uji, jalankan selama jam ramai promo, misalnya enam jam, atau semalaman. Dokumentasi k6 menyarankan hitungan jam sampai hari.</p>
-<p>Memori yang naik di awal itu wajar, karena program mengisi tempat kerjanya. Yang berbahaya adalah garis yang terus naik dengan kemiringan sama dan tidak pernah mendatar. Hitung juga hal yang tumbuh walaupun tidak bocor:</p>
+<p>Di uji yang lebih lama, memori sering naik di awal. Itu wajar, karena program mengisi tempat kerjanya. Yang berbahaya adalah garis yang terus naik dengan kemiringan sama dan tidak pernah mendatar. Hitung juga hal yang tumbuh walaupun tidak bocor:</p>
 <pre>1 baris log aplikasi              = 243 byte
 560 per detik x 243 byte x 3.600  = 490 MB per jam
 3.333.333 permintaan sehari       = 810 MB per hari promo</pre>

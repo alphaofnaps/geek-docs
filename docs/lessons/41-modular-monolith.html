@@ -44,7 +44,7 @@
 <tr><td><b>Folder menurut jenis file</b></td><td>Semua query di satu folder, semua halaman di folder lain. Mudah ditebak oleh orang baru.</td><td>Satu fitur menyentuh semua folder, dan semua tim bekerja di folder yang sama</td><td>Tidak dipilih. Menata file, bukan batas tim.</td></tr>
 <tr class="ideal"><td><b>Modul per context dengan batas yang diperiksa otomatis</b></td><td>Tiap tim punya tempat sendiri. Isinya bebas diubah selama pintunya tetap, dan pelanggaran ditolak komputer.</td><td>Kode lama harus dipindah bertahap. Rilisnya tetap bersama.</td><td><b>Pilihan ideal</b>, tanpa server baru</td></tr>
 <tr><td><b>Library terpisah</b></td><td>Batasnya tegas, dan tiap bagian punya nomor versi</td><td>Satu perubahan lintas bagian menjadi beberapa rilis library: terbitkan, naikkan versi, lalu pasang. Aplikasinya tetap satu.</td><td>Cocok untuk kode yang dipakai beberapa aplikasi. Toko hanya punya satu.</td></tr>
-<tr><td><b>Langsung microservices</b></td><td>Tiap tim benar-benar bisa merilis sendiri</td><td>Panggilan lewat jaringan, transaction yang terputus, dan banyak hal baru yang harus dijaga. Batas yang salah menjadi mahal dipindah.</td><td>Terlalu dini. Ditimbang dengan benar di <a href="../index.html#p44">pelajaran 44</a>.</td></tr>
+<tr><td><b>Langsung microservices</b></td><td>Tiap tim benar-benar bisa merilis sendiri</td><td>Panggilan lewat jaringan, transaction yang terputus, dan banyak hal baru yang harus dijaga. Batas yang salah menjadi mahal dipindah.</td><td>Terlalu dini. Ditimbang dengan benar di <a href="44-pemisahan-layanan.html">pelajaran 44</a>.</td></tr>
 </table></div>
 <p>Untuk memilih, ajukan tiga pertanyaan:</p>
 <ol>
@@ -532,7 +532,7 @@ GRANT USAGE ON SCHEMA
 SET LOCAL lock_timeout = '2s';
 ALTER TABLE stored_items SET SCHEMA warehouse;
 COMMIT;</pre>
-<p>Isi tabel tidak disalin. Index, constraint, dan sequence-nya ikut pindah, dan izin yang sudah diberikan pada tabelnya tetap berlaku. Perintah ini membutuhkan kunci penuh sebentar. <code>lock_timeout</code> membuatnya menyerah setelah dua detik daripada menahan antrean pembeli; alasannya ada di <a href="../index.html#p23">pelajaran 23</a>.</p>
+<p>Isi tabel tidak disalin. Index, constraint, dan sequence-nya ikut pindah, dan izin yang sudah diberikan pada tabelnya tetap berlaku. Perintah ini membutuhkan kunci penuh sebentar. <code>lock_timeout</code> membuatnya menyerah setelah dua detik daripada menahan antrean pembeli; alasannya ada di <a href="23-mengubah-struktur-tabel.html">pelajaran 23</a>.</p>
 <p>Kami memindahkan sembilan tabel, lalu menjalankan kode <a href="40-domain-driven-design-2.html">pelajaran 40</a> yang tidak diubah sama sekali. Hasilnya sama seperti sebelum pindah. Artinya, versi aplikasi yang lama tetap bisa dipakai kalau rilisnya harus dikembalikan. Tabel <code>customers</code> dibiarkan di <code>public</code>, karena akun adalah bagian umum.</p>
 <p class="note">Pastikan tidak ada dua tabel bernama sama di skema yang berbeda selama <code>search_path</code> masih lebar. PostgreSQL memakai yang pertama ditemukan, tanpa peringatan.</p>
 <h4>Hak akses: penjaga kedua</h4>
@@ -702,7 +702,7 @@ BARU   finance/report.ts: memakai tabel stored_items milik warehouse
 <li>Semua modul memakai versi Node.js dan library yang sama.</li>
 <li>Satu modul tidak bisa diberi server lebih banyak sendirian.</li>
 </ul>
-<p>Sebagian masih bisa diringankan tanpa memecah aplikasi: rilis lebih sering dengan isi lebih sedikit, dan sembunyikan fitur yang belum siap di balik <a href="22-ci-cd.html">feature flag</a>. Rilis yang benar-benar terpisah membutuhkan aplikasi yang terpisah, dengan harga yang tidak kecil. Pertimbangannya ada di <a href="../index.html#p44">pelajaran 44</a>.</p>
+<p>Sebagian masih bisa diringankan tanpa memecah aplikasi: rilis lebih sering dengan isi lebih sedikit, dan sembunyikan fitur yang belum siap di balik <a href="22-ci-cd.html">feature flag</a>. Rilis yang benar-benar terpisah membutuhkan aplikasi yang terpisah, dengan harga yang tidak kecil. Pertimbangannya ada di <a href="44-pemisahan-layanan.html">pelajaran 44</a>.</p>
 <p>Jawaban untuk Dimas: usulnya tidak salah, hanya belum waktunya. Modul dengan pintu yang jelas, tabel sendiri, dan arah yang rapi adalah persiapan yang tetap berguna, baik nanti dipisah maupun tidak. Kalau batasnya salah, sekarang kita cukup memindahkan folder.</p>
 <div class="quote"><b>Bayu <span>DevOps</span></b>Satu aplikasi berarti satu log, satu rilis, dan satu hal yang harus hidup. Selama itu masih cukup, saya tidur lebih nyenyak.</div>
 <h3 id="k-perlu">Kapan belum perlu</h3>
@@ -787,7 +787,7 @@ BARU   finance/report.ts: memakai tabel stored_items milik warehouse
 </section>
 <section id="sumber"><h2>Sumber dan lanjutan</h2>
 <p>Mulai dari <a href="https://shopify.engineering/deconstructing-monolith-designing-software-maximizes-developer-productivity">Shopify, Deconstructing the Monolith</a>, cerita toko online besar yang memilih menata ulang satu aplikasinya. Setelah itu baca <a href="https://www.kamilgrzybek.com/blog/posts/modular-monolith-primer">Kamil Grzybek, Modular Monolith: A Primer</a> untuk pengertiannya langkah demi langkah. Keduanya berbahasa Inggris.</p>
-<p>Event yang tidak boleh hilang dibahas di <a href="42-tabel-antrean-di-postgresql.html">pelajaran 42</a>. Kapan satu modul pantas menjadi aplikasi sendiri dijawab di <a href="../index.html#p44">pelajaran 44</a>.</p>
+<p>Event yang tidak boleh hilang dibahas di <a href="42-tabel-antrean-di-postgresql.html">pelajaran 42</a>. Kapan satu modul pantas menjadi aplikasi sendiri dijawab di <a href="44-pemisahan-layanan.html">pelajaran 44</a>.</p>
 </section>
 <p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
 <nav class="pager" aria-label="Pindah pelajaran">

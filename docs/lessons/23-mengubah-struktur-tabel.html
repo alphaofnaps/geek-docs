@@ -1,0 +1,904 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>23. Mengubah struktur tabel: aplikasi lama dan baru tetap jalan</title>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/site.js"></script>
+</head>
+<body>
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Babak 2: Toko ramai · Pelajaran 23 · Peran Utama: Developer</div>
+<h1>Mengubah struktur tabel: aplikasi lama dan baru tetap jalan</h1>
+<p class="meta">Buka lagi bila perlu: <a href="11-merancang-tabel.html">11. Merancang tabel</a>, <a href="18-rilis-dan-rollback.html">18. Rilis dan rollback</a>, <a href="22-ci-cd.html">22. CI/CD</a></p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="kasus"><h2>Kasus</h2>
+<p>Tahun ke-3. Sejak <a href="21-code-review.html">ongkir dihitung menurut wilayah</a>, setiap pesanan menyimpan wilayah tujuan di kolom <code>orders.region</code>. Bagian keuangan mengira itu wilayah tempat tinggal pembeli, dan laporannya keliru: banyak pesanan luar Jawa adalah hadiah dari pembeli di Jawa. Dimas setuju namanya membingungkan, lalu menggantinya menjadi <code>shipping_region</code>.</p>
+<p>Selasa pukul 09.00 ia mengetik satu perintah di database toko. Perintah itu selesai seketika. Lalu ia menekan tombol rilis untuk versi 1.4.55, yang sudah memakai nama baru:</p>
+<pre>ALTER TABLE orders RENAME COLUMN region TO shipping_region;</pre>
+<p>Selama versi baru belum menyala, semua pesanan gagal. Setelah menyala, toko pulih. Pukul 09.25 ketahuan bahwa versi 1.4.55 punya kesalahan lain: tombol "Pesan" tidak bereaksi di sebagian HP. Bayu menekan rollback ke 1.4.52, sesuai aturan. Laporannya "berhasil", tetapi sejak itu tidak ada satu pun pesanan yang masuk:</p>
+<pre>error: column "region" of relation "orders" does not exist</pre>
+<p>Baru pukul 09.47 Dimas mengembalikan nama kolomnya. Dua puluh dua menit, sekitar sebelas pembeli.</p>
+<ul class="talk">
+<li><b>Bu Ratna</b><span>Hanya ganti nama satu kolom. Mengapa toko saya berhenti menerima pesanan?</span></li>
+<li><b>Dimas</b><span>Perintahnya cepat sekali. Yang salah pasti rilisnya.</span></li>
+<li><b>Sari</b><span>Nama itu dipakai siapa saja? Hanya aplikasi, atau laporan juga?</span></li>
+<li><b>Bayu</b><span>Rollback saya sudah benar. Kenapa versi yang kemarin sehat sekarang tidak bisa jalan?</span></li>
+</ul>
+<p class="note"><b>Asal cerita dan angka</b>: jam, jumlah pembeli, dan hari kerja di halaman ini estimasi cerita. Kerusakannya sungguhan: kami mengulang rilis dan rollback itu di satu laptop, dengan toko dari pelajaran 12 dan skrip rilis dari pelajaran 18, sambil mengirim sekitar sepuluh pesanan per detik.</p>
+</section>
+
+<section id="pilihan"><h2>Pilihan yang tersedia</h2>
+<p>Masalahnya bukan perintah yang lambat. Aplikasi dan tabel berubah pada saat yang berbeda, padahal keduanya harus selalu cocok. Pilihannya diurutkan kira-kira dari yang paling sedikit pekerjaannya. Baris hijau adalah pilihan ideal untuk kasus ini.</p>
+<div class="scroll"><table>
+<tr><th>Pilihan</th><th>Alasan dipilih</th><th>Konsekuensi</th><th>Di kasus ini</th></tr>
+<tr><td><b>Tidak pernah mengganti nama</b></td><td>Tidak ada risiko sama sekali. Penjelasan ditulis di komentar kolom dan di kode.</td><td>Nama yang menyesatkan tetap ada, dan setiap orang baru bisa salah lagi</td><td>Sering kali ini jawaban yang benar. Di sini belum cukup, karena keuangan sudah salah menghitung.</td></tr>
+<tr><td><b>Mengubah langsung lewat <code>psql</code></b></td><td>Satu perintah, selesai seketika</td><td>Tidak tercatat, tidak pernah dicoba di tempat lain, dan versi lama langsung error</td><td>Yang dilakukan Dimas</td></tr>
+<tr><td><b>Mematikan toko sebentar</b></td><td>Tidak ada dua versi yang berjalan bersamaan, jadi kodenya sederhana</td><td>Toko tutup, dan versi lama tetap tidak bisa dipakai lagi saat harus mundur</td><td>Masuk akal untuk alat internal. Untuk toko, jalan mundurnya hilang.</td></tr>
+<tr class="ideal"><td><b>Expand, migrate, contract</b></td><td>Setiap langkah cocok untuk versi sebelum dan sesudahnya. Toko tetap buka, dan selalu bisa mundur satu langkah.</td><td>Tiga atau empat rilis untuk satu nama, dan dua kolom berisi sama selama beberapa minggu</td><td><b>Pilihan ideal</b>: sekitar dua hari kerja, tersebar dalam empat minggu, tagihan tetap</td></tr>
+<tr><td><b>Membuat tabel baru lalu berpindah</b></td><td>Bisa mengubah segalanya sekaligus, misalnya tipe primary key</td><td>Seluruh isi disalin, tulisan baru harus masuk ke dua tabel, dan foreign key ikut dipindah</td><td>Terlalu berat untuk satu kolom. Untuk tabel sangat besar yang harus ditulis ulang.</td></tr>
+</table></div>
+<p>Untuk memilih, ajukan tiga pertanyaan:</p>
+<ol>
+<li>Apa kerugian nyata kalau namanya dibiarkan? Kalau hanya kurang indah, biarkan.</li>
+<li>Apakah versi aplikasi yang sekarang berjalan tetap bisa menyimpan data setelah tabelnya berubah?</li>
+<li>Kalau rilis berikutnya harus dimundurkan, apakah versi lama masih cocok dengan tabelnya?</li>
+</ol>
+</section>
+
+<section id="coba"><h2>Coba yang termurah dulu</h2>
+<p>Yang termurah adalah tidak mengganti apa pun, dan menaruh penjelasannya di tempat orang mencarinya:</p>
+<pre>COMMENT ON COLUMN orders.region IS
+  'Wilayah tujuan kirim, bukan tempat tinggal pembeli';</pre>
+<p>Komentar ini muncul di <code>\d+ orders</code>, tidak mengubah isi tabel, dan tidak mengganggu aplikasi. Untuk kebanyakan nama yang kurang pas, berhentilah di sini. Namun keuangan membuat laporan lewat spreadsheet yang hanya menampilkan nama kolomnya. Komentar itu tidak pernah terlihat.</p>
+<p>Berikutnya, tutup toko sebentar. Kami menghentikan aplikasi, mengganti nama kolom, lalu menyalakan versi baru:</p>
+<div class="scroll"><table>
+<tr><th>Yang diukur</th><th>Ganti nama saat toko buka</th><th>Toko ditutup dulu</th></tr>
+<tr><td>Pesanan gagal saat maju</td><td>Semua, sejak perintah itu sampai versi baru menyala</td><td>Semua, selama 3 detik</td></tr>
+<tr><td>Versi baru</td><td>Jalan</td><td>Jalan</td></tr>
+<tr><td>Rollback ke versi lama</td><td><b>Semua pesanan gagal, 500</b></td><td><b>Semua pesanan gagal, 500</b></td></tr>
+</table></div>
+<p>Tiga detik bisa diterima pada Selasa pagi. Baris terakhir tidak. Menutup toko menyelesaikan saat maju, tetapi jalan mundurnya tetap putus, dan jalan mundur itulah yang dibutuhkan Bayu.</p>
+<p>Jadi yang harus dicari bukan perintah yang lebih cepat, melainkan keadaan tabel yang <b>cocok untuk dua versi sekaligus</b>.</p>
+<div class="quote"><b>Bu Ratna <span>Pemilik toko</span></b>Waktu toko pindah alamat, papan nama di tempat lama tidak langsung saya copot. Dua-duanya terpasang dulu, sampai semua orang tahu jalan yang baru.</div>
+</section>
+
+<section id="konsep"><h2>Konsep: mengubah tabel yang sedang dipakai</h2>
+<div class="scroll"><table>
+<tr><th>Pertanyaan</th><th>Dibahas di</th></tr>
+<tr><td>Bagaimana perubahan tabel dicatat dan dijalankan?</td><td><a href="#k-file">File migrasi</a>, <a href="#k-sekali">Sekali per lingkungan</a>, <a href="#k-pipeline">Migrasi di pipeline</a></td></tr>
+<tr><td>Mengapa versi lama ikut penting?</td><td><a href="#k-dua">Dua versi, satu database</a></td></tr>
+<tr><td>Bagaimana mengubahnya langkah demi langkah?</td><td><a href="#k-tambah">Menambah</a>, <a href="#k-ganti">mengganti nama</a>, <a href="#k-salin">menyalin isi</a>, <a href="#k-hapus">menghapus kolom</a></td></tr>
+<tr><td>Mengapa perintah sesingkat itu bisa menghentikan toko?</td><td><a href="#k-kunci">Kunci tabel</a>, <a href="#k-notnull">NOT NULL</a>, <a href="#k-index">Index</a></td></tr>
+<tr><td>Bagaimana kalau tetap salah?</td><td><a href="#k-coba">Mencoba pada salinan</a>, <a href="#k-backup">Backup</a>, <a href="#k-maju">Memperbaiki maju</a></td></tr>
+</table></div>
+
+<h3 id="k-file">File migrasi: perubahan tabel yang tercatat di Git</h3>
+<p>Kode toko punya riwayat di Git. Tabelnya belum: <code>db/schema.sql</code> hanya menggambarkan toko yang dibuat dari nol. Tidak ada yang mencatat bahwa Selasa pukul 09.00 Dimas mengetik sesuatu di production.</p>
+<p><b>File migrasi</b> adalah file SQL kecil berisi satu perubahan, disimpan di Git, dan diberi nomor urut. Toko menaruhnya di <code>db/migrations/</code>:</p>
+<pre>db/migrations/
+  0001_initial.sql              isi schema.sql selama ini
+  0002_add_shipping_fee.sql
+  0003_add_shipping_region.sql</pre>
+<p>Pindahkan <code>schema.sql</code> menjadi file pertama dengan <code>git mv</code>. Sejak itu tidak ada lagi file yang menggambarkan "keadaan akhir". Keadaan akhir adalah hasil menjalankan semua file dari nomor pertama. Kalau keduanya disimpan, cepat atau lambat isinya berbeda.</p>
+<p>Empat aturan menjaga urutan ini:</p>
+<ul>
+<li><b>Satu file, satu perubahan.</b> Namanya <code>NNNN_kata_kerja_objek.sql</code>, dalam bahasa Inggris seperti nama tabelnya.</li>
+<li><b>File yang sudah digabung ke <code>main</code> tidak pernah diubah.</b> Ada database yang sudah menjalankannya. Kalau isinya salah, tulis file baru yang memperbaikinya.</li>
+<li><b>Nomor baru selalu paling besar.</b> Kalau dua branch sama-sama membuat <code>0004</code>, yang digabung belakangan mengganti nomornya. Aturan "up to date" dari <a href="22-ci-cd.html#k-lindungi">pelajaran 22</a> membuat ini ketahuan sebelum digabung.</li>
+<li><b>Lewat pull request, seperti kode.</b> Pemeriksanya membaca SQL itu dan menanyakan: apakah versi yang sekarang berjalan masih hidup setelah ini?</li>
+</ul>
+<p class="note"><b>Migrasi</b> (migration): satu langkah perubahan struktur atau isi database, yang bisa dijalankan ulang dari awal di database kosong.</p>
+
+<h3 id="k-sekali">Sekali per lingkungan: tabel yang mengingat</h3>
+<p>Perintah <code>ADD COLUMN</code> yang dijalankan dua kali akan gagal. Staging, production, dan database uji juga berada di nomor yang berbeda-beda. Jadi setiap database mencatat sendiri file mana yang sudah dijalankannya, di tabel <code>schema_migrations</code>. Yang menjalankan adalah program pendek ini, <code>src/migrate.ts</code>:</p>
+<pre>// Menjalankan file di db/migrations yang belum tercatat di database.
+//   node src/migrate.ts
+//   node src/migrate.ts --baseline 0001_initial.sql   hanya mencatat
+import { createHash } from "node:crypto";
+import { readdir, readFile } from "node:fs/promises";
+import { setTimeout as sleep } from "node:timers/promises";
+import pg from "pg";
+
+const FOLDER = "db/migrations";
+const baseline = process.argv[2] === "--baseline" ? process.argv[3] : null;
+const db = new pg.Client({
+  connectionString: process.env.MIGRATION_DATABASE_URL,
+});
+
+async function migrate(): Promise&lt;void&gt; {
+  const lock = await db.query("SELECT pg_try_advisory_lock(23) AS free");
+  if (!lock.rows[0].free) throw new Error("Migrasi lain sedang berjalan");
+
+  await db.query(`CREATE TABLE IF NOT EXISTS schema_migrations (
+    name       text PRIMARY KEY,
+    checksum   text NOT NULL,
+    applied_at timestamptz NOT NULL DEFAULT now()
+  )`);
+  const found = await db.query&lt;{ name: string; checksum: string }&gt;(
+    "SELECT name, checksum FROM schema_migrations ORDER BY name",
+  );
+  const applied = new Map(found.rows.map((r) =&gt; [r.name, r.checksum]));
+  const last = found.rows.at(-1)?.name ?? "";
+
+  const files = (await readdir(FOLDER)).filter((f) =&gt; f.endsWith(".sql"));
+  let count = 0;
+  for (const file of files.sort()) {
+    const sql = await readFile(`${FOLDER}/${file}`, "utf8");
+    const checksum = createHash("sha256").update(sql).digest("hex");
+    if (applied.has(file)) {
+      if (applied.get(file) === checksum) continue;
+      throw new Error(`${file} sudah dijalankan, tetapi isinya berubah`);
+    }
+    if (file &lt; last) {
+      throw new Error(`${file} harus bernomor sesudah ${last}`);
+    }
+    const start = performance.now();
+    await apply(file, sql, checksum);
+    const ms = Math.round(performance.now() - start);
+    const result = file === baseline ? "CATAT " : "OK    ";
+    console.log(`${result} ${file} (${ms} ms)`);
+    count++;
+  }
+  console.log(`${count} migrasi baru`);
+}
+
+async function apply(file: string, sql: string, checksum: string) {
+  const record = () =&gt; db.query(
+    "INSERT INTO schema_migrations (name, checksum) VALUES ($1, $2)",
+    [file, checksum],
+  );
+  if (file === baseline) {
+    await record();
+    return;
+  }
+  if (sql.startsWith("-- no-transaction")) {
+    await db.query(sql);
+    await record();
+    return;
+  }
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await db.query("BEGIN");
+      await db.query("SET LOCAL lock_timeout = '2s'");
+      await db.query(sql);
+      await record();
+      await db.query("COMMIT");
+      return;
+    } catch (error) {
+      await db.query("ROLLBACK");
+      const busy = (error as { code?: string }).code === "55P03";
+      if (!busy || attempt === 5) {
+        throw new Error(`${file}: ${(error as Error).message}`);
+      }
+      console.log(`TUNGGU ${file}, tabel sedang dipakai`);
+      await sleep(3000);
+    }
+  }
+}
+
+try {
+  await db.connect();
+  await migrate();
+} catch (error) {
+  console.error(`GAGAL  ${(error as Error).message}`);
+  process.exitCode = 1;
+} finally {
+  await db.end();
+}</pre>
+<div class="scroll"><table>
+<tr><th>Bagian</th><th>Yang dicegah</th></tr>
+<tr><td><code>pg_try_advisory_lock</code></td><td>Dua rilis menjalankan migrasi bersamaan. Yang kedua berhenti dengan <code>Migrasi lain sedang berjalan</code>.</td></tr>
+<tr><td><code>checksum</code>, sidik jari isi file</td><td>File lama yang diam-diam diubah, sehingga staging dan production berbeda</td></tr>
+<tr><td><code>file &lt; last</code></td><td>Nomor yang menyelip di tengah, dari branch yang terlambat digabung</td></tr>
+<tr><td><code>BEGIN</code> dan <code>COMMIT</code> di sekitar tiap file</td><td>Perubahan setengah jadi. Di PostgreSQL, <code>ALTER TABLE</code> bisa dibatalkan bersama catatannya.</td></tr>
+<tr><td><code>lock_timeout</code> dan percobaan ulang</td><td>Toko yang ikut berhenti, dibahas di <a href="#k-kunci">Kunci tabel</a></td></tr>
+<tr><td><code>-- no-transaction</code></td><td>Untuk perintah yang menolak dijalankan di dalam transaction, dibahas di <a href="#k-index">Index</a></td></tr>
+</table></div>
+<p>File yang tercatat di database tetapi tidak ada di folder sengaja dibiarkan. Itu terjadi setelah rollback, saat image lama dijalankan di database yang sudah lebih maju.</p>
+<p>Inilah hasilnya di database kosong, lalu setelah kami mengubah file lama, dan setelah menyelipkan nomor:</p>
+<pre>$ node src/migrate.ts
+OK     0001_initial.sql (58 ms)
+OK     0002_add_shipping_fee.sql (2 ms)
+OK     0003_add_shipping_region.sql (3 ms)
+3 migrasi baru
+$ node src/migrate.ts
+0 migrasi baru
+
+GAGAL  0003_add_shipping_region.sql sudah dijalankan,
+       tetapi isinya berubah
+GAGAL  0005_add_gift_note.sql harus bernomor sesudah
+       0008_drop_region.sql</pre>
+<h4>Database yang sudah berisi</h4>
+<p>Production sudah punya tabel, tetapi belum punya catatan. Menjalankan file pertama akan ditolak dengan <code>relation "products" already exists</code>. Jadi sekali saja, untuk setiap lingkungan yang sudah ada, catat file pertama tanpa menjalankannya. Ini disebut <b>baseline</b>:</p>
+<pre>$ node src/migrate.ts --baseline 0001_initial.sql
+CATAT  0001_initial.sql (5 ms)
+1 migrasi baru</pre>
+<p>Sebelumnya, pastikan isinya memang sama. Buat database kosong, jalankan file pertama di sana, lalu bandingkan strukturnya dengan toko memakai <code>pg_dump --schema-only</code> dan <code>diff</code>. Perbedaan yang muncul adalah perubahan yang dulu diketik orang tanpa dicatat. Masukkan ke <code>0001_initial.sql</code> sebelum baseline.</p>
+<h4>Siapa yang boleh mengubah tabel?</h4>
+<p>Aplikasi masuk ke database sebagai <code>shop_app</code> sejak <a href="19-backup-database.html">pelajaran 19</a>, dan pengguna itu tidak bisa mengubah tabel:</p>
+<pre>toko=&gt; ALTER TABLE orders ADD COLUMN x text;
+ERROR:  must be owner of table orders</pre>
+<p>Biarkan begitu. Migrasi memakai alamat lain, <code>MIGRATION_DATABASE_URL</code>, dengan pengguna <code>postgres</code> yang memiliki tabelnya. Hanya container migrasi yang menerima alamat itu, dan container itu hidup beberapa detik.</p>
+<p class="note"><b>Alat jadi</b>: di tempat kerja kamu akan bertemu Flyway, node-pg-migrate, dbmate, atau migrasi bawaan framework. Cara kerjanya sama: folder berurutan dan tabel catatan. Kami menulis sendiri karena cukup satu file, dan supaya terlihat tidak ada yang ajaib di dalamnya.</p>
+
+<h3 id="k-pipeline">Migrasi di pipeline: tabel dulu, baru aplikasi</h3>
+<p>Migrasi ikut di dalam image, jadi versi aplikasi dan perubahan tabelnya tidak pernah tertukar. Tambahkan satu baris di <code>Dockerfile</code>, sebelum <code>COPY src</code>:</p>
+<pre>COPY db/migrations ./db/migrations</pre>
+<p>Di <code>ops/compose.yaml</code>, tambahkan satu service. <code>profiles</code> membuatnya tidak ikut menyala bersama toko:</p>
+<pre>  migrate:
+    image: toko-app:${APP_VERSION:?}
+    profiles: [migrate]
+    command: node src/migrate.ts
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      MIGRATION_DATABASE_URL: "postgres://postgres:${DB_PASSWORD:?}@db:5432/${MIGRATION_DATABASE:-toko}"</pre>
+<p><code>MIGRATION_DATABASE</code> biasanya kosong, sehingga yang dipakai <code>toko</code>. Nama lain hanya diisi saat <a href="#k-coba">mencoba pada salinan</a>.</p>
+<p>Lalu <code>ops/release.sh</code> dari <a href="18-rilis-dan-rollback.html#k-rilis">pelajaran 18</a> mendapat satu langkah baru, tepat sebelum <code>if run "$version"</code>:</p>
+<pre># Maju: ubah tabel dulu, selagi versi lama masih melayani.
+# Mundur: tabel tidak disentuh.
+newest="$(printf '%s\n' "$previous" "$version" | sort -V | tail -1)"
+if [ "$version" = "$newest" ] &amp;&amp;
+  ! APP_VERSION="$version" docker compose run --rm migrate
+then
+  record "migrasi $version GAGAL, $previous tetap berjalan"
+  exit 1
+fi</pre>
+<p>Urutan ini berlaku di staging dan production, karena keduanya memakai skrip yang sama:</p>
+<ol>
+<li>Image baru diambil. Versi lama tetap melayani.</li>
+<li><b>Migrasi dijalankan oleh image baru.</b> Kalau gagal, perubahannya dibatalkan, rilis berhenti, dan pembeli tidak merasakan apa-apa.</li>
+<li>Aplikasi diganti, lalu smoke test.</li>
+<li>Kalau smoke test gagal, aplikasi kembali ke versi lama. <b>Tabelnya tidak ikut kembali.</b></li>
+</ol>
+<p>Kami mencoba langkah 2 dengan migrasi yang pasti gagal, yaitu mewajibkan <code>shipping_fee</code> yang masih kosong. Skrip berhenti dengan exit code 1, dan ke-79 pesanan yang dikirim selama itu tetap diterima:</p>
+<pre>2026-12-26T09:56:36Z migrasi 1.4.75 GAGAL, 1.4.72 tetap berjalan</pre>
+<p>Lihat langkah 2 dan 4. Di keduanya, versi lama berjalan di atas tabel yang baru. Itu bukan kecelakaan, melainkan bagian dari setiap rilis.</p>
+<p class="note"><b>Kalau aplikasinya dua</b>, seperti nanti di <a href="27-load-balancer.html">Load balancer</a>, server pertama menjalankan migrasinya, dan server kedua hanya menemukan <code>0 migrasi baru</code>. Selama pergantian itu, versi lama dan baru sungguh melayani pembeli bersamaan.</p>
+<h4>Test dan image</h4>
+<p>Dua tempat di <a href="22-ci-cd.html">pelajaran 22</a> masih memuat <code>schema.sql</code>. Keduanya kini menjalankan file migrasi, sehingga file yang salah membuat pull request merah:</p>
+<ul>
+<li><b><code>compose.yaml</code></b>, service <code>db-test</code>: hapus baris <code>volumes</code> yang memasang <code>schema.sql</code>. Di service <code>test</code>, tambahkan <code>MIGRATION_DATABASE_URL</code> dengan nilai yang sama seperti <code>DATABASE_URL</code>, dan ganti perintahnya menjadi <code>sh -c "node src/migrate.ts &amp;&amp; node --test"</code>.</li>
+<li><b><code>ops/try-image.sh</code></b>: ganti perintah yang memuat <code>schema.sql</code> dan <code>seed.sql</code> dengan ini:</li>
+</ul>
+<pre>compose run --rm migrate
+compose exec -T db \
+  psql -q -v ON_ERROR_STOP=1 -U postgres -d toko &lt; db/seed.sql</pre>
+<p>Database kosong di pipeline hanya membuktikan bahwa SQL-nya benar. Ia tidak membuktikan bahwa versi lama masih hidup, atau bahwa perintahnya cepat di tabel besar. Itu diperiksa di staging dan di <a href="#k-coba">salinan data</a>.</p>
+<div class="quote"><b>Bayu <span>DevOps</span></b>Pertama kali, urutannya khusus. Rilis dulu versi yang membawa <code>migrate.ts</code> dan <code>0001</code>, dengan <code>release.sh</code> lama. Lalu pasang <code>compose.yaml</code> dan <code>release.sh</code> yang baru, dan jalankan baseline di staging dan production. Setelah itu baru <code>0002</code> boleh digabung. Kalau terbalik, rilisnya berhenti di <code>0001</code>.</div>
+
+<h3 id="k-dua">Dua versi, satu database: aturan yang menentukan semuanya</h3>
+<p>Aplikasi lama dan baru bertemu tabel yang sama lebih sering daripada dugaan Dimas:</p>
+<ul>
+<li>di antara migrasi dan pergantian aplikasi, pada setiap rilis;</li>
+<li>setelah rollback, kadang berjam-jam;</li>
+<li>saat aplikasinya sudah lebih dari satu dan diganti bergantian, seperti di <a href="27-load-balancer.html">Load balancer</a>;</li>
+<li>pada skrip, laporan, atau worker yang diperbarui belakangan.</li>
+</ul>
+<p>Maka aturannya: <b>setiap keadaan tabel harus cocok untuk versi yang sedang berjalan dan versi sesudahnya</b>. Dengan kata lain, setiap migrasi harus aman untuk kode yang sudah ada di production <i>sebelum</i> migrasi itu.</p>
+<div class="scroll"><table>
+<tr><th>Perubahan</th><th>Aman untuk versi lama?</th><th>Mengapa</th></tr>
+<tr><td>Menambah kolom yang boleh kosong, atau punya <code>DEFAULT</code></td><td>Ya</td><td>Versi lama tidak menyebut kolom itu</td></tr>
+<tr><td>Menambah tabel atau index</td><td>Ya</td><td>Unique index bisa menolak tulisan yang dulu diterima, jadi periksa datanya dulu</td></tr>
+<tr><td>Menambah kolom wajib tanpa <code>DEFAULT</code></td><td>Tidak</td><td><code>INSERT</code> versi lama tidak mengisinya</td></tr>
+<tr><td>Mengganti nama atau menghapus kolom</td><td>Tidak</td><td>Versi lama masih menyebut nama itu</td></tr>
+<tr><td>Memperketat <code>CHECK</code>, atau mengubah tipe</td><td>Biasanya tidak</td><td>Versi lama mungkin masih menulis nilai lama</td></tr>
+<tr><td>Menerima nilai baru di <code>CHECK</code></td><td>Tabelnya ya, aplikasinya belum tentu</td><td>Versi lama bisa membaca nilai yang belum dikenalnya</td></tr>
+</table></div>
+<p>Percobaan versi lama di <a href="18-rilis-dan-rollback.html#k-data">pelajaran 18</a> memberi hasil yang sama. Bedanya, sekarang kita punya cara untuk baris yang "Tidak".</p>
+<p>Yang <b>boleh</b> berubah bebas hanya yang tidak dilihat database. Field <code>region</code> di <code>POST /orders</code> tidak ikut diganti. Nama kolom dan nama field API adalah dua janji kepada pemakai yang berbeda.</p>
+
+<h3 id="k-pola">Expand, migrate, contract: tiga tahap</h3>
+<p>Perubahan yang merusak dipecah menjadi beberapa perubahan yang masing-masing aman. Pola ini bernama <b>parallel change</b>, atau <b>expand, migrate, contract</b>:</p>
+<div class="scroll"><table>
+<tr><th>Tahap</th><th>Yang terjadi</th><th>Bagi pembaca dan penulis kolom</th></tr>
+<tr><td><b>Expand</b>, perluas</td><td>Yang baru ditambahkan di samping yang lama</td><td>Keduanya ada. Versi lama tidak terganggu.</td></tr>
+<tr><td><b>Migrate</b>, pindahkan</td><td>Isi lama disalin, lalu kode dipindah ke yang baru sedikit demi sedikit</td><td>Kode menulis keduanya, sampai tidak ada yang membaca yang lama</td></tr>
+<tr><td><b>Contract</b>, rampingkan</td><td>Yang lama dihapus</td><td>Hanya yang baru yang tersisa</td></tr>
+</table></div>
+<p>Kamu sudah memakai pola ini dua kali: saat <a href="12-merancang-api.html#k-berubah">mengganti nama field API</a>, dan saat <code>priceSummary</code> ditambahkan di samping <code>calculateTotal</code> di <a href="22-ci-cd.html#k-branch">pelajaran 22</a>. Bedanya, tabel punya isi yang harus ikut pindah.</p>
+<p>Tahap contract yang paling sering terlupa. Tulis tiketnya bersamaan dengan tahap expand, seperti tiket penghapus feature flag. Kalau tidak, setahun lagi tabelnya punya dua kolom wilayah, dan tidak ada yang tahu mana yang benar.</p>
+
+<h3 id="k-tambah">Menambah kolom: kosong berarti belum tahu</h3>
+<p>Mulai dari yang paling mudah. Sari sudah lama meminta ongkir disimpan di kolom sendiri. Ini <code>0002_add_shipping_fee.sql</code>:</p>
+<pre>-- NULL berarti ongkirnya belum dicatat, bukan gratis.
+ALTER TABLE orders
+  ADD COLUMN shipping_fee integer CHECK (shipping_fee &gt;= 0);</pre>
+<p>Kami merilisnya sambil terus mengirim pesanan. Migrasi selesai dalam 38 milidetik, dan versi lama tetap menerima pesanan di atas tabel yang baru. Kode yang mengisi kolom ini menyusul di rilis berikutnya.</p>
+<p>Mengapa tidak <code>NOT NULL DEFAULT 0</code>? Secara teknis itu juga aman: sejak PostgreSQL 11, nilai bawaan yang tetap dicatat satu kali, dan baris lama tidak ditulis ulang. Yang salah adalah artinya. Semua pesanan lama akan tertulis "ongkirnya Rp0", padahal kita hanya tidak mencatatnya. <b>Nilai bawaan mengarang jawaban untuk masa lalu.</b> Pakai hanya kalau jawabannya memang benar untuk semua baris lama, misalnya <code>is_gift boolean NOT NULL DEFAULT false</code> untuk fitur yang baru dibuka hari ini.</p>
+<p>Hati-hati dengan nilai bawaan yang berbeda di setiap baris, seperti <code>gen_random_uuid()</code>. Itu memaksa PostgreSQL menulis ulang seluruh tabel sambil menguncinya. Angkanya ada di <a href="#k-kunci">Kunci tabel</a>.</p>
+
+<h3 id="k-ganti">Mengganti nama kolom: empat rilis</h3>
+<p>PostgreSQL punya <code>RENAME COLUMN</code>, tetapi tidak ada saat di mana kedua versi menyukai hasilnya. Jadi kita tidak mengganti nama. Kita <b>menambah kolom baru, memindahkan isinya, lalu menghapus yang lama</b>:</p>
+<div class="scroll"><table>
+<tr><th>Rilis</th><th>Migrasi</th><th>Kode menulis</th><th>Kode membaca</th><th>Boleh mundur ke</th></tr>
+<tr><td>1.4.57, sekarang</td><td></td><td><code>region</code></td><td><code>region</code></td><td></td></tr>
+<tr><td><b>A</b>: 1.4.60</td><td>0003: tambah <code>shipping_region</code>, boleh kosong</td><td>Keduanya</td><td><code>region</code></td><td>1.4.57</td></tr>
+<tr><td>Di antaranya</td><td>Salin isi lama</td><td></td><td></td><td></td></tr>
+<tr><td><b>B</b>: 1.4.63</td><td>0004-0006: <code>shipping_region</code> wajib diisi</td><td>Keduanya</td><td><code>shipping_region</code></td><td>A</td></tr>
+<tr><td><b>C</b>: 1.4.66</td><td>0007: <code>region</code> boleh kosong</td><td><code>shipping_region</code></td><td><code>shipping_region</code></td><td>B</td></tr>
+<tr><td><b>D</b>: 1.4.72</td><td>0008: hapus <code>region</code></td><td><code>shipping_region</code></td><td><code>shipping_region</code></td><td>C</td></tr>
+</table></div>
+<p>Baca kolom terakhir. Di setiap titik, versi sebelumnya masih cocok. Itulah yang tidak dimiliki Bayu pada hari Selasa.</p>
+<h4>Rilis A: menulis dua-duanya</h4>
+<pre>ALTER TABLE orders ADD COLUMN shipping_region text;</pre>
+<p>Di <code>create-order.ts</code>, satu nilai masuk ke dua kolom:</p>
+<pre>`INSERT INTO orders (customer_id, source, total, recipient_name,
+                     recipient_phone, shipping_address,
+                     region, shipping_region)
+ VALUES ($1, $2, $3, $4, $5, $6, $7, $7)
+ RETURNING id, status, created_at`,</pre>
+<p>Cari <b>semua</b> tempat yang menulis kolom itu dengan <code>git grep region</code>, termasuk <code>UPDATE</code>, skrip impor, dan halaman admin. Satu penulis yang terlewat membuat kedua kolom berbeda. Versi ini masih membaca <code>region</code>, karena pesanan lama belum punya isi di kolom baru.</p>
+<h4>Di antara A dan B: menyalin isi lama</h4>
+<p>Setelah A berjalan, setiap pesanan baru sudah lengkap. Yang kosong hanya pesanan sebelum A. Menyalinnya dibahas di <a href="#k-salin">bagian berikutnya</a>. Jangan lanjut sebelum hasil ini nol:</p>
+<pre>SELECT count(*) AS berbeda FROM orders
+WHERE shipping_region IS DISTINCT FROM region;
+ berbeda
+---------
+       0</pre>
+<p><code>IS DISTINCT FROM</code> menganggap <code>NULL</code> berbeda dari <code>'bali'</code>. Tanda <code>&lt;&gt;</code> tidak, sehingga baris yang belum disalin akan luput dari hitungan.</p>
+<h4>Rilis B: membaca yang baru</h4>
+<p>Migrasinya membuat kolom baru wajib diisi. Kodenya membaca kolom baru, tetapi API tetap menjawab dengan nama lama:</p>
+<pre>SELECT id::integer, source, status, total,
+       recipient_name, shipping_region AS region, created_at
+FROM orders</pre>
+<p>Kode masih menulis keduanya. Kelihatannya mubazir, tetapi inilah yang membuat mundur ke A aman: A membaca <code>region</code>, dan isinya tetap lengkap.</p>
+<h4>Rilis C: berhenti menulis yang lama</h4>
+<p>Kolom <code>region</code> masih <code>NOT NULL</code>. Kalau kode berhenti mengisinya, setiap pesanan ditolak. Jadi longgarkan dulu:</p>
+<pre>ALTER TABLE orders ALTER COLUMN region DROP NOT NULL;</pre>
+<p>Langkah ini paling sering terlupa, dan baru terasa setelah rilis. Karena <code>release.sh</code> menjalankan migrasi sebelum mengganti aplikasi, migrasi dan kodenya boleh berada di rilis yang sama.</p>
+<p>Mulai C, mundur hanya boleh satu langkah. Kami sengaja melanggarnya dan kembali ke A. Tidak ada error, tetapi 146 pesanan yang dibuat selama C tampil tanpa wilayah. Kembali lebih jauh, ke 1.4.52, membuat semua pesanan gagal:</p>
+<pre>error: null value in column "shipping_region" of relation
+"orders" violates not-null constraint</pre>
+<h4>Rilis D: menghapus yang lama</h4>
+<p>Tunggu dua minggu, lalu ikuti <a href="#k-hapus">Menghapus kolom</a>.</p>
+<h4>Hasil keempat rilis</h4>
+<p>Kami merilis A sampai D di toko uji berisi 250.000 pesanan, sambil mengirim sekitar sepuluh pesanan per detik. Setelah setiap rilis A, B, C, dan D, kami mundur satu versi, membuat pesanan, lalu maju lagi. Semuanya dijawab 201. Tidak ada satu pun jawaban 500. Yang tersisa hanya sekitar satu detik saat container diganti, sama seperti rilis biasa di pelajaran 18.</p>
+<div class="quote"><b>Sari <span>System Analyst</span></b>Spreadsheet keuangan juga pembaca kolom ini. Sebelum rilis D, saya pastikan laporannya sudah memakai <code>shipping_region</code>. Itu tidak akan ketahuan dari <code>git grep</code>.</div>
+<h4>Cara lain: trigger</h4>
+<p>Kalau penulisnya terlalu banyak, <b>trigger</b> di database bisa menyalin nilai antara kedua kolom pada setiap <code>INSERT</code> dan <code>UPDATE</code>. Kodenya tidak perlu menulis dua kali. Gantinya, ada aturan tersembunyi yang tidak terlihat saat membaca kode toko, dan arah salinannya harus benar untuk versi lama maupun baru. Dengan satu penulis seperti di toko kita, menulis dua kolom lebih mudah dipahami.</p>
+
+<h3 id="k-salin">Memindahkan data bertahap: jangan sekali <code>UPDATE</code></h3>
+<p>Menyalin isi lama disebut <b>backfill</b>. Satu perintah sebenarnya cukup:</p>
+<pre>UPDATE orders SET shipping_region = region;   -- jangan</pre>
+<p>Perintah itu mengunci setiap baris yang diubahnya sampai seluruhnya selesai. Pembeli lain masih bisa memesan, tetapi mengubah pesanan lama, misalnya menandainya "dikirim", harus menunggu. Kalau perintahnya dihentikan di tengah, semua pekerjaannya batal. Jadi salin sedikit demi sedikit, dengan <code>src/backfill-shipping-region.ts</code>:</p>
+<pre>// Menyalin region ke shipping_region, 5.000 pesanan sekali jalan.
+// Aman dihentikan dan diulang: baris yang sudah sama dilewati.
+import { setTimeout as sleep } from "node:timers/promises";
+import { pool } from "./db.ts";
+
+const BATCH = 5_000;
+const found = await pool.query&lt;{ last: number }&gt;(
+  "SELECT coalesce(max(id), 0)::integer AS last FROM orders",
+);
+const last = found.rows[0]!.last;
+let copied = 0;
+
+for (let from = 0; from &lt;= last; from += BATCH) {
+  const result = await pool.query(
+    `UPDATE orders SET shipping_region = region
+     WHERE id &gt; $1 AND id &lt;= $1 + $2
+       AND shipping_region IS DISTINCT FROM region`,
+    [from, BATCH],
+  );
+  copied += result.rowCount ?? 0;
+  await sleep(100); // beri giliran kepada pembeli
+}
+console.log(`${copied} pesanan disalin`);
+await pool.end();</pre>
+<ul>
+<li><b>Setiap potongan adalah transaction sendiri.</b> Kuncinya lepas setelah beberapa milidetik.</li>
+<li><b>Potongan ditentukan dari nomor pesanan</b>, bukan <code>OFFSET</code>, sehingga selalu memakai primary key.</li>
+<li><b>Boleh dihentikan dan diulang.</b> Syarat <code>IS DISTINCT FROM</code> melewati yang sudah sama.</li>
+<li><b>Ada jeda.</b> Pembeli, backup, dan pembersihan otomatis PostgreSQL mendapat giliran.</li>
+</ul>
+<pre>$ sudo docker compose exec app \
+    node src/backfill-shipping-region.ts
+250620 pesanan disalin
+$ sudo docker compose exec app \
+    node src/backfill-shipping-region.ts
+0 pesanan disalin</pre>
+<p>Skrip ini dijalankan orang setelah rilis A stabil, bukan oleh <code>release.sh</code>. Rilis tidak boleh menunggu pekerjaan yang lamanya bergantung pada isi tabel. Kalau rilis A sempat dimundurkan, jalankan lagi, karena versi lama membuat pesanan yang kolom barunya kosong.</p>
+<div class="scroll"><table>
+<tr><th>Menyalin satu kolom</th><th>Lamanya</th><th>Perubahan pesanan yang paling lama menunggu</th></tr>
+<tr><td>250.000 pesanan, satu <code>UPDATE</code></td><td>1,2 detik</td><td>1,0 detik</td></tr>
+<tr><td>250.000 pesanan, per 5.000</td><td>7 detik</td><td>0,1 detik</td></tr>
+<tr><td>6 juta pesanan, satu <code>UPDATE</code></td><td>43 detik</td><td>42 detik</td></tr>
+<tr><td>6 juta pesanan, per 5.000</td><td>2 menit 50 detik</td><td>0,4 detik</td></tr>
+</table></div>
+<p>Bertahap berarti <b>lebih lama tetapi tidak terasa</b>. Dengan 250.000 pesanan, satu <code>UPDATE</code> sebenarnya masih bisa dimaafkan. Kebiasaan ini disiapkan untuk tabel yang tumbuh.</p>
+<p class="note"><b>Asal angka</b>: satu laptop yang juga dipakai pekerjaan lain, PostgreSQL 17 dengan 2 CPU dan memori 2 GB. Sambil diuji, database menerima 100 transaction per detik: masing-masing mengubah satu pesanan lama secara acak dan menambah satu pesanan baru. Data 6 juta pesanan adalah tiruan untuk melihat toko yang jauh lebih besar. Tabel angka di bagian-bagian berikutnya memakai uji yang sama, dan lamanya sudah termasuk menyalakan <code>psql</code>, sekitar 0,1 detik.</p>
+
+<h3 id="k-kunci">Kunci tabel dan <code>lock_timeout</code>: antrean yang menghentikan toko</h3>
+<p>Kebanyakan <code>ALTER TABLE</code> membutuhkan kunci paling ketat, <code>ACCESS EXCLUSIVE</code>. Selama dipegang, tidak ada yang boleh membaca maupun menulis tabel itu. Untuk menambah kolom, kunci itu hanya dipegang beberapa milidetik. Bahayanya ada di dua tempat: <b>menunggu</b> kunci, dan <b>memegangnya terlalu lama</b>.</p>
+<h4>Bahaya pertama: menunggu di depan pintu</h4>
+<p>Seseorang membuka laporan di <code>psql</code> dan membiarkan transaction-nya terbuka. Ia hanya membaca, jadi toko tetap normal. Lalu kami menambah satu kolom:</p>
+<pre>toko=# ALTER TABLE orders ADD COLUMN gift_note text;
+ALTER TABLE
+Time: 9029.120 ms (00:09.029)</pre>
+<p>Perintah itu menunggu laporan selesai. Sembilan detik, tidak apa-apa? Lihat siapa yang ikut menunggu:</p>
+<pre>SELECT pid, pg_blocking_pids(pid) AS ditahan,
+       left(query, 44) AS query
+FROM pg_stat_activity WHERE wait_event_type = 'Lock'
+ORDER BY query_start LIMIT 4;
+ pid  | ditahan |                    query
+------+---------+----------------------------------------------
+ 1786 | {1769}  | ALTER TABLE orders ADD COLUMN gift_note text
+ 1696 | {1786}  | INSERT INTO orders (customer_id, source, tot
+ 1787 | {1786}  | INSERT INTO orders (customer_id, source, tot
+ 1788 | {1786}  | INSERT INTO orders (customer_id, source, tot</pre>
+<p>Laporan (1769) menahan <code>ALTER TABLE</code> (1786), dan <code>ALTER TABLE</code> yang <b>masih menunggu</b> menahan semua pesanan sesudahnya. Kunci dibagikan menurut antrean. Dari 139 pesanan uji, 81 menunggu lebih dari satu detik dan 30 dijawab 500. Halaman produk ikut diam, walaupun tidak menyentuh <code>orders</code>, karena semua koneksi di pool sedang menunggu.</p>
+<p>Dimas benar bahwa perintahnya cepat. Namun perintah yang cepat pun bisa menghentikan toko, kalau ada satu orang yang sedang membaca.</p>
+<h4>Penjaganya: menyerah lebih dulu</h4>
+<p><code>lock_timeout</code> membatasi lama menunggu kunci. <code>migrate.ts</code> memasangnya dua detik, hanya untuk transaction itu. Kalau lewat, perintahnya batal, antrean bubar, lalu dicoba lagi tiga detik kemudian, paling banyak lima kali. Kami mengulang percobaan yang sama:</p>
+<pre>TUNGGU 0009_add_gift_note.sql, tabel sedang dipakai
+TUNGGU 0009_add_gift_note.sql, tabel sedang dipakai
+OK     0009_add_gift_note.sql (10014 ms)</pre>
+<div class="scroll"><table>
+<tr><th>Dengan laporan yang terbuka</th><th>Tanpa <code>lock_timeout</code></th><th><code>lock_timeout</code> 2 detik</th></tr>
+<tr><td>Pesanan gagal</td><td>30 dari 139</td><td>0 dari 138</td></tr>
+<tr><td>Pesanan menunggu paling lama</td><td>9,1 detik</td><td>2,0 detik</td></tr>
+<tr><td>Migrasi selesai</td><td>Setelah 9 detik</td><td>Setelah 10 detik, percobaan ketiga</td></tr>
+</table></div>
+<p>Pasang batas ini di migrasi, bukan di setelan seluruh server, karena dokumentasi PostgreSQL menyarankan begitu. Kalau lima percobaan tetap gagal, cari siapa yang memegang kuncinya dengan query di atas. Sering kali jawabannya adalah <code>psql</code> yang lupa ditutup. Hindari juga jam backup, karena <code>pg_dump</code> membaca semua tabel dalam satu transaction panjang.</p>
+<h4>Bahaya kedua: memegang terlalu lama</h4>
+<p>Beberapa perubahan membaca atau menulis ulang seluruh tabel sambil menguncinya. <code>lock_timeout</code> tidak menolong, karena kuncinya sudah didapat:</p>
+<div class="scroll"><table>
+<tr><th>Perintah pada 6 juta pesanan</th><th>Lamanya</th><th>Penulisan yang paling lama menunggu</th></tr>
+<tr><td><code>ADD COLUMN ... text</code></td><td>0,1 detik</td><td>Kurang dari 0,1 detik</td></tr>
+<tr><td><code>ADD COLUMN ... NOT NULL DEFAULT false</code></td><td>0,1 detik</td><td>Kurang dari 0,1 detik</td></tr>
+<tr><td><code>ADD COLUMN ... DEFAULT gen_random_uuid()</code></td><td>20 detik</td><td>20 detik</td></tr>
+<tr><td><code>ALTER COLUMN total TYPE bigint</code></td><td>17 detik</td><td>17 detik</td></tr>
+</table></div>
+<p>Dua yang pertama kami ulangi tiga kali. Pada percobaan sebelumnya, yang kedua sempat menahan penulisan satu detik, jadi perintah ringan pun tidak selalu nol.</p>
+<p>Pada 250.000 pesanan, dua yang terakhir selesai dalam sekitar setengah detik. Jadi untuk toko hari ini dampaknya kecil, tetapi perintah yang sama akan menghentikan toko tahun ke-6 selama belasan detik. Mengubah tipe kolom besar memakai cara yang sama dengan mengganti nama: kolom baru, tulis dua kali, salin, pindah, hapus.</p>
+<p>Satu aturan lagi: <b>satu file untuk satu perubahan pada tabel ramai</b>. Kunci dipegang sampai <code>COMMIT</code>. Kalau <code>ALTER TABLE</code> dan <code>UPDATE</code> besar berada di file yang sama, tabelnya tertutup sepanjang <code>UPDATE</code> itu.</p>
+<p class="note"><b>Yang tidak menahan pembeli</b>: <code>VALIDATE CONSTRAINT</code> dan <code>CREATE INDEX CONCURRENTLY</code> memakai kunci yang lebih ringan, <code>SHARE UPDATE EXCLUSIVE</code>. Membaca dan menulis tetap jalan. Hanya perubahan struktur lain yang harus menunggu.</p>
+
+<h3 id="k-notnull"><code>NOT NULL</code> pada tabel besar: tiga langkah</h3>
+<p><code>SET NOT NULL</code> harus memastikan tidak ada baris yang kosong. Untuk itu ia membaca seluruh tabel sambil memegang kunci paling ketat. Rilis B memecahnya menjadi tiga file, masing-masing dengan transaction sendiri:</p>
+<pre>-- 0004_check_shipping_region.sql
+ALTER TABLE orders ADD CONSTRAINT orders_shipping_region_not_null
+  CHECK (shipping_region IS NOT NULL) NOT VALID;
+
+-- 0005_validate_shipping_region.sql
+ALTER TABLE orders
+  VALIDATE CONSTRAINT orders_shipping_region_not_null;
+
+-- 0006_require_shipping_region.sql
+ALTER TABLE orders ALTER COLUMN shipping_region SET NOT NULL;
+ALTER TABLE orders DROP CONSTRAINT orders_shipping_region_not_null;</pre>
+<div class="scroll"><table>
+<tr><th>File</th><th>Yang dilakukan</th><th>Kuncinya</th></tr>
+<tr><td>0004</td><td>Memasang aturan. <code>NOT VALID</code> berarti berlaku untuk tulisan baru, sedangkan baris lama belum diperiksa.</td><td>Ketat, tetapi sebentar</td></tr>
+<tr><td>0005</td><td>Memeriksa baris lama</td><td>Ringan, jadi toko tetap menulis</td></tr>
+<tr><td>0006</td><td>Memasang <code>NOT NULL</code>. PostgreSQL melihat aturan yang sudah terbukti itu, jadi tidak membaca tabel lagi. Lalu aturan sementaranya dihapus.</td><td>Ketat, tetapi sebentar</td></tr>
+</table></div>
+<div class="scroll"><table>
+<tr><th>Pada 6 juta pesanan</th><th>Lamanya</th><th>Penulisan yang paling lama menunggu</th></tr>
+<tr><td><code>SET NOT NULL</code> langsung</td><td>2,9 detik</td><td><b>2,8 detik</b></td></tr>
+<tr><td>0004, <code>NOT VALID</code></td><td>0,1 detik</td><td>Kurang dari 0,1 detik</td></tr>
+<tr><td>0005, <code>VALIDATE</code></td><td>1,6 detik</td><td>Kurang dari 0,1 detik</td></tr>
+<tr><td>0006, <code>SET NOT NULL</code></td><td>0,1 detik</td><td>Kurang dari 0,1 detik</td></tr>
+</table></div>
+<p>Pemeriksaannya tetap butuh waktu, tetapi waktu itu pindah ke langkah yang tidak menahan siapa pun. Pada 250.000 pesanan, cara langsung pun hanya sekejap.</p>
+<p>Kalau <code>VALIDATE</code> menemukan baris kosong, file itu gagal dengan <code>is violated by some row</code>, rilis B berhenti, dan versi A tetap melayani. Berarti backfill belum selesai. Itu kegagalan yang baik.</p>
+<p>Pola <code>NOT VALID</code> lalu <code>VALIDATE</code> juga dipakai untuk <code>CHECK</code> lain dan foreign key. Misalnya saat daftar nilai yang boleh bertambah, hapus aturan lama dan pasang yang baru dengan <code>NOT VALID</code> dalam satu file, lalu validasi di file berikutnya.</p>
+<p class="note"><b>Versi lebih baru</b>: PostgreSQL 18 bisa memasang <code>NOT NULL</code> dengan <code>NOT VALID</code> secara langsung, tanpa <code>CHECK</code> sementara. Toko memakai versi 17, yang belum bisa.</p>
+
+<h3 id="k-index"><code>CREATE INDEX CONCURRENTLY</code>: index tanpa menahan pesanan</h3>
+<p><code>CREATE INDEX</code> biasa menahan semua penulisan ke tabel itu sampai selesai. Dengan <code>CONCURRENTLY</code>, PostgreSQL membacanya dua kali sambil membiarkan pembeli menulis:</p>
+<div class="scroll"><table>
+<tr><th>Pada 6 juta pesanan</th><th>Lamanya</th><th>Penulisan yang paling lama menunggu</th></tr>
+<tr><td><code>CREATE INDEX</code></td><td>2,0 detik</td><td><b>1,9 detik</b></td></tr>
+<tr><td><code>CREATE INDEX CONCURRENTLY</code></td><td>4,3 detik</td><td>0,2 detik</td></tr>
+</table></div>
+<p>Perintah ini menolak berada di dalam transaction, sedangkan <code>migrate.ts</code> membungkus setiap file:</p>
+<pre>GAGAL  0009_add_orders_created_at_idx.sql: CREATE INDEX
+       CONCURRENTLY cannot run inside a transaction block</pre>
+<p>Karena itu ada tanda khusus di baris pertama. Isinya harus <b>satu perintah saja</b>, sebab beberapa perintah yang dikirim sekaligus kembali dianggap satu transaction:</p>
+<pre>-- no-transaction
+CREATE INDEX CONCURRENTLY orders_created_at_idx
+  ON orders (created_at);</pre>
+<p>Harganya, kalau gagal tidak ada yang membatalkan. Kami membuat unique index pada kolom yang isinya kembar, lalu menjalankan migrasi dua kali:</p>
+<pre>GAGAL  could not create unique index "orders_phone_key"
+GAGAL  relation "orders_phone_key" already exists</pre>
+<p>Yang tersisa adalah index <code>INVALID</code>: tidak dipakai untuk mencari, tetapi tetap membebani setiap penulisan. Cari, hapus, perbaiki datanya, lalu jalankan migrasinya lagi:</p>
+<pre>SELECT indexrelid::regclass AS nama
+FROM pg_index WHERE NOT indisvalid;
+       nama
+------------------
+ orders_phone_key
+
+DROP INDEX CONCURRENTLY orders_phone_key;</pre>
+<h4>Unique di tabel yang ramai</h4>
+<p><code>ADD CONSTRAINT ... UNIQUE</code> membangun index sambil mengunci tabel. Pecah menjadi dua file: buat index-nya dulu tanpa menahan siapa pun, lalu jadikan constraint dalam sekejap. Contoh ini memakai kolom yang akan kamu temui di <a href="34-idempotency.html">Idempotency</a>:</p>
+<pre>-- no-transaction
+CREATE UNIQUE INDEX CONCURRENTLY payments_provider_ref_key
+  ON payments (provider_ref);
+
+-- file berikutnya
+ALTER TABLE payments
+  ADD CONSTRAINT payments_provider_ref_key
+  UNIQUE USING INDEX payments_provider_ref_key;</pre>
+<p>Pada 6 juta baris, <code>ADD CONSTRAINT ... UNIQUE</code> langsung menahan penulisan 2,4 detik. Dengan dua file, paling lama 0,1 detik. Kapan sebuah kolom membutuhkan index, dan cara kerjanya, dibahas di <a href="26-index.html">Index</a>.</p>
+
+<h3 id="k-hapus">Menghapus kolom: langkah yang tidak bisa dibatalkan</h3>
+<p>Perintahnya paling pendek dan paling berbahaya. Kolomnya bisa dibuat lagi dalam sedetik, isinya tidak:</p>
+<pre>ALTER TABLE orders DROP COLUMN region;</pre>
+<p>Karena itu urutannya selalu dari kode ke tabel, kebalikan dari menambah:</p>
+<ol>
+<li>Tidak ada kode yang membaca atau menulis kolom itu. Cari dengan <code>git grep</code>, termasuk di laporan dan skrip.</li>
+<li>Versi yang tidak memakainya sudah berjalan <b>dua minggu</b>, dan tidak ada lagi alasan mundur ke versi yang memakainya.</li>
+<li>Pemakai di luar repository sudah ditanya: keuangan, spreadsheet, alat laporan.</li>
+<li>Backup baru saja dibuat.</li>
+<li>Migrasinya dirilis <b>sendirian</b>, tanpa perubahan kode lain.</li>
+</ol>
+<p>Setelah rilis D, versi C tetap menerima pesanan. Versi B, dua langkah ke belakang, tidak bisa lagi: <code>column "region" of relation "orders" does not exist</code>. Itu pesan yang sama dengan hari Selasa. Bedanya, sekarang kita sudah dua minggu tidak membutuhkan versi itu.</p>
+<p>Kalau ragu, pakai langkah antara: ganti nama kolomnya menjadi <code>region_unused</code>, dan tunggu seminggu. Pemakai yang terlewat akan langsung error, tetapi isinya masih ada dan namanya bisa dikembalikan dalam sekejap. Lakukan ini hanya setelah butir 1 sampai 3.</p>
+<p class="note"><code>DROP COLUMN</code> tidak mengecilkan tabel saat itu juga. PostgreSQL menyembunyikan kolomnya, dan ruangnya terpakai lagi sedikit demi sedikit. <code>SELECT *</code> juga berubah hasilnya, satu alasan lagi untuk menyebut nama kolom satu per satu.</p>
+
+<h3 id="k-coba">Mencoba pada salinan data: lama dan kotornya</h3>
+<p>Pipeline menjalankan migrasi di tabel kosong. Staging berisi beberapa puluh pesanan karangan. Keduanya tidak bisa menjawab dua pertanyaan: <b>berapa lama</b> di tabel sungguhan, dan <b>apakah isinya</b> melanggar aturan baru.</p>
+<p>Untuk itu dibutuhkan salinan. Isinya nama dan alamat pembeli, jadi salinan itu tidak boleh pergi ke staging atau laptop. Pulihkan backup terakhir ke database sementara <b>di server yang sama</b>, pada jam sepi, lalu hapus lagi. File backup hanya bisa dibaca root, jadi masuklah dulu dengan <code>sudo -i</code>:</p>
+<pre>cd /srv/toko
+db() { docker compose exec -T db "$@"; }
+newest=$(ls /var/backups/toko/toko-*.dump | tail -1)
+
+db createdb -U postgres toko_try
+db pg_restore -U postgres -d toko_try \
+  --exit-on-error &lt; "$newest"
+
+APP_VERSION=1.4.72 MIGRATION_DATABASE=toko_try \
+  docker compose run --rm migrate
+
+db dropdb -U postgres toko_try</pre>
+<p>Baca nama database di baris terakhir sebelum menekan Enter. <code>toko_try</code> yang dihapus, bukan <code>toko</code>.</p>
+<p>Pada 250.000 pesanan, seluruhnya selesai dalam 8 detik di laptop kami. Yang dicari di hasilnya:</p>
+<ul>
+<li><b>File yang gagal.</b> Ada data lama yang tidak kamu duga, misalnya nilai kembar atau kosong.</li>
+<li><b>Angka milidetik yang besar.</b> Di salinan tidak ada yang mengantre, jadi waktu itu adalah lama kunci dipegang di production. Lebih dari satu detik pada kunci ketat berarti perlu dipecah.</li>
+</ul>
+<p>Kalau server tidak punya sisa disk dan CPU, atau kamu tidak punya izin melihat data pembeli, buat data karangan sebanyak data asli dengan <code>generate_series</code>. Itu menjawab pertanyaan pertama, tetapi tidak yang kedua.</p>
+<h4>Coba juga mundurnya, di staging</h4>
+<p>Setelah rilis ke staging lulus, mundurkan satu versi di sana dan buat satu pesanan. Inilah pemeriksaan yang akan menemukan kesalahan Dimas dalam satu menit:</p>
+<pre>cd /srv/toko-staging
+sudo ./release.sh 1.4.52
+./smoke-test.sh http://127.0.0.1:4000 --order
+sudo ./release.sh 1.4.55</pre>
+<pre>2026-12-26T09:29:53Z 1.4.55 -&gt; 1.4.52 berhasil
+...
+OK     pesanan kosong ditolak
+GAGAL  pesanan lengkap: 500, seharusnya 201</pre>
+<p>Perhatikan baris pertama. <code>release.sh</code> melaporkan "berhasil", karena tanpa <code>--order</code> tidak ada yang mencoba menyimpan. Itu juga sebabnya Bayu mengira rollback-nya baik-baik saja.</p>
+
+<h3 id="k-backup">Backup sebelum perubahan berisiko</h3>
+<p>Menambah kolom tidak membutuhkan backup khusus. Yang <b>menghapus atau menimpa isi</b> membutuhkannya: <code>DROP COLUMN</code>, <code>DROP TABLE</code>, <code>UPDATE</code> besar, dan perubahan tipe. Jalankan skrip dari <a href="19-backup-database.html#k-cron">pelajaran 19</a> tepat sebelum rilis, dan tunggu sampai selesai:</p>
+<pre>$ sudo /usr/local/sbin/backup-toko.sh
+OK toko-20261226T093330Z.dump, 5976136 byte</pre>
+<p>Backup malam sebelumnya tidak cukup. Yang dihapus adalah keadaan pukul 09.00, bukan pukul 02.00.</p>
+<h4>Mengembalikan satu kolom, bukan seluruh toko</h4>
+<p>Misalkan setelah rilis D ternyata <code>region</code> masih dibutuhkan. Memulihkan seluruh database berarti membuang semua pesanan sejak backup. Jadi pulihkan ke database lain, lalu ambil satu kolom itu saja. Di sini <code>db()</code> dan <code>$newest</code> sama seperti di atas:</p>
+<pre>db createdb -U postgres toko_check
+db pg_restore -U postgres -d toko_check -t orders &lt; "$newest"
+db psql -U postgres -d toko \
+  -c "ALTER TABLE orders ADD COLUMN region text"
+
+{
+  echo "BEGIN;"
+  echo "CREATE TEMP TABLE old_region (id bigint, region text);"
+  echo "COPY old_region FROM STDIN;"
+  db psql -U postgres -d toko_check -c \
+    "COPY (SELECT id, region FROM orders) TO STDOUT" &lt; /dev/null
+  echo '\.'
+  echo "UPDATE orders AS o SET region = r.region"
+  echo "FROM old_region AS r WHERE r.id = o.id;"
+  echo "COMMIT;"
+} | db psql -U postgres -d toko -v ON_ERROR_STOP=1
+
+db dropdb -U postgres toko_check</pre>
+<p>Dalam uji kami, 251.228 pesanan mendapatkan kembali isinya, dan pesanan yang masuk setelah backup tidak hilang. Pesanan-pesanan baru itu tentu tidak punya <code>region</code>. Setelah darurat, tulis juga file migrasi yang menambah kolomnya dengan <code>ADD COLUMN IF NOT EXISTS</code>, supaya lingkungan lain ikut sama.</p>
+
+<h3 id="k-maju">Memperbaiki maju, bukan membalik</h3>
+<p>Banyak alat migrasi menyediakan file pembalik, sering disebut <i>down migration</i>. Toko tidak memakainya. Alasannya:</p>
+<ul>
+<li><b>Pembalik dari <code>DROP COLUMN</code> tidak bisa mengembalikan isi.</b> Ia hanya membuat kolom kosong.</li>
+<li><b>Pembalik dari <code>ADD COLUMN</code> menghapus isi yang baru.</b> Semua yang ditulis pembeli sejak rilis ikut hilang.</li>
+<li><b>Ia jarang dicoba.</b> Pertama kali dijalankan justru saat toko sedang rusak.</li>
+<li><b>Ia tidak dibutuhkan.</b> Kalau setiap langkah cocok untuk dua versi, yang mundur cukup aplikasinya.</li>
+</ul>
+<div class="scroll"><table>
+<tr><th>Yang salah</th><th>Tindakan</th></tr>
+<tr><td>Migrasi gagal di tengah</td><td>Tidak perlu apa-apa. Transaction membatalkannya, dan versi lama tetap berjalan. Perbaiki filenya: file yang gagal belum tercatat di database mana pun.</td></tr>
+<tr><td>Migrasi sudah lulus di staging, tetapi gagal di production</td><td>Staging sudah mencatatnya, jadi filenya tidak boleh diubah. Kalau datanya yang bermasalah, bereskan datanya, lalu ulangi rilis yang sama. Kalau SQL-nya memang tidak bisa jalan di sana, perbaiki filenya dan buat ulang database staging dari nol. Inilah satu-satunya alasan mengubah file yang sudah digabung, dan hanya boleh selama production belum menjalankannya.</td></tr>
+<tr><td>Migrasi berhasil, aplikasinya yang rusak</td><td>Rollback aplikasi seperti biasa. Biarkan tabelnya.</td></tr>
+<tr><td>Migrasi berhasil, tetapi ternyata keliru</td><td>Tulis migrasi baru dengan nomor berikutnya, lewat jalan yang sama</td></tr>
+<tr><td>Isi terhapus</td><td>Ambil dari backup, seperti di atas</td></tr>
+</table></div>
+<p>Kalau aplikasi dimundurkan, jangan menghapus kolom yang baru ditambahkan. Kolom kosong yang tidak dipakai tidak mengganggu siapa pun, dan rilis berikutnya akan memakainya lagi.</p>
+<div class="quote"><b>Dimas <span>Developer</span></b>Dulu saya menulis perintah pembalik untuk setiap perubahan, dan merasa aman. Tidak satu pun pernah saya jalankan. Sekarang yang saya coba adalah mundurnya aplikasi, karena itu yang benar-benar dipakai.</div>
+
+<h3 id="k-tabel-baru">Tabel baru lalu berpindah: untuk perubahan yang tidak muat</h3>
+<p>Kadang hampir seluruh tabel berubah, misalnya tipe primary key atau pembagian tabel menurut tanggal. Polanya sama, tetapi satuannya tabel:</p>
+<ol>
+<li>Buat <code>orders_new</code> dengan bentuk yang diinginkan.</li>
+<li>Tulis ke kedua tabel, lewat kode atau trigger.</li>
+<li>Salin isi lama bertahap, lalu cocokkan jumlah dan totalnya.</li>
+<li>Pindahkan pembacaan.</li>
+<li>Pindahkan foreign key dari tabel lain, dan hapus yang lama beberapa minggu kemudian.</li>
+</ol>
+<p>Selama itu dibutuhkan ruang disk sekitar dua kali lipat, dan setiap penulisan dikerjakan dua kali. Pakai hanya kalau kolom demi kolom memang tidak mungkin.</p>
+
+<h3 id="k-daftar">Daftar periksa perubahan tabel</h3>
+<p>Ini menambah <a href="18-rilis-dan-rollback.html#k-daftar">daftar periksa rilis</a>, bukan menggantikannya.</p>
+<p><b>Saat menulis dan memeriksa pull request:</b></p>
+<ol>
+<li>Versi yang sekarang di production tetap bisa membaca dan menulis setelah migrasi ini.</li>
+<li>Nomornya paling besar, dan tidak ada file lama yang berubah.</li>
+<li>Satu perubahan per file. Tidak ada <code>UPDATE</code> besar di file yang sama dengan <code>ALTER TABLE</code>.</li>
+<li>Index di tabel ramai memakai <code>CONCURRENTLY</code> dan <code>-- no-transaction</code>. <code>NOT NULL</code>, <code>CHECK</code>, dan foreign key memakai <code>NOT VALID</code> lalu <code>VALIDATE</code>.</li>
+<li>Untuk expand, tiket contract sudah dibuat dengan tanggalnya.</li>
+</ol>
+<p><b>Sebelum production:</b></p>
+<ol>
+<li>Dicoba di salinan data, dan lamanya diketahui.</li>
+<li>Di staging, versi sebelumnya dijalankan di atas tabel baru dengan <code>--order</code>.</li>
+<li>Kalau ada isi yang dihapus atau ditimpa, backup baru saja selesai.</li>
+<li>Bukan jam backup, bukan menjelang promo, dan tidak ada laporan panjang yang sedang berjalan.</li>
+</ol>
+<p><b>Sesudahnya:</b></p>
+<ol>
+<li>Backfill dijalankan, dan jumlah yang berbeda nol.</li>
+<li>Tidak ada index <code>INVALID</code>.</li>
+<li>Catatan rilis menyebut perubahan tabelnya, dan ke versi mana masih boleh mundur.</li>
+</ol>
+
+<h3 id="k-latihan">Coba di laptop: ganti nama tanpa satu pesanan gagal</h3>
+<p>Latihan ini memakai toko tiruan yang membuat satu pesanan setiap detik, sehingga kamu melihat sendiri kapan pesanan gagal. Yang dibutuhkan: Docker, internet, dan dua terminal. Tidak bisa menjalankannya? Baca saja perintah dan hasilnya.</p>
+<h4>1. Siapkan folder</h4>
+<pre>cd ~
+mkdir latihan-migrasi &amp;&amp; cd latihan-migrasi
+mkdir -p src db/migrations
+pwd</pre>
+<p>Jika muncul "File exists", berhenti dulu. Pakai nama lain, dan lanjutkan hanya jika <code>pwd</code> menampilkan folder yang baru kamu buat. Simpan lima file dengan <code>nano</code>. Pertama, <code>src/migrate.ts</code>, sama persis dengan yang ada di <a href="#k-sekali">Sekali per lingkungan</a>. Lalu <code>compose.yaml</code>:</p>
+<pre>name: latihan-migrasi
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_PASSWORD: latihan   # hanya untuk latihan
+      POSTGRES_DB: toko
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1",
+             "-U", "postgres", "-d", "toko"]
+      interval: 2s
+      retries: 30
+
+  app:
+    image: node:24-alpine
+    profiles: [app]
+    working_dir: /app
+    volumes:
+      - .:/app
+    environment:
+      DATABASE_URL: postgres://postgres:latihan@db:5432/toko
+      MIGRATION_DATABASE_URL: postgres://postgres:latihan@db:5432/toko
+    depends_on:
+      db:
+        condition: service_healthy</pre>
+<p><code>package.json</code>:</p>
+<pre>{ "private": true, "type": "module", "dependencies": { "pg": "8.23.1" } }</pre>
+<p><code>db/migrations/0001_initial.sql</code>:</p>
+<pre>CREATE TABLE orders (
+  id         bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  total      integer NOT NULL CHECK (total &gt; 0),
+  region     text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- Isi tiruan: 250.000 pesanan lama
+INSERT INTO orders (total, region)
+SELECT 25000, (ARRAY['java', 'bali', 'sumatra'])[1 + n % 3]
+FROM generate_series(1, 250000) AS n;</pre>
+<p><code>src/shop.ts</code>, tokonya. Kata sesudah nama file menentukan kolom mana yang ditulis, jadi satu file ini berperan sebagai tiga versi:</p>
+<pre>// Toko tiruan: satu pesanan setiap detik.
+//   node src/shop.ts region                   versi lama
+//   node src/shop.ts region,shipping_region   menulis keduanya
+//   node src/shop.ts shipping_region          versi baru
+import { setTimeout as sleep } from "node:timers/promises";
+import pg from "pg";
+
+const columns = (process.argv[2] ?? "region").split(",");
+const pool = new pg.Pool({
+  connectionString: process.env.DATABASE_URL,
+});
+
+while (true) {
+  const start = performance.now();
+  try {
+    const saved = await pool.query&lt;{ id: string }&gt;(
+      `INSERT INTO orders (total, ${columns.join(", ")})
+       VALUES (25000, ${columns.map(() =&gt; "$1").join(", ")})
+       RETURNING id`,
+      ["bali"],
+    );
+    const ms = Math.round(performance.now() - start);
+    console.log(`OK     pesanan ${saved.rows[0]?.id} (${ms} ms)`);
+  } catch (error) {
+    console.log(`GAGAL  ${(error as Error).message}`);
+  }
+  await sleep(1000);
+}</pre>
+<p>Nama kolom di sini ditempel langsung ke SQL. Itu hanya boleh karena kamu sendiri yang mengetiknya. Di toko sungguhan, <a href="36-keamanan-dasar-aplikasi.html">jangan pernah begitu dengan kiriman dari luar</a>.</p>
+<p>Pasang library, lalu buat tabelnya:</p>
+<pre>docker compose run --rm --user "$(id -u):$(id -g)" \
+  -e HOME=/tmp app npm install
+docker compose run --rm app node src/migrate.ts</pre>
+<pre>OK     0001_initial.sql (595 ms)
+1 migrasi baru</pre>
+<h4>2. Ulangi hari Selasa</h4>
+<p>Di <b>terminal pertama</b>, nyalakan toko versi lama dan biarkan berjalan:</p>
+<pre>docker compose run --rm app node src/shop.ts region</pre>
+<p>Di <b>terminal kedua</b>, di folder yang sama, ganti nama kolomnya. Tunggu beberapa detik, lalu kembalikan:</p>
+<pre>docker compose exec db psql -U postgres -d toko -c \
+  "ALTER TABLE orders RENAME COLUMN region TO shipping_region"
+docker compose exec db psql -U postgres -d toko -c \
+  "ALTER TABLE orders RENAME COLUMN shipping_region TO region"</pre>
+<p>Terminal pertama:</p>
+<pre>OK     pesanan 250001 (39 ms)
+OK     pesanan 250002 (21 ms)
+GAGAL  column "region" of relation "orders" does not exist
+GAGAL  column "region" of relation "orders" does not exist
+GAGAL  column "region" of relation "orders" does not exist
+GAGAL  column "region" of relation "orders" does not exist
+OK     pesanan 250003 (10 ms)</pre>
+<h4>3. Expand</h4>
+<p>Toko versi lama tetap berjalan. Di terminal kedua:</p>
+<pre>echo "ALTER TABLE orders ADD COLUMN shipping_region text;" \
+  &gt; db/migrations/0002_add_shipping_region.sql
+docker compose run --rm app node src/migrate.ts</pre>
+<pre>OK     0002_add_shipping_region.sql (7 ms)
+1 migrasi baru</pre>
+<p>Terminal pertama tidak menampilkan satu pun GAGAL. Sekarang "rilis" versi A: tekan <kbd>Ctrl</kbd>+<kbd>C</kbd> di terminal pertama, lalu jalankan toko yang menulis keduanya:</p>
+<pre>docker compose run --rm app \
+  node src/shop.ts region,shipping_region</pre>
+<h4>4. Migrate</h4>
+<p>Salin isi lama dalam dua potongan, lalu cocokkan. Di terminal kedua, masuk dengan <code>docker compose exec db psql -U postgres -d toko</code>:</p>
+<pre>UPDATE orders SET shipping_region = region
+WHERE shipping_region IS DISTINCT FROM region
+  AND id &lt;= 100000;
+UPDATE orders SET shipping_region = region
+WHERE shipping_region IS DISTINCT FROM region
+  AND id &gt; 100000;
+SELECT count(*) AS berbeda FROM orders
+WHERE shipping_region IS DISTINCT FROM region;</pre>
+<pre>UPDATE 100000
+UPDATE 150008
+ berbeda
+---------
+       0</pre>
+<p>Angka <code>150008</code> akan sedikit berbeda di laptopmu, karena tokonya terus menerima pesanan. Keluar dengan <code>\q</code>.</p>
+<h4>5. Contract</h4>
+<p>Longgarkan kolom lama, pindah ke versi baru, baru hapus. Di terminal kedua:</p>
+<pre>echo "ALTER TABLE orders ALTER COLUMN region DROP NOT NULL;" \
+  &gt; db/migrations/0003_relax_region.sql
+docker compose run --rm app node src/migrate.ts</pre>
+<p>Ganti versi di terminal pertama dengan <kbd>Ctrl</kbd>+<kbd>C</kbd>, lalu:</p>
+<pre>docker compose run --rm app node src/shop.ts shipping_region</pre>
+<p>Terakhir, di terminal kedua:</p>
+<pre>echo "ALTER TABLE orders DROP COLUMN region;" \
+  &gt; db/migrations/0004_drop_region.sql
+docker compose run --rm app node src/migrate.ts</pre>
+<p>Toko di terminal pertama tetap menampilkan <code>OK</code>. Kolomnya sudah berganti nama, dan tidak ada pesanan yang gagal. Penasaran dengan jebakan di rilis C? Ulangi dari awal tanpa <code>0003</code>, dan lihat pesan yang muncul saat versi baru menyala.</p>
+<h4>6. Tabel yang sedang dibaca</h4>
+<p>Di terminal kedua, buka transaction yang hanya membaca, dan biarkan delapan detik di latar belakang. Tanda <code>&amp;</code> mengembalikan terminalmu:</p>
+<pre>docker compose exec -T db psql -U postgres -d toko \
+  -c "BEGIN" -c "SELECT count(*) FROM orders" \
+  -c "SELECT pg_sleep(8)" &gt; /dev/null &amp;
+echo "ALTER TABLE orders ADD COLUMN gift_note text;" \
+  &gt; db/migrations/0005_add_gift_note.sql
+docker compose run --rm app node src/migrate.ts</pre>
+<pre>TUNGGU 0005_add_gift_note.sql, tabel sedang dipakai
+OK     0005_add_gift_note.sql (5022 ms)
+1 migrasi baru</pre>
+<p>Di terminal pertama, satu pesanan menunggu sampai sekitar dua detik, lalu semuanya normal. Tanpa <code>lock_timeout</code>, ia akan menunggu sampai pembacanya selesai.</p>
+<h4>7. Bersihkan</h4>
+<p>Hentikan toko dengan <kbd>Ctrl</kbd>+<kbd>C</kbd>. Perintah ini menghapus container dan isi database latihan ini saja:</p>
+<pre>docker compose --profile app down -v</pre>
+<p>Folder <code>latihan-migrasi</code> boleh dihapus lewat pengelola file.</p>
+<h4>Kalau hasilmu berbeda</h4>
+<ul>
+<li><b><code>Cannot find package 'pg'</code></b>: <code>npm install</code> di langkah 1 terlewat.</li>
+<li><b><code>sudah dijalankan, tetapi isinya berubah</code></b>: kamu mengubah file migrasi lama. Kembalikan isinya, atau mulai lagi dengan perintah di langkah 7.</li>
+<li><b><code>Migrasi lain sedang berjalan</code></b>: ada <code>migrate.ts</code> lain yang belum selesai. Tunggu, lalu ulangi.</li>
+<li><b><code>null value in column "region"</code></b>: versi baru dinyalakan sebelum <code>0003</code> dijalankan.</li>
+<li><b><code>column "region" does not exist</code> setelah langkah 5</b>: toko versi lama masih menyala di terminal lain. Itu persis yang terjadi pada Bayu.</li>
+<li><b>Langkah 6 tidak menampilkan TUNGGU</b>: transaction pembacanya sudah selesai. Naikkan angka <code>pg_sleep</code>, dan pakai nomor file berikutnya.</li>
+</ul>
+
+<h3 id="k-hasil">Kembali ke Kasus: Selasa dengan cara baru</h3>
+<div class="scroll"><table>
+<tr><th></th><th>Selasa itu</th><th>Empat rilis</th></tr>
+<tr><td>Pesanan gagal karena nama kolom</td><td>Semua, dua kali</td><td>Tidak ada</td></tr>
+<tr><td>Mundur satu versi</td><td>Toko berhenti</td><td>Bisa, di setiap langkah</td></tr>
+<tr><td>Catatan perubahan</td><td>Ingatan Dimas</td><td>Enam file di Git, dan tabel <code>schema_migrations</code></td></tr>
+<tr><td>Lamanya</td><td>Satu perintah</td><td>Empat minggu</td></tr>
+<tr><td>Pekerjaan</td><td>Lima menit, ditambah satu pagi memulihkan</td><td>Sekitar dua hari kerja, tersebar</td></tr>
+</table></div>
+<ul>
+<li><b>Bu Ratna: mengapa toko berhenti?</b> Karena namanya diganti saat kode lama masih memakainya. Dan ya, mengganti nama dengan aman memang mahal. Jadi lain kali kita tanya dulu apakah perlu.</li>
+<li><b>Dimas: yang salah rilisnya?</b> Bukan. Rilis mana pun akan gagal, karena tabel dan kode tidak mungkin berubah pada saat yang sama.</li>
+<li><b>Sari: siapa saja pemakainya?</b> Aplikasi, dan spreadsheet keuangan. Yang kedua hanya ketahuan dengan bertanya.</li>
+<li><b>Bayu: mengapa rollback gagal?</b> Rollback mengembalikan aplikasi, bukan tabel. Sekarang setiap langkah dijaga agar versi sebelumnya tetap cocok.</li>
+</ul>
+<p>Yang tidak dijamin: skrip ini hanya menjaga urutan, catatan, dan kunci. Ia tidak tahu apakah versi lama masih hidup setelah perubahanmu. Pertanyaan itu dijawab pemeriksa pull request, dan dibuktikan di staging.</p>
+<details class="ref"><summary>Rujukan bagian ini</summary><p class="note">Expand, migrate, contract: <a href="https://martinfowler.com/bliki/ParallelChange.html">Danilo Sato, Parallel Change</a>. File migrasi di Git dan perubahan kecil: <a href="https://martinfowler.com/articles/evodb.html">Sadalage dan Fowler, Evolutionary Database Design</a>. Kunci tiap bentuk <code>ALTER TABLE</code>, penulisan ulang tabel, <code>NOT VALID</code>, dan <code>SET NOT NULL</code> tanpa membaca tabel: <a href="https://www.postgresql.org/docs/17/sql-altertable.html">PostgreSQL, ALTER TABLE</a>. Menambah dan menghapus kolom: <a href="https://www.postgresql.org/docs/17/ddl-alter.html">Modifying Tables</a>. Jenis kunci dan advisory lock: <a href="https://www.postgresql.org/docs/17/explicit-locking.html">Explicit Locking</a>. <code>lock_timeout</code>: <a href="https://www.postgresql.org/docs/17/runtime-config-client.html">Client Connection Defaults</a>. Index tanpa menahan penulisan, dan index <code>INVALID</code>: <a href="https://www.postgresql.org/docs/17/sql-createindex.html">CREATE INDEX</a>. Beberapa perintah dalam satu kiriman: <a href="https://www.postgresql.org/docs/17/protocol-flow.html">Message Flow</a>. <code>NOT NULL</code> dengan <code>NOT VALID</code> di versi 18: <a href="https://www.postgresql.org/docs/18/release-18.html">catatan rilis PostgreSQL 18</a>. Alat jadi: <a href="https://salsita.github.io/node-pg-migrate/">node-pg-migrate</a> dan <a href="https://github.com/amacneil/dbmate">dbmate</a>.</p></details>
+</section>
+
+<section id="kuis"><h2>Kuis</h2>
+<script type="application/json">
+[
+["Mengapa ganti nama kolom yang selesai seketika bisa menghentikan pesanan?",["Kode lama masih menyebut nama yang lama","Seluruh isi tabel harus disalin ulang","PostgreSQL menyala ulang sesudahnya"],0, "Perintahnya cepat, tetapi aplikasi yang sedang berjalan masih memakai nama lama."],
+["Toko ditutup tiga detik, nama kolom diganti, lalu versi baru menyala. Apa yang tetap hilang?",["Pesanan lama","Jalan mundur ke versi lama","Index di tabel orders"],1, "Versi lama tidak mengenal nama baru, jadi rollback membuat semua pesanan gagal."],
+["Nama sebuah kolom kurang indah, tetapi tidak ada yang salah paham. Apa yang paling murah?",["Empat rilis bertahap","Tabel baru lalu berpindah","Biarkan, dan beri komentar"],2, "Mengganti nama dengan aman butuh beberapa rilis. Lakukan hanya kalau namanya merugikan."],
+["Apa itu file migrasi?",["Salinan seluruh isi database","File SQL berurutan berisi satu perubahan","Catatan pesanan yang dipindah"],1, "Disimpan di Git dan dijalankan menurut nomornya, di setiap lingkungan."],
+["File 0003 sudah digabung ke main, lalu ternyata keliru. Apa yang dilakukan?",["Ubah isi 0003","Hapus 0003 dari Git","Tulis file baru yang memperbaikinya"],2, "Ada database yang sudah menjalankan 0003. Kalau isinya diubah, tiap database bisa berbeda."],
+["Bagaimana migrate.ts tahu file mana yang belum dijalankan?",["Dari tabel schema_migrations","Dari tanggal file di Git","Dari nomor versi aplikasi"],0, "Setiap database mencatat sendiri file yang sudah dijalankannya."],
+["Production sudah punya tabel, tetapi belum punya catatan migrasi. Apa langkah pertamanya?",["Menghapus tabelnya dulu","Mencatat file pertama tanpa menjalankannya","Menjalankan semua file dari awal"],1, "Itu baseline. Menjalankan file pertama akan gagal karena tabelnya sudah ada."],
+["Mengapa migrasi tidak memakai pengguna shop_app?",["shop_app tidak boleh mengubah tabel","shop_app terlalu lambat","shop_app hanya ada di staging"],0, "Aplikasi sengaja diberi hak terbatas. Migrasi memakai pemilik tabelnya, hanya selama beberapa detik."],
+["Dalam satu rilis, mana yang dijalankan lebih dulu?",["Mengganti aplikasi","Smoke test","Migrasi tabel"],2, "Tabel diubah saat versi lama masih melayani. Kalau gagal, pembeli tidak merasakannya."],
+["Smoke test gagal, dan release.sh kembali ke versi lama. Bagaimana tabelnya?",["Tetap seperti setelah migrasi","Ikut kembali seperti semula","Dikosongkan"],0, "Hanya aplikasinya yang mundur. Karena itu versi lama harus cocok dengan tabel yang baru."],
+["Perubahan mana yang aman bagi versi lama?",["Menghapus kolom","Menambah kolom yang boleh kosong","Menambah kolom wajib tanpa DEFAULT"],1, "Versi lama tidak menyebut kolom itu, dan database tidak menolaknya."],
+["Apa urutan pola untuk perubahan yang merusak?",["Contract, migrate, expand","Migrate, contract, expand","Expand, migrate, contract"],2, "Tambah yang baru, pindahkan isi dan pemakainya, baru hapus yang lama."],
+["Mengapa shipping_fee dibuat boleh kosong, bukan DEFAULT 0?",["Kolom kosong lebih cepat dibaca","DEFAULT menulis ulang seluruh tabel","0 berarti gratis, padahal kita tidak tahu"],2, "Nilai bawaan ikut berlaku untuk pesanan lama, dan di sini jawabannya tidak benar."],
+["Pada rilis A, kode menulis dua kolom. Mana yang masih dibaca?",["Kolom lama","Kolom baru","Keduanya, lalu dibandingkan"],0, "Pesanan lama belum punya isi di kolom baru, sampai backfill selesai."],
+["Pada rilis B, kode sudah membaca kolom baru. Mengapa masih menulis kolom lama?",["Agar tabelnya lebih kecil","Agar mundur ke A tetap aman","Agar backfill bisa diulang"],1, "A membaca kolom lama. Kalau isinya berhenti ditulis, pesanan baru tampil tanpa wilayah."],
+["Apa yang harus dilakukan sebelum kode berhenti mengisi region yang NOT NULL?",["DROP NOT NULL pada region","Menambah index pada region","Mengosongkan isi region"],0, "Kalau tidak, setiap pesanan ditolak karena kolom wajibnya tidak diisi."],
+["Mengapa pemeriksaan memakai IS DISTINCT FROM, bukan <>?",["Lebih cepat di tabel besar","Mengunci lebih sedikit baris","NULL ikut dihitung sebagai berbeda"],2, "Dengan <>, baris yang belum disalin luput karena perbandingan dengan NULL tidak menghasilkan benar."],
+["Apa bahaya satu UPDATE untuk 6 juta pesanan?",["Isinya bisa tertukar","Baris yang diubah terkunci sampai semuanya selesai","Pesanan baru langsung ditolak"],1, "Perubahan pesanan lama menunggu sampai 42 detik di uji kami. Per 5.000 baris, jauh lebih singkat."],
+["Backfill berhenti di tengah karena koneksi putus. Apa yang dilakukan?",["Jalankan lagi","Pulihkan backup","Hapus kolom barunya"],0, "Tiap potongan tersimpan sendiri, dan baris yang sudah sama dilewati."],
+["ALTER TABLE menunggu laporan yang sedang membaca. Apa yang terjadi pada pesanan baru?",["Tetap masuk, karena belum ada kunci","Disimpan ke tabel sementara","Ikut menunggu di belakangnya"],2, "Kunci dibagikan menurut antrean. Permintaan kunci ketat yang menunggu menahan semua yang datang sesudahnya."],
+["Apa yang dilakukan lock_timeout 2 detik?",["Membatalkan perintah yang terlalu lama menunggu kunci","Membatasi lama kunci dipegang","Menghentikan laporan yang sedang membaca"],0, "Setelah batal, antreannya bubar dan toko jalan lagi. migrate.ts mencobanya lagi kemudian."],
+["Perubahan mana yang menulis ulang seluruh tabel?",["ADD COLUMN note text","ALTER COLUMN total TYPE bigint","DROP COLUMN region"],1, "Mengubah tipe dari integer ke bigint memakan 17 detik pada 6 juta pesanan, dengan tabel terkunci."],
+["Apa arti NOT VALID saat memasang CHECK?",["Aturannya belum berlaku sama sekali","Aturannya hanya peringatan","Berlaku untuk tulisan baru, baris lama belum diperiksa"],2, "Pemeriksaan baris lama dilakukan VALIDATE CONSTRAINT, dengan kunci yang lebih ringan."],
+["Mengapa NOT VALID dan VALIDATE ditaruh di file berbeda?",["Agar kunci ketatnya lepas sebelum baris lama diperiksa","Agar VALIDATE bisa dilewati","Agar nomor filenya genap"],0, "Kunci dipegang sampai COMMIT. Dalam satu transaction, tabel tetap tertutup selama pemeriksaan."],
+["Mengapa file CREATE INDEX CONCURRENTLY diberi tanda -- no-transaction?",["Agar index lebih kecil","Perintah itu menolak berada di dalam transaction","Agar tidak tercatat"],1, "migrate.ts biasanya membungkus setiap file dengan BEGIN dan COMMIT."],
+["CREATE INDEX CONCURRENTLY gagal. Apa yang tertinggal?",["Tidak ada, semuanya dibatalkan","Tabel yang terkunci","Index INVALID yang harus dihapus"],2, "Index itu tidak dipakai untuk mencari, tetapi tetap membebani penulisan."],
+["Kapan kolom lama boleh dihapus?",["Bersama rilis yang menambah kolom baru","Setelah tidak ada kode, laporan, atau versi mundur yang memakainya","Segera setelah backfill selesai"],1, "Toko menunggu dua minggu sesudah kode berhenti memakainya, lalu membuat backup."],
+["Mengapa mencoba migrasi pada salinan data, padahal pipeline sudah hijau?",["Tabel di pipeline kosong","Pipeline memakai MySQL","Salinan lebih aman dibaca siapa saja"],0, "Tabel kosong tidak menunjukkan lamanya, dan tidak punya data lama yang melanggar aturan baru."],
+["Di mana salinan data pembeli untuk percobaan itu dibuat?",["Di laptop developer","Di staging, agar mudah dicoba","Di database sementara di server yang sama"],2, "Isinya nama dan alamat pembeli, jadi tidak boleh pindah ke tempat yang penjagaannya lebih longgar."],
+["Kolom terhapus, dan isinya masih dibutuhkan. Bagaimana mengembalikannya?",["Pulihkan seluruh toko dari backup","Pulihkan ke database lain, lalu ambil kolom itu","Jalankan migrasi pembaliknya"],1, "Pesanan yang masuk setelah backup tetap ada, karena hanya satu kolom yang disalin kembali."],
+["Mengapa toko tidak menulis down migration?",["PostgreSQL tidak mendukungnya","Filenya terlalu panjang","Yang mundur cukup aplikasinya"],2, "Pembalik tidak bisa mengembalikan isi yang terhapus, dan tidak dibutuhkan kalau tiap langkah cocok untuk dua versi."],
+["Ulangan pelajaran 11: Apa gunanya NOT NULL dan CHECK di tabel?",["Mempercepat pencarian","Menolak data salah, dari mana pun datangnya","Menyembunyikan kolom dari aplikasi"],1, "Database menjadi penjaga terakhir, juga untuk skrip dan orang yang mengetik langsung."],
+["Ulangan pelajaran 11: Mengapa harga disalin ke order_items?",["Agar pesanan lama tidak berubah saat harga naik","Agar tabel products bisa dihapus","Agar total tidak perlu dihitung"],0, "Harga di products berubah, sedangkan pesanan mencatat harga saat dibeli."],
+["Ulangan pelajaran 18: Bagaimana cara rollback di server?",["Memulihkan backup semalam","Membangun ulang image dari Git","Menjalankan release.sh dengan versi sebelumnya"],2, "Image lama masih disimpan, jadi mundur memakai skrip yang sama tanpa membangun apa pun."],
+["Ulangan pelajaran 18: Mengapa smoke test di staging memakai --order?",["Agar stok di staging berkurang","Karena hanya pesanan lengkap yang menemukan checkout rusak","Agar /health menjawab lebih cepat"],1, "Pemeriksaan tanpa pesanan lulus, padahal tidak ada pesanan yang bisa disimpan."],
+["Ulangan pelajaran 22: Apa yang menjaga dua branch agar tidak merusak main bersama-sama?",["Branch harus up to date sebelum digabung","Setiap orang menjalankan test di laptop","Image dibuat dua kali"],0, "Gabungan terakhir diuji lagi, termasuk dua file migrasi yang bernomor sama."],
+["Ulangan pelajaran 22: Siapa yang memutuskan versi masuk ke production?",["Pipeline, begitu test hijau","Server, setiap pagi","Orang, dengan menekan tombol rilis"],2, "Staging otomatis, sedangkan production menunggu orang yang tahu apakah waktunya tepat."]
+]
+</script>
+</section>
+
+<section id="sumber"><h2>Sumber dan lanjutan</h2>
+<p>Mulai dari <a href="https://martinfowler.com/bliki/ParallelChange.html">Danilo Sato, Parallel Change</a>. Tulisannya pendek dan menjelaskan tiga tahap itu tanpa membahas database tertentu. Lanjutkan ke <a href="https://martinfowler.com/articles/evodb.html">Evolutionary Database Design</a> untuk melihat cara tim besar bekerja dengan file migrasi. Sebelum menulis <code>ALTER TABLE</code> yang belum pernah kamu pakai, baca bagian Notes di <a href="https://www.postgresql.org/docs/17/sql-altertable.html">dokumentasi PostgreSQL</a> untuk mengetahui kuncinya. Semuanya gratis dan berbahasa Inggris.</p>
+<p>Langkah perubahan tabel di halaman ini diringkas di Lembar Ringkasan <a href="../sheets/09-rilis-dan-perubahan-tabel.html">Rilis dan perubahan tabel</a>.</p>
+<p>Pelajaran berikutnya, <a href="24-komponen-frontend-dengan-react.html">Komponen frontend dengan React</a>, kembali ke halaman toko: jumlah barang di keranjang berbeda di dua tempat.</p>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+<nav class="pager" aria-label="Pindah pelajaran">
+<a href="22-ci-cd.html"><span>Sebelumnya</span>22. CI/CD</a>
+<a href="24-komponen-frontend-dengan-react.html"><span>Berikutnya</span>24. Komponen frontend dengan React</a>
+</nav>
+</div>
+</article>
+</body>
+</html>
