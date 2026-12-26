@@ -81,7 +81,7 @@ $ nmap -Pn -sV -p 2222 203.0.113.10
 <section id="konsep"><h2>Konsep: menyiapkan server</h2>
 <p>Seperti menyiapkan ruko yang baru disewa. Sebelum barang masuk, kamu mengganti kunci, menutup pintu belakang, menentukan siapa boleh memegang kunci apa, dan mencatat semuanya supaya orang lain bisa mengerjakan hal yang sama di ruko berikutnya.</p>
 <p>Inilah hasil akhirnya. Garis putus-putus adalah batas server:</p>
-<div class="scroll"><svg width="452" height="420" viewBox="0 0 452 420" role="img" aria-label="Susunan server. Pembeli masuk lewat port 80 dan 443 ke Caddy, lalu ke aplikasi di 127.0.0.1 port 3000. Komputer toko masuk lewat SSH port 22, lalu lewat tunnel ke halaman admin di 127.0.0.1 port 3001. Aplikasi berbicara dengan PostgreSQL di jaringan Docker. Port 3000, 3001, dan 5432 tidak bisa dicapai dari internet." fill="none" stroke="currentColor" stroke-width="1.4" font-size="13">
+<div class="scroll"><svg width="452" height="420" viewBox="0 0 452 420" role="img" aria-label="Susunan server. Pembeli masuk lewat port 80 dan 443 ke Caddy, lalu ke aplikasi di 127.0.0.1 port 3000. Komputer toko masuk lewat SSH port 22, lalu lewat tunnel ke halaman admin di 127.0.0.1 port 3002. Aplikasi berbicara dengan PostgreSQL di jaringan Docker. Port 3000, 3002, dan 5432 tidak bisa dicapai dari internet." fill="none" stroke="currentColor" stroke-width="1.4" font-size="13">
 <defs><marker id="panah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor" stroke="none"></path></marker></defs>
 <rect x="24" y="2" width="180" height="36" rx="6"></rect>
 <text x="114" y="24.5" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">Browser pembeli</text>
@@ -103,11 +103,11 @@ $ nmap -Pn -sV -p 2222 203.0.113.10
 <path d="M114 172V234" marker-end="url(#panah)"></path>
 <text x="122" y="206" fill="currentColor" stroke="none" font-size="12">127.0.0.1:3000</text>
 <path d="M338 172V234" marker-end="url(#panah)"></path>
-<text x="330" y="206" text-anchor="end" fill="currentColor" stroke="none" font-size="12">127.0.0.1:3001</text>
+<text x="330" y="206" text-anchor="end" fill="currentColor" stroke="none" font-size="12">127.0.0.1:3002</text>
 <text x="346" y="206" fill="currentColor" stroke="none" font-size="12">tunnel</text>
 <rect x="24" y="236" width="404" height="50" rx="6"></rect>
 <text x="226" y="257" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">Aplikasi, di container</text>
-<text x="226" y="274" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">3000 untuk pembeli, 3001 untuk admin</text>
+<text x="226" y="274" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">3000 untuk pembeli, 3002 untuk admin</text>
 <path d="M226 286V348" marker-end="url(#panah)"></path>
 <text x="234" y="320" fill="currentColor" stroke="none" font-size="12">db:5432, hanya di jaringan Docker</text>
 <rect x="116" y="350" width="220" height="50" rx="6"></rect>
@@ -246,14 +246,14 @@ OpenSSH (v6)               ALLOW       Anywhere (v6)
 <tr><td>22</td><td>SSH: Dimas, dan halaman admin lewat tunnel</td><td>Terbuka</td></tr>
 <tr><td>80</td><td>Mengalihkan ke HTTPS, dan pemeriksaan sertifikat</td><td>Terbuka</td></tr>
 <tr><td>443</td><td>Pembeli, lewat HTTPS</td><td>Terbuka</td></tr>
-<tr><td>3000, 3001</td><td>Aplikasi dan halaman admin</td><td><b>Tertutup</b></td></tr>
+<tr><td>3000, 3002</td><td>Aplikasi dan halaman admin</td><td><b>Tertutup</b></td></tr>
 <tr><td>5432</td><td>PostgreSQL</td><td><b>Tertutup</b></td></tr>
 </table></div>
 <p>Baris <code>(v6)</code> menjaga IPv6. Server yang punya alamat IPv6 bisa dimasuki lewat sana juga, jadi keduanya harus dijaga. Untuk menghapus aturan, tulis ulang dengan <code>delete</code>, misalnya <code>sudo ufw delete allow 80/tcp</code>.</p>
 <p>Lihat juga program apa yang sedang menunggu di sebuah port, dengan <code>sudo ss -tlnp</code>. Alamat <code>127.0.0.1</code> berarti hanya dari server itu sendiri, sedangkan <code>0.0.0.0</code> berarti dari mana saja. Firewall adalah lapisan kedua. Lapisan pertama adalah tidak membuka port yang tidak perlu.</p>
 
 <h3 id="k-docker">Port Docker melewati ufw: jangan buka database</h3>
-<p>Ini jebakan paling berbahaya di halaman ini. Aplikasi dan database toko berjalan di Docker, yang dasarnya ada di <a href="../index.html#p5">pelajaran 5</a>. Pasang dari repository resmi Docker:</p>
+<p>Ini jebakan paling berbahaya di halaman ini. Aplikasi dan database toko berjalan di Docker, yang dasarnya ada di <a href="05-docker-dasar.html">pelajaran 5</a>. Pasang dari repository resmi Docker:</p>
 <pre>sudo install -d -m 755 /etc/apt/keyrings
 sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg \
   -o /etc/apt/keyrings/docker.asc
@@ -299,7 +299,7 @@ PORT     STATE SERVICE
 <p>Setelah ditulis ulang dengan <code>127.0.0.1</code>, pemindaian dari luar menjawab <code>filtered</code>. Untuk database, kita memilih yang paling ketat, yaitu tanpa <code>ports</code> sama sekali. Aplikasi menghubunginya lewat nama <code>db</code> di jaringan Docker. Hapus container uji tadi dengan <code>sudo docker rm -f db-uji</code>, beserta aturan <code>deny</code> yang tidak berguna.</p>
 <p>Bagaimana kalau Dimas perlu melihat isi database? Masuk lewat SSH, lalu jalankan <code>psql</code> di dalam containernya. Portnya tetap tidak perlu dibuka:</p>
 <pre>$ cd /srv/toko
-$ sudo docker compose exec db psql -U shop</pre>
+$ sudo docker compose exec db psql -U postgres -d toko</pre>
 <p><b>Mengapa selalu <code>sudo docker</code>?</b> Panduan lain menyuruhmu menambahkan pengguna ke kelompok <code>docker</code> agar tidak perlu <code>sudo</code>. Kelompok itu setara dengan <code>root</code>, karena anggotanya bisa menjalankan container yang membaca seluruh isi disk. Di server, lebih baik kekuasaan itu tetap terlihat lewat <code>sudo</code>.</p>
 <p class="note"><b>filtered</b>: tidak ada jawaban, biasanya karena firewall. <b>closed</b>: komputernya menjawab, tetapi tidak ada program di port itu. Firewall milik penyedia berada di luar server, jadi Docker tidak bisa melewatinya. Kalau tersedia gratis, nyalakan juga dengan daftar port yang sama sebagai jaring pengaman.</p>
 <div class="quote"><b>Dimas <span>Developer</span></b>Saya sudah menulis <code>5432:5432</code> di <code>compose.yaml</code> laptop, supaya gampang membuka database. Kalau file itu saya salin mentah-mentah ke server, data pembeli langsung terbuka.</div>
@@ -353,32 +353,33 @@ Unattended-Upgrade::Automatic-Reboot-Time "20:00";</pre>
 
 services:
   app:
-    image: toko-web:1.0.0
+    image: toko-app:1.0.0
     restart: unless-stopped
     depends_on:
       db:
         condition: service_healthy
     environment:
-      DATABASE_URL: "postgres://shop:${DB_PASSWORD:?}@db:5432/shop"
+      DATABASE_URL: "postgres://postgres:${DB_PASSWORD:?}@db:5432/toko"
     ports:
       - "127.0.0.1:3000:3000"
-      - "127.0.0.1:3001:3001"
+      - "127.0.0.1:3002:3002"
     volumes:
       - ./photos:/app/photos
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:3000/health"]
+      interval: 10s
 
   db:
     image: postgres:17
     restart: unless-stopped
     environment:
-      POSTGRES_USER: shop
-      POSTGRES_DB: shop
+      POSTGRES_DB: toko
       POSTGRES_PASSWORD: "${DB_PASSWORD:?}"
     volumes:
       - db-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U shop"]
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 5s
-      retries: 10
 
 volumes:
   db-data:</pre>
@@ -388,7 +389,7 @@ volumes:
 <li><b>Data</b> database ada di volume <code>db-data</code>, jadi tetap ada saat containernya diganti.</li>
 <li><b>Password</b> tidak tertulis. <code>${DB_PASSWORD:?}</code> diambil dari <code>.env</code>, dan tanda <code>:?</code> membuat Compose berhenti jika nilainya kosong.</li>
 </ul>
-<p><code>toko-web:1.0.0</code> adalah image aplikasi toko. Cara membuat, mengirim, dan menggantinya dibahas di <a href="../index.html#p18">pelajaran 18</a>.</p>
+<p><code>toko-app:1.0.0</code> adalah image aplikasi toko. Cara membuat, mengirim, dan menggantinya dibahas di <a href="../index.html#p18">pelajaran 18</a>.</p>
 <p>Siapkan folder dan rahasianya di server. Biarkan komputer yang membuat password, karena tidak ada orang yang perlu mengingatnya:</p>
 <pre>sudo install -d -m 750 -o dimas -g dimas /srv/toko
 sudo install -d -o 1000 -g 1000 /srv/toko/photos
@@ -409,9 +410,9 @@ error while interpolating services.app.environment.DATABASE_URL: required variab
 <li><b>Ingat batasnya.</b> Siapa pun yang boleh memakai <code>sudo</code> tetap bisa membacanya, misalnya lewat <code>docker inspect</code>. File ini melindungi dari kebocoran lewat kode, bukan dari orang yang sudah menguasai server.</li>
 </ul>
 <h4>Mengganti password database</h4>
-<p>Mengubah <code>.env</code> saja tidak cukup. Nilai <code>POSTGRES_PASSWORD</code> hanya dibaca saat database pertama kali dibuat. Di server uji, setelah <code>.env</code> diganti dan <code>up -d</code> dijalankan, aplikasi menjawab "Toko sedang bermasalah", karena databasenya masih memakai password lama. Ganti juga di dalam database:</p>
-<pre>$ sudo docker compose exec db psql -U shop
-shop=# \password shop</pre>
+<p>Mengubah <code>.env</code> saja tidak cukup. Nilai <code>POSTGRES_PASSWORD</code> hanya dibaca saat database pertama kali dibuat, seperti di <a href="05-docker-dasar.html">pelajaran 5</a>. Di server uji, setelah <code>.env</code> diganti dan <code>up -d</code> dijalankan, aplikasi menjawab "Toko sedang bermasalah", karena databasenya masih memakai password lama. Ganti juga di dalam database:</p>
+<pre>$ sudo docker compose exec db psql -U postgres -d toko
+toko=# \password postgres</pre>
 <p>Ketik nilai yang sama dengan isi <code>.env</code>. Lakukan pada jam sepi, karena aplikasi gagal di antara kedua langkah itu.</p>
 
 <h3 id="k-https">Reverse proxy: HTTPS otomatis dengan Caddy</h3>
@@ -484,19 +485,19 @@ server: Caddy
 <p class="note"><b>Tentang uji ini</b>: server uji kami tidak ada di internet, jadi sertifikatnya diminta ke Pebble, penerbit tiruan buatan Let's Encrypt untuk latihan. Langkah Caddy sama, tetapi waktu dan penerbit di servermu akan berbeda.</p>
 
 <h3 id="k-admin">Halaman admin: lewat SSH tunnel</h3>
-<p>Belum ada akun staf, padahal halaman admin menampilkan alamat dan HP pembeli. Karena itu halaman admin tidak boleh bisa dibuka dari internet sama sekali. Aplikasi menyajikannya di port terpisah, 3001, dan Caddyfile tidak pernah menyebut port itu.</p>
+<p>Belum ada akun staf, padahal halaman admin menampilkan alamat dan HP pembeli. Karena itu halaman admin tidak boleh bisa dibuka dari internet sama sekali. Aplikasi menyajikannya di port terpisah, 3002, dan Caddyfile tidak pernah menyebut port itu.</p>
 <p>Mengapa tidak cukup memblokir alamat <code>/admin</code> di Caddy? Karena satu aturan yang terlupa atau tulisan alamat yang sedikit berbeda sudah cukup untuk membukanya. Port yang tidak diteruskan tidak punya celah seperti itu.</p>
 <p>Lalu bagaimana Bu Ratna membukanya? Lewat <b>SSH tunnel</b>, yaitu terowongan dari sebuah port di komputer toko ke sebuah port di server:</p>
 <pre>ssh -i ~/.ssh/toko_admin -N \
-  -L 3001:127.0.0.1:3001 admin-tunnel@203.0.113.10</pre>
+  -L 3002:127.0.0.1:3002 admin-tunnel@203.0.113.10</pre>
 <div class="scroll"><table>
 <tr><th>Bagian</th><th>Artinya</th></tr>
 <tr><td><code>-i ~/.ssh/toko_admin</code></td><td>Memakai key khusus, yang kita buat sebentar lagi</td></tr>
-<tr><td><code>-L 3001:</code></td><td>Buka port 3001 di komputer <b>ini</b></td></tr>
-<tr><td><code>127.0.0.1:3001</code></td><td>Teruskan ke alamat ini, dilihat <b>dari server</b></td></tr>
+<tr><td><code>-L 3002:</code></td><td>Buka port 3002 di komputer <b>ini</b></td></tr>
+<tr><td><code>127.0.0.1:3002</code></td><td>Teruskan ke alamat ini, dilihat <b>dari server</b></td></tr>
 <tr><td><code>-N</code></td><td>Tidak menjalankan perintah, hanya membuat terowongan</td></tr>
 </table></div>
-<p>Selama perintah itu berjalan, buka <code>http://localhost:3001</code> di browser komputer toko. Alamatnya memang <code>http</code>, tetapi isinya dibungkus SSH sepanjang perjalanan. Tekan Ctrl+C untuk menutupnya.</p>
+<p>Selama perintah itu berjalan, buka <code>http://localhost:3002</code> di browser komputer toko. Alamatnya memang <code>http</code>, tetapi isinya dibungkus SSH sepanjang perjalanan. Tekan Ctrl+C untuk menutupnya.</p>
 <h4>Akun yang hanya bisa membuat terowongan</h4>
 <p>Bu Ratna dan gudang tidak perlu terminal server, apalagi <code>sudo</code>. Buat akun terpisah tanpa password dan tanpa shell:</p>
 <pre>sudo adduser --disabled-password --gecos "" \
@@ -511,7 +512,7 @@ AllowUsers dimas admin-tunnel
 
 Match User admin-tunnel
     AllowTcpForwarding local
-    PermitOpen 127.0.0.1:3001
+    PermitOpen 127.0.0.1:3002
     PermitTTY no
     X11Forwarding no
     AllowAgentForwarding no
@@ -519,10 +520,10 @@ Match User admin-tunnel
 <p>Aturan di bawah <code>Match User</code> hanya berlaku untuk akun itu, jadi letakkan di akhir file. Yang diizinkan hanya satu tujuan. Kami mencobanya dari komputer lain:</p>
 <div class="scroll"><table>
 <tr><th>Yang dicoba dengan key komputer toko</th><th>Hasil</th></tr>
-<tr><td>Halaman admin lewat terowongan ke 3001</td><td>Terbuka</td></tr>
+<tr><td>Halaman admin lewat terowongan ke 3002</td><td>Terbuka</td></tr>
 <tr><td>Terowongan ke port lain, misalnya 3000</td><td><code>administratively prohibited: open failed</code></td></tr>
 <tr><td>Menjalankan perintah di server</td><td><code>This account is currently not available.</code></td></tr>
-<tr><td>Membuka <code>http://203.0.113.10:3001</code> tanpa terowongan</td><td>Tidak ada jawaban</td></tr>
+<tr><td>Membuka <code>http://203.0.113.10:3002</code> tanpa terowongan</td><td>Tidak ada jawaban</td></tr>
 </table></div>
 <p>Kalau komputer toko dicuri, pencurinya masih bisa membuka halaman admin sampai key itu dihapus dari server, tetapi tidak menguasai servernya. Beri key itu passphrase, dan kunci layar komputernya.</p>
 <h4>Supaya cukup satu perintah pendek</h4>
@@ -532,7 +533,7 @@ Match User admin-tunnel
     User admin-tunnel
     IdentityFile ~/.ssh/toko_admin
     IdentitiesOnly yes
-    LocalForward 3001 127.0.0.1:3001
+    LocalForward 3002 127.0.0.1:3002
     ExitOnForwardFailure yes
     ServerAliveInterval 30</pre>
 <p>Setelah itu cukup <code>ssh -N toko-admin</code>. Jika muncul <code>Address already in use</code>, terowongannya mungkin sudah terbuka di jendela lain.</p>
@@ -555,15 +556,15 @@ enabled</pre>
 <pre>$ sudo kill -9 $(sudo docker inspect \
     -f '{{.State.Pid}}' toko-app-1)
 $ sudo docker compose ps --format '{{.Name}} {{.Status}}'
-toko-app-1 Up 1 second
-toko-db-1 Up 11 seconds (healthy)</pre>
-<p>Dua detik kemudian aplikasi sudah hidup lagi, tanpa ada yang dibangunkan.</p>
+toko-app-1 Up 1 second (health: starting)
+toko-db-1 Up 31 seconds (healthy)</pre>
+<p>Dua detik kemudian aplikasi sudah hidup lagi, tanpa ada yang dibangunkan. <code>health: starting</code> berarti healthcheck pertamanya belum selesai; beberapa detik kemudian berubah menjadi <code>healthy</code>.</p>
 <h4>Uji 2: server dinyalakan ulang</h4>
 <pre>$ sudo reboot
 (tunggu, lalu masuk lagi)
 $ sudo docker ps -a --format '{{.Names}} {{.Status}}'
-toko-app-1 Up 10 seconds
-toko-db-1 Up 10 seconds (healthy)
+toko-app-1 Up 12 seconds (health: starting)
+toko-db-1 Up 12 seconds (healthy)
 $ systemctl is-active caddy docker
 active
 active</pre>
@@ -646,7 +647,7 @@ login() {
 for p in 22 80 443; do
   report "$(port "$p")" terbuka "port $p terbuka"
 done
-for p in 3000 3001 5432; do
+for p in 3000 3002 5432; do
   report "$(port "$p")" tertutup "port $p tertutup"
 done
 
@@ -665,7 +666,7 @@ OK     port 22 terbuka
 OK     port 80 terbuka
 OK     port 443 terbuka
 OK     port 3000 tertutup
-OK     port 3001 tertutup
+OK     port 3002 tertutup
 OK     port 5432 tertutup
 OK     root ditolak
 OK     login password mati
@@ -757,8 +758,8 @@ Belum termasuk: memulihkan data dan foto.</pre>
 ["Pembeli melihat 502 dari Caddy. Bagian mana yang diperiksa dulu?",["Container aplikasi","Record DNS","Sertifikat HTTPS"],0,"Caddy sudah menjawab lewat HTTPS, tetapi aplikasinya tidak menjawab Caddy."],
 ["Di mana password database disimpan?",["Di compose.yaml, agar mudah dibaca","Di pesan commit terakhir","Di .env di server, dan pengelola password"],2,"compose.yaml ada di Git, jadi hanya menyebut nama variabelnya."],
 ["DB_PASSWORD di .env diganti, lalu aplikasi gagal tersambung. Mengapa?",["Password di dalam database belum ikut diganti","File .env hanya dibaca saat reboot","PostgreSQL menolak password acak"],0,"POSTGRES_PASSWORD hanya dipakai saat database pertama kali dibuat."],
-["Bagaimana Bu Ratna membuka halaman admin?",["Lewat toko.example.com/admin","Lewat SSH tunnel, lalu localhost:3001","Lewat port 3001 di alamat server"],1,"Port 3001 tidak pernah diteruskan ke internet. Terowongan SSH membawanya ke komputer toko."],
-["Key komputer toko dicuri. Apa yang TIDAK bisa dilakukan pencurinya?",["Mencoba membuka halaman admin","Memakai terowongan ke port 3001","Menjalankan perintah di server"],2,"Akun admin-tunnel tidak punya shell. Key-nya tetap harus segera dihapus dari server."],
+["Bagaimana Bu Ratna membuka halaman admin?",["Lewat toko.example.com/admin","Lewat SSH tunnel, lalu localhost:3002","Lewat port 3002 di alamat server"],1,"Port 3002 tidak pernah diteruskan ke internet. Terowongan SSH membawanya ke komputer toko."],
+["Key komputer toko dicuri. Apa yang TIDAK bisa dilakukan pencurinya?",["Mencoba membuka halaman admin","Memakai terowongan ke port 3002","Menjalankan perintah di server"],2,"Akun admin-tunnel tidak punya shell. Key-nya tetap harus segera dihapus dari server."],
 ["Container dihentikan dengan docker stop, lalu server di-reboot. Setelannya unless-stopped. Apa yang terjadi?",["Container tetap berhenti","Container menyala lagi sendiri","Container dan datanya terhapus"],0,"Docker menghormati penghentian yang disengaja. Nyalakan dengan docker compose up -d."],
 ["Prosesnya masih hidup, tetapi aplikasinya macet. Apa yang dilakukan restart: unless-stopped?",["Menyalakannya ulang dalam dua detik","Tidak melakukan apa pun","Memindahkannya ke server lain"],1,"Docker hanya bertindak jika prosesnya mati."],
 ["Apa yang terjadi pada log container jika Docker dibiarkan dengan setelan bawaan?",["Dihapus setiap malam","Dikirim ke penyedia server","Tumbuh terus sampai disk penuh"],2,"Bawaan Docker tidak merotasi log, jadi batasnya harus kita tulis."],
