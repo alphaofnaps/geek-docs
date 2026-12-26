@@ -222,7 +222,7 @@ ALTER TABLE ordering.orders
 <p><code>orders_buyer_check</code> menjaga dua kesalahan. Data pembeli harus lengkap atau kosong seluruhnya, jadi tidak ada yang tertinggal separuh. Pesanan yang masih berjalan tidak bisa kehilangan alamatnya. Saat kami mengosongkan nama saja, database menjawab:</p>
 <pre>ERROR:  new row for relation "orders" violates check constraint
   "orders_buyer_check"</pre>
-<p><code>NOT VALID</code> membuat aturan ini berlaku untuk perubahan baru tanpa memeriksa seluruh tabel sambil menguncinya. Pemeriksaan data lama dijalankan terpisah dengan <code>VALIDATE CONSTRAINT</code>, seperti dijelaskan di <a href="../index.html#p23">Mengubah struktur tabel</a>. Bagian program yang membaca pesanan juga harus siap menerima pembeli kosong: tampilkan "Pembeli sudah dihapus".</p>
+<p><code>NOT VALID</code> membuat aturan ini berlaku untuk perubahan baru tanpa memeriksa seluruh tabel sambil menguncinya. Pemeriksaan data lama dijalankan terpisah dengan <code>VALIDATE CONSTRAINT</code>, seperti dijelaskan di <a href="23-mengubah-struktur-tabel.html">Mengubah struktur tabel</a>. Bagian program yang membaca pesanan juga harus siap menerima pembeli kosong: tampilkan "Pembeli sudah dihapus".</p>
 <h4>Akses terbatas</h4>
 <p>Tabel terpisah baru berguna kalau izinnya juga terpisah. Aplikasi toko (<code>shop_app</code>) tidak mendapat izin apa pun di sana:</p>
 <pre>-- Boleh menulis dan membuang arsip, tidak boleh membaca isinya.
