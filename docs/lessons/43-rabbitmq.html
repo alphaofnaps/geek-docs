@@ -1,0 +1,1014 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>43. RabbitMQ</title>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/site.js"></script>
+</head>
+<body>
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Babak 3: Penjual nasional · Pelajaran 43 · Peran Utama: Developer</div>
+<h1>RabbitMQ</h1>
+<p class="meta">Buka lagi bila perlu: <a href="42-tabel-antrean-di-postgresql.html">42. Tabel antrean di PostgreSQL</a></p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="kasus"><h2>Kasus</h2>
+<p>Masih tahun ke-6. Gudang mulai memakai tablet dengan aplikasi pemindai barcode, dan Keuangan menyewa aplikasi pembukuan. Keduanya bukan bagian dari aplikasi toko, tetapi keduanya harus tahu begitu pesanan dibayar atau batal. Dimas menambahkan dua jenis tugas di tabel <code>jobs</code>, satu untuk setiap aplikasi, dan worker memanggil keduanya. Senin malam aplikasi pembukuan dirawat selama tiga jam dan tidak menjawab. Malam itu email nomor resi terlambat berjam-jam.</p>
+<ul class="talk">
+<li><b>Bu Ratna</b><span>Yang tutup aplikasi pembukuan. Kenapa email pembeli yang terlambat?</span></li>
+<li><b>Dimas</b><span>Pasang RabbitMQ. Toko cukup mengirim kabar satu kali, siapa pun boleh mendengar.</span></li>
+<li><b>Sari</b><span>Kalau pesanan batal, apa yang dilakukan setiap penerima? Bagaimana kalau kabarnya datang dua kali, atau terbalik?</span></li>
+<li><b>Bayu</b><span>Itu satu server lagi yang bisa mati. Kalau dia mati, toko ikut mati?</span></li>
+</ul>
+<p>Ada masalah kedua yang lebih pelan. Keuangan minta satu kabar tambahan, dan perubahannya baru jalan delapan hari kemudian. Kodenya hanya satu baris, tetapi baris itu ada di aplikasi toko: harus ditulis Tim Pesanan, diperiksa, lalu menunggu jadwal rilis Selasa atau Kamis. Minggu ini layanan pelanggan juga bertanya, "Bisa kami dikabari kalau paketnya dikirim?"</p>
+<p class="note"><b>Kode di halaman ini</b> melanjutkan tabel <code>jobs</code> dan worker dari pelajaran 42, serta modul dari <a href="41-modular-monolith.html">pelajaran 41</a>. Modul Gudang dan Keuangan di aplikasi toko tetap ada; aplikasi pemindai dan pembukuan berdiri di luar. Lama perawatan dan delapan hari itu adalah cerita. Hasil uji diberi tanda "uji kami".</p>
+</section>
+
+<section id="pilihan"><h2>Pilihan yang tersedia</h2>
+<p>Pilihan ini diurutkan kira-kira dari yang paling sedikit menambah pekerjaan. Baris hijau adalah pilihan ideal untuk kasus ini.</p>
+<div class="scroll"><table>
+<tr><th>Pilihan</th><th>Alasan dipilih</th><th>Konsekuensi</th><th>Di kasus ini</th></tr>
+<tr><td><b>Memanggil tiap sistem langsung</b></td><td>Tidak ada yang perlu dipasang, dan hasilnya langsung diketahui</td><td>Satu penerima yang mati menahan semuanya. Pengirim harus mengenal setiap penerima.</td><td>Cocok jika pengirim butuh jawabannya sekarang. Di sini tidak.</td></tr>
+<tr><td><b>Satu tabel antrean per penerima</b></td><td>Memakai database yang sudah ada, dan penerima tidak saling menahan jika worker-nya terpisah</td><td>Setiap penerima baru berarti mengubah dan merilis aplikasi toko</td><td>Cukup selama penerimanya bagian dari aplikasi toko</td></tr>
+<tr class="ideal"><td><b>RabbitMQ dengan satu queue per penerima</b></td><td>Toko mengirim satu kabar. Setiap penerima punya antrean dan kecepatannya sendiri.</td><td>Satu server lagi yang harus dirawat, diamankan, dan dipantau. Pesan bisa datang dua kali atau terbalik.</td><td><b>Pilihan ideal</b>: penerimanya aplikasi terpisah dan jumlahnya bertambah</td></tr>
+<tr><td><b>Redis Streams</b></td><td>Redis sudah terpasang, dan setiap kelompok penerima punya catatan bacaannya sendiri</td><td>Pengulangan berjeda dan tempat pesan gagal harus dibuat sendiri. Redis kita diatur untuk membuang data saat memori penuh.</td><td>Perlu Redis terpisah, lalu sebagian RabbitMQ ditulis ulang dengan tangan</td></tr>
+<tr><td><b>Kafka</b></td><td>Menyimpan catatan kejadian yang bisa dibaca ulang, untuk aliran data yang sangat besar</td><td>Lebih berat dijalankan dan dipelajari</td><td>Terlalu besar untuk 40.000 kabar per hari</td></tr>
+<tr><td><b>Layanan antrean terkelola</b></td><td>Penyedia cloud yang memasang, memperbarui, dan menjaganya</td><td>Tagihan bulanan baru, dan sebagian terikat pada satu penyedia</td><td>Layak dipertimbangkan jika tidak ada yang sanggup merawat RabbitMQ</td></tr>
+</table></div>
+<p>Untuk memilih, ajukan tiga pertanyaan:</p>
+<ol>
+<li>Apakah pengirim butuh jawabannya sekarang? Kalau ya, panggil langsung.</li>
+<li>Apakah semua penerima ada di aplikasi yang sama? Kalau ya, tetap pakai tabel antrean.</li>
+<li>Siapa yang bangun kalau broker ini mati? Kalau tidak ada, pilih layanan terkelola atau jangan memakainya.</li>
+</ol>
+<p class="note"><b>Message broker</b>: program yang menerima pesan dari satu pihak, menyimpannya, lalu membagikannya ke pihak lain. RabbitMQ adalah salah satunya, gratis dan terbuka.</p>
+</section>
+
+<section id="coba"><h2>Coba yang termurah dulu</h2>
+<p><b>Mengapa pembukuan yang tutup menahan email?</b> Dua worker mengerjakan satu antrean bersama. Setiap panggilan ke aplikasi pembukuan menunggu sampai batas 5 detik, lalu gagal. Selama itu worker-nya tidak mengerjakan apa pun. Tugas email yang antre di belakangnya ikut menunggu.</p>
+<p>Perbaikan termurah tidak butuh RabbitMQ: <b>pisahkan worker-nya</b>. Satu worker hanya mengambil tugas email, satu lagi hanya tugas Keuangan. Kami membuat 50 pesanan yang masing-masing punya satu tugas email dan satu tugas Keuangan. Aplikasi pembukuannya tiruan yang diam saja.</p>
+<div class="scroll"><table>
+<tr><th>Susunan</th><th>Email ke-50 terkirim setelah</th></tr>
+<tr><td>Dua worker, semua jenis tugas</td><td><b>126 detik</b></td></tr>
+<tr><td>Dua worker, satu untuk setiap jenis tugas</td><td><b>12 detik</b></td></tr>
+</table></div>
+<p>Masalah Bu Ratna selesai dengan menambah <code>AND type = ...</code> saat mengambil tugas dan mengubah <code>compose.yaml</code>. Lakukan ini hari ini juga. Seandainya semua penerima masih di dalam aplikasi toko, pelajaran ini berhenti di sini.</p>
+<p>Yang tidak selesai adalah masalah kedua:</p>
+<ul>
+<li><b>Aplikasi toko harus mengenal semua penerima.</b> Alamat, password, dan bentuk permintaan aplikasi pemindai serta pembukuan ada di kode kita. Kalau mereka berubah, kita yang merilis.</li>
+<li><b>Penerima baru menunggu jadwal kita.</b> Permintaan layanan pelanggan akan masuk ke antrean pekerjaan Tim Pesanan lagi.</li>
+<li><b>Penerima tidak bisa mengambil sendiri.</b> Memberi aplikasi sewaan akses ke database toko melanggar batas yang baru dirapikan di pelajaran 41.</li>
+</ul>
+<p>Jadi alasan memakai broker di sini adalah <b>jumlah penerima yang berdiri sendiri</b>, bukan banyaknya pesanan. Toko menghasilkan sekitar 40.000 kabar per hari, rata-rata kurang dari satu per detik. PostgreSQL sanggup jauh lebih banyak dari itu.</p>
+<p class="note"><b>Angka uji di halaman ini</b>: diukur di satu laptop yang juga dipakai pekerjaan lain, dengan PostgreSQL 17 dan RabbitMQ 4.3.5 masing-masing dibatasi 2 CPU, Node.js 24, dan library <code>amqplib</code> 2.4.4. Layanan email dan aplikasi pembukuannya tiruan.</p>
+</section>
+
+<section id="konsep"><h2>Konsep: satu kabar, banyak penerima</h2>
+<p>Bayangkan papan pengumuman dengan kotak surat di bawahnya. Toko menyerahkan satu pengumuman ke petugas. Petugas melihat siapa yang mendaftar untuk jenis pengumuman itu, membuat salinannya, lalu memasukkan satu salinan ke kotak setiap pendaftar. Pendaftar membuka kotaknya kapan pun sempat. Toko tidak tahu siapa saja yang mendaftar, dan tidak perlu menunggu siapa pun.</p>
+
+<h3 id="k-kapan">Kapan tabel antrean tidak cukup lagi?</h3>
+<div class="scroll"><table>
+<tr><th>Tanda</th><th>Tabel antrean</th><th>RabbitMQ</th></tr>
+<tr><td>Semua penerima satu aplikasi dengan pengirim</td><td><b>Cukup</b></td><td>Hanya menambah pekerjaan</td></tr>
+<tr><td>Penerima aplikasi lain, dirilis orang lain</td><td>Mereka harus membuka database kita, atau kita yang memanggil mereka</td><td><b>Cocok</b></td></tr>
+<tr><td>Penerima baru sering datang</td><td>Setiap kali merilis toko</td><td><b>Cukup mendaftarkan queue</b></td></tr>
+<tr><td>Toko makin ramai</td><td>Tambah worker dulu</td><td>Bukan alasan pertama</td></tr>
+</table></div>
+<p>Untuk Sudut Dapur, dua baris tengah sudah terjadi. Baris terakhir belum.</p>
+
+<h3 id="k-bagian">Producer, exchange, queue, binding, consumer</h3>
+<div class="scroll"><svg width="340" height="392" viewBox="0 0 340 392" role="img" aria-label="Aplikasi toko menyimpan pesanan dan tugas di PostgreSQL. Worker mengirim kabar ke exchange shop.events di RabbitMQ. Exchange menyalin kabar ke tiga queue: warehouse.orders, finance.orders, dan email.orders. Setiap queue dibaca satu consumer." fill="none" stroke="currentColor" stroke-width="1.4" font-size="12">
+<defs><marker id="panah-rabbit" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor" stroke="none"></path></marker></defs>
+<rect x="75" y="6" width="190" height="40" rx="6"></rect>
+<text x="170" y="23" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">Aplikasi toko</text>
+<text x="170" y="38" text-anchor="middle" fill="currentColor" stroke="none" font-size="11">orders dan jobs, satu transaction</text>
+<path d="M170 46L170 78" marker-end="url(#panah-rabbit)"></path>
+<rect x="75" y="80" width="190" height="40" rx="6"></rect>
+<text x="170" y="97" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">Worker</text>
+<text x="170" y="112" text-anchor="middle" fill="currentColor" stroke="none" font-size="11">producer</text>
+<path d="M170 120L170 168" marker-end="url(#panah-rabbit)"></path>
+<text x="178" y="139" fill="currentColor" stroke="none" font-size="11">order.paid</text>
+<rect x="6" y="150" width="328" height="150" rx="10" stroke-dasharray="6 4"></rect>
+<text x="16" y="166" fill="currentColor" stroke="none" font-size="11">RabbitMQ</text>
+<rect x="85" y="170" width="170" height="38" rx="19" stroke-width="2.4"></rect>
+<text x="170" y="194" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">exchange shop.events</text>
+<path d="M120 208L64 248" marker-end="url(#panah-rabbit)"></path>
+<path d="M170 208L170 248" marker-end="url(#panah-rabbit)"></path>
+<path d="M220 208L276 248" marker-end="url(#panah-rabbit)"></path>
+<text x="262" y="230" fill="currentColor" stroke="none" font-size="11">binding</text>
+<rect x="12" y="250" width="102" height="38" rx="4"></rect>
+<text x="63" y="273" text-anchor="middle" fill="currentColor" stroke="none" font-size="11">warehouse.orders</text>
+<rect x="119" y="250" width="102" height="38" rx="4"></rect>
+<text x="170" y="273" text-anchor="middle" fill="currentColor" stroke="none" font-size="11">finance.orders</text>
+<rect x="226" y="250" width="102" height="38" rx="4"></rect>
+<text x="277" y="273" text-anchor="middle" fill="currentColor" stroke="none" font-size="11">email.orders</text>
+<path d="M63 288L63 336" marker-end="url(#panah-rabbit)"></path>
+<path d="M170 288L170 336" marker-end="url(#panah-rabbit)"></path>
+<path d="M277 288L277 336" marker-end="url(#panah-rabbit)"></path>
+<rect x="12" y="338" width="102" height="44" rx="6"></rect>
+<text x="63" y="356" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">Gudang</text>
+<text x="63" y="372" text-anchor="middle" fill="currentColor" stroke="none" font-size="11">pemindai</text>
+<rect x="119" y="338" width="102" height="44" rx="6"></rect>
+<text x="170" y="356" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">Keuangan</text>
+<text x="170" y="372" text-anchor="middle" fill="currentColor" stroke="none" font-size="11">pembukuan</text>
+<rect x="226" y="338" width="102" height="44" rx="6"></rect>
+<text x="277" y="356" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">Email</text>
+<text x="277" y="372" text-anchor="middle" fill="currentColor" stroke="none" font-size="11">consumer</text>
+</svg></div>
+<div class="scroll"><table>
+<tr><th>Bagian</th><th>Artinya</th><th>Di toko</th></tr>
+<tr><td><b>Producer</b></td><td>Program yang mengirim pesan</td><td>Worker toko</td></tr>
+<tr><td><b>Exchange</b></td><td>Petugas pembagi. Ia tidak menyimpan pesan, hanya menentukan salinannya masuk ke mana.</td><td><code>shop.events</code></td></tr>
+<tr><td><b>Routing key</b></td><td>Label singkat di setiap pesan</td><td><code>order.paid</code></td></tr>
+<tr><td><b>Queue</b></td><td>Antrean yang menyimpan pesan sampai selesai diproses</td><td><code>finance.orders</code></td></tr>
+<tr><td><b>Binding</b></td><td>Aturan "queue ini minta pesan dengan label itu"</td><td><code>finance.orders</code> minta <code>order.paid</code></td></tr>
+<tr><td><b>Consumer</b></td><td>Program yang membaca satu queue</td><td>Penghubung ke aplikasi pembukuan</td></tr>
+</table></div>
+<p>Aplikasi pemindai dan pembukuan tidak mengerti RabbitMQ. Karena itu masing-masing punya <b>program penghubung</b> kecil: ia membaca queue, lalu meneruskan isinya. Penghubung Gudang dan Keuangan punya repository, database, dan jadwal rilis sendiri. Consumer email tetap di aplikasi toko, dengan image yang sama dan perintah awal yang berbeda.</p>
+<p class="note"><b>AMQP</b>: aturan percakapan yang dipakai RabbitMQ, seperti HTTP untuk web. Alamatnya diawali <code>amqp://</code>, port 5672. Versi yang dipakai di sini 0-9-1.</p>
+
+<h3 id="k-exchange">Jenis exchange: siapa mendapat salinan?</h3>
+<div class="scroll"><table>
+<tr><th>Jenis</th><th>Aturannya</th><th>Cocok untuk</th></tr>
+<tr><td><code>direct</code></td><td>Label harus sama persis</td><td>Beberapa jenis pesan yang tetap</td></tr>
+<tr><td><code>fanout</code></td><td>Semua queue yang terhubung mendapat salinan, labelnya diabaikan</td><td>Pengumuman untuk semua</td></tr>
+<tr><td><b><code>topic</code></b></td><td>Label dicocokkan dengan pola</td><td><b>Kabar toko</b></td></tr>
+<tr><td><code>headers</code></td><td>Mencocokkan data tambahan di pesan, bukan label</td><td>Jarang dibutuhkan</td></tr>
+</table></div>
+<p>Pada <code>topic</code>, label dibagi dengan titik. Tanda <code>*</code> mewakili tepat satu kata, dan <code>#</code> mewakili nol kata atau lebih:</p>
+<div class="scroll"><table>
+<tr><th>Pola binding</th><th><code>order.paid</code></th><th><code>order.shipped</code></th><th><code>stock.low</code></th></tr>
+<tr><td><code>order.paid</code></td><td>ya</td><td>tidak</td><td>tidak</td></tr>
+<tr><td><code>order.*</code></td><td>ya</td><td>ya</td><td>tidak</td></tr>
+<tr><td><code>#</code></td><td>ya</td><td>ya</td><td>ya</td></tr>
+</table></div>
+<p>Kita memakai <code>topic</code> karena penerima meminta jenis kabar yang berbeda-beda. Binding di toko tetap ditulis satu per satu, tanpa pola, supaya penerima tidak tiba-tiba mendapat jenis kabar baru.</p>
+<p>Ada juga <b>default exchange</b> tanpa nama. Setiap queue otomatis terhubung ke sana dengan namanya sendiri, sehingga pesan bisa dikirim langsung ke satu queue. Kita akan memakainya untuk mengembalikan pesan yang gagal.</p>
+
+<h3 id="k-queue">Satu queue per penerima</h3>
+<p>Aturan yang paling sering tertukar: <b>antar-queue, pesan disalin; di dalam satu queue, pesan dibagi.</b></p>
+<div class="scroll"><table>
+<tr><th>Susunan</th><th>Hasil untuk 100 kabar</th></tr>
+<tr><td>Tiga penerima, masing-masing punya queue</td><td>Setiap penerima mendapat 100</td></tr>
+<tr><td>Tiga penerima berbagi satu queue</td><td>Setiap kabar hanya sampai ke <b>satu</b> penerima. Gudang mendapat sebagian, Keuangan sebagian.</td></tr>
+<tr><td>Satu penerima dijalankan dua kali, satu queue</td><td>Dua program itu berbagi 100 kabar. Inilah cara menambah kecepatan.</td></tr>
+</table></div>
+<p>Daftar penerima ditulis di satu file, <code>src/messaging/topology.ts</code>:</p>
+<pre>export const EXCHANGE = "shop.events";
+
+// Setiap penerima: satu queue, dan kabar apa yang ia minta.
+export const receivers = {
+  "warehouse.orders": ["order.paid", "order.cancelled"],
+  "finance.orders": ["order.paid", "order.cancelled"],
+  "email.orders": [
+    "order.placed", "order.items_changed", "order.paid",
+    "order.shipped", "order.cancelled",
+  ],
+};</pre>
+<p>Lalu <code>src/messaging/setup.ts</code> membuatnya di RabbitMQ. Program ini dijalankan sekali di setiap rilis dan aman diulang:</p>
+<pre>import amqp from "amqplib";
+import { EXCHANGE, receivers } from "./topology.ts";
+
+const connection = await amqp.connect(process.env.AMQP_ADMIN_URL!);
+const channel = await connection.createChannel();
+
+await channel.assertExchange(EXCHANGE, "topic", { durable: true });
+for (const [queue, keys] of Object.entries(receivers)) {
+  await channel.assertQueue(`${queue}.dead`, {
+    durable: true,
+    arguments: { "x-queue-type": "quorum" },
+  });
+  await channel.assertQueue(queue, {
+    durable: true,
+    arguments: {
+      "x-queue-type": "quorum",
+      "x-delayed-retry-type": "failed",
+      "x-delayed-retry-min": 60_000,       // 1 menit x percobaan
+      "x-delayed-retry-max": 900_000,      // paling lama 15 menit
+      "x-delivery-limit": 20,
+      "x-dead-letter-exchange": "",
+      "x-dead-letter-routing-key": `${queue}.dead`,
+      "x-dead-letter-strategy": "at-least-once",
+      "x-overflow": "reject-publish",
+    },
+  });
+  for (const key of keys) {
+    await channel.bindQueue(queue, EXCHANGE, key);
+  }
+}
+await connection.close();</pre>
+<p>Isi <code>arguments</code> dijelaskan di bagian <a href="#k-tahan">pesan yang bertahan</a> dan <a href="#k-ulang">retry</a>. Untuk sekarang, perhatikan dua jebakan:</p>
+<ul>
+<li><b>Exchange tidak menyimpan apa pun.</b> Kabar yang tidak diminta queue mana pun dibuang tanpa error. Dalam uji kami, pengirim tetap menerima jawaban "berhasil". Jadi urutan rilisnya: jalankan <code>setup.ts</code>, nyalakan consumer, <b>baru</b> pengirim. Penerima yang datang belakangan juga tidak mendapat kabar lama.</li>
+<li><b>Setelan queue tidak bisa diganti begitu saja.</b> Mendeklarasikan queue yang sudah ada dengan <code>arguments</code> berbeda ditolak. Sebagian setelan bisa dipindah ke <i>policy</i>, yaitu aturan di server yang bisa diubah kapan saja.</li>
+</ul>
+<p class="note"><b><code>mandatory</code></b>: tanda saat mengirim yang meminta RabbitMQ mengembalikan pesan tanpa penerima. Dalam uji kami pesannya kembali dengan alasan <code>NO_ROUTE</code>. Toko tidak memakainya, karena sebagian kabar memang belum diminta siapa pun.</p>
+<p>Sekarang permintaan layanan pelanggan menjadi mudah. Tambahkan satu baris <code>"support.orders": ["order.shipped"]</code>, jalankan <code>setup.ts</code>, lalu mereka menulis penghubungnya sendiri. Kode pesanan tidak disentuh.</p>
+
+<h3 id="k-event">Bentuk dan versi event</h3>
+<p>Di <a href="40-domain-driven-design-2.html">pelajaran 40</a>, kejadian hanya dibaca kode di aplikasi yang sama. Kalau bentuknya berubah, pemeriksa tipe langsung menunjukkan yang rusak. Begitu kabar keluar dari aplikasi, tidak ada yang memeriksanya. Jadi bentuknya adalah <b>kontrak</b>, sama seperti respons API.</p>
+<pre>{
+  "id": "e287c267-b145-49e6-9c0a-41e3e86909b4",
+  "version": 1,
+  "type": "OrderPaid",
+  "orderId": 6000301,
+  "occurredAt": "2030-12-01T03:20:11.000Z",
+  "total": 240000,
+  "items": [{ "productId": 2, "quantity": 2 }]
+}</pre>
+<div class="scroll"><table>
+<tr><th>Bagian</th><th>Gunanya</th></tr>
+<tr><td><code>id</code></td><td>Tetap sama walaupun kabarnya dikirim ulang. Penerima memakainya untuk mengenali kabar ganda.</td></tr>
+<tr><td><code>version</code></td><td>Versi bentuknya</td></tr>
+<tr><td><code>type</code>, <code>orderId</code></td><td>Apa yang terjadi, pada pesanan mana</td></tr>
+<tr><td><code>occurredAt</code></td><td>Kapan <b>terjadi</b>, bukan kapan diterima. Bedanya bisa berjam-jam.</td></tr>
+<tr><td>Sisanya</td><td>Isi khusus setiap jenis kabar</td></tr>
+</table></div>
+<p>Semua itu dibuat di satu file, <code>src/messaging/message.ts</code>:</p>
+<pre>import type { OrderEvent } from "../ordering/index.ts";
+
+export type OrderMessage =
+  { id: string; version: 1 } &amp; OrderEvent;
+
+export const routingKeys: Record&lt;OrderEvent["type"], string&gt; = {
+  OrderPlaced: "order.placed",
+  OrderItemsChanged: "order.items_changed",
+  ShippingAddressChanged: "order.address_changed",
+  OrderPaid: "order.paid",
+  OrderShipped: "order.shipped",
+  OrderCompleted: "order.completed",
+  OrderCancelled: "order.cancelled",
+};
+
+export function toMessage(event: OrderEvent): OrderMessage {
+  return { id: crypto.randomUUID(), version: 1, ...event };
+}</pre>
+<p>Hari ini isi kabar sama dengan kejadian di dalam kode. Kalau kejadian di dalam kode berubah besok, <code>toMessage</code> adalah tempat menjaga bentuk luarnya tetap sama.</p>
+<h4>Mengubah bentuknya</h4>
+<div class="scroll"><table>
+<tr><th>Perubahan</th><th>Aman?</th><th>Caranya</th></tr>
+<tr><td>Menambah isi baru</td><td>Ya</td><td>Penerima lama mengabaikan yang tidak dikenalnya. Versinya tetap 1.</td></tr>
+<tr><td>Menghapus atau mengganti nama</td><td><b>Tidak</b></td><td>Versi baru</td></tr>
+<tr><td>Mengubah arti, misalnya <code>total</code> menjadi sebelum diskon</td><td><b>Tidak</b>, dan paling berbahaya karena tidak ada error</td><td>Versi baru, atau nama baru</td></tr>
+</table></div>
+<p>Untuk versi baru, kirim keduanya selama masa pindah. Versi 1 tetap ke <code>order.paid</code>, versi 2 ke <code>order.paid.v2</code>. Penerima pindah satu per satu, lalu versi 1 dihentikan. Penerima yang bertemu versi asing harus menolaknya, bukan menebak.</p>
+<h4>Isi secukupnya</h4>
+<p>Kabar disalin ke setiap queue, tersimpan di disk RabbitMQ, dan dibaca aplikasi pihak lain. Jadi tidak ada nama, nomor HP, alamat, atau email di dalamnya. Consumer email membaca alamat saat mengirim, lewat <code>getRecipient</code> dari pelajaran 42. Penerima di luar toko yang sungguh butuh data pribadi memintanya lewat API, dengan izin dan catatan akses dari <a href="37-data-sensitif-pelanggan.html">pelajaran 37</a>.</p>
+<div class="quote"><b>Sari <span>System Analyst</span></b>Untuk setiap jenis kabar, saya simpan satu contoh JSON dan satu kalimat artinya. "OrderPaid: uangnya sudah kita terima, bukan pembeli menekan tombol bayar." Kalimat itu lebih sering ditanyakan daripada bentuknya.</div>
+
+<h3 id="k-command">Command dibanding event</h3>
+<div class="scroll"><table>
+<tr><th></th><th>Event (kabar)</th><th>Command (perintah)</th></tr>
+<tr><td>Kalimatnya</td><td>"Pesanan 6000301 sudah batal"</td><td>"Kembalikan uang pesanan 6000301"</td></tr>
+<tr><td>Bentuk kata</td><td>Sudah terjadi, tidak bisa ditolak</td><td>Harus dilakukan, bisa gagal</td></tr>
+<tr><td>Penerima</td><td>Nol, satu, atau banyak. Pengirim tidak tahu.</td><td>Tepat satu, dan pengirim tahu siapa</td></tr>
+<tr><td>Yang bertanggung jawab atas hasilnya</td><td>Setiap penerima</td><td>Pengirim perlu tahu jika gagal</td></tr>
+<tr><td>Di toko</td><td>RabbitMQ, <code>shop.events</code></td><td>Tabel <code>jobs</code>, misalnya <code>order_refund</code></td></tr>
+</table></div>
+<p>Pengembalian dana tetap menjadi tugas di <code>jobs</code>. Uang harus dikembalikan oleh satu pihak yang jelas, dan modulnya ada di aplikasi yang sama. Kalau ia disebar sebagai kabar, dua penerima bisa sama-sama merasa harus mengembalikan uang, atau tidak ada yang merasa.</p>
+<p>Hati-hati dengan perintah yang menyamar menjadi kabar, misalnya <code>order.please_send_email</code>. Kalau pengirim berharap satu penerima melakukan sesuatu, sebut saja perintah. Perintah juga bisa lewat RabbitMQ, dengan satu queue milik satu pelaksana.</p>
+
+<h3 id="k-outbox">Outbox tetap dipakai</h3>
+<p>Mengapa aplikasi tidak mengirim ke RabbitMQ langsung saat checkout? Karena pesanan ada di PostgreSQL dan kabarnya di RabbitMQ. Itu dua tempat, dan tidak ada transaction yang mencakup keduanya. Program bisa mati tepat di antaranya, seperti di <a href="42-tabel-antrean-di-postgresql.html#k-outbox">pelajaran 42</a>.</p>
+<p>Jadi tabel <code>jobs</code> tidak dibuang. Kabar dicatat di sana dalam transaction pesanan, lalu worker mengantarnya. Dua jenis tugas untuk aplikasi luar dan <code>order_email</code> diganti <b>satu</b> jenis, <code>order_event</code>. Ini <code>src/connect-modules.ts</code> yang baru:</p>
+<pre>import { addJob } from "./jobs/index.ts";
+import { toMessage } from "./messaging/index.ts";
+import { onOrderEvent, type OrderEvent } from "./ordering/index.ts";
+
+export type JobType =
+  "order_event" | "order_refund" | "order_picking";
+
+const jobsFor: Partial&lt;Record&lt;OrderEvent["type"], JobType[]&gt;&gt; = {
+  OrderPaid: ["order_picking"],
+  OrderCancelled: ["order_refund", "order_picking"],
+};
+
+export function connectModules() {
+  onOrderEvent(async (client, event) =&gt; {
+    // Untuk siapa pun di luar toko: satu kabar.
+    await addJob(client, "order_event", event.orderId, toMessage(event));
+    // Untuk pekerjaan toko sendiri: tugas seperti biasa.
+    for (const type of jobsFor[event.type] ?? []) {
+      await addJob(client, type, event.orderId, event);
+    }
+  });
+}</pre>
+<p><code>id</code> dibuat di sini, saat kabarnya dicatat, bukan saat dikirim. Karena tersimpan bersama tugasnya, pengiriman ulang membawa <code>id</code> yang sama. Kita tidak memakai <code>jobs.id</code>: setelah database dipulihkan dari backup, nomor itu bisa terulang, dan penerima akan membuang kabar baru sebagai kabar ganda.</p>
+<p>Di <code>src/worker.ts</code>, satu baris menggantikan yang lama:</p>
+<pre>const handlers: Record&lt;JobType, Handler&gt; = {
+  order_event: (message) =&gt; publishMessage(message as OrderMessage),
+  order_refund: (event) =&gt; refundCancelledOrder(event.orderId),
+  order_picking: updatePicking,
+};</pre>
+<p>Tugas <code>order_picking</code> tetap ada, karena modul Gudang di aplikasi toko masih memilikinya. Daftarkan juga modul barunya di <code>tools/modules.ts</code>: <code>messaging: { tables: [], uses: ["ordering"] }</code>. Saat rilis, tunggu tugas <code>order_email</code> yang lama habis dulu sebelum fungsinya dihapus dari worker.</p>
+<p>Alur lengkapnya sekarang:</p>
+<ol>
+<li>Pesanan dan tugas <code>order_event</code> tersimpan dalam satu transaction.</li>
+<li>Worker mengambil tugas itu dan mengirimnya ke <code>shop.events</code>.</li>
+<li>RabbitMQ menyimpan salinannya di setiap queue, lalu menjawab "sudah".</li>
+<li>Worker menandai tugasnya <code>done</code>.</li>
+<li>Setiap consumer memproses salinannya sendiri.</li>
+</ol>
+
+<h3 id="k-confirm">Publisher confirm: jangan percaya sebelum dijawab</h3>
+<p>Perintah <code>publish</code> hanya menaruh data di koneksi. Ia tidak menunggu, dan tidak gagal jika RabbitMQ mati sedetik kemudian. Kalau worker langsung menulis <code>done</code>, kabarnya bisa hilang. <b>Publisher confirm</b> adalah jawaban RabbitMQ bahwa pesannya sudah aman. Ini <code>src/messaging/publisher.ts</code>:</p>
+<pre>import amqp from "amqplib";
+import { log } from "../log.ts";
+import { type OrderMessage, routingKeys } from "./message.ts";
+import { EXCHANGE } from "./topology.ts";
+
+let opening: ReturnType&lt;typeof open&gt; | undefined;
+
+// Selesai hanya jika RabbitMQ sudah menyimpan kabarnya.
+export async function publishMessage(message: OrderMessage) {
+  opening ??= open();
+  const { channel } = await opening.catch((error) =&gt; {
+    opening = undefined;                 // coba sambung lagi nanti
+    throw error;
+  });
+  const content = Buffer.from(JSON.stringify(message));
+  await new Promise&lt;void&gt;((resolve, reject) =&gt; {
+    const timer = setTimeout(
+      () =&gt; reject(new Error("RabbitMQ tidak menjawab")), 5000);
+    channel.publish(
+      EXCHANGE, routingKeys[message.type], content,
+      { persistent: true, contentType: "application/json",
+        messageId: message.id },
+      (error) =&gt; {
+        clearTimeout(timer);
+        if (error) reject(error);
+        else resolve();
+      },
+    );
+  });
+}
+
+async function open() {
+  const connection = await amqp.connect(
+    process.env.AMQP_URL!, { timeout: 5000 });
+  connection.on("error", (error) =&gt;
+    log("error", "broker_error", { error: String(error) }));
+  connection.on("close", () =&gt; { opening = undefined; });
+  const channel = await connection.createConfirmChannel();
+  channel.on("error", (error) =&gt;
+    log("error", "broker_error", { error: String(error) }));
+  channel.on("close", () =&gt; { opening = undefined; });
+  return { connection, channel };
+}
+
+export async function closePublisher() {
+  const open = await opening?.catch(() =&gt; undefined);
+  await open?.connection.close();
+}</pre>
+<ul>
+<li><b><code>createConfirmChannel</code></b> meminta jawaban untuk setiap pesan. Fungsi di akhir <code>publish</code> dipanggil saat jawabannya datang.</li>
+<li><b>Batas 5 detik.</b> Tanpa jawaban, fungsi ini gagal, dan <code>retryJob</code> dari pelajaran 42 menjadwalkan ulang. Mungkin pesannya sebenarnya sampai, jadi penerima bisa mendapatnya dua kali.</li>
+<li><b>Satu koneksi dipakai terus.</b> Membuka koneksi untuk setiap pesan lambat dan membebani RabbitMQ.</li>
+<li><b>Tambahkan <code>await closePublisher()</code></b> di akhir <code>worker.ts</code>, sebelum <code>db.end()</code>, supaya worker bisa berhenti.</li>
+</ul>
+<p>Confirm berarti "sudah disimpan RabbitMQ", <b>bukan</b> "sudah diproses penerima". Kabar yang tidak punya queue pun mendapat confirm.</p>
+<p class="note"><b>Channel</b>: jalur di dalam satu koneksi. Satu koneksi bisa punya beberapa channel, dan kesalahan pada satu channel menutup channel itu saja.</p>
+
+<h3 id="k-ack">Ack, nack, dan prefetch</h3>
+<p>RabbitMQ tidak menghapus pesan saat memberikannya. Pesan ditandai "sedang dipegang" sampai consumer menjawab:</p>
+<div class="scroll"><table>
+<tr><th>Jawaban</th><th>Artinya</th><th>Akibatnya</th></tr>
+<tr><td><code>ack</code></td><td>Selesai</td><td>Pesan dihapus dari queue itu</td></tr>
+<tr><td><code>reject</code> dengan ulang</td><td>Gagal, coba lagi nanti</td><td>Kembali ke queue, dan hitungan gagalnya naik</td></tr>
+<tr><td><code>reject</code> tanpa ulang</td><td>Tidak akan pernah berhasil</td><td>Pindah ke tempat pesan gagal</td></tr>
+<tr><td><code>nack</code></td><td>Seperti <code>reject</code>, tetapi bisa untuk banyak pesan sekaligus</td><td>Dengan ulang: kembali <b>tanpa</b> menaikkan hitungan, sejak RabbitMQ 4.3</td></tr>
+<tr><td>Tidak menjawab, koneksinya putus</td><td>Consumer mati</td><td>Kembali ke queue, hitungannya naik</td></tr>
+</table></div>
+<p>Banyak contoh di internet memakai <code>nack</code> untuk kegagalan. Kami mengujinya di 4.3.5: satu pesan yang selalu gagal dikirim ulang lebih dari 200 kali dalam enam detik dan tidak pernah menyerah. Dengan <code>reject</code>, ia berhenti setelah 21 pengiriman. Di versi ini, pakai <code>reject</code> untuk kegagalan.</p>
+<p><b>Ack setelah selesai, bukan sebelum.</b> Setelan <code>noAck: true</code> membuat pesan dianggap selesai begitu dikirim. Kalau consumer mati sedetik kemudian, kabarnya hilang.</p>
+<p>Ini <code>src/messaging/consume.ts</code>, dipakai semua consumer. Penghubung Gudang dan Keuangan membawa salinannya sendiri.</p>
+<pre>import amqp, { type ConsumeMessage } from "amqplib";
+import { log } from "../log.ts";
+import { PermanentError } from "../mail.ts";
+import type { OrderMessage } from "./message.ts";
+
+export async function consume(
+  queue: string, prefetch: number,
+  handle: (message: OrderMessage) =&gt; Promise&lt;void&gt;,
+) {
+  const connection = await amqp.connect(process.env.AMQP_URL!);
+  const channel = await connection.createChannel();
+  let stopping = false;
+  connection.on("error", (error) =&gt;
+    log("error", "broker_error", { error: String(error) }));
+  channel.on("error", (error) =&gt;
+    log("error", "broker_error", { error: String(error) }));
+  channel.on("close", () =&gt; {
+    if (stopping) return;
+    log("error", "broker_lost", { queue });
+    process.exit(1);                     // Docker menyalakannya lagi
+  });
+
+  const running = new Set&lt;Promise&lt;void&gt;&gt;();
+  await channel.prefetch(prefetch);
+  const { consumerTag } = await channel.consume(queue, (delivery) =&gt; {
+    if (!delivery) process.exit(1);      // queue dihapus
+    const work = receive(delivery)
+      .finally(() =&gt; running.delete(work));
+    running.add(work);
+  });
+  log("info", "consumer_started", { queue });
+
+  async function receive(delivery: ConsumeMessage) {
+    const about = { queue, message_id: delivery.properties.messageId,
+      attempt: 1 + Number(
+        delivery.properties.headers?.["x-delivery-count"] ?? 0) };
+    try {
+      await handle(parse(delivery.content));
+      channel.ack(delivery);
+      log("info", "message_done", about);
+    } catch (error) {
+      const permanent = error instanceof PermanentError;
+      channel.reject(delivery, !permanent);  // true = ulangi nanti
+      log(permanent ? "error" : "warn",
+        permanent ? "message_dead" : "message_retry",
+        { ...about, error: String(error) });
+    }
+  }
+
+  async function stop() {
+    if (stopping) return;
+    stopping = true;
+    log("info", "consumer_stopping", { queue });
+    await channel.cancel(consumerTag);   // jangan kirim lagi
+    await Promise.all(running);          // selesaikan yang ada
+    await connection.close();
+    process.exit(0);
+  }
+  process.on("SIGTERM", stop);
+  process.on("SIGINT", stop);
+}
+
+function parse(content: Buffer): OrderMessage {
+  let message: OrderMessage;
+  try {
+    message = JSON.parse(content.toString());
+  } catch {
+    throw new PermanentError("Isinya bukan JSON");
+  }
+  if (message.version !== 1) {
+    throw new PermanentError(`Versi ${message.version} tidak dikenal`);
+  }
+  return message;
+}</pre>
+<p><code>PermanentError</code> berasal dari pelajaran 42: kegagalan yang tidak berubah walaupun diulang. Saat menerima <code>SIGTERM</code>, consumer berhenti meminta pesan, menyelesaikan yang sedang dipegang, lalu keluar. Dalam uji kami, email yang butuh 4 detik tetap selesai setelah sinyal itu datang.</p>
+<p>Consumer email menjadi sangat pendek, <code>src/consumers/email.ts</code>:</p>
+<pre>import { sendOrderEmail } from "../emails/order-email.ts";
+import { consume } from "../messaging/index.ts";
+
+await consume("email.orders", 10,
+  (message) =&gt; sendOrderEmail(message, message.id));</pre>
+<h4>Prefetch: berapa pesan boleh dipegang?</h4>
+<p>Angka <code>10</code> itu <b>prefetch</b>, yaitu jumlah pesan yang boleh dipegang satu consumer sebelum ia menjawab. Tanpa batas, RabbitMQ menyerahkan semuanya kepada siapa pun yang datang pertama. Kami mengirim 100 kabar email, menyalakan satu consumer, lalu menyalakan yang kedua 0,8 detik kemudian:</p>
+<div class="scroll"><table>
+<tr><th>Prefetch</th><th>Consumer pertama</th><th>Consumer kedua</th></tr>
+<tr><td>0 (tanpa batas)</td><td><b>100</b></td><td><b>0</b></td></tr>
+<tr><td>10</td><td>50</td><td>50</td></tr>
+</table></div>
+<p>Consumer kedua menganggur walaupun yang pertama kewalahan. Terlalu kecil juga merugikan: dengan satu email 0,2 detik, 100 email selesai dalam 23 detik pada prefetch 1, dan 2 detik pada prefetch 10, karena sepuluh email dikirim bersamaan.</p>
+<p>Angkanya mengikuti yang dipanggil. Sepuluh berarti layanan email menerima sepuluh permintaan sekaligus dari setiap consumer.</p>
+
+<h3 id="k-tahan">Queue dan pesan yang bertahan</h3>
+<p>Supaya kabar selamat saat RabbitMQ dimulai ulang, empat hal harus benar bersamaan:</p>
+<div class="scroll"><table>
+<tr><th>Yang dibutuhkan</th><th>Kalau lupa</th></tr>
+<tr><td>Exchange dan queue <code>durable: true</code></td><td>Exchange dan queue hilang saat RabbitMQ dimulai ulang</td></tr>
+<tr><td>Pesan <code>persistent: true</code></td><td>Queue classic yang bertahan pun kosong setelah dimulai ulang</td></tr>
+<tr><td>Volume Docker untuk <code>/var/lib/rabbitmq</code></td><td>Semuanya hilang saat container dibuat ulang</td></tr>
+<tr><td><code>hostname</code> yang tetap</td><td>RabbitMQ menyimpan data menurut nama komputernya. Nama berubah, data lama tidak ditemukan.</td></tr>
+</table></div>
+<p>Yang terakhir paling mengejutkan. Kami menghapus baris <code>hostname</code> lalu membuat ulang container dengan volume yang sama. RabbitMQ menyala sehat, dan <b>semua queue hilang dari daftar</b>.</p>
+<p>Kita memakai <b>quorum queue</b> (<code>"x-queue-type": "quorum"</code>). Isinya selalu ditulis ke disk, dan pada tiga server RabbitMQ salinannya ada di beberapa server. Queue lama, <i>classic</i>, lebih ringan tetapi tidak punya salinan dan retry berjeda. Di satu server, quorum queue tidak menambah salinan. Kita tetap memakainya untuk retry-nya, dan supaya tidak perlu pindah jenis nanti.</p>
+<p>Dalam uji kami, 50 kabar menunggu di <code>finance.orders</code> saat RabbitMQ dimulai ulang, dan semuanya masih ada sesudahnya.</p>
+<p>Ini bagian RabbitMQ di <code>compose.yaml</code>:</p>
+<pre>  rabbitmq:
+    image: rabbitmq:4.3.5-management-alpine
+    hostname: rabbitmq             # jangan diubah
+    restart: unless-stopped
+    mem_limit: 1g
+    environment:
+      RABBITMQ_DEFAULT_USER: admin
+      RABBITMQ_DEFAULT_PASS: "${RABBITMQ_ADMIN_PASSWORD:?}"
+      RABBITMQ_DEFAULT_VHOST: shop
+    ports:
+      - "127.0.0.1:15672:15672"    # layar pengelola
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+      - ./ops/rabbitmq.conf:/etc/rabbitmq/conf.d/20-shop.conf:ro
+    healthcheck:
+      test: ["CMD", "nc", "-z", "127.0.0.1", "5672"]
+      interval: 5s
+      timeout: 3s
+      retries: 30</pre>
+<p>Daftarkan <code>rabbitmq-data</code> di bagian <code>volumes</code> paling bawah. Isi <code>ops/rabbitmq.conf</code> ada di <a href="#k-tumpuk">bagian antrean menumpuk</a>.</p>
+<p class="note"><b>Healthcheck</b>: jangan memakai <code>rabbitmq-diagnostics</code> terlalu awal. Dalam uji kami, perintah itu dijalankan tepat saat container baru menyala, membuat file rahasia milik <code>root</code>, dan RabbitMQ gagal menyala. Memeriksa port dengan <code>nc</code> tidak punya masalah itu.</p>
+
+<h3 id="k-ulang">Retry berjeda</h3>
+<p>Mengembalikan pesan ke queue tanpa jeda membuat consumer berputar secepat mungkin: gagal, ambil, gagal, ambil. Mulai RabbitMQ 4.3, quorum queue bisa menahan pesan yang gagal dulu. Tiga setelan di <code>setup.ts</code> mengaturnya:</p>
+<div class="scroll"><table>
+<tr><th>Setelan</th><th>Nilai kita</th><th>Artinya</th></tr>
+<tr><td><code>x-delayed-retry-min</code></td><td>1 menit</td><td>Jeda = 1 menit x jumlah gagal</td></tr>
+<tr><td><code>x-delayed-retry-max</code></td><td>15 menit</td><td>Jeda tidak lebih dari ini</td></tr>
+<tr><td><code>x-delivery-limit</code></td><td>20</td><td>Setelah 20 pengulangan, menyerah</td></tr>
+</table></div>
+<p>Jadi jedanya 1, 2, 3, sampai 15 menit, lalu tetap 15. Totalnya sekitar tiga jam lima belas menit, cukup untuk perawatan aplikasi pembukuan pada Senin malam. Kami mematikan layanan email untuk 20 kabar. Percobaan kedua datang 60 detik setelah yang pertama, dan gagal lagi. Lalu layanannya kami hidupkan, dan percobaan ketiga, sekitar 120 detik kemudian, berhasil. Sementara itu, kabar lain tetap lewat.</p>
+<pre>{"event":"message_retry","queue":"email.orders","attempt":1,
+ "error":"Error: Layanan email menjawab 503"}
+{"event":"message_retry","queue":"email.orders","attempt":2,
+ "error":"Error: Layanan email menjawab 503"}
+{"event":"message_done","queue":"email.orders","attempt":3}</pre>
+<p>Consumer yang mati mendadak diperlakukan sama. Kami mematikan paksa consumer email di tengah pengiriman. Kabarnya kembali ke queue dan dikirim lagi satu menit kemudian, sebagai percobaan kedua.</p>
+<p>Di RabbitMQ yang lebih lama, retry berjeda dibuat dari dua queue: pesan gagal dibuang ke queue tunggu yang punya masa berlaku, dan saat masanya habis pesan kembali ke queue asal. Kamu akan masih menemuinya di banyak perusahaan. Idenya sama, setelannya lebih banyak.</p>
+
+<h3 id="k-dead">Dead letter queue: tempat pesan yang menyerah</h3>
+<p>Setiap queue kita punya pasangan berakhiran <code>.dead</code>. Pesan sampai di sana lewat dua jalan: consumer menolaknya tanpa ulang, atau batas pengulangan habis. Ini sama dengan status <code>failed</code> di pelajaran 42.</p>
+<p>Kami mengirim satu pesan yang bukan JSON dan satu dengan <code>version: 2</code>. Keduanya langsung dipindahkan, dan kabar di belakangnya tetap berjalan:</p>
+<pre>{"event":"message_dead","queue":"finance.orders","attempt":1,
+ "error":"Error: Isinya bukan JSON"}
+{"event":"message_dead","queue":"email.orders","attempt":1,
+ "error":"Error: Versi 2 tidak dikenal"}</pre>
+<p>Tanpa <code>x-dead-letter-exchange</code>, pesan yang menyerah <b>dibuang</b>. Batas 20 berlaku bawaan di quorum queue, jadi lupa menyetelnya berarti kehilangan kabar tanpa jejak. Setelan <code>at-least-once</code> menjaga pemindahannya: pesan baru dihapus dari queue asal setelah queue <code>.dead</code> menyimpannya. Setelan itu mensyaratkan <code>x-overflow: reject-publish</code>.</p>
+<p>Tidak ada program yang membaca <code>.dead</code>. Orang yang memeriksanya, memperbaiki sebabnya, lalu mengembalikan pesannya dengan <code>src/messaging/replay-dead.ts</code>:</p>
+<pre>import amqp from "amqplib";
+
+const queue = process.argv[2]!;          // misalnya finance.orders
+const connection = await amqp.connect(process.env.AMQP_ADMIN_URL!);
+const channel = await connection.createConfirmChannel();
+
+const { messageCount } = await channel.checkQueue(`${queue}.dead`);
+for (let i = 0; i &lt; messageCount; i++) {
+  const dead = await channel.get(`${queue}.dead`);
+  if (!dead) break;
+  channel.sendToQueue(queue, dead.content, {
+    persistent: true, contentType: "application/json",
+    messageId: dead.properties.messageId,
+  });
+  await channel.waitForConfirms();       // simpan dulu
+  channel.ack(dead);                     // baru hapus dari .dead
+}
+console.log(`${messageCount} pesan dikembalikan ke ${queue}`);
+await connection.close();</pre>
+<p>Pesan dikirim langsung ke satu queue lewat default exchange, bukan ke <code>shop.events</code>. Kalau dikirim ke exchange, penerima lain yang sudah berhasil akan mendapatnya lagi. Jumlahnya dibatasi di awal, karena pesan yang masih rusak akan kembali ke <code>.dead</code> dan perulangannya tidak pernah selesai.</p>
+
+<h3 id="k-idempotent">Penerima idempotent</h3>
+<p>Kabar bisa datang dua kali. Worker mati setelah mengirim tetapi sebelum menulis <code>done</code>. Confirm terlambat. Consumer mati setelah bekerja tetapi sebelum <code>ack</code>. Semuanya normal, jadi setiap penerima harus aman menerima kabar yang sama lagi. Ini pertanyaan pertama Sari, dan jawabannya berbeda untuk setiap penerima.</p>
+<h4>Keuangan: catat id kabar</h4>
+<p>Penghubung Keuangan punya tabel sendiri di databasenya sendiri. <code>message_id</code> menjadi primary key:</p>
+<pre>CREATE TABLE entries (
+  message_id  uuid PRIMARY KEY,
+  order_id    bigint NOT NULL,
+  kind        text NOT NULL,
+  amount      integer NOT NULL,
+  recorded_at timestamptz NOT NULL DEFAULT now()
+);</pre>
+<pre>import { db } from "../db.ts";
+import { consume, type OrderMessage } from "../messaging/index.ts";
+
+await consume("finance.orders", 10, record);
+
+async function record(message: OrderMessage) {
+  if (message.type === "OrderPaid") {
+    await addEntry(message, "payment", message.total);
+  }
+  if (message.type === "OrderCancelled" &amp;&amp;
+      message.previousStatus === "paid") {
+    const paid = await db.query&lt;{ amount: number }&gt;(
+      `SELECT amount FROM entries
+       WHERE order_id = $1 AND kind = 'payment'`,
+      [message.orderId]);
+    if (!paid.rows[0]) throw new Error("Catatan bayarnya belum datang");
+    await addEntry(message, "cancellation", -paid.rows[0].amount);
+  }
+}
+
+async function addEntry(
+  message: OrderMessage, kind: string, amount: number,
+) {
+  await db.query(
+    `INSERT INTO entries (message_id, order_id, kind, amount)
+     VALUES ($1, $2, $3, $4)
+     ON CONFLICT (message_id) DO NOTHING`,
+    [message.id, message.orderId, kind, amount]);
+}</pre>
+<p>Pemeriksaan dan akibatnya ada di satu perintah <code>INSERT</code>, seperti di <a href="34-idempotency.html">pelajaran 34</a>. Program lain nanti mengirim isi tabel ini ke aplikasi pembukuan.</p>
+<h4>Gudang: hasil akhirnya sama</h4>
+<pre>import { db } from "../db.ts";
+import { consume, type OrderMessage } from "../messaging/index.ts";
+
+await consume("warehouse.orders", 10, updatePickList);
+
+async function updatePickList(message: OrderMessage) {
+  if (message.type === "OrderPaid") {
+    await db.query(
+      `INSERT INTO pick_list (order_id, status, items)
+       VALUES ($1, 'to_pick', $2)
+       ON CONFLICT (order_id) DO NOTHING`,
+      [message.orderId, JSON.stringify(message.items)]);
+  }
+  if (message.type === "OrderCancelled") {
+    await db.query(
+      `INSERT INTO pick_list (order_id, status, items)
+       VALUES ($1, 'cancelled', $2)
+       ON CONFLICT (order_id) DO UPDATE SET status = 'cancelled'`,
+      [message.orderId, JSON.stringify(message.items)]);
+  }
+}</pre>
+<p>Di sini <code>id</code> kabar tidak perlu disimpan. Satu pesanan hanya punya satu baris, dan menjalankan perintahnya dua kali memberi hasil yang sama.</p>
+<h4>Email: serahkan id ke layanannya</h4>
+<p><code>sendOrderEmail</code> meneruskan <code>message.id</code> sebagai <code>Idempotency-Key</code>.</p>
+<p>Kami membuktikannya dengan mengirim ulang 100 kabar yang sudah selesai. Jumlah catatan Keuangan tetap 100, totalnya tetap Rp12.000.000, daftar ambil Gudang tetap 100. Layanan email menerima 200 permintaan dan tetap mengirim 100 email.</p>
+
+<h3 id="k-urutan">Urutan pesan</h3>
+<p>Satu queue menyerahkan pesan menurut urutan datang. Urutan itu hilang begitu salah satu dari ini terjadi:</p>
+<ul>
+<li>prefetch lebih dari satu, sehingga beberapa pesan diproses bersamaan;</li>
+<li>lebih dari satu consumer di queue yang sama;</li>
+<li>pesan gagal dan ditunda, sehingga yang di belakangnya mendahului.</li>
+</ul>
+<p>Pengirimnya sudah menjaga urutan: <code>claimJob</code> hanya mengambil tugas sejenis untuk satu pesanan satu per satu. Namun, penerima tetap harus siap menerima kabar terbalik. Kami mengirim kabar batal <b>sebelum</b> kabar bayar untuk satu pesanan:</p>
+<div class="scroll"><table>
+<tr><th>Penerima</th><th>Aturannya</th><th>Hasil</th></tr>
+<tr><td>Gudang</td><td>Batal selalu menang. Kabar bayar yang terlambat tidak mengubah baris yang sudah ada.</td><td>Pesanan tetap <code>cancelled</code>, barangnya tidak diambil</td></tr>
+<tr><td>Keuangan</td><td>Kabar batal butuh catatan bayar. Belum ada? Tolak, coba lagi nanti.</td><td>Percobaan pertama gagal, semenit kemudian berhasil: +120.000 dan -120.000</td></tr>
+<tr><td>Email</td><td>Baca status pesanan sekarang, lewati tagihan yang basi (pelajaran 42)</td><td>Tidak ada tagihan untuk pesanan yang lunas</td></tr>
+</table></div>
+<p>Kalau urutan sungguh wajib, pakai prefetch 1 dan setelan <code>x-single-active-consumer</code>: hanya satu consumer yang bekerja, yang lain cadangan. Harganya adalah kecepatan, dan pesan yang ditunda tetap bisa didahului. Aturan bisnis seperti "batal selalu menang" lebih kuat daripada setelan.</p>
+
+<h3 id="k-tumpuk">Antrean menumpuk</h3>
+<p>Aplikasi pembukuan tutup semalaman, dan <code>finance.orders</code> terus bertambah. Itu bukan kerusakan; memang itu gunanya. Dalam uji kami, 10.000 kabar menunggu tanpa menaikkan memori RabbitMQ secara berarti (sekitar 100 MB sebelum dan sesudah), karena isinya ada di disk. Setelah penghubungnya menyala, semuanya selesai dalam 20 detik. Gudang dan email tidak terpengaruh.</p>
+<p>Ini perintah untuk melihat isinya, dengan sebagian hasilnya saat penghubung Keuangan mati:</p>
+<pre>$ docker compose exec rabbitmq \
+    rabbitmqctl -q list_queues -p shop name messages consumers
+name            messages  consumers
+finance.orders  100       0
+email.orders    0         1</pre>
+<p><b>Baca <code>messages</code>, bukan <code>messages_ready</code>.</b> Pesan yang sedang ditunda untuk retry tidak masuk hitungan <code>messages_ready</code> dan <code>messages_unacknowledged</code>. Dalam uji kami, 20 kabar email tertahan sementara kedua angka itu 0. Angkanya juga bisa terlambat sekitar lima detik.</p>
+<div class="scroll"><table>
+<tr><th>Alert</th><th>Syarat</th><th>Artinya</th></tr>
+<tr><td><code>QueueNoConsumer</code></td><td><code>consumers</code> = 0 selama 5 menit, kecuali <code>.dead</code></td><td>Penerimanya mati</td></tr>
+<tr><td><code>QueueGrowing</code></td><td><code>messages</code> lebih dari 500 selama 15 menit</td><td>Penerima gagal terus, atau terlalu lambat</td></tr>
+<tr><td><code>QueueDead</code></td><td><code>.dead</code> lebih dari 0</td><td>Ada yang harus diperiksa orang</td></tr>
+<tr><td><code>JobsTooOld</code></td><td>Dari pelajaran 42</td><td>Kabar tidak sampai ke RabbitMQ</td></tr>
+</table></div>
+<p>Prometheus dari <a href="25-log-metrik-dan-p99.html">pelajaran 25</a> bisa membacanya langsung dari RabbitMQ di port 15692. Alamatnya:</p>
+<pre>/metrics/detailed?family=queue_coarse_metrics&amp;family=queue_consumer_count</pre>
+<p>Kalau penerima terlalu lambat, cari dulu bagian yang lambat. Lalu naikkan prefetch, atau jalankan consumer kedua di queue yang sama.</p>
+<p>Tumpukan tetap punya batas, yaitu disk dan memori. Kalau salah satunya hampir habis, RabbitMQ <b>menahan semua pengirim</b> sampai lega lagi, dan consumer tetap berjalan. Di dalam container, RabbitMQ bisa salah membaca batas memorinya: dengan <code>mem_limit</code> 1 GB, ia menghitung batas 9,5 GB dari memori seluruh mesin. Karena itu <code>ops/rabbitmq.conf</code> menulisnya sendiri:</p>
+<pre>vm_memory_high_watermark.absolute = 600MiB
+disk_free_limit.absolute = 2GB</pre>
+
+<h3 id="k-mati">Saat RabbitMQ mati</h3>
+<p>Ini pertanyaan Bayu. Kami mematikan RabbitMQ, lalu membuat 103 pesanan:</p>
+<div class="scroll"><table>
+<tr><th>Bagian</th><th>Yang terjadi</th></tr>
+<tr><td>Checkout</td><td><b>Tetap jalan.</b> 103 pesanan tersimpan. Checkout tidak pernah berbicara dengan RabbitMQ.</td></tr>
+<tr><td>Worker</td><td>Tugas <code>order_event</code> gagal, dijadwalkan ulang dengan jeda pelajaran 42</td></tr>
+<tr><td>Consumer</td><td>Mencatat <code>broker_lost</code>, berhenti, lalu dinyalakan lagi oleh Docker sampai tersambung</td></tr>
+<tr><td>Setelah hidup lagi</td><td>103 kabar terkirim, 103 catatan di Keuangan dan Gudang</td></tr>
+</table></div>
+<p>Jadi yang tertunda adalah kabar, bukan penjualan. Batasnya sekitar tiga jam: setelah sepuluh percobaan, tugasnya menjadi <code>failed</code> dan harus dikembalikan dengan tangan. Alert <code>JobsTooOld</code> berbunyi jauh sebelum itu.</p>
+<h4>Kalau isi RabbitMQ hilang</h4>
+<p>Disknya rusak, atau server dipulihkan dari nol. Menurut panduan <a href="48-backup-sistem.html">pelajaran 48</a>, RabbitMQ dinyalakan <b>kosong</b>. Isinya bisa dibuat ulang karena tugas selesai disimpan tujuh hari di <code>jobs</code>:</p>
+<ol>
+<li>Jalankan <code>setup.ts</code>, supaya semua queue ada.</li>
+<li>Nyalakan consumer.</li>
+<li>Kirim ulang kabar sejak waktu yang aman, misalnya sehari sebelum kejadian:</li>
+</ol>
+<pre>UPDATE jobs
+SET status = 'pending', attempts = 0,
+    run_at = now(), finished_at = NULL
+WHERE type = 'order_event' AND status = 'done'
+  AND finished_at &gt;= '2030-11-30 00:00+07';</pre>
+<p><b>Hati-hati:</b> perintah ini mengirim ulang ke semua penerima. Aman hanya jika semuanya idempotent. Tanyakan juga berapa lama layanan email mengingat <code>Idempotency-Key</code>. Kalau hanya satu hari, kabar yang lebih tua akan menjadi email kedua.</p>
+<h4>Satu server atau tiga?</h4>
+<p>Tiga server RabbitMQ yang bekerja bersama disebut <b>cluster</b>. Satu boleh mati tanpa menghentikan layanan. Toko memilih satu dulu, karena outbox sudah menjaga kabarnya dan keterlambatan beberapa menit bisa diterima. Dua server bukan jalan tengah: quorum queue butuh lebih dari setengah anggotanya, jadi jika satu mati, yang tersisa juga berhenti.</p>
+<div class="quote"><b>Bayu <span>DevOps</span></b>Saya setuju satu server, dengan syarat kita pernah mematikannya dengan sengaja di staging. Sekarang saya tahu apa yang terjadi, bukan menebak.</div>
+
+<h3 id="k-aman">Keamanan dasar</h3>
+<ul>
+<li><b>Satu pengguna untuk setiap program.</b> Pengguna bawaan <code>guest</code> hanya bisa masuk dari dalam komputernya sendiri. Jangan dibuka untuk jaringan. Dengan <code>RABBITMQ_DEFAULT_USER</code>, pengguna itu tidak dibuat sama sekali.</li>
+<li><b>Izin sesempit mungkin.</b> RabbitMQ punya tiga izin untuk setiap pengguna: membuat, menulis, dan membaca, masing-masing berupa pola nama.</li>
+<li><b>Tidak ada port ke internet.</b> Port 5672 hanya untuk jaringan dalam. Layar pengelola di port 15672 dibuka lewat SSH tunnel, seperti halaman admin.</li>
+<li><b>TLS jika lewat jaringan yang bukan milikmu.</b> Alamatnya menjadi <code>amqps://</code>, port 5671. Tanpa TLS, password dan isi kabar terbaca di jalan.</li>
+<li><b>Perbarui versinya</b>, sama seperti program lain.</li>
+</ul>
+<pre>$ mq() { docker compose exec -T rabbitmq rabbitmqctl -q "$@"; }
+$ read -rs PASSWORD
+$ mq add_user shop_worker "$PASSWORD"
+$ mq set_permissions -p shop shop_worker \
+    '^$' '^shop\.events$' '^$'
+$ read -rs PASSWORD
+$ mq add_user warehouse "$PASSWORD"
+$ mq set_permissions -p shop warehouse \
+    '^$' '^$' '^warehouse\.orders$'</pre>
+<p>Tiga pola itu berurutan: membuat, menulis, membaca. <code>^$</code> berarti tidak ada. <code>mq</code> hanya singkatan buatan kita. <code>read -rs</code> menunggu kamu menempelkan password tanpa menampilkannya, jadi password tidak tersimpan di riwayat terminal. Hanya <code>setup.ts</code> dan <code>replay-dead.ts</code> yang memakai <code>admin</code>.</p>
+<p>Kami mencoba membaca queue Keuangan dengan pengguna Gudang:</p>
+<pre>403 (ACCESS-REFUSED) with message "ACCESS_REFUSED - read
+access to queue 'finance.orders' in vhost '/' refused for
+user 'shop_warehouse'"</pre>
+<p>Ia juga ditolak saat mencoba mengirim ke <code>shop.events</code>. Ini penting: siapa pun yang bisa mengirim <code>order.paid</code> palsu bisa membuat Gudang mengeluarkan barang.</p>
+<p class="note"><b>Vhost</b>: ruang terpisah di dalam satu RabbitMQ, seperti database di dalam satu PostgreSQL. Toko memakai <code>shop</code>, jadi alamat koneksinya berakhiran <code>/shop</code>. Uji penolakan di atas memakai vhost bawaan bernama <code>/</code>.</p>
+
+<h3 id="k-kafka">Bedanya dengan Kafka</h3>
+<div class="scroll"><table>
+<tr><th></th><th>RabbitMQ</th><th>Kafka</th></tr>
+<tr><td>Bentuknya</td><td>Kotak surat: selesai diproses, pesan dihapus</td><td>Buku catatan: pesan tetap ada sampai masa simpannya habis</td></tr>
+<tr><td>Yang mengingat posisi</td><td>Broker, per pesan</td><td>Setiap penerima menyimpan nomor terakhir yang dibaca</td></tr>
+<tr><td>Penerima baru membaca kabar lama</td><td>Tidak bisa</td><td>Bisa, dari awal catatan</td></tr>
+<tr><td>Retry per pesan dan pola label</td><td>Tersedia</td><td>Harus dibangun sendiri</td></tr>
+<tr><td>Urutan</td><td>Per queue, dengan syarat di atas</td><td>Terjamin di dalam satu bagian (<i>partition</i>)</td></tr>
+<tr><td>Cocok untuk</td><td>Membagi pekerjaan dan kabar bisnis</td><td>Aliran data besar yang dibaca berulang, misalnya catatan klik jutaan pengunjung</td></tr>
+</table></div>
+<p>Toko tidak butuh membaca ulang dari awal. Kebutuhan kecilnya sudah dipenuhi tabel <code>jobs</code> yang menyimpan tujuh hari. RabbitMQ juga punya <i>stream</i> yang mirip Kafka, jadi kebutuhan pertama untuk membaca ulang belum tentu berarti pindah.</p>
+
+<h3 id="k-hasil">Hasil akhir</h3>
+<div class="scroll"><table>
+<tr><th></th><th>Sebelum</th><th>Sesudah</th></tr>
+<tr><td>Aplikasi pembukuan diam, email ke-50 terkirim (uji kami)</td><td>126 detik</td><td>1,4 detik</td></tr>
+<tr><td>Menambah penerima baru</td><td>Mengubah kode pesanan, menunggu rilis</td><td>Satu baris di <code>topology.ts</code>, tanpa menyentuh kode pesanan</td></tr>
+<tr><td>Checkout saat broker mati</td><td>Belum ada broker</td><td>Tetap jalan, kabar tertunda</td></tr>
+<tr><td>Kabar yang bisa diantar (uji kami, dua worker)</td><td></td><td>Sekitar 90 per detik; toko butuh kurang dari 1</td></tr>
+</table></div>
+<p>Jangan salah membaca baris pertama. Sebagian besar perbaikannya datang dari antrean yang terpisah, dan itu sudah memberi 12 detik tanpa RabbitMQ. Sisanya karena sepuluh email dikirim bersamaan. Yang benar-benar baru adalah baris kedua.</p>
+<ul>
+<li><b>Untuk Bu Ratna:</b> aplikasi yang tutup sekarang hanya menahan antreannya sendiri. RabbitMQ menumpang di server yang ada, jadi tagihan tidak naik. Biayanya dua developer selama tiga minggu dan satu hal lagi untuk dirawat Bayu (estimasi cerita).</li>
+<li><b>Untuk Dimas:</b> satu kabar untuk semua memang benar, asalkan tetap dicatat dulu di <code>jobs</code>.</li>
+<li><b>Untuk Sari:</b> kabar ganda dikenali lewat <code>id</code>, dan setiap penerima punya aturan tertulis untuk kabar yang terbalik.</li>
+<li><b>Untuk Bayu:</b> kalau RabbitMQ mati, toko tetap berjualan dan kabarnya menunggu di PostgreSQL.</li>
+</ul>
+<p>Memakai RabbitMQ tidak berarti aplikasi toko harus dipecah. Pesanan, Pembayaran, dan Gudang tetap satu aplikasi. Kapan sebuah modul layak dipisah dibahas di <a href="../index.html#p44">pelajaran 44</a>.</p>
+<details class="ref"><summary>Rujukan bagian ini</summary><p class="note">Exchange, queue, binding, dan ack: <a href="https://www.rabbitmq.com/tutorials/amqp-concepts">RabbitMQ, AMQP 0-9-1 Model Explained</a>. Pola <code>*</code> dan <code>#</code>: <a href="https://www.rabbitmq.com/tutorials/tutorial-five-javascript">RabbitMQ, Topics</a>. Ack, confirm, dan pengiriman ulang: <a href="https://www.rabbitmq.com/docs/confirms">Consumer Acknowledgements and Publisher Confirms</a>. Pesan tanpa queue: <a href="https://www.rabbitmq.com/docs/publishers">Publishers</a>. Prefetch: <a href="https://www.rabbitmq.com/docs/consumer-prefetch">Consumer Prefetch</a>. Retry berjeda, batas pengulangan, dan <code>nack</code> sejak 4.3: <a href="https://www.rabbitmq.com/docs/quorum-queues">Quorum Queues</a>. Pesan gagal: <a href="https://www.rabbitmq.com/docs/dlx">Dead Letter Exchanges</a>. Urutan dan ketahanan: <a href="https://www.rabbitmq.com/docs/queues">Queues</a>. Pengirim yang ditahan: <a href="https://www.rabbitmq.com/docs/alarms">Memory and Disk Alarms</a>. Izin: <a href="https://www.rabbitmq.com/docs/access-control">Access Control</a>. Server sungguhan: <a href="https://www.rabbitmq.com/docs/production-checklist">Production Deployment Guidelines</a>. Kabar dan perintah: <a href="https://martinfowler.com/articles/201701-event-driven.html">Martin Fowler, What do you mean by "Event-Driven"?</a>. Kafka: <a href="https://kafka.apache.org/intro">Apache Kafka, Introduction</a>. <a href="https://redis.io/docs/latest/develop/data-types/streams/">Redis Streams</a>. Library: <a href="https://amqp-node.github.io/amqplib/channel_api.html">amqplib, Channel API</a>. Angka uji adalah hasil uji materi ini.</p></details>
+</section>
+
+<section id="praktik"><h2>Praktik: satu kabar, tiga penerima</h2>
+<p>Kamu akan mengirim kabar satu pesanan ke gudang, keuangan, dan email. Lalu kamu mematikan penerima email, melihat pesannya menunggu, dan menyalakannya lagi. Terakhir, kamu menambah penerima keempat dengan mengubah satu baris.</p>
+<p>Praktik ini berdiri sendiri: tanpa database, dengan tiga pesanan contoh. Skripnya versi pendek dari kode di atas, tanpa outbox dan retry. Docker harus sudah terpasang dari <a href="05-docker-dasar.html">pelajaran 5</a>, juga untuk Windows dengan WSL2. Praktik ini boleh dilewati. Kamu bisa mengikutinya dengan membaca hasilnya, dan kuis tidak menanyakan hal yang hanya diketahui dengan menjalankannya.</p>
+<p class="note"><b>Kebutuhan, diukur di satu laptop</b>: semua container bersama memakai sekitar 175 MB memori, di luar Docker sendiri; RabbitMQ 100 MB dan setiap penerima sekitar 25 MB. Unduhannya sekitar 150 MB dan memakai 510 MB disk: image RabbitMQ 267 MB, dan image penerima 243 MB yang sebagian besar mungkin sudah kamu punya dari pelajaran 7.</p>
+
+<h3 id="c-unduh">1. Unduh folder Praktik</h3>
+<pre>cd ~</pre>
+<pre>mkdir 43-rabbitmq &amp;&amp; curl -fsSL <span class="site-address">ALAMAT-SITUS</span>/practice/43-rabbitmq.tar.gz | tar xz &amp;&amp; cd 43-rabbitmq</pre>
+<noscript><p class="note">JavaScript di browsermu mati, jadi ganti <code>ALAMAT-SITUS</code> dengan alamat halaman ini, dari <code>https://</code> sampai sebelum <code>/lessons/</code>.</p></noscript>
+<pre>ls . src</pre>
+<p>Hasilnya:</p>
+<pre>.:
+Dockerfile
+compose.yaml
+package-lock.json
+package.json
+reset.sh
+send.sh
+src
+
+src:
+receive.ts
+receivers.ts
+send.ts</pre>
+
+<h3 id="c-baca">2. Baca skripnya dulu</h3>
+<p><code>src/receivers.ts</code> berisi daftar penerima dan kabar yang diminta:</p>
+<pre>export const EXCHANGE = "shop.events";
+
+// Nama penerima, dan kabar apa yang ia minta.
+export const receivers: Record&lt;string, string[]&gt; = {
+  warehouse: ["order.paid", "order.cancelled"],
+  finance: ["order.paid", "order.cancelled"],
+  email: ["order.*"],
+  // support: ["order.shipped", "order.cancelled"],
+};</pre>
+<p>Email meminta <code>order.*</code>, jadi ia mendapat semua kabar pesanan. Bagian terpenting dari <code>src/send.ts</code>, si pengirim:</p>
+<pre>const connection = await amqp.connect(process.env.AMQP_URL!);
+const channel = await connection.createConfirmChannel();
+await channel.assertExchange(EXCHANGE, "topic", { durable: true });
+channel.publish(EXCHANGE, `order.${word}`,
+  Buffer.from(JSON.stringify(message)), { persistent: true });
+await channel.waitForConfirms(); // RabbitMQ sudah menyimpannya
+console.log(`terkirim: order.${word} pesanan ${orderId}`);</pre>
+<p>Pengirim tidak menyebut gudang, keuangan, atau email. Ia hanya mengenal <code>shop.events</code>. Lalu <code>src/receive.ts</code>, dipakai semua penerima dengan nama yang berbeda:</p>
+<pre>const queue = `${name}.orders`;
+const connection = await amqp.connect(process.env.AMQP_URL!);
+const channel = await connection.createChannel();
+await channel.assertExchange(EXCHANGE, "topic", { durable: true });
+await channel.assertQueue(queue, {
+  durable: true,
+  arguments: { "x-queue-type": "quorum" },
+});
+for (const key of keys) {
+  await channel.bindQueue(queue, EXCHANGE, key);
+}
+
+await channel.prefetch(1);
+await channel.consume(queue, (delivery) =&gt; {
+  if (!delivery) return;
+  const message = JSON.parse(delivery.content.toString());
+  console.log(`terima ${delivery.fields.routingKey} ` +
+    `pesanan ${message.orderId}`);
+  channel.ack(delivery); // selesai, hapus dari queue
+});
+console.log(`menunggu kabar: ${keys.join(", ")}`);
+writeFileSync("/tmp/ready", ""); // tanda siap untuk Docker</pre>
+<p>Di Praktik ini setiap penerima membuat queue-nya sendiri, supaya kamu bisa menambah penerima tanpa langkah lain. <code>compose.yaml</code> menyalakan RabbitMQ dan satu container untuk setiap penerima. Ini sebagian isinya:</p>
+<pre>  warehouse:
+    &lt;&lt;: *app
+    command: node src/receive.ts warehouse
+
+  finance:
+    &lt;&lt;: *app
+    command: node src/receive.ts finance
+
+  email:
+    &lt;&lt;: *app
+    command: node src/receive.ts email</pre>
+<p><code>*app</code> berarti "pakai setelan bersama yang ditulis di atas", yaitu image, alamat RabbitMQ, dan folder <code>src</code>.</p>
+
+<h3 id="c-mulai">3. Nyalakan</h3>
+<p>Satu skrip menyiapkan semuanya. <b>Ini juga tombol ulangmu</b>: jalankan lagi kapan pun kamu ingin mulai dari awal.</p>
+<pre>./reset.sh</pre>
+<p>Isinya:</p>
+<pre>#!/bin/sh
+# Mengulang Praktik dari awal: RabbitMQ latihan dan semua pesannya dihapus,
+# lalu tiga penerima dinyalakan lagi. File di folder ini tidak disentuh.
+set -eu
+cd "$(dirname "$0")"
+
+export COMPOSE_PROGRESS=quiet
+docker compose --profile extra down -v
+docker compose build warehouse
+docker compose up -d --wait
+echo "Siap. RabbitMQ kosong, tiga penerima menunggu kabar."</pre>
+<p><b>Hati-hati:</b> <code>down -v</code> menghapus isi RabbitMQ. Di sini aman karena hanya mengenai Praktik bernama <code>praktik-rabbitmq</code>. Jangan pernah menjalankannya di server toko. Pertama kali, tunggu unduhannya selesai. Sesudah itu butuh sekitar 20 detik. Hasilnya:</p>
+<pre>Siap. RabbitMQ kosong, tiga penerima menunggu kabar.</pre>
+
+<h3 id="c-kirim">4. Kirim kabar satu pesanan</h3>
+<p>Pesanan 6000301 milik Hendra sudah dibayar:</p>
+<pre>./send.sh paid 6000301</pre>
+<p>Hasilnya:</p>
+<pre>terkirim: order.paid pesanan 6000301</pre>
+<p>Lihat catatan ketiga penerima:</p>
+<pre>docker compose logs warehouse finance email</pre>
+<p>Hasilnya, urutannya boleh berbeda:</p>
+<pre>finance-1    | menunggu kabar: order.paid, order.cancelled
+finance-1    | terima order.paid pesanan 6000301
+warehouse-1  | menunggu kabar: order.paid, order.cancelled
+warehouse-1  | terima order.paid pesanan 6000301
+email-1      | menunggu kabar: order.*
+email-1      | terima order.paid pesanan 6000301</pre>
+<p>Satu kali kirim, tiga kali terima.</p>
+
+<h3 id="c-matikan">5. Matikan email, kirim lagi</h3>
+<pre>docker compose stop email</pre>
+<p>Pesanan Tika dibayar, dan pesanan Hendra dikirim:</p>
+<pre>./send.sh paid 6000302
+./send.sh shipped 6000301</pre>
+<p>Hasilnya:</p>
+<pre>terkirim: order.paid pesanan 6000302
+terkirim: order.shipped pesanan 6000301</pre>
+<p>Pengirim tidak tahu dan tidak peduli bahwa email mati. Tunggu sekitar lima detik, karena RabbitMQ memperbarui angkanya berkala, lalu lihat isi antrean:</p>
+<pre>docker compose exec rabbitmq rabbitmqctl -q list_queues name messages consumers</pre>
+<p>Hasilnya, urutannya boleh berbeda. Kolomnya kami luruskan:</p>
+<pre>name              messages  consumers
+warehouse.orders  0         1
+email.orders      2         0
+finance.orders    0         1</pre>
+<p>Dua pesan menunggu di <code>email.orders</code>, dan <code>consumers</code>-nya 0. Gudang dan keuangan sudah menerima kabar pesanan 6000302. Kabar pengiriman tidak masuk ke antrean mereka, karena mereka tidak memintanya.</p>
+<p>Kamu juga bisa melihatnya di browser. Buka <code>http://localhost:15672</code>, masuk dengan nama <code>latihan</code> dan password <code>latihan</code>, lalu pilih <b>Queues and Streams</b>. Kolom <b>Total</b> di baris <code>email.orders</code> menunjukkan angka 2.</p>
+
+<h3 id="c-nyalakan">6. Nyalakan email lagi</h3>
+<pre>docker compose start email
+docker compose logs email</pre>
+<p>Hasilnya:</p>
+<pre>email-1  | menunggu kabar: order.*
+email-1  | terima order.paid pesanan 6000301
+email-1  | menunggu kabar: order.*
+email-1  | terima order.paid pesanan 6000302
+email-1  | terima order.shipped pesanan 6000301</pre>
+<p>Baris "menunggu kabar" yang kedua muncul saat email menyala lagi. Dua pesan yang tertunda langsung diproses, menurut urutan datangnya. Ulangi perintah daftar antrean beberapa detik kemudian, dan <code>email.orders</code> kembali 0.</p>
+
+<h3 id="c-keempat">7. Tambah penerima keempat</h3>
+<p>Layanan pelanggan ingin tahu saat pesanan dikirim atau batal. Buka daftarnya:</p>
+<pre>nano src/receivers.ts</pre>
+<p>Hapus <code>// </code> di depan <code>support</code>, sehingga barisnya menjadi:</p>
+<pre>  support: ["order.shipped", "order.cancelled"],</pre>
+<p>Simpan dengan <kbd>Ctrl</kbd>+<kbd>O</kbd>, <kbd>Enter</kbd>, lalu keluar dengan <kbd>Ctrl</kbd>+<kbd>X</kbd>. Nyalakan penerimanya, lalu batalkan pesanan Tika:</p>
+<pre>docker compose up -d --wait support
+./send.sh cancelled 6000302
+docker compose logs --tail 1 warehouse finance email support</pre>
+<p>Hasilnya, setelah beberapa baris dari Docker:</p>
+<pre>terkirim: order.cancelled pesanan 6000302
+finance-1    | terima order.cancelled pesanan 6000302
+email-1      | terima order.cancelled pesanan 6000302
+warehouse-1  | terima order.cancelled pesanan 6000302
+support-1    | terima order.cancelled pesanan 6000302</pre>
+<p>Empat penerima, dan <code>send.ts</code> tidak berubah sama sekali. Sekarang lihat semua catatan penerima baru:</p>
+<pre>docker compose logs support</pre>
+<pre>support-1  | menunggu kabar: order.shipped, order.cancelled
+support-1  | terima order.cancelled pesanan 6000302</pre>
+<p>Kabar pengiriman pesanan 6000301 dari langkah 5 tidak ada. Saat itu queue-nya belum dibuat, dan exchange tidak menyimpan kabar lama.</p>
+<h4>Coba sendiri</h4>
+<p>Matikan dua penerima sekaligus, kirim beberapa kabar, lalu tebak angka di setiap antrean sebelum melihatnya. Pesanan yang tersedia adalah 6000301, 6000302, dan 6000303, dengan kabar <code>paid</code>, <code>shipped</code>, atau <code>cancelled</code>.</p>
+
+<h3 id="c-ulang">8. Ulangi, atau bersihkan</h3>
+<p>Untuk mengulang dari langkah 4, jalankan <code>./reset.sh</code>. Perubahanmu di <code>receivers.ts</code> tidak ikut dikembalikan; tambahkan lagi <code>// </code> kalau ingin mengulang langkah 7.</p>
+<p>Kalau sudah selesai, pastikan kamu berada di folder Praktik:</p>
+<pre>pwd</pre>
+<p>Lanjutkan hanya jika hasilnya berakhir dengan <code>43-rabbitmq</code>:</p>
+<pre>docker compose --profile extra down -v
+docker image rm praktik-rabbitmq-app
+cd ..
+rm -r 43-rabbitmq</pre>
+<p><code>--profile extra</code> diperlukan agar penerima keempat ikut dihapus. Image RabbitMQ tidak ikut terhapus. Untuk menghapusnya juga: <code>docker image rm rabbitmq:4-management-alpine</code>.</p>
+
+<h3 id="c-beda">Kalau hasilmu berbeda</h3>
+<ul>
+<li><b><code>mkdir: 43-rabbitmq: File exists</code></b> (di Linux: <code>mkdir: cannot create directory '43-rabbitmq': File exists</code>): folder itu sudah ada, jadi tidak ada yang diunduh atau diubah. Ganti nama yang lama dengan <code>mv 43-rabbitmq 43-rabbitmq-lama</code>, lalu ulangi langkah 1.</li>
+<li><b>Unduhan gagal atau terputus</b>: foldernya telanjur dibuat, tetapi kosong atau tidak lengkap. Jalankan <code>cd ~</code>, ganti namanya seperti di atas, lalu ulangi.</li>
+<li><b><code>Cannot connect to the Docker daemon</code></b> atau <code>failed to connect to the docker API</code>: Docker belum menyala. Lihat <a href="05-docker-dasar.html#k-masalah-pasang">masalah pemasangan</a>.</li>
+<li><b><code>address already in use</code> untuk port 15672</b>: program lain memakai port itu. Di <code>compose.yaml</code>, ganti <code>127.0.0.1:15672:15672</code> menjadi <code>127.0.0.1:15673:15672</code>, jalankan <code>./reset.sh</code>, dan buka port 15673 di browser.</li>
+<li><b><code>terkirim</code> muncul, tetapi tidak ada penerima yang mencatatnya</b>: penerimanya belum pernah menyala, jadi queue-nya belum ada dan kabarnya dibuang. Jalankan <code>./reset.sh</code>.</li>
+<li><b>Angka di <code>list_queues</code> belum berubah, atau <code>consumers</code> masih 0</b>: tunggu lima detik, lalu ulangi perintahnya.</li>
+<li><b><code>support belum terdaftar di receivers.ts</code></b>: tanda <code>//</code> belum dihapus, atau filenya belum disimpan.</li>
+<li><b><code>Pakai: paid|shipped|cancelled ...</code></b>: jenis kabar atau nomor pesanannya salah ketik.</li>
+<li><b><code>no configuration file provided</code></b>: terminalmu tidak berada di folder Praktik.</li>
+</ul>
+</section>
+
+<section id="kuis"><h2>Kuis</h2>
+<script type="application/json">
+[
+["Mengapa aplikasi pembukuan yang diam membuat email terlambat di Kasus?", ["Layanan email memakai server milik aplikasi pembukuan", "Dua jenis tugas berbagi worker yang sama", "Aplikasi pembukuan mengunci tabel pesanan"], 1, "Setiap panggilan yang diam menahan satu worker selama 5 detik, jadi tugas email ikut antre."],
+["Apa perbaikan termurah untuk email yang tertahan itu?", ["Worker terpisah untuk setiap jenis tugas", "Memasang RabbitMQ dengan tiga server sekaligus", "Menghapus tugas Keuangan dari tabel antrean"], 0, "Dalam uji, email ke-50 maju dari 126 detik menjadi 12 detik tanpa server baru."],
+["Apa alasan utama toko memakai RabbitMQ?", ["PostgreSQL tidak sanggup menyimpan 40.000 kabar per hari", "Email harus terkirim dalam satu detik", "Penerimanya aplikasi terpisah dan terus bertambah"], 2, "Bebannya kurang dari satu kabar per detik. Yang mahal adalah mengubah aplikasi toko untuk setiap penerima."],
+["Semua penerima kabar ada di dalam aplikasi yang sama. Apa pilihan yang tepat?", ["Tetap memakai tabel antrean", "Memasang RabbitMQ lebih awal untuk berjaga-jaga", "Memasang Kafka agar kabarnya bisa dibaca ulang"], 0, "Broker hanya menambah server yang harus dirawat jika penerimanya tidak terpisah."],
+["Kapan memanggil sistem lain secara langsung lebih tepat daripada mengirim kabar?", ["Saat jumlah penerimanya banyak dan terus berubah", "Saat penerimanya sering mati", "Saat pengirim butuh jawabannya sekarang"], 2, "Contohnya memeriksa ongkir di checkout. Kabar tidak membawa jawaban kembali."],
+["Mengapa Redis yang sudah dipakai toko kurang tepat untuk kabar pesanan?", ["Redis Streams hanya bisa dibaca oleh satu penerima saja", "Redis itu diatur membuang data saat memorinya penuh", "Redis tidak punya jenis data untuk antrean"], 1, "Selain itu, retry berjeda dan tempat pesan gagal harus dibuat sendiri."],
+["Apa tugas exchange?", ["Menyimpan pesan sampai semua penerima selesai membacanya", "Menjalankan kode milik penerima", "Menentukan queue mana yang mendapat salinan pesan"], 2, "Yang menyimpan adalah queue. Exchange hanya membagikan."],
+["Apa itu binding?", ["Koneksi jaringan yang tetap terbuka antara worker dan RabbitMQ", "Aturan bahwa sebuah queue meminta pesan dengan label tertentu", "Password yang dipakai consumer untuk masuk"], 1, "Tanpa binding, queue tidak mendapat apa pun dari exchange."],
+["Exchange topic punya queue dengan pola order.*. Pesan mana yang masuk?", ["order.shipped", "stock.low", "order.paid.v2"], 0, "Tanda * mewakili tepat satu kata, jadi label tiga kata tidak cocok."],
+["Exchange jenis apa yang mengirim ke semua queue tanpa melihat label?", ["direct", "fanout", "headers"], 1, "direct mencocokkan label persis, dan headers mencocokkan data tambahan."],
+["Gudang dan Keuangan membaca satu queue yang sama. Apa yang terjadi?", ["Setiap kabar hanya sampai ke salah satunya", "Keduanya menerima semua kabar secara lengkap", "RabbitMQ menolak consumer yang kedua"], 0, "Di dalam satu queue, pesan dibagi. Supaya disalin, setiap penerima butuh queue sendiri."],
+["Bagaimana cara mempercepat satu penerima yang kewalahan?", ["Membuat queue kedua dengan binding yang sama", "Mengganti exchange-nya menjadi fanout", "Menjalankan consumer kedua di queue yang sama"], 2, "Consumer di satu queue berbagi pesan. Queue kedua justru menyalin semuanya."],
+["Kabar dikirim ke exchange, tetapi tidak ada queue yang memintanya. Apa yang terjadi?", ["Kabarnya dibuang, dan pengirim tetap mendapat confirm", "Kabarnya disimpan di exchange sampai ada queue yang mendaftar", "Pengirim mendapat error dan harus mengulang"], 0, "Karena itu queue dibuat dan consumer dinyalakan sebelum pengirim."],
+["Penerima baru mendaftar hari ini. Kabar mana yang ia terima?", ["Semua kabar sejak exchange dibuat pertama kali", "Kabar tujuh hari terakhir dari RabbitMQ", "Hanya kabar yang dikirim setelah queue-nya terhubung"], 2, "Exchange tidak menyimpan kabar lama."],
+["Perubahan mana yang aman tanpa menaikkan versi event?", ["Mengganti nama total menjadi grandTotal di semua kabar", "Menambah isi baru yang tidak wajib dibaca", "Mengubah arti total menjadi sebelum diskon"], 1, "Penerima lama mengabaikan yang tidak dikenalnya. Dua perubahan lain merusak mereka."],
+["Bagaimana pindah ke versi 2 tanpa mematikan penerima lama?", ["Ganti bentuknya malam hari, saat pesanan sedang sepi", "Minta penerima menebak versi dari isinya", "Kirim versi 1 dan 2 bersamaan sampai semua pindah"], 2, "Penerima dirilis sendiri-sendiri, jadi mereka tidak pernah pindah pada saat yang sama."],
+["Consumer menerima event dengan versi yang tidak dikenal. Apa yang benar?", ["Memproses bagian yang mirip dengan versi lama", "Menolaknya tanpa ulang, sehingga masuk ke queue .dead", "Menjawab ack supaya antreannya tetap bersih"], 1, "Mengulang tidak mengubah hasilnya, dan menebak bisa merusak data."],
+["Mengapa email pembeli tidak ditulis di dalam kabar?", ["Kabar tersalin ke banyak queue dan dibaca pihak lain", "RabbitMQ tidak bisa menyimpan teks yang memuat tanda @", "Penerima email tidak membutuhkan alamatnya"], 0, "Consumer email membaca alamatnya dari database toko saat mengirim."],
+["Mana yang merupakan command, bukan event?", ["Pesanan 6000301 sudah dibatalkan", "Kembalikan uang pesanan 6000301", "Pesanan 6000301 sudah dikirim"], 1, "Command menyuruh satu pelaksana dan bisa gagal. Event memberi tahu hal yang sudah terjadi."],
+["Mengapa pengembalian dana tetap menjadi tugas di tabel jobs?", ["Harus dikerjakan satu pihak yang jelas", "Jumlah uangnya terlalu besar untuk RabbitMQ", "Kabar batal tidak pernah dikirim ke RabbitMQ"], 0, "Jika disebar sebagai kabar, dua penerima bisa mengerjakannya atau tidak ada sama sekali."],
+["Mengapa outbox tetap dipakai walaupun sudah ada RabbitMQ?", ["RabbitMQ hanya bisa membaca pesan dari tabel PostgreSQL", "Tabel jobs lebih cepat daripada RabbitMQ", "Pesanan dan kabarnya harus tersimpan dalam satu transaction"], 2, "PostgreSQL dan RabbitMQ adalah dua tempat. Program bisa mati di antaranya."],
+["Kapan id event dibuat?", ["Saat kabarnya dicatat bersama pesanan", "Setiap kali worker mengirimnya ke RabbitMQ", "Saat penerima selesai memprosesnya"], 0, "Karena tersimpan, id-nya sama di setiap pengiriman ulang."],
+["Apa arti publisher confirm?", ["Semua penerima sudah selesai memproses pesannya", "Pesannya sudah dibaca oleh satu consumer", "RabbitMQ sudah menerima dan menyimpan pesannya"], 2, "Confirm hanya tentang RabbitMQ. Penerima bisa saja sedang mati."],
+["Worker menulis done tanpa menunggu confirm, lalu RabbitMQ mati. Apa risikonya?", ["Kabarnya dikirim dua kali ke setiap penerima", "Kabarnya hilang, karena tidak ada yang mengirim ulang", "Pesanannya ikut dibatalkan oleh database"], 1, "Perintah publish hanya menaruh data di koneksi. Ia belum berarti tersimpan."],
+["Kapan consumer sebaiknya mengirim ack?", ["Begitu pesannya diterima, sebelum mulai bekerja", "Setelah semua penerima lain selesai", "Setelah pekerjaannya selesai"], 2, "Ack yang terlalu awal membuat kabar hilang jika consumer mati di tengah pekerjaan."],
+["Consumer mati sebelum menjawab ack. Apa yang terjadi pada pesannya?", ["Dihapus, karena sudah pernah dikirim", "Kembali ke queue dan dikirim lagi", "Tertahan sampai RabbitMQ dimulai ulang"], 1, "RabbitMQ mengenali koneksi yang putus."],
+["Di RabbitMQ 4.3, mengapa kegagalan dijawab dengan reject, bukan nack?", ["nack dengan ulang tidak menaikkan hitungan gagal", "nack langsung menghapus pesannya tanpa mengulang", "reject memproses pesan lebih cepat daripada nack"], 0, "Tanpa hitungan, pesan rusak berputar selamanya."],
+["Prefetch tidak dibatasi, lalu consumer kedua dinyalakan. Apa yang bisa terjadi?", ["Setiap pesan diproses oleh kedua consumer itu", "Consumer pertama sudah memegang semuanya", "RabbitMQ membagi ulang pesannya sama rata"], 1, "Consumer kedua menganggur walaupun yang pertama kewalahan."],
+["Apa akibat prefetch 1 untuk email yang masing-masing butuh 0,2 detik?", ["Email dikirim satu per satu, jadi lebih lama", "Email dikirim dua kali untuk setiap pesanan", "Email yang gagal langsung dibuang"], 0, "Dalam uji, 100 email butuh 23 detik, dibanding 2 detik pada prefetch 10."],
+["Volume Docker sudah benar, tetapi semua queue hilang setelah container dibuat ulang. Apa sebabnya?", ["Prefetch consumer terlalu besar", "Exchange-nya berjenis topic", "Hostname container berubah"], 2, "RabbitMQ menyimpan data menurut nama komputernya."],
+["Queue durable, tetapi pesannya tidak persistent. Apa risikonya di queue classic?", ["Queue tetap ada, tetapi isinya bisa hilang saat dimulai ulang", "Pesannya tidak bisa dibaca oleh lebih dari satu consumer", "Queue menolak semua pesan yang masuk"], 0, "Ketahanan queue dan ketahanan pesan adalah dua setelan yang berbeda."],
+["Mengapa pesan gagal tidak langsung dikembalikan tanpa jeda?", ["RabbitMQ melarang pesan yang sama dikirim dua kali", "Pesannya akan masuk ke queue penerima lain", "Consumer akan berputar gagal secepat mungkin"], 2, "Jeda memberi waktu bagi sistem yang mati untuk pulih."],
+["Jeda minimal 1 menit dan maksimal 15 menit. Berapa jeda setelah gagal ketiga kali?", ["8 menit", "3 menit", "15 menit"], 1, "Jedanya 1 menit dikali jumlah gagal, dan berhenti naik di 15 menit."],
+["Batas pengulangan habis, dan queue-nya tidak punya dead letter exchange. Apa yang terjadi?", ["Pesannya kembali ke awal antrean", "Pesannya dikirim ke exchange asalnya", "Pesannya dibuang"], 2, "Karena itu setiap queue di toko punya pasangan .dead."],
+["Mengapa pesan dari finance.orders.dead tidak dikirim ulang ke shop.events?", ["Exchange menolak pesan yang pernah gagal diproses", "Penerima lain yang sudah berhasil akan menerimanya lagi", "Pesannya akan kehilangan id-nya"], 1, "Pesan dikirim langsung ke satu queue lewat default exchange."],
+["Bagaimana penghubung Keuangan mengenali kabar ganda?", ["message_id menjadi primary key di tabelnya", "Ia membandingkan jumlah uang dengan catatan sebelumnya", "RabbitMQ menyaring kabar ganda sebelum mengirimnya"], 0, "INSERT kedua dengan id yang sama tidak menambah baris."],
+["Mengapa penghubung Gudang tidak perlu menyimpan id kabar?", ["Gudang hanya menerima satu kabar untuk setiap hari", "Mengulang perintahnya memberi hasil akhir yang sama", "Kabar untuk Gudang tidak pernah datang dua kali"], 1, "Satu pesanan satu baris, sehingga perintahnya sudah idempotent."],
+["Kabar batal datang sebelum kabar bayar. Apa yang dilakukan Gudang?", ["Menyimpan batal, lalu mengabaikan kabar bayar yang terlambat", "Menolak kabar batal sampai kabar bayarnya datang lebih dulu", "Mengambil barangnya, lalu mengembalikannya"], 0, "Aturan \"batal selalu menang\" membuat urutannya tidak penting."],
+["Apa yang membuat urutan di satu queue hilang?", ["Jumlah queue yang lebih banyak daripada exchange", "Pesan yang ditandai persistent", "Pesan gagal yang ditunda, lalu didahului yang lain"], 2, "Prefetch lebih dari satu dan consumer lebih dari satu juga mengacaukan urutan."],
+["Ada 20 pesan yang sedang menunggu jeda retry. Angka mana yang menunjukkannya?", ["messages", "messages_ready", "messages_unacknowledged"], 0, "Dua angka lainnya 0 saat pesan ditunda, jadi tumpukannya tidak terlihat."],
+["Disk RabbitMQ hampir habis. Apa yang dilakukannya?", ["Menghapus pesan tertua di setiap queue", "Mematikan semua consumer sampai disknya lega", "Menahan semua pengirim, consumer tetap jalan"], 2, "Karena itu pengirim butuh batas waktu, dan tumpukan harus dipantau."],
+["RabbitMQ mati selama 20 menit. Apa yang dialami pembeli?", ["Checkout gagal sampai RabbitMQ menyala kembali", "Checkout tetap jalan, email dan kabar lain tertunda", "Pesanan tersimpan, tetapi kabarnya hilang"], 1, "Checkout hanya menulis ke PostgreSQL. Worker mengirim kabarnya setelah RabbitMQ hidup."],
+["Isi RabbitMQ hilang seluruhnya. Dari mana kabarnya dibuat ulang?", ["Dari salinan yang disimpan di dalam exchange", "Dari log consumer selama tujuh hari terakhir", "Dari tugas order_event yang masih disimpan di jobs"], 2, "Tugas selesai disimpan tujuh hari. Penerima harus idempotent karena sebagian kabar datang lagi."],
+["Mengapa pengguna Gudang tidak boleh menulis ke shop.events?", ["Ia akan memperlambat pengiriman kabar", "Ia bisa mengirim kabar bayar palsu", "Ia akan menerima kabarnya sendiri dua kali"], 1, "Kabar order.paid palsu bisa membuat barang keluar tanpa pembayaran."],
+["Bagaimana layar pengelola RabbitMQ di port 15672 sebaiknya dibuka?", ["Lewat SSH tunnel", "Dibuka ke internet dengan password yang panjang", "Dengan pengguna guest dari jaringan mana pun"], 0, "Port itu hanya didengarkan di komputer server sendiri."],
+["Apa perbedaan utama Kafka dan RabbitMQ?", ["Kafka hanya bisa mengirim ke satu penerima", "Kafka tetap menyimpan pesan setelah dibaca", "Kafka tidak membutuhkan server tersendiri"], 1, "RabbitMQ menghapus pesan setelah ack. Kafka menyimpannya sampai masa simpannya habis."],
+["Ulangan pelajaran 42: apa yang dijamin pola outbox?", ["Pesanan dan tugasnya tersimpan bersama atau tidak sama sekali", "Setiap tugas dikerjakan tepat satu kali oleh satu worker", "Tugas selesai sebelum pembeli mendapat jawaban"], 0, "Keduanya masuk ke satu transaction di database yang sama."],
+["Ulangan pelajaran 42: worker mati setelah bekerja, sebelum menulis done. Apa akibatnya?", ["Tugasnya hilang tanpa jejak", "Tugasnya langsung menjadi failed", "Tugasnya dikerjakan sekali lagi"], 2, "Itulah minimal sekali terkirim, sama seperti consumer yang mati sebelum ack."],
+["Ulangan pelajaran 42: angka mana yang paling berguna untuk memantau tabel jobs?", ["Umur tugas tertua yang belum selesai", "Jumlah tugas yang selesai hari ini", "Ukuran tabel jobs di disk"], 0, "Kalau umurnya terus naik, kabar tidak sampai ke RabbitMQ."]
+]
+</script>
+</section>
+
+<section id="sumber"><h2>Sumber dan lanjutan</h2>
+<p>Mulai dari <a href="https://www.rabbitmq.com/tutorials/tutorial-one-javascript">RabbitMQ, Hello World</a>, lalu lanjutkan sampai tutorial kelima tentang <code>topic</code>. Untuk memahami istilahnya, baca <a href="https://www.rabbitmq.com/tutorials/amqp-concepts">AMQP 0-9-1 Model Explained</a>. Sebelum memasangnya di server, baca <a href="https://www.rabbitmq.com/docs/production-checklist">Production Deployment Guidelines</a>. Semuanya berbahasa Inggris.</p>
+<p>Aplikasi toko masih satu, dan sekarang ia punya cara berbicara dengan aplikasi lain. Apakah sebagian darinya perlu dipisah? Itu pertanyaan <a href="../index.html#p44">pelajaran 44</a>.</p>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+<nav class="pager" aria-label="Pindah pelajaran">
+<a href="42-tabel-antrean-di-postgresql.html"><span>Sebelumnya</span>42. Tabel antrean di PostgreSQL</a>
+<a href="../index.html#p44"><span>Berikutnya</span>44. Pemisahan layanan</a>
+</nav>
+</div>
+</article>
+</body>
+</html>
