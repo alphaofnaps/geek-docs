@@ -1,0 +1,571 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>39. Domain-Driven Design 1: bahasa bersama, bounded context</title>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/site.js"></script>
+</head>
+<body>
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Babak 3: Penjual nasional · Pelajaran 39 · Peran Utama: System Analyst</div>
+<h1>Domain-Driven Design 1: bahasa bersama, bounded context</h1>
+<p class="meta">Buka lagi bila perlu: <a href="08-menggali-kebutuhan.html">8. Menggali kebutuhan</a></p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+<section id="kasus"><h2>Kasus</h2>
+<p>Tahun ke-6. Sudut Dapur mengirim 10.000 pesanan per hari ke seluruh Indonesia, dan developernya sudah puluhan. Jumat sore, tim katalog memutuskan berhenti menjual Rak bumbu, lalu menonaktifkan produknya. Senin pagi, 37 pesanan Rak bumbu yang sudah dibayar belum dibungkus. Laporan keuangan juga berubah: nilai barang di gudang turun Rp14,4 juta, padahal tidak ada barang yang keluar.</p>
+<ul class="talk">
+<li><b>Staf gudang</b><span>Rak bumbu ada 240 buah di rak. Di layar saya barangnya hilang.</span></li>
+<li><b>Staf keuangan</b><span>Barang senilai Rp14,4 juta lenyap dari laporan. Dicuri?</span></li>
+<li><b>Dimas</b><span>Saya tambah kolom aktif untuk gudang dan keuangan. Sore ini selesai.</span></li>
+<li><b>Sari</b><span>Masalah sebenarnya apa? Waktu kita bilang "produk", apakah kita membicarakan hal yang sama?</span></li>
+</ul>
+<p>Tidak ada yang salah menekan tombol, dan kodenya berjalan sesuai yang ditulis. Semua bagian membaca satu tabel <code>products</code>, dan satu kolom <code>is_active</code> di dalamnya. Bagi katalog, "tidak aktif" berarti tidak ditawarkan lagi. Bagi gudang dan keuangan, barangnya masih ada. Sari mengajakmu mencari tahu apa arti "produk" sebenarnya.</p>
+</section>
+<section id="pilihan"><h2>Pilihan yang tersedia</h2>
+<p>Ini pilihan yang biasa diambil saat satu kata dipakai banyak bagian dengan arti berbeda, diurutkan kira-kira dari yang paling sedikit menambah biaya dan pekerjaan. Baris hijau adalah pilihan ideal untuk kasus ini.</p>
+<div class="scroll"><table>
+<tr><th>Pilihan</th><th>Alasan dipilih</th><th>Konsekuensi</th><th>Di kasus ini</th></tr>
+<tr><td><b>Satu tabel produk untuk semua</b></td><td>Paling sederhana. Semua data ada di satu tempat, tanpa penggabungan.</td><td>Perubahan satu bagian terasa di bagian lain, dan satu kolom bisa dibaca dengan dua arti</td><td>Cocok saat toko kecil, sekarang sumber masalahnya</td></tr>
+<tr><td><b>Kolom tambahan per bagian</b></td><td>Perbaikan cepat, beberapa jam</td><td>Tabel terus melebar. Tiap orang harus tahu kolom mana milik siapa.</td><td>Dicoba pertama, sebagai pertolongan darurat</td></tr>
+<tr class="ideal"><td><b>Model produk terpisah per context dengan ID yang sama</b></td><td>Tiap bagian menyimpan yang dibutuhkannya, dengan istilahnya sendiri</td><td>Butuh kesepakatan batas, data perlu digabung lewat ID, dan sebagian data disalin</td><td><b>Pilihan ideal</b>, tanpa server baru</td></tr>
+<tr><td><b>Satu model perusahaan yang disepakati semua</b></td><td>Terdengar rapi: satu arti resmi untuk semua orang</td><td>Rapat panjang, dan hasilnya model besar yang tidak pas bagi siapa pun. Setiap perubahan butuh persetujuan semua.</td><td>Tidak dipilih</td></tr>
+<tr><td><b>Aplikasi terpisah per bagian</b></td><td>Batasnya paling tegas, dan tiap tim bisa merilis sendiri</td><td>Panggilan lewat jaringan bisa gagal, dan ada beberapa aplikasi yang harus dirilis serta dipantau</td><td>Terlalu mahal sekarang. Ditimbang di <a href="../index.html#p44">pelajaran 44</a>.</td></tr>
+</table></div>
+<p>Untuk memilih, ajukan tiga pertanyaan:</p>
+<ol>
+<li>Apakah semua bagian memang memaksudkan hal yang sama? Jika ya, satu tabel sudah cukup.</li>
+<li>Apakah perbedaannya hanya satu atau dua kolom, dan jarang bertambah? Jika ya, tambah kolom dengan nama yang jelas.</li>
+<li>Apakah aturan dan orang yang mengubahnya juga berbeda? Jika ya, pisahkan modelnya. Memisahkan aplikasinya adalah pertanyaan lain, yang dijawab belakangan.</li>
+</ol>
+</section>
+<section id="coba"><h2>Coba yang termurah dulu</h2>
+<p>Pesanan pelanggan sudah terlambat, jadi usul Dimas dikerjakan hari itu juga. Kami menirunya dengan tabel berisi tiga produk. Kolom selain <code>id</code>, <code>name</code>, dan <code>price</code> adalah tambahan selama bertahun-tahun; data latihan dari pelajaran lain tidak memuatnya.</p>
+<pre>CREATE TABLE products (
+  id           integer PRIMARY KEY,
+  name         text    NOT NULL,
+  price        integer NOT NULL,  -- katalog
+  is_active    boolean NOT NULL DEFAULT true,
+  unit_cost    integer NOT NULL,  -- keuangan
+  weight_grams integer NOT NULL,  -- gudang
+  shelf        text    NOT NULL,  -- gudang
+  on_hand      integer NOT NULL   -- gudang
+);</pre>
+<p>Sebelum Jumat, laporan keuangan menghitung nilai barang seperti ini:</p>
+<pre>SELECT sum(on_hand * unit_cost) AS inventory_value
+FROM products
+WHERE is_active;
+
+ inventory_value
+-----------------
+        57750000</pre>
+<p>Setelah katalog menjalankan <code>UPDATE products SET is_active = false WHERE id = 4</code>, query yang sama memberi <code>43350000</code>. Selisihnya tepat 240 x Rp60.000 = Rp14.400.000. Daftar ambil barang di gudang juga memakai <code>WHERE is_active</code>, sehingga Rak bumbu tidak tampil di sana.</p>
+<p>Perbaikan Dimas: satu kolom untuk tiap bagian.</p>
+<pre>ALTER TABLE products
+  ADD COLUMN warehouse_active boolean NOT NULL DEFAULT true,
+  ADD COLUMN finance_active   boolean NOT NULL DEFAULT true;</pre>
+<p>Setelah kedua query diganti kolomnya, Rak bumbu tampil lagi di gudang dan nilainya kembali Rp57.750.000. Ke-37 pesanan dikirim hari itu. Untuk keadaan darurat, ini tindakan yang tepat.</p>
+<p>Namun dalam sebulan muncul dua masalah baru dari tabel yang sama. Pertama, katalog menyiapkan halaman untuk Talenan bambu yang barangnya belum dibeli:</p>
+<pre>INSERT INTO products (id, name, price)
+VALUES (6, 'Talenan bambu', 45000);
+
+ERROR:  null value in column "unit_cost" of relation
+"products" violates not-null constraint</pre>
+<p>Katalog tidak bisa bekerja sebelum keuangan mengisi harga pokok dan gudang menentukan rak. Orang yang terdesak akan mengisi angka asal, misalnya 0, lalu laporan keuangan salah lagi.</p>
+<p>Kedua, gudang mengubah <code>weight_grams</code> Rak bumbu dari 1.100 ke 1.400, karena kurir menghitung berat bersama kardusnya. Halaman produk ikut menampilkan "Berat 1,4 kg", lalu pembeli bertanya mengapa raknya bertambah berat.</p>
+<div class="scroll"><table>
+<tr><th>Kejadian</th><th>Kolom</th><th>Arti yang bertabrakan</th></tr>
+<tr><td>Berhenti menjual</td><td><code>is_active</code></td><td>Ditawarkan, atau barangnya masih ada</td></tr>
+<tr><td>Produk baru</td><td><code>unit_cost</code>, <code>shelf</code></td><td>Sudah direncanakan, atau sudah dibeli dan disimpan</td></tr>
+<tr><td>Berat berubah</td><td><code>weight_grams</code></td><td>Berat barang, atau berat paket</td></tr>
+</table></div>
+<p>Kolom baru memperbaiki satu kejadian, tetapi penyebabnya tetap ada: tiga bagian menaruh tiga arti di satu tempat. Pertanyaannya pun berubah. Bukan "kolom apa lagi yang kurang?", melainkan "ada berapa macam 'produk' di toko ini?"</p>
+<p class="note"><b>Angka di halaman ini</b>: jumlah pesanan, jumlah barang, dan harga pokok adalah angka cerita. Hasil query disalin dari PostgreSQL 17 dengan tabel berisi tiga produk; pesan error dipotong menjadi dua baris.</p>
+<p class="note"><b>Harga pokok</b>: biaya toko untuk mendapatkan satu barang. Di sini kita anggap satu angka per produk. Cara menghitung yang sebenarnya ditentukan bagian keuangan.</p>
+</section>
+<section id="konsep"><h2>Konsep: Domain-Driven Design</h2>
+<p><b>Domain-Driven Design</b> (DDD) adalah cara merancang perangkat lunak yang dimulai dari cara usahanya bekerja: istilahnya, aturannya, dan pembagian kerjanya. Tabel dan kode lalu mengikuti pemahaman itu.</p>
+<p>DDD punya dua bagian. Yang pertama menentukan <b>batas dan bahasa</b>, dan itulah isi pelajaran ini. Yang kedua mengatur <b>aturan di dalam batas itu</b>, dan dibahas di <a href="../index.html#p40">pelajaran 40</a>.</p>
+<p>Kamu akan menjawab pertanyaan ini satu per satu:</p>
+<div class="scroll"><table>
+<tr><th>Pertanyaan</th><th>Dibahas di</th></tr>
+<tr><td>Usaha ini terdiri dari bagian apa saja?</td><td>Domain dan subdomain</td></tr>
+<tr><td>Bagian mana yang paling layak dikerjakan serius?</td><td>Utama, pendukung, umum</td></tr>
+<tr><td>Kata apa yang kita pakai, dan apa artinya?</td><td>Bahasa bersama, Daftar istilah</td></tr>
+<tr><td>Kata mana yang diam-diam punya dua arti?</td><td>Menemukan kata yang artinya berbeda, Event storming</td></tr>
+<tr><td>Di mana satu arti berlaku, dan di mana berhenti?</td><td>Bounded context, Model berbeda</td></tr>
+<tr><td>Bagaimana bagian-bagian itu berhubungan?</td><td>Peta context, Menerjemahkan di perbatasan</td></tr>
+<tr><td>Apakah ini berarti aplikasinya dipecah?</td><td>Context, tim, modul, dan layanan</td></tr>
+<tr><td>Apakah semua ini perlu?</td><td>Kapan DDD berlebihan</td></tr>
+</table></div>
+
+<h3 id="k-domain">Domain dan subdomain: usaha sebelum kode</h3>
+<p><b>Domain</b> adalah bidang usaha yang dilayani perangkat lunakmu. Domain Sudut Dapur adalah menjual perlengkapan rumah dan dapur secara online. Domain sudah ada sebelum ada website, bahkan sebelum ada komputer di toko.</p>
+<p><b>Subdomain</b> adalah satu bagian dari usaha itu, dengan pekerjaan dan pengetahuannya sendiri. Cara menemukannya: ikuti satu pesanan dari awal sampai uangnya tercatat, lalu perhatikan kapan <b>ahlinya berganti</b>.</p>
+<div class="scroll"><table>
+<tr><th>Subdomain</th><th>Pekerjaannya</th><th>Siapa yang paling tahu</th></tr>
+<tr><td>Katalog</td><td>Memilih, menampilkan, dan memberi harga barang</td><td>Tim katalog</td></tr>
+<tr><td>Pesanan</td><td>Menerima pesanan dan menjaga janji ke pembeli</td><td>Layanan pelanggan</td></tr>
+<tr><td>Pembayaran</td><td>Menerima uang dan mengembalikan dana</td><td>Staf keuangan dan penyedia pembayaran</td></tr>
+<tr><td>Gudang</td><td>Menyimpan, mengambil, membungkus, menyerahkan ke kurir</td><td>Staf gudang</td></tr>
+<tr><td>Keuangan</td><td>Menghitung nilai barang, pendapatan, dan pajak</td><td>Staf keuangan</td></tr>
+<tr><td>Akun dan pemberitahuan</td><td>Login, email, pesan ke pembeli</td><td>Developer</td></tr>
+</table></div>
+<p>Orang di kolom kanan disebut <b>domain expert</b>: orang yang sehari-hari mengerjakan bagian itu. Mereka tidak harus mengerti komputer. Tugasmu sebagai System Analyst adalah mempertemukan pengetahuan mereka dengan yang ditulis developer, dengan cara bertanya dari <a href="08-menggali-kebutuhan.html#k-wawancara">pelajaran 8</a>.</p>
+<p>Perhatikan bahwa daftar ini tidak menyebut tabel, server, atau halaman. Kalau subdomain-mu bernama "Database" atau "Frontend", kamu sedang membagi teknologi, bukan usahanya.</p>
+
+<h3 id="k-bagian">Utama, pendukung, umum: tidak semua sama penting</h3>
+<p>Waktu developer terbatas. DDD membagi subdomain menjadi tiga jenis, untuk menentukan di mana waktu itu paling berguna:</p>
+<div class="scroll"><table>
+<tr><th>Jenis</th><th>Artinya</th><th>Di Sudut Dapur</th><th>Yang dilakukan</th></tr>
+<tr><td><b>Utama</b> (core)</td><td>Alasan pelanggan memilih toko ini, bukan toko lain</td><td>Pesanan</td><td>Dibuat sendiri, dirancang teliti, dikerjakan orang yang paling paham</td></tr>
+<tr><td><b>Pendukung</b> (supporting)</td><td>Harus ada dan khas toko ini, tetapi bukan alasan orang membeli</td><td>Katalog, Gudang, dan nilai persediaan di Keuangan</td><td>Dibuat sendiri, sesederhana mungkin</td></tr>
+<tr><td><b>Umum</b> (generic)</td><td>Masalah yang sama di hampir semua perusahaan</td><td>Pembayaran, akun, email, pembukuan</td><td>Pakai layanan atau library yang sudah ada</td></tr>
+</table></div>
+<p>Cara mengujinya: "Kalau bagian ini sama saja dengan toko lain, apakah pelanggan pergi?" Bu Ratna menjawab bahwa pembeli kembali karena barang yang dipesan benar-benar ada dan sampai sesuai janji. Karena itu Pesanan menjadi bagian utama.</p>
+<p>"Umum" tidak berarti tidak penting. Kalau pembayaran mati, toko berhenti. Artinya, membuatnya sendiri tidak memberi keunggulan. Penggolongan ini juga bisa berubah: jika nanti toko menjanjikan "sampai besok", Gudang bisa naik menjadi bagian utama.</p>
+<p>Kesalahan yang sering terjadi adalah kebalikannya. Tim menghabiskan berbulan-bulan membuat sistem login sendiri karena menarik, sementara aturan pesanan ditulis terburu-buru.</p>
+<div class="quote"><b>Bu Ratna <span>Pemilik toko</span></b>Jadi uang saya paling banyak ke pesanan, dan pembukuan beli jadi saja. Itu bisa saya mengerti.</div>
+
+<h3 id="k-bahasa">Bahasa bersama: satu kata dari obrolan sampai kode</h3>
+<p><b>Bahasa bersama</b> (ubiquitous language) adalah istilah yang disepakati domain expert dan developer, lalu dipakai di mana-mana: di rapat, spesifikasi, layar, nama tabel, dan kode.</p>
+<p>Tanpa itu, selalu ada terjemahan diam-diam. Staf gudang berkata "diserahkan ke kurir", Sari menulis "dikirim", layar menampilkan "Diproses", dan kode memakai <code>status = 3</code>. Tiap perpindahan bisa mengubah arti, dan tidak ada yang tahu bagian mana yang salah.</p>
+<div class="scroll"><table>
+<tr><th>Tempat</th><th>Tanpa bahasa bersama</th><th>Dengan bahasa bersama</th></tr>
+<tr><td>Obrolan</td><td>"Yang tadi sudah jalan"</td><td>"Pesanan ini sudah dikirim"</td></tr>
+<tr><td>Spesifikasi</td><td>"Pesanan diproses"</td><td>"Dikirim: paket diserahkan ke kurir"</td></tr>
+<tr><td>Layar</td><td>Diproses</td><td>Dikirim</td></tr>
+<tr><td>Kode</td><td><code>status = 3</code></td><td><code>status = 'shipped'</code></td></tr>
+</table></div>
+<p>Kode memakai bahasa Inggris, sedangkan obrolan memakai bahasa Indonesia. Itu tidak masalah selama pasangannya tetap: "dikirim" selalu <code>shipped</code>, tidak kadang <code>sent</code> dan kadang <code>delivered</code>.</p>
+<p>Tiga kebiasaan menjaganya tetap hidup:</p>
+<ul>
+<li><b>Ucapkan aturannya dengan keras.</b> "Barang yang tidak dijual lagi tetap ada di rak" terdengar wajar. "Produk tidak aktif yang aktif di gudang" terdengar janggal, dan kejanggalan itu petunjuk bahwa modelnya salah.</li>
+<li><b>Minta domain expert membantah.</b> Kalau staf gudang berkata "kami tidak pernah menyebutnya begitu", ganti istilahmu, bukan istilah mereka.</li>
+<li><b>Ganti juga kodenya.</b> Istilah yang berubah di rapat tetapi tidak di kode akan kembali menjadi terjemahan diam-diam.</li>
+</ul>
+
+<h3 id="k-istilah">Daftar istilah tim: tulis artinya</h3>
+<p>Di <a href="09-menulis-spesifikasi.html#k-istilah">pelajaran 9</a> kamu sudah menulis istilah untuk satu spesifikasi. Sekarang daftarnya dipakai banyak tim, jadi ada satu kolom baru yang penting: <b>berlaku di bagian mana</b>.</p>
+<div class="scroll"><table>
+<tr><th>Istilah</th><th>Berlaku di</th><th>Artinya</th><th>Di kode</th><th>Bukan</th></tr>
+<tr><td>Produk</td><td>Katalog</td><td>Sesuatu yang ditawarkan ke pembeli, dengan nama, foto, dan harga jual</td><td><code>Product</code></td><td>Barang fisik di rak</td></tr>
+<tr><td>Ditawarkan</td><td>Katalog</td><td>Tampil di website dan bisa dipesan</td><td><code>isListed</code></td><td>"Aktif"</td></tr>
+<tr><td>Barang</td><td>Gudang</td><td>Benda fisik yang disimpan, punya rak dan jumlah</td><td><code>StoredItem</code></td><td>Halaman produk</td></tr>
+<tr><td>Jumlah di rak</td><td>Gudang</td><td>Hasil hitung benda yang ada sekarang</td><td><code>onHand</code></td><td>Stok</td></tr>
+<tr><td>Stok</td><td>Pesanan</td><td>Jumlah yang masih bisa dipesan</td><td><code>stock</code></td><td>Jumlah di rak</td></tr>
+<tr><td>Persediaan</td><td>Keuangan</td><td>Barang milik toko yang dihitung nilainya</td><td><code>InventoryCost</code></td><td>Barang yang sedang dijual</td></tr>
+<tr><td>Harga pokok</td><td>Keuangan</td><td>Biaya toko untuk mendapatkan satu barang</td><td><code>unitCost</code></td><td>Harga jual</td></tr>
+</table></div>
+<p>Dengan daftar ini, dua angka yang berbeda tidak lagi dianggap salah. Ada 240 Rak bumbu di rak. Jika 37 di antaranya sudah dipesan tetapi belum diambil, stoknya 240 - 37 = 203. Gudang benar, dan Pesanan juga benar.</p>
+<p>Agar daftarnya dipakai, bukan sekadar ada:</p>
+<ul>
+<li>Simpan di repo yang sama dengan kodenya, dalam satu file teks. Perubahan istilah diperiksa seperti perubahan kode.</li>
+<li>Satu kalimat per istilah, ditambah satu hal yang <b>bukan</b> artinya. Kolom "Bukan" paling sering menyelesaikan perdebatan.</li>
+<li>Tulis kata yang membingungkan saja. Daftar 200 kata tidak akan dibaca.</li>
+<li>Sebut siapa yang memutuskan artinya. Untuk istilah gudang, itu kepala gudang, bukan developer.</li>
+</ul>
+<p>Kata "aktif" sengaja dibuang dari daftar. Kata itu tidak punya arti sebelum kamu menyebut "aktif untuk siapa".</p>
+
+<h3 id="k-temukan">Menemukan kata yang artinya berbeda</h3>
+<p>Kata seperti ini sulit ditemukan karena semua orang merasa sudah paham. Kata yang tidak dikenal akan ditanyakan; kata "produk" tidak pernah ditanyakan. Mulai dari tanda-tanda ini:</p>
+<ul>
+<li>Dua laporan memberi angka berbeda untuk pertanyaan yang terdengar sama.</li>
+<li>Orang menambahkan keterangan: "produk yang <b>beneran ada</b>", "stok <b>versi gudang</b>".</li>
+<li>Satu tabel punya kolom yang hanya diisi satu bagian, dan kosong bagi yang lain.</li>
+<li>Kode penuh dengan pengecualian: "kalau dari gudang, abaikan <code>is_active</code>".</li>
+<li>Rapat berputar-putar, lalu seseorang berkata "oh, maksudmu yang itu".</li>
+</ul>
+<p>Lalu ajukan lima pertanyaan yang sama kepada tiap bagian, <b>secara terpisah</b>. Kalau ditanya bersama, orang cenderung mengikuti jawaban pertama.</p>
+<div class="scroll"><table>
+<tr><th>Pertanyaan</th><th>Katalog</th><th>Gudang</th><th>Keuangan</th></tr>
+<tr><td>Apa itu produk? Tunjukkan satu.</td><td>Halaman Rak bumbu di website</td><td>Kardus di rak C-12</td><td>Baris di laporan persediaan</td></tr>
+<tr><td>Kapan mulai ada?</td><td>Saat fotonya siap</td><td>Saat barang datang dari pemasok</td><td>Saat barang dibeli</td></tr>
+<tr><td>Kapan berakhir?</td><td>Saat tidak ditawarkan lagi</td><td>Saat raknya kosong</td><td>Saat habis terjual atau dihapus dari catatan</td></tr>
+<tr><td>Data apa yang kamu pakai?</td><td>Nama, foto, harga jual</td><td>Rak, jumlah, berat paket</td><td>Harga pokok, jumlah</td></tr>
+<tr><td>Siapa yang boleh mengubahnya?</td><td>Tim katalog</td><td>Kepala gudang</td><td>Staf keuangan</td></tr>
+</table></div>
+<p>Baris kedua dan ketiga paling berguna. Kalau awal dan akhirnya berbeda, itu bukan satu hal dengan beberapa sudut pandang. Itu hal yang berbeda dengan nama yang sama.</p>
+<p>"Produk" bukan satu-satunya. Dengan cara yang sama, kamu menemukan tiga kata lain:</p>
+<div class="scroll"><table>
+<tr><th>Kata</th><th>Arti yang ditemukan</th></tr>
+<tr><td>Harga</td><td>Katalog: harga jual hari ini. Pesanan: harga saat dipesan, tidak berubah lagi. Keuangan: harga pokok.</td></tr>
+<tr><td>Selesai</td><td>Gudang: paket sudah diserahkan ke kurir. Pesanan: barang sudah diterima pembeli. Keuangan: uangnya sudah cocok.</td></tr>
+<tr><td>Hapus produk</td><td>Katalog: berhenti menawarkan. Gudang: barang rusak dan dibuang. Keuangan: nilainya dihapus dari catatan.</td></tr>
+</table></div>
+<p>Kebalikannya juga ada: dua kata untuk satu hal. Gudang menyebut "resi" dan layanan pelanggan menyebut "nomor paket" untuk angka yang sama. Kalau dalam satu bagian, pilih satu kata saja.</p>
+
+<h3 id="k-storming">Event storming sederhana: cerita di dinding</h3>
+<p><b>Event storming</b> adalah lokakarya singkat untuk memahami proses bersama-sama. Semua orang menulis kejadian di kertas tempel, lalu menyusunnya menurut waktu. Alatnya hanya dinding, spidol, dan kertas beberapa warna, atau papan online jika timnya berjauhan.</p>
+<p>Sari mengundang delapan orang selama 90 menit: dua dari gudang, satu dari keuangan, dua dari katalog, satu layanan pelanggan, dan dua developer.</p>
+<ol>
+<li><b>Tulis kejadian.</b> Setiap orang menulis hal yang <b>sudah terjadi</b>, satu per kertas oranye: "Pesanan dibuat", bukan "Membuat pesanan" atau "Halaman checkout". Selama 15 menit, tidak ada yang dikomentari.</li>
+<li><b>Urutkan menurut waktu</b> dari kiri ke kanan. Gabungkan kertas yang benar-benar sama. Kalau dua kertas mirip tetapi penulisnya tidak setuju, <b>biarkan keduanya</b>.</li>
+<li><b>Tandai yang membingungkan</b> dengan kertas merah muda, disebut <b>hotspot</b>: perdebatan, pertanyaan, dan kata yang artinya berbeda. Catat, jangan diselesaikan di situ.</li>
+<li><b>Tambahkan pemicunya</b>: siapa atau sistem apa yang menyebabkannya, dan keputusan apa yang diambil.</li>
+<li><b>Cari tempat bahasanya berganti</b>, lalu tarik garis tegak di sana. Garis itu calon batas.</li>
+</ol>
+<p>Ini sebagian isi dinding setelah diurutkan:</p>
+<div class="scroll"><table>
+<tr><th>Kejadian</th><th>Pemicu</th><th>Bagian</th><th>Hotspot</th></tr>
+<tr><td>Produk ditawarkan</td><td>Tim katalog</td><td>Katalog</td><td>Boleh sebelum barangnya datang?</td></tr>
+<tr><td>Pesanan dibuat</td><td>Pembeli</td><td>Pesanan</td><td></td></tr>
+<tr><td>Pembayaran diterima</td><td>Penyedia pembayaran</td><td>Pembayaran</td><td></td></tr>
+<tr><td>Pesanan dibayar</td><td>Kabar pembayaran</td><td>Pesanan</td><td>Sama dengan "pembayaran diterima"?</td></tr>
+<tr><td>Barang diambil dari rak</td><td>Staf gudang</td><td>Gudang</td><td>Kalau raknya ternyata kosong?</td></tr>
+<tr><td>Paket diserahkan ke kurir</td><td>Staf gudang</td><td>Gudang</td><td>Gudang menyebutnya "selesai"</td></tr>
+<tr><td>Barang diterima dari pemasok</td><td>Staf gudang</td><td>Gudang</td><td>Dihitung per dus atau per buah?</td></tr>
+<tr><td>Penawaran dihentikan</td><td>Tim katalog</td><td>Katalog</td><td>Sisa barangnya bagaimana?</td></tr>
+<tr><td>Persediaan dihitung</td><td>Akhir bulan</td><td>Keuangan</td><td>Termasuk yang tidak dijual lagi?</td></tr>
+</table></div>
+<p>"Penawaran dihentikan" awalnya ditulis "Produk dihapus". Staf keuangan langsung bertanya, "Dihapus dari catatan?" Dalam satu menit, penyebab kejadian hari Jumat terlihat oleh semua orang.</p>
+<p>Hotspot tentang pembayaran juga berguna. "Pembayaran diterima" adalah soal uang; "Pesanan dibayar" adalah soal janji ke pembeli. Uang yang masuk setelah pesanan dibatalkan memunculkan kejadian pertama, tetapi bukan yang kedua.</p>
+<p>Hasilnya bukan rancangan akhir. Setelah selesai, foto dindingnya, pindahkan kata yang berbeda arti ke daftar istilah, dan beri tiap hotspot satu orang yang mencari jawabannya.</p>
+<div class="quote"><b>Dimas <span>Developer</span></b>Saya menulis "baris products diperbarui". Tidak ada yang mengerti. Setelah saya ganti "harga dinaikkan", tiga orang langsung menambahkan akibatnya.</div>
+
+<h3 id="k-context">Bounded context: tempat satu arti berlaku</h3>
+<p><b>Bounded context</b> adalah batas tempat satu model dan satu bahasa berlaku penuh. Di dalamnya, setiap kata punya tepat satu arti. Di luarnya, kata yang sama boleh berarti lain.</p>
+<p>Kata "bola" di lapangan futsal dan di lapangan basket menunjuk benda yang berbeda, dan tidak ada yang bingung. Lapangannya sudah menentukan artinya. Yang membingungkan adalah menaruh dua pertandingan di satu lapangan, dan itulah tabel <code>products</code> kita.</p>
+<p>Jadi tujuannya bukan memaksa satu perusahaan memakai satu arti. Pada sistem besar, menyatukan seluruh model biasanya tidak mungkin atau tidak sepadan biayanya. Yang harus konsisten adalah isi tiap context.</p>
+<p>Sudut Dapur menetapkan lima context:</p>
+<div class="scroll"><table>
+<tr><th>Context</th><th>Di kode</th><th>Memutuskan</th><th>Pemilik data</th></tr>
+<tr><td>Katalog</td><td><code>catalog</code></td><td>Apa yang ditawarkan, dan berapa harganya</td><td>Nama, foto, kategori, harga jual</td></tr>
+<tr><td>Pesanan</td><td><code>ordering</code></td><td>Apakah pesanan bisa diterima, diubah, atau dibatalkan</td><td>Pesanan, isi pesanan, stok yang bisa dipesan</td></tr>
+<tr><td>Pembayaran</td><td><code>payment</code></td><td>Apakah uangnya sudah diterima atau dikembalikan</td><td>Pembayaran, pengembalian dana</td></tr>
+<tr><td>Gudang</td><td><code>warehouse</code></td><td>Di mana barang disimpan, dan apa yang diambil</td><td>Rak, jumlah di rak, berat paket</td></tr>
+<tr><td>Keuangan</td><td><code>finance</code></td><td>Berapa nilai barang dan pendapatan</td><td>Harga pokok, laporan</td></tr>
+</table></div>
+<p>Akun dan email tidak masuk daftar ini. Keduanya bagian umum yang dipakai semua context.</p>
+<h4>Menguji batasnya</h4>
+<ul>
+<li><b>Kata.</b> Apakah setiap istilah di dalamnya punya satu arti?</li>
+<li><b>Keputusan.</b> Bisakah context ini memutuskan urusannya tanpa bertanya ke tiga context lain?</li>
+<li><b>Perubahan.</b> Ambil sepuluh permintaan terakhir. Kalau hampir semuanya mengubah dua context sekaligus, batasnya mungkin salah tempat.</li>
+<li><b>Aturan yang harus selalu benar.</b> Data yang harus berubah bersama sebaiknya berada di satu context.</li>
+</ul>
+<p>Uji terakhir menjelaskan mengapa <b>stok ada di Pesanan, bukan di Gudang</b>. Stok harus berkurang tepat saat pesanan dibuat, dalam satu transaction, agar barang terakhir tidak terjual dua kali. Gudang memegang jumlah di rak, yang baru berubah saat barang diambil. Pilihan ini cocok untuk toko ini; perusahaan lain bisa menaruhnya di tempat lain.</p>
+<p><b>Subdomain dan bounded context tidak sama.</b> Subdomain adalah bagian dari usaha, dan kamu <b>menemukannya</b>. Bounded context adalah batas model, dan kamu <b>menentukannya</b>. Idealnya satu berbanding satu, tetapi tabel <code>products</code> lama adalah satu model yang menampung tiga subdomain.</p>
+
+<h3 id="k-model">Model berbeda untuk konsep yang sama</h3>
+<p><b>Model</b> adalah gambaran sederhana tentang sesuatu, yang hanya memuat hal yang dibutuhkan untuk satu keperluan. Peta jalan dan peta cuaca menggambarkan Semarang yang sama. Tidak ada yang salah, dan menggabungkan keduanya hanya membuat peta yang sulit dibaca.</p>
+<p>Jadi Rak bumbu punya tiga model:</p>
+<pre>// Katalog
+type Product = {
+  id: number;
+  name: string;
+  price: number;           // harga jual
+  isListed: boolean;       // ditawarkan di website
+};
+
+// Gudang
+type StoredItem = {
+  productId: number;
+  label: string;
+  shelf: string;
+  packedWeightGrams: number;
+  onHand: number;          // jumlah di rak
+};
+
+// Keuangan
+type InventoryCost = {
+  productId: number;
+  unitCost: number;        // harga pokok per buah
+};</pre>
+<p>Yang sama hanya satu: ID produk. ID menyatakan bahwa ketiganya membicarakan Rak bumbu yang sama. Selain itu, tidak ada yang perlu disepakati bersama.</p>
+<p>Berhenti menjual sekarang hanya menyentuh model Katalog:</p>
+<pre>function stopOffering(product: Product): Product {
+  return { ...product, isListed: false };
+}</pre>
+<p>Perhatikan namanya: <code>stopOffering</code>, bukan <code>deactivate</code>. Fungsi itu tidak bisa merusak daftar gudang, karena gudang tidak punya <code>isListed</code>.</p>
+<h4>Di database</h4>
+<pre>CREATE TABLE stored_items (
+  product_id           integer PRIMARY KEY,
+  label                text    NOT NULL,
+  shelf                text    NOT NULL,
+  packed_weight_grams  integer NOT NULL,
+  on_hand              integer NOT NULL
+);
+
+CREATE TABLE inventory_costs (
+  product_id  integer PRIMARY KEY,
+  unit_cost   integer NOT NULL
+);</pre>
+<p>Tabel <code>products</code> tetap milik Katalog, dengan <code>is_listed</code> dan berat bersih barangnya. Kami mengulang kejadian hari Jumat: Rak bumbu tidak ditawarkan lagi, lalu gudang membuka daftarnya.</p>
+<pre>SELECT product_id, label, shelf, on_hand
+FROM stored_items ORDER BY product_id;
+
+ product_id |    label    | shelf | on_hand
+------------+-------------+-------+---------
+          1 | Wajan 28 cm | A-03  |     410
+          2 | Panci 20 cm | A-07  |     260
+          4 | Rak bumbu   | C-12  |     240</pre>
+<p>Nilai persediaan dihitung dari jumlah di rak dan harga pokok, tanpa menyentuh Katalog:</p>
+<pre>SELECT sum(s.on_hand * c.unit_cost) AS inventory_value
+FROM stored_items s
+JOIN inventory_costs c USING (product_id);
+
+ inventory_value
+-----------------
+        57750000</pre>
+<p>Talenan bambu yang barangnya belum dibeli juga bisa disimpan di <code>products</code>, tanpa rak dan tanpa harga pokok. Ketiga kejadian tadi tidak terulang.</p>
+<p>Query terakhir masih membaca tabel milik dua context. Selama pemisahan baru dimulai, itu bisa diterima. Cara melarangnya di kode dan database ada di <a href="../index.html#p41">pelajaran 41</a>.</p>
+<h4>Harga yang harus dibayar</h4>
+<ul>
+<li><b>Ada data yang disalin.</b> <code>label</code> di gudang awalnya disalin dari nama produk. Kalau Katalog mengganti nama, apakah label ikut? Di sini tidak otomatis, karena label harus cocok dengan tulisan di kardus. Putuskan ini untuk setiap salinan.</li>
+<li><b>Satu halaman bisa membutuhkan beberapa context.</b> Halaman produk mengambil nama dan harga dari Katalog, lalu stok dari Pesanan.</li>
+<li><b>ID harus dijaga.</b> Katalog yang membuat ID, dan ID yang pernah dipakai tidak pernah diberikan ke produk lain.</li>
+<li><b>ID yang sama hanya cocok jika hubungannya satu banding satu.</b> Kalau suatu saat toko menjual paket berisi wajan dan spatula, satu produk menjadi dua barang di gudang. Saat itu dibutuhkan tabel pasangan, bukan ID yang sama.</li>
+</ul>
+
+<h3 id="k-peta">Peta hubungan antar-context</h3>
+<p><b>Context map</b> menunjukkan context apa saja yang ada, siapa yang memberi data ke siapa, dan bagaimana hubungan timnya. Kotak bergaris putus-putus adalah sistem di luar toko.</p>
+<div class="scroll"><svg width="330" height="406" viewBox="0 0 330 406" role="img" aria-label="Peta context. Penyedia pembayaran mengirim ke Pembayaran. Katalog mengirim ke Pesanan dan Gudang. Pembayaran mengirim ke Pesanan. Pesanan dan Gudang saling mengirim. Pesanan dan Gudang mengirim ke Keuangan. Pemasok mengirim ke Gudang." fill="none" stroke="currentColor" stroke-width="1.4" font-size="13">
+<defs><marker id="panah-peta" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor" stroke="none"></path></marker></defs>
+<rect x="198" y="2" width="130" height="40" rx="6" stroke-dasharray="5 4"></rect>
+<text x="263" y="19" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">Penyedia bayar</text>
+<text x="263" y="34" text-anchor="middle" fill="currentColor" stroke="none" font-size="11">di luar toko</text>
+<rect x="2" y="92" width="130" height="40" rx="6"></rect>
+<text x="67" y="109" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">Katalog</text>
+<text x="67" y="124" text-anchor="middle" fill="currentColor" stroke="none" font-size="11">catalog</text>
+<rect x="198" y="92" width="130" height="40" rx="6"></rect>
+<text x="263" y="109" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">Pembayaran</text>
+<text x="263" y="124" text-anchor="middle" fill="currentColor" stroke="none" font-size="11">payment</text>
+<rect x="100" y="182" width="130" height="40" rx="6"></rect>
+<text x="165" y="199" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">Pesanan</text>
+<text x="165" y="214" text-anchor="middle" fill="currentColor" stroke="none" font-size="11">ordering</text>
+<rect x="2" y="272" width="130" height="40" rx="6"></rect>
+<text x="67" y="289" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">Gudang</text>
+<text x="67" y="304" text-anchor="middle" fill="currentColor" stroke="none" font-size="11">warehouse</text>
+<rect x="198" y="272" width="130" height="40" rx="6"></rect>
+<text x="263" y="289" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">Keuangan</text>
+<text x="263" y="304" text-anchor="middle" fill="currentColor" stroke="none" font-size="11">finance</text>
+<rect x="2" y="362" width="130" height="40" rx="6" stroke-dasharray="5 4"></rect>
+<text x="67" y="379" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">Pemasok</text>
+<text x="67" y="394" text-anchor="middle" fill="currentColor" stroke="none" font-size="11">di luar toko</text>
+<path d="M263 42L263 90" marker-end="url(#panah-peta)"></path>
+<text x="275" y="71" text-anchor="middle" fill="currentColor" stroke="none" font-size="12" font-weight="600">1</text>
+<path d="M90 132L130 180" marker-end="url(#panah-peta)"></path>
+<text x="122" y="152" text-anchor="middle" fill="currentColor" stroke="none" font-size="12" font-weight="600">2</text>
+<path d="M20 132L20 270" marker-end="url(#panah-peta)"></path>
+<text x="32" y="206" text-anchor="middle" fill="currentColor" stroke="none" font-size="12" font-weight="600">3</text>
+<path d="M240 132L200 180" marker-end="url(#panah-peta)"></path>
+<text x="232" y="164" text-anchor="middle" fill="currentColor" stroke="none" font-size="12" font-weight="600">4</text>
+<path d="M122 222L72 270" marker-end="url(#panah-peta)"></path>
+<text x="84" y="246" text-anchor="middle" fill="currentColor" stroke="none" font-size="12" font-weight="600">5</text>
+<path d="M108 270L158 222" marker-end="url(#panah-peta)"></path>
+<text x="146" y="254" text-anchor="middle" fill="currentColor" stroke="none" font-size="12" font-weight="600">6</text>
+<path d="M205 222L250 270" marker-end="url(#panah-peta)"></path>
+<text x="240" y="244" text-anchor="middle" fill="currentColor" stroke="none" font-size="12" font-weight="600">7</text>
+<path d="M132 292L196 292" marker-end="url(#panah-peta)"></path>
+<text x="164" y="284" text-anchor="middle" fill="currentColor" stroke="none" font-size="12" font-weight="600">8</text>
+<path d="M67 362L67 314" marker-end="url(#panah-peta)"></path>
+<text x="79" y="343" text-anchor="middle" fill="currentColor" stroke="none" font-size="12" font-weight="600">9</text>
+</svg></div>
+<div class="scroll"><table>
+<tr><th>No</th><th>Yang dikirim</th><th>Akibat jika bentuknya berubah</th></tr>
+<tr><td>1</td><td>Hasil pembayaran dari penyedia</td><td>Pembayaran harus menyesuaikan; toko tidak bisa menawar</td></tr>
+<tr><td>2</td><td>Nama, harga jual, masih ditawarkan atau tidak</td><td>Pesanan baru bisa salah harga</td></tr>
+<tr><td>3</td><td>ID dan nama produk baru</td><td>Gudang tidak bisa memberi rak</td></tr>
+<tr><td>4</td><td>Pesanan mana yang lunas</td><td>Pesanan lunas tidak diteruskan</td></tr>
+<tr><td>5</td><td>Pesanan yang siap diambil, atau batal</td><td>Barang tidak diambil, atau terlanjur dikirim</td></tr>
+<tr><td>6</td><td>Paket diserahkan ke kurir, barang datang, barang rusak</td><td>Status dan stok salah</td></tr>
+<tr><td>7</td><td>Pesanan yang terjual dan nilainya</td><td>Laporan pendapatan salah</td></tr>
+<tr><td>8</td><td>Jumlah di rak</td><td>Nilai persediaan salah</td></tr>
+<tr><td>9</td><td>Isi kiriman dari pemasok</td><td>Jumlah di rak salah</td></tr>
+</table></div>
+<p>Arah panah adalah arah pengaruh. Yang mengirim disebut <b>hulu</b> (upstream), yang menerima disebut <b>hilir</b> (downstream). Perubahan di hulu terasa di hilir. Jadi pertanyaan pertama saat mengubah sesuatu adalah "siapa hilirnya?"</p>
+<p>Pesanan dan Gudang saling mengirim, jadi keduanya hulu sekaligus hilir. Hubungan dua arah seperti ini patut diawasi, karena mudah menjadi saling menunggu.</p>
+<h4>Bentuk hubungan</h4>
+<p>Panah saja belum menjelaskan siapa yang menyesuaikan diri. Nama-nama ini membantu tim membicarakannya:</p>
+<div class="scroll"><table>
+<tr><th>Bentuk</th><th>Artinya</th><th>Contoh</th></tr>
+<tr><td><b>Pelanggan-pemasok</b> (customer-supplier)</td><td>Hulu memperhitungkan kebutuhan hilir dalam rencananya</td><td>Katalog dan Pesanan</td></tr>
+<tr><td><b>Kemitraan</b> (partnership)</td><td>Kedua tim berhasil atau gagal bersama, jadi merencanakan bersama</td><td>Pesanan dan Gudang</td></tr>
+<tr><td><b>Mengikuti</b> (conformist)</td><td>Hilir memakai model hulu apa adanya</td><td>Laporan sederhana yang memakai istilah Pesanan</td></tr>
+<tr><td><b>Lapisan penerjemah</b> (anticorruption layer)</td><td>Hilir menerjemahkan model hulu ke modelnya sendiri</td><td>Gudang dan Pemasok, Pembayaran dan penyedianya</td></tr>
+<tr><td><b>Layanan terbuka dengan bahasa terbitan</b> (open-host service, published language)</td><td>Hulu menyediakan satu bentuk resmi yang terdokumentasi untuk banyak hilir</td><td>API penyedia pembayaran</td></tr>
+<tr><td><b>Inti bersama</b> (shared kernel)</td><td>Dua tim berbagi sedikit model, dan mengubahnya harus sepakat</td><td>Tipe ID produk. Jaga sekecil mungkin.</td></tr>
+<tr><td><b>Jalan masing-masing</b> (separate ways)</td><td>Tidak dihubungkan, karena manfaatnya tidak sepadan</td><td>Jadwal kerja staf gudang dan Katalog</td></tr>
+</table></div>
+<p>Jangan menghafal namanya. Yang perlu jelas untuk setiap panah adalah: apa yang lewat, siapa yang menyesuaikan diri, dan siapa yang harus diberi tahu sebelum berubah.</p>
+<p>Gambarlah keadaan <b>sekarang</b> lebih dulu, termasuk bagian yang berantakan. Peta yang hanya menunjukkan rencana tidak membantu orang yang harus memperbaiki sistem hari ini.</p>
+<div class="quote"><b>Bayu <span>DevOps</span></b>Peta ini juga menjawab pertanyaan saya. Kalau penyedia pembayaran mati, saya langsung tahu siapa yang terkena dan siapa yang masih bisa bekerja.</div>
+
+<h3 id="k-terjemah">Menerjemahkan di perbatasan</h3>
+<p>Saat data melewati batas, artinya harus diterjemahkan. Lakukan di <b>satu tempat, tepat di perbatasan</b>, supaya istilah luar tidak menyebar ke dalam.</p>
+<p>Pemasok Rak bumbu mengirim daftar dengan istilahnya sendiri: kode <code>RB-01</code>, 4 dus, isi 12. Gudang menghitung per buah dan memakai ID produk. Kalau angka 4 langsung ditambahkan ke jumlah di rak, 44 buah hilang dari catatan.</p>
+<pre>// Bentuk dari pemasok. Hanya dikenal di file ini.
+type SupplierLine = { kode: string; dus: number; isi: number };
+
+// Bentuk milik gudang.
+type ReceivedItem = { productId: number; quantity: number };
+
+const productIdByCode = new Map([['RB-01', 4], ['WJ-28', 1]]);
+
+export function toReceivedItem(line: SupplierLine): ReceivedItem {
+  const productId = productIdByCode.get(line.kode);
+  if (productId === undefined) {
+    throw new Error(`Kode pemasok tidak dikenal: ${line.kode}`);
+  }
+  const quantity = line.dus * line.isi;
+  if (!Number.isInteger(quantity) || quantity &lt;= 0) {
+    throw new Error(`Jumlah tidak masuk akal: ${line.kode}`);
+  }
+  return { productId, quantity };
+}</pre>
+<p>Kami menjalankannya dengan tiga baris kiriman: yang benar, kode asing, dan jumlah dus 0.</p>
+<pre>{ productId: 4, quantity: 48 }
+Kode pemasok tidak dikenal: XX-99
+Jumlah tidak masuk akal: RB-01</pre>
+<p>Penerjemah melakukan tiga hal: mengganti <b>nama</b> (<code>kode</code> menjadi <code>productId</code>), mengganti <b>arti</b> (dus menjadi buah), dan <b>menolak</b> yang tidak dikenal. Jangan menebak kode yang asing; kiriman yang ditolak bisa diperiksa orang, sedangkan tebakan yang salah tidak terlihat.</p>
+<p>Jika pemasok mengganti format, hanya file ini yang berubah. Jaga agar isinya tetap penerjemahan saja. Aturan seperti "barang datang harus diperiksa dua orang" tetap di dalam Gudang.</p>
+<h4>Di antara context sendiri</h4>
+<p>Batas di dalam satu aplikasi juga perlu penerjemah, walaupun lebih tipis. Pesanan meminta Gudang mengambil barang, tetapi Gudang tidak membutuhkan harga atau nomor HP. <code>Order</code> di bawah ini adalah tipe pesanan milik context Pesanan:</p>
+<pre>type PickingTask = {
+  orderId: number;
+  lines: { productId: number; quantity: number }[];
+};
+
+function toPickingTask(order: Order): PickingTask {
+  if (order.status !== 'paid') {
+    throw new Error(`Pesanan ${order.id} belum siap diambil`);
+  }
+  return {
+    orderId: order.id,
+    lines: order.items.map(({ productId, quantity }) =&gt;
+      ({ productId, quantity })),
+  };
+}</pre>
+<p>Untuk pesanan berisi dua Rak bumbu, hasilnya:</p>
+<pre>{"orderId":6000213,"lines":[{"productId":4,"quantity":2}]}</pre>
+<p>Total, harga, dan nomor HP tidak ikut. Selain rapi, ini mengurangi data pribadi yang beredar, sejalan dengan <a href="../index.html#p37">pelajaran 37</a>. Alamat baru dibutuhkan saat membuat label kirim, jadi diminta di langkah itu saja.</p>
+<p>Penerjemah punya biaya: kode tambahan, dan field baru harus ditambahkan di dua sisi. Kalau kedua sisi memang memaksudkan hal yang sama, pakai langsung saja tanpa penerjemah.</p>
+
+<h3 id="k-tim">Context, tim, modul, dan layanan: empat hal berbeda</h3>
+<p>Keempatnya sering dianggap sama. Bedakan dari pertanyaan yang dijawab:</p>
+<div class="scroll"><table>
+<tr><th>Hal</th><th>Menjawab</th><th>Mudah diubah?</th></tr>
+<tr><td><b>Bounded context</b></td><td>Di mana satu arti berlaku?</td><td>Sulit setelah banyak kode mengikutinya</td></tr>
+<tr><td><b>Tim</b></td><td>Siapa yang mengerjakan dan bertanggung jawab?</td><td>Sedang</td></tr>
+<tr><td><b>Modul</b></td><td>Di mana kodenya, dan apa yang boleh dipanggil dari luar?</td><td>Cukup mudah selama satu aplikasi</td></tr>
+<tr><td><b>Layanan</b></td><td>Apa yang berjalan dan dirilis sendiri?</td><td>Mahal, dan sulit dikembalikan</td></tr>
+</table></div>
+<ul>
+<li><b>Context dan tim.</b> Satu tim boleh memegang beberapa context. Satu context sebaiknya tidak dipegang beberapa tim, karena bahasanya akan pecah lagi. Bentuk sistem cenderung meniru cara tim berkomunikasi. Pengamatan ini disebut <b>Conway's law</b>.</li>
+<li><b>Context dan modul.</b> Titik awal yang baik adalah satu modul per context, dalam aplikasi yang sama.</li>
+<li><b>Context dan layanan.</b> Bounded context <b>bukan perintah untuk membuat microservices</b>. Lima context bisa berjalan di satu aplikasi dan satu database.</li>
+</ul>
+<p>Di Sudut Dapur, empat tim memegang lima context, dan semuanya tetap satu aplikasi:</p>
+<div class="scroll"><table>
+<tr><th>Tim</th><th>Context</th></tr>
+<tr><td>Tim Katalog</td><td>Katalog</td></tr>
+<tr><td>Tim Pesanan</td><td>Pesanan dan Pembayaran</td></tr>
+<tr><td>Tim Gudang</td><td>Gudang</td></tr>
+<tr><td>Tim Keuangan</td><td>Keuangan</td></tr>
+</table></div>
+<p>Urutannya penting: temukan batasnya dulu, jaga di dalam satu aplikasi, baru pertimbangkan memisahkan layanan jika ada alasan kuat. Memindahkan batas yang salah di dalam satu aplikasi berarti memindahkan kode. Memindahkannya di antara layanan berarti memindahkan data, API, dan jadwal rilis juga.</p>
+<div class="quote"><b>Bayu <span>DevOps</span></b>Lima context tidak berarti lima server. Satu aplikasi yang batasnya jelas lebih mudah saya jaga daripada lima aplikasi yang saling menunggu.</div>
+
+<h3 id="k-berlebihan">Kapan DDD berlebihan</h3>
+<p>Di tahun ke-1, Sudut Dapur punya 20 pesanan per hari dan satu developer. Satu tabel <code>products</code> adalah pilihan yang benar saat itu, karena hanya ada satu arti "produk". Yang berubah adalah tokonya, bukan mutu kodenya.</p>
+<div class="scroll"><table>
+<tr><th>Belum perlu</th><th>Mulai masuk akal</th></tr>
+<tr><td>Satu tim kecil, semua orang memakai arti yang sama</td><td>Beberapa bagian dengan ahli dan istilah sendiri</td></tr>
+<tr><td>Aplikasi hanya menyimpan dan menampilkan data</td><td>Banyak aturan yang saling memengaruhi</td></tr>
+<tr><td>Bagian umum yang bisa dibeli jadi</td><td>Bagian utama yang membedakan usahamu</td></tr>
+<tr><td>Prototipe yang mungkin dibuang bulan depan</td><td>Sistem yang akan dirawat bertahun-tahun</td></tr>
+<tr><td>Usahanya masih dicari bentuknya, batasnya pasti berubah</td><td>Prosesnya sudah cukup stabil untuk diberi batas</td></tr>
+</table></div>
+<p>DDD juga tidak harus dipakai semuanya. Bahasa bersama dan daftar istilah hampir gratis, jadi pantas dipakai sejak hari pertama. Bounded context dipakai saat satu kata mulai punya dua arti. Aturan rinci di dalam model hanya untuk bagian yang rumit.</p>
+<p>Tanda bahwa kamu berlebihan:</p>
+<ul>
+<li>Setiap tabel mendapat context sendiri, sehingga satu perubahan kecil menyentuh enam tempat.</li>
+<li>Penerjemah hanya menyalin field dengan nama dan arti yang sama.</li>
+<li>Tim berdebat tentang istilah DDD, bukan tentang istilah gudang.</li>
+<li>Domain expert berhenti datang karena rapatnya tidak lagi membahas pekerjaan mereka.</li>
+</ul>
+
+<h3 id="k-langkah">Memulai tanpa menghentikan toko</h3>
+<p>Tabel <code>products</code> tidak dipecah dalam satu malam. Tim mengerjakannya bertahap, dan toko tetap berjualan:</p>
+<ol>
+<li>Sepakati istilahnya, dan ganti <code>is_active</code> menjadi <code>is_listed</code> agar artinya tidak bisa salah dibaca.</li>
+<li>Pindahkan Gudang dulu, karena paling sering bertabrakan: buat <code>stored_items</code>, salin datanya, lalu arahkan kode gudang ke sana.</li>
+<li>Bandingkan jumlah di tabel lama dan baru selama beberapa hari.</li>
+<li>Hapus kolom lama setelah tidak ada yang membacanya. Lalu ulangi untuk Keuangan.</li>
+</ol>
+<p>Cara mengubah tabel yang sedang dipakai dengan aman ada di <a href="../index.html#p24">pelajaran 24</a>.</p>
+<p>Jawaban untuk "Berapa biayanya?": tagihan server tidak naik, karena aplikasinya dan databasenya tetap satu. Biayanya waktu orang. Perkiraan tim, dua developer selama tiga minggu, ditambah dua sesi 90 menit bersama gudang, keuangan, dan katalog. Angka ini estimasi cerita.</p>
+<p>Pertanyaan Sari sudah terjawab: tidak, mereka tidak membicarakan hal yang sama. Usul Dimas juga tidak sia-sia. Kolom tambahan menyelamatkan 37 pesanan hari itu, lalu memberi waktu untuk memperbaiki penyebabnya.</p>
+
+<details class="ref"><summary>Rujukan bagian ini</summary><p class="note">
+Bahasa bersama: <a href="https://martinfowler.com/bliki/UbiquitousLanguage.html">Martin Fowler, Ubiquitous Language</a>.<br>
+Satu kata dengan beberapa arti, dan biaya menyatukan semua model: <a href="https://martinfowler.com/bliki/BoundedContext.html">Martin Fowler, Bounded Context</a>.<br>
+Bagian utama, pendukung, umum, serta batas context: <a href="https://learn.microsoft.com/en-us/azure/architecture/microservices/model/domain-analysis">Microsoft, Domain analysis</a>.<br>
+Bentuk hubungan di peta: <a href="https://github.com/ddd-crew/context-mapping">DDD Crew, Context Mapping</a>.<br>
+Penerjemah di perbatasan: <a href="https://learn.microsoft.com/en-us/azure/architecture/patterns/anti-corruption-layer">Microsoft, Anti-Corruption Layer</a>.<br>
+Jenis kertas dan urutan event storming: <a href="https://github.com/ddd-crew/eventstorming-glossary-cheat-sheet">DDD Crew, EventStorming Glossary</a>.<br>
+Bentuk sistem dan bentuk tim: <a href="https://martinfowler.com/bliki/ConwaysLaw.html">Martin Fowler, Conway's Law</a>.</p></details>
+</section>
+<section id="kuis"><h2>Kuis</h2>
+<script type="application/json">
+[
+["Mengapa Rak bumbu hilang dari layar gudang?",["Staf gudang salah menekan tombol","Semua barangnya sudah terjual","Gudang membaca penanda milik katalog"],2,"Kolom is_active berarti \"ditawarkan\" bagi katalog, tetapi dibaca gudang sebagai \"ada\"."],
+["Nilai persediaan turun Rp14,4 juta. Apa yang sebenarnya terjadi?",["Laporan melewatkan barang yang tidak aktif","Barang senilai itu dicuri dari gudang","Harga pokok Rak bumbu diturunkan"],0,"240 buah x Rp60.000 tidak ikut dijumlahkan, padahal barangnya masih di rak."],
+["Apa kekurangan menambah kolom aktif untuk tiap bagian?",["Pesanan yang tertahan tetap tidak bisa dikirim","Penyebabnya tetap ada, jadi tabrakan lain muncul","PostgreSQL membatasi jumlah kolom boolean"],1,"Kolom itu menolong hari itu, tetapi berat dan harga pokok bertabrakan sesudahnya."],
+["Katalog gagal menyimpan Talenan bambu karena unit_cost wajib diisi. Apa artinya?",["Kolom itu seharusnya diisi angka 0","Databasenya perlu dibuat lebih besar","Satu tabel memaksa bagian saling menunggu"],2,"Katalog sedang merencanakan produk, sedangkan keuangan baru punya angka setelah barang dibeli."],
+["Apa itu domain?",["Bidang usaha yang dilayani perangkat lunak","Alamat website milik perusahaan","Kumpulan tabel dalam satu database"],0,"Di pelajaran ini, domain berarti bidang usahanya, bukan alamat website."],
+["Mana yang termasuk subdomain Sudut Dapur?",["Database dan frontend","Gudang dan keuangan","Server dan jaringan"],1,"Subdomain membagi usaha menurut pekerjaan dan ahlinya, bukan menurut teknologi."],
+["Siapa domain expert untuk urusan mengambil barang?",["Developer yang paling senior","Penulis dokumentasi","Staf gudang"],2,"Domain expert adalah orang yang sehari-hari mengerjakan bagian itu."],
+["Mengapa Pesanan digolongkan bagian utama?",["Pembeli kembali karena janji pesanannya ditepati","Kodenya paling panjang di aplikasi","Tabelnya paling banyak menyimpan baris"],0,"Bagian utama adalah alasan pelanggan memilih toko ini, bukan toko lain."],
+["Tim ingin membuat sistem login sendiri dari nol. Apa saran yang tepat?",["Setuju, karena login penting bagi toko","Pakai yang sudah ada, waktunya untuk bagian utama","Tunda sampai semua context terpisah"],1,"Login adalah bagian umum. Penting, tetapi membuatnya sendiri tidak memberi keunggulan."],
+["Di mana bahasa bersama dipakai?",["Hanya di dokumen spesifikasi","Hanya di antara para developer","Di obrolan, layar, spesifikasi, dan kode"],2,"Jika satu tempat memakai kata lain, terjemahan diam-diam muncul lagi."],
+["Staf gudang berkata \"kami tidak menyebutnya begitu\". Apa yang dilakukan?",["Sesuaikan istilah di daftar dan di kode","Minta gudang menghafal istilah kode","Simpan dua istilah agar semua senang"],0,"Domain expert perlu membantah istilah yang tidak pas dengan pekerjaannya."],
+["Kolom apa yang paling penting ditambahkan saat daftar istilah dipakai banyak tim?",["Tanggal istilah itu dibuat","Berlaku di bagian mana","Jumlah pemakaiannya di kode"],1,"Kata yang sama boleh berarti lain di bagian lain, asalkan batasnya tertulis."],
+["Di rak ada 240 Rak bumbu, dan 37 sudah dipesan tetapi belum diambil. Berapa stoknya?",["240","277","203"],2,"Stok berarti yang masih bisa dipesan: 240 - 37. Jumlah di rak tetap 240."],
+["Mengapa kata \"aktif\" dibuang dari daftar istilah?",["Artinya bergantung pada siapa yang bertanya","Kata itu terlalu panjang untuk kode","Kata itu bukan istilah bahasa Inggris"],0,"\"Ditawarkan\" langsung menjelaskan artinya, sedangkan \"aktif\" tidak."],
+["Mana tanda bahwa satu kata punya dua arti?",["Kata itu jarang dipakai dalam rapat","Orang berkata \"stok versi gudang\"","Kata itu sudah ada di daftar istilah"],1,"Keterangan tambahan menunjukkan kata itu sendiri tidak cukup jelas."],
+["Mengapa tiap bagian ditanya secara terpisah?",["Agar rapatnya selesai lebih cepat","Agar jawabannya bisa dirahasiakan","Agar tidak ikut jawaban orang pertama"],2,"Perbedaan arti mudah tertutup saat semua orang mengangguk bersama."],
+["Awal dan akhir \"produk\" berbeda bagi katalog dan gudang. Apa kesimpulannya?",["Itu dua hal berbeda dengan nama yang sama","Salah satu bagian pasti keliru","Tanggalnya perlu disamakan di laporan"],0,"Halaman produk bisa berakhir ketika barangnya masih ada di rak."],
+["Mana kejadian yang ditulis dengan benar di event storming?",["Halaman checkout","Pesanan dibuat","Membuat pesanan"],1,"Kejadian ditulis sebagai hal yang sudah terjadi, bukan layar atau perintah."],
+["Dua orang tidak setuju apakah dua kertas berarti sama. Apa yang dilakukan?",["Buang kertas yang lebih baru","Hentikan sesi sampai mereka sepakat","Biarkan keduanya dan tandai hotspot"],2,"Ketidaksepakatan adalah temuan. Jawabannya dicari sesudah sesi."],
+["Apa petunjuk calon batas pada hasil event storming?",["Tempat bahasanya berganti","Kertas yang paling banyak tulisannya","Tepat di tengah dinding"],0,"Pergantian bahasa biasanya berarti pergantian ahli dan arti."],
+["Apa itu bounded context?",["Server khusus untuk satu bagian","Batas tempat satu model dan bahasa berlaku","Daftar semua istilah perusahaan"],1,"Di dalam batas itu setiap kata punya satu arti. Di luarnya boleh berbeda."],
+["Mengapa tidak membuat satu arti \"produk\" resmi untuk seluruh perusahaan?",["Karena PostgreSQL tidak mendukungnya","Karena developer tidak boleh ikut memutuskan","Karena modelnya besar dan tidak pas bagi siapa pun"],2,"Pada sistem besar, menyatukan semua model biasanya tidak sepadan dengan biayanya."],
+["Mengapa stok yang bisa dipesan ada di context Pesanan?",["Harus berkurang bersama pembuatan pesanan","Staf gudang tidak bisa menghitung","Tabel gudang sudah terlalu penuh"],0,"Data yang harus berubah bersama sebaiknya berada di satu context."],
+["Apa beda subdomain dan bounded context?",["Tidak ada, keduanya sama","Yang satu bagian usaha, yang lain batas model","Yang satu untuk toko kecil, yang lain untuk toko besar"],1,"Subdomain ditemukan dari usahanya. Bounded context ditentukan oleh tim."],
+["Apa yang sama pada ketiga model Rak bumbu?",["Nama dan harganya","Semua kolomnya","ID produknya"],2,"ID menghubungkan ketiganya. Selebihnya mengikuti kebutuhan tiap context."],
+["Apa keuntungan katalog, gudang, dan keuangan punya model sendiri?",["Berhenti menjual tidak mengubah daftar gudang","Tidak ada data yang perlu disalin","Semua halaman cukup membaca satu tabel"],0,"Gudang tidak punya penanda milik katalog, jadi tidak bisa ikut terpengaruh."],
+["Kapan ID yang sama tidak lagi cukup?",["Saat harga produknya naik","Saat satu produk berisi beberapa barang gudang","Saat produknya tidak ditawarkan lagi"],1,"Hubungannya bukan satu banding satu lagi, jadi dibutuhkan tabel pasangan."],
+["Pada peta, Katalog mengirim harga ke Pesanan. Siapa hilirnya?",["Katalog","Keduanya","Pesanan"],2,"Hilir adalah yang menerima, dan merasakan akibat jika hulu berubah."],
+["Apa arti hubungan \"mengikuti\" (conformist)?",["Hilir memakai model hulu apa adanya","Hulu selalu menuruti permintaan hilir","Kedua tim tidak berhubungan sama sekali"],0,"Tidak ada penerjemah, tetapi hilir ikut terkena setiap perubahan istilah hulu."],
+["Pemasok menulis 4 dus isi 12. Di mana angka itu diubah menjadi 48 buah?",["Di setiap laporan yang membutuhkannya","Di satu penerjemah di perbatasan","Di layar staf keuangan"],1,"Dengan begitu istilah pemasok tidak menyebar ke dalam Gudang."],
+["Kode pemasok XX-99 tidak dikenal. Apa yang sebaiknya dilakukan penerjemah?",["Menebak produk yang paling mirip","Menyimpannya dengan jumlah 0","Menolak dengan pesan yang jelas"],2,"Penolakan bisa diperiksa orang. Tebakan yang salah tidak terlihat."],
+["Mengapa PickingTask tidak memuat harga dan nomor HP?",["Gudang tidak membutuhkannya untuk mengambil barang","Tipe TypeScript tidak bisa menampungnya","Harganya sudah tercetak di rak"],0,"Kirim yang dibutuhkan saja. Data pribadi yang beredar juga berkurang."],
+["Ada lima bounded context. Berapa layanan yang harus dibuat?",["Lima, satu untuk tiap context","Tidak ditentukan, satu aplikasi pun boleh","Sepuluh, termasuk cadangannya"],1,"Context adalah batas arti. Memisahkan layanan adalah keputusan lain dengan biaya sendiri."],
+["Pembagian mana yang paling berisiko?",["Satu tim memegang dua context","Satu context menjadi satu modul","Satu context dipegang tiga tim"],2,"Tiga tim cenderung mengembangkan bahasa masing-masing di model yang sama."],
+["Mengapa satu tabel products tepat di tahun ke-1?",["Saat itu hanya ada satu arti \"produk\"","Saat itu PostgreSQL belum dipakai","Saat itu toko belum menjual barang"],0,"Batas dibuat saat dibutuhkan. Toko kecil dengan satu developer belum membutuhkannya."],
+["Bagian DDD mana yang pantas dipakai sejak hari pertama?",["Lapisan penerjemah di semua tempat","Bahasa bersama dan daftar istilah","Satu context untuk setiap tabel"],1,"Biayanya hampir nol, dan mencegah salah paham sejak awal."],
+["Ulangan pelajaran 8: Dimas mengusulkan \"tambah kolom aktif\". Itu masalah atau solusi?",["Masalah, karena berasal dari developer","Masalah, karena menyebut kolom","Solusi, masalahnya dicari dulu"],2,"Masalahnya: pesanan yang sudah dibayar tertahan karena satu kata dibaca dengan dua arti."],
+["Ulangan pelajaran 8: Mana pertanyaan yang baik untuk staf gudang?",["\"Ceritakan pesanan terakhir yang tertahan.\"","\"Tabelnya perlu dipisah, kan?\"","\"Apakah sistemnya buruk?\""],0,"Pertanyaan terbuka tentang kejadian nyata memancing cerita dan istilah mereka sendiri."]
+]
+</script>
+</section>
+<section id="sumber"><h2>Sumber dan lanjutan</h2>
+<p>Mulai dari <a href="https://martinfowler.com/bliki/DomainDrivenDesign.html">Martin Fowler, Domain Driven Design</a>, lalu <a href="https://martinfowler.com/bliki/BoundedContext.html">Bounded Context</a>. Untuk ringkasan pola dari pencetusnya: <a href="https://www.domainlanguage.com/ddd/reference/">Eric Evans, DDD Reference</a>, yang ditulis untuk pembaca yang sudah mengenal dasarnya. Semuanya berbahasa Inggris.</p>
+<p>Aturan di dalam satu context dibahas di <a href="../index.html#p40">pelajaran 40</a>. Cara menjaga batasnya di kode ada di <a href="../index.html#p41">pelajaran 41</a>.</p>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+<nav class="pager" aria-label="Pindah pelajaran">
+<a href="../index.html#p38"><span>Sebelumnya</span>38. OWASP Top 10</a>
+<a href="../index.html#p40"><span>Berikutnya</span>40. Domain-Driven Design 2: aggregate</a>
+</nav>
+</div>
+</article>
+</body>
+</html>
