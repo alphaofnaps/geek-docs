@@ -1,0 +1,19 @@
+name: praktik-index
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_PASSWORD: latihan   # hanya untuk latihan
+      POSTGRES_DB: toko
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./sold.sql:/practice/sold.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "toko"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  db-data:
