@@ -1,0 +1,840 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>38. OWASP Top 10: memeriksa toko, lalu menjawab dengan jujur</title>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/site.js"></script>
+</head>
+<body>
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Babak 2: Toko ramai · Pelajaran 38 · Peran Utama: Developer</div>
+<h1>OWASP Top 10: memeriksa toko, lalu menjawab dengan jujur</h1>
+<p class="meta">Buka lagi bila perlu: <a href="22-ci-cd.html">22. CI/CD</a>, <a href="25-log-metrik-dan-p99.html">25. Log, metrik, dan p99</a>, <a href="36-keamanan-dasar-aplikasi.html">36. Keamanan dasar aplikasi</a>, <a href="37-data-sensitif-pelanggan.html">37. Data sensitif pelanggan (mengulang alur)</a></p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="kasus"><h2>Kasus</h2>
+<p>Tahun ke-3. Sebuah jaringan penginapan dengan 40 cabang ingin membeli semua perlengkapan dapurnya dari Sudut Dapur. Ini calon mitra terbesar sejak toko berdiri. Sebelum menandatangani apa pun, bagian teknologi mereka mengirim satu pertanyaan lewat email:</p>
+<p>"Apakah toko Anda aman menurut OWASP Top 10? Mohon jawaban tertulis paling lambat Jumat depan."</p>
+<p>Email itu berpindah dari Bu Ratna ke Sari, lalu ke Dimas, lalu ke kamu. Kalian baru saja menutup celah pencarian dan menata ulang data pelanggan. Jadi seharusnya jawabannya mudah. Namun saat ditanya "apa buktinya?", tidak ada yang bisa menjawab lebih dari satu kalimat.</p>
+<ul class="talk">
+<li><b>Dimas</b><span>Jawab saja aman. SQL injection sudah kita tutup, dan semua test hijau.</span></li>
+<li><b>Sari</b><span>Daftarnya sepuluh. Kita membahas berapa? Dan "aman" itu artinya apa bagi mereka?</span></li>
+<li><b>Bayu</b><span>Kalau kita jawab aman, lalu bulan depan dibobol, siapa yang menjelaskan?</span></li>
+<li><b>Bu Ratna</b><span>Berapa biayanya untuk tahu jawabannya? Dan apa yang harus saya tulis di surat itu?</span></li>
+</ul>
+</section>
+
+<section id="pilihan"><h2>Pilihan yang tersedia</h2>
+<p>Pertanyaannya bukan hanya "aman atau tidak", melainkan "bagaimana kita tahu". Pilihannya diurutkan kira-kira dari yang paling sedikit membutuhkan biaya dan pekerjaan. Baris hijau adalah pilihan ideal untuk kasus ini.</p>
+<div class="scroll"><table>
+<tr><th>Pilihan</th><th>Alasan dipilih</th><th>Konsekuensi</th><th>Di kasus ini</th></tr>
+<tr><td><b>Menjawab "aman" tanpa memeriksa</b></td><td>Selesai dalam lima menit, dan calon mitra senang</td><td>Janji tertulis yang tidak punya bukti. Kalau ternyata salah, yang hilang bukan hanya mitra ini.</td><td>Tidak dilakukan. Tidak ada yang tahu apakah jawabannya benar.</td></tr>
+<tr><td><b>Membeli alat pemindai saja</b></td><td>Berjalan sendiri, cepat, dan menghasilkan laporan yang rapi</td><td>Hanya menemukan yang bisa dilihat mesin. Laporan bersih mudah disangka bukti aman.</td><td>Dicoba pertama dengan alat gratis. Melewatkan temuan terbesar.</td></tr>
+<tr class="ideal"><td><b>Memeriksa sendiri per risiko, dibantu pemeriksaan otomatis di CI</b></td><td>Orang yang mengenal toko memeriksa aturan bisnisnya. Mesin mengulang yang bisa diulang, setiap hari.</td><td>Butuh beberapa hari kerja, dan kita bisa buta terhadap kesalahan sendiri</td><td><b>Pilihan ideal</b>: sekitar enam hari kerja, tanpa tagihan baru</td></tr>
+<tr><td><b>Menyewa penguji keamanan</b></td><td>Mata dari luar yang terbiasa menyerang, dan laporannya lebih dipercaya mitra</td><td>Berbayar, perlu dijadwalkan, dan hanya memotret satu waktu. Waktunya terbuang jika dipakai menemukan hal yang bisa kita temukan sendiri.</td><td>Langkah berikutnya, setelah daftar ini bersih. Tidak selesai sebelum Jumat.</td></tr>
+<tr><td><b>Memenuhi seluruh ASVS</b></td><td>Standar yang lengkap dan tiap syaratnya bisa diperiksa</td><td>345 syarat. Sebagian ditujukan untuk sistem berisiko tinggi, seperti bank.</td><td>Terlalu besar sekarang. Mulai dari 70 syarat Level 1.</td></tr>
+</table></div>
+<p>Untuk memilih, ajukan tiga pertanyaan:</p>
+<ol>
+<li>Kalau ditanya "apa buktinya?", apa yang bisa kita tunjukkan?</li>
+<li>Risiko mana yang hanya bisa dilihat oleh orang yang mengenal aturan toko?</li>
+<li>Apakah hasilnya masih benar bulan depan, setelah puluhan rilis?</li>
+</ol>
+<p class="note">"Sekitar enam hari kerja" adalah estimasi cerita: lima hari satu developer dan satu hari Bayu. Jumlah syarat ASVS dihitung dari daftar resmi versi 5.0.0.</p>
+</section>
+
+<section id="coba"><h2>Coba yang termurah dulu</h2>
+<p>Yang paling murah adalah bertanya kepada tim sendiri. Kamu menulis kesepuluh risiko di papan, lalu meminta satu bukti untuk tiap baris: test, setelan, atau catatan yang bisa dibuka. Setelah 20 menit, empat baris terisi: A01, A04, A05, dan A07. Semuanya dari pelajaran 35, 36, dan 37. Enam baris lain hanya berisi "sepertinya sudah".</p>
+<p>Berikutnya, alat gratis. ZAP adalah pemindai web yang dipakai luas. Mode dasarnya mengikuti tautan di situs dan membaca jawabannya, tanpa menyerang. Kami menjalankannya ke toko latihan, sesudah semua perbaikan pelajaran 36:</p>
+<pre>$ docker run --rm --network toko-latihan \
+  zaproxy/zap-stable \
+  zap-baseline.py -t http://toko-app:3000 -I
+...
+WARN-NEW: Permissions Policy Header Not Set [10063] x 1
+WARN-NEW: Cross-Origin-Embedder-Policy Header Missing or
+Invalid [90004] x 5
+FAIL-NEW: 0  ...  WARN-NEW: 3  ...  PASS: 65</pre>
+<p>65 lulus, tidak ada yang gagal. Laporan ini tampak seperti jawaban yang dicari Dimas. Padahal di toko yang sama, saat yang sama, tiga hal ini berhasil kami lakukan dengan <code>curl</code>:</p>
+<div class="scroll"><table>
+<tr><th>Yang dicoba, tanpa login</th><th>Hasilnya</th><th>Mengapa pemindai tidak melihatnya</th></tr>
+<tr><td>Membuka <code>/debug/settings</code></td><td>Semua environment variable tampil, termasuk password database</td><td>Tidak ada tautan ke sana, jadi tidak pernah dibuka</td></tr>
+<tr><td>Mengirim satu pesanan berisi lima macam barang, tanpa membayar</td><td>Stok toko kecil habis semua</td><td>Pesanan itu sah menurut kode. Hanya orang toko yang tahu bahwa itu merugikan.</td></tr>
+<tr><td>Mengirim kabar palsu "dana sudah dikirim" dengan tanda tangan <code>ab</code></td><td>200, dan pengembalian dana ditandai selesai</td><td>Alamatnya tidak dikenal, dan pemindaian dasar tidak mengirim data</td></tr>
+</table></div>
+<p>Jadi pemindai berguna untuk hal yang bisa dilihat dari luar, dan akan kita pakai. Namun "65 lulus" hanya berarti "65 hal yang diperiksa alat ini tidak menunjukkan masalah". OWASP sendiri menulis bahwa alat tidak bisa menguji seluruh Top 10.</p>
+<div class="quote"><b>Sari <span>System Analyst</span></b>Alat itu tidak tahu bahwa pesanan yang belum dibayar menahan stok 24 jam. Itu tertulis di spesifikasi kita, bukan di kode HTML.</div>
+<p class="note"><b>Tentang percobaan di halaman ini</b>: semuanya dijalankan ke container di laptop sendiri, dengan data karangan. Jangan mengarahkan pemindai atau percobaan ini ke situs orang lain. Batasnya ada di <a href="36-keamanan-dasar-aplikasi.html#k-uji">Menguji sistem sendiri</a>.</p>
+</section>
+
+<section id="konsep"><h2>Konsep: OWASP Top 10</h2>
+<p>Kita akan memeriksa toko per risiko, memperbaiki yang ditemukan, lalu menulis jawabannya. Empat risiko sudah dibahas di pelajaran lain dan cukup diingatkan. Enam sisanya dibahas lengkap di sini.</p>
+<div class="scroll"><table>
+<tr><th>Risiko</th><th>Pertanyaan sederhananya</th><th>Dibahas di</th></tr>
+<tr><td><b>A01</b> Broken Access Control</td><td>Bisakah orang membuka yang bukan haknya?</td><td><a href="#k-ingat">Pengingat</a></td></tr>
+<tr><td><b>A02</b> Security Misconfiguration</td><td>Apakah kodenya benar, tetapi setelannya longgar?</td><td><a href="#k-setelan">A02</a></td></tr>
+<tr><td><b>A03</b> Software Supply Chain Failures</td><td>Bisakah kita percaya pada kode dan alat buatan orang lain?</td><td><a href="#k-pasokan">A03</a></td></tr>
+<tr><td><b>A04</b> Cryptographic Failures</td><td>Apakah rahasia dan data dilindungi dengan cara yang benar?</td><td><a href="#k-ingat">Pengingat</a></td></tr>
+<tr><td><b>A05</b> Injection</td><td>Bisakah teks dari luar berubah menjadi perintah?</td><td><a href="#k-ingat">Pengingat</a></td></tr>
+<tr><td><b>A06</b> Insecure Design</td><td>Apakah aturan bisnisnya sendiri bisa disalahgunakan?</td><td><a href="#k-desain">A06</a></td></tr>
+<tr><td><b>A07</b> Authentication Failures</td><td>Bisakah orang menyamar sebagai orang lain?</td><td><a href="#k-ingat">Pengingat</a></td></tr>
+<tr><td><b>A08</b> Software or Data Integrity Failures</td><td>Apakah yang kita terima memang asli dan belum diubah?</td><td><a href="#k-keaslian">A08</a></td></tr>
+<tr><td><b>A09</b> Security Logging and Alerting Failures</td><td>Kalau diserang malam ini, siapa yang tahu, dan kapan?</td><td><a href="#k-catat">A09</a></td></tr>
+<tr><td><b>A10</b> Mishandling of Exceptional Conditions</td><td>Saat ada yang gagal, apakah pintunya tertutup atau malah terbuka?</td><td><a href="#k-error">A10</a></td></tr>
+</table></div>
+
+<h3 id="k-apa">Apa itu OWASP Top 10: daftar kesadaran, bukan sertifikat</h3>
+<p><b>OWASP</b> adalah yayasan nirlaba yang membuat bahan dan alat gratis untuk keamanan software. <b>OWASP Top 10</b> adalah daftar sepuluh kelompok risiko aplikasi web yang paling penting menurut mereka. Edisi yang berlaku saat halaman ini ditulis adalah <b>2025</b>. Daftarnya disusun dari data pengujian aplikasi, ditambah survei kepada orang yang bekerja di bidang ini.</p>
+<p>OWASP menyebutnya dokumen kesadaran (<i>awareness document</i>). Artinya, daftar ini dibuat agar orang tahu apa yang sering salah. Ini bukan standar yang lengkap, dan tidak ada sertifikat "lulus OWASP Top 10".</p>
+<div class="scroll"><table>
+<tr><th>Yang benar</th><th>Yang keliru</th></tr>
+<tr><td>Titik awal yang baik, dan kosakata bersama dengan mitra</td><td>"Sudah sesuai Top 10, jadi aman"</td></tr>
+<tr><td>Setiap nomor adalah kelompok berisi banyak kelemahan</td><td>Sepuluh celah yang bisa dicoret satu per satu</td></tr>
+<tr><td>Urutannya gambaran umum dari banyak aplikasi</td><td>Urutan yang harus dikerjakan toko kita</td></tr>
+<tr><td>Isinya berubah tiap beberapa tahun, jadi sebut edisinya</td><td>"A03" selalu berarti hal yang sama</td></tr>
+</table></div>
+<p>Baris terakhir sering membuat orang salah paham. Di edisi 2021, A03 adalah Injection dan SSRF berdiri sendiri sebagai A10. Di edisi 2025, A03 adalah rantai pasok, Injection menjadi A05, dan SSRF masuk ke A01. Jadi tulis <code>A03:2025</code>, bukan "A03" saja. Balasan kita ke calon mitra juga harus menyebut edisinya.</p>
+<h4>Lanjutannya: ASVS dan Cheat Sheet</h4>
+<div class="scroll"><table>
+<tr><th>Bahan OWASP</th><th>Menjawab</th><th>Kapan dibuka</th></tr>
+<tr><td><b>Top 10</b></td><td>Apa saja yang sering salah?</td><td>Awal belajar, dan saat berbicara dengan orang luar</td></tr>
+<tr><td><b>Cheat Sheet Series</b></td><td>Bagaimana cara membuatnya dengan benar?</td><td>Saat menulis kode, misalnya login atau unggahan</td></tr>
+<tr><td><b>ASVS</b> (Application Security Verification Standard)</td><td>Syarat apa yang harus terpenuhi, dan bagaimana membuktikannya?</td><td>Saat butuh standar yang bisa diperiksa satu per satu</td></tr>
+</table></div>
+<p>ASVS 5.0.0 berisi 345 syarat dalam tiga tingkat. Level 1 berisi 70 syarat dasar. Level 2 menambah 183 dan ditujukan untuk kebanyakan aplikasi. Level 3 menambah 92 untuk yang risikonya tinggi. Kalau mitra butuh jawaban yang bisa diuji, tawarkan "ASVS Level 1", bukan "lulus Top 10". OWASP juga tidak memberi sertifikat ASVS. Pihak yang memeriksa boleh membuat laporan, tetapi tidak atas nama OWASP.</p>
+<p class="note"><b>Risiko</b>: kemungkinan sesuatu disalahgunakan, digabung dengan besarnya kerugian. <b>Celah</b>: kelemahan tertentu di satu tempat. Satu risiko bisa muncul sebagai banyak celah.</p>
+
+<h3 id="k-cara">Cara memeriksa: pertanyaan, percobaan, bukti</h3>
+<p>Untuk setiap risiko, kerjakan empat langkah yang sama:</p>
+<ol>
+<li><b>Ubah menjadi pertanyaan tentang toko.</b> Bukan "apakah kita punya Security Misconfiguration?", melainkan "setelan apa yang berbeda antara staging dan production?"</li>
+<li><b>Coba salahkan.</b> Buktikan di laptop atau staging bahwa serangannya gagal. Membaca kode saja sering meyakinkan kita bahwa semuanya baik.</li>
+<li><b>Simpan buktinya.</b> Test, hasil perintah, atau setelan, lengkap dengan tanggal dan nama pemeriksa.</li>
+<li><b>Beri status yang jujur:</b> terbukti, diperbaiki, atau belum. "Sepertinya sudah" berarti belum.</li>
+</ol>
+<p>Pemeriksanya sebaiknya bukan penulis kode itu. Kamu memeriksa bagian Dimas, Dimas memeriksa pipeline Bayu, dan Bayu memeriksa bagianmu.</p>
+
+<h3 id="k-ingat">Empat yang sudah dibahas: A01, A04, A05, A07</h3>
+<p>Keempatnya tidak diulang di sini. Tabel ini menunjukkan artinya, contohnya di toko, dan tempat perbaikannya:</p>
+<div class="scroll"><table>
+<tr><th>Risiko</th><th>Contoh di Sudut Dapur</th><th>Penjaganya</th><th>Yang masih terbuka</th></tr>
+<tr><td><b>A01 Broken Access Control</b>: orang bisa melihat atau mengubah yang bukan haknya</td><td>Tika membuka pesanan Wulan dengan mengganti nomor. Staf gudang membaca semua pelanggan.</td><td>Pemilik diperiksa di query (<a href="36-keamanan-dasar-aplikasi.html#k-idor">IDOR</a>), asal permintaan (<a href="36-keamanan-dasar-aplikasi.html#k-csrf">CSRF</a>), alamat yang dibuka server (<a href="36-keamanan-dasar-aplikasi.html#k-ssrf">SSRF</a>), dan <a href="37-data-sensitif-pelanggan.html#k-peran">akses per peran dan per pesanan</a></td><td>Setiap alamat baru harus ikut diperiksa</td></tr>
+<tr><td><b>A04 Cryptographic Failures</b>: data atau rahasia tidak dilindungi, atau dengan cara yang lemah</td><td>Password dulu disimpan dengan SHA-256, yang bisa dicoba ratusan ribu kali per detik</td><td><a href="35-login-dan-session.html#k-hash">Argon2id</a>, token acak, dan <a href="37-data-sensitif-pelanggan.html#k-enkripsi">enkripsi saat dikirim dan disimpan</a></td><td>HSTS masih satu hari, belum dinaikkan</td></tr>
+<tr><td><b>A05 Injection</b>: teks dari luar dibaca sebagai perintah</td><td>Kotak pencarian membocorkan nomor HP tiga orang</td><td><a href="36-keamanan-dasar-aplikasi.html#k-parameter">Query berparameter</a>, <a href="36-keamanan-dasar-aplikasi.html#k-xss">escaping untuk XSS</a>, dan CSP</td><td><code>shop_app</code> masih memegang kunci ke banyak tabel</td></tr>
+<tr><td><b>A07 Authentication Failures</b>: orang bisa masuk sebagai orang lain</td><td>Akun Wulan dibuka dengan password yang bocor dari situs lain</td><td><a href="35-login-dan-session.html#k-batas">Batas percobaan</a>, penolakan password bocor, session yang bisa dicabut, dan <a href="35-login-dan-session.html#k-dua">verifikasi dua langkah</a> untuk staf</td><td>Pelanggan belum punya verifikasi dua langkah</td></tr>
+</table></div>
+<p>Buktinya sudah ada: <code>integration/security.test.ts</code> dan <code>integration/privacy.test.ts</code>, yang gagal di kode lama dan lulus di kode baru. Kolom terakhir sama pentingnya. "Terbukti" tidak berarti "selesai selamanya".</p>
+
+<h3 id="k-setelan">A02 Security Misconfiguration: kodenya benar, setelannya longgar</h3>
+<p><b>Security misconfiguration</b> berarti sistem menjadi lemah karena cara memasangnya. Tidak ada bug di kode. Yang salah adalah setelan bawaan yang dibiarkan, fitur yang lupa dimatikan, atau setelan yang berbeda dari yang disangka. Di edisi 2025, risiko ini naik ke urutan kedua.</p>
+<p>Kamu menemukan dua hal dalam satu jam:</p>
+<div class="scroll"><table>
+<tr><th>Temuan</th><th>Asalnya</th><th>Perbaikannya</th></tr>
+<tr><td>Grafana masih menerima <code>admin</code> dengan password <code>admin</code></td><td>Langkah "ganti password awal" di pelajaran 25 terlewat</td><td>Ganti passwordnya, simpan di pengelola password</td></tr>
+<tr><td><code>/debug/settings</code> menampilkan semua environment variable</td><td>Dibuat Dimas saat mencari penyebab katalog lambat. <code>DEBUG_PAGE=on</code> ikut tersalin dari <code>.env</code> staging ke production.</td><td>Hapus halamannya, lalu ganti semua rahasia yang pernah tampil</td></tr>
+</table></div>
+<h4>Setelan bawaan</h4>
+<p>Setelan bawaan dibuat agar program mudah dicoba, bukan agar aman. Penyerang juga membaca dokumentasinya. Uji setiap program yang kamu pasang dengan kunci bawaannya:</p>
+<pre>$ curl -sS -o /dev/null -w '%{http_code}\n' \
+  -u admin:admin http://localhost:3001/api/org
+200</pre>
+<p>200 berarti masih terbuka. Setelah passwordnya diganti, perintah yang sama menjawab 401. Port 3001 memang hanya bisa dibuka dari server itu sendiri. Namun pelajaran SSRF menunjukkan bahwa "hanya dari dalam" bukan kunci.</p>
+<h4>Fitur dan port yang tidak dipakai</h4>
+<p>Yang tidak ada tidak bisa diserang. Halaman debug, contoh bawaan, akun uji, dan port yang tidak dibutuhkan sebaiknya dihapus, bukan disembunyikan. Alamat yang "tidak ada yang tahu" akan ditemukan oleh orang yang menebak nama umum secara otomatis.</p>
+<p>Port server sudah diperiksa dari laptop dengan <code>ops/check-server.sh</code> sejak <a href="17-menyiapkan-server.html">pelajaran 17</a>. Tambahkan pemeriksaan serupa untuk alamat webnya, <code>ops/check-public.sh</code>:</p>
+<pre>#!/usr/bin/env bash
+# ops/check-public.sh https://toko.example.com
+# Memeriksa toko dari luar, seperti orang yang tidak dikenal.
+set -uo pipefail
+address="${1:?tulis alamat tokonya}"
+failed=0
+
+report() {
+  if [ "$1" = "$2" ]; then echo "OK     $3"
+  else echo "GAGAL  $3: ${1:-kosong}"; failed=1; fi
+}
+
+for path in /metrics /debug/settings /admin/orders /.env /.git/config
+do
+  status="$(curl -sS -o /dev/null -w '%{http_code}' "$address$path")"
+  report "$status" 404 "$path tertutup"
+done
+
+headers="$(curl -sS -o /dev/null -D - "$address/products" |
+  tr -d '\r' | tr 'A-Z' 'a-z')"
+for name in content-security-policy x-content-type-options \
+  referrer-policy
+do
+  report "$(grep -c "^$name:" &lt;&lt;&lt; "$headers")" 1 "header $name"
+done
+report "$(grep -cE '^(x-powered-by|server: .*[0-9])' &lt;&lt;&lt; "$headers")" \
+  0 "versi program tidak disebut"
+
+exit "$failed"</pre>
+<p>Kami menjalankannya ke toko sebelum perbaikan, langsung ke aplikasinya. <code>/debug/settings tertutup: 200</code> muncul sebagai <code>GAGAL</code>. Sesudah perbaikan, lewat server depan:</p>
+<pre>$ ops/check-public.sh https://toko.example.com
+OK     /metrics tertutup
+OK     /debug/settings tertutup
+OK     /admin/orders tertutup
+OK     /.env tertutup
+OK     /.git/config tertutup
+OK     header content-security-policy
+OK     header x-content-type-options
+OK     header referrer-policy
+OK     versi program tidak disebut</pre>
+<p>Jalankan ke alamat yang dipakai pembeli. Di port aplikasi, <code>/metrics</code> memang terbuka, karena yang menutupnya adalah server depan. Daftar alamatnya juga harus kamu tambah sendiri: skrip ini hanya menemukan yang sudah pernah terpikir.</p>
+<h4>Perbedaan setelan antarlingkungan</h4>
+<p>Staging dan production sebaiknya sama susunannya, tetapi berbeda rahasianya. Kalau setelannya berbeda diam-diam, yang diuji di staging bukan yang berjalan di production. Kalau rahasianya sama, staging yang bocor ikut membuka production. Skrip ini, <code>ops/compare-env.sh</code>, membandingkan keduanya tanpa mencetak isinya:</p>
+<pre>#!/usr/bin/env bash
+# sudo ops/compare-env.sh /srv/toko-staging/.env /srv/toko/.env
+# Membandingkan dua lingkungan. Isi rahasia tidak pernah dicetak.
+set -euo pipefail
+staging="${1:?file .env staging}"
+production="${2:?file .env production}"
+
+names() { grep -oE '^[A-Z_]+' "$1" | sort; }
+value() { grep -E "^$1=" "$2" | cut -d= -f2-; }
+
+echo "Hanya di staging:"
+comm -23 &lt;(names "$staging") &lt;(names "$production")
+echo "Hanya di production:"
+comm -13 &lt;(names "$staging") &lt;(names "$production")
+echo "Rahasia yang sama di keduanya:"
+comm -12 &lt;(names "$staging") &lt;(names "$production") |
+  { grep -E 'PASSWORD|SECRET|KEY|TOKEN|DATABASE_URL' || true; } |
+  while read -r name; do
+    if [ "$(value "$name" "$staging")" = \
+         "$(value "$name" "$production")" ]; then echo "$name"; fi
+  done
+echo "Saklar yang menyala di production:"
+grep -E '=on$' "$production" || true</pre>
+<p>Hasilnya dengan dua file contoh:</p>
+<pre>$ sudo ops/compare-env.sh /srv/toko-staging/.env /srv/toko/.env
+Hanya di staging:
+ORDER_TRACKING
+Hanya di production:
+Rahasia yang sama di keduanya:
+PAYMENT_WEBHOOK_SECRET
+Saklar yang menyala di production:
+DEBUG_PAGE=on</pre>
+<div class="scroll"><table>
+<tr><th>Baris</th><th>Tindakan</th></tr>
+<tr><td><code>ORDER_TRACKING</code> hanya di staging</td><td>Wajar. Itu feature flag yang belum dinyalakan.</td></tr>
+<tr><td><code>PAYMENT_WEBHOOK_SECRET</code> sama</td><td>Salah. Orang yang membaca <code>.env</code> staging bisa membuat kabar pembayaran palsu untuk production. Minta rahasia baru ke penyedia.</td></tr>
+<tr><td><code>DEBUG_PAGE=on</code></td><td>Salah. Hapus barisnya, dan hapus kodenya.</td></tr>
+</table></div>
+<p><b>Cara mencegah A02:</b> pasang server dengan langkah tertulis yang sama setiap kali, hapus yang tidak dipakai, ganti semua kunci bawaan, pasang header keamanan di satu tempat, jangan tampilkan rincian error, lalu periksa hasilnya secara otomatis. Langkah tertulis akan menjadi kode yang dijalankan komputer di <a href="../index.html#p49">Infrastructure as Code</a>.</p>
+<div class="quote"><b>Bayu <span>DevOps</span></b>Saya menulis "ganti password Grafana" di catatan pemasangan. Yang tidak saya tulis adalah cara memeriksa bahwa itu sudah dikerjakan.</div>
+
+<h3 id="k-pasokan">A03 Software Supply Chain Failures: kode yang tidak kita tulis</h3>
+<p><b>Software supply chain</b> (rantai pasok software) adalah semua yang ikut membentuk toko sampai berjalan di server: library, image, alat build, action di pipeline, laptop developer, dan registry. Kelemahan di satu mata rantai menjadi kelemahan toko.</p>
+<p>Contohnya nyata. Pada 2025, sebuah worm bernama Shai-Hulud menyebar lewat npm. Versi library yang disusupi menjalankan skrip saat dipasang, mencuri kunci dari komputer developer, lalu memakainya untuk menyusupi library lain. Lebih dari 500 versi library terkena sebelum npm menghentikannya. Korbannya tidak menulis satu baris kode yang salah.</p>
+<h4>Dua bahaya yang berlawanan</h4>
+<div class="scroll"><table>
+<tr><th></th><th>Usang</th><th>Tidak tepercaya</th></tr>
+<tr><td>Masalahnya</td><td>Celahnya sudah diumumkan, tetapi versi kita belum diperbarui</td><td>Versi barunya sudah disusupi orang</td></tr>
+<tr><td>Contoh di toko</td><td>Image dasar yang berbulan-bulan tidak dibuat ulang</td><td>Library dengan nama mirip, yang disarankan asisten AI</td></tr>
+<tr><td>Penjaganya</td><td>Pemeriksaan harian dan pembaruan kecil yang rutin</td><td>Versi terkunci, sumber resmi, dan jeda sebelum memakai versi baru</td></tr>
+</table></div>
+<p>Sebagian besar penjaganya sudah dipasang di pelajaran 22: <a href="22-ci-cd.html#k-library">lockfile, <code>npm ci</code>, <code>npm audit</code>, larangan skrip pemasangan, jeda tiga hari, dan Dependabot</a>. Action pipeline juga sudah <a href="22-ci-cd.html#k-rahasia">dikunci ke hash commit</a>. Yang belum ada adalah tiga hal berikut.</p>
+<h4>1. Daftar isi: apa saja yang kita pakai?</h4>
+<p><code>package.json</code> toko latihan hanya menyebut dua library, <code>pg</code> dan <code>prom-client</code>. Yang ikut terpasang di production ada sepuluh, karena library juga memakai library. Daftar lengkapnya disebut <b>SBOM</b> (<i>software bill of materials</i>):</p>
+<pre>$ npm sbom --sbom-format cyclonedx --omit dev &gt; sbom.json
+$ jq -r '.components[] | "\(.name) \(.version)"' sbom.json
+@opentelemetry/api 1.10.0
+bintrees 1.0.2
+pg 8.23.1
+pg-cloudflare 1.4.1
+...
+tdigest 0.1.3</pre>
+<p>Gunanya terasa saat ada berita "library X berbahaya". Tanpa daftar, setiap orang mencari di laptopnya. Dengan daftar, jawabannya satu perintah. Simpan SBOM bersama setiap versi image.</p>
+<p>npm hanya mencatat library JavaScript. Yang lain perlu dicatat juga, beserta siapa yang memperbaruinya:</p>
+<div class="scroll"><table>
+<tr><th>Komponen</th><th>Diperbarui oleh</th><th>Kapan</th></tr>
+<tr><td>Library npm, action, dan image dasar</td><td>Dependabot membuka pull request, orang menyetujui</td><td>Mingguan</td></tr>
+<tr><td>Ubuntu</td><td>Otomatis</td><td>Harian</td></tr>
+<tr><td>Docker, Caddy, PostgreSQL, Redis</td><td>Bayu</td><td>Senin pertama tiap bulan</td></tr>
+<tr><td>Prometheus dan Grafana</td><td><b>Belum ada yang memegang.</b> Sekarang Bayu.</td><td>Sama</td></tr>
+<tr><td>Laptop developer, editor, dan ekstensinya</td><td>Setiap orang</td><td>Otomatis, dan ekstensi yang tidak dipakai dihapus</td></tr>
+</table></div>
+<h4>2. Isi image, bukan hanya library kita</h4>
+<p><code>npm audit</code> untuk toko latihan bersih: tidak ada celah yang diketahui. Lalu kami memindai image-nya dengan Grype, pemindai gratis yang juga membaca paket sistem:</p>
+<div class="scroll"><table>
+<tr><th>Letak di image</th><th>Temuan</th><th>Dipakai toko saat berjalan?</th></tr>
+<tr><td>Library toko</td><td>0</td><td>Ya</td></tr>
+<tr><td>Program <code>npm</code> bawaan image Node.js</td><td>29</td><td>Tidak. Hanya dipakai saat membuat image.</td></tr>
+<tr><td>Paket sistem Alpine</td><td>12</td><td>Sebagian</td></tr>
+</table></div>
+<p>41 temuan, dan sebagian besar milik program yang tidak pernah dijalankan toko. Jadi hapus saja. Dockerfile ini memasang library di tahap pertama, lalu menyalin hasilnya ke image yang tidak punya <code>npm</code>:</p>
+<pre>FROM node:24-alpine AS packages
+WORKDIR /app
+COPY package.json package-lock.json .npmrc ./
+RUN npm ci --omit=dev
+
+FROM node:24-alpine
+WORKDIR /app
+RUN apk upgrade --no-cache \
+  &amp;&amp; rm -r /usr/local/lib/node_modules /opt/yarn-* \
+  &amp;&amp; rm -f /usr/local/bin/npm /usr/local/bin/npx \
+     /usr/local/bin/corepack /usr/local/bin/yarn*
+COPY --from=packages /app/node_modules ./node_modules
+COPY src ./src
+USER node
+CMD ["node", "src/server.ts"]</pre>
+<p>Kami memindainya lagi:</p>
+<pre>$ docker save toko-app:audit -o image.tar
+$ docker run --rm -v "$PWD":/scan:ro anchore/grype:v0.124.0 \
+  docker-archive:/scan/image.tar --only-fixed --fail-on high
+No vulnerabilities found</pre>
+<p><code>--only-fixed</code> hanya menampilkan celah yang perbaikannya sudah ada. <code>--fail-on high</code> membuat exit code-nya 2 jika ada temuan berat, sehingga pipeline merah. Angka temuannya berlaku pada hari kami menjalankannya. Minggu depan bisa berbeda walaupun image-nya sama, karena celah baru terus diumumkan. Itulah alasan pemeriksaannya dijadwalkan.</p>
+<p><b>Batasnya:</b> pemindai hanya mengenal celah yang sudah diumumkan. Kode jahat yang baru disisipkan tidak akan muncul di sini.</p>
+<h4>3. Menilai sebelum menambah</h4>
+<p>Setiap library baru adalah orang baru yang memegang kunci toko. Sebelum <code>npm install</code>, jawab ini:</p>
+<ul>
+<li>Bisakah ditulis sendiri dalam 20 baris, atau sudah ada di Node.js?</li>
+<li>Apakah namanya tepat? Cocokkan dengan dokumentasi resminya. Nama yang mirip sering dibuat untuk menjebak, dan AI kadang <a href="21-code-review.html#k-ai">menyebut library yang tidak ada</a>.</li>
+<li>Kapan terakhir diperbarui, dan apakah laporan masalahnya dijawab?</li>
+<li>Berapa library lain yang ikut terbawa? Lihat dengan <code>npm ls --all</code>.</li>
+</ul>
+<h4>Orang dan akun juga bagian dari rantai</h4>
+<p>Siapa pun yang menguasai akun GitHub Dimas bisa mengirim kode atas namanya. Jadi: verifikasi dua langkah untuk semua akun GitHub dan npm, <a href="22-ci-cd.html#k-lindungi">satu orang tidak bisa merilis kodenya sendiri tanpa diperiksa</a>, dan kunci di pipeline sesempit mungkin.</p>
+<p><b>Cara mencegah A03:</b> tahu isinya, hapus yang tidak dipakai, kunci versinya, periksa celahnya setiap hari, perbarui sedikit demi sedikit, dan jaga pipeline seketat production.</p>
+
+<h3 id="k-desain">A06 Insecure Design: aturannya sendiri yang bisa disalahgunakan</h3>
+<p><b>Insecure design</b> berarti perlindungannya memang tidak pernah dirancang. Kodenya bisa sempurna dan tetap merugikan, karena mengerjakan persis yang diminta. Ini berbeda dari bug: tidak ada baris yang bisa ditunjuk sebagai salah.</p>
+<p>Lihat aturan toko sejak pelajaran 9. Stok berkurang saat pesanan dibuat, sebelum dibayar. Pembeli punya 24 jam untuk membayar, dan tidak perlu akun. Masing-masing masuk akal. Sekarang gabungkan, dan bayangkan orang yang tidak berniat membayar:</p>
+<pre>$ curl -sS --json @hold.json http://localhost:3000/orders
+{"id":1042,"status":"pending_payment","total":3630000}
+$ psql "$DATABASE_URL" -At \
+  -c 'SELECT product_id, quantity FROM stock ORDER BY 1'
+1|0
+2|0
+3|0
+4|0
+5|0</pre>
+<p>Satu permintaan, dan seluruh stok toko kecil terkunci selama sehari. Besok bisa diulang. Dengan data toko ramai, Wajan 28 cm yang stoknya 85 habis dengan lima pesanan. Seluruh katalog membutuhkan sekitar 1.360 pesanan, yang bisa dikirim skrip dalam hitungan menit. Tidak ada celah yang ditembus.</p>
+<h4>Threat modeling sederhana: empat pertanyaan</h4>
+<p><b>Threat modeling</b> adalah kebiasaan bertanya "apa yang bisa disalahgunakan?" sebelum kodenya ditulis. Cukup satu jam, papan tulis, dan orang dari peran berbeda. Pertanyaannya empat:</p>
+<ol>
+<li><b>Apa yang sedang kita buat?</b> Gambar alurnya, dan tandai setiap tempat data datang dari luar.</li>
+<li><b>Apa yang bisa salah?</b> Bayangkan orang iseng, pesaing, pembeli nakal, dan staf yang akunnya dicuri.</li>
+<li><b>Apa yang kita lakukan?</b> Kurangi, hilangkan, alihkan, atau terima risikonya. Tulis pilihannya.</li>
+<li><b>Apakah sudah cukup?</b> Buat test-nya, lalu tinjau lagi saat alurnya berubah.</li>
+</ol>
+<p>Hasil Sari, Dimas, dan kamu untuk alur pesanan:</p>
+<pre>pembeli --&gt; formulir --&gt; pesanan, stok berkurang
+                              |
+penyedia pembayaran --kabar--&gt; dibayar --&gt; gudang --&gt; kurir
+                              |
+            batal --&gt; stok kembali, dana dikembalikan</pre>
+<div class="scroll"><table>
+<tr><th>Apa yang bisa salah</th><th>Siapa</th><th>Keputusan</th></tr>
+<tr><td>Menahan stok tanpa membayar</td><td>Pesaing, orang iseng</td><td><b>Kurangi</b>: aturan A23, batas per alamat IP, dan alert</td></tr>
+<tr><td>COD dipesan lalu ditolak di pintu</td><td>Pembeli iseng</td><td><b>Kurangi</b>: batas COD Rp500.000 sudah ada, dan A23 ikut menghitung COD yang belum selesai</td></tr>
+<tr><td>Memesan 5 barang untuk mendapat potongan, lalu mengembalikan 4</td><td>Pembeli</td><td><b>Terima dulu</b>: belum pernah terjadi. Sari mencatatnya sebagai pertanyaan untuk spesifikasi.</td></tr>
+<tr><td>Kabar pembayaran palsu</td><td>Penyerang</td><td><b>Kurangi</b>: tanda tangan diperiksa. Lihat <a href="#k-keaslian">A08</a> dan <a href="#k-error">A10</a>.</td></tr>
+<tr><td>Pembeli mengaku barang tidak sampai</td><td>Pembeli</td><td><b>Alihkan</b> sebagian: kurir mencatat bukti terima</td></tr>
+<tr><td>Staf mencairkan dana ke rekening sendiri</td><td>Staf, atau pencuri akunnya</td><td><b>Kurangi</b>: hanya ke rekening asal, dan daftar pengembalian dibaca Bu Ratna tiap minggu</td></tr>
+</table></div>
+<p class="note"><b>Kalau buntu di pertanyaan kedua</b>, pakai STRIDE, enam jenis ancaman: menyamar (<i>spoofing</i>), mengubah data (<i>tampering</i>), menyangkal perbuatan (<i>repudiation</i>), membocorkan (<i>information disclosure</i>), melumpuhkan (<i>denial of service</i>), dan menaikkan hak (<i>elevation of privilege</i>). Tanyakan keenamnya untuk setiap panah di gambar.</p>
+<h4>Dari ancaman menjadi aturan</h4>
+<p>Perbaikannya dimulai di spesifikasi, bukan di kode. Sari menulis aturan baru, dan Bu Ratna menyetujuinya:</p>
+<p><b>A23.</b> Satu nomor HP boleh punya paling banyak dua pesanan website yang belum dibayar, dengan jumlah total paling banyak Rp2.000.000. Pesanan yang lebih besar dilayani lewat chat.</p>
+<p>Dari mana Rp2 juta? Dari data. Di 250.000 pesanan latihan, yang terbesar bernilai Rp1.197.000. Tidak ada pembeli yang akan terganggu. Pesanan besar dari jaringan penginapan itu memang sebaiknya dibicarakan dengan orang.</p>
+<p>Aturannya diperiksa di <code>src/orders/hold-limit.ts</code>, di dalam transaction yang membuat pesanan:</p>
+<pre>import type pg from "pg";
+import { ApiError } from "../http.ts";
+
+const MAX_UNPAID_ORDERS = 2;       // aturan A23
+const MAX_UNPAID_TOTAL = 2_000_000; // aturan A23, rupiah
+
+// Panggil di dalam transaction, sebelum stok dikurangi.
+export async function checkHoldLimit(
+  client: pg.PoolClient, customerId: number, total: number,
+): Promise&lt;void&gt; {
+  // Pesanan lain dari nomor yang sama antre di sini.
+  await client.query(
+    "SELECT 1 FROM customers WHERE id = $1 FOR UPDATE", [customerId]);
+  const found = await client.query&lt;{ orders: number; total: number }&gt;(
+    `SELECT count(*)::integer AS orders,
+            coalesce(sum(total), 0)::float8 AS total
+     FROM orders
+     WHERE customer_id = $1 AND status = 'pending_payment'`,
+    [customerId]);
+  const unpaid = found.rows[0]!;
+
+  if (unpaid.orders &gt;= MAX_UNPAID_ORDERS
+      || unpaid.total + total &gt; MAX_UNPAID_TOTAL) {
+    throw new ApiError(409, "order_limit",
+      "Selesaikan dulu pesanan yang belum dibayar, "
+      + "atau pesan jumlah besar lewat chat");
+  }
+}</pre>
+<p><code>FOR UPDATE</code> dari <a href="16-transaction-database.html">pelajaran 16</a> membuat pesanan dari nomor yang sama antre. Kami mengirim 20 pesanan bersamaan dari satu nomor: 2 tersimpan, 18 dijawab 409. Pesanan yang tadi mengosongkan toko sekarang dijawab:</p>
+<pre>{"error":"Selesaikan dulu pesanan yang belum dibayar, atau pesan
+  jumlah besar lewat chat","code":"order_limit"}</pre>
+<p>Tambahkan juga batas per alamat IP dengan <code>limitRequests</code> dari pelajaran 36, misalnya 10 pesanan per jam.</p>
+<h4>Test untuk penyalahgunaan</h4>
+<p>Test biasa membuktikan bahwa pembeli jujur berhasil. <b>Abuse case</b> adalah kebalikannya: cerita tentang orang yang memakai fitur dengan cara yang tidak kita maksud. Setiap abuse case yang diputuskan menjadi satu test. Ini dua dari tiga test di <code>integration/abuse.test.ts</code>:</p>
+<pre>test("satu nomor tidak bisa menahan stok lebih dari Rp2 juta", async () =&gt; {
+  // 10 rak = Rp950.000. Ditambah 12 rak menjadi Rp2.090.000.
+  const answers = [
+    await order("0000-0000-0091", 10), await order("0000-0000-0091", 12),
+  ];
+  assert.deepEqual(answers.map((answer) =&gt; answer.status), [201, 409]);
+});
+
+test("pesanan ketiga yang belum dibayar ditolak", async () =&gt; {
+  const answers = await Promise.all(
+    [1, 2, 3].map(() =&gt; order("0000-0000-0092", 1)));
+  const saved = answers.filter((answer) =&gt; answer.status === 201);
+  assert.equal(saved.length, 2);
+});</pre>
+<p>Hasilnya, dengan ketiganya: 0 lulus di kode lama, 3 lulus di kode baru.</p>
+<p><b>Batasnya:</b> nomor HP bisa dikarang, dan alamat IP bisa berganti. Orang yang gigih masih bisa menahan sebagian stok, hanya jauh lebih mahal dan lebih terlihat. Karena itu penolakannya dicatat dan memicu alert di <a href="#k-catat">A09</a>.</p>
+<p><b>Cara mencegah A06:</b> ajukan empat pertanyaan untuk setiap fitur yang menyentuh uang, stok, akun, atau data pribadi. Tulis batasnya sebagai aturan bernomor, lalu uji penyalahgunaannya.</p>
+<div class="quote"><b>Sari <span>System Analyst</span></b>Saya terbiasa bertanya "apa yang ingin dilakukan pembeli?" Sekarang ada pertanyaan kedua: "apa yang akan dilakukan orang yang tidak ingin membeli?"</div>
+
+<h3 id="k-keaslian">A08 Software or Data Integrity Failures: periksa sebelum percaya</h3>
+<p><b>Integrity</b> (keutuhan) berarti sesuatu masih sama dengan saat dibuat oleh pembuat aslinya. A08 terjadi saat kode, pembaruan, atau data langsung dipercaya tanpa pemeriksaan itu.</p>
+<p>Bedanya dengan A03: A03 bertanya apakah pemasoknya bisa dipercaya. A08 bertanya apakah barang yang tiba di tangan kita memang yang dikirim pemasok itu.</p>
+<h4>Image: label bisa dipindah, sidik jari tidak</h4>
+<p>Server toko mengambil <code>toko-app:1.4.37</code> dari registry. <code>1.4.37</code> hanyalah label. Orang yang memegang token registry bisa menempelkannya ke image lain. Kami mencobanya di registry latihan: menyimpan image asli, lalu menimpa labelnya.</p>
+<pre>$ docker pull -q registry.example.com/toko-app:1.4.37
+$ docker run --rm registry.example.com/toko-app:1.4.37
+toko yang diganti orang
+
+$ docker run --rm \
+  registry.example.com/toko-app@sha256:c8db56e5b8a6...
+toko asli</pre>
+<p><code>sha256:...</code> adalah <b>digest</b>, sidik jari yang dihitung dari isi image. Isinya berubah satu byte saja, digest-nya berbeda. Jadi pipeline sebaiknya mengirim digest ke server, bukan hanya nomor versi:</p>
+<ol>
+<li>Setelah image disimpan, <code>push-image.sh</code> mencatat digest-nya. Bacanya dengan <code>docker image inspect NAMA --format '{{index .RepoDigests 0}}'</code>.</li>
+<li><code>deploy.sh</code> mengirimnya bersama nomor versi.</li>
+<li><code>toko-deploy</code> memeriksa bentuknya, lalu mengambil <code>"$image@$digest"</code>, bukan <code>"$image:$version"</code>.</li>
+</ol>
+<p>Skrip <code>push-image.sh</code> dari pelajaran 22 memang menolak menimpa versi yang ada. Itu mencegah kecelakaan. Orang yang mencuri token tidak akan memakai skrip kita.</p>
+<h4>File yang diunduh: cocokkan sidik jarinya</h4>
+<p>Saat memasang alat di server, ambil dari situs resminya dan cocokkan dengan sidik jari yang diterbitkan pembuatnya:</p>
+<pre>$ sha256sum -c SHA256SUMS
+alat.tar.gz: OK</pre>
+<p>Kami lalu menambah satu huruf ke file itu dan mengulang perintahnya:</p>
+<pre>alat.tar.gz: FAILED
+sha256sum: WARNING: 1 computed checksum did NOT match</pre>
+<p>Exit code-nya 1, jadi skrip dengan <code>set -e</code> berhenti di sini. Batasnya: kalau file dan sidik jarinya diambil dari tempat yang sama, orang yang membobol tempat itu bisa mengganti keduanya. <b>Tanda tangan digital</b> lebih kuat, karena butuh kunci rahasia pembuatnya. Untuk library npm, tanda tangan registry bisa diperiksa dengan satu perintah setelah <code>npm ci</code>:</p>
+<pre>$ npm audit signatures
+audited 23 packages in 3s
+
+23 packages have verified registry signatures
+
+2 packages have verified attestations</pre>
+<p>Hindari pola <code>curl ... | sudo bash</code>. File itu langsung dijalankan sebelum ada yang sempat memeriksanya.</p>
+<h4>Data: jangan percaya karena bentuknya benar</h4>
+<div class="scroll"><table>
+<tr><th>Data yang datang</th><th>Kalau langsung dipercaya</th><th>Pemeriksaannya</th></tr>
+<tr><td>Kabar "pesanan lunas"</td><td>Barang dikirim tanpa dibayar</td><td>Tanda tangan HMAC, seperti di <a href="34-idempotency.html">pelajaran 34</a></td></tr>
+<tr><td>Harga dan ongkir dari browser</td><td>Wajan dibeli Rp1.000</td><td>Dihitung ulang di server</td></tr>
+<tr><td>Isi cookie, misalnya <code>role=owner</code></td><td>Siapa pun menjadi pemilik</td><td>Cookie hanya memuat token acak. Peran dibaca dari database.</td></tr>
+<tr><td>File harga dari pemasok</td><td>Seribu harga berubah menjadi nol</td><td>Jenis, batas nilai, dan selisihnya diperiksa, lalu disetujui orang</td></tr>
+<tr><td>Object yang disimpan sebagai teks, lalu "dihidupkan" lagi</td><td>Di beberapa bahasa, isinya bisa menjalankan kode</td><td>Pakai JSON dan validasi. Jangan memakai <code>eval</code> atau format yang membawa kode.</td></tr>
+</table></div>
+<p>Baris terakhir disebut <b>insecure deserialization</b>. <code>JSON.parse</code> tidak menjalankan apa pun, jadi toko tidak terkena langsung. Hasilnya tetap harus divalidasi, seperti <code>parseNewOrder</code> di pelajaran 12.</p>
+<p><b>Cara mencegah A08:</b> kunci dengan sidik jari, periksa tanda tangan, ambil dari sumber resmi, wajibkan pemeriksaan untuk perubahan kode dan pipeline, dan hitung ulang semua yang bisa dihitung.</p>
+
+<h3 id="k-catat">A09 Security Logging and Alerting Failures: siapa yang tahu, dan kapan?</h3>
+<p>Seribu percobaan login di pelajaran 35 terjadi pukul dua malam. Semuanya ada di log. Tidak ada yang membacanya sampai pagi. A09 berarti kejadian keamanan tidak dicatat, atau dicatat tetapi tidak memberi tahu siapa pun. Kata "alerting" masuk ke namanya di edisi 2025 karena alasan itu.</p>
+<h4>Yang wajib dicatat</h4>
+<div class="scroll"><table>
+<tr><th>Kejadian</th><th>Nama</th><th>Alert?</th></tr>
+<tr><td>Login gagal</td><td><code>login_failed</code></td><td>Jika banyak dalam 10 menit</td></tr>
+<tr><td>Login ditahan karena terlalu sering</td><td><code>login_blocked</code></td><td>Tidak, cukup grafik</td></tr>
+<tr><td>Login berhasil, password atau kode dua langkah diganti</td><td>Tabel <code>auth_attempts</code> dan <code>password_changed_at</code></td><td>Tidak. Pemilik akun diberi tahu lewat email.</td></tr>
+<tr><td>Staf ditolak karena perannya (403)</td><td><code>access_denied</code></td><td>Jika lebih dari 10 dalam 10 menit</td></tr>
+<tr><td>Data pelanggan dibuka</td><td>Tabel <code>customer_access_log</code></td><td>Tidak, ringkasannya dibaca mingguan</td></tr>
+<tr><td>Permintaan dari situs lain ditolak</td><td><code>cross_site_blocked</code></td><td>Tidak, cukup grafik</td></tr>
+<tr><td>Tanda tangan kabar tidak sah</td><td><code>bad_signature</code></td><td>Lebih dari 3 dalam 10 menit</td></tr>
+<tr><td>Batas pesanan A23 tercapai</td><td><code>order_limit_hit</code></td><td>Lebih dari 20 dalam satu jam, pada jam kerja</td></tr>
+<tr><td>Pemeriksaan keamanan tidak bisa dijalankan</td><td><code>check_failed</code></td><td>Selalu</td></tr>
+<tr><td>Akun staf dibuat, dinonaktifkan, atau ganti peran</td><td>Belum dicatat</td><td>Selalu, ke Bu Ratna. <b>Masuk daftar "belum".</b></td></tr>
+</table></div>
+<p>Catat siapa (ID, bukan email), dari mana (alamat IP), kapan, alamat mana, dan hasilnya. Jangan mencatat password yang dicoba, token, atau nomor HP. Aturannya sudah ada di <a href="25-log-metrik-dan-p99.html#k-rahasia">pelajaran 25</a>.</p>
+<h4>Catat di satu tempat</h4>
+<p>Kalau setiap fungsi harus ingat mencatat, ada yang akan lupa. Semua penolakan di toko sudah berbentuk <code>ApiError</code> dengan <code>code</code>. Jadi cukup satu fungsi, <code>src/security/events.ts</code>:</p>
+<pre>import client from "prom-client";
+import { ApiError } from "../http.ts";
+import { log } from "../log.ts";
+
+// Kiri: code di jawaban error. Kanan: nama kejadian keamanan.
+const EVENTS = new Map([
+  ["invalid_credentials", "login_failed"],
+  ["too_many_attempts", "login_blocked"],
+  ["forbidden", "access_denied"],
+  ["cross_site_request", "cross_site_blocked"],
+  ["bad_signature", "bad_signature"],
+  ["order_limit", "order_limit_hit"],
+  ["check_unavailable", "check_failed"],
+]);
+
+const counter = new client.Counter({
+  name: "security_events_total",
+  help: "Kejadian keamanan",
+  labelNames: ["event"],
+});
+// Mulai dari 0, agar kejadian pertama terlihat sebagai kenaikan.
+for (const event of EVENTS.values()) counter.inc({ event }, 0);
+
+type Who = {
+  ip: string; path: string; staffId?: number; customerId?: number;
+};
+
+export function recordDenied(error: unknown, who: Who): void {
+  if (!(error instanceof ApiError)) return;
+  const event = EVENTS.get(error.code);
+  if (!event) return;
+  counter.inc({ event });
+  log("warn", event, { security: true, status: error.status, ...who });
+}</pre>
+<p>Panggil di <code>catch</code> milik server, tepat sebelum <code>sendError</code>. <code>ip</code> diambil dengan <code>clientIp</code> dari pelajaran 35, karena di belakang server depan semua permintaan tampak datang dari alamat yang sama. Satu 403 menghasilkan baris ini:</p>
+<pre>{"time":"...","level":"warn","event":"access_denied",
+ "security":true,"status":403,"ip":"203.0.113.77",
+ "path":"/admin/staff"}</pre>
+<p>Log menjawab "siapa dan dari mana". Counter menjawab "berapa banyak", dan itulah yang dibaca alert.</p>
+<h4>Alert yang memicu tindakan</h4>
+<p>Empat pertanyaan dari <a href="25-log-metrik-dan-p99.html#k-alert">pelajaran 25</a> tetap berlaku. Ini tiga dari lima aturan di <code>security-alerts.yml</code>:</p>
+<pre># security-alerts.yml
+groups:
+  - name: security
+    rules:
+      - alert: ManyLoginFailures
+        expr: |
+          sum(increase(
+            security_events_total{event="login_failed"}[10m])) &gt; 30
+        labels: { severity: urgent }
+        annotations:
+          action: 'Buka panduan "Percobaan login massal"'
+      - alert: StaffDenied
+        expr: |
+          sum(increase(
+            security_events_total{event="access_denied"}[10m])) &gt; 10
+        labels: { severity: urgent }
+        annotations:
+          action: 'Buka panduan "Akun staf mencurigakan"'
+      - alert: SecurityCheckFailed
+        expr: |
+          sum(increase(
+            security_events_total{event="check_failed"}[5m])) &gt; 0
+        labels: { severity: urgent }
+        annotations:
+          action: 'Periksa layanan yang tidak menjawab'</pre>
+<p>Alert yang tidak pernah dicoba belum tentu berbunyi. <code>promtool</code> menguji aturan dengan angka buatan, tanpa menunggu serangan sungguhan:</p>
+<pre># security-test.yml
+rule_files: [security-alerts.yml]
+evaluation_interval: 1m
+tests:
+  - name: malam biasa, 2 login gagal per menit
+    interval: 1m
+    input_series:
+      - series: 'security_events_total{event="login_failed"}'
+        values: '0+2x30'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: ManyLoginFailures
+        exp_alerts: []
+  - name: 1.000 percobaan dalam 20 menit
+    interval: 1m
+    input_series:
+      - series: 'security_events_total{event="login_failed"}'
+        values: '0+50x20'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: ManyLoginFailures
+        exp_alerts:
+          - exp_labels: { severity: urgent }
+            exp_annotations:
+              action: 'Buka panduan "Percobaan login massal"'</pre>
+<pre>$ docker run --rm --entrypoint promtool -v "$PWD":/w -w /w \
+  prom/prometheus:v3.5.0 test rules security-test.yml
+  SUCCESS</pre>
+<p>Dengan aturan ini, serangan seperti di pelajaran 35 dengan 50 percobaan per menit memicu alert dalam sekitar satu menit. Malam biasa tetap sunyi. Batas 30 adalah tebakan awal kita. Lihat grafik dua minggu, lalu sesuaikan.</p>
+<p>Setelah dipasang, uji jalur lengkapnya sekali: salah login 40 kali di staging dengan email yang berbeda-beda, lalu pastikan pesannya sampai ke HP Bayu. Alert yang berhenti di Prometheus tidak membangunkan siapa pun.</p>
+<h4>Penyerang juga bisa menghapus log</h4>
+<p>Orang yang menguasai server bisa menghapus catatannya. Dua hal membantu. Alert yang sudah terkirim tidak bisa ditarik kembali. Lalu, salinan log keamanan dikirim keluar server setiap malam, lewat jalan yang sama dengan backup di <a href="19-backup-database.html">pelajaran 19</a>, dengan kunci yang tidak bisa menghapus. Log keamanan juga disimpan lebih lama daripada log biasa, misalnya 12 bulan seperti catatan akses, karena pembobolan sering baru ketahuan berbulan-bulan kemudian.</p>
+<p><b>Cara mencegah A09:</b> catat setiap penolakan di satu tempat, buat alert yang punya tindakan, uji alertnya, dan simpan salinan di luar server. Yang dilakukan <i>setelah</i> alert berbunyi dibahas di <a href="../index.html#p50">Menahan serangan</a>.</p>
+<div class="quote"><b>Bayu <span>DevOps</span></b>Saya punya alert untuk katalog yang lambat, tetapi tidak untuk orang yang mencoba seribu password. Yang satu membuat pembeli menunggu, yang lain membuat pembeli kehilangan akun.</div>
+
+<h3 id="k-error">A10 Mishandling of Exceptional Conditions: saat ada yang gagal</h3>
+<p>Kode biasanya ditulis untuk keadaan normal. A10, yang baru muncul di edisi 2025, berisi kesalahan saat keadaannya tidak normal: error yang tidak ditangani, ditangani setengah, atau ditangani dengan cara yang membuka pintu.</p>
+<h4>Gagal terbuka: error yang meloloskan</h4>
+<p>Tim sedang menyiapkan penerima kabar pengembalian dana dari penyedia, dan kodenya belum dirilis. Di draf itu, kamu menemukan ini:</p>
+<pre>// Jangan ditiru
+try {
+  const expected = createHmac("sha256", SECRET)
+    .update(body).digest();
+  const received = Buffer.from(signature, "hex");
+  if (!timingSafeEqual(received, expected)) return 401;
+} catch (error) {
+  log("error", "signature_check_failed", { error: String(error) });
+}
+await markRefundSent(JSON.parse(body.toString()));
+return 200;</pre>
+<p>Sekilas aman: tanda tangan diperiksa, dan error dicatat. Kami mengirim dua kabar palsu:</p>
+<div class="scroll"><table>
+<tr><th>Tanda tangan karangan</th><th>Yang terjadi</th><th>Jawaban</th></tr>
+<tr><td>64 huruf, seperti yang asli</td><td>Tidak cocok</td><td>401</td></tr>
+<tr><td><code>ab</code></td><td><code>timingSafeEqual</code> melempar error karena panjangnya berbeda. <code>catch</code> mencatatnya, lalu kode berjalan terus.</td><td><b>200, dana ditandai sudah dikirim</b></td></tr>
+</table></div>
+<p>Tanda tangan yang lebih buruk malah diterima. Ini disebut <b>gagal terbuka</b> (<i>fail open</i>): saat pemeriksaan rusak, hasilnya "boleh". Penyerang tidak perlu menebak rahasianya, cukup membuat pemeriksaannya gagal.</p>
+<p>Kebalikannya <b>gagal tertutup</b> (<i>fail closed</i>). Mulai dari "tidak boleh", dan ubah hanya jika pemeriksaan benar-benar berhasil:</p>
+<pre>let genuine = false;
+try {
+  genuine = isFromProvider(signature, body);
+} catch {
+  throw new ApiError(503, "check_unavailable",
+    "Kabar belum bisa diperiksa, kirim lagi nanti");
+}
+if (!genuine) {
+  throw new ApiError(401, "bad_signature", "Tanda tangan tidak sah");
+}
+await markRefundSent(JSON.parse(body.toString()));</pre>
+<p><code>isFromProvider</code> dari pelajaran 34 memeriksa bentuk tanda tangannya lebih dulu, jadi <code>ab</code> dijawab 401. Kalaupun suatu saat ia melempar error, dananya tetap tidak ditandai. Kedua keadaan itu juga tercatat sebagai kejadian keamanan.</p>
+<p>Saat review, cari pola ini di sekitar kata <code>catch</code>: apa nilai yang dipakai kalau pemeriksaannya gagal? <code>catch { return true }</code> pada fungsi izin hampir selalu salah.</p>
+<h4>Terbuka atau tertutup? Putuskan, jangan kebetulan</h4>
+<p>Gagal tertutup bukan jawaban untuk semuanya. Kalau pembatas pencarian mati lalu semua pencarian ditolak, toko berhenti berjualan demi melindungi hal kecil:</p>
+<div class="scroll"><table>
+<tr><th>Yang gagal</th><th>Keputusan toko</th><th>Alasannya</th></tr>
+<tr><td>Memeriksa session, peran, atau tanda tangan</td><td>Tertutup</td><td>Salah meloloskan berarti orang asing masuk</td></tr>
+<tr><td>Mencatat akses data pelanggan</td><td>Tertutup (<a href="37-data-sensitif-pelanggan.html#k-catat">pelajaran 37</a>)</td><td>Data tidak boleh terbuka tanpa jejak</td></tr>
+<tr><td>Memeriksa batas A23</td><td>Tertutup</td><td>Berada di transaction yang sama. Kalau database gagal, pesanannya juga gagal.</td></tr>
+<tr><td>Pembatas pencarian di Redis</td><td>Terbuka, dan dicatat (<a href="36-keamanan-dasar-aplikasi.html#k-batas">pelajaran 36</a>)</td><td>Yang dilindungi hanya beban, bukan data</td></tr>
+<tr><td>Daftar password bocor tidak bisa dihubungi</td><td>Terbuka, dan dicatat (<a href="35-login-dan-session.html#k-aturan">pelajaran 35</a>)</td><td>Password tetap harus benar, dan batas percobaan tetap bekerja</td></tr>
+</table></div>
+<p>Dua baris terakhir boleh terbuka karena masih ada penjaga lain, dan karena kegagalannya terlihat. Tulis keputusan seperti ini di spesifikasi.</p>
+<h4>Error yang mematikan semuanya</h4>
+<p>Di Node.js, error dari fungsi <code>async</code> yang tidak ditangkap menghentikan seluruh aplikasi. Kami menjalankan server kecil ini:</p>
+<pre>// Jangan ditiru
+createServer(async (request, response) =&gt; {
+  const url = new URL(request.url ?? "/", "http://localhost");
+  response.end(decodeURIComponent(url.pathname));
+}).listen(3000);</pre>
+<pre>$ curl -sS 'http://localhost:3000/%E0%A4%A'
+curl: (52) Empty reply from server
+$ docker inspect -f '{{.State.Status}} {{.State.ExitCode}}' uji
+exited 1</pre>
+<p>Satu alamat yang rusak, dan toko mati untuk semua orang. <code>restart: unless-stopped</code> akan menyalakannya lagi, tetapi penyerang tinggal mengulang. Toko kita aman dari ini karena <code>listen</code> di pelajaran 12 membungkus setiap permintaan dengan <code>try</code> dan <code>catch</code>. Aturan lint <code>noFloatingPromises</code> menjaga Promise yang lupa ditunggu.</p>
+<p>Jangan memasang <code>process.on("uncaughtException")</code> supaya aplikasi "tetap jalan". Dokumentasi Node.js menyebutnya tidak aman, karena keadaan aplikasi sudah tidak bisa dipastikan. Catat, lalu biarkan aplikasi berhenti dan dinyalakan ulang.</p>
+<h4>Error yang meninggalkan sisa</h4>
+<p>Koneksi database yang dipinjam harus dikembalikan, juga saat query-nya gagal. Kami membuat 10 query gagal berturut-turut dengan pool berisi 10 koneksi:</p>
+<div class="scroll"><table>
+<tr><th>Cara mengembalikan</th><th>Permintaan ke-11</th></tr>
+<tr><td><code>client.release()</code> di baris terakhir</td><td>Gagal setelah 3 detik: <code>timeout exceeded when trying to connect</code></td></tr>
+<tr><td><code>client.release()</code> di dalam <code>finally</code></td><td>Berhasil dalam 2 ms</td></tr>
+</table></div>
+<p>Pada cara pertama, setiap error memakan satu koneksi untuk selamanya. Sepuluh kiriman yang memicu error cukup untuk melumpuhkan toko. <code>withTransaction</code> dari pelajaran 16 sudah memakai <code>finally</code>, dan juga membatalkan perubahan yang baru setengah jalan dengan <code>ROLLBACK</code>. Jadi pakai fungsi itu, jangan memanggil <code>db.connect()</code> sendiri.</p>
+<p><b>Cara mencegah A10:</b> mulai dari "tidak boleh", tangkap error di tempat yang tahu cara memulihkannya, pasang satu penangkap terakhir untuk sisanya, batalkan perubahan yang setengah jadi, kembalikan semua yang dipinjam, dan uji keadaan gagalnya. Rincian error tetap hanya di log, seperti di <a href="36-keamanan-dasar-aplikasi.html#k-error">pelajaran 36</a>.</p>
+
+<h3 id="k-otomatis">Pemeriksaan otomatis di CI: supaya tetap benar</h3>
+<p>Hasil pemeriksaan hari ini mulai basi pada rilis berikutnya. Yang bisa dikerjakan mesin dipindahkan ke pipeline. Test penyalahgunaan sudah ikut berjalan di job <code>test</code>. Sisanya ditambahkan ke <code>audit.yml</code> dari pelajaran 22, yang berjalan setiap pagi kerja:</p>
+<pre>      - run: npm audit --audit-level=high
+      - run: npm ci
+      - name: Tanda tangan library
+        run: npm audit signatures
+      - name: Celah di image
+        run: |
+          docker build --pull -t toko-app:audit .
+          docker save toko-app:audit -o "$RUNNER_TEMP/image.tar"
+          docker run --rm -v "$RUNNER_TEMP":/scan:ro \
+            anchore/grype:v0.124.0@sha256:4a04a5aa499cf7b31034a7a64adc098d642ab35b76535db878503dfacf8e9a77 \
+            docker-archive:/scan/image.tar --only-fixed --fail-on high
+      - name: Toko dilihat dari luar
+        if: github.event_name != 'pull_request'
+        run: ops/check-public.sh https://toko.example.com</pre>
+<p>Naikkan juga <code>timeout-minutes</code> dari 5 menjadi 10. Image pemindainya dikunci dengan digest, karena alat keamanan pun bagian dari rantai pasok. Baris <code>if</code> membuat toko hanya dilihat dari luar pada jadwal pagi, bukan di setiap pull request.</p>
+<div class="scroll"><table>
+<tr><th>Risiko</th><th>Diperiksa mesin</th><th>Tetap butuh orang</th></tr>
+<tr><td>A01, A05, A07</td><td>Test serangan yang disimpan</td><td>Alamat baru yang belum punya test</td></tr>
+<tr><td>A02</td><td><code>check-public.sh</code>, <code>check-server.sh</code></td><td>Password bawaan, dan membandingkan <code>.env</code></td></tr>
+<tr><td>A03</td><td><code>npm audit</code>, Grype</td><td>Menilai library baru, dan membaca temuan</td></tr>
+<tr><td>A04</td><td>Sebagian: header dan sertifikat</td><td>Data mana yang perlu dilindungi</td></tr>
+<tr><td>A06</td><td>Test untuk aturan yang sudah diputuskan</td><td><b>Menemukan penyalahgunaan baru</b></td></tr>
+<tr><td>A08</td><td>Digest, <code>npm audit signatures</code></td><td>Memutuskan sumber mana yang dipercaya</td></tr>
+<tr><td>A09</td><td><code>promtool test rules</code></td><td>Memastikan pesannya sampai dan ditindaklanjuti</td></tr>
+<tr><td>A10</td><td>Test keadaan gagal, lint</td><td>Memutuskan terbuka atau tertutup</td></tr>
+</table></div>
+<p>Pemeriksaan harian tidak menghalangi penggabungan, dengan alasan yang sama seperti di pelajaran 22: celah baru bisa diumumkan kapan saja. Temuannya menjadi tiket dengan pemilik dan tenggat.</p>
+
+<h3 id="k-daftar">Daftar periksa: sepuluh pertanyaan</h3>
+<p>Ini yang dipakai tim untuk memeriksa toko setiap tiga bulan, dan setiap kali ada fitur besar. Jawaban "ya" harus disertai bukti:</p>
+<div class="scroll"><table>
+<tr><th>Risiko</th><th>Pertanyaan</th><th>Bukti di toko</th></tr>
+<tr><td>A01</td><td>Apakah setiap alamat memeriksa siapa yang meminta dan apakah itu miliknya?</td><td>Test 403 dan 404 per alamat</td></tr>
+<tr><td>A02</td><td>Apakah kunci bawaan sudah diganti, dan yang tidak dipakai sudah dihapus?</td><td>Hasil <code>check-public.sh</code>, <code>check-server.sh</code>, <code>compare-env.sh</code></td></tr>
+<tr><td>A03</td><td>Apakah kita tahu semua komponen, dan siapa yang memperbaruinya?</td><td>SBOM, tabel pemilik, audit pagi ini</td></tr>
+<tr><td>A04</td><td>Apakah password di-hash, dan data terenkripsi saat dikirim dan di backup?</td><td>Setelan Argon2id, TLS, kunci backup</td></tr>
+<tr><td>A05</td><td>Apakah teks dari luar selalu dipisahkan dari perintah?</td><td><code>security.test.ts</code></td></tr>
+<tr><td>A06</td><td>Apakah kita sudah membayangkan orang yang menyalahgunakan aturannya?</td><td>Catatan threat modeling, <code>abuse.test.ts</code></td></tr>
+<tr><td>A07</td><td>Apakah percobaan login dibatasi, dan staf memakai dua langkah?</td><td>Setelan batas, daftar staf</td></tr>
+<tr><td>A08</td><td>Apakah kode dan data diperiksa keasliannya sebelum dipakai?</td><td>Digest di rilis, tanda tangan kabar</td></tr>
+<tr><td>A09</td><td>Apakah penolakan tercatat, dan ada orang yang diberi tahu?</td><td>Hasil uji alert, bukti pesan yang sampai</td></tr>
+<tr><td>A10</td><td>Kalau pemeriksaannya gagal, apakah pintunya tetap tertutup?</td><td>Test keadaan gagal, tabel keputusan</td></tr>
+</table></div>
+<p>Untuk pull request sehari-hari, sepuluh pertanyaan terlalu banyak. Tambahkan enam ini ke daftar periksa code review dari <a href="21-code-review.html#k-gabung">pelajaran 21</a>:</p>
+<ol>
+<li>Apakah ada setelan, port, atau halaman baru? Bawaannya tertutup?</li>
+<li>Apakah ada library atau action baru? Sudah dinilai dan dikunci versinya?</li>
+<li>Kalau fitur ini menyentuh uang, stok, akun, atau data: apa cara menyalahgunakannya, dan mana test-nya?</li>
+<li>Apakah data dari luar diperiksa keasliannya, bukan hanya bentuknya?</li>
+<li>Apakah penolakan baru tercatat sebagai kejadian keamanan, tanpa data pribadi?</li>
+<li>Di setiap <code>catch</code>: apakah hasil gagalnya "tidak boleh", dan yang dipinjam dikembalikan?</li>
+</ol>
+
+<h3 id="k-jawab">Kembali ke Kasus: menjawab calon mitra dengan jujur</h3>
+<p>Setelah enam hari kerja, papan tulisnya berubah menjadi tabel ini:</p>
+<div class="scroll"><table>
+<tr><th>Risiko</th><th>Awalnya</th><th>Sekarang</th></tr>
+<tr><td>A01, A05</td><td>Ada bukti</td><td>Terbukti dengan test</td></tr>
+<tr><td>A02</td><td>Dua temuan, satu rahasia dipakai bersama</td><td>Diperbaiki, rahasia diganti, diperiksa tiap pagi</td></tr>
+<tr><td>A03</td><td>Image tidak pernah dipindai, dua alat tanpa pemilik</td><td>Diperbaiki, dipindai tiap pagi</td></tr>
+<tr><td>A04</td><td>Ada bukti</td><td>Terbukti. HSTS akan dinaikkan bertahap.</td></tr>
+<tr><td>A06</td><td>Stok bisa ditahan tanpa membayar</td><td>Dikurangi dengan A23, belum hilang sepenuhnya</td></tr>
+<tr><td>A07</td><td>Ada bukti</td><td>Terbukti. Dua langkah untuk pelanggan belum ada.</td></tr>
+<tr><td>A08</td><td>Rilis percaya pada label</td><td>Diperbaiki, rilis memakai digest</td></tr>
+<tr><td>A09</td><td>Ada log, tidak ada alert keamanan</td><td>Diperbaiki sebagian. Perubahan akun staf belum dicatat.</td></tr>
+<tr><td>A10</td><td>Satu gagal terbuka di kode yang belum dirilis</td><td>Diperbaiki sebelum sampai ke pembeli</td></tr>
+</table></div>
+<p>Halaman debug sempat terbuka di production. Karena itu semua rahasia di <code>.env</code> diganti hari itu juga, dan Bayu mencari alamat itu di log server depan. Yang tercatat hanya kunjungan dari tim sendiri. Log itu hanya menyimpan sebagian waktu, jadi ketidakpastiannya ikut ditulis di catatan. Kalau ada jejak orang lain, langkahnya adalah <a href="37-data-sensitif-pelanggan.html#k-lapor">Lapor kebocoran</a>.</p>
+<h4>Suratnya</h4>
+<p>Sari menulis drafnya, Dimas memeriksa isinya, dan Bu Ratna menandatanganinya:</p>
+<pre>Yth. Tim Teknologi,
+
+JAWABAN SINGKAT
+OWASP Top 10 adalah daftar risiko, bukan
+sertifikat, jadi kami tidak menyatakan "lulus"
+atau "pasti aman". Yang bisa kami sampaikan:
+kami memeriksa toko terhadap kesepuluh risiko
+edisi 2025, memperbaiki yang kami temukan, dan
+mencatat yang belum selesai.
+
+YANG DIPERIKSA
+Website toko, halaman admin, server, dan
+pipeline rilis. Diperiksa oleh tim kami sendiri.
+Sistem penyedia pembayaran dan kurir tidak
+termasuk.
+
+HASIL
+- Tiap risiko punya pemeriksaan dan buktinya.
+- Temuan di enam bidang sudah diperbaiki atau
+  dikurangi risikonya.
+- Celah library dan setelan diperiksa otomatis
+  setiap hari kerja.
+
+YANG BELUM
+- Belum ada pengujian oleh pihak luar.
+- Verifikasi dua langkah baru untuk staf, belum
+  untuk pelanggan.
+- Pencatatan perubahan akun staf sedang dibuat.
+
+LANGKAH BERIKUTNYA
+Kami mengusulkan ASVS Level 1 sebagai acuan
+bersama, karena tiap syaratnya bisa diperiksa.
+Rincian teknis dapat kami tunjukkan dalam
+pertemuan, dengan perjanjian kerahasiaan.
+
+Celah keamanan bisa dilaporkan ke
+keamanan@toko.example.com.
+
+Bu Ratna, Sudut Dapur</pre>
+<div class="scroll"><table>
+<tr><th>Hindari</th><th>Mengapa</th><th>Tulis</th></tr>
+<tr><td>"Toko kami 100% aman"</td><td>Tidak ada yang bisa membuktikannya</td><td>Apa yang diperiksa, oleh siapa, dan batasnya</td></tr>
+<tr><td>"Bersertifikat OWASP"</td><td>OWASP tidak memberi sertifikat</td><td>"Diperiksa terhadap OWASP Top 10 edisi 2025"</td></tr>
+<tr><td>Diam tentang yang belum selesai</td><td>Akan muncul di pertanyaan berikutnya, dan merusak kepercayaan</td><td>Daftar "yang belum", dengan rencananya</td></tr>
+<tr><td>Rincian celah di dalam email</td><td>Surat bisa diteruskan ke siapa saja</td><td>Ringkasan, lalu rincian di pertemuan tertutup</td></tr>
+</table></div>
+<div class="scroll"><table>
+<tr><th>Pertanyaan</th><th>Jawabannya</th></tr>
+<tr><td>Dimas: jawab saja aman?</td><td>Tidak. Enam dari sepuluh risiko belum punya bukti, dan keenamnya memang ada temuannya.</td></tr>
+<tr><td>Sari: "aman" artinya apa bagi mereka?</td><td>Mereka ingin tahu apakah kita memeriksa dan jujur tentang hasilnya. ASVS memberi ukuran yang sama untuk kedua pihak.</td></tr>
+<tr><td>Bayu: kalau bulan depan dibobol?</td><td>Suratnya tidak menjanjikan itu mustahil. Alert membuat kita tahu lebih cepat, dan langkahnya ada di <a href="../index.html#p50">Menahan serangan</a>.</td></tr>
+<tr><td>Bu Ratna: berapa biayanya?</td><td>Sekitar enam hari kerja (estimasi cerita). Tagihan server tidak naik. Penguji dari luar dianggarkan setelah mitra ini setuju.</td></tr>
+</table></div>
+<div class="quote"><b>Bu Ratna <span>Pemilik toko</span></b>Saya sempat khawatir bagian "yang belum" membuat mereka mundur. Mereka justru menelepon untuk membahas bagian itu.</div>
+
+<details class="ref"><summary>Rujukan bagian ini</summary><p class="note">Daftar resmi: <a href="https://top10.owasp.org/2025/">OWASP Top 10:2025</a>; yang berubah dari 2021: <a href="https://top10.owasp.org/2025/0x00_2025-Introduction/">Introduction</a>; batas pemakaiannya, alat, dan anjuran memakai ASVS: <a href="https://top10.owasp.org/2025/0x03_2025-Establishing_a_Modern_Application_Security_Program/">Establishing a Modern Application Security Program</a>. Tiap risiko: <a href="https://top10.owasp.org/2025/A02_2025-Security_Misconfiguration/">A02</a>, <a href="https://top10.owasp.org/2025/A03_2025-Software_Supply_Chain_Failures/">A03</a> (termasuk Shai-Hulud), <a href="https://top10.owasp.org/2025/A06_2025-Insecure_Design/">A06</a>, <a href="https://top10.owasp.org/2025/A08_2025-Software_or_Data_Integrity_Failures/">A08</a>, <a href="https://top10.owasp.org/2025/A09_2025-Security_Logging_and_Alerting_Failures/">A09</a>, <a href="https://top10.owasp.org/2025/A10_2025-Mishandling_of_Exceptional_Conditions/">A10</a>. Tentang OWASP: <a href="https://owasp.org/about/">About</a>. ASVS: <a href="https://asvs.owasp.org/">situs ASVS</a>; tingkatnya: <a href="https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x03-What_is_the_ASVS.md">What is the ASVS</a>; sikap tentang sertifikat: <a href="https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x04-Assessment_and_Certification.md">Assessment and Certification</a>. Password awal Grafana: <a href="https://grafana.com/docs/grafana/latest/setup-grafana/sign-in-to-grafana/">Grafana, Sign in</a>. Pemindaian dasar: <a href="https://www.zaproxy.org/docs/docker/baseline-scan/">ZAP, Baseline Scan</a>. SBOM dan tanda tangan: <a href="https://docs.npmjs.com/cli/v11/commands/npm-sbom">npm sbom</a> dan <a href="https://docs.npmjs.com/cli/v11/commands/npm-audit">npm audit</a>. Pemindai image: <a href="https://oss.anchore.com/docs/reference/grype/cli/">Grype, CLI</a>. Digest: <a href="https://docs.docker.com/dhi/core-concepts/digests/">Docker, Image digests</a>. Empat pertanyaan dan STRIDE: <a href="https://cheatsheetseries.owasp.org/cheatsheets/Threat_Modeling_Cheat_Sheet.html">OWASP, Threat Modeling</a>; abuse case: <a href="https://cheatsheetseries.owasp.org/cheatsheets/Abuse_Case_Cheat_Sheet.html">OWASP, Abuse Case</a>. Yang dicatat: <a href="https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html">OWASP, Logging</a>. Menguji alert: <a href="https://prometheus.io/docs/prometheus/latest/configuration/unit_testing_rules/">Prometheus, Unit testing for rules</a>. Error yang tidak ditangkap: <a href="https://nodejs.org/api/process.html#event-uncaughtexception">Node.js, uncaughtException</a>. Hasil percobaan: uji materi ini, di satu laptop dengan toko latihan yang diringkas, Node.js 24, PostgreSQL 17, Prometheus 3.5, Grafana 12.1, dan registry sendiri. File workflow hanya diperiksa dengan <code>actionlint</code>, dan perubahan skrip rilis untuk mengirim digest belum dijalankan utuh.</p></details>
+</section>
+
+<section id="kuis"><h2>Kuis</h2>
+<script type="application/json">
+[
+["Apa itu OWASP Top 10?",["Daftar kesadaran tentang risiko aplikasi web","Sertifikat untuk aplikasi yang aman","Alat pemindai buatan OWASP"],0,"Daftar ini menunjukkan apa yang sering salah, bukan membuktikan bahwa sebuah aplikasi aman."],
+["Mitra menulis \"kami khawatir soal A03\". Apa yang perlu ditanyakan dulu?",["Nama alat yang mereka pakai","Edisi berapa yang dimaksud","Berapa lama mereka menunggu"],1,"A03 di edisi 2021 adalah Injection, sedangkan di edisi 2025 rantai pasok."],
+["Mitra ingin syarat yang bisa diperiksa satu per satu. Apa yang ditawarkan?",["Laporan pemindai yang bersih","Janji lulus Top 10","ASVS Level 1"],2,"ASVS berisi syarat yang dibuat untuk diuji. Top 10 hanya titik awal."],
+["Kapan Cheat Sheet Series paling berguna?",["Saat menulis kode untuk satu bagian","Saat meminta sertifikat","Saat menghitung biaya server"],0,"Isinya cara membuat sesuatu dengan benar, misalnya login atau unggahan."],
+["Pemindai melaporkan 65 lulus dan 0 gagal. Apa artinya?",["Toko aman menurut Top 10","65 hal yang diperiksa alat itu tidak menunjukkan masalah","65% kode sudah diperiksa"],1,"Halaman debug, penahanan stok, dan kabar palsu tetap lolos di toko yang sama."],
+["Mengapa pemindai tidak menemukan stok yang bisa ditahan tanpa membayar?",["Stok tidak tampil di halaman","Alatnya perlu versi berbayar","Pesanannya sah menurut kode, hanya merugikan toko"],2,"Hanya orang yang mengenal aturan bisnis bisa melihat bahwa itu penyalahgunaan."],
+["Apa pilihan ideal untuk menjawab calon mitra?",["Memeriksa sendiri per risiko, dibantu CI","Memenuhi ke-345 syarat ASVS","Menjawab aman lalu memeriksa nanti"],0,"Bukti didapat dalam beberapa hari, dan mesin menjaganya tetap benar."],
+["Kapan penguji keamanan dari luar sebaiknya disewa?",["Sebelum tim memeriksa apa pun","Setelah temuan yang mudah diperbaiki sendiri","Hanya setelah toko dibobol"],1,"Waktunya yang mahal dipakai untuk hal yang tidak bisa kita temukan sendiri."],
+["Jawaban tim untuk satu risiko: \"sepertinya sudah\". Apa statusnya?",["Terbukti","Tidak berlaku","Belum"],2,"Tanpa bukti yang bisa dibuka, statusnya belum."],
+["Mana yang termasuk A02 Security Misconfiguration?",["Grafana masih memakai admin dan admin","Query SQL yang disambung dengan teks","Pembeli memesan lalu tidak membayar"],0,"Programnya tidak rusak. Setelan bawaannya yang dibiarkan."],
+["Halaman debug tidak ditautkan dari mana pun. Apa tindakan yang tepat?",["Dibiarkan, tidak ada yang tahu","Dihapus, dan rahasia yang pernah tampil diganti","Diganti dengan nama yang sulit"],1,"Alamat bisa ditebak otomatis, dan rahasia yang pernah tampil dianggap bocor."],
+["Mengapa rahasia staging dan production harus berbeda?",["Agar file .env lebih mudah dibaca","Agar feature flag bisa bekerja","Agar staging yang bocor tidak membuka production"],2,"Lingkungan uji biasanya dijaga lebih longgar."],
+["Mengapa check-public.sh dijalankan ke alamat yang dipakai pembeli?",["Yang dilihat orang luar termasuk hasil server depan","Port aplikasi tidak bisa dibuka dari laptop","Pembeli perlu melihat hasilnya"],0,"Misalnya /metrics terbuka di aplikasi, tetapi ditutup oleh server depan."],
+["Skrip compare-env.sh tidak mencetak isi rahasia yang sama. Mengapa?",["Isinya terlalu panjang","Hasilnya bisa tersalin ke log atau chat","Bash tidak bisa membacanya"],1,"Nama rahasianya sudah cukup untuk bertindak."],
+["Apa saja yang termasuk rantai pasok software?",["Hanya library di package.json","Hanya server dan jaringan","Library, image, alat build, pipeline, dan laptop developer"],2,"Semua yang ikut membentuk toko sampai berjalan bisa menjadi jalan masuk."],
+["package.json menyebut dua library. Mengapa SBOM berisi sepuluh?",["Library juga memakai library lain","npm menghitung setiap file","Delapan sisanya milik Docker"],0,"Yang terbawa juga berjalan di toko, jadi harus ikut diketahui."],
+["npm audit bersih, tetapi pemindai image menemukan 41 celah. Dari mana asalnya?",["Dari kode toko yang salah","Dari npm bawaan dan paket sistem di image","Dari database yang belum diperbarui"],1,"npm audit hanya melihat library toko. Isi image lebih banyak dari itu."],
+["Apa cara termurah mengurangi temuan dari program npm di dalam image?",["Menyembunyikannya dari laporan","Menunggu versi berikutnya","Tidak membawanya ke image yang dijalankan"],2,"npm hanya dibutuhkan saat membuat image, dan yang tidak ada tidak bisa diserang."],
+["Apa yang tidak bisa ditemukan pemindai celah?",["Kode jahat yang belum diumumkan","Paket sistem yang usang","Library dengan celah lama"],0,"Pemindai mencocokkan dengan daftar celah yang sudah diketahui."],
+["Asisten AI menyarankan sebuah library. Apa yang diperiksa pertama?",["Jumlah baris contohnya","Apakah nama itu benar ada di dokumentasi resminya","Apakah namanya pendek"],1,"Nama yang mirip atau karangan bisa sudah diisi orang dengan kode jahat."],
+["Apa beda insecure design dan bug?",["Bug hanya terjadi di production","Insecure design selalu ada di CSS","Kodenya sesuai rancangan, tetapi rancangannya tidak melindungi"],2,"Tidak ada baris yang salah. Perlindungannya memang tidak pernah dirancang."],
+["Bagaimana satu orang bisa mengosongkan stok toko tanpa membobol?",["Memesan semua barang lalu tidak membayar","Menebak password Bu Ratna","Mengubah harga di browser"],0,"Stok berkurang saat pesanan dibuat dan baru kembali setelah dibatalkan."],
+["Apa pertanyaan kedua dalam threat modeling?",["Siapa yang menulis kodenya?","Apa yang bisa salah?","Berapa lama mengerjakannya?"],1,"Urutannya: apa yang dibuat, apa yang bisa salah, apa yang dilakukan, dan apakah cukup."],
+["Tim memutuskan menerima sebuah risiko untuk sementara. Apa yang harus dilakukan?",["Menghapusnya dari catatan","Menunggu sampai terjadi","Menuliskannya beserta alasannya"],2,"Risiko yang diterima dengan sadar bisa ditinjau lagi. Yang tidak ditulis akan terlupa."],
+["Dari mana batas Rp2.000.000 di aturan A23?",["Dari data: pesanan terbesar masih jauh di bawahnya","Dari ketentuan OWASP","Dari harga produk termahal"],0,"Batasnya menahan penyalahgunaan tanpa mengganggu pembeli jujur."],
+["Mengapa checkHoldLimit mengunci baris pelanggan?",["Agar alamatnya tidak bisa diubah","Agar pesanan bersamaan dari satu nomor antre","Agar pelanggan lain menunggu"],1,"Tanpa antre, beberapa pesanan bisa membaca jumlah lama lalu lolos bersama."],
+["A23 sudah dipasang. Apa yang masih bisa terjadi?",["Tidak ada, stok sudah aman","Satu nomor mengosongkan seluruh toko","Orang yang gigih memakai banyak nomor dan alamat IP"],2,"Serangannya menjadi lebih mahal dan terlihat, tidak hilang. Karena itu ada alert."],
+["Apa beda A03 dan A08?",["A03 soal pemasoknya, A08 soal keaslian barang yang tiba","A03 untuk database, A08 untuk browser","A03 untuk staf, A08 untuk pelanggan"],0,"Pemasok yang baik pun tidak menolong jika barangnya ditukar di jalan."],
+["Mengapa rilis memakai digest, bukan hanya 1.4.37?",["Digest lebih mudah diingat","Label bisa ditempel ke image lain, digest tidak","Digest membuat image lebih kecil"],1,"Digest dihitung dari isi, jadi isi yang berubah punya digest berbeda."],
+["File dan sidik jarinya diunduh dari situs yang sama. Apa batasnya?",["Pemeriksaannya selalu gagal","Sidik jarinya hanya berlaku sehari","Pembobol situs itu bisa mengganti keduanya"],2,"Tanda tangan digital lebih kuat karena butuh kunci rahasia pembuatnya."],
+["Mengapa role=owner tidak boleh dipercaya dari cookie?",["Isi cookie bisa diubah pemilik browser","Cookie terlalu kecil untuk teks","Cookie hanya dikirim lewat POST"],0,"Peran dibaca dari database berdasarkan token session."],
+["Seribu login gagal ada di log, dan baru dibaca pagi hari. Apa yang kurang?",["Log yang lebih panjang","Alert yang memberi tahu orang","Password yang lebih rumit"],1,"Catatan tanpa pemberitahuan hanya berguna setelah terlambat."],
+["Mengapa kejadian keamanan dicatat dari satu tempat?",["Agar log lebih pendek","Agar staf tidak bisa melihatnya","Agar alamat baru tidak lupa mencatat"],2,"Semua penolakan sudah melewati penanganan error yang sama."],
+["Apa yang dicatat saat login gagal?",["Waktu, alamat IP, dan jenis kejadian","Password yang dicoba","Token session orang lain"],0,"Password yang dicoba sering hanya salah satu huruf dari yang asli."],
+["Apa gunanya promtool test rules?",["Mengirim alert ke HP","Membuktikan aturan berbunyi pada angka tertentu","Menghapus alert yang lama"],1,"Aturannya diuji dengan angka buatan, tanpa menunggu serangan. Pengirimannya tetap diuji terpisah."],
+["Mengapa salinan log keamanan disimpan di luar server?",["Agar bisa dibaca pelanggan","Agar server lebih cepat","Agar penyerang di server tidak bisa menghapusnya"],2,"Orang yang menguasai server juga menguasai log di dalamnya."],
+["Fungsi izin berisi catch { return true }. Apa akibatnya?",["Orang lolos saat pemeriksaannya error","Aplikasi langsung berhenti","Semua orang ditolak"],0,"Itu gagal terbuka. Penyerang cukup membuat pemeriksaannya gagal."],
+["Mengapa tanda tangan ab diterima oleh draf penerima kabar?",["ab kebetulan cocok dengan rahasianya","Errornya ditangkap, lalu kode berjalan terus","Tanda tangan pendek tidak dibaca"],1,"timingSafeEqual melempar error karena panjangnya berbeda, dan catch tidak menghentikan prosesnya."],
+["Pembatas pencarian di Redis mati. Mengapa toko memilih meloloskan?",["Redis selalu bisa dipercaya","Pencarian tidak punya aturan","Yang dilindungi hanya beban, dan kegagalannya tercatat"],2,"Menolak semua pencarian lebih merugikan. Untuk izin dan data, keputusannya terbalik."],
+["Sepuluh query gagal, lalu permintaan ke-11 menunggu 3 detik dan gagal. Apa penyebabnya?",["Koneksi tidak dikembalikan saat error","Query ke-11 terlalu panjang","Database menolak password"],0,"client.release() harus berada di finally, atau pakai withTransaction."],
+["Pemeriksaan mana yang tidak bisa diserahkan ke mesin?",["Mencocokkan versi library","Menemukan cara baru menyalahgunakan aturan toko","Memeriksa header keamanan"],1,"Mesin hanya mengulang hal yang sudah pernah dipikirkan orang."],
+["Kalimat mana yang jujur untuk calon mitra?",["Toko kami 100% aman","Kami bersertifikat OWASP","Kami memeriksa kesepuluh risiko edisi 2025, dan ini yang belum selesai"],2,"Sebutkan yang diperiksa, batasnya, dan yang masih terbuka."],
+["Mengapa rincian celah tidak ditulis di email?",["Email bisa diteruskan ke siapa saja","Mitra tidak akan mengerti","OWASP melarangnya"],0,"Ringkasannya cukup di surat. Rinciannya dibahas di pertemuan tertutup."],
+["Ulangan pelajaran 22: Mengapa pipeline memakai npm ci, bukan npm install?",["npm ci selalu mengambil versi terbaru","npm ci memasang persis isi lockfile","npm ci melewati semua test"],1,"Kalau package.json dan lockfile tidak cocok, npm ci gagal."],
+["Ulangan pelajaran 22: Mengapa action dikunci ke hash commit?",["Hash lebih pendek dari tag","Hash membuat pipeline lebih cepat","Tag bisa dipindah ke kode lain, hash tidak"],2,"Alasannya sama dengan memakai digest untuk image."],
+["Ulangan pelajaran 25: Kapan sebuah alert layak dibuat?",["Jika penerimanya tahu apa yang harus dilakukan","Jika angkanya mudah diukur","Jika terjadi setiap hari"],0,"Tanpa tindakan yang jelas, cukup jadikan grafik."],
+["Ulangan pelajaran 25: Mengapa isi request tidak dicatat seluruhnya di log?",["Log hanya menerima angka","Password dan data pribadi bisa ikut tertulis","Request tidak punya isi"],1,"Tulis kolom yang dibutuhkan satu per satu."],
+["Ulangan pelajaran 36: Apa yang mencegah SQL injection?",["Membuang tanda kutip","Menyembunyikan pesan error","Query berparameter"],2,"Susunan query sudah tetap sebelum nilainya datang."],
+["Ulangan pelajaran 36: Sistem mana yang boleh diuji dengan serangan?",["Milik sendiri, atau yang memberi izin tertulis","Milik mitra, jika niatnya baik","Situs mana pun, jika tidak merusak"],0,"Percobaan tanpa izin bisa melanggar hukum."],
+["Ulangan pelajaran 37: Di mana nomor HP pelanggan disamarkan?",["Di browser, dengan JavaScript","Di server, sebelum jawabannya dikirim","Di layar staf, dengan stiker"],1,"Kalau disamarkan di tampilan saja, data lengkapnya tetap terkirim."],
+["Ulangan pelajaran 37: Pencatatan akses gagal ditulis. Apa yang terjadi?",["Data tetap tampil, catatannya menyusul","Catatannya ditulis di kertas","Datanya tidak dikirim"],2,"Itu contoh gagal tertutup: data pelanggan tidak terbuka tanpa jejak."]
+]
+</script>
+</section>
+
+<section id="sumber"><h2>Sumber dan lanjutan</h2>
+<p>Baca <a href="https://top10.owasp.org/2025/">OWASP Top 10:2025</a>, satu risiko per hari, sambil mencari contohnya di aplikasimu sendiri. Untuk lebih dalam: <a href="https://cheatsheetseries.owasp.org/">OWASP Cheat Sheet Series</a> saat menulis kode, dan <a href="https://asvs.owasp.org/">OWASP ASVS</a> saat butuh syarat yang bisa diperiksa. Ketiganya berbahasa Inggris.</p>
+<p>Daftar periksanya untuk pekerjaan sehari-hari ada di <a href="../index.html#l11">Lembar 11: Periksa sebelum digabung</a>.</p>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+<nav class="pager" aria-label="Pindah pelajaran">
+<a href="37-data-sensitif-pelanggan.html"><span>Sebelumnya</span>37. Data sensitif pelanggan (mengulang alur)</a>
+<a href="39-domain-driven-design-1.html"><span>Berikutnya</span>39. Domain-Driven Design 1: bahasa bersama, bounded context</a>
+</nav>
+</div>
+</article>
+</body>
+</html>
