@@ -511,6 +511,7 @@ export async function catchUpPickingItems() {
   }
 }</pre>
 <p>Fungsi ini boleh dijalankan berulang kali, karena <code>addPickingItems</code> memakai <code>ON CONFLICT DO NOTHING</code>. Kami menghapus isi tabelnya, menjalankannya dua kali, dan tiap barang muncul satu kali. Cara menyimpan event agar tidak hilang ada di <a href="42-tabel-antrean-di-postgresql.html">pelajaran 42</a>.</p>
+<p>Contoh ini mengikuti pesanan yang dibayar di muka. Pesanan COD diambil dari rak sebelum uangnya diterima, jadi pertanyaan Gudang harus mencakup pesanan itu juga.</p>
 <h4>Satu pengecualian yang tertulis</h4>
 <p>Pembatalan dan pengembalian dana harus tersimpan bersama, atau tidak sama sekali. Karena itu <code>refundInFull</code> menerima <code>client</code> milik transaction Pesanan. Ini membocorkan sedikit urusan database lewat pintu, dan hanya mungkin karena keduanya satu aplikasi dan satu database. Kami menerimanya, menuliskannya di komentar, dan membatasinya pada satu fungsi. Setelah <a href="42-tabel-antrean-di-postgresql.html">pelajaran 42</a>, pengecualian ini bisa diganti event.</p>
 <h3 id="k-skema">Skema database per modul</h3>
