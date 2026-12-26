@@ -1,0 +1,1016 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>5. Docker dasar: aplikasi dan semua kebutuhannya dalam satu paket</title>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/site.js"></script>
+</head>
+<body>
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Pelajaran Dasar · Pelajaran 5</div>
+<h1>Docker dasar: aplikasi dan semua kebutuhannya dalam satu paket</h1>
+<p class="meta">Buka lagi bila perlu: <a href="01-terminal-linux.html">1. Terminal Linux</a>, <a href="03-cara-kerja-web.html">3. Cara kerja web (HTTP)</a></p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="tujuan"><h2>Tujuan</h2>
+<p>Aplikasi jarang berjalan sendirian. Toko online butuh Node.js, database, dan pengaturan yang pas. Docker membungkus setiap program bersama semua yang dibutuhkannya, sehingga program itu berjalan dengan cara yang sama di laptopmu, di laptop rekan, dan di server.</p>
+<p>Setelah pelajaran ini, kamu bisa:</p>
+<ul>
+<li>memasang Docker dan mengatasi masalah pemasangan yang umum;</li>
+<li>menjalankan, memeriksa, menghentikan, dan menghapus container;</li>
+<li>menyimpan data agar tidak hilang bersama container;</li>
+<li>membuat image untuk aplikasimu sendiri;</li>
+<li>menjalankan aplikasi dan database dengan satu perintah;</li>
+<li>mengosongkan ruang disk tanpa menghapus data yang masih dibutuhkan.</li>
+</ul>
+<p>Mulai pelajaran berikutnya, Node.js dan PostgreSQL dijalankan lewat Docker, jadi keduanya tidak perlu kamu pasang satu per satu.</p>
+</section>
+
+<section id="konsep"><h2>Konsep: container</h2>
+<p>Hasil di bagian ini disalin dari Docker 29.7 di Docker Desktop untuk macOS. Bentuknya sama di Linux dan WSL2, tetapi nomor versi, ID, dan waktunya akan berbeda. Tanda <code>...</code> berarti hasilnya dipotong, dan jarak antarkolom kadang dirapatkan. Cukup dibaca dulu. Kamu mengetik perintahnya sendiri di bagian <a href="#coba">Coba sendiri</a>.</p>
+
+<h3 id="k-masalah">Masalah yang diselesaikan</h3>
+<p>Tanpa Docker, tiga hal ini sering terjadi:</p>
+<div class="scroll"><table>
+<tr><th>Masalah</th><th>Contoh</th><th>Dengan Docker</th></tr>
+<tr><td>"Di laptopku jalan"</td><td>Laptopmu memakai Node.js 24, server memakai versi 18. Aplikasinya gagal di server.</td><td>Versi Node.js ikut dibungkus bersama aplikasi.</td></tr>
+<tr><td>Dua proyek bertabrakan</td><td>Proyek lama butuh PostgreSQL 14, proyek baru butuh 17.</td><td>Keduanya berjalan berdampingan dan terpisah.</td></tr>
+<tr><td>Persiapan yang panjang</td><td>Rekan baru mengikuti belasan langkah pemasangan, lalu satu langkah terlewat.</td><td>Langkahnya tertulis di file yang dijalankan Docker.</td></tr>
+</table></div>
+<p>Docker tidak memperbaiki bug di kodemu, dan tidak otomatis membuat aplikasi lebih cepat atau lebih aman. Yang diselesaikannya adalah perbedaan lingkungan.</p>
+<p class="note"><b>Lingkungan (environment)</b>: semua hal di sekitar program yang memengaruhinya, seperti sistem operasi, versi program lain, dan pengaturan.</p>
+
+<h3 id="k-image">Image dan container</h3>
+<p>Dua kata ini dipakai terus, jadi pastikan bedanya jelas:</p>
+<ul>
+<li><b>Image</b> adalah paket yang siap dijalankan. Isinya program, file yang dibutuhkan, dan perintah untuk memulainya. Image tidak berubah setelah dibuat.</li>
+<li><b>Container</b> adalah image yang dijalankan. Tiap container punya proses, file, dan jaringan sendiri.</li>
+</ul>
+<p>Image seperti resep yang sudah dicetak, dan container seperti masakannya. Dari satu image kamu bisa menjalankan banyak container. Mengubah satu masakan tidak mengubah resepnya.</p>
+<p>Program di balik perintah <code>docker</code> bernama <b>Docker daemon</b>. Perintah yang kamu ketik hanya mengirim permintaan kepadanya, seperti client dan server di <a href="03-cara-kerja-web.html#k-client">pelajaran 3</a>. Daemon inilah yang mengunduh image dan menjalankan container.</p>
+<p class="note"><b>Daemon</b>: program yang terus berjalan di belakang layar. Jika daemon mati, setiap perintah <code>docker</code> yang membutuhkannya gagal.</p>
+
+<h3 id="k-vm">Container bukan mesin virtual</h3>
+<p><b>Mesin virtual</b> (virtual machine, VM) meniru satu komputer utuh, lengkap dengan sistem operasi dan kernelnya sendiri. Container hanya proses biasa yang dipisahkan dari proses lain. Semua container di satu komputer memakai kernel yang sama:</p>
+<pre>$ docker run --rm nginx:1.30-alpine uname -r
+7.0.12-linuxkit
+$ docker run --rm ubuntu:26.04 uname -r
+7.0.12-linuxkit</pre>
+<p>Dua container dengan jenis Linux berbeda, Alpine dan Ubuntu, melaporkan kernel yang sama. Yang berbeda hanya file di dalamnya.</p>
+<p class="note"><b>Kernel</b>: inti sistem operasi yang mengatur prosesor, memori, dan perangkat. <b>Alpine</b>: jenis Linux yang sangat kecil, sehingga sering dipakai untuk image.</p>
+<div class="scroll"><table>
+<tr><th></th><th>Container</th><th>Mesin virtual</th></tr>
+<tr><td>Isinya</td><td>Program dan file yang dibutuhkannya</td><td>Sistem operasi lengkap dan program</td></tr>
+<tr><td>Kernel</td><td>Dipakai bersama</td><td>Punya sendiri</td></tr>
+<tr><td>Waktu menyala</td><td>Biasanya sekitar satu detik, ditambah waktu mulai programnya</td><td>Lebih lama, karena sistem operasinya harus menyala dulu</td></tr>
+<tr><td>Pemisahan</td><td>Lebih lemah, karena kernelnya sama</td><td>Lebih kuat</td></tr>
+</table></div>
+<p>Tiga akibat yang perlu kamu ingat:</p>
+<ol>
+<li><b>Container hidup selama proses utamanya hidup.</b> Begitu proses itu selesai, container berhenti. Tidak ada komputer yang tetap menyala di baliknya.</li>
+<li><b>Satu container biasanya untuk satu tugas.</b> Aplikasi dan database dijalankan di dua container, bukan digabung seperti di satu server.</li>
+<li><b>Container bukan tempat yang aman untuk program tak dikenal.</b> Pemisahannya membantu, tetapi celah di kernel yang sama bisa berdampak ke semuanya.</li>
+</ol>
+<p>Container Linux butuh kernel Linux. Karena itu, di macOS dan Windows, Docker Desktop menjalankan satu mesin virtual Linux kecil, dan semua container berjalan di dalamnya. Itu juga sebabnya Docker Desktop memakai memori walaupun kamu hanya menjalankan satu container kecil.</p>
+
+<h3 id="k-pasang">Memasang dan memeriksa Docker</h3>
+<div class="scroll"><table>
+<tr><th>Komputermu</th><th>Yang dipasang</th></tr>
+<tr><td><b>macOS</b></td><td>Docker Desktop. RAM minimal 4 GB.</td></tr>
+<tr><td><b>Windows</b></td><td>Docker Desktop dengan WSL2. RAM minimal 8 GB.</td></tr>
+<tr><td><b>Ubuntu</b>, termasuk server</td><td>Docker Engine, tanpa tampilan bergambar</td></tr>
+</table></div>
+<p>Docker Desktop gratis untuk pemakaian pribadi, belajar, dan usaha kecil. Perusahaan dengan lebih dari 250 karyawan atau pendapatan di atas 10 juta dolar AS per tahun, serta instansi pemerintah, harus berlangganan. Docker Engine di Linux tidak memakai aturan itu.</p>
+
+<h4>macOS</h4>
+<ol>
+<li>Klik menu Apple, lalu "About This Mac". Catat apakah chip-nya Apple atau Intel.</li>
+<li>Unduh Docker Desktop yang sesuai dari <a href="https://docs.docker.com/desktop/setup/install/mac-install/">halaman resmi untuk Mac</a>.</li>
+<li>Buka <code>Docker.dmg</code>, lalu seret ikon Docker ke folder Applications.</li>
+<li>Buka Docker dari Applications, lalu setujui ketentuannya. Docker Desktop harus tetap terbuka saat kamu bekerja.</li>
+<li>Tutup dan buka lagi terminalmu, agar perintah <code>docker</code> ditemukan.</li>
+</ol>
+
+<h4>Windows</h4>
+<ol>
+<li>Pasang WSL2 dan Ubuntu dulu, seperti di <a href="01-terminal-linux.html#k-buka">pelajaran 1</a>.</li>
+<li>Unduh dan jalankan pemasang dari <a href="https://docs.docker.com/desktop/setup/install/windows-install/">halaman resmi untuk Windows</a>. Jika ditanya, pilih WSL 2.</li>
+<li>Buka Docker Desktop dari menu Start.</li>
+<li>Buka Settings, Resources, lalu WSL Integration. Pastikan Ubuntu aktif, lalu pilih Apply.</li>
+<li>Buka jendela Ubuntu. Semua perintah <code>docker</code> diketik di sana.</li>
+</ol>
+<p>Jangan memasang Docker Engine lagi di dalam Ubuntu WSL. Dua Docker di satu tempat bisa bertabrakan.</p>
+
+<h4>Ubuntu</h4>
+<p>Ubuntu punya paket <code>docker.io</code>, tetapi pembuat Docker menyarankan paket dari alamat resminya. Jika kamu pernah memasang <code>docker.io</code>, hapus dulu menurut <a href="https://docs.docker.com/engine/install/ubuntu/">panduan resmi</a>. Lalu daftarkan alamat paketnya:</p>
+<pre>sudo apt update
+sudo apt install ca-certificates curl
+sudo install -m 0755 -d /etc/apt/keyrings
+sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg \
+  -o /etc/apt/keyrings/docker.asc
+sudo chmod a+r /etc/apt/keyrings/docker.asc
+
+sudo tee /etc/apt/sources.list.d/docker.sources &lt;&lt;EOF
+Types: deb
+URIs: https://download.docker.com/linux/ubuntu
+Suites: $(. /etc/os-release &amp;&amp; echo "$VERSION_CODENAME")
+Components: stable
+Architectures: $(dpkg --print-architecture)
+Signed-By: /etc/apt/keyrings/docker.asc
+EOF</pre>
+<p>Bagian pertama menyimpan kunci untuk memeriksa keaslian paket. Bagian kedua menulis alamat paketnya ke sebuah file. Tanda <code>\</code> di akhir baris berarti perintahnya bersambung ke baris berikutnya. Setelah itu, pasang Docker:</p>
+<pre>sudo apt update
+sudo apt install docker-ce docker-ce-cli containerd.io \
+  docker-buildx-plugin docker-compose-plugin</pre>
+<p>Di Ubuntu, daemon hanya bisa dihubungi oleh root dan anggota grup <code>docker</code>. Agar tidak perlu <code>sudo</code> setiap kali, masukkan akunmu ke grup itu, lalu keluar dan masuk lagi ke akunmu:</p>
+<pre>sudo usermod -aG docker $USER</pre>
+<p><b>Hati-hati:</b> anggota grup <code>docker</code> setara dengan root, karena bisa menjalankan container yang membuka semua file di komputer itu. Di laptop sendiri ini wajar. Di server, masukkan hanya orang yang memang boleh menjadi root.</p>
+
+<h4>Memeriksa pemasangan</h4>
+<pre>$ docker version
+Client:
+ Version:           29.7.2
+ ...
+Server: Docker Desktop 4.89.0 (238018)
+ Engine:
+  Version:          29.7.2
+  ...
+$ docker compose version
+Docker Compose version v5.5.0</pre>
+<p>Bagian <b>Server</b> harus muncul. Jika hanya ada Client, perintahnya terpasang tetapi daemon tidak bisa dihubungi. Langkah terakhir adalah menjalankan container percobaan:</p>
+<pre>$ docker run --rm hello-world
+Unable to find image 'hello-world:latest' locally
+latest: Pulling from library/hello-world
+...
+Status: Downloaded newer image for hello-world:latest
+
+Hello from Docker!
+This message shows that your installation appears to be working correctly.
+...</pre>
+
+<h3 id="k-masalah-pasang">Masalah umum setelah memasang</h3>
+<div class="scroll"><table>
+<tr><th>Yang muncul</th><th>Artinya</th><th>Langkah pertama</th></tr>
+<tr><td><code>command not found: docker</code></td><td>Perintahnya belum terpasang atau belum ada di <code>PATH</code></td><td>Tutup dan buka lagi terminal. Di Windows, periksa WSL Integration.</td></tr>
+<tr><td><code>failed to connect to the docker API ...</code></td><td>Daemon tidak berjalan. Versi lama menulis "Cannot connect to the Docker daemon".</td><td>Buka Docker Desktop dan tunggu sampai siap. Di Ubuntu: <code>sudo systemctl start docker</code>.</td></tr>
+<tr><td><code>permission denied while trying to connect to the docker API ...</code></td><td>Akunmu belum menjadi anggota grup <code>docker</code></td><td>Jalankan <code>usermod</code> di atas, lalu keluar dan masuk lagi. Periksa dengan <code>id</code>.</td></tr>
+<tr><td>Docker Desktop di Windows menyebut virtualization</td><td>Fitur prosesor untuk mesin virtual mati</td><td>Buka Task Manager, tab Performance, CPU. Jika Virtualization mati, nyalakan di BIOS/UEFI.</td></tr>
+<tr><td><code>toomanyrequests</code></td><td>Batas unduhan Docker Hub tercapai: 100 per 6 jam untuk satu alamat IP tanpa login</td><td>Tunggu, atau <code>docker login</code> dengan akun gratis (200 per 6 jam). Kantor sering berbagi satu alamat IP.</td></tr>
+<tr><td><code>no space left on device</code></td><td>Disk penuh</td><td>Baca <a href="#k-disk">Membersihkan ruang disk</a></td></tr>
+</table></div>
+<p>Jangan mengatasi "permission denied" dengan <code>chmod 777</code> pada file milik Docker. Itu memberi setiap pengguna di komputer tersebut kuasa setara root.</p>
+
+<h3 id="k-registry">Registry dan tag: dari mana image berasal</h3>
+<p><b>Registry</b> adalah tempat menyimpan dan membagikan image. Yang dipakai jika kamu tidak menyebut apa pun adalah <b>Docker Hub</b>. Nama image yang pendek sebenarnya kependekan:</p>
+<pre>nginx:1.30-alpine
+docker.io/library/nginx:1.30-alpine</pre>
+<div class="scroll"><table>
+<tr><th>Bagian</th><th>Artinya</th></tr>
+<tr><td><code>docker.io</code></td><td>Alamat registry. Di sini Docker Hub.</td></tr>
+<tr><td><code>library</code></td><td>Pemiliknya. <code>library</code> khusus untuk image resmi (Docker Official Images).</td></tr>
+<tr><td><code>nginx</code></td><td>Nama image. nginx adalah server web yang banyak dipakai.</td></tr>
+<tr><td><code>1.30-alpine</code></td><td><b>Tag</b>, yaitu label untuk satu versi atau varian</td></tr>
+</table></div>
+<pre>$ docker pull nginx:1.30-alpine
+1.30-alpine: Pulling from library/nginx
+...
+Digest: sha256:83cc137be609...
+Status: Downloaded newer image for nginx:1.30-alpine
+$ docker image ls nginx
+IMAGE               ID             DISK USAGE   CONTENT SIZE
+nginx:1.30-alpine   83cc137be609        102MB         29.6MB</pre>
+<p><code>pull</code> mengunduh tanpa menjalankan. <code>docker run</code> juga mengunduh sendiri jika image belum ada. "Content size" kira-kira yang diunduh, dan "Disk usage" yang terpakai di diskmu.</p>
+
+<h4>Bahaya: <code>latest</code> bukan berarti versi terbaru</h4>
+<p>Jika tag tidak ditulis, Docker memakai <code>latest</code>. Itu hanya nama tag biasa. Isinya berganti kapan saja, dan image yang sudah ada di laptopmu tidak diperbarui sendiri. Akibatnya, dua orang yang sama-sama memakai <code>postgres</code> bisa mendapat versi utama yang berbeda.</p>
+<p>Tulis versinya, misalnya <code>postgres:17</code>. Tag seperti itu masih bergerak ke perbaikan kecil, seperti 17.11 ke 17.12, yang biasanya memang kamu inginkan. Jika harus persis sama, pakai <b>digest</b>, yaitu sidik jari isi image: <code>nginx@sha256:83cc...</code>.</p>
+
+<h4>Pilih image yang jelas asalnya</h4>
+<p>Menjalankan image berarti menjalankan program buatan orang lain. Utamakan yang berlabel "Docker Official Image" atau "Verified Publisher" di Docker Hub. Hindari image dari akun tak dikenal walaupun namanya mirip.</p>
+
+<h4>Mengirim image sendiri</h4>
+<p>Image buatanmu juga bisa disimpan di registry. Beri nama yang memuat alamat registry-nya, lalu kirim:</p>
+<pre>docker login registry.example.com
+docker tag toko-app:1.0.0 registry.example.com/toko/app:1.0.0
+docker push registry.example.com/toko/app:1.0.0</pre>
+<p><code>registry.example.com</code> hanya contoh, jadi perintah ini tidak bisa kamu jalankan. <code>docker tag</code> tidak menyalin apa pun, hanya menambah nama. Cara memakai image dari registry untuk merilis dan mundur ke versi lama dibahas di <a href="../index.html#p18">Rilis dan rollback</a>, dan cara mempercayai image saat pemulihan di <a href="../index.html#p51">Memulihkan sistem</a>.</p>
+
+<h3 id="k-run">Menjalankan container dengan <code>docker run</code></h3>
+<pre>$ docker run -d --name toko-web -p 127.0.0.1:8080:80 nginx:1.30-alpine
+876e0c60b7479be17dd547a67dbac8c7ab3de395e3642805b79cb631fae454e9
+$ curl -I http://localhost:8080
+HTTP/1.1 200 OK
+Server: nginx/1.30.9
+...</pre>
+<p>Deretan huruf dan angka itu adalah ID container. Server web sudah berjalan, padahal kamu tidak memasang nginx di laptopmu.</p>
+<div class="scroll"><table>
+<tr><th>Pilihan</th><th>Gunanya</th></tr>
+<tr><td><code>-d</code></td><td>Berjalan di belakang layar (detached). Tanpa ini, log tampil di terminal dan Ctrl+C menghentikannya.</td></tr>
+<tr><td><code>--name toko-web</code></td><td>Memberi nama. Tanpa ini, Docker mengarang nama acak.</td></tr>
+<tr><td><code>-p 127.0.0.1:8080:80</code></td><td>Membuka port. Dibahas di <a href="#k-port">Port</a>.</td></tr>
+<tr><td><code>-e NAMA=nilai</code></td><td>Mengisi environment variable</td></tr>
+<tr><td><code>-v data:/folder</code></td><td>Memasang tempat penyimpanan</td></tr>
+<tr><td><code>--rm</code></td><td>Menghapus container otomatis setelah berhenti. Cocok untuk perintah sekali pakai.</td></tr>
+<tr><td><code>-it</code></td><td>Menghubungkan keyboard-mu, untuk program yang diajak bicara seperti shell</td></tr>
+<tr><td><code>--memory 512m</code></td><td>Membatasi memori</td></tr>
+</table></div>
+<p><b>Semua pilihan ditulis sebelum nama image.</b> Apa pun sesudah nama image dianggap perintah untuk dijalankan di dalam container, menggantikan perintah bawaannya. Itulah cara <code>uname -r</code> dijalankan di atas.</p>
+<p><code>docker run</code> selalu membuat container <b>baru</b>. Untuk menyalakan lagi container yang sudah ada, pakai <code>docker start</code>.</p>
+
+<h3 id="k-periksa">Memeriksa dengan <code>ps</code>, <code>logs</code>, dan <code>exec</code></h3>
+<h4><code>docker ps</code>: apa yang sedang berjalan?</h4>
+<pre>$ docker ps
+CONTAINER ID   IMAGE               COMMAND                  CREATED        STATUS        PORTS                    NAMES
+876e0c60b747   nginx:1.30-alpine   "/docker-entrypoint.…"   1 second ago   Up 1 second   127.0.0.1:8080-&gt;80/tcp   toko-web</pre>
+<p>Lihat kolom STATUS dulu. "Up" berarti hidup, dan "Exited (1)" berarti sudah berhenti dengan exit code 1. Container yang sudah berhenti hanya terlihat dengan <code>docker ps -a</code>. Jika container "hilang" sesaat setelah dijalankan, <code>-a</code> adalah langkah pertama.</p>
+<h4><code>docker logs</code>: apa yang dikatakannya?</h4>
+<pre>$ docker logs --tail 1 toko-web
+172.17.0.1 - - [26/Dec/2026:07:25:39 +0000] "HEAD / HTTP/1.1" 200 0 "-" "curl/8.14.1" "-"</pre>
+<p>Docker mengumpulkan semua yang ditulis proses utama ke stdout dan stderr, dua jalur dari <a href="01-terminal-linux.html#k-pipa">pelajaran 1</a>. Karena itu, aplikasi di container sebaiknya menulis log ke layar, bukan ke file di dalam container.</p>
+<div class="scroll"><table>
+<tr><th>Pilihan</th><th>Gunanya</th></tr>
+<tr><td><code>--tail 50</code></td><td>Hanya 50 baris terakhir</td></tr>
+<tr><td><code>-f</code></td><td>Mengikuti log baru. Ctrl+C berhenti mengikuti, container tetap hidup.</td></tr>
+<tr><td><code>-t</code></td><td>Menambahkan waktu di setiap baris</td></tr>
+<tr><td><code>--since 10m</code></td><td>Hanya 10 menit terakhir</td></tr>
+</table></div>
+<p>Log tetap bisa dibaca setelah container berhenti, tetapi ikut hilang saat container dihapus. Baca log sebelum menghapus container yang gagal.</p>
+<h4><code>docker exec</code>: jalankan perintah di dalamnya</h4>
+<pre>$ docker exec toko-web nginx -v
+nginx version: nginx/1.30.9
+$ docker exec -it toko-web sh
+/ # ls /usr/share/nginx/html
+50x.html    index.html
+/ # exit</pre>
+<p><code>exec</code> hanya bekerja pada container yang sedang hidup. Dengan <code>-it</code> dan <code>sh</code>, kamu masuk ke shell di dalamnya. Tanda <code>#</code> berarti kamu root di dalam container. Pakai <code>sh</code>, karena image kecil sering tidak punya <code>bash</code>:</p>
+<pre>$ docker exec toko-web bash
+OCI runtime exec failed: exec failed: unable to start container process: exec: "bash": executable file not found in $PATH</pre>
+<p>Pakai <code>exec</code> untuk melihat, bukan untuk memperbaiki. File yang kamu ubah di dalam container hilang saat container diganti. Perbaikan yang benar ditulis di Dockerfile atau pengaturannya.</p>
+<h4>Dua perintah tambahan</h4>
+<p><code>docker inspect toko-web</code> menampilkan semua rincian, dan <code>docker stats --no-stream</code> menampilkan pemakaian CPU dan memori saat itu.</p>
+
+<h3 id="k-henti">Menghentikan, menghapus, dan hidup lagi sendiri</h3>
+<div class="scroll"><table>
+<tr><th>Perintah</th><th>Yang terjadi</th></tr>
+<tr><td><code>docker stop toko-web</code></td><td>Proses diminta berhenti. Container dan filenya masih ada.</td></tr>
+<tr><td><code>docker start toko-web</code></td><td>Container yang sama hidup lagi</td></tr>
+<tr><td><code>docker restart toko-web</code></td><td>Stop lalu start</td></tr>
+<tr><td><code>docker rm toko-web</code></td><td>Container dihapus beserta file di dalamnya. Image tetap ada.</td></tr>
+</table></div>
+<pre>$ docker rm toko-web
+Error response from daemon: cannot remove container "toko-web": container is running: stop the container before removing or force remove
+$ docker stop toko-web
+toko-web
+$ docker rm toko-web
+toko-web</pre>
+<p><code>docker rm -f</code> menghentikan paksa lalu menghapus sekaligus. Jangan biasakan untuk database, karena database lebih baik diberi waktu menutup datanya.</p>
+<h4>Berhenti dengan rapi</h4>
+<p><code>docker stop</code> mengirim SIGTERM, permintaan berhenti dari <a href="01-terminal-linux.html#k-proses">pelajaran 1</a>. Jika proses belum berhenti setelah batas waktu, Docker mematikannya paksa dengan SIGKILL. Batas bawaannya 10 detik di Linux; di Docker Desktop kami terukur sekitar 3 detik.</p>
+<p>Node.js sebagai proses utama container tidak berhenti saat menerima SIGTERM, kecuali kodenya menanganinya. Jika kodenya tidak menanganinya, Docker menunggu lalu mematikan paksa:</p>
+<pre>$ docker ps -a --format "{{.Names}}: {{.Status}}"
+app-tanpa-penanganan: Exited (137) Less than a second ago</pre>
+<p>Pilihan <code>--format</code> memilih kolom yang ditampilkan. Ada dua perbaikan untuk aplikasinya: tangani SIGTERM di kode, seperti di latihan nanti, atau jalankan dengan <code>--init</code>, yang memasang proses kecil untuk meneruskan sinyal.</p>
+<h4>Membaca exit code container</h4>
+<div class="scroll"><table>
+<tr><th>Kode</th><th>Biasanya berarti</th></tr>
+<tr><td>0</td><td>Selesai dengan normal</td></tr>
+<tr><td>1</td><td>Aplikasinya gagal. Baca <code>docker logs</code>.</td></tr>
+<tr><td>125</td><td><code>docker run</code> sendiri gagal, misalnya karena nama atau port sudah dipakai</td></tr>
+<tr><td>127</td><td>Perintah tidak ditemukan di dalam container</td></tr>
+<tr><td>137</td><td>Dimatikan paksa: terlalu lama berhenti, atau memori melewati batas</td></tr>
+</table></div>
+<p>Untuk membedakan dua sebab 137, lihat <code>OOMKilled</code>. Container ini dibatasi 64 MB dan melewatinya:</p>
+<pre>$ docker inspect -f '{{.State.OOMKilled}} {{.State.ExitCode}}' app-boros
+true 137</pre>
+<p class="note"><b>OOM</b>: out of memory, kehabisan memori.</p>
+<h4>Restart policy: hidup lagi sendiri</h4>
+<p>Pelajaran 1 menjanjikan cara agar aplikasi hidup lagi setelah mati. Di Docker, itu diatur dengan <code>--restart</code>:</p>
+<div class="scroll"><table>
+<tr><th>Nilai</th><th>Kapan dihidupkan lagi</th></tr>
+<tr><td><code>no</code></td><td>Tidak pernah. Ini bawaannya.</td></tr>
+<tr><td><code>on-failure</code></td><td>Hanya jika exit code bukan 0</td></tr>
+<tr><td><code>always</code></td><td>Setiap kali berhenti. Yang kamu <code>stop</code> juga hidup lagi saat daemon menyala ulang.</td></tr>
+<tr><td><code>unless-stopped</code></td><td>Seperti <code>always</code>, tetapi yang kamu <code>stop</code> tetap berhenti. Pilihan yang umum untuk aplikasi di server.</td></tr>
+</table></div>
+<p>Restart policy menolong saat gangguan sesaat. Jika sebabnya tetap, misalnya password database salah, container mati dan hidup terus. Statusnya "Restarting", dan alasannya ada di log.</p>
+
+<h3 id="k-port">Port: membuka pintu ke container</h3>
+<p>Setiap container punya jaringan sendiri. nginx di dalam container menunggu di port 80 milik container, bukan port 80 laptopmu. Tanpa <code>-p</code>, laptopmu tidak bisa membukanya:</p>
+<pre>$ docker run -d --name toko-app toko-app:1.0.0
+...
+$ curl http://localhost:3000/
+curl: (7) Failed to connect to localhost port 3000 after 0 ms: Could not connect to server</pre>
+<p>Aplikasinya hidup dan sehat, hanya pintunya belum dibuka. Pilihan <code>-p</code> menyambungkan dua port:</p>
+<pre>-p 127.0.0.1:8080:80
+   |         |    |
+   |         |    port di dalam container
+   |         port di komputermu
+   siapa yang boleh masuk: hanya komputer ini</pre>
+<p>Ingat urutannya: <b>luar dulu, lalu dalam</b>. Port luar bebas kamu pilih. Port dalam harus sama dengan port yang dipakai programnya.</p>
+<h4>Bahaya: <code>-p 8080:80</code> terbuka untuk semua orang</h4>
+<p>Tanpa alamat di depannya, Docker membuka port di semua alamat komputermu (<code>0.0.0.0</code>, dari <a href="03-cara-kerja-web.html#k-ip">pelajaran 3</a>). Komputer lain di Wi-Fi yang sama bisa mencobanya. Di server, artinya seluruh internet.</p>
+<p>Lebih berbahaya lagi, di Linux port yang dibuka Docker <b>melewati aturan firewall <code>ufw</code></b>. Kamu bisa mengira port database sudah ditutup, padahal terbuka. Dua kebiasaan yang aman:</p>
+<ul>
+<li>Untuk laptop, selalu tulis <code>127.0.0.1:</code> di depan.</li>
+<li>Untuk database, jangan membuka port sama sekali. Aplikasi menghubunginya lewat network Docker, yang dibahas sebentar lagi.</li>
+</ul>
+<p>Firewall dan pengamanan server dibahas di <a href="../index.html#p17">Menyiapkan server</a>.</p>
+<h4>Port luar hanya bisa dipakai satu container</h4>
+<pre>$ docker run -d --name toko-web2 -p 127.0.0.1:8080:80 nginx:1.30-alpine
+...
+docker: Error response from daemon: ... Bind for 127.0.0.1:8080 failed: port is already allocated</pre>
+<p>Ganti port luarnya, misalnya <code>127.0.0.1:8081:80</code>. Container yang gagal tadi tetap tercatat dengan status "Created", jadi hapus dulu dengan <code>docker rm toko-web2</code> sebelum memakai nama itu lagi.</p>
+<h4>Program harus menunggu di <code>0.0.0.0</code> di dalam container</h4>
+<p><code>127.0.0.1</code> di dalam container berarti container itu sendiri. Aplikasi yang hanya menunggu di sana tidak bisa dijangkau lewat <code>-p</code>, walaupun port-nya benar. Di dalam container, tunggu di semua alamat. Batasi siapa yang boleh masuk lewat <code>-p</code>.</p>
+
+<h3 id="k-volume">Volume: agar data tidak hilang</h3>
+<p>File yang ditulis di dalam container menempel pada container itu. Container dihapus, filenya ikut hilang. Untuk aplikasi ini justru bagus, karena container baru selalu mulai bersih. Untuk database ini bencana.</p>
+<p>Lihat apa yang terjadi pada catatan di PostgreSQL saat container-nya diganti. Mulai dari sini, ID yang ditampilkan <code>docker run -d</code> tidak ditulis lagi:</p>
+<pre>$ docker run -d --name toko-db -e POSTGRES_PASSWORD=latihan postgres:17
+$ docker exec toko-db psql -U postgres -c 'SELECT * FROM notes'
+        text
+---------------------
+ Stok wajan dihitung
+(1 row)
+
+$ docker rm -f toko-db
+$ docker run -d --name toko-db -e POSTGRES_PASSWORD=latihan postgres:17
+$ docker exec toko-db psql -U postgres -c 'SELECT * FROM notes'
+ERROR:  relation "notes" does not exist</pre>
+<p>Tabel <code>notes</code> dibuat di antara perintah pertama dan kedua. Setelah container diganti, database mulai kosong lagi. Perintah SQL-nya dibahas di <a href="../index.html#p7">SQL dasar dengan PostgreSQL</a>.</p>
+<p><b>Volume</b> adalah tempat penyimpanan yang dikelola Docker dan berada di luar container. Isinya tetap ada walaupun container dihapus:</p>
+<pre>$ docker volume create toko-data
+$ docker run -d --name toko-db -e POSTGRES_PASSWORD=latihan \
+  -v toko-data:/var/lib/postgresql/data postgres:17</pre>
+<p>Bacanya sama seperti port, luar dulu lalu dalam: volume <code>toko-data</code> dipasang di folder <code>/var/lib/postgresql/data</code> di dalam container. Dengan cara ini, catatan tadi masih ada setelah container dihapus dan dibuat ulang.</p>
+<p>Folder di dalamnya harus tepat tempat program menyimpan data, dan itu tertulis di halaman image-nya. Untuk <code>postgres</code> versi 17 ke bawah, foldernya seperti di atas. Mulai versi 18, volumenya dipasang di <code>/var/lib/postgresql</code>.</p>
+<p class="note"><b>Volume tanpa nama</b>: image <code>postgres</code> membuat volume bernama acak jika kamu tidak memberinya volume. Data di contoh pertama sebenarnya masih tertinggal di sana, tetapi container baru tidak memakainya, dan ruang disknya terus terpakai. Selalu beri nama.</p>
+
+<h4>Volume atau bind mount?</h4>
+<p><b>Bind mount</b> memasang folder dari komputermu langsung ke dalam container. Bedanya ada di sebelah kiri titik dua: path untuk bind mount, nama untuk volume.</p>
+<pre>$ docker run -d --name toko-web -p 127.0.0.1:8080:80 \
+  -v "$PWD/html":/usr/share/nginx/html:ro nginx:1.30-alpine
+$ curl http://localhost:8080
+&lt;h1&gt;Buka jam 08.00&lt;/h1&gt;</pre>
+<p>Jika kamu mengubah <code>html/index.html</code> di laptop, hasilnya langsung berubah tanpa membuat container baru. Akhiran <code>:ro</code> (read-only) melarang container menulis ke folder itu.</p>
+<div class="scroll"><table>
+<tr><th></th><th>Volume</th><th>Bind mount</th></tr>
+<tr><td>Cocok untuk</td><td>Data yang harus bertahan, seperti database</td><td>Kode yang sedang kamu ubah, dan file pengaturan</td></tr>
+<tr><td>Letaknya</td><td>Diatur Docker</td><td>Folder yang kamu pilih</td></tr>
+<tr><td>Bahayanya</td><td>Terhapus oleh <code>docker volume rm</code> dan <code>down -v</code></td><td>Container bisa mengubah atau menghapus file aslimu</td></tr>
+</table></div>
+<p>Jangan pernah memasang <code>/</code> atau seluruh folder home ke dalam container.</p>
+<p><b>Volume bukan backup.</b> Volume selamat saat container dihapus, tetapi tidak saat disk rusak atau ada yang salah menghapus tabel. Backup dibahas di <a href="../index.html#p19">Backup database</a>.</p>
+
+<h3 id="k-env">Environment variable: pengaturan dari luar</h3>
+<p>Image yang sama dipakai di laptop dan di server. Yang berbeda hanya pengaturannya, dan itu diberikan lewat environment variable dari <a href="01-terminal-linux.html#k-env">pelajaran 1</a>:</p>
+<pre>$ docker run -d --name toko-app -p 127.0.0.1:3000:3000 \
+  -e SHOP_NAME='Sudut Dapur' toko-app:1.0.0
+$ curl http://localhost:3000/
+Sudut Dapur. Kunjungan: tidak dicatat</pre>
+<p>Container tidak mewarisi variable dari terminalmu. Hanya yang kamu berikan yang sampai ke dalam. Lupa mengisinya adalah penyebab umum container yang langsung mati, misalnya <code>postgres</code> tanpa password:</p>
+<pre>$ docker run -d --name toko-db postgres:17
+$ docker ps -a --format "{{.Names}}: {{.Status}}"
+toko-db: Exited (1) 2 seconds ago
+$ docker logs toko-db
+Error: Database is uninitialized and superuser password is not specified.
+       You must specify POSTGRES_PASSWORD to a non-empty value for the
+       superuser. ...</pre>
+<p>Untuk banyak variable, simpan di file lalu berikan dengan <code>--env-file .env</code>. Variable dibaca saat container dibuat. Mengubah nilainya berarti membuat container baru, karena <code>docker restart</code> tetap memakai nilai lama.</p>
+<p><b>Password database juga hanya dipakai sekali.</b> <code>POSTGRES_PASSWORD</code> berlaku saat volume masih kosong. Mengubahnya kemudian tidak mengubah password di database yang sudah ada.</p>
+<h4>Rahasia bisa terlihat</h4>
+<p>Siapa pun yang boleh menjalankan <code>docker</code> di komputer itu bisa melihat semua variable lewat <code>docker inspect</code> atau <code>docker exec toko-app env</code>. Rahasia yang diketik setelah <code>-e</code> juga tersimpan di riwayat shell. Jadi:</p>
+<ul>
+<li>simpan rahasia di <code>.env</code> dengan <code>chmod 600</code>, dan jangan masukkan ke Git (<a href="02-git.html">pelajaran 2</a>);</li>
+<li>jangan menempelkan hasil <code>inspect</code> ke chat tanpa menyamarkannya;</li>
+<li>jangan pernah menulis rahasia di Dockerfile.</li>
+</ul>
+
+<h3 id="k-network">Network: container saling menemukan</h3>
+<p>Aplikasi dan database berjalan di dua container, jadi keduanya perlu jaringan bersama. Buat <b>network</b>, lalu jalankan keduanya di sana:</p>
+<pre>$ docker network create toko-net
+$ docker run -d --name toko-db --network toko-net \
+  -e POSTGRES_PASSWORD=latihan postgres:17
+$ docker run --rm --network toko-net postgres:17 pg_isready -h toko-db
+toko-db:5432 - accepting connections</pre>
+<p>Di dalam network buatanmu, <b>nama container menjadi nama host</b>. Docker menyediakan DNS kecil yang menerjemahkan <code>toko-db</code> ke alamat IP-nya. Alamat IP container bisa berubah setiap dibuat ulang, jadi selalu pakai nama.</p>
+<p>Container di luar network itu tidak bisa menemukannya:</p>
+<pre>$ docker run --rm postgres:17 pg_isready -h toko-db
+toko-db:5432 - no response</pre>
+<p>Tanpa <code>--network</code>, container masuk ke network bawaan bernama <code>bridge</code>, yang tidak menerjemahkan nama container. Karena itu, buat network sendiri.</p>
+<h4>Kesalahan paling umum: <code>localhost</code> di dalam container</h4>
+<p>Aplikasi di laptop menghubungi database dengan <code>localhost:5432</code>. Setelah aplikasi dipindah ke container, alamat yang sama gagal:</p>
+<pre>Error: connect ECONNREFUSED 127.0.0.1:5432</pre>
+<p>Di dalam container, <code>localhost</code> adalah container itu sendiri, dan di sana tidak ada database. Alamat yang benar bergantung pada siapa yang menghubungi:</p>
+<div class="scroll"><table>
+<tr><th>Dari</th><th>Ke database di container</th><th>Syarat</th></tr>
+<tr><td>Container lain</td><td><code>toko-db:5432</code></td><td>Satu network. Tidak butuh <code>-p</code>. Pakai port dalam.</td></tr>
+<tr><td>Laptopmu</td><td><code>localhost:5432</code></td><td>Port dibuka dengan <code>-p 127.0.0.1:5432:5432</code></td></tr>
+</table></div>
+
+<h3 id="k-dockerfile">Dockerfile: membuat image sendiri</h3>
+<p><b>Dockerfile</b> adalah file teks berisi langkah membuat image. Ini Dockerfile untuk aplikasi Node.js kecil:</p>
+<pre>FROM node:24-alpine
+WORKDIR /app
+COPY package.json ./
+RUN npm install --omit=dev
+COPY server.js ./
+USER node
+EXPOSE 3000
+CMD ["node", "server.js"]</pre>
+<div class="scroll"><table>
+<tr><th>Baris</th><th>Gunanya</th></tr>
+<tr><td><code>FROM</code></td><td>Mulai dari image yang sudah ada. Di sini sudah ada Node.js 24.</td></tr>
+<tr><td><code>WORKDIR</code></td><td>Folder kerja di dalam image. Dibuat jika belum ada.</td></tr>
+<tr><td><code>COPY</code></td><td>Menyalin file dari komputermu ke image</td></tr>
+<tr><td><code>RUN</code></td><td>Menjalankan perintah <b>saat image dibuat</b>. Di sini memasang library yang dibutuhkan aplikasi.</td></tr>
+<tr><td><code>USER</code></td><td>Menjalankan aplikasi sebagai pengguna biasa, bukan root</td></tr>
+<tr><td><code>EXPOSE</code></td><td>Catatan bahwa aplikasi memakai port 3000. <b>Tidak membuka port.</b> Yang membuka tetap <code>-p</code>.</td></tr>
+<tr><td><code>CMD</code></td><td>Perintah yang dijalankan <b>saat container dimulai</b></td></tr>
+</table></div>
+<p>Dua yang sering tertukar adalah <code>RUN</code> dan <code>CMD</code>. <code>RUN</code> bekerja sekali saat membuat image. <code>CMD</code> bekerja setiap kali container dijalankan. Ada juga <code>ENV</code>, untuk nilai bawaan environment variable yang bukan rahasia.</p>
+<p>Tulis <code>CMD</code> dalam bentuk kurung siku. Dengan bentuk itu, aplikasimu menjadi proses utama dan menerima SIGTERM langsung, tanpa perantara shell.</p>
+<p>Jika <code>USER</code> tidak ditulis, aplikasi umumnya berjalan sebagai root di dalam container. Kalau aplikasinya dibobol, penyerang langsung punya kuasa lebih besar. Image <code>node</code> sudah menyediakan pengguna bernama <code>node</code>.</p>
+<h4>Membangun image</h4>
+<pre>$ docker build -t toko-app:1.0.0 .
+...
+ =&gt; [2/5] WORKDIR /app
+ =&gt; [3/5] COPY package.json ./
+ =&gt; [4/5] RUN npm install --omit=dev
+ =&gt; [5/5] COPY server.js ./
+ =&gt; exporting to image
+$ docker image ls toko-app
+IMAGE            ID             DISK USAGE   CONTENT SIZE
+toko-app:1.0.0   465768c71645        245MB         63.5MB</pre>
+<p><code>-t</code> memberi nama dan tag. Titik di akhir adalah <b>build context</b>, yaitu folder yang isinya boleh disalin oleh <code>COPY</code>. Titik itu sering terlupa.</p>
+<p>Image tidak berubah setelah dibuat. Setiap kali kode berubah, bangun image baru dengan tag baru, lalu ganti container-nya. Container lama tidak ikut berubah.</p>
+
+<h3 id="k-layer">Layer: mengapa urutan baris penting</h3>
+<p>Setiap baris yang mengubah file menghasilkan satu <b>layer</b>, yaitu lapisan berisi perubahan itu. Image adalah tumpukan layer. <code>docker history</code> menampilkannya, dari yang terbaru:</p>
+<pre>$ docker history toko-app:1.0.0
+CREATED BY                                      SIZE
+...
+COPY server.js ./ # buildkit                    12.3kB
+RUN /bin/sh -c npm install --omit=dev # buil…   5.66MB
+COPY package.json ./ # buildkit                 12.3kB
+WORKDIR /app                                    8.19kB
+...</pre>
+<p>Docker menyimpan layer dan memakainya lagi jika tidak ada yang berubah. Ini disebut <b>build cache</b>. Setelah hanya <code>server.js</code> diubah:</p>
+<pre> =&gt; CACHED [2/5] WORKDIR /app
+ =&gt; CACHED [3/5] COPY package.json ./
+ =&gt; CACHED [4/5] RUN npm install --omit=dev
+ =&gt; [5/5] COPY server.js ./</pre>
+<p>Pemasangan library dilewati, karena daftar library di <code>package.json</code> tidak berubah. Aturannya: <b>begitu satu layer berubah, semua layer sesudahnya dibuat ulang</b>. Jadi taruh yang jarang berubah di atas, dan yang sering berubah di bawah.</p>
+<p>Bandingkan dengan urutan yang buruk:</p>
+<pre>COPY . .
+RUN npm install --omit=dev</pre>
+<p>Dengan urutan ini, mengubah satu huruf di <code>server.js</code> membuat semua library dipasang ulang. Di aplikasi sekecil ini bedanya hanya sekitar 1,5 detik di laptop kami. Di aplikasi dengan ratusan library, itu bisa berarti beberapa menit setiap kali membangun.</p>
+<h4>Bahaya: rahasia tetap ada di layer lama</h4>
+<p>Jika satu baris menyalin <code>.env</code> dan baris berikutnya menghapusnya, file itu masih tersimpan di layer sebelumnya. Siapa pun yang punya image bisa mengambilnya. Rahasia tidak boleh masuk ke image sama sekali. Jika sudah telanjur dan image-nya dibagikan, ganti rahasianya.</p>
+
+<h3 id="k-ignore"><code>.dockerignore</code>: yang tidak ikut disalin</h3>
+<p><code>COPY . .</code> menyalin seluruh folder, termasuk yang tidak kamu maksud. Kami mencobanya di folder yang berisi <code>.env</code>:</p>
+<pre>$ docker run --rm toko-ceroboh cat .env
+DB_PASSWORD=latihan-saja</pre>
+<p>Password ikut masuk ke image. File <code>.dockerignore</code> mencegahnya. Bentuknya mirip <code>.gitignore</code>, dan letaknya di folder build context:</p>
+<pre>node_modules
+.git
+.env</pre>
+<p>Setelah file itu ditambahkan dan image dibangun ulang:</p>
+<pre>$ docker run --rm toko-ceroboh cat .env
+cat: can't open '.env': No such file or directory</pre>
+<p>Manfaat kedua adalah kecepatan. Dengan folder <code>node_modules</code> buatan berisi 30 MB, build context yang dikirim turun dari 30,01 MB menjadi 152 byte. <code>node_modules</code> dari laptop memang tidak boleh ikut, karena sebagian library dibuat khusus untuk satu jenis sistem operasi.</p>
+<p><code>.gitignore</code> tidak dibaca oleh Docker. Keduanya perlu ditulis.</p>
+
+<h3 id="k-compose">Docker Compose: banyak container, satu file</h3>
+<p>Aplikasi dan database butuh satu network, satu volume, dan dua perintah <code>docker run</code> yang panjang. Mengetiknya setiap hari pasti ada yang terlewat. <b>Docker Compose</b> membaca semuanya dari <code>compose.yaml</code>:</p>
+<pre>services:
+  app:
+    build: .
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      SHOP_NAME: Sudut Dapur
+      DATABASE_URL: postgres://postgres:${DB_PASSWORD}@db:5432/postgres
+    depends_on:
+      - db
+    restart: unless-stopped
+
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    restart: unless-stopped
+
+volumes:
+  db-data:</pre>
+<div class="scroll"><table>
+<tr><th>Bagian</th><th>Padanannya di <code>docker run</code></th></tr>
+<tr><td><code>services</code></td><td>Satu blok untuk satu container. Namanya menjadi nama host: aplikasi menghubungi <code>db</code>.</td></tr>
+<tr><td><code>build: .</code></td><td><code>docker build .</code>, lalu memakai hasilnya</td></tr>
+<tr><td><code>image</code></td><td>Nama image yang sudah jadi</td></tr>
+<tr><td><code>ports</code></td><td><code>-p</code></td></tr>
+<tr><td><code>environment</code></td><td><code>-e</code></td></tr>
+<tr><td><code>volumes</code></td><td><code>-v</code>. Volume bernama juga didaftarkan di bagian paling bawah.</td></tr>
+<tr><td><code>depends_on</code></td><td>Tidak ada. Mengatur urutan menyala.</td></tr>
+</table></div>
+<p>Network tidak ditulis, karena Compose membuatnya sendiri dan memasukkan semua service ke sana. <code>db</code> tidak punya <code>ports</code>, jadi hanya aplikasi yang bisa menghubunginya.</p>
+<p class="note"><b>YAML</b>: bentuk file pengaturan yang memakai jarak di awal baris untuk menandai isi sebuah blok. Pakai dua spasi, bukan Tab. Jarak yang salah adalah penyebab error paling umum.</p>
+<h4>Nilai dari <code>.env</code></h4>
+<p>Compose membaca file <code>.env</code> di folder yang sama, lalu mengisi <code>${DB_PASSWORD}</code>. File <code>compose.yaml</code> masuk Git, sedangkan <code>.env</code> tidak. Jika nilainya tidak ada, Compose hanya memperingatkan dan memakai teks kosong:</p>
+<pre>level=warning msg="The \"DB_PASSWORD\" variable is not set. Defaulting to a blank string."</pre>
+<p><code>docker compose config</code> menampilkan isi file setelah semua nilai dimasukkan. Berguna untuk mencari kesalahan, tetapi <b>password ikut tampil</b>. Untuk memeriksa bentuknya saja, pakai <code>docker compose config --quiet</code>.</p>
+<h4>Perintah sehari-hari</h4>
+<p>Jalankan di folder yang berisi <code>compose.yaml</code>:</p>
+<div class="scroll"><table>
+<tr><th>Perintah</th><th>Gunanya</th></tr>
+<tr><td><code>docker compose up -d</code></td><td>Membuat dan menyalakan semuanya. Aman diulang: hanya yang berubah yang dibuat baru.</td></tr>
+<tr><td><code>docker compose up -d --build</code></td><td>Sama, setelah membangun ulang image. Wajib jika kodemu berubah.</td></tr>
+<tr><td><code>docker compose ps</code></td><td>Status tiap service</td></tr>
+<tr><td><code>docker compose logs -f app</code></td><td>Mengikuti log satu service</td></tr>
+<tr><td><code>docker compose exec db psql -U postgres</code></td><td>Menjalankan perintah di dalam service yang hidup</td></tr>
+<tr><td><code>docker compose stop</code></td><td>Menghentikan tanpa menghapus</td></tr>
+<tr><td><code>docker compose down</code></td><td>Menghapus container dan network. <b>Volume tetap ada.</b></td></tr>
+<tr><td><code>docker compose down -v</code></td><td>Menghapus volume juga. <b>Data database hilang.</b></td></tr>
+</table></div>
+<p>Satu huruf membedakan dua perintah terakhir. Jangan pernah mengetik <code>-v</code> pada <code>down</code> di server.</p>
+<p><code>docker compose restart</code> tidak membaca perubahan di <code>compose.yaml</code>. Kami mengubah <code>SHOP_NAME</code> lalu menjalankan <code>restart</code>, dan nama lama tetap tampil. Setelah <code>up -d</code>, barulah nama baru muncul.</p>
+<p>Di tulisan lama kamu mungkin menemukan <code>docker-compose</code> dengan tanda minus. Itu versi lama. Pakai <code>docker compose</code> dengan spasi. Baris <code>version:</code> di awal file juga tidak diperlukan lagi.</p>
+
+<h3 id="k-health">Healthcheck: hidup belum berarti siap</h3>
+<p>"Up" hanya berarti prosesnya hidup. Aplikasi yang macet atau kehilangan database tetap berstatus "Up". <b>Healthcheck</b> adalah perintah kecil yang dijalankan Docker berkala di dalam container. Exit code 0 berarti sehat, seperti di <a href="01-terminal-linux.html#k-exit">pelajaran 1</a>.</p>
+<pre>healthcheck:
+  test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:3000/health"]
+  interval: 5s
+  timeout: 3s
+  retries: 3
+  start_period: 10s</pre>
+<div class="scroll"><table>
+<tr><th>Bagian</th><th>Artinya</th></tr>
+<tr><td><code>test</code></td><td>Perintahnya. <code>wget</code> mirip <code>curl</code>, dan sudah ada di image Alpine. Perintahnya harus tersedia di dalam image.</td></tr>
+<tr><td><code>interval</code></td><td>Jarak antarpemeriksaan. Bawaannya 30 detik.</td></tr>
+<tr><td><code>timeout</code></td><td>Batas menunggu satu pemeriksaan</td></tr>
+<tr><td><code>retries</code></td><td>Gagal berturut-turut sebanyak ini baru dianggap sakit</td></tr>
+<tr><td><code>start_period</code></td><td>Waktu persiapan. Kegagalan di masa ini belum dihitung.</td></tr>
+</table></div>
+<p>Alamat <code>/health</code> dibuat sendiri di aplikasi. Di latihan nanti, ia menjawab 200 hanya jika database bisa dihubungi. Saat database dimatikan, statusnya berubah:</p>
+<pre>$ docker compose ps -a
+SERVICE   STATUS
+app       Up 27 seconds (unhealthy)
+db        Exited (0) 20 seconds ago</pre>
+<p>Status bisa <code>starting</code>, <code>healthy</code>, atau <code>unhealthy</code>. Alasan kegagalannya tersimpan di <code>docker inspect</code>, bagian <code>State.Health</code>.</p>
+<p><b>Docker biasa tidak menghidupkan ulang container yang <code>unhealthy</code>.</b> Restart policy hanya bekerja saat prosesnya berhenti. Status itu untuk dibaca manusia dan alat lain, termasuk Compose.</p>
+<h4>Menunggu sampai database siap</h4>
+<p><code>depends_on</code> yang sederhana hanya menunggu container database <b>menyala</b>, bukan siap menerima koneksi. PostgreSQL butuh beberapa detik, dan aplikasi yang terlalu cepat akan gagal. Minta Compose menunggu sampai sehat:</p>
+<pre>depends_on:
+  db:
+    condition: service_healthy</pre>
+<p>Service <code>db</code> harus punya healthcheck, misalnya dengan <code>pg_isready</code>. Ini hanya mengatur saat menyala. Database tetap bisa mati di tengah hari, jadi aplikasi tetap harus menangani koneksi yang putus.</p>
+<p>Tambahkan <code>--wait</code> pada <code>docker compose up -d</code> agar perintahnya baru selesai setelah semua service sehat. Tanpa itu, permintaan pertamamu bisa datang terlalu cepat.</p>
+
+<h3 id="k-disk">Membersihkan ruang disk</h3>
+<p>Docker jarang menghapus sesuatu tanpa diminta. Image lama, container yang berhenti, dan build cache terus menumpuk. Lihat dulu apa yang memakan tempat:</p>
+<pre>$ docker system df
+TYPE            TOTAL     ACTIVE    SIZE      RECLAIMABLE
+Images          42        18        19.25GB   9.234GB (47%)
+Containers      26        8         53.67MB   53.58MB (99%)
+Local Volumes   26        14        2.367GB   761.6MB (32%)
+Build Cache     914       0         20.46GB   15.87GB</pre>
+<p>Ini laptop yang sudah lama dipakai. RECLAIMABLE adalah yang sedang tidak dipakai. Tidak dipakai <b>bukan</b> berarti tidak penting, terutama untuk volume.</p>
+<h4>Cara teraman: hapus menurut nama</h4>
+<pre>docker rm toko-web
+docker image rm nginx:1.30-alpine
+docker volume rm toko-data</pre>
+<p>Docker menolak menghapus image dan volume yang masih dipakai sebuah container, termasuk container yang sudah berhenti. Itu pengaman, jadi baca pesannya sebelum memaksa.</p>
+<h4>Membersihkan sekaligus dengan <code>prune</code></h4>
+<p>Perintah <code>prune</code> menghapus semua yang tidak dipakai <b>di seluruh komputer</b>, bukan hanya di proyek yang sedang kamu buka. Urutan dari yang paling aman:</p>
+<div class="scroll"><table>
+<tr><th>Perintah</th><th>Yang dihapus</th><th>Akibatnya</th></tr>
+<tr><td><code>docker builder prune</code></td><td>Build cache yang tidak dipakai</td><td>Pembangunan berikutnya lebih lama</td></tr>
+<tr><td><code>docker image prune</code></td><td>Image tanpa tag yang tidak dipakai</td><td>Biasanya sisa pembangunan lama</td></tr>
+<tr><td><code>docker image prune -a</code></td><td>Semua image yang tidak dipakai container</td><td>Harus diunduh atau dibangun lagi</td></tr>
+<tr><td><code>docker container prune</code></td><td>Semua container yang berhenti</td><td><b>File dan log di dalamnya hilang</b></td></tr>
+<tr><td><code>docker system prune</code></td><td>Container berhenti, network yang tidak dipakai, image tanpa tag, dan build cache</td><td>Gabungan akibat di atas</td></tr>
+<tr><td><code>docker volume prune</code></td><td>Volume tanpa nama yang tidak dipakai</td><td><b>Data hilang</b></td></tr>
+<tr><td><code>docker volume prune -a</code></td><td>Semua volume yang tidak dipakai, termasuk yang bernama</td><td><b>Database proyek yang sedang dimatikan ikut hilang</b></td></tr>
+</table></div>
+<p>Setiap perintah itu bertanya dulu sebelum menghapus. Baca daftarnya, dan jangan menambahkan <code>-f</code>, yang melewati pertanyaan. Dua baris terakhir tidak bisa dibatalkan. Sebelum menjalankannya, lihat <code>docker volume ls</code> dan pastikan tidak ada data yang kamu butuhkan.</p>
+<p>Bahayanya terletak pada kata "tidak dipakai". Setelah <code>docker compose down</code>, volume database-mu juga termasuk tidak dipakai.</p>
+<h4>Log yang terus membesar</h4>
+<p>Pada pengaturan bawaan Docker Engine, log container tidak pernah dipotong. Aplikasi yang ramai bisa memenuhi disk server. Batasi di Compose, di dalam blok service:</p>
+<pre>logging:
+  options:
+    max-size: 10m
+    max-file: "3"</pre>
+<p>Artinya paling banyak tiga file, masing-masing 10 MB. Yang paling lama dibuang.</p>
+
+<h3 id="k-gagal">Container bermasalah: periksa berurutan</h3>
+<ol>
+<li><b><code>docker ps -a</code></b>: apakah container-nya hidup, berhenti, atau "Restarting"? Lihat exit code-nya.</li>
+<li><b><code>docker logs</code></b>: apa pesan terakhirnya? Sebagian besar jawaban ada di sini.</li>
+<li><b>Port</b>: apakah kolom PORTS berisi tanda <code>-&gt;</code>? Jika tidak, <code>-p</code> belum ditulis.</li>
+<li><b>Environment variable</b>: apakah nilainya sampai ke dalam? Periksa dengan <code>docker exec</code> dan <code>env</code>.</li>
+<li><b>Network</b>: apakah aplikasi memakai nama container, bukan <code>localhost</code>?</li>
+<li><b>Image</b>: apakah kodemu yang baru sudah dibangun ulang?</li>
+</ol>
+<div class="scroll"><table>
+<tr><th>Pesan</th><th>Artinya</th><th>Langkah berikutnya</th></tr>
+<tr><td><code>Conflict. The container name ... is already in use</code></td><td>Ada container lama dengan nama itu, mungkin sudah berhenti</td><td>Lihat <code>docker ps -a</code>, lalu <code>docker start</code> atau <code>docker rm</code></td></tr>
+<tr><td><code>port is already allocated</code></td><td>Port luar sudah dipakai</td><td>Ganti port luarnya</td></tr>
+<tr><td><code>pull access denied ... repository does not exist</code></td><td>Nama image salah, atau image-nya pribadi</td><td>Periksa ejaan. Untuk image buatanmu, bangun dulu.</td></tr>
+<tr><td><code>nginx:9.99: not found</code></td><td>Tag itu tidak ada</td><td>Lihat daftar tag di Docker Hub</td></tr>
+<tr><td><code>getaddrinfo ENOTFOUND db</code></td><td>Nama host tidak ditemukan</td><td>Apakah container <code>db</code> hidup dan berada di network yang sama?</td></tr>
+<tr><td><code>ECONNREFUSED 127.0.0.1:5432</code></td><td>Tidak ada yang menunggu di container ini</td><td>Ganti <code>localhost</code> dengan nama container database</td></tr>
+<tr><td><code>exec format error</code></td><td>Biasanya image dibuat untuk jenis prosesor lain, misalnya dari Mac dengan chip Apple untuk server Intel</td><td>Bangun dengan <code>--platform linux/amd64</code></td></tr>
+</table></div>
+
+<details class="ref"><summary>Rujukan bagian ini</summary><p class="note">Container, image, dan mesin virtual: <a href="https://docs.docker.com/learn/content/what-is-a-container/">Docker, What is a container?</a>. Pemasangan: <a href="https://docs.docker.com/desktop/setup/install/mac-install/">Mac</a>, <a href="https://docs.docker.com/desktop/setup/install/windows-install/">Windows</a>, <a href="https://docs.docker.com/desktop/features/wsl/">WSL2</a>, <a href="https://docs.docker.com/engine/install/ubuntu/">Ubuntu</a>, dan <a href="https://docs.docker.com/engine/install/linux-postinstall/">grup docker</a>. Batas unduhan: <a href="https://docs.docker.com/docker-hub/usage/">Docker Hub usage and limits</a>. Image tepercaya: <a href="https://docs.docker.com/docker-hub/image-library/trusted-content/">Trusted content</a>. Batas waktu berhenti: <a href="https://docs.docker.com/reference/cli/docker/container/stop/">docker container stop</a>. SIGTERM di Node.js: <a href="https://github.com/nodejs/docker-node/blob/main/docs/BestPractices.md">Docker and Node.js Best Practices</a>. Restart policy: <a href="https://docs.docker.com/engine/containers/start-containers-automatically/">Start containers automatically</a>. Port: <a href="https://docs.docker.com/engine/network/port-publishing/">Port publishing</a> dan <a href="https://docs.docker.com/engine/network/packet-filtering-firewalls/">Docker and ufw</a>. Penyimpanan: <a href="https://docs.docker.com/engine/storage/volumes/">Volumes</a>, <a href="https://docs.docker.com/engine/storage/bind-mounts/">Bind mounts</a>, dan <a href="https://hub.docker.com/_/postgres">image postgres</a>. Network: <a href="https://docs.docker.com/engine/network/drivers/bridge/">Bridge network driver</a>. Dockerfile: <a href="https://docs.docker.com/reference/dockerfile/">Dockerfile reference</a>, <a href="https://docs.docker.com/build/cache/">Build cache</a>, <a href="https://docs.docker.com/build/concepts/context/">Build context</a>, dan <a href="https://docs.docker.com/build/building/secrets/">Build secrets</a>. Compose: <a href="https://docs.docker.com/compose/how-tos/networking/">Networking</a>, <a href="https://docs.docker.com/compose/how-tos/environment-variables/variable-interpolation/">Interpolation</a>, dan <a href="https://docs.docker.com/compose/how-tos/startup-order/">Startup order</a>. Ruang disk: <a href="https://docs.docker.com/engine/manage-resources/pruning/">Prune unused objects</a> dan <a href="https://docs.docker.com/engine/logging/configure/">Configure logging drivers</a>. Angka uji: hasil uji materi ini di satu laptop.</p></details>
+</section>
+
+<section id="coba"><h2>Coba sendiri</h2>
+<p>Kamu akan menjalankan server web siap pakai, kehilangan data dengan sengaja, lalu membuat image sendiri dan menjalankannya bersama database. Semua container, volume, dan image buatanmu di sini diawali <code>latihan-</code>, dan di akhir hanya itu yang dihapus.</p>
+<p>Kamu butuh internet untuk mengunduh image, sekitar 300 MB, dan ruang kosong sekitar 1,5 GB. Tidak bisa memasang Docker? Baca saja perintah dan hasilnya. Kuis bisa dijawab tanpa menjalankannya.</p>
+
+<h3 id="c-siap">1. Siapkan folder dan periksa Docker</h3>
+<pre>docker version
+docker compose version
+cd ~
+mkdir latihan-docker &amp;&amp; cd latihan-docker
+pwd</pre>
+<p>Hasil <code>docker version</code> harus memuat bagian "Server". Jika tidak, lihat <a href="#k-masalah-pasang">Masalah umum setelah memasang</a>. Baris terakhir berakhir dengan nama folder yang baru:</p>
+<pre>/home/budi/latihan-docker</pre>
+<p><b>Jika muncul "File exists"</b>, folder lamamu tidak berubah. Pakai nama lain, misalnya <code>mkdir latihan-docker-2 &amp;&amp; cd latihan-docker-2</code>. Lanjutkan hanya jika <code>pwd</code> menampilkan folder yang baru kamu buat.</p>
+<p>Pastikan juga tidak ada sisa latihan sebelumnya:</p>
+<pre>docker ps -a --filter name=latihan-
+docker volume ls --filter name=latihan-</pre>
+<p>Hasilnya seharusnya hanya baris judul. Jika ada isinya dan itu bukan sisa latihan ini, berhenti dulu, agar milikmu tidak terhapus di langkah terakhir.</p>
+
+<h3 id="c-hello">2. Jalankan container pertama</h3>
+<pre>docker run --rm hello-world</pre>
+<p>Hasilnya memuat baris ini:</p>
+<pre>Hello from Docker!
+This message shows that your installation appears to be working correctly.</pre>
+<p>Container itu menulis pesannya, selesai, lalu dihapus karena ada <code>--rm</code>.</p>
+
+<h3 id="c-web">3. Jalankan server web, lalu periksa</h3>
+<pre>docker run -d --name latihan-web -p 127.0.0.1:8080:80 nginx:1.30-alpine
+docker ps --filter name=latihan-web
+curl -I http://localhost:8080
+docker logs --tail 1 latihan-web
+docker exec latihan-web ls /usr/share/nginx/html</pre>
+<p>Setelah unduhan dan ID container, hasilnya:</p>
+<pre>CONTAINER ID   IMAGE               COMMAND                  CREATED        STATUS                  PORTS                    NAMES
+24a8582fba62   nginx:1.30-alpine   "/docker-entrypoint.…"   1 second ago   Up Less than a second   127.0.0.1:8080-&gt;80/tcp   latihan-web
+HTTP/1.1 200 OK
+Server: nginx/1.30.9
+...
+172.17.0.1 - - [26/Dec/2026:07:39:41 +0000] "HEAD / HTTP/1.1" 200 0 "-" "curl/8.14.1" "-"
+50x.html
+index.html</pre>
+<p>Buka juga <code>http://localhost:8080</code> di browser. Kamu melihat halaman "Welcome to nginx!".</p>
+
+<h3 id="c-salah">4. Buat kesalahan dengan sengaja</h3>
+<pre>docker run -d --name latihan-web nginx:1.30-alpine
+docker rm latihan-web
+docker exec latihan-web bash
+docker run --rm nginx:9.99</pre>
+<p>Keempatnya gagal:</p>
+<pre>docker: Error response from daemon: Conflict. The container name "/latihan-web" is already in use by container "24a8582fba62...". You have to remove (or rename) that container to be able to reuse that name.
+...
+Error response from daemon: cannot remove container "latihan-web": container is running: stop the container before removing or force remove
+OCI runtime exec failed: exec failed: unable to start container process: exec: "bash": executable file not found in $PATH
+Unable to find image 'nginx:9.99' locally
+docker: Error response from daemon: failed to resolve reference "docker.io/library/nginx:9.99": docker.io/library/nginx:9.99: not found
+...</pre>
+<p>Baca tiap pesan dan cocokkan dengan artinya: nama sudah dipakai, container masih hidup, <code>bash</code> tidak ada di image, dan tag tidak ada. Sekarang hentikan dan hapus dengan benar:</p>
+<pre>docker stop latihan-web
+docker ps -a --filter name=latihan-web --format "{{.Names}}: {{.Status}}"
+docker rm latihan-web</pre>
+<pre>latihan-web
+latihan-web: Exited (0) Less than a second ago
+latihan-web</pre>
+
+<h3 id="c-volume">5. Kehilangan data, lalu selamatkan dengan volume</h3>
+<p>Perintah pertama menulis catatan di dalam container. Perintah kedua mencarinya dari container baru:</p>
+<pre>docker run --rm nginx:1.30-alpine sh -c 'echo halo &gt; /tmp/catatan.txt; cat /tmp/catatan.txt'
+docker run --rm nginx:1.30-alpine cat /tmp/catatan.txt</pre>
+<pre>halo
+cat: can't open '/tmp/catatan.txt': No such file or directory</pre>
+<p>Ulangi dengan volume bernama <code>latihan-catatan</code>. Volume dibuat otomatis jika belum ada:</p>
+<pre>docker run --rm -v latihan-catatan:/data nginx:1.30-alpine sh -c 'echo halo &gt; /data/catatan.txt'
+docker run --rm -v latihan-catatan:/data nginx:1.30-alpine cat /data/catatan.txt</pre>
+<pre>halo</pre>
+<p>Dua container yang berbeda membaca data yang sama, karena datanya berada di volume.</p>
+
+<h3 id="c-file">6. Tulis aplikasi dan Dockerfile</h3>
+<p>Buat empat file dengan <code>nano</code>, di folder latihan. <b>Kamu tidak perlu memahami kode di <code>server.js</code>.</b> Bahasa dan cara kerjanya dibahas mulai <a href="../index.html#p6">TypeScript dasar</a>.</p>
+<p><code>nano package.json</code>, daftar library yang dibutuhkan. <code>pg</code> adalah library untuk berbicara dengan PostgreSQL:</p>
+<pre>{
+  "name": "toko-latihan",
+  "private": true,
+  "type": "module",
+  "dependencies": { "pg": "8.23.1" }
+}</pre>
+<p><code>nano server.js</code>, toko kecil yang menghitung kunjungan:</p>
+<pre>import { createServer } from "node:http";
+import pg from "pg";
+
+const port = Number(process.env.PORT ?? 3000);
+const shopName = process.env.SHOP_NAME ?? "Toko tanpa nama";
+const databaseUrl = process.env.DATABASE_URL;
+const pool = databaseUrl
+  ? new pg.Pool({
+      connectionString: databaseUrl,
+      connectionTimeoutMillis: 2000,
+    })
+  : null;
+
+async function countVisit() {
+  await pool.query("INSERT INTO visits DEFAULT VALUES");
+  const result = await pool.query(
+    "SELECT count(*) AS total FROM visits");
+  return result.rows[0].total;
+}
+
+async function answer(request, response) {
+  if (request.url === "/health") {
+    if (pool) await pool.query("SELECT 1");
+    response.end("ok\n");
+  } else if (request.url === "/") {
+    const visit = pool ? await countVisit() : "tidak dicatat";
+    response.end(`${shopName}. Kunjungan: ${visit}\n`);
+  } else {
+    response.statusCode = 404;
+    response.end("Tidak ditemukan\n");
+  }
+}
+
+if (pool) {
+  pool.on("error", () =&gt; console.log("Koneksi database putus"));
+  await pool.query(
+    "CREATE TABLE IF NOT EXISTS visits (id serial PRIMARY KEY)");
+}
+
+const server = createServer((request, response) =&gt; {
+  answer(request, response).catch((error) =&gt; {
+    console.log("Gagal:", error.message || error.code);
+    response.statusCode = 503;
+    response.end("Toko sedang bermasalah\n");
+  });
+});
+server.listen(port, () =&gt; {
+  console.log(`${shopName} siap di port ${port}`);
+});
+
+process.on("SIGTERM", () =&gt; {
+  console.log("Diminta berhenti");
+  process.exit(0);
+});</pre>
+<p><code>nano Dockerfile</code>, tanpa akhiran nama file:</p>
+<pre>FROM node:24-alpine
+WORKDIR /app
+COPY package.json ./
+RUN npm install --omit=dev
+COPY server.js ./
+USER node
+EXPOSE 3000
+CMD ["node", "server.js"]</pre>
+<p><code>nano .dockerignore</code>:</p>
+<pre>node_modules
+.git
+.env
+compose.yaml</pre>
+<p>Periksa keempatnya dengan <code>ls -A</code>:</p>
+<pre>.dockerignore
+Dockerfile
+package.json
+server.js</pre>
+
+<h3 id="c-build">7. Bangun dan jalankan image-mu</h3>
+<pre>docker build -t latihan-app:1.0.0 .
+docker run -d --name latihan-app -p 127.0.0.1:3000:3000 -e SHOP_NAME='Toko Budi' latihan-app:1.0.0
+sleep 2
+docker logs latihan-app
+curl http://localhost:3000/
+docker exec latihan-app whoami</pre>
+<p><code>sleep 2</code> memberi aplikasi waktu untuk mulai. Pembangunan pertama mengunduh image Node.js, jadi bisa beberapa menit. Setelah selesai:</p>
+<pre>Toko Budi siap di port 3000
+Toko Budi. Kunjungan: tidak dicatat
+node</pre>
+<p>"Tidak dicatat", karena belum ada database. <code>whoami</code> menunjukkan aplikasinya tidak berjalan sebagai root. Hentikan dan perhatikan log terakhirnya:</p>
+<pre>docker stop latihan-app
+docker logs latihan-app
+docker rm latihan-app</pre>
+<pre>latihan-app
+Toko Budi siap di port 3000
+Diminta berhenti
+latihan-app</pre>
+<p>"Diminta berhenti" berarti aplikasi menerima SIGTERM dan berhenti dengan rapi.</p>
+
+<h3 id="c-cache">8. Lihat build cache bekerja</h3>
+<p>Buka <code>server.js</code>, ganti kata <code>siap di port</code> menjadi <code>sudah siap di port</code>, lalu simpan. Bangun dengan tag baru:</p>
+<pre>docker build -t latihan-app:1.0.1 .
+docker image ls latihan-app</pre>
+<p>Di hasil pembangunan, <code>npm install</code> bertanda CACHED dan selesai dalam 0 detik. Hanya <code>COPY server.js</code> yang dikerjakan lagi. Dua versinya sekarang ada berdampingan:</p>
+<pre>IMAGE               ID             DISK USAGE   CONTENT SIZE
+latihan-app:1.0.0   664f104c4790        245MB         63.5MB
+latihan-app:1.0.1   e819e4401509        245MB         63.5MB</pre>
+
+<h3 id="c-compose">9. Tambahkan database dengan Compose</h3>
+<p>Buat file password dan batasi izinnya:</p>
+<pre>echo 'DB_PASSWORD=latihan-saja' &gt; .env
+chmod 600 .env</pre>
+<p>Password ini hanya untuk latihan, jadi boleh ditulis di perintah. Yang sungguhan ditulis lewat <code>nano</code>. Lalu <code>nano compose.yaml</code>, dan perhatikan jarak di awal baris:</p>
+<pre>name: latihan-docker
+
+services:
+  app:
+    build: .
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      SHOP_NAME: Sudut Dapur
+      DATABASE_URL: postgres://postgres:${DB_PASSWORD}@db:5432/postgres
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:3000/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+
+volumes:
+  db-data:</pre>
+<p>Periksa bentuknya, jalankan, lalu buka tokonya dua kali:</p>
+<pre>docker compose config --quiet
+docker compose up -d --build --wait
+docker compose ps --format "table {{.Service}}\t{{.Status}}\t{{.Ports}}"
+curl http://localhost:3000/
+curl http://localhost:3000/</pre>
+<p>Perintah pertama diam jika filenya benar. Setelah database dan aplikasi sehat:</p>
+<pre>SERVICE   STATUS                    PORTS
+app       Up 5 seconds (healthy)    127.0.0.1:3000-&gt;3000/tcp
+db        Up 11 seconds (healthy)   5432/tcp
+Sudut Dapur. Kunjungan: 1
+Sudut Dapur. Kunjungan: 2</pre>
+<p>Kolom PORTS milik <code>db</code> tidak punya tanda <code>-&gt;</code>. Database hanya bisa dihubungi dari network Compose, bukan dari laptopmu.</p>
+
+<h3 id="c-data">10. Buktikan bahwa data bertahan</h3>
+<pre>docker compose down
+docker compose up -d --wait
+curl http://localhost:3000/</pre>
+<pre>Sudut Dapur. Kunjungan: 3</pre>
+<p>Semua container baru, tetapi hitungannya berlanjut. Sekarang hapus volumenya juga. Ini aman karena isinya hanya data latihan:</p>
+<pre>docker compose down -v
+docker compose up -d --wait
+curl http://localhost:3000/</pre>
+<pre>Sudut Dapur. Kunjungan: 1</pre>
+<p>Hitungan mulai lagi dari 1. Di toko sungguhan, yang hilang adalah semua pesanan.</p>
+
+<h3 id="c-sakit">11. Matikan database, lalu matikan aplikasi</h3>
+<pre>docker compose stop db
+curl http://localhost:3000/
+sleep 25
+docker compose ps -a --format "table {{.Service}}\t{{.Status}}"
+docker compose logs --tail 1 app</pre>
+<pre>Toko sedang bermasalah
+SERVICE   STATUS
+app       Up 30 seconds (unhealthy)
+db        Exited (0) 25 seconds ago
+app-1  | Gagal: getaddrinfo ENOTFOUND db</pre>
+<p>Prosesnya masih "Up", tetapi healthcheck tahu ada masalah. Docker tidak menghidupkan ulang aplikasinya. Nyalakan database, dan aplikasi pulih sendiri:</p>
+<pre>docker compose up -d --wait
+curl http://localhost:3000/</pre>
+<pre>Sudut Dapur. Kunjungan: 2</pre>
+<p>Sekarang matikan proses aplikasinya. PID 1 adalah proses utama di dalam container:</p>
+<pre>docker compose exec app kill 1
+sleep 3
+docker compose ps app --format "table {{.Service}}\t{{.Status}}"
+docker compose logs --tail 2 app</pre>
+<pre>SERVICE   STATUS
+app       Up 2 seconds (health: starting)
+app-1  | Diminta berhenti
+app-1  | Sudut Dapur sudah siap di port 3000</pre>
+<p>Kali ini aplikasi hidup lagi sendiri, karena prosesnya berhenti dan ada <code>restart: unless-stopped</code>.</p>
+
+<h3 id="c-hapus">12. Bersihkan dengan aman</h3>
+<p>Pastikan kamu masih di folder latihan, lalu hapus container, network, volume, dan image buatanmu:</p>
+<pre>pwd
+docker compose down -v
+docker volume rm latihan-catatan
+docker image rm latihan-app:1.0.0 latihan-app:1.0.1 latihan-docker-app
+docker ps -a --filter name=latihan-
+docker volume ls --filter name=latihan-</pre>
+<p>Dua perintah terakhir seharusnya hanya menampilkan baris judul. Image <code>nginx</code> dan <code>hello-world</code> juga boleh dihapus jika tidak kamu pakai di tempat lain:</p>
+<pre>docker image rm nginx:1.30-alpine hello-world</pre>
+<p>Simpan <code>node:24-alpine</code> dan <code>postgres:17</code>, karena dipakai di pelajaran 6 dan 7. Setelah itu, hapus foldernya jika sudah tidak dibutuhkan. Ganti namanya jika tadi kamu memakai nama lain:</p>
+<pre>cd ~
+ls -A latihan-docker
+rm -r latihan-docker</pre>
+<p>Lanjutkan ke <code>rm</code> hanya jika <code>ls -A</code> menampilkan file latihanmu:</p>
+<pre>.dockerignore
+.env
+Dockerfile
+compose.yaml
+package.json
+server.js</pre>
+<p>Jangan memakai <code>prune</code> untuk latihan ini, karena container dan volume proyek lain bisa ikut terhapus.</p>
+
+<h3 id="c-beda">Kalau hasilmu berbeda</h3>
+<ul>
+<li><b>"Empty reply from server"</b>: container sudah menyala, tetapi aplikasinya belum siap. Tunggu beberapa detik, lalu ulangi.</li>
+<li><b>"port is already allocated" atau "address already in use"</b>: port itu sudah dipakai, mungkin oleh server dari pelajaran 3. Hentikan jika itu milikmu, atau ganti port luarnya: <code>127.0.0.1:3001:3000</code>. Setelah <code>docker run</code> yang gagal, hapus dulu container yang tertinggal dengan <code>docker rm</code>.</li>
+<li><b>"no configuration file provided"</b>: kamu tidak berada di folder yang berisi <code>compose.yaml</code>. Periksa dengan <code>pwd</code>.</li>
+<li><b>Error menyebut <code>yaml</code> dan nomor baris</b>: jarak di awal baris salah, atau ada Tab.</li>
+<li><b><code>dependency failed to start</code> atau <code>unhealthy</code></b>: baca <code>docker compose logs db</code> dan <code>docker compose logs app</code>.</li>
+<li><b>"password authentication failed"</b>: volume lama masih menyimpan password lama. Untuk data latihan, jalankan <code>docker compose down -v</code>, lalu <code>up</code> lagi.</li>
+<li><b>Perubahan di <code>server.js</code> tidak terlihat</b>: tambahkan <code>--build</code> pada <code>docker compose up</code>.</li>
+<li><b><code>npm install</code> gagal saat membangun</b>: periksa internet. Jaringan kantor kadang memblokir alamat unduhannya.</li>
+</ul>
+</section>
+
+<section id="kuis"><h2>Kuis</h2>
+<script type="application/json">
+[
+["Aplikasi berjalan di laptopmu, tetapi gagal di server karena versi Node.js berbeda. Apa yang diselesaikan Docker di sini?",["Versi Node.js ikut dibungkus bersama aplikasi","Bug di kode diperbaiki saat container mulai","Server otomatis mendapat memori tambahan"],0,"Docker menyamakan lingkungan. Bug di kode tetap harus kamu perbaiki."],
+["Apa hubungan image dan container?",["Container adalah salinan cadangan image","Image adalah container yang sedang berhenti","Container adalah image yang dijalankan"],2,"Dari satu image yang tidak berubah, kamu bisa menjalankan banyak container."],
+["Apa beda utama container dengan mesin virtual?",["Container hanya bisa berisi satu file","Container memakai kernel yang sama dengan container lain","Container selalu lebih aman daripada mesin virtual"],1,"Mesin virtual punya kernel sendiri. Karena kernelnya dipakai bersama, pemisahan container justru lebih lemah."],
+["Proses utama di dalam container selesai. Apa yang terjadi pada container?",["Container ikut berhenti","Container menunggu perintah baru","Container berubah menjadi image"],0,"Container hidup selama proses utamanya hidup."],
+["docker version hanya menampilkan bagian Client, lalu error. Apa langkah pertama?",["Memasang ulang sistem operasi","Membuat Dockerfile baru","Memastikan Docker daemon berjalan"],2,"Perintahnya ada, tetapi daemon tidak bisa dihubungi. Buka Docker Desktop, atau jalankan sudo systemctl start docker di Ubuntu."],
+["Di Ubuntu muncul \"permission denied while trying to connect to the docker API\". Apa perbaikan yang benar?",["Menjalankan chmod 777 pada file milik Docker","Menambah akunmu ke grup docker, lalu masuk ulang","Menghapus semua container yang ada"],1,"Ingat bahwa anggota grup docker setara dengan root, jadi di server jangan masukkan sembarang orang."],
+["Apa arti docker.io di nama docker.io/library/nginx:1.30-alpine?",["Alamat registry","Versi image","Nama container"],0,"library adalah pemiliknya, nginx namanya, dan 1.30-alpine tag-nya."],
+["Mengapa postgres:17 lebih baik daripada postgres tanpa tag?",["Tanpa tag, image tidak bisa diunduh","Image dengan tag selalu lebih kecil","Tanpa tag, versi utamanya bisa berbeda di tiap komputer"],2,"Tanpa tag berarti latest, dan isinya berganti kapan saja."],
+["Container yang baru dijalankan tidak terlihat di docker ps. Perintah apa yang dicoba dulu?",["docker ps -a","docker image ls","docker network ls"],0,"-a juga menampilkan container yang sudah berhenti, beserta exit code-nya."],
+["Container langsung mati dengan \"Exited (1)\". Di mana mencari alasannya?",["Di docker exec","Di docker logs","Di docker pull"],1,"exec hanya bekerja pada container yang hidup, sedangkan log tetap bisa dibaca setelah container berhenti."],
+["Mengapa memperbaiki file lewat docker exec bukan perbaikan yang benar?",["exec hanya bisa membaca file","File di container selalu terkunci","Perubahannya hilang saat container diganti"],2,"Tulis perbaikan di kode, Dockerfile, atau pengaturannya, lalu buat container baru."],
+["Apa beda docker stop dan docker rm?",["stop menghentikan, rm menghapus container beserta filenya","stop menghapus image, rm menghentikan container","Keduanya sama, hanya namanya berbeda"],0,"Container yang dihentikan bisa dinyalakan lagi dengan docker start."],
+["Container berhenti dengan exit code 137 dan OOMKilled bernilai true. Apa sebabnya?",["Port yang dipakai sudah terisi","Memori melewati batas","Perintahnya tidak ditemukan"],1,"137 berarti dimatikan paksa. OOMKilled memberi tahu bahwa sebabnya memori."],
+["Aplikasi harus hidup lagi jika rusak, tetapi yang kamu stop harus tetap berhenti walaupun server menyala ulang. Restart policy mana yang dipakai?",["always","no","unless-stopped"],2,"always akan menyalakannya lagi saat daemon mulai ulang, walaupun sudah kamu hentikan."],
+["Apa arti -p 127.0.0.1:8080:80?",["Port 80 di komputermu diteruskan ke port 8080 di container","Port 8080 di komputermu diteruskan ke port 80 di container","Port 8080 dan 80 sama-sama ditutup"],1,"Luar dulu, lalu dalam. 127.0.0.1 membuatnya hanya bisa dibuka dari komputer itu sendiri."],
+["Kamu menjalankan database di server dengan -p 5432:5432, dan ufw sudah menutup port itu. Apa risikonya?",["Database tetap bisa dijangkau dari luar","Database tidak bisa menyala","Data langsung terhapus"],0,"Port yang dibuka Docker melewati aturan ufw. Untuk database, jangan buka port sama sekali."],
+["Aplikasi di container hanya menunggu di 127.0.0.1. Apa akibatnya?",["Aplikasi bisa dibuka dari seluruh internet","Aplikasi otomatis pindah ke 0.0.0.0","Aplikasi tidak bisa dijangkau lewat -p"],2,"127.0.0.1 di dalam container adalah container itu sendiri. Tunggu di 0.0.0.0, lalu batasi lewat -p."],
+["Container database dihapus dan dibuat ulang, lalu semua tabel hilang. Apa yang kurang?",["Volume bernama di folder data","Port yang dibuka","Healthcheck"],0,"File di dalam container ikut hilang. Volume berada di luar container."],
+["Kamu ingin perubahan kode di laptop langsung terlihat di container. Apa yang dipakai?",["Volume bernama","Bind mount","Tag latest"],1,"Bind mount memasang folder dari komputermu. Volume cocok untuk data yang dikelola program."],
+["Mengapa volume belum cukup sebagai backup?",["Volume terhapus setiap container berhenti","Volume hanya bisa menyimpan teks","Volume ikut hilang jika disknya rusak"],2,"Volume hanya melindungi dari penghapusan container. Backup adalah salinan di tempat lain."],
+["Kamu mengubah nilai environment variable. Mengapa docker restart tidak cukup?",["restart menghapus semua variable","Nilainya dibaca saat container dibuat","restart hanya berlaku untuk image"],1,"Buat container baru, atau jalankan docker compose up -d."],
+["POSTGRES_PASSWORD diganti, tetapi password lama masih berlaku. Mengapa?",["Variable itu hanya dipakai saat volume masih kosong","PostgreSQL mengabaikan semua variable","Password baru butuh port baru"],0,"Password sudah tersimpan di database dalam volume, sehingga harus diubah di database."],
+["Aplikasi dan database berjalan di dua container dalam satu network. Alamat database mana yang benar?",["localhost:5432","127.0.0.1:5432","toko-db:5432"],2,"Di dalam container, localhost adalah container itu sendiri. Pakai nama container."],
+["Mengapa network buatan sendiri lebih baik daripada network bawaan?",["Network bawaan tidak punya internet","Nama container bisa dipakai sebagai alamat","Network buatan membuka semua port"],1,"Network bawaan bernama bridge tidak menerjemahkan nama container."],
+["Apa beda RUN dan CMD di Dockerfile?",["RUN saat image dibuat, CMD saat container dimulai","RUN saat container dimulai, CMD saat image dibuat","RUN untuk root, CMD untuk pengguna biasa"],0,"Pemasangan library memakai RUN. Perintah untuk memulai aplikasi memakai CMD."],
+["Dockerfile memuat EXPOSE 3000, tetapi aplikasi tidak bisa dibuka dari laptop. Apa yang kurang?",["Baris WORKDIR","Pilihan -p saat menjalankan","Tag pada image"],1,"EXPOSE hanya catatan. Yang membuka port adalah -p, atau ports di Compose."],
+["Mengapa package.json disalin dan npm install dijalankan sebelum server.js disalin?",["Agar server.js tidak masuk ke image","Agar aplikasi berjalan sebagai root","Agar library tidak dipasang ulang setiap kode berubah"],2,"Begitu satu layer berubah, semua layer sesudahnya dibuat ulang. Taruh yang jarang berubah di atas."],
+["Baris pertama menyalin .env, baris berikutnya menghapusnya. Apakah password aman?",["Tidak, isinya masih ada di layer sebelumnya","Ya, karena filenya sudah dihapus","Ya, asalkan image diberi tag baru"],0,"Rahasia tidak boleh masuk ke image sama sekali. Jika sudah dibagikan, ganti rahasianya."],
+["Apa guna .dockerignore?",["Mengabaikan error saat membangun","Mencegah file tertentu ikut ke build context","Menghapus image yang tidak dipakai"],1,".env, .git, dan node_modules tidak perlu ikut. .gitignore tidak dibaca Docker."],
+["Di Compose, service database bernama db. Bagaimana aplikasi menghubunginya?",["Lewat alamat IP laptop","Lewat localhost","Lewat nama host db"],2,"Compose membuat network sendiri, dan nama service menjadi nama host."],
+["Perintah mana yang menghapus data database di Compose?",["docker compose down -v","docker compose down","docker compose stop"],0,"-v menghapus volume. Tanpa -v, volume tetap ada."],
+["Kode aplikasi sudah diubah, tetapi docker compose up -d masih menjalankan versi lama. Apa yang ditambahkan?",["--quiet","--build","--wait"],1,"Kode berada di dalam image, jadi image harus dibangun ulang."],
+["Status aplikasi \"Up (unhealthy)\". Apa artinya?",["Prosesnya sudah berhenti","Image-nya rusak saat diunduh","Prosesnya hidup, tetapi pemeriksaannya gagal"],2,"Docker biasa tidak menghidupkan ulang container unhealthy. Restart policy bekerja saat proses berhenti."],
+["Aplikasi gagal karena mulai sebelum PostgreSQL siap. Apa perbaikannya di Compose?",["depends_on dengan condition: service_healthy","Menghapus volume database","Membuka port 5432 ke semua orang"],0,"depends_on yang sederhana hanya menunggu container menyala. Database juga harus punya healthcheck."],
+["Sebuah proyek sedang dimatikan dengan docker compose down. Apa bahaya docker volume prune -a?",["Image proyek itu berganti versi","Volume database proyek itu ikut terhapus","Container proyek itu menyala lagi"],1,"Volume yang sedang tidak dipakai bukan berarti tidak penting. Perintah ini berlaku untuk seluruh komputer."],
+["Disk hampir penuh. Apa yang dilakukan lebih dulu?",["docker volume prune -a -f","Menghapus folder data Docker","docker system df"],2,"Lihat dulu apa yang memakan tempat. Build cache biasanya paling aman dihapus."],
+["Ulangan pelajaran 1: File .env berisi password. Izin mana yang tepat?",["chmod 777 .env","chmod 600 .env","chmod 755 .env"],1,"600 berarti hanya pemilik yang boleh membaca dan menulis."],
+["Ulangan pelajaran 1: Healthcheck menjalankan sebuah perintah dan mendapat exit code 1. Apa artinya?",["Pemeriksaan gagal","Pemeriksaan berhasil","Pemeriksaan masih berjalan"],0,"Exit code 0 berarti berhasil. Selain itu berarti gagal."],
+["Ulangan pelajaran 3: curl ke localhost:3000 menjawab \"Could not connect to server\". Apa yang paling mungkin?",["Aplikasi menjawab dengan status 500","Nama domainnya salah dieja","Tidak ada yang menunggu di port itu"],2,"Jika aplikasinya di container, periksa apakah container hidup dan port-nya dibuka dengan -p."],
+["Ulangan pelajaran 3: Aplikasi menjawab status 503. Apa yang sudah pasti?",["Permintaanmu sampai ke server","Container-nya sudah dihapus","Port-nya belum dibuka"],0,"Status code hanya ada jika ada yang menjawab. Langkah berikutnya adalah membaca log."]
+]
+</script>
+</section>
+
+<section id="sumber"><h2>Sumber dan lanjutan</h2>
+<p>Kerjakan <a href="https://docs.docker.com/learn/paths/get-started-with-docker-containers/">Docker, Get started with Docker containers</a>, empat panduan singkat dari pembuat Docker. Untuk membuat image yang lebih kecil dan lebih cepat dibangun, lanjutkan ke <a href="https://docs.docker.com/learn/paths/build-and-share-your-own-images/">Build and share your own images</a> dan <a href="https://docs.docker.com/build/building/best-practices/">Building best practices</a>. Semuanya berbahasa Inggris.</p>
+<p>Ringkasan untuk dibuka sambil bekerja: <a href="../index.html#l4">Lembar Ringkasan Perintah Docker</a>.</p>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+<nav class="pager" aria-label="Pindah pelajaran">
+<a href="../index.html#p4"><span>Sebelumnya</span>4. HTML dan CSS dasar</a>
+<a href="../index.html#p6"><span>Berikutnya</span>6. TypeScript dasar</a>
+</nav>
+</div>
+</article>
+</body>
+</html>
