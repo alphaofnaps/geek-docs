@@ -41,7 +41,7 @@ FROM order_items WHERE product_id = $1</pre>
 <tr class="ideal"><td><b>Index pada kolom yang dicari</b></td><td>Satu perintah, tanpa mengubah kode. Hanya baris yang cocok yang dibaca.</td><td>Setiap penulisan sedikit lebih berat, dan index memakai ruang</td><td><b>Pilihan ideal</b>: yang dicari kurang dari 1% tabel</td></tr>
 <tr><td><b>Index di semua kolom</b></td><td>Terasa aman, dan tidak perlu berpikir query mana yang butuh</td><td>Semua penulisan jauh lebih lambat, banyak index tidak pernah dipakai, dan index per kolom tetap tidak cocok untuk banyak query</td><td>Tidak. Pasang untuk query yang ada.</td></tr>
 <tr><td><b>Cache</b></td><td>Jawaban yang sama tidak dihitung ulang</td><td>Data bisa basi, ada sistem atau kode tambahan yang dijaga, dan permintaan pertama tetap lambat</td><td>Belum perlu, dan menyembunyikan query yang bisa diperbaiki</td></tr>
-<tr><td><b>Partisi tabel</b></td><td>Tabel dipecah menurut tanggal, sehingga data lama mudah dilepas</td><td>Tabel harus dibuat ulang, dan query tanpa tanggal tetap membuka semua pecahannya</td><td>Tidak cocok: "Terjual" menghitung sepanjang waktu. Dibahas di <a href="../index.html#p46">pelajaran 46</a>.</td></tr>
+<tr><td><b>Partisi tabel</b></td><td>Tabel dipecah menurut tanggal, sehingga data lama mudah dilepas</td><td>Tabel harus dibuat ulang, dan query tanpa tanggal tetap membuka semua pecahannya</td><td>Tidak cocok: "Terjual" menghitung sepanjang waktu. Dibahas di <a href="46-keputusan-sharding.html">pelajaran 46</a>.</td></tr>
 <tr><td><b>Server lebih besar</b></td><td>Cepat dilakukan tanpa mengubah kode</td><td>Tagihan naik setiap bulan, dan setiap hitungan tetap membaca 500.000 baris</td><td>Dalam uji, CPU dua kali lipat menurunkan p99 katalog dari 3,8 menjadi 1,0 detik. Masih dua kali di atas target.</td></tr>
 </table></div>
 <p>Untuk memilih, ajukan tiga pertanyaan:</p>
@@ -501,7 +501,7 @@ halaman 2 dengan keyset:            249996, 249995, 249994, 249993</pre>
 <li><b>Bandingkan, lalu putuskan.</b> Jika tidak ada bedanya, hapus index itu.</li>
 </ol>
 <p>Jumlah blok lebih bisa dipercaya daripada milidetik. Waktunya berubah tergantung kesibukan mesin, dan query pertama lebih lambat karena datanya belum ada di memori. Dari 3.187 blok menjadi 95 blok adalah perbaikan di mesin mana pun.</p>
-<p>Langkah kelima bisa memakai <code>pgbench</code>, alat uji yang ikut terpasang bersama PostgreSQL. Kamu mencobanya di <a href="#praktik">Praktik</a>. Alat itu menguji database saja. Halaman utuh diuji di <a href="../index.html#p30">pelajaran 30</a>.</p>
+<p>Langkah kelima bisa memakai <code>pgbench</code>, alat uji yang ikut terpasang bersama PostgreSQL. Kamu mencobanya di <a href="#praktik">Praktik</a>. Alat itu menguji database saja. Halaman utuh diuji di <a href="30-load-testing.html">pelajaran 30</a>.</p>
 <h4>Hasil untuk toko</h4>
 <p>Kami mengirim campuran halaman yang sama ke empat keadaan: halaman depan, halaman produk, dan katalog. Beban 19 permintaan per detik adalah malam biasa. Beban 280 per detik adalah puncak promo kecil.</p>
 <div class="scroll"><table>

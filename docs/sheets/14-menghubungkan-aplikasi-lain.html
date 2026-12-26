@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Menghubungkan aplikasi lain · Lembar Ringkasan</title>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/site.js"></script>
+</head>
+<body class="sheet">
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Lembar Ringkasan · Dari pelajaran <a href="../lessons/53-oauth-dan-login-dengan-google.html">53. OAuth dan login dengan Google</a>, <a href="../lessons/54-websocket.html">54. WebSocket</a>, <a href="../lessons/55-graphql.html">55. GraphQL</a>, <a href="../lessons/56-grpc.html">56. gRPC</a></div>
+<h1>Menghubungkan aplikasi lain</h1>
+<p class="meta">Dipakai saat memeriksa OAuth, koneksi langsung, batas query, dan perubahan kontrak. Ganti nama dan alamat di contoh dengan milikmu. Klik judul bagian untuk membuka penjelasannya.</p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="izin"><h2><a href="../lessons/53-oauth-dan-login-dengan-google.html#k-arah">OAuth: pilih alurnya</a></h2>
+<ul class="checklist">
+<li>Aplikasi mewakili dirinya sendiri, misalnya sistem kurir: <a href="../lessons/53-oauth-dan-login-dengan-google.html#k-mesin">client credentials</a>.</li>
+<li>Aplikasi mewakili seorang pengguna: <a href="../lessons/53-oauth-dan-login-dengan-google.html#k-code">authorization code</a> dengan <a href="../lessons/53-oauth-dan-login-dengan-google.html#k-pkce">PKCE</a>.</li>
+<li>Toko perlu tahu siapa orangnya, misalnya "Masuk dengan Google": <a href="../lessons/53-oauth-dan-login-dengan-google.html#k-oidc">OpenID Connect</a>.<span class="warning"><b>Hati-hati:</b> Access token bukan bukti login. Jangan memakai alur <code>implicit</code> atau <code>password</code>.</span></li>
+</ul>
+</section>
+
+<section id="mitra"><h2><a href="../lessons/53-oauth-dan-login-dengan-google.html#k-scope">OAuth: sebelum aplikasi luar disambungkan</a></h2>
+<ul class="checklist">
+<li>Scope ditulis dari pekerjaannya dan sekecil mungkin. Setiap query tetap <a href="../lessons/53-oauth-dan-login-dengan-google.html#k-periksa">menyaring menurut pemilik token</a>.</li>
+<li><a href="../lessons/53-oauth-dan-login-dengan-google.html#k-state">Redirect URI</a> didaftarkan dulu dan dibandingkan sama persis, tanpa pola <code>*</code>.</li>
+<li><code>state</code> cocok dengan yang disimpan di browser itu, PKCE memakai <code>S256</code>, dan code hanya berlaku sekali.</li>
+<li>Aplikasi HP dan browser <a href="../lessons/53-oauth-dan-login-dengan-google.html#k-pihak">tidak diberi client secret</a>. <a href="../lessons/53-oauth-dan-login-dengan-google.html#k-token">Refresh token</a> diganti setiap kali dipakai, satu penukaran pada satu waktu.</li>
+<li>Database hanya menyimpan <a href="../lessons/53-oauth-dan-login-dengan-google.html#k-simpan">hash token</a>.<span class="warning"><b>Hati-hati:</b> Token di alamat, log, atau <code>localStorage</code> bisa dipakai siapa pun yang menemukannya.</span></li>
+<li><a href="../lessons/53-oauth-dan-login-dengan-google.html#k-izin">Halaman izin</a> dicoba di browser sungguhan, dan <a href="../lessons/53-oauth-dan-login-dengan-google.html#k-cabut">cara mencabut akses</a> sudah dicoba.</li>
+</ul>
+</section>
+
+<section id="google"><h2><a href="../lessons/53-oauth-dan-login-dengan-google.html#k-idtoken">Masuk dengan Google</a></h2>
+<ul class="checklist">
+<li>Periksa ID token: tanda tangan, <code>iss</code>, <code>aud</code>, <code>exp</code>, dan <code>nonce</code>. Uji juga dengan token yang cacat.</li>
+<li>Kenali orang lewat <a href="../lessons/53-oauth-dan-login-dengan-google.html#k-akun"><code>sub</code></a>, bukan email. Jika emailnya sudah ada di toko, minta login dengan password dulu.<span class="warning"><b>Hati-hati:</b> Menyambungkan akun hanya karena emailnya sama bisa membuka akun orang lain.</span></li>
+</ul>
+</section>
+
+<section id="coba-izin"><h2><a href="../lessons/53-oauth-dan-login-dengan-google.html#k-mesin">Mencoba dan mencabut izin</a></h2>
+<table class="commands">
+<tr><td><code>curl -sS -K kurir.conf https://<wbr>toko.example.com<wbr>/oauth/token -d grant_type=client_credentials -d scope=shipments:read</code></td><td>Minta token. <code>kurir.conf</code> berizin 600 dan berisi <code>user = "ID:RAHASIA"</code></td></tr>
+<tr><td><code>curl -sS -K token.conf https://<wbr>toko.example.com<wbr>/partner/shipments</code></td><td>Pakai token. <code>token.conf</code> berisi <code>header = "Authorization: Bearer TOKEN"</code>, juga berizin 600</td></tr>
+<tr><td><samp>401 invalid_token</samp></td><td><a href="../lessons/53-oauth-dan-login-dengan-google.html#k-periksa">Token tidak diterima</a>. Minta yang baru</td></tr>
+<tr><td><samp>403 insufficient_scope</samp></td><td>Token sah, tetapi scope-nya kurang</td></tr>
+<tr><td><code>UPDATE oauth_clients SET is_active = false WHERE id = 'kurir-sistem';</code></td><td><a href="../lessons/53-oauth-dan-login-dengan-google.html#k-cabut">Cabut satu aplikasi</a> saat itu juga. Data yang sudah diambilnya tetap ada di sana</td></tr>
+</table>
+</section>
+
+<section id="koneksi"><h2><a href="../lessons/54-websocket.html#k-empat">Koneksi langsung: pilih caranya</a></h2>
+<ul class="checklist">
+<li>Terlambat beberapa detik tidak apa-apa: polling. Coba ini dulu.</li>
+<li>Kabar hanya dari server ke browser: SSE lewat <a href="../lessons/54-websocket.html#k-http2">HTTP/2</a>. Di HTTP/1.1, tab ketujuh tidak terbuka.</li>
+<li>Kedua pihak sering mengirim, misalnya chat: <a href="../lessons/54-websocket.html#k-websocket">WebSocket</a>.</li>
+</ul>
+</section>
+
+<section id="periksa-koneksi"><h2><a href="../lessons/54-websocket.html#k-daftar">Koneksi langsung: sebelum dirilis</a></h2>
+<ul class="checklist">
+<li><a href="../lessons/54-websocket.html#k-login">Login diperiksa</a> sebelum data pertama, lalu berkala tanpa memperpanjang session. Tidak ada token di alamat.</li>
+<li>WebSocket: cocokkan <code>Origin</code> dengan daftar pasti.<span class="warning"><b>Hati-hati:</b> CORS tidak melindungi WebSocket. Tanpa ini, halaman lain bisa membaca data lewat browser staf.</span></li>
+<li>Ada <a href="../lessons/54-websocket.html#k-detak">detak</a> yang terlihat halaman, dan layar mengaku saat terputus.</li>
+<li><a href="../lessons/54-websocket.html#k-ulang">Menyambung ulang</a> dengan jeda acak. <code>EventSource</code> menyerah setelah status selain 200, jadi periksa <code>CLOSED</code>.</li>
+<li>Koneksi baru mendapat <a href="../lessons/54-websocket.html#k-kejar">keadaan lengkap</a>: daftarkan layar dulu, baru baca datanya.</li>
+<li>Umumkan setelah commit, dan <a href="../lessons/54-websocket.html#k-pubsub">kabari semua aplikasi</a>, bukan hanya yang menerima perubahan.</li>
+<li>Ada batas <a href="../lessons/54-websocket.html#k-batas">per orang dan per aplikasi</a>, dan <a href="../lessons/54-websocket.html#k-lambat">penerima lambat</a> diputus.</li>
+<li><a href="../lessons/54-websocket.html#k-rilis">Saat rilis</a>, putuskan koneksi setelah server depan berhenti mengirim yang baru. <a href="../lessons/54-websocket.html#k-pantau">Alert</a> berbunyi jika jumlah layar jatuh.</li>
+</ul>
+</section>
+
+<section id="coba-koneksi"><h2><a href="../lessons/54-websocket.html#k-buka">Mencoba koneksi langsung</a></h2>
+<table class="commands">
+<tr><td><code>curl -N -i -b cookie-gudang https://<wbr>admin.toko.example.com<wbr>/admin/orders/stream</code></td><td>Lihat kabar SSE begitu datang. Berhenti dengan Ctrl + C</td></tr>
+<tr><td><code>docker compose exec rabbitmq rabbitmqctl -q list_queues -p shop name consumers</code></td><td>Harus ada <a href="../lessons/54-websocket.html#k-pubsub">satu queue <code>live.</code></a> untuk setiap aplikasi</td></tr>
+<tr><td><samp>101</samp></td><td>Handshake WebSocket diterima. <code>401</code>: belum login. <code>403</code>: asalnya ditolak</td></tr>
+</table>
+</section>
+
+<section id="query"><h2><a href="../lessons/55-graphql.html#k-batas">GraphQL: batas query dan hak akses</a></h2>
+<ul class="checklist">
+<li>Sebelum database disentuh: body 10.000 byte, 1.000 token, 8 tingkat, dan biaya 1.000 (angka contoh).</li>
+<li><a href="../lessons/55-graphql.html#k-halaman">Setiap daftar</a> punya batas, misalnya <code>first</code> 1 sampai 50.</li>
+<li>Waktu 3 detik dipasang di aplikasi dan di database (<code>statement_timeout</code>). Tanpa yang kedua, query tetap berjalan.</li>
+<li>Jika pemakainya hanya aplikasimu, terima query yang terdaftar saja.</li>
+<li>Periksa <a href="../lessons/55-graphql.html#k-akses">hak akses</a> di fungsi yang membaca datanya.<span class="warning"><b>Hati-hati:</b> Menjaga satu pintu tidak cukup. Field yang sama bisa dicapai lewat jalan lain.</span></li>
+<li>Buat <a href="../lessons/55-graphql.html#k-n1">DataLoader</a> baru untuk setiap request, agar data satu pelanggan tidak terkirim ke pelanggan lain.</li>
+<li>Status 200 belum berarti berhasil: <a href="../lessons/55-graphql.html#k-error">periksa <code>errors</code></a>.</li>
+<li><a href="../lessons/55-graphql.html#k-pantau">Catat nama operasi</a>, kode error, biaya, dan jumlah query. Jangan mencatat variabelnya.</li>
+</ul>
+</section>
+
+<section id="kontrak"><h2><a href="../lessons/56-grpc.html#k-aman">Mengubah kontrak: aman atau merusak?</a></h2>
+<table class="commands">
+<tr><td>Menambah field di jawaban</td><td>Aman untuk REST, GraphQL, dan gRPC</td></tr>
+<tr><td>Menambah isian permintaan</td><td>Aman jika boleh kosong, <a href="../lessons/55-graphql.html#k-berubah">merusak jika wajib</a></td></tr>
+<tr><td>Mengganti nama field</td><td>Merusak REST dan GraphQL. Di gRPC aman jika nomor dan tipenya tetap</td></tr>
+<tr><td>Menghapus field atau mengubah tipenya</td><td>Merusak semuanya</td></tr>
+<tr><td>Mengubah satuan, nama tetap</td><td>Merusak. Hanya <a href="../lessons/56-grpc.html#c-openapi">contoh berisi angka</a> yang bisa menangkapnya</td></tr>
+<tr><td>Memakai ulang nomor field gRPC</td><td><span class="warning"><b>Hati-hati:</b> Data salah terbaca tanpa error. Cadangkan dengan <code>reserved</code>.</span></td></tr>
+</table>
+<ul class="checklist">
+<li>Urutan aman: <a href="../lessons/56-grpc.html#c-ci">tambah yang baru, pindahkan pemakai, hapus yang lama</a>. Di GraphQL, tandai dulu dengan <a href="../lessons/55-graphql.html#k-berubah"><code>@deprecated</code></a>.</li>
+</ul>
+</section>
+
+<section id="ci"><h2><a href="../lessons/56-grpc.html#k-ci">Memeriksa kontrak sebelum digabung</a></h2>
+<table class="commands">
+<tr><td><code>git show origin/main:docs/warehouse.yaml &gt; old.yaml</code></td><td><a href="../lessons/56-grpc.html#c-openapi">OpenAPI</a>: ambil kontrak lama. Salin yang baru ke <code>new.yaml</code></td></tr>
+<tr><td><code>docker run --rm -v "$PWD":/work:ro -w /work tufin/oasdiff:v1.46.0 breaking --fail-on ERR old.yaml new.yaml</code></td><td>Bandingkan. Gagal jika ada yang merusak</td></tr>
+<tr><td><code>node src/graphql/check-schema.ts lama.graphql baru.graphql documents.json</code></td><td><a href="../lessons/55-graphql.html#k-berubah">GraphQL</a>: gagal jika query di HP pelanggan rusak</td></tr>
+<tr><td><code>npx buf breaking --against '.git#branch=main'</code></td><td>gRPC: bandingkan <code>.proto</code> dengan <code>main</code>. Pakai aturan <code>FILE</code></td></tr>
+</table>
+</section>
+
+<section id="panggil"><h2><a href="../lessons/56-grpc.html#k-deadline">Memanggil layanan lain</a></h2>
+<ul class="checklist">
+<li>Setiap panggilan punya batas waktu, dan sudah diputuskan apa yang terjadi sesudahnya. Bawaan gRPC tanpa batas.</li>
+<li>Jawaban diperiksa sebelum dipakai. Di gRPC, <a href="../lessons/56-grpc.html#k-proto"><code>optional</code></a> mencegah angka yang tidak dikirim terbaca 0.</li>
+<li>Ulangi hanya <a href="../lessons/56-grpc.html#k-status"><code>UNAVAILABLE</code></a>, dan hanya untuk panggilan yang tidak mengubah data.</li>
+<li>Grafik error menghitung <code>grpc-status</code>, karena status HTTP-nya tetap 200. <a href="../lessons/56-grpc.html#k-beban">Beban dibagi</a> per panggilan, bukan per koneksi.</li>
+</ul>
+<table class="commands">
+<tr><td><code>grpcurl -plaintext -import-path proto -proto warehouse/v1/<wbr>picking.proto -H "authorization: Bearer $SHOP_KEY" -d '{"order_id":249967}' localhost:50051 warehouse.v1.<wbr>PickingService/<wbr>WatchOrder</code></td><td><a href="../lessons/56-grpc.html#k-debug">Panggil gRPC</a> dari terminal, isinya ditulis sebagai JSON. <code>localhost</code> bukan laptopmu jika <code>grpcurl</code> berjalan di container</td></tr>
+</table>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+</div>
+</article>
+</body>
+</html>
