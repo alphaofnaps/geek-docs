@@ -105,6 +105,12 @@ Ditulis sebagai JSON di dalam `<section id="kuis">`:
 - Setiap angka kinerja menyebut asalnya: diukur (beserta lingkungannya) atau estimasi cerita.
 - Tautan sumber dibuka dulu sebelum dicantumkan, dan sumbernya gratis serta tepercaya.
 
+## Praktik
+
+- Satu folder mandiri per Praktik, `docs/practice/NN-nama/`, dengan arsip `NN-nama.tar.gz` di sebelahnya. Arsip dibuat dengan `just pack`, tidak dengan tangan. **[otomatis]** untuk arsip yang belum ada, berbeda dari foldernya, atau memuat alamat di luar foldernya.
+- Perintah unduh selalu berbentuk seperti di README. `mkdir` di depannya gagal jika nama itu sudah ada, sehingga tidak ada yang diunduh atau ditimpa, dan `cd` tidak masuk ke folder lama. **[otomatis]**
+- Halaman menjelaskan apa yang dilakukan jika `mkdir` gagal atau unduhan terputus.
+
 ## Data dan keamanan
 
 - Semua orang dan data fiktif. Email memakai `example.com` dan nomor HP berpola `0000-0000-0001`, termasuk di berkas unduhan. **[otomatis]**
