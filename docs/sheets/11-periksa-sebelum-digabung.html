@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Periksa sebelum digabung · Lembar Ringkasan</title>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/site.js"></script>
+</head>
+<body class="sheet">
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Lembar Ringkasan · Dari pelajaran <a href="../lessons/21-code-review.html">21. Code review</a>, <a href="../lessons/36-keamanan-dasar-aplikasi.html">36. Keamanan dasar aplikasi</a>, <a href="../lessons/37-data-sensitif-pelanggan.html">37. Data sensitif pelanggan (mengulang alur)</a>, <a href="../lessons/38-owasp-top-10.html">38. OWASP Top 10</a></div>
+<h1>Periksa sebelum digabung</h1>
+<p class="meta">Dipakai saat meminta dan melakukan code review. Lewati tahap yang tidak disentuh perubahannya. Ganti nomor 214 dan nama di contoh dengan milikmu. Klik judul bagian untuk membuka penjelasannya.</p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="siapkan"><h2><span class="number">1.</span> <a href="../lessons/21-code-review.html#k-kecil">Siapkan pull request</a></h2>
+<ul class="checklist">
+<li>Satu tujuan, utuh, sekitar 100 sampai 200 baris. Pisahkan merapikan dari mengubah perilaku.</li>
+<li><a href="../lessons/21-code-review.html#k-deskripsi">Deskripsi</a>: mengapa, yang berubah, cara mencoba, yang kamu ragukan, dan yang tidak termasuk.</li>
+<li>Baca sendiri dulu di tab Files changed. Pastikan kamu bisa <a href="../lessons/21-code-review.html#k-tanggung">menjelaskan setiap baris</a>, juga yang ditulis AI.</li>
+<li>Pakai alat AI yang disetujui perusahaan.<span class="warning"><b>Hati-hati:</b> Jangan <a href="../lessons/21-code-review.html#k-rahasia">mengirim ke AI</a> password, token, isi <code>.env</code>, atau data pembeli.</span></li>
+</ul>
+</section>
+
+<section id="jalankan"><h2><span class="number">2.</span> <a href="../lessons/21-code-review.html#k-jalankan">Ambil dan jalankan</a></h2>
+<table class="commands">
+<tr><td><code>git fetch origin pull/214/head:pr-214</code></td><td>Ambil pull request 214. Commit dulu pekerjaanmu sendiri</td></tr>
+<tr><td><code>git switch pr-214</code></td><td>Pindah ke kodenya</td></tr>
+<tr><td><code>git diff main...pr-214 --stat</code></td><td>Lihat file dan jumlah baris yang berubah<span class="warning"><b>Hati-hati:</b> Jika package.json berubah, baca dulu sebelum npm install.</span></td></tr>
+<tr><td><code>npm run check</code></td><td>Periksa tipe. Fungsi yang dikarang AI ketahuan di sini</td></tr>
+</table>
+<ul class="checklist">
+<li>Coba contoh yang jawabannya kamu hitung sendiri dari spesifikasi. Pakai database latihan, bukan database toko.</li>
+</ul>
+</section>
+
+<section id="perilaku"><h2><span class="number">3.</span> <a href="../lessons/21-code-review.html#k-perilaku">Perilaku dan data</a></h2>
+<ul class="checklist">
+<li><a href="../lessons/21-code-review.html#k-urutan">Urutannya</a>: tujuan, perilaku, data, keamanan, test, kerapian. Masalah besar di awal disampaikan dulu.</li>
+<li>Cocokkan dengan spesifikasi: nol, satu, kosong, tepat di batas, terbesar, dan pilihan yang baru ditambahkan.</li>
+<li>Curigai <code>?? 0</code>, <code>|| 0</code>, <code>return []</code>, dan <code>catch</code> kosong. Kalau ini terjadi, siapa yang tahu?</li>
+<li><a href="../lessons/21-code-review.html#k-data">Kosong tidak dianggap nol</a>. Data lama tetap benar, dan masih terbaca jika kode dikembalikan ke versi lama.</li>
+<li>Beberapa tabel ditulis dalam satu transaction. Dua orang bersamaan aman. Tidak ada query di perulangan.</li>
+</ul>
+</section>
+
+<section id="masukan"><h2><span class="number">4.</span> <a href="../lessons/36-keamanan-dasar-aplikasi.html#k-luar">Data, file, dan alamat dari luar</a></h2>
+<ul class="checklist">
+<li><a href="../lessons/36-keamanan-dasar-aplikasi.html#k-validasi">Validasi di server</a>: sebutkan yang boleh, batasi panjangnya. Isian tersembunyi, cookie, dan header juga dari luar.</li>
+<li>Harga, total, dan ID pelanggan tidak pernah diambil dari kiriman browser.</li>
+<li>Nilai masuk ke SQL lewat <a href="../lessons/36-keamanan-dasar-aplikasi.html#k-parameter">parameter</a> <code>$1</code>. <a href="../lessons/36-keamanan-dasar-aplikasi.html#k-kolom">Nama kolom dan urutan</a> dipilih dari daftar kita sendiri.</li>
+<li>Bagian yang terbuka untuk umum memakai pengguna database dengan <a href="../lessons/36-keamanan-dasar-aplikasi.html#k-hak">hak minimal</a>.</li>
+<li><a href="../lessons/36-keamanan-dasar-aplikasi.html#k-unggah">Jenis file</a> dibaca dari isinya, SVG ditolak, nama dibuat acak, ukuran dan jumlah piksel dibatasi.</li>
+<li><a href="../lessons/36-keamanan-dasar-aplikasi.html#k-ssrf">Alamat yang dibuka server</a> hanya dari daftar host, tanpa pengalihan, dengan batas waktu dan ukuran.</li>
+</ul>
+<table class="commands">
+<tr><td><code>grep -rnE '(SELECT|WHERE|AND|OR|ORDER BY|LIMIT).*\$\{' src</code></td><td><a href="../lessons/36-keamanan-dasar-aplikasi.html#k-cari">Cari SQL yang disambung</a>. Baca tiap hasilnya; sambungan dengan + tidak terlihat</td></tr>
+</table>
+</section>
+
+<section id="browser"><h2><span class="number">5.</span> <a href="../lessons/36-keamanan-dasar-aplikasi.html#k-xss">Halaman di browser</a></h2>
+<ul class="checklist">
+<li>Teks masuk ke HTML lewat <code>escapeHtml</code> atau <code>textContent</code>. Untuk <code>href</code> dan <code>src</code>, pastikan dulu alamatnya <code>https:</code>.</li>
+<li><a href="../lessons/36-keamanan-dasar-aplikasi.html#k-csrf">Permintaan dari situs lain</a> yang mengubah data ditolak. <code>GET</code> tidak mengubah apa pun.</li>
+</ul>
+<table class="commands">
+<tr><td><code>curl -sSI http://localhost:3000/products</code></td><td>Lihat <a href="../lessons/36-keamanan-dasar-aplikasi.html#k-header">header keamanan</a>. <a href="../lessons/36-keamanan-dasar-aplikasi.html#k-csp">CSP</a> untuk skrip tanpa unsafe-inline</td></tr>
+</table>
+</section>
+
+<section id="akses"><h2><span class="number">6.</span> <a href="../lessons/36-keamanan-dasar-aplikasi.html#k-idor">Hak akses</a></h2>
+<ul class="checklist">
+<li>Setiap alamat memeriksa siapa yang meminta, <a href="../lessons/37-data-sensitif-pelanggan.html#k-periksa">perannya</a>, dan pemiliknya di query. ID pelanggan diambil dari session.</li>
+<li>Periksa juga alamat yang mengubah data, unduhan, dan ID di dalam body. Menyembunyikan tombol tidak cukup.</li>
+<li>Milik orang lain dijawab 404. Fitur di luar perannya dijawab 403. Alamat yang mahal punya <a href="../lessons/36-keamanan-dasar-aplikasi.html#k-batas">batas permintaan</a>.</li>
+</ul>
+</section>
+
+<section id="pelanggan"><h2><span class="number">7.</span> <a href="../lessons/37-data-sensitif-pelanggan.html#k-aturan">Data pelanggan</a></h2>
+<ul class="checklist">
+<li>Untuk <a href="../lessons/37-data-sensitif-pelanggan.html#k-seperlunya">isian baru</a>, tanyakan: pekerjaan apa yang gagal tanpanya? Jika tidak ada, jangan diminta.</li>
+<li>Tidak pernah tampil di layar, respons API, atau log: password, OTP, token, nomor kartu lengkap, dan CVV.</li>
+<li>Nomor HP dan email <a href="../lessons/37-data-sensitif-pelanggan.html#k-samar">disamarkan di server</a>. Sebut kolom satu per satu, jangan <code>SELECT *</code>.</li>
+<li>Alamat dan riwayat pesanan hanya untuk <a href="../lessons/37-data-sensitif-pelanggan.html#k-peran">peran terkait</a>, pada pesanan yang ditanganinya.</li>
+<li><a href="../lessons/37-data-sensitif-pelanggan.html#k-catat">Pembukaan data dicatat</a> sebelum datanya dikirim, tanpa isi datanya. Jika gagal dicatat, data tidak keluar.</li>
+<li><a href="../lessons/37-data-sensitif-pelanggan.html#k-keluar">Ekspor</a> hanya berisi baris dan kolom yang perlu. Foto pelanggan disimpan tertutup, lokasinya dibuang.</li>
+<li><a href="../lessons/37-data-sensitif-pelanggan.html#k-uji">Data uji</a> memakai data buatan. <a href="../lessons/37-data-sensitif-pelanggan.html#k-kartu">Kartu</a> diisi di halaman penyedia pembayaran.</li>
+</ul>
+<table class="commands">
+<tr><td><code>docker logs toko-app 2&gt;&amp;1 | grep -cE '0[0-9]{3}-?[0-9]{4}-?[0-9]{2,5}|[^" ]+@[^" ]+'</code></td><td>Hitung baris log yang mirip <a href="../lessons/37-data-sensitif-pelanggan.html#k-keluar">nomor HP atau email</a>. Harus 0; alamat rumah tidak terdeteksi</td></tr>
+</table>
+</section>
+
+<section id="rahasia"><h2><span class="number">8.</span> <a href="../lessons/36-keamanan-dasar-aplikasi.html#k-rahasia">Rahasia dan pesan error</a></h2>
+<table class="commands">
+<tr><td><code>git grep -nE "(KEY|SECRET|PASSWORD|TOKEN) *= *['\"]"</code></td><td>Cari rahasia di kode sekarang. Hasil kosong berarti tidak ada yang cocok</td></tr>
+<tr><td><code>git log --oneline -G "(KEY|SECRET|PASSWORD|TOKEN) *= *['\"]"</code></td><td>Cari di riwayat<span class="warning"><b>Hati-hati:</b> Rahasia yang pernah masuk Git harus diganti.</span></td></tr>
+</table>
+<ul class="checklist">
+<li><a href="../lessons/36-keamanan-dasar-aplikasi.html#k-error">Pesan error</a> lengkap di log, umum di layar. Tanpa potongan query atau stack trace.</li>
+</ul>
+</section>
+
+<section id="library"><h2><span class="number">9.</span> <a href="../lessons/38-owasp-top-10.html#k-pasokan">Library dan setelan</a></h2>
+<table class="commands">
+<tr><td><code>npm view pg repository.url</code></td><td><a href="../lessons/21-code-review.html#k-ai">Cari alamat kode package</a>, lalu cocokkan namanya</td></tr>
+<tr><td><code>npm audit</code></td><td>Periksa celah yang sudah diumumkan</td></tr>
+<tr><td><code>npm audit signatures</code></td><td>Setelah npm ci: periksa <a href="../lessons/38-owasp-top-10.html#k-keaslian">tanda tangan library</a></td></tr>
+</table>
+<ul class="checklist">
+<li>Versi library, image, dan action dikunci. Tanyakan dulu: bisakah ditulis sendiri dalam 20 baris?</li>
+<li><a href="../lessons/38-owasp-top-10.html#k-setelan">Setelan, port, dan halaman baru</a> bawaannya tertutup. Rahasia staging dan production berbeda.</li>
+</ul>
+</section>
+
+<section id="salahguna"><h2><span class="number">10.</span> <a href="../lessons/38-owasp-top-10.html#k-daftar">Penyalahgunaan dan kegagalan</a></h2>
+<ul class="checklist">
+<li>Menyentuh uang, stok, akun, atau data? Tulis <a href="../lessons/38-owasp-top-10.html#k-desain">cara menyalahgunakannya</a> dan buat test-nya.</li>
+<li><a href="../lessons/38-owasp-top-10.html#k-keaslian">Keaslian</a> data dari luar diperiksa, bukan hanya bentuknya. Kabar pembayaran harus bertanda tangan sah.</li>
+<li>Penolakan baru <a href="../lessons/38-owasp-top-10.html#k-catat">tercatat</a> sebagai kejadian keamanan, dengan ID, tanpa data pribadi.</li>
+<li>Di setiap <a href="../lessons/38-owasp-top-10.html#k-error"><code>catch</code></a>, pemeriksaan yang gagal berarti "tidak boleh". Koneksi yang dipinjam dikembalikan di <code>finally</code>.</li>
+</ul>
+</section>
+
+<section id="test"><h2><span class="number">11.</span> <a href="../lessons/21-code-review.html#k-test">Test dan kerapian</a></h2>
+<ul class="checklist">
+<li>Rusak kodenya: harus ada test yang merah. Angka harapannya ditulis dari spesifikasi, bukan dari hasil kode.</li>
+<li>Cari <code>skip</code> dan test yang dihapus. Celah yang ditutup <a href="../lessons/36-keamanan-dasar-aplikasi.html#k-uji">disimpan sebagai test</a>.<span class="warning"><b>Hati-hati:</b> Uji serangan hanya di sistem sendiri, di laptop atau staging.</span></li>
+<li><a href="../lessons/21-code-review.html#k-rapi">Kerapian</a>: nama jelas, tanpa <code>any</code>, sisa <code>console.log</code>, atau fungsi yang sudah ada di tempat lain.</li>
+</ul>
+</section>
+
+<section id="komentar"><h2><span class="number">12.</span> <a href="../lessons/21-code-review.html#k-komentar">Komentari dan gabungkan</a></h2>
+<ul class="checklist">
+<li>Sebut masalahnya, buktinya, alasannya, dan langkah berikutnya. Bicarakan kodenya, bukan orangnya.</li>
+<li>Beri <a href="../lessons/21-code-review.html#k-wajib">tanda</a>: Wajib, Saran, Pertanyaan, atau Bagus. Hanya Wajib dan Pertanyaan yang menahan penggabungan.</li>
+<li>Tutup dengan Approve atau Request changes. Penulis <a href="../lessons/21-code-review.html#k-masukan">menjawab setiap komentar</a>.</li>
+<li><a href="../lessons/21-code-review.html#k-gabung">Boleh digabung</a> jika semua test lulus, disetujui satu orang lain (bukan AI), Wajib selesai, dan Pertanyaan terjawab.</li>
+<li>Berubah sesudah disetujui? Minta diperiksa lagi. Penulis menggabungkan, lalu melihat hasilnya sesudah dirilis.</li>
+</ul>
+</section>
+
+<section id="bocor"><h2><span class="number">13.</span> <a href="../lessons/37-data-sensitif-pelanggan.html#k-lapor">Jika data pelanggan bocor</a></h2>
+<ul class="checklist">
+<li>Catat jamnya, hentikan, simpan bukti di tempat tertutup, tentukan siapa yang terdampak, lalu catat semua langkah.</li>
+<li>Kirim pemberitahuan tertulis ke pemilik data dan lembaga, paling lambat 3 x 24 jam (UU 27/2022 Pasal 46).<span class="warning"><b>Hati-hati:</b> Kirim satu per satu. Satu email untuk semua membocorkan data sekali lagi.</span></li>
+</ul>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+</div>
+</article>
+</body>
+</html>
