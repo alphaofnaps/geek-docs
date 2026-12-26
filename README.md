@@ -11,7 +11,7 @@ Situs kursus berbahasa Indonesia: HTML, CSS, dan JavaScript biasa, tanpa langkah
 | `docs/assets/` | Satu stylesheet dan satu skrip untuk semua halaman |
 | `docs/lessons/NN-nama.html` | Satu pelajaran, misalnya `29-cache.html` |
 | `docs/sheets/NN-nama.html` | Satu Lembar Ringkasan, misalnya `01-perintah-linux.html` |
-| `docs/practice/NN-nama/` | Isi satu Praktik; `NN-nama.tar.gz` di sebelahnya adalah unduhannya, dibuat oleh `just pack` |
+| `docs/practice/` | Folder unduhan Praktik dan data latihan |
 | `tools/syllabus.json` | Urutan, judul, Prasyarat, dan nama berkas setiap halaman |
 | `tools/pack.py` | Pembuat arsip unduhan Praktik |
 | `tools/check.py` | Pemeriksa situs; ujinya di `tools/tests/` |
