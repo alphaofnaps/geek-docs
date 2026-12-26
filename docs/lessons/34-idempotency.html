@@ -473,6 +473,7 @@ export async function submitOrder(order) {
   return answer;
 }</pre>
 <p>Key dibuat sekali dan disimpan di <code>sessionStorage</code>, jadi ia bertahan saat halaman dimuat ulang. Key baru dihapus setelah hasilnya pasti. Pesanan berikutnya, walaupun isinya sama, mendapat key baru. <code>crypto.randomUUID()</code> hanya tersedia di halaman HTTPS dan di <code>localhost</code>. Kalau formulirnya harus jalan tanpa JavaScript, server menaruh UUID di isian tersembunyi saat menampilkan halaman.</p>
+<p>Batasnya: dua tab yang dibuka sendiri-sendiri punya dua key, jadi hasilnya tetap dua pesanan. Server tidak bisa membedakannya dari pembeli yang memang ingin memesan dua kali. Untuk keadaan itu cukup tampilkan pertanyaan, misalnya "Kamu baru saja memesan barang yang sama. Pesan lagi?", dan jangan menolaknya diam-diam.</p>
 <h4>Menyimpan key bersama pesanannya</h4>
 <pre>CREATE TABLE idempotency_keys (
   key          uuid PRIMARY KEY,
