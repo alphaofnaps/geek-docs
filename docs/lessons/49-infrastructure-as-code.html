@@ -1,0 +1,975 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>49. Infrastructure as Code: server yang bisa dibuat siapa saja</title>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/site.js"></script>
+</head>
+<body>
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Babak 3: Penjual nasional · Pelajaran 49 · Peran Utama: DevOps</div>
+<h1>Infrastructure as Code: server yang bisa dibuat siapa saja</h1>
+<p class="meta">Buka lagi bila perlu: <a href="02-git.html">2. Git</a>, <a href="17-menyiapkan-server.html">17. Menyiapkan server</a>, <a href="48-backup-sistem.html">48. Backup sistem</a></p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="kasus"><h2>Kasus</h2>
+<p>Senin setelah <a href="48-backup-sistem.html#k-latihan">latihan pemulihan</a> yang gagal. Datanya selamat, tetapi toko baru hidup setelah 6 jam 10 menit, padahal targetnya 4 jam. Satu baris menghabiskan separuh waktunya: menyiapkan server, 3 jam 15 menit. Dimas berkali-kali berhenti untuk bertanya, dan Bayu menjawab dari ingatan.</p>
+<ul class="talk">
+<li><b>Dimas</b><span>Panduannya bilang "siapkan server seperti biasa". Biasanya itu bagaimana? Kita tulis semua saja, atau saya buatkan skrip.</span></li>
+<li><b>Bayu</b><span>Catatan tahun pertama masih ada. Setelah itu saya sering mengubah sesuatu tengah malam, dan lupa mencatatnya. Kalau saya tidak ada, bagaimana?</span></li>
+<li><b>Sari</b><span>Jadi masalahnya bukan servernya hilang, tetapi tidak ada yang tahu server yang benar itu seperti apa?</span></li>
+<li><b>Bu Ratna</b><span>Berapa biayanya supaya tidak bergantung pada satu orang?</span></li>
+</ul>
+<p>Tugasmu bersama Bayu: memindahkan setelan server dari ingatannya ke Git, dalam bentuk yang bisa dijalankan komputer. Lalu Dimas mengulang latihannya tanpa boleh bertanya.</p>
+<p class="note"><b>Angka latihan</b>: estimasi cerita, dari pelajaran 48.</p>
+</section>
+
+<section id="pilihan"><h2>Pilihan yang tersedia</h2>
+<p>Ini cara yang biasa dipakai agar server bisa dibuat lagi, diurutkan kira-kira dari yang paling mudah dimulai. Baris hijau adalah pilihan ideal untuk kasus ini.</p>
+<div class="scroll"><table>
+<tr><th>Pilihan</th><th>Alasan dipilih</th><th>Konsekuensi</th><th>Di kasus ini</th></tr>
+<tr><td><b>Catatan langkah manual</b></td><td>Tidak butuh alat baru, dan siapa pun bisa membacanya</td><td>Bergantung pada ketelitian orang. Catatan tidak ikut berubah saat server diubah.</td><td>Sudah ada sejak <a href="17-menyiapkan-server.html#k-catatan">pelajaran 17</a>. Dicoba pertama, dilengkapi.</td></tr>
+<tr><td><b>Skrip bash</b></td><td>Cepat, dan semua orang di tim mengenalnya</td><td>Tidak tahu keadaan server. Dijalankan dua kali, hasilnya bisa berbeda atau gagal di tengah.</td><td>Dicoba kedua</td></tr>
+<tr><td><b>Image server siap pakai</b></td><td>Server baru langsung berisi, jadi menyala dalam hitungan menit</td><td>Image harus dibangun ulang untuk setiap pembaruan. Tetap butuh cara membuat server, jaringan, dan firewallnya.</td><td>Belum perlu. Berguna jika server sering ditambah otomatis.</td></tr>
+<tr class="ideal"><td><b>OpenTofu atau Terraform untuk server, ditambah penyiapan yang bisa diulang lewat cloud-init atau Ansible</b></td><td>Keadaan yang benar tertulis di Git, bisa direview, dan bisa dibandingkan dengan kenyataan</td><td>Alat baru yang harus dipelajari. Ada file state yang harus dijaga. Perubahan yang salah bisa menghapus server.</td><td><b>Pilihan ideal</b>: alatnya gratis, biayanya kira-kira dua minggu kerja Bayu</td></tr>
+<tr><td><b>Platform terkelola</b></td><td>Penyedia yang mengurus servernya, kamu cukup mengirim aplikasi</td><td>Tagihan biasanya lebih besar, dan pindah penyedia lebih sulit. Setelannya sendiri tetap perlu dicatat sebagai kode.</td><td>Masuk akal untuk tim tanpa DevOps. Di sini berarti memindahkan seluruh toko.</td></tr>
+</table></div>
+<p>Untuk memilih, ajukan empat pertanyaan:</p>
+<ol>
+<li>Bisakah orang lain membuat server yang sama tanpa bertanya?</li>
+<li>Kalau dijalankan dua kali, apakah hasilnya tetap sama?</li>
+<li>Bisakah kita melihat akibat sebuah perubahan <b>sebelum</b> terjadi?</li>
+<li>Kalau seseorang mengubah server dengan tangan, apakah ketahuan?</li>
+</ol>
+<p class="note"><b>Infrastructure as Code</b> (IaC): menulis server, jaringan, dan setelannya sebagai file teks yang dijalankan alat, bukan dibuat dengan klik dan ketikan. <b>Dua minggu kerja</b>: estimasi cerita.</p>
+</section>
+
+<section id="coba"><h2>Coba yang termurah dulu</h2>
+<h3 id="c-catatan">Melengkapi catatan</h3>
+<p>Bayu menghabiskan satu sore menuliskan semua yang ia ingat. Lalu kamu membandingkannya dengan server sungguhan, satu per satu:</p>
+<div class="scroll"><table>
+<tr><th>Hal</th><th>Di catatan</th><th>Di server</th></tr>
+<tr><td>Port database</td><td>Tidak disebut</td><td>Hanya boleh dicapai dari server toko</td></tr>
+<tr><td>Memori container database</td><td>8 GB</td><td>12 GB, dinaikkan saat promo tahun lalu</td></tr>
+<tr><td>Rotasi log Docker</td><td>Ada</td><td>Hanya di <code>app-1</code>, tidak di <code>app-2</code></td></tr>
+<tr><td>Akun developer yang sudah keluar</td><td>Tidak disebut</td><td>Masih bisa masuk</td></tr>
+</table></div>
+<p>Biayanya satu sore, dan hasilnya sudah berguna: akun lama itu dihapus hari itu juga. Namun catatan hanya benar pada hari ditulis. Tidak ada yang memberi tahu saat server dan catatan berpisah lagi. <b>Catatan menjawab "apa yang harus dilakukan", bukan "apakah sudah begitu".</b></p>
+<p class="note"><b>Isi tabel ini</b>: rekaan cerita.</p>
+<h3 id="c-bash">Mengubah catatan menjadi skrip</h3>
+<p>Dimas menyalin perintah dari catatan ke satu file. Kami memakai dua langkahnya:</p>
+<pre>#!/usr/bin/env bash
+set -euo pipefail
+useradd -m -s /bin/bash -G sudo dimas
+echo "PasswordAuthentication no" \
+  &gt;&gt; /etc/ssh/sshd_config.d/00-toko.conf</pre>
+<p>Di server kosong, skrip itu berhasil. Lalu Dimas menambah satu langkah dan menjalankannya lagi:</p>
+<pre>$ sudo ./setup-server.sh
+useradd: user 'dimas' already exists
+$ echo $?
+9</pre>
+<p>Skrip berhenti di langkah pertama, dan langkah barunya tidak pernah dicapai. Setelah baris <code>useradd</code> dibuang, skripnya selesai, tetapi setelan SSH tertulis dua kali:</p>
+<pre>$ cat /etc/ssh/sshd_config.d/00-toko.conf
+PasswordAuthentication no
+PasswordAuthentication no</pre>
+<p>Semua itu bisa diperbaiki dengan <code>if</code> di setiap langkah. Namun kamu akan menulis ulang sesuatu yang sudah ada alatnya, dan masih ada dua lubang. Skrip tidak bisa menunjukkan akibatnya sebelum dijalankan. Skrip ini juga tidak membuat servernya: ukuran, jaringan, dan firewall tetap diklik di halaman penyedia.</p>
+<p>Jadi kedua cara termurah membantu, tetapi hanya menjawab pertanyaan pertama. Kita butuh alat yang membandingkan kenyataan dengan yang seharusnya.</p>
+</section>
+
+<section id="konsep"><h2>Konsep: Infrastructure as Code</h2>
+<p>Bayangkan membuka cabang toko. Kamu bisa menceritakan letak rak kepada tukang, atau memberinya gambar denah. Dengan denah, siapa pun bisa membangun cabang yang sama, dan siapa pun bisa berjalan di dalam toko lalu menunjuk rak yang tidak sesuai gambar.</p>
+
+<h3 id="k-ingatan">Setelan yang hanya diingat orang</h3>
+<p>Setiap server yang diurus dengan tangan pelan-pelan menjadi unik. Ada paket yang dipasang saat mencari bug, batas yang dinaikkan saat promo, dan port yang dibuka "sementara". Server seperti ini sering disebut <b>snowflake</b>, kepingan salju, karena tidak ada dua yang sama.</p>
+<p>Akibatnya bukan hanya lambat saat pulih:</p>
+<ul>
+<li>Staging lulus, production gagal, karena keduanya ternyata berbeda.</li>
+<li>Tidak ada yang berani mematikan atau memperbarui server itu.</li>
+<li>Tidak ada jawaban untuk "siapa yang membuka port ini, kapan, dan mengapa?"</li>
+<li>Orang yang ingat semuanya tidak bisa cuti.</li>
+</ul>
+<p>Dengan IaC, jawaban semua pertanyaan itu ada di Git. File adalah sumber kebenaran, dan server hanyalah hasilnya. Aturan barunya satu kalimat: <b>server yang tidak ada di Git tidak boleh ada</b>.</p>
+
+<h3 id="k-deklaratif">Mendeklarasikan keadaan yang diinginkan</h3>
+<p>Skrip bash bersifat <b>imperatif</b>: berisi langkah. IaC umumnya <b>deklaratif</b>: berisi hasil akhir yang diinginkan. Alatnya yang mencari langkah untuk sampai ke sana.</p>
+<div class="scroll"><table>
+<tr><th></th><th>Imperatif</th><th>Deklaratif</th></tr>
+<tr><td>Yang ditulis</td><td>"Buat satu server lagi"</td><td>"Harus ada dua server aplikasi"</td></tr>
+<tr><td>Dijalankan dua kali</td><td>Muncul satu server tambahan lagi</td><td>Tidak ada yang berubah</td></tr>
+<tr><td>Satu server hilang</td><td>Kamu harus tahu, lalu menulis langkah lain</td><td>Dijalankan lagi, server itu dibuat kembali</td></tr>
+<tr><td>Satu server dihapus dari file</td><td>Tidak terjadi apa-apa</td><td>Server itu akan <b>dihapus sungguhan</b></td></tr>
+</table></div>
+<p>Baris terakhir adalah kekuatan sekaligus bahayanya. Menghapus beberapa baris teks bisa berarti menghapus database. Karena itu sebagian besar halaman ini membahas cara melihat akibatnya lebih dulu.</p>
+
+<h3 id="k-lapisan">Menyiapkan server dibanding mengatur isinya</h3>
+<p>Ada dua pekerjaan yang sering tercampur. Alatnya berbeda, karena sifatnya berbeda:</p>
+<div class="scroll"><table>
+<tr><th></th><th>Menyiapkan server</th><th>Mengatur isinya</th></tr>
+<tr><td>Contoh</td><td>Server, ukuran, jaringan dalam, firewall penyedia</td><td>Akun, SSH, <code>ufw</code>, Docker, folder <code>/srv/toko</code></td></tr>
+<tr><td>Berbicara dengan</td><td>API penyedia cloud</td><td>Server itu sendiri, lewat SSH</td></tr>
+<tr><td>Alat yang kita pakai</td><td><b>OpenTofu</b></td><td><b>cloud-init</b> saat pertama menyala, lalu <b>Ansible</b></td></tr>
+<tr><td>Cara mengubah</td><td>Sebagian diubah di tempat, sebagian dengan mengganti server</td><td>Diubah di tempat, berkali-kali</td></tr>
+</table></div>
+<p>Aplikasinya sendiri tidak termasuk keduanya. Aplikasi jauh lebih sering berganti, dan sudah punya jalannya sendiri lewat <a href="22-ci-cd.html">CI/CD</a>. Data juga tidak: IaC bisa membuat ulang server database, tetapi isinya datang dari <a href="48-backup-sistem.html">backup</a>.</p>
+<p><b>OpenTofu dan Terraform.</b> Terraform lebih dulu ada. Lisensinya kemudian diubah menjadi BUSL, yang bukan lisensi open source, dan OpenTofu dibuat sebagai kelanjutan versi yang masih terbuka. Bahasanya sama, dan sebagian besar perintahnya tinggal mengganti <code>terraform</code> dengan <code>tofu</code>. Keduanya makin berbeda di fitur baru. Enkripsi state yang kita pakai nanti, misalnya, adalah fitur OpenTofu. Di lowongan kerja kamu akan sering menemukan nama Terraform, dan hampir semua yang kamu pelajari di sini berlaku juga untuknya.</p>
+
+<h3 id="k-blok">Provider, resource, variable, dan output</h3>
+<p>Kita mulai dari contoh kecil yang tidak butuh akun cloud: satu database di dalam container, yang berperan sebagai server tiruan. Alat, perintah, dan bentuk pesannya sama dengan server sungguhan. Folder <code>infra-lab</code> berisi empat file.</p>
+<p>File <code>versions.tf</code> menyebut alat dan <b>provider</b>. Provider adalah penghubung ke satu layanan, misalnya Docker, penyedia cloud, atau DNS.</p>
+<pre>terraform {
+  required_version = "~&gt; 1.13"
+  required_providers {
+    docker = {
+      source  = "kreuzwerker/docker"
+      version = "~&gt; 4.7"
+    }
+  }
+}
+
+provider "docker" {}</pre>
+<p>File <code>variables.tf</code> berisi <b>variable</b>, yaitu nilai yang boleh berbeda setiap kali dijalankan:</p>
+<pre>variable "db_memory_mb" {
+  description = "Memori server database, dalam MB"
+  type        = number
+  default     = 512
+
+  validation {
+    condition     = var.db_memory_mb &gt;= 256
+    error_message = "Database butuh paling sedikit 256 MB."
+  }
+}
+
+variable "db_password" {
+  description = "Password PostgreSQL"
+  type        = string
+  sensitive   = true
+}</pre>
+<p>File <code>main.tf</code> berisi <b>resource</b>, yaitu benda yang harus ada. Kata pertama jenisnya, kata kedua namanya di dalam kode:</p>
+<pre>resource "docker_network" "shop" {
+  name = "lab-shop"
+}
+
+resource "docker_volume" "db_data" {
+  name = "lab-db-data"
+}
+
+resource "docker_image" "postgres" {
+  name         = "postgres:17"
+  keep_locally = true
+}
+
+resource "docker_container" "db" {
+  name        = "lab-db-1"
+  image       = docker_image.postgres.image_id
+  memory      = var.db_memory_mb
+  memory_swap = var.db_memory_mb
+  env         = ["POSTGRES_PASSWORD=${var.db_password}"]
+
+  networks_advanced {
+    name = docker_network.shop.name
+  }
+  volumes {
+    volume_name    = docker_volume.db_data.name
+    container_path = "/var/lib/postgresql/data"
+  }
+}</pre>
+<p>Terakhir, <code>outputs.tf</code> berisi <b>output</b>, yaitu nilai yang ingin kamu lihat atau pakai di tempat lain setelah selesai:</p>
+<pre>output "db_address" {
+  description = "Alamat database di jaringan toko"
+  value       = docker_container.db.network_data[0].ip_address
+}</pre>
+<p>Perhatikan <code>docker_network.shop.name</code>. Resource saling merujuk dengan alamat <code>jenis.nama</code>. Dari rujukan itu OpenTofu tahu bahwa jaringan dan volume harus dibuat sebelum container. Urutan penulisan di file tidak berpengaruh.</p>
+<p>Password tidak punya nilai bawaan, jadi harus diisi dari luar, lewat environment variable berawalan <code>TF_VAR_</code>. Kalau lupa, OpenTofu menolak dengan <code>No value for required variable</code>. Memori yang terlalu kecil juga ditolak sebelum menyentuh apa pun:</p>
+<pre>$ tofu plan -var db_memory_mb=64
+...
+Error: Invalid value for variable
+...
+Database butuh paling sedikit 256 MB.</pre>
+<p class="note"><b>Menjalankan contoh ini</b> boleh dilewati. Kami memakai image resmi <code>ghcr.io/opentofu/opentofu:1.13.13</code>, dengan folder kerja dan <code>/var/run/docker.sock</code> dipasang ke dalamnya. Socket itu memberi kendali penuh atas Docker di komputermu, jadi pakai hanya dengan image yang kamu percaya. Cara memasang OpenTofu langsung di laptop ada di <a href="#sumber">Sumber</a>.</p>
+
+<h3 id="k-plan">Plan sebelum apply: lihat dulu, baru jalankan</h3>
+<p>Alur kerjanya selalu sama. <code>init</code> mengunduh provider, <code>plan</code> menunjukkan yang akan terjadi, dan <code>apply</code> melakukannya:</p>
+<pre>$ export TF_VAR_db_password=rahasia-latihan
+$ tofu init
+...
+OpenTofu has been successfully initialized!
+$ tofu plan -out=tfplan
+...
+  # docker_container.db will be created
+  + resource "docker_container" "db" {
+      + env          = (sensitive value)
+      + memory       = 512
+      + name         = "lab-db-1"
+      + network_data = (known after apply)
+      ...
+Plan: 4 to add, 0 to change, 0 to destroy.
+$ tofu apply tfplan
+...
+Apply complete! Resources: 4 added, 0 changed, 0 destroyed.
+
+Outputs:
+
+db_address = "172.25.0.2"</pre>
+<p>Baca plan dari bawah ke atas. Mulai dari baris <code>Plan:</code>, terutama angka <b>destroy</b>. Lalu lihat tanda di depan setiap resource:</p>
+<div class="scroll"><table>
+<tr><th>Tanda</th><th>Artinya</th><th>Seberapa hati-hati</th></tr>
+<tr><td><code>+</code></td><td>Dibuat</td><td>Periksa ukuran dan biayanya</td></tr>
+<tr><td><code>~</code></td><td>Diubah di tempat</td><td>Periksa apakah layanan ikut menyala ulang</td></tr>
+<tr><td><code>-/+</code></td><td>Dihapus, lalu dibuat baru</td><td><b>Berhenti.</b> Apakah ada data di dalamnya?</td></tr>
+<tr><td><code>-</code></td><td>Dihapus</td><td><b>Berhenti.</b> Apakah memang itu maksudnya?</td></tr>
+</table></div>
+<p>Dengan <code>-out=tfplan</code>, yang dijalankan persis yang kamu baca. Kalau state berubah di antaranya, file itu ditolak:</p>
+<pre>Error: Saved plan is stale
+
+The given plan file can no longer be applied because the state was changed by
+another operation after the plan was created.</pre>
+<p>Pesan ini melindungimu. Buat plan baru dan baca lagi. Pilihan <code>-auto-approve</code> tanpa file plan melewati pemeriksaan manusia sama sekali, jadi jangan memakainya di production.</p>
+<p>Plan juga punya batas. Ia tidak tahu apakah kuota akunmu cukup atau apakah penyedia sedang bermasalah. Plan yang bersih masih bisa gagal saat <code>apply</code>. Jika gagal di tengah, yang sudah jadi tetap tercatat. Perbaiki sebabnya, lalu jalankan <code>plan</code> dan <code>apply</code> lagi.</p>
+
+<h3 id="k-ulang">Aman dijalankan berulang</h3>
+<p>Jalankan <code>apply</code> sekali lagi tanpa mengubah apa pun:</p>
+<pre>$ tofu apply
+...
+No changes. Your infrastructure matches the configuration.</pre>
+<p>Sifat ini disebut <b>idempotent</b>: dijalankan sekali atau sepuluh kali, hasil akhirnya sama. Kamu sudah mengenalnya dari <a href="34-idempotency.html">pesanan yang tidak boleh ganda</a>. Di sini gunanya dua. Setelah gagal di tengah, cukup jalankan ulang. Dan "tidak ada perubahan" menjadi <b>bukti</b> bahwa server masih sesuai dengan kode.</p>
+<p>Lalu kami menghapus containernya dengan paksa, dan meminta plan lagi:</p>
+<pre>$ docker rm -f lab-db-1
+$ tofu plan
+...
+  # docker_container.db has been deleted
+...
+Plan: 1 to add, 0 to change, 0 to destroy.</pre>
+<p>Kode yang sama akan membangun kembali yang hilang, dan tidak menyentuh yang masih ada. Data di volume tidak ikut terhapus, karena volume adalah resource lain.</p>
+
+<h3 id="k-state">State: tempat, kunci, dan rahasia di dalamnya</h3>
+<p>Dari mana OpenTofu tahu bahwa <code>docker_container.db</code> adalah container yang itu? Dari <b>state</b>, file yang mencatat pasangan antara nama di kode dan ID benda sungguhan. Setiap <code>plan</code> membandingkan tiga hal:</p>
+<div class="scroll"><svg width="470" height="190" viewBox="0 0 470 190" role="img" aria-label="Plan membandingkan tiga hal. Kode berisi yang seharusnya, state berisi yang terakhir dicatat, dan server sungguhan berisi keadaan sekarang. Ketiganya masuk ke plan." fill="none" stroke="currentColor" stroke-width="1.4" font-size="13">
+<rect x="10" y="12" width="140" height="58" rx="6"></rect>
+<rect x="165" y="12" width="140" height="58" rx="6"></rect>
+<rect x="320" y="12" width="140" height="58" rx="6"></rect>
+<rect x="165" y="126" width="140" height="50" rx="6" stroke-width="2.4"></rect>
+<path d="M80 70V98H235M390 70V98H235M235 70V120M230 113l5 8l5-8"></path>
+<g fill="currentColor" stroke="none" text-anchor="middle">
+<text x="80" y="37" font-weight="600">Kode di Git</text>
+<text x="80" y="56">yang seharusnya</text>
+<text x="235" y="37" font-weight="600">State</text>
+<text x="235" y="56">yang terakhir dicatat</text>
+<text x="390" y="37" font-weight="600">Server</text>
+<text x="390" y="56">keadaan sekarang</text>
+<text x="235" y="148" font-weight="600">Plan</text>
+<text x="235" y="166">selisihnya</text>
+</g>
+</svg></div>
+<p>Kami menyingkirkan file state, lalu menjalankan <code>apply</code>. OpenTofu lupa segalanya. Ia merencanakan empat benda baru, dan gagal di tengah jalan:</p>
+<pre>Plan: 4 to add, 0 to change, 0 to destroy.
+...
+Error: Unable to create network: Error response from daemon:
+network with name lab-shop already exists</pre>
+<p>Di cloud akibatnya bisa lebih mahal. Jika penyedianya membolehkan dua server bernama sama, kamu mendapat server kedua dan tagihan kedua. Karena itu state diperlakukan seperti data penting.</p>
+<h4>Rahasia di dalamnya</h4>
+<p>Di layar, password tampil sebagai <code>(sensitive value)</code>. Di file state, tidak:</p>
+<pre>$ grep -o 'POSTGRES_PASSWORD=[^"]*' terraform.tfstate
+POSTGRES_PASSWORD=rahasia-latihan</pre>
+<p><code>sensitive = true</code> hanya menyembunyikan dari layar. File <code>tfplan</code> juga memuatnya. Jadi keduanya <b>tidak pernah masuk Git</b>, dan tidak dikirim lewat chat. Isi <code>.gitignore</code>:</p>
+<pre>.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+tfplan</pre>
+<p>Sebaliknya, <code>.terraform.lock.hcl</code> <b>harus</b> masuk Git. File itu mencatat versi dan sidik jari provider, supaya laptop Dimas memakai provider yang sama dengan laptop Bayu.</p>
+<p>Cara terbaik menjaga rahasia adalah tidak memberikannya ke OpenTofu. Di susunan Sudut Dapur, password database tidak pernah lewat OpenTofu. Ansible yang menaruhnya langsung di server.</p>
+<h4>Tempat bersama, dengan kunci</h4>
+<p>State di laptop Bayu mengulang masalah lama: hanya Bayu yang bisa bekerja. Pindahkan ke penyimpanan bersama lewat <b>backend</b>. Ini <code>backend.tf</code> untuk production:</p>
+<pre>variable "state_passphrase" {
+  description = "Pembuka state, dari pengelola password"
+  type        = string
+  sensitive   = true
+}
+
+terraform {
+  backend "s3" {
+    bucket       = "sudut-dapur-tofu-state"
+    key          = "production/terraform.tfstate"
+    region       = "us-east-1"
+    use_lockfile = true
+
+    endpoints                   = { s3 = "https://storage.example.com" }
+    use_path_style              = true
+    skip_credentials_validation = true
+    skip_requesting_account_id  = true
+    skip_region_validation      = true
+    skip_metadata_api_check     = true
+  }
+
+  encryption {
+    key_provider "pbkdf2" "main" {
+      passphrase = var.state_passphrase
+    }
+    method "aes_gcm" "main" {
+      keys = key_provider.pbkdf2.main
+    }
+    state {
+      method   = method.aes_gcm.main
+      enforced = true
+    }
+    plan {
+      method   = method.aes_gcm.main
+      enforced = true
+    }
+  }
+}</pre>
+<p>Baris <code>skip_</code> dan <code>use_path_style</code> diperlukan karena penyimpanannya bukan milik AWS, tetapi berbicara dengan cara yang sama. Kami mengujinya dengan penyimpanan tiruan di laptop:</p>
+<div class="scroll"><table>
+<tr><th>Hal</th><th>Yang diatur</th><th>Hasil uji</th></tr>
+<tr><td><b>Kunci</b></td><td><code>use_lockfile</code></td><td>Selama satu <code>apply</code> berjalan, <code>plan</code> dari tempat lain ditolak</td></tr>
+<tr><td><b>Rahasia</b></td><td><code>encryption</code></td><td>Isi rahasia tidak ditemukan lagi di file. Kalimat sandi yang salah ditolak: <code>message authentication failed</code></td></tr>
+<tr><td><b>Riwayat</b></td><td>Versi bucket dinyalakan di penyimpanan</td><td>State lama tetap tersimpan setelah <code>apply</code> berikutnya</td></tr>
+</table></div>
+<p>Kunci mencegah dua orang mengubah server pada saat yang sama. Orang kedua melihat siapa yang sedang bekerja:</p>
+<pre>Error: Error acquiring the state lock
+...
+Lock Info:
+  ID:        7195eb67-61a4-9322-a152-63b907120413
+  Path:      sudut-dapur-tofu-state/production/terraform.tfstate
+  Operation: OperationTypeApply
+  Who:       bayu@laptop
+  Created:   2026-12-26 09:23:20 +0000 UTC</pre>
+<p>Tunggu, atau tanya orangnya. Kunci bisa tertinggal jika laptopnya mati di tengah <code>apply</code>. Baru setelah yakin tidak ada yang berjalan, lepaskan dengan <code>tofu force-unlock</code> dan ID di pesan itu. Jangan memakai <code>-lock=false</code>. Tidak semua penyimpanan mendukung kunci ini, jadi uji sendiri dengan dua terminal.</p>
+<p><b>Kalimat sandi yang hilang berarti state yang hilang.</b> Simpan di pengelola password dan di amplop kertas, bersama <a href="48-backup-sistem.html#k-enkripsi">kunci backup</a>. Kunci akses bucket ini juga hanya dipegang Bayu dan Dimas, karena siapa pun yang bisa menulis state bisa mengacaukan apa yang dianggap ada oleh OpenTofu.</p>
+
+<h3 id="k-drift">Perubahan manual: drift</h3>
+<p>Pukul dua pagi database kehabisan memori, dan Bayu menaikkannya langsung di server. Itu keputusan yang benar saat darurat. Masalahnya muncul jika tidak ada yang mencatat. Selisih antara kenyataan dan kode disebut <b>drift</b>.</p>
+<pre>$ docker update --memory 1g --memory-swap 1g lab-db-1
+$ tofu plan
+...
+  # docker_container.db will be updated in-place
+  ~ resource "docker_container" "db" {
+      ~ memory      = 1024 -&gt; 512
+      ~ memory_swap = 1024 -&gt; 512
+...
+Plan: 0 to add, 1 to change, 0 to destroy.</pre>
+<p>Baca arahnya baik-baik: dari 1024 <b>kembali</b> ke 512. Kalau Dimas menjalankan <code>apply</code> untuk urusan lain pagi itu, perbaikan Bayu dibatalkan tanpa sengaja, dan database kehabisan memori lagi. Ada dua jalan keluar:</p>
+<div class="scroll"><table>
+<tr><th>Perubahan manualnya</th><th>Yang dilakukan</th></tr>
+<tr><td>Memang benar</td><td>Ubah kode menjadi 1024, sampai <code>plan</code> menjawab <code>No changes</code></td></tr>
+<tr><td>Salah, atau sudah tidak perlu</td><td>Jalankan <code>apply</code>, dan keadaan kembali ke kode</td></tr>
+</table></div>
+<p>Jangan menunggu orang menemukannya. Bayu menjalankan plan setiap pagi dengan <code>-detailed-exitcode</code>. Exit code-nya 0 jika sama, 1 jika gagal, dan <b>2 jika ada selisih</b>. Selain 0, tim diberi tahu. Pemeriksaan ini tidak pernah menjalankan <code>apply</code> sendiri.</p>
+<p>Plan punya titik buta: ia hanya melihat benda yang ada di state. Server yang dibuat dengan klik di halaman penyedia <b>tidak akan muncul</b>. Karena itu daftar server di tagihan dicocokkan dengan kode sebulan sekali, dan siapa pun yang butuh server, walaupun hanya untuk uji sebentar, membuatnya lewat <code>infra/</code>.</p>
+<div class="quote"><b>Sari <span>System Analyst</span></b>Jadi mengubah langsung di server tetap boleh saat darurat. Aturannya, sebelum hari berakhir harus ada pull request yang menyusul. Itu bisa saya tulis di panduan jaga malam.</div>
+
+<h3 id="k-hapus">Perubahan yang menghapus resource</h3>
+<p>Sebagian setelan tidak bisa diubah di tempat. OpenTofu lalu menghapus benda lama dan membuat yang baru. Di lab, kami mengisi 20 pesanan, lalu hanya <b>merapikan nama</b> volumenya di kode:</p>
+<pre>$ tofu plan
+...
+  # docker_container.db must be replaced
+  # docker_volume.db_data must be replaced
+-/+ resource "docker_volume" "db_data" {
+      ~ name = "lab-db-data" -&gt; "lab-orders-data" # forces replacement
+...
+Plan: 2 to add, 0 to change, 2 to destroy.</pre>
+<p>Cari tulisan <b><code>forces replacement</code></b>. Baris itulah penyebabnya. Kami tetap menjalankannya, dan hasilnya:</p>
+<pre>Apply complete! Resources: 2 added, 0 changed, 2 destroyed.
+$ docker exec -u postgres lab-db-1 psql -c "SELECT count(*) FROM orders"
+ERROR:  relation "orders" does not exist</pre>
+<p>Tidak ada pesan gagal, dan semua pesanan hilang. OpenTofu melakukan persis yang diminta. Ada tiga pengaman:</p>
+<h4>1. Tolak penghapusan</h4>
+<pre>resource "docker_volume" "db_data" {
+  name = "lab-db-data"
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}</pre>
+<pre>Error: Resource instance cannot be destroyed
+...
+Resource instance docker_volume.db_data has prevent_destroy set, but the plan
+calls for it to be destroyed.</pre>
+<p><b>Batasnya:</b> pengaman ini ikut hilang jika seluruh blok resource dihapus dari file. Kami mencobanya, dan plan kembali menawarkan penghapusan tanpa error, dengan keterangan <code>because docker_volume.db_data is not in configuration</code>. Jadi angka destroy tetap harus dibaca. Nyalakan juga perlindungan hapus milik penyedia, jika ada.</p>
+<h4>2. Beri tahu jika hanya namanya di kode yang berubah</h4>
+<p>Mengganti nama <code>docker_container.db</code> menjadi <code>docker_container.database</code> terlihat sepele. Bagi OpenTofu, satu benda hilang dan satu benda baru muncul: <code>1 to add</code> dan <code>1 to destroy</code>. Tambahkan blok <code>moved</code>:</p>
+<pre>moved {
+  from = docker_container.db
+  to   = docker_container.database
+}</pre>
+<pre>  # docker_container.db has moved to docker_container.database
+...
+Plan: 0 to add, 0 to change, 0 to destroy.</pre>
+<h4>3. Lepaskan tanpa menghapus</h4>
+<p>Kadang sebuah benda tidak lagi diurus OpenTofu, tetapi harus tetap hidup. Ganti blok resource-nya dengan <code>removed</code>:</p>
+<pre>removed {
+  from = docker_container.db
+
+  lifecycle {
+    destroy = false
+  }
+}</pre>
+<pre>  # docker_container.db will be removed from the OpenTofu state but will not be destroyed
+Plan: 0 to add, 0 to change, 0 to destroy, 1 to forget.</pre>
+<p>Dan di atas ketiganya: jangan mengubah tempat data tanpa backup yang sudah diuji. Pengaman mencegah salah ketik, bukan menggantikan backup.</p>
+<div class="quote"><b>Dimas <span>Developer</span></b>Di kode aplikasi, mengganti nama variabel itu aman. Di sini mengganti nama bisa mengosongkan database. Sekarang saya baca angka destroy sebelum membaca yang lain.</div>
+
+<h3 id="k-modul">Modul: satu denah, dipakai berkali-kali</h3>
+<p>Sekarang susunan sebenarnya. <b>Modul</b> adalah folder berisi resource yang dipakai lewat variable dan output, mirip fungsi di kode aplikasi. Semuanya ada di repository <code>toko-web</code>, di samping folder <code>ops/</code> dari pelajaran 17:</p>
+<pre>infra/
+  provision.pub              public key untuk Ansible
+  modules/shop/
+    versions.tf  variables.tf  main.tf  outputs.tf
+    cloud-init.yaml          isi pertama tiap server
+  environments/
+    production/
+      versions.tf  backend.tf  main.tf
+    drill/                   latihan pemulihan
+      versions.tf  backend.tf  main.tf
+  ansible/
+    ansible.cfg  site.yml
+    inventory/  keys/</pre>
+<p>Contoh ini memakai DigitalOcean. Di penyedia lain nama resource-nya berbeda, tetapi alurnya sama. Ini inti <code>modules/shop/main.tf</code>:</p>
+<pre>resource "digitalocean_vpc" "shop" {
+  name     = "toko-${var.environment}"
+  region   = "sgp1"
+  ip_range = var.ip_range
+}
+
+resource "digitalocean_ssh_key" "provision" {
+  name       = "provision"
+  public_key = var.provision_key
+}
+
+resource "digitalocean_droplet" "server" {
+  for_each = var.servers
+
+  name       = each.key
+  region     = "sgp1"
+  image      = "ubuntu-26-04-x64"
+  size       = each.value.size
+  vpc_uuid   = digitalocean_vpc.shop.id
+  ssh_keys   = [digitalocean_ssh_key.provision.id]
+  monitoring = true
+  tags       = [var.environment, each.value.role]
+
+  user_data = templatefile("${path.module}/cloud-init.yaml", {
+    provision_key = var.provision_key
+  })
+
+  lifecycle {
+    prevent_destroy = var.protect_servers
+    ignore_changes  = [image, ssh_keys, user_data]
+  }
+}</pre>
+<ul>
+<li><b><code>for_each</code></b> membuat satu server untuk setiap nama di daftar. Alamatnya memakai nama, misalnya <code>server["app-2"]</code>, jadi menghapus satu server tidak menggeser yang lain.</li>
+<li><b><code>prevent_destroy</code></b> diisi variable, supaya production terlindungi sedangkan server latihan boleh dihapus.</li>
+<li><b><code>ignore_changes</code></b> penting. Mengubah <code>user_data</code> memaksa server diganti. Di lab dengan tiga server, menambah satu baris komentar di file cloud-init menghasilkan <code>3 to add</code> dan <code>3 to destroy</code>: semua server, termasuk database. Setelah <code>ignore_changes</code> dipasang, hasilnya <code>No changes</code>.</li>
+</ul>
+<p>Firewall penyedia ada di modul yang sama. Bagian yang selama ini hanya diingat Bayu sekarang terbaca:</p>
+<pre>locals {
+  droplet_ids = {
+    for role in ["app", "db"] : role =&gt; [
+      for name, s in var.servers :
+      digitalocean_droplet.server[name].id if s.role == role
+    ]
+  }
+}
+
+resource "digitalocean_firewall" "db" {
+  name        = "${var.environment}-db"
+  droplet_ids = local.droplet_ids.db
+
+  inbound_rule {
+    protocol         = "tcp"
+    port_range       = "22"
+    source_addresses = ["0.0.0.0/0", "::/0"]
+  }
+  # Aplikasi membaca database, dan replica mengikuti db-1.
+  # Aturan ini harus di sini: port Docker melewati ufw.
+  inbound_rule {
+    protocol   = "tcp"
+    port_range = "5432"
+    source_droplet_ids = concat(
+      local.droplet_ids.app, local.droplet_ids.db
+    )
+  }
+
+  outbound_rule {
+    protocol              = "tcp"
+    port_range            = "1-65535"
+    destination_addresses = ["0.0.0.0/0", "::/0"]
+  }
+  outbound_rule {
+    protocol              = "udp"
+    port_range            = "1-65535"
+    destination_addresses = ["0.0.0.0/0", "::/0"]
+  }
+}</pre>
+<p>Firewall <code>app</code> bentuknya sama. Port 22, 80, dan 443 terbuka untuk internet, sedangkan 3000 dan 6379 hanya untuk sesama server aplikasi, karena <a href="27-load-balancer.html">server depan</a> dan Redis dipakai bersama. <code>variables.tf</code> memuat <code>environment</code>, <code>ip_range</code>, <code>servers</code>, <code>provision_key</code>, dan <code>protect_servers</code> yang bawaannya <code>true</code>. Komentar di atas aturan 5432 sama berharganya dengan aturannya: orang berikutnya tahu <b>mengapa</b>.</p>
+<p>Jangan terburu-buru membuat modul. Mulailah dengan file biasa, dan buat modul saat susunan yang sama dibutuhkan untuk kedua kalinya. Modul buatan orang lain dari internet diperlakukan seperti library: baca isinya, dan tetapkan versinya.</p>
+<p class="note"><b>Droplet</b>: nama server virtual di DigitalOcean. <b>VPC</b>: jaringan dalam yang tidak terlihat dari internet. <b>Yang tidak ditampilkan</b>: load balancer dan bagian lain yang mengikuti pola yang sama.</p>
+
+<h3 id="k-lingkungan">Lingkungan terpisah</h3>
+<p>Setiap lingkungan punya folder sendiri yang memanggil modul yang sama. Ini <code>environments/production/main.tf</code>, dengan <code>db-1</code> sebagai database utama dan <code>db-2</code> sebagai <a href="../index.html#p45">replica</a>:</p>
+<pre>provider "digitalocean" {}
+
+module "shop" {
+  source = "../../modules/shop"
+
+  environment   = "production"
+  ip_range      = "10.0.0.0/24"
+  provision_key = trimspace(file("../../provision.pub"))
+
+  servers = {
+    app-1 = { role = "app", size = "s-4vcpu-8gb" }
+    app-2 = { role = "app", size = "s-4vcpu-8gb" }
+    db-1  = { role = "db", size = "s-8vcpu-16gb" }
+    db-2  = { role = "db", size = "s-8vcpu-16gb" }
+  }
+}
+
+output "public_ips" {
+  value = module.shop.public_ips
+}
+
+output "inventory" {
+  value = module.shop.inventory
+}</pre>
+<p>Lingkungan latihan, <code>drill</code>, hanya berbeda tiga hal. Selisih kedua filenya bisa dibaca dalam sepuluh detik:</p>
+<pre>$ diff production/main.tf drill/main.tf
+&lt;   environment   = "production"
+&lt;   ip_range      = "10.0.0.0/24"
+---
+&gt;   environment   = "drill"
+&gt;   ip_range      = "10.20.0.0/24"
+...
+&gt;   protect_servers = false</pre>
+<p>Yang harus terpisah bukan hanya foldernya:</p>
+<ul>
+<li><b>State terpisah</b>, dengan <code>key</code> berbeda di <code>backend.tf</code>. Kesalahan di latihan tidak menyentuh catatan production.</li>
+<li><b>Akun penyedia dan token terpisah.</b> Dengan token akun latihan, perintah yang salah folder tidak punya izin mengubah server production.</li>
+<li><b>Rahasia terpisah</b>, seperti <a href="18-rilis-dan-rollback.html#k-konfigurasi">staging dan production</a> di pelajaran 18.</li>
+</ul>
+<p>Pemisahan yang sama dipakai untuk <code>pantau-1</code>, server pemantauan yang menyimpan salinan log. Server itu punya folder, akun, dan SSH key sendiri, dan tidak menerima key <code>provision</code>. Orang yang berhasil mencuri kunci server toko tidak otomatis bisa menghapus catatannya.</p>
+<p>Token penyedia dibaca dari environment variable <code>DIGITALOCEAN_TOKEN</code>, jadi tidak ada di file. Token itu bisa menghapus semua server, melewati verifikasi dua langkah. <b>Simpan di pengelola password, dan jangan menyalinnya ke server mana pun.</b></p>
+<p>Kami menjalankan plan production tanpa akun. Untuk susunan yang seluruhnya baru, provider ini belum perlu menghubungi penyedia, sehingga plan-nya tetap jadi:</p>
+<pre>$ cd infra/environments/production
+$ tofu plan
+...
+  # module.shop.digitalocean_droplet.server["app-1"] will be created
+  # module.shop.digitalocean_droplet.server["app-2"] will be created
+  # module.shop.digitalocean_droplet.server["db-1"] will be created
+  # module.shop.digitalocean_droplet.server["db-2"] will be created
+  # module.shop.digitalocean_firewall.app will be created
+  # module.shop.digitalocean_firewall.db will be created
+  # module.shop.digitalocean_ssh_key.provision will be created
+  # module.shop.digitalocean_vpc.shop will be created
+Plan: 8 to add, 0 to change, 0 to destroy.</pre>
+<p class="note"><b>Batas uji</b>: kami tidak punya akun cloud, jadi <code>apply</code> ke DigitalOcean <b>tidak dijalankan</b>. Yang dijalankan adalah <code>validate</code> dan <code>plan</code> di atas, dengan state lokal. Bagian lain diuji dengan container Ubuntu 26.04 sebagai server tiruan.</p>
+
+<h3 id="k-isi">Mengisi server: cloud-init, lalu Ansible</h3>
+<p>Server sudah ada, tetapi kosong. Pengisiannya dibagi dua, menurut kapan dijalankan.</p>
+<h4>cloud-init: satu kali, saat pertama menyala</h4>
+<p>cloud-init tersedia di image Ubuntu kebanyakan penyedia. Ia membaca <code>user_data</code> saat server pertama kali hidup. Isinya kita buat sesedikit mungkin, yaitu mengunci pintu dan membuka satu jalan untuk Ansible:</p>
+<pre>#cloud-config
+users:
+  - name: provision
+    shell: /bin/bash
+    lock_passwd: true
+    sudo: "ALL=(ALL) NOPASSWD:ALL"
+    ssh_authorized_keys:
+      - ${provision_key}
+
+write_files:
+  - path: /etc/ssh/sshd_config.d/00-toko.conf
+    content: |
+      PermitRootLogin no
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      AllowUsers provision
+
+runcmd:
+  - systemctl restart ssh</pre>
+<p>Akun <code>provision</code> setara dengan <code>root</code> di keempat server toko. Private key-nya dijaga seperti kunci admin: memakai passphrase, disimpan di pengelola password, dan <b>tidak pernah disalin ke server</b>. <b>Jangan juga menaruh rahasia di cloud-init.</b> Isinya tersimpan di penyedia dan bisa dibaca dari dalam server.</p>
+<p>Setelah menyala, periksa dengan <code>cloud-init status --wait</code>. Hasilnya <code>status: done</code>, atau <code>error</code> dengan catatan di <code>/var/log/cloud-init-output.log</code>.</p>
+<h4>Ansible: berkali-kali, sepanjang hidup server</h4>
+<p>Isi cloud-init itu tidak diterapkan lagi saat setelannya berubah bulan depan. Untuk itu ada <b>Ansible</b>, yang masuk lewat SSH dan membandingkan setiap setelan. Di server cukup ada Python. File <code>site.yml</code> disebut <b>playbook</b>:</p>
+<pre>- name: Setelan yang sama di semua server
+  hosts: all
+  become: true
+  vars:
+    ops: "{{ playbook_dir }}/../../ops"
+
+  tasks:
+    - name: Akun Dimas dan Bayu
+      ansible.builtin.user:
+        name: "{{ item }}"
+        shell: /bin/bash
+        groups: sudo
+        append: true
+      loop: [dimas, bayu]
+
+    - name: Public key Dimas dan Bayu
+      ansible.posix.authorized_key:
+        user: "{{ item }}"
+        key: "{{ lookup('file', 'keys/' + item + '.pub') }}"
+        exclusive: true
+      loop: [dimas, bayu]
+
+    - name: Sudo tanpa password, karena masuknya hanya dengan key
+      ansible.builtin.copy:
+        content: "%sudo ALL=(ALL) NOPASSWD:ALL\n"
+        dest: /etc/sudoers.d/toko
+        mode: "0440"
+        validate: visudo -cf %s
+
+    - name: Setelan SSH
+      ansible.builtin.copy:
+        src: "{{ ops }}/sshd.conf"
+        dest: /etc/ssh/sshd_config.d/00-toko.conf
+        mode: "0644"
+      notify: Muat ulang SSH
+
+    - name: Izinkan SSH di ufw
+      community.general.ufw:
+        rule: allow
+        port: "22"
+        proto: tcp
+
+    - name: Tutup pintu lainnya
+      community.general.ufw:
+        state: enabled
+        default: deny
+        direction: incoming
+
+    - name: Folder setelan Docker
+      ansible.builtin.file:
+        path: /etc/docker
+        state: directory
+        mode: "0755"
+
+    - name: Rotasi log Docker
+      ansible.builtin.copy:
+        src: "{{ ops }}/docker-daemon.json"
+        dest: /etc/docker/daemon.json
+        mode: "0644"
+      notify: Mulai ulang Docker
+
+    - name: Repository Docker
+      ansible.builtin.deb822_repository:
+        name: docker
+        uris: https://download.docker.com/linux/ubuntu
+        suites: "{{ ansible_facts.distribution_release }}"
+        components: stable
+        signed_by: https://download.docker.com/linux/ubuntu/gpg
+        install_python_debian: true
+
+    - name: Docker
+      ansible.builtin.apt:
+        name:
+          - docker-ce
+          - docker-ce-cli
+          - containerd.io
+          - docker-buildx-plugin
+          - docker-compose-plugin
+        update_cache: true
+
+    - name: Folder toko
+      ansible.builtin.file:
+        path: /srv/toko
+        state: directory
+        owner: dimas
+        group: dimas
+        mode: "0750"
+
+    - name: Rahasia toko
+      ansible.builtin.template:
+        src: "{{ secrets_dir }}/{{ group_names[0] }}.env"
+        dest: /srv/toko/.env
+        owner: dimas
+        group: dimas
+        mode: "0600"
+      no_log: true
+
+  handlers:
+    - name: Muat ulang SSH
+      ansible.builtin.service:
+        name: ssh
+        state: reloaded
+
+    - name: Mulai ulang Docker
+      ansible.builtin.service:
+        name: docker
+        state: restarted
+
+- name: Khusus server aplikasi
+  hosts: app
+  become: true
+  tasks:
+    - name: Pintu untuk pembeli
+      community.general.ufw:
+        rule: allow
+        port: "{{ item }}"
+        proto: tcp
+      loop: ["80", "443"]</pre>
+<p>Panjang, tetapi setiap tugas berbentuk sama: nama yang bisa dibaca, modul Ansible, lalu <b>keadaan</b> yang diinginkan. Beberapa hal yang perlu kamu kenali:</p>
+<ul>
+<li>File dari <code>ops/</code> di pelajaran 17 dipakai lagi. Daftar <code>AllowUsers</code> di <code>ops/sshd.conf</code> sekarang memuat semua akun yang boleh masuk, termasuk <code>provision</code> dan <code>bayu</code>. Tanpa <code>provision</code>, Ansible mengunci dirinya sendiri di luar.</li>
+<li><b><code>handlers</code></b> hanya berjalan jika tugas yang memanggilnya benar-benar mengubah sesuatu. SSH tidak dimuat ulang tanpa sebab.</li>
+<li><b><code>validate</code></b> memeriksa file sebelum dipasang. File <code>sudo</code> yang salah ketik bisa menutup semua jalan menjadi admin.</li>
+<li><b><code>exclusive: true</code></b> menghapus key lain dari akun itu. Untuk karyawan yang keluar, hapus akunnya dengan <code>state: absent</code>. Menghapus namanya dari daftar tidak cukup, karena Ansible tidak punya state dan tidak tahu apa yang dulu pernah ada.</li>
+<li><b>Rahasia</b> dibaca dari <code>app.env</code> dan <code>db.env</code>, yang diambil dari pengelola password saat dibutuhkan, lalu dihapus dari laptop. Server aplikasi tidak menerima password admin database. <code>no_log</code> menjaga isinya dari layar.</li>
+<li><b><code>template</code></b> mengisi tulisan dalam kurung kurawal ganda. Baris <code>APP_ADDRESS={{ private_ip }}</code> di <code>app.env</code> menjadi alamat tiap server, jadi satu file cukup untuk <code>app-1</code> dan <code>app-2</code>.</li>
+</ul>
+<p>Setelan pembaruan Ubuntu, <code>journald</code>, akun <code>admin-tunnel</code> dan <code>deploy</code>, Caddy, <code>compose.yaml</code>, dan skrip <code>ops/</code> dipasang dengan pola yang sama. Semua yang dulu disalin dengan <code>scp</code> sekarang punya tugasnya.</p>
+<p>File <code>ansible.cfg</code> memuat tiga keputusan:</p>
+<pre>[defaults]
+remote_user = provision
+force_handlers = true
+
+[ssh_connection]
+ssh_args = -o StrictHostKeyChecking=accept-new</pre>
+<p>Tentang <code>force_handlers</code>: saat kami menulis halaman ini, playbook-nya pernah gagal di tugas Docker, <b>setelah</b> file SSH diganti. Tanpa setelan itu, handler-nya tidak dijalankan. Pada percobaan berikutnya filenya sudah benar, jadi tidak ada lagi yang memicu pemuatan ulang SSH. <code>accept-new</code> menerima sidik jari server yang belum dikenal, tetapi tetap menolak jika sidik jari yang sudah dikenal berubah.</p>
+<h4>Menyambungkan keduanya</h4>
+<p>Ansible perlu tahu alamat server, dan OpenTofu yang mengetahuinya. Output <code>inventory</code> menulis daftarnya, jadi tidak ada alamat yang disalin dengan tangan:</p>
+<pre>$ cd infra/environments/drill
+$ tofu output -raw inventory &gt; ../../ansible/inventory/drill.ini
+$ cat ../../ansible/inventory/drill.ini
+[app]
+app-1 ansible_host=203.0.113.21 private_ip=10.20.0.2
+app-2 ansible_host=203.0.113.22 private_ip=10.20.0.3
+
+[db]
+db-1 ansible_host=203.0.113.23 private_ip=10.20.0.4
+db-2 ansible_host=203.0.113.24 private_ip=10.20.0.5</pre>
+<pre>$ cd ../../ansible
+$ ansible-playbook -i inventory/drill.ini \
+    -e secrets_dir=~/secrets-drill site.yml</pre>
+<p>Jalankan sekali lagi. Angka <code>changed</code> harus nol di semua server:</p>
+<pre>PLAY RECAP ***
+app-1 : ok=15 changed=0 unreachable=0 failed=0
+app-2 : ok=15 changed=0 unreachable=0 failed=0
+db-1 : ok=13 changed=0 unreachable=0 failed=0
+db-2 : ok=13 changed=0 unreachable=0 failed=0</pre>
+<p>Untuk mencari drift di dalam server, tambahkan <code>--check --diff</code>. Ansible hanya melaporkan, tidak mengubah. Kami menyalakan lagi login password di <code>app-2</code> dengan tangan, dan inilah yang terlihat:</p>
+<pre>TASK [Setelan SSH] ***
+ok: [app-1]
+ok: [db-1]
+--- before: /etc/ssh/sshd_config.d/00-toko.conf
++++ after: ops/sshd.conf
+@@ -1 +1,12 @@
+-PasswordAuthentication yes
++PermitRootLogin no
++PasswordAuthentication no
+...
+changed: [app-2]</pre>
+<h4>Mengapa tidak lewat provisioner?</h4>
+<p>OpenTofu punya <b>provisioner</b>, yang menjalankan perintah saat resource dibuat. Dokumentasinya sendiri menyebutnya jalan terakhir. Plan tidak bisa menunjukkan apa yang akan diubah perintah itu, dan perintahnya tidak diulang saat isinya berubah. Pakai cloud-init atau Ansible.</p>
+<h4>Bagaimana dengan image siap pakai?</h4>
+<p>Pilihan lain adalah menjalankan playbook ini satu kali, menyimpan hasilnya sebagai image, lalu membuat semua server dari image itu. Server tidak pernah diubah, hanya diganti. Cara ini disebut <b>immutable infrastructure</b>, dan alat seperti Packer mengotomatiskannya. Menyalakan server menjadi lebih cepat, tetapi setiap tambalan keamanan berarti image baru dan mengganti semua server. Kalau nanti dibutuhkan, playbook yang sama masih terpakai untuk membangun image-nya.</p>
+
+<h3 id="k-review">Review lewat pull request</h3>
+<p>Perubahan server sekarang berupa perubahan teks, jadi lewat jalan yang sama dengan kode: branch, <a href="02-git.html#k-pr">pull request</a>, dan <a href="21-code-review.html">review</a>. Bedanya, yang direview ada dua: kode dan <b>plan</b>.</p>
+<ol>
+<li>Ubah file di branch. Jalankan <code>tofu fmt</code> untuk merapikan dan <code>tofu validate</code> untuk memeriksa tulisannya.</li>
+<li>Buka pull request. Sertakan ringkasan plan: baris <code>Plan:</code> dan daftar resource yang tersentuh. Periksa dulu bahwa tidak ada rahasia di dalamnya.</li>
+<li>Orang lain membaca keduanya, lalu menyetujui.</li>
+<li>Gabungkan, buat plan baru dari <code>main</code>, dan cocokkan dengan yang disetujui.</li>
+<li>Jalankan <code>tofu apply tfplan</code> pada jam yang tenang, dengan satu orang lain mengetahuinya.</li>
+</ol>
+<p>Pemeriksaan yang tidak butuh rahasia bisa dijalankan otomatis di setiap pull request:</p>
+<pre>$ tofu fmt -check -recursive infra
+$ cd infra/environments/production
+$ tofu init -backend=false
+$ tofu validate
+Success! The configuration is valid.</pre>
+<p>Plan otomatis lebih sulit, karena butuh token penyedia dan akses state. Orang yang bisa mengubah file di pull request mungkin bisa membuat pipeline membocorkan token itu. Kalau dibuat otomatis, pakai token yang hanya bisa membaca, dan jalankan hanya untuk anggota tim.</p>
+<p>Daftar periksa untuk orang yang mereview:</p>
+<ul>
+<li>Berapa angka <b>destroy</b>? Jika bukan nol, apakah deskripsinya menjelaskan mengapa?</li>
+<li>Adakah <code>forces replacement</code> pada server atau tempat data?</li>
+<li>Adakah port baru yang terbuka untuk <code>0.0.0.0/0</code>?</li>
+<li>Berapa tambahan biayanya per bulan?</li>
+<li>Bagaimana cara membatalkannya? <code>git revert</code> hanya mengembalikan teks. Setelah itu tetap perlu <code>apply</code>, dan data yang terhapus tidak kembali.</li>
+</ul>
+<div class="quote"><b>Bu Ratna <span>Pemilik toko</span></b>Yang saya suka, tambahan server sekarang ada nama yang meminta, alasannya, dan harganya. Dulu saya tahu dari tagihan.</div>
+
+<h3 id="k-import">Mengimpor server yang sudah ada</h3>
+<p>Server production sudah lama berjalan, dan tidak ada di state. Kalau <code>apply</code> dijalankan sekarang, OpenTofu akan membuat server baru di samping yang lama. Kita harus memperkenalkan yang sudah ada, dengan blok <code>import</code>. Contoh di lab, untuk Redis yang dulu dinyalakan dengan tangan:</p>
+<pre>import {
+  to = docker_container.cache
+  id = "93a9b75e6a34..."   # dari docker inspect
+}
+
+resource "docker_container" "cache" {
+  name  = "lab-old-cache"
+  image = "redis:8"
+}</pre>
+<p>Lalu <code>plan</code>, dan <b>baca sebelum melakukan apa pun</b>:</p>
+<pre>  # docker_container.cache must be replaced
+  # Warning: this will destroy the imported resource
+      + env          = (known after apply) # forces replacement
+      ~ network_mode = "lab-old-net" -&gt; "bridge" # forces replacement
+...
+Plan: 2 to import, 1 to add, 0 to change, 1 to destroy.</pre>
+<p>Kodenya terlalu pendek. OpenTofu mengira kita ingin container itu tanpa jaringannya, dan akan menggantinya. Dalam satu percobaan kami menjalankan plan seperti itu dengan <code>-auto-approve</code>, dan Redis yang seharusnya hanya "dikenalkan" benar-benar dihapus. Lengkapi kodenya sampai sesuai kenyataan:</p>
+<pre>resource "docker_container" "cache" {
+  name         = "lab-old-cache"
+  image        = "redis:8"
+  memory       = 256
+  memory_swap  = 512
+  env          = []
+  network_mode = "lab-old-net"
+}</pre>
+<p>Sekarang angka destroy menjadi 0, dan containernya tetap menyala setelah <code>apply</code>. Mengimpor baru selesai jika plan berikutnya menjawab <code>No changes</code>. Setelah itu blok <code>import</code> boleh dihapus. Angka 2 pada <code>2 to import</code> muncul karena kami mengimpor volumenya sekaligus, dengan blok yang tidak ditampilkan.</p>
+<p>Urutan yang dipakai Bayu untuk production:</p>
+<ol>
+<li>Buat backup, dan pastikan <code>protect_servers</code> menyala.</li>
+<li>Mulai dari yang paling tidak berbahaya: jaringan dan firewall, lalu satu server aplikasi, dan database paling akhir.</li>
+<li>Satu benda, satu pull request. Berhenti jika angka destroy bukan nol.</li>
+<li>Untuk isi server, jalankan Ansible dengan <code>--check --diff</code> lebih dulu. Setiap selisih dibahas: kodenya yang kurang, atau servernya yang salah?</li>
+</ol>
+<p>Untuk server di dalam modul, alamat tujuannya lengkap dengan nama modulnya, dan ID-nya dari halaman penyedia. Bagian ini tidak kami jalankan, karena butuh akun cloud:</p>
+<pre>import {
+  to = module.shop.digitalocean_droplet.server["app-1"]
+  id = "123456789"
+}</pre>
+<p>OpenTofu bisa menulis kode awalnya dengan <code>-generate-config-out=generated.tf</code>. Fitur ini masih percobaan. Untuk container Redis tadi, hasilnya hampir 60 baris, dan satu nilainya ditolak provider. Pakai sebagai bahan, lalu rapikan.</p>
+
+<h3 id="k-nol">Membangun ulang dari nol sebagai latihan</h3>
+<p>Kode yang belum pernah membangun server dari kosong hanyalah dugaan. Buktinya adalah melakukannya, di lingkungan <code>drill</code>:</p>
+<pre># 1. Server, jaringan, dan firewall
+$ cd infra/environments/drill
+$ tofu init
+$ tofu plan -out=tfplan
+$ tofu apply tfplan
+$ tofu output -raw inventory &gt; ../../ansible/inventory/drill.ini
+
+# 2. Isi server
+$ cd ../../ansible
+$ ansible all -i inventory/drill.ini \
+    -m command -a "cloud-init status --wait"
+$ ansible-playbook -i inventory/drill.ini \
+    -e secrets_dir=~/secrets-drill site.yml
+
+# 3. Data dan aplikasi: ikuti panduan pemulihan
+# 4. Catat waktunya, lalu hapus semuanya
+$ cd ../environments/drill
+$ tofu destroy</pre>
+<p><b>Hati-hati:</b> <code>tofu destroy</code> menghapus semua yang tercatat di state folder itu. Baca nama lingkungannya di plan sebelum mengetik <code>yes</code>. Di production server-servernya ditolak untuk dihapus oleh <code>prevent_destroy</code>, tetapi perintah ini tetap tidak pernah diketik di sana.</p>
+<p>Kami mengukur langkah 1 dan 2 dengan empat container Ubuntu 26.04 sebagai server, di satu laptop. Dari kosong sampai empat server yang terkunci dan berisi Docker: <b>2 menit 52 detik</b>. Di cloud waktunya akan berbeda, karena servernya sungguhan dan paketnya diunduh dari jaringan lain.</p>
+<p>Dua minggu kemudian, Dimas mengulang <a href="48-backup-sistem.html#k-latihan">latihan penuh</a>. Bayu tidak ada di ruangan:</p>
+<div class="scroll"><table>
+<tr><th>Langkah</th><th>Latihan pertama</th><th>Latihan kedua</th></tr>
+<tr><td>Memutuskan, mengumpulkan akses</td><td>25 menit</td><td>25 menit</td></tr>
+<tr><td>Menyiapkan server dan firewall</td><td>3 jam 15 menit</td><td><b>35 menit</b></td></tr>
+<tr><td>Memulihkan dan mencocokkan database</td><td>40 menit</td><td>40 menit</td></tr>
+<tr><td>Foto, Redis, RabbitMQ, aplikasi</td><td>50 menit</td><td>50 menit</td></tr>
+<tr><td>Uji pesanan dari dalam</td><td>35 menit</td><td>35 menit</td></tr>
+<tr><td>Server depan dan DNS</td><td>25 menit</td><td>25 menit</td></tr>
+<tr><td><b>Jumlah</b></td><td><b>6 jam 10 menit</b></td><td><b>3 jam 30 menit</b></td></tr>
+</table></div>
+<p>Target 4 jam tercapai, dengan sisa setengah jam. Biaya servernya kecil, karena hanya dibayar selama ada:</p>
+<pre>2 x $48 + 2 x $96 = $288 per bulan, sekitar $0,43 per jam
+4 jam x $0,43     = $1,7, sekitar Rp32 ribu</pre>
+<p>Yang mahal adalah lupa menghapusnya. Empat server yang tertinggal sebulan berarti Rp5,3 juta. Jadi <code>tofu destroy</code> adalah langkah latihan, bukan urusan nanti.</p>
+<h4>Yang masih dibutuhkan saat semuanya hilang</h4>
+<ul>
+<li><b>Kode <code>infra/</code></b> ikut di <code>toko.bundle</code> dalam <a href="48-backup-sistem.html#k-daftar">paket pemulihan</a>, dan karena itu ada di disk offline.</li>
+<li><b>State lama tidak diperlukan</b> untuk membangun di akun baru. Mulailah dengan state kosong, seperti pada latihan. State lama hanya berguna jika server lamanya masih ada.</li>
+<li><b>Private key <code>provision</code>, kalimat sandi state, dan token penyedia</b> ada di pengelola password dan amplop.</li>
+<li><b>Internet.</b> Provider, paket Ubuntu, dan Docker diunduh saat membangun. Kalau salah satunya sedang mati, kamu menunggu. Itu risiko yang diterima, dan ditulis di panduan.</li>
+</ul>
+<p>Cara memakai semua ini saat server benar-benar dibobol ada di <a href="../index.html#p51">Memulihkan sistem</a>.</p>
+<p class="note"><b>Asal angka</b>: kedua kolom latihan adalah estimasi cerita. Harga $48 dan $96 per bulan adalah harga daftar untuk 4 vCPU/8 GB dan 8 vCPU/16 GB, dibagi 672 jam, dengan kurs Rp18.442.</p>
+
+<h3 id="k-hasil">Kembali ke Kasus</h3>
+<div class="scroll"><table>
+<tr><th></th><th>Sebelum</th><th>Sesudah</th></tr>
+<tr><td>Letak setelan server</td><td>Ingatan Bayu, dan catatan tahun pertama</td><td>Git, dengan alasan dan nama pengubahnya</td></tr>
+<tr><td>Membuat ulang server</td><td>3 jam 15 menit, sambil bertanya kepada Bayu</td><td>35 menit, oleh Dimas</td></tr>
+<tr><td>Perubahan tengah malam</td><td>Terlupakan</td><td>Muncul di plan pagi berikutnya</td></tr>
+<tr><td>Akibat sebuah perubahan</td><td>Diketahui setelah terjadi</td><td>Dibaca di plan, oleh dua orang</td></tr>
+<tr><td>Biaya</td><td>Rp0</td><td>Alat gratis, dua minggu kerja, dan sekitar Rp32 ribu per latihan</td></tr>
+</table></div>
+<p>Pertanyaan Dimas dijawab oleh alat yang tahu keadaan, bukan hanya langkah. Pertanyaan Bayu dijawab oleh latihan kedua, saat ia tidak ada. Pertanyaan Sari, "server yang benar itu seperti apa?", kini punya jawaban yang bisa dibuka siapa pun di tim. Dan Bu Ratna mendapat angkanya.</p>
+<p>IaC tidak mencegah serangan, dan tidak menyelamatkan data. Aturannya juga hanya melindungi server yang dibuat lewat aturan itu. Yang diberikannya adalah server bersih kapan pun dibutuhkan.</p>
+<details class="ref"><summary>Rujukan bagian ini</summary>
+<p class="note">Alasan memakai IaC, dan server yang menjadi unik: <a href="https://martinfowler.com/bliki/InfrastructureAsCode.html">Martin Fowler, Infrastructure As Code</a>.</p>
+<p class="note">Alur tulis, plan, apply: <a href="https://opentofu.org/docs/intro/">OpenTofu, Introduction</a>. Hubungannya dengan Terraform dan lisensinya: <a href="https://opentofu.org/faq/">OpenTofu, FAQ</a>.</p>
+<p class="note">State: <a href="https://opentofu.org/docs/language/state/sensitive-data/">data sensitif</a>, <a href="https://opentofu.org/docs/language/state/locking/">kunci</a>, <a href="https://opentofu.org/docs/language/state/encryption/">enkripsi</a>, dan <a href="https://opentofu.org/docs/language/settings/backends/s3/">backend S3</a>. File kunci provider: <a href="https://opentofu.org/docs/language/files/dependency-lock/">Dependency Lock File</a>.</p>
+<p class="note"><code>prevent_destroy</code> dan <code>ignore_changes</code>: <a href="https://opentofu.org/docs/language/meta-arguments/lifecycle/">OpenTofu, lifecycle</a>. <code>moved</code>: <a href="https://opentofu.org/docs/language/modules/develop/refactoring/">Refactoring</a>. <code>import</code>: <a href="https://opentofu.org/docs/language/import/">Import</a>.</p>
+<p class="note">Provisioner sebagai jalan terakhir: <a href="https://opentofu.org/docs/language/resources/provisioners/syntax/">OpenTofu, Provisioners</a>.</p>
+<p class="note">cloud-init: <a href="https://cloudinit.readthedocs.io/en/latest/explanation/introduction.html">Introduction to cloud-init</a>. Ansible: <a href="https://docs.ansible.com/projects/ansible/latest/getting_started/introduction.html">Introduction to Ansible</a> dan <a href="https://docs.ansible.com/projects/ansible/latest/playbook_guide/playbooks_checkmode.html">check mode dan diff</a>. Image siap pakai: <a href="https://developer.hashicorp.com/packer/docs/intro">Packer</a>.</p>
+<p class="note"><b>Yang diuji</b>: OpenTofu 1.13.13, provider Docker 4.7.0 dan DigitalOcean 2.115, Ansible core 2.22, di satu laptop. Nama, ID, dan spasi di hasil perintah dirapikan, dan sebagian baris diganti <code>...</code>.</p>
+</details>
+</section>
+
+<section id="kuis"><h2>Kuis</h2>
+<script type="application/json">
+[
+["Latihan pemulihan gagal karena menyiapkan server memakan 3 jam lebih. Apa akar masalahnya?",["Server baru terlalu lambat","Setelan yang benar hanya ada di ingatan satu orang","Backup databasenya rusak"],1,"Data selamat. Yang tidak tertulis adalah seperti apa server yang benar."],
+["Apa kelemahan utama catatan langkah manual?",["Hanya bisa dibaca DevOps","Tidak bisa disimpan di Git","Tidak ketahuan saat server dan catatan sudah berbeda"],2,"Catatan benar pada hari ditulis. Tidak ada yang membandingkannya dengan server sesudah itu."],
+["Skrip bash berisi useradd dijalankan dua kali dengan set -e. Apa yang terjadi pada percobaan kedua?",["Berhenti di useradd, dan langkah sesudahnya tidak dijalankan","Akun dibuat ulang dengan aman","Skrip melewati semua yang sudah ada"],0,"useradd gagal karena akunnya sudah ada, lalu set -e menghentikan skrip."],
+["Mana yang bersifat deklaratif?",["\"Buat satu server lagi\"","\"Jalankan apt install docker\"","\"Harus ada dua server aplikasi\""],2,"Deklaratif menyebut hasil akhir. Alatnya yang mencari langkahnya."],
+["Kamu menghapus satu server dari file OpenTofu, lalu menjalankan apply. Apa akibatnya?",["Tidak ada, karena server sudah berjalan","Server itu dihapus sungguhan","Server itu dimatikan sementara"],1,"File berisi keadaan yang diinginkan. Yang tidak disebut lagi berarti tidak diinginkan lagi."],
+["Pekerjaan mana yang termasuk menyiapkan server, bukan mengatur isinya?",["Membuat aturan firewall di penyedia","Memasang Docker","Membuat akun dimas"],0,"Firewall penyedia dibuat lewat API penyedia. Docker dan akun ada di dalam server."],
+["Dari mana isi database datang setelah server dibuat ulang?",["Dari file state","Dari backup","Dari playbook Ansible"],1,"IaC membangun server. Data tetap tugas backup sistem."],
+["Apa tugas sebuah provider?",["Menyimpan password","Menggabungkan pull request","Menghubungkan OpenTofu ke satu layanan"],2,"Misalnya Docker, penyedia cloud, atau DNS."],
+["docker_container.db memakai docker_network.shop.name. Apa gunanya bagi OpenTofu?",["Jaringan dibuat lebih dulu daripada container","Jaringan dibuat dua kali","Container diberi nama shop"],0,"Rujukan antar-resource menentukan urutan pembuatan, bukan urutan tulisan di file."],
+["Nilai apa yang cocok dijadikan output?",["Password database","Alamat server yang dibutuhkan alat berikutnya","Isi file .gitignore"],1,"Output dipakai manusia atau alat lain setelah apply, misalnya untuk inventory Ansible."],
+["Bagian plan mana yang dibaca paling dulu?",["Nama provider","Daftar atribut dari atas","Baris Plan:, terutama angka destroy"],2,"Angka destroy langsung menunjukkan apakah ada yang akan hilang."],
+["Apa arti tanda -/+ di plan?",["Dihapus, lalu dibuat baru","Diubah di tempat","Dilewati"],0,"Jika resource itu menyimpan data, datanya ikut hilang."],
+["Apply menolak dengan \"Saved plan is stale\". Apa yang kamu lakukan?",["Memakai -lock=false","Membuat plan baru dan membacanya lagi","Menghapus file state"],1,"State sudah berubah sejak plan dibuat, jadi yang kamu baca mungkin tidak berlaku lagi."],
+["Plan bersih. Apakah apply pasti berhasil?",["Ya, plan sudah mencoba semuanya","Ya, asalkan tidak ada destroy","Belum tentu, misalnya kuota akun bisa habis"],2,"Plan menunjukkan niat. Penyedia masih bisa menolak saat dijalankan."],
+["Apa arti jawaban No changes setelah apply dijalankan lagi?",["Yang tercatat di state masih sesuai dengan kode","Kodenya kosong","Provider tidak tersambung"],0,"Itulah sifat idempotent, sekaligus bukti bahwa tidak ada selisih."],
+["Apa isi state?",["Riwayat commit","Pasangan antara nama di kode dan benda sungguhan","Salinan isi database"],1,"Tanpa state, OpenTofu mengira belum ada apa-apa dan ingin membuat semuanya lagi."],
+["Variable password diberi sensitive = true. Di mana password itu masih bisa terbaca?",["Tidak di mana pun","Di layar saat plan","Di file state yang tidak dienkripsi"],2,"sensitive hanya menyembunyikan dari layar."],
+["File mana yang harus masuk Git?",[".terraform.lock.hcl","terraform.tfstate","tfplan"],0,"File itu menjaga versi provider tetap sama. State dan plan bisa memuat rahasia."],
+["Dimas mendapat \"Error acquiring the state lock\". Apa langkah pertamanya?",["Menjalankan ulang dengan -lock=false","Melihat siapa yang memegang kunci, lalu bertanya","Menghapus bucket state"],1,"Mungkin orang lain sedang menjalankan apply. force-unlock hanya setelah yakin tidak ada yang berjalan."],
+["Apa akibatnya jika kalimat sandi enkripsi state hilang?",["OpenTofu membuat yang baru","State bisa dibaca tanpa sandi","State tidak bisa dibuka lagi"],2,"Karena itu disimpan di pengelola password dan di amplop."],
+["Bayu menaikkan memori ke 1024 langsung di server, kode masih 512. Apa yang ditunjukkan plan?",["1024 -> 512, yaitu kembali ke kode","512 -> 1024, yaitu mengikuti server","No changes"],0,"Plan selalu menuju kode. Jika perubahan manualnya benar, kodenya yang harus diubah."],
+["Apa arti exit code 2 dari plan -detailed-exitcode?",["Plan gagal","Ada selisih antara kode dan kenyataan","Tidak ada selisih"],1,"Kode 0 berarti sama, dan 1 berarti gagal."],
+["Seseorang membuat server baru dengan klik di halaman penyedia. Apakah plan menemukannya?",["Ya, sebagai drift","Ya, sebagai destroy","Tidak, karena tidak ada di state"],2,"Karena itu daftar server di tagihan dicocokkan dengan kode, dan server uji pun dibuat lewat infra/."],
+["Plan menulis \"forces replacement\" pada volume database. Apa yang harus kamu pikirkan?",["Data di volume lama akan hilang","Volume akan diperbesar","Hanya namanya yang berubah"],0,"Di lab kami, merapikan nama volume mengosongkan database tanpa satu pun pesan gagal."],
+["Kapan prevent_destroy tidak melindungi?",["Saat dijalankan dengan -out","Saat seluruh blok resource dihapus dari file","Saat server sedang sibuk"],1,"Pengamannya tertulis di blok itu, jadi ikut hilang bersama bloknya."],
+["Kamu hanya mengganti nama resource di kode. Blok apa yang mencegah penggantian?",["removed","import","moved"],2,"moved memberi tahu bahwa bendanya sama, hanya namanya di kode yang berubah."],
+["Kapan sebaiknya membuat modul?",["Saat susunan yang sama dibutuhkan kedua kalinya","Untuk setiap resource","Sebelum menulis resource pertama"],0,"Modul berguna untuk pengulangan. Terlalu dini, ia hanya menambah lapisan."],
+["Mengapa modul server memakai ignore_changes untuk user_data?",["Agar cloud-init berjalan setiap hari","Agar mengubah file cloud-init tidak mengganti semua server","Agar rahasia tidak terbaca"],1,"Tanpa itu, satu baris komentar membuat semua server diganti di lab kami."],
+["Mengapa lingkungan latihan memakai akun dan token sendiri?",["Agar plan lebih cepat","Karena modul tidak bisa dipakai dua kali","Agar perintah di folder yang salah tidak bisa menyentuh production"],2,"State, akun, dan rahasia yang terpisah membatasi akibat kesalahan."],
+["Mengapa pantau-1 tidak menerima SSH key provision?",["Agar pencuri kunci server toko tidak bisa menghapus catatannya","Karena servernya terlalu kecil","Karena Ansible tidak bisa memasang pemantauan"],0,"Salinan log berguna justru saat server lain sudah dikuasai orang."],
+["Di mana token penyedia dan private key provision boleh disimpan?",["Di server uji, agar skrip mudah memakainya","Di pengelola password","Di user_data"],1,"Keduanya menguasai semua server toko. Salinan di sebuah server ikut dicuri bersama server itu."],
+["Apa beda cloud-init dan Ansible di susunan ini?",["cloud-init untuk database, Ansible untuk aplikasi","Tidak ada bedanya","cloud-init saat pertama menyala, Ansible bisa dijalankan berkali-kali"],2,"cloud-init hanya membuka jalan yang aman. Perubahan selanjutnya lewat Ansible."],
+["Playbook dijalankan kedua kali. Hasil apa yang diharapkan?",["changed=0 di semua server","failed=1 karena akun sudah ada","changed sama dengan percobaan pertama"],0,"Ansible membandingkan keadaan, dan tidak mengubah yang sudah sesuai."],
+["Bagaimana melihat drift di dalam server tanpa mengubahnya?",["tofu destroy","ansible-playbook --check --diff","cloud-init status --wait"],1,"Ansible menampilkan selisihnya, tetapi tidak memasangnya."],
+["Karyawan keluar, dan namanya dihapus dari daftar di playbook. Apakah akunnya hilang dari server?",["Ya, Ansible menghapus yang tidak disebut","Ya, setelah server dinyalakan ulang","Tidak, akunnya harus dinyatakan absent"],2,"Berbeda dari OpenTofu, Ansible tidak punya state yang mencatat apa yang dulu pernah dibuat."],
+["Selain kodenya, apa yang harus dibaca saat mereview perubahan server?",["Hasil plan","Log aplikasi","Isi file state"],0,"Perubahan teks yang kecil bisa berarti server diganti. Akibatnya hanya terlihat di plan."],
+["Pull request infra digabung, lalu ternyata salah. Apakah git revert cukup?",["Ya, server ikut kembali","Tidak, masih perlu apply, dan data yang terhapus tidak kembali","Ya, jika dilakukan dalam satu jam"],1,"Revert hanya mengubah teks di Git."],
+["Saat mengimpor server lama, plan menulis 1 to import dan 1 to destroy. Apa artinya?",["Impor selalu begitu","Server lama sudah mati","Kode belum sesuai kenyataan, dan server akan diganti"],2,"Lengkapi kode sampai angka destroy menjadi 0. Impor selesai saat plan menjawab No changes."],
+["Semua server dan state lama hilang. Apa yang dibutuhkan untuk membangun di akun baru?",["Kode infra, kunci, dan token, dengan state kosong","State lama, karena tanpa itu tidak bisa","Snapshot dari akun lama"],0,"State lama hanya berguna jika benda yang dicatatnya masih ada."],
+["Apa langkah terakhir setelah latihan membangun ulang selesai dan dicatat?",["Mengarahkan DNS ke sana","Menghapus servernya dengan tofu destroy di folder drill","Mematikan prevent_destroy di production"],1,"Server latihan yang tertinggal terus ditagih dan memuat data pelanggan."],
+["Ulangan pelajaran 2: rahasia telanjur ter-commit dan di-push. Apa yang wajib dilakukan?",["Menghapus file itu di commit berikutnya","Mengganti nama branch","Mengganti rahasia itu dengan yang baru"],2,"Isinya masih ada di riwayat dan mungkin sudah disalin orang. Hal yang sama berlaku untuk state yang ter-commit."],
+["Ulangan pelajaran 17: mengapa port 5432 dijaga di firewall penyedia, tidak cukup di ufw?",["Port yang dibuka Docker melewati ufw","ufw hanya bekerja untuk SSH","PostgreSQL menolak ufw"],0,"Docker memasang aturan jaringannya sendiri, yang diperiksa sebelum aturan ufw."],
+["Ulangan pelajaran 17: mengapa file setelan SSH bernama 00-toko.conf?",["Agar dimuat paling akhir","SSH memakai nilai pertama yang ditemukan","Karena Ansible mewajibkannya"],1,"File dibaca menurut urutan nama, jadi file kita harus berada di depan."],
+["Ulangan pelajaran 48: latihan kedua selesai 3 jam 30 menit. Target mana yang tercapai?",["RPO 5 menit","TTL 300 detik","RTO 4 jam"],2,"RTO membatasi lama toko mati. RPO membatasi data yang hilang."],
+["Ulangan pelajaran 48: di mana kode infra bisa ditemukan jika semua yang online rusak?",["Di paket pemulihan pada disk offline","Di server cadangan","Di cache Redis"],0,"Repository disimpan sebagai toko.bundle di recovery-kit/, lalu disalin ke disk offline."]
+]
+</script>
+</section>
+
+<section id="sumber"><h2>Sumber dan lanjutan</h2>
+<p>Baca <a href="https://martinfowler.com/bliki/InfrastructureAsCode.html">Martin Fowler, Infrastructure As Code</a> untuk alasannya, lalu <a href="https://opentofu.org/docs/intro/">OpenTofu, Getting started</a> untuk caranya. Keduanya gratis dan berbahasa Inggris. Untuk mencoba di laptop, ikuti <a href="https://opentofu.org/docs/intro/install/">cara memasang OpenTofu</a>. Untuk isi server, lanjutkan ke <a href="https://docs.ansible.com/projects/ansible/latest/getting_started/introduction.html">Ansible, Introduction</a>.</p>
+<p>Setelan server yang dijadikan kode di sini dijelaskan satu per satu di <a href="17-menyiapkan-server.html">Menyiapkan server</a>. Berikutnya, <a href="50-menahan-serangan.html">Menahan serangan</a>.</p>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+<nav class="pager" aria-label="Pindah pelajaran">
+<a href="48-backup-sistem.html"><span>Sebelumnya</span>48. Backup sistem</a>
+<a href="50-menahan-serangan.html"><span>Berikutnya</span>50. Menahan serangan</a>
+</nav>
+</div>
+</article>
+</body>
+</html>
