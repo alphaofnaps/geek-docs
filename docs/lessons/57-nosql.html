@@ -166,13 +166,13 @@ SELECT account_id FROM linked WHERE account_id &lt;&gt; 71;</pre>
 <pre>=# SELECT id, specs FROM products WHERE id IN (1, 5);
  id | specs
 ----+--------------------------------------------------
-  1 | {"material": "besi", "weight_g": 1450,
+  1 | {"material": "besi", "weight_g": 1200,
        "diameter_cm": 28, "induction_ready": true}
   5 | {"steel_type": "420J2", "blade_count": 5}</pre>
 <p>Satuan ditulis di namanya, <code>diameter_cm</code>, bukan di nilainya. Dengan begitu nilainya tetap angka dan bisa dibandingkan. Urutan kunci tidak dijaga oleh <code>jsonb</code>, dan kunci yang ditulis dua kali hanya disimpan yang terakhir.</p>
 <div class="scroll"><table>
 <tr><th>Tulisan</th><th>Artinya</th><th>Hasil untuk Wajan 28 cm</th></tr>
-<tr><td><code>specs -&gt; 'weight_g'</code></td><td>Ambil sebagai JSON</td><td><code>1450</code></td></tr>
+<tr><td><code>specs -&gt; 'weight_g'</code></td><td>Ambil sebagai JSON</td><td><code>1200</code></td></tr>
 <tr><td><code>specs -&gt;&gt; 'material'</code></td><td>Ambil sebagai teks</td><td><code>besi</code></td></tr>
 <tr><td><code>specs ? 'coating'</code></td><td>Adakah kunci ini?</td><td>tidak</td></tr>
 <tr><td><code>specs @&gt; '{"diameter_cm": 28}'</code></td><td>Apakah memuat isi ini?</td><td>ya</td></tr>
@@ -183,7 +183,7 @@ SELECT account_id FROM linked WHERE account_id &lt;&gt; 71;</pre>
 <p><b>Tipe ikut dibandingkan.</b> <code>'{"diameter_cm": "28"}'</code> memakai teks, dan menemukan 0 produk. <code>'{"diameter_cm": 28}'</code> memakai angka, dan menemukan 565. Tidak ada error.</p>
 <p><b>Tidak ada tidak sama dengan tidak.</b> <code>NOT specs @&gt; '{"induction_ready": true}'</code> juga mengembalikan pisau, karena pisau tidak punya spesifikasi itu. Untuk "tidak bisa induksi", cari <code>'{"induction_ready": false}'</code>.</p>
 <p><b>Menulis seluruh objek menghapus perubahan orang lain.</b> Dua staf membuka Wajan 28 cm bersamaan. Yang pertama mengubah berat menjadi 1500, yang kedua mengubah bahan. Program membaca <code>specs</code>, mengubahnya di memori, lalu menyimpan semuanya:</p>
-<pre>simpan seluruh objek: {"material":"aluminium","weight_g":1450}
+<pre>simpan seluruh objek: {"material":"aluminium","weight_g":1200}
 simpan perubahannya:  {"material":"aluminium","weight_g":1500}</pre>
 <p>Pada baris pertama, berat baru hilang. Baris kedua memakai <code>SET specs = specs || $1</code> dan hanya mengirim yang berubah. Untuk perubahan yang bergantung pada isi lama, kunci barisnya dengan <code>FOR UPDATE</code> seperti di <a href="16-transaction-database.html">pelajaran 16</a>.</p>
 <p><b><code>jsonb_set</code> dengan <code>NULL</code> mengosongkan semuanya.</b> Hasilnya bukan "kunci itu dikosongkan", melainkan seluruh kolom menjadi <code>NULL</code>. Di sini <code>NOT NULL</code> menolaknya. Untuk membuang satu kunci, pakai tanda <code>-</code>.</p>
@@ -385,7 +385,7 @@ function convert(field: SpecField | undefined, text: string): unknown {
 <div class="quote"><b>Sari <span>System Analyst</span></b>Menambah baris di <code>spec_fields</code> semudah mengisi formulir, jadi perlu satu pemilik. Tim katalog yang menyetujui. Kalau tidak, bulan depan ada <code>capacity_l</code> dan <code>volume_l</code> untuk hal yang sama.</div>
 
 <h3 id="k-atribut">Tabel atribut: mengapa tidak dipilih</h3>
-<p>Pola ini juga disebut <b>EAV</b> (entity, attribute, value), dan kamu pasti menemuinya di aplikasi toko lama. Isinya satu baris per spesifikasi. Yang pertama terasa adalah tipe. Semua nilai menjadi teks, jadi yang terberat dari 820 gram dan 1450 gram adalah:</p>
+<p>Pola ini juga disebut <b>EAV</b> (entity, attribute, value), dan kamu pasti menemuinya di aplikasi toko lama. Isinya satu baris per spesifikasi. Yang pertama terasa adalah tipe. Semua nilai menjadi teks, jadi yang terberat dari 820 gram dan 1200 gram adalah:</p>
 <pre>=# SELECT max(value) FROM product_attributes
    WHERE name = 'weight_g';
  max
@@ -769,7 +769,7 @@ WHERE id = 7;</pre>
 ["Apa arti \"skema tetap ada di aplikasi\"?", ["Kode menganggap nama dan tipe tertentu, dan harus menjaganya", "Aplikasi membuat tabel baru setiap kali ia dinyalakan ulang", "Database memeriksa isi JSON secara otomatis untuk aplikasi"], 0, "Tanpa pemeriksa, salah ketik seperti diametr_cm tersimpan diam-diam."],
 ["Bagaimana spesifikasi blender ditambahkan setelah perubahan ini?", ["Menambah kolom lewat migrasi", "Membuat database khusus elektronik", "Menambah baris di spec_fields"], 2, "Formulir, halaman produk, dan penyaring membaca daftar yang sama."],
 ["Sebuah kunci diganti namanya di spec_fields. Apa yang terjadi pada produk lama?", ["Semua namanya ikut berganti seketika", "Isinya tetap memakai nama lama sampai dipindahkan", "Produknya hilang dari katalog dan pencarian"], 1, "Pindahkan bertahap, atau kode harus membaca kedua bentuk."],
-["Mengapa max(value) di tabel atribut menjawab 820, padahal ada 1450?", ["Tabelnya hanya menyimpan tiga angka", "Nilainya teks, dan \"8\" lebih besar daripada \"1\"", "Baris 1450 terkunci oleh transaction lain"], 1, "Tabel atribut kehilangan tipe data, kecuali diubah di setiap query."],
+["Mengapa max(value) di tabel atribut menjawab 820, padahal ada 1200?", ["Tabelnya hanya menyimpan tiga angka", "Nilainya teks, dan \"8\" lebih besar daripada \"1\"", "Baris 1200 terkunci oleh transaction lain"], 1, "Tabel atribut kehilangan tipe data, kecuali diubah di setiap query."],
 ["Apa kerugian utama tabel atribut saat menyaring?", ["Setiap syarat menambah satu JOIN", "Tidak bisa memakai foreign key ke produk", "Hanya bisa menyimpan satu atribut per produk"], 0, "Dalam uji, menyaring dua spesifikasi butuh 2,49 ms, dibanding 0,47 ms dengan JSONB."],
 ["Apa yang hilang jika tiap kategori punya database sendiri?", ["Kemampuan menyimpan foto di setiap produk", "Hak untuk memakai PostgreSQL di toko", "Foreign key dan pencarian dalam satu query"], 2, "PostgreSQL menolak query ke database lain. Pisahkan menurut pemilik dan pekerjaan, bukan jenis barang."],
 ["MongoDB diberi aturan $jsonSchema setelah ada produk yang salah. Apa yang terjadi pada produk itu?", ["Langsung dihapus", "Diperbaiki otomatis", "Tetap tersimpan"], 2, "Aturan memeriksa penulisan berikutnya. Data lama harus dibersihkan sendiri."],
