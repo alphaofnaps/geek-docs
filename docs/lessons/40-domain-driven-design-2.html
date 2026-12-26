@@ -460,7 +460,7 @@ error TS2339: Property 'push' does not exist on type
 error TS2540: Cannot assign to 'quantity' because it is a
 read-only property.</pre>
 <p>Kalau pemeriksaan tipe dilewati, program tetap bertahan. Mengisi <code>status</code> gagal dengan <code>TypeError</code>, dan <code>push</code> hanya menambah salinan daftarnya. Isi dan total pesanan tidak berubah.</p>
-<p>Masih ada satu jalan belakang: perintah SQL langsung ke tabelnya. Kelas TypeScript tidak bisa mencegahnya. Aturannya harus menjadi kesepakatan tim: tabel <code>orders</code> dan <code>order_items</code> hanya ditulis oleh repository pesanan. Cara memeriksanya otomatis dan membatasinya di database ada di <a href="../index.html#p41">pelajaran 41</a>.</p>
+<p>Masih ada satu jalan belakang: perintah SQL langsung ke tabelnya. Kelas TypeScript tidak bisa mencegahnya. Aturannya harus menjadi kesepakatan tim: tabel <code>orders</code> dan <code>order_items</code> hanya ditulis oleh repository pesanan. Cara memeriksanya otomatis dan membatasinya di database ada di <a href="41-modular-monolith.html">pelajaran 41</a>.</p>
 
 <h3 id="k-uji">Menguji aturan tanpa database</h3>
 <p>Aggregate tidak mengenal SQL, HTTP, atau layar. Karena itu aturannya bisa diuji langsung, dengan cara dari <a href="14-red-green-refactor.html">pelajaran 14</a>. Ini <code>src/ordering/order.test.ts</code>:</p>
@@ -576,7 +576,7 @@ order.status = "completed";</pre>
 <li><b>Yang dimuat sedikit.</b> Membuka satu pesanan tidak menarik pelanggan, lalu semua pesanan lamanya, lalu semua produknya.</li>
 <li><b>Mudah dipisah kelak.</b> ID tetap berlaku walaupun datanya pindah ke modul atau aplikasi lain.</li>
 </ul>
-<p>Lalu bagaimana layar menampilkan nama produknya? Untuk <b>membaca</b>, tulis query biasa dengan <code>JOIN</code> dan ambil kolom yang diperlukan. Aggregate dipakai saat <b>mengubah</b>. Daftar 50 pesanan di layar staf tidak perlu memuat 50 aggregate. Query yang membaca data milik context lain perlu disepakati dulu; itu urusan <a href="../index.html#p41">pelajaran 41</a>.</p>
+<p>Lalu bagaimana layar menampilkan nama produknya? Untuk <b>membaca</b>, tulis query biasa dengan <code>JOIN</code> dan ambil kolom yang diperlukan. Aggregate dipakai saat <b>mengubah</b>. Daftar 50 pesanan di layar staf tidak perlu memuat 50 aggregate. Query yang membaca data milik context lain perlu disepakati dulu; itu urusan <a href="41-modular-monolith.html">pelajaran 41</a>.</p>
 <p>Harga adalah pengecualian yang disengaja. <code>unitPrice</code> disalin ke isi pesanan, bukan dibaca lewat <code>productId</code>, karena harga pesanan lama <a href="11-merancang-tabel.html#k-harga">tidak boleh ikut berubah</a>.</p>
 
 <h3 id="k-satu">Satu transaction per aggregate</h3>
@@ -1209,12 +1209,12 @@ Kode toko, keputusan batasnya, dan daftar periksanya adalah susunan kami, bukan 
 </section>
 <section id="sumber"><h2>Sumber dan lanjutan</h2>
 <p>Mulai dari <a href="https://martinfowler.com/bliki/DDD_Aggregate.html">Martin Fowler, DDD Aggregate</a>, yang hanya beberapa paragraf. Setelah itu baca <a href="https://learn.microsoft.com/en-us/azure/architecture/microservices/model/tactical-domain-driven-design">Microsoft, Tactical DDD</a> untuk contoh lain, yaitu pengiriman dengan drone. Bagian tentang microservices di sana boleh dilewati dulu. Keduanya berbahasa Inggris.</p>
-<p>Batas antarmodul dijaga otomatis di <a href="../index.html#p41">pelajaran 41</a>. Event disimpan agar tidak hilang di <a href="../index.html#p42">pelajaran 42</a>, lalu dikirim ke banyak penerima di <a href="../index.html#p43">pelajaran 43</a>.</p>
+<p>Batas antarmodul dijaga otomatis di <a href="41-modular-monolith.html">pelajaran 41</a>. Event disimpan agar tidak hilang di <a href="../index.html#p42">pelajaran 42</a>, lalu dikirim ke banyak penerima di <a href="../index.html#p43">pelajaran 43</a>.</p>
 </section>
 <p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
 <nav class="pager" aria-label="Pindah pelajaran">
 <a href="39-domain-driven-design-1.html"><span>Sebelumnya</span>39. Domain-Driven Design 1: bahasa bersama, bounded context</a>
-<a href="../index.html#p41"><span>Berikutnya</span>41. Modular monolith</a>
+<a href="41-modular-monolith.html"><span>Berikutnya</span>41. Modular monolith</a>
 </nav>
 </div>
 </article>
