@@ -513,7 +513,7 @@ SELECT id, name FROM products WHERE is_active ORDER BY id;
 <ul>
 <li><b>Setiap query harus menyaringnya.</b> Satu halaman yang lupa <code>WHERE is_active</code> akan menawarkan barang yang sudah dihentikan. Checkout pun harus memeriksanya.</li>
 <li><b><code>UNIQUE</code> masih menghitung baris yang disembunyikan.</b> Produk baru dengan slug <code>wajan-28-cm</code> tetap ditolak. Untuk toko itu baik, karena tautan lama tidak berpindah ke barang lain. Kalau memang harus boleh, PostgreSQL bisa membatasi keunikan hanya pada baris aktif, lewat partial index di <a href="26-index.html">Index</a>.</li>
-<li><b>Datanya masih ada.</b> Soft delete bukan jawaban untuk pembeli yang meminta datanya dihapus. Itu dibahas di <a href="../index.html#p47">pelajaran 47</a>.</li>
+<li><b>Datanya masih ada.</b> Soft delete bukan jawaban untuk pembeli yang meminta datanya dihapus. Itu dibahas di <a href="47-hapus-data-pelanggan.html">pelajaran 47</a>.</li>
 </ul>
 <p>Jangan memasang soft delete di semua tabel. Pesanan tidak membutuhkannya, karena pesanan yang batal sudah punya status <code>cancelled</code>. Isi keranjang yang ditinggalkan boleh benar-benar dihapus. Tentukan juga artinya dengan jelas: <code>is_active</code> di sini berarti "ditawarkan di katalog", bukan "barangnya ada di gudang".</p>
 
