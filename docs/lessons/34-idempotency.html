@@ -1,0 +1,832 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>34. Idempotency</title>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/site.js"></script>
+</head>
+<body>
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Babak 2: Toko ramai · Pelajaran 34 · Peran Utama: Developer</div>
+<h1>Idempotency</h1>
+<p class="meta">Buka lagi bila perlu: <a href="16-transaction-database.html">16. Transaction database</a>, <a href="33-timeout-dan-retry.html">33. Timeout dan retry</a></p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="kasus"><h2>Kasus</h2>
+<p>Tahun ke-3, hari Minggu. Tika memesan dua Panci 20 cm dan membayar Rp240.000 dengan e-wallet. Penyedia pembayaran mengabari toko lewat <b>notifikasi</b>, yaitu permintaan HTTP dari server mereka ke server kita. Sebelas detik kemudian, notifikasi yang sama datang lagi. Di daftar kirim, pesanan 251343 muncul dua kali, dan gudang membungkus empat panci.</p>
+<ul class="talk">
+<li><b>Sari</b><span>Tika memesan dua, gudang menyiapkan empat. Laporan penjualan juga ikut dobel?</span></li>
+<li><b>Bu Ratna</b><span>Laporan bilang Rp480.000. Di rekening cuma Rp240.000.</span></li>
+<li><b>Dimas</b><span>Periksa dulu apakah sudah tercatat, baru simpan. Sekalian matikan tombol "Bayar" setelah diklik.</span></li>
+<li><b>Bayu</b><span>Kalau server kita sedang mati saat notifikasi datang, apakah kabarnya hilang?</span></li>
+</ul>
+<p>Penerima notifikasi ini dibuat Dimas sebelum perbaikan di pelajaran 33. Setiap kabar "sudah dibayar" menambah satu baris di <code>payments</code>:</p>
+<pre>export async function receivePaid(p: ProviderPayment) {
+  await pool.query(
+    `INSERT INTO payments
+       (order_id, method, status, amount, provider_ref)
+     VALUES ($1, $2, 'paid', $3, $4)`,
+    [p.order_id, p.method, p.amount, p.id]);
+  await pool.query(
+    `UPDATE orders SET status = 'paid' WHERE id = $1`,
+    [p.order_id]);
+  await sendReceipt(p.order_id); // email, kadang 7 detik
+}</pre>
+<p>Hasilnya di database:</p>
+<pre>SELECT id, status, amount, provider_ref FROM payments
+WHERE order_id = 251343 ORDER BY id;
+
+   id   | status  | amount | provider_ref
+--------+---------+--------+--------------
+ 251343 | pending | 240000 | PAY-00251343
+ 251344 | paid    | 240000 | PAY-00251343
+ 251345 | paid    | 240000 | PAY-00251343</pre>
+<p>Baris pertama dibuat checkout. Dua baris berikutnya dibuat dua notifikasi. Daftar kirim menggabungkan pesanan dengan pembayaran yang <code>paid</code>, jadi satu pesanan dengan dua pembayaran keluar dua kali:</p>
+<pre>SELECT o.id AS order_id, p.name, i.quantity
+FROM orders o
+JOIN payments pay ON pay.order_id = o.id
+                 AND pay.status = 'paid'
+JOIN order_items i ON i.order_id = o.id
+JOIN products p ON p.id = i.product_id
+WHERE o.status = 'paid' AND o.id &gt;= 251343;
+
+ order_id |    name     | quantity
+----------+-------------+----------
+   251343 | Panci 20 cm |        2
+   251343 | Panci 20 cm |        2</pre>
+<p class="note"><b>Data di halaman ini</b>: data latihan toko ramai, ditambah pesanan baru mulai nomor 251343. Kode aplikasinya melanjutkan pelajaran 33. <code>withTransaction</code> dari pelajaran 16 dipakai apa adanya. Di aplikasi sungguhan, setiap perubahan status pesanan juga dicatat di <code>order_status_history</code> dalam transaction yang sama; di sini dilewati agar kodenya pendek.</p>
+</section>
+
+<section id="pilihan"><h2>Pilihan yang tersedia</h2>
+<p>Pilihan ini diurutkan kira-kira dari yang paling sedikit menambah pekerjaan. Baris hijau adalah pilihan ideal untuk kasus ini.</p>
+<div class="scroll"><table>
+<tr><th>Pilihan</th><th>Alasan dipilih</th><th>Konsekuensi</th><th>Di kasus ini</th></tr>
+<tr><td><b>Mematikan tombol di browser</b></td><td>Beberapa baris kode, dan pembeli melihat bahwa kliknya diterima</td><td>Tidak berlaku untuk muat ulang halaman, sinyal putus, atau permintaan yang tidak datang dari tombol</td><td>Tidak menyentuh notifikasi. Tetap dipasang sebagai kenyamanan.</td></tr>
+<tr><td><b>Memeriksa lalu menyimpan</b></td><td>Mudah dibaca dan berhasil saat dicoba satu per satu</td><td>Dua permintaan bersamaan sama-sama melihat "belum ada"</td><td>Gagal di semua percobaan bersamaan kami</td></tr>
+<tr class="ideal"><td><b>Unique pada nomor dari penyedia, dalam satu transaction</b></td><td>Database sendiri yang menolak salinan kedua, dari jalur mana pun datangnya</td><td>Data ganda yang lama harus dibereskan dulu. Kode harus tahu apa yang dilakukan saat ditolak.</td><td><b>Pilihan ideal</b></td></tr>
+<tr><td><b>Kunci di Redis</b></td><td>Cepat, dan bisa menjaga pekerjaan yang tidak menyentuh database</td><td>Kunci dan data tersimpan di dua tempat. Salah satunya bisa berhasil sendirian.</td><td>Dalam uji kami, satu pembayaran hilang</td></tr>
+<tr><td><b>Membersihkan data ganda berkala</b></td><td>Kode yang ada tidak perlu diubah</td><td>Barang sudah dikirim dan email sudah terkirim sebelum data dibersihkan</td><td>Hanya untuk membereskan sisa lama, satu kali</td></tr>
+</table></div>
+<p>Untuk memilih, ajukan tiga pertanyaan:</p>
+<ol>
+<li>Apa yang membuat dua permintaan disebut sama? Cari nomor yang sudah ada, atau minta pengirim membuatnya.</li>
+<li>Di mana akibatnya disimpan? Tanda "sudah pernah" paling aman disimpan di tempat yang sama, dalam transaction yang sama.</li>
+<li>Kalau keduanya datang pada saat yang sama, siapa yang memutuskan? Jawabannya harus satu pihak, dan di sini pihak itu database.</li>
+</ol>
+</section>
+
+<section id="coba"><h2>Coba yang termurah dulu</h2>
+<p><b>Usul pertama Dimas: periksa dulu.</b> Beberapa baris ditambahkan di awal fungsi:</p>
+<pre>const seen = await pool.query(
+  `SELECT 1 FROM payments
+   WHERE provider_ref = $1 AND status = 'paid'`, [p.id]);
+if (seen.rows.length &gt; 0) return; // sudah pernah</pre>
+<p>Kami membuat 200 pesanan dan mengirim notifikasi setiap pesanan dua kali. Pada uji pertama, kabar kedua dikirim setelah yang pertama selesai. Pada uji kedua, keduanya dikirim bersamaan.</p>
+<div class="scroll"><table>
+<tr><th>Pesanan yang pembayarannya dobel, dari 200</th><th>Satu per satu</th><th>Bersamaan</th></tr>
+<tr><td>Kode lama</td><td>200</td><td>200</td></tr>
+<tr><td>Periksa lalu simpan</td><td>0</td><td><b>200</b></td></tr>
+<tr><td>Periksa lalu simpan, dibungkus transaction</td><td>0</td><td><b>200</b></td></tr>
+<tr><td>Unique dalam satu transaction</td><td>0</td><td><b>0</b></td></tr>
+</table></div>
+<p>Kolom tengah menjelaskan mengapa cara ini terlihat benar saat Dimas mencobanya sendiri. Kolom kanan adalah race condition yang sudah kamu temui di <a href="16-transaction-database.html">pelajaran 16</a>: kedua permintaan memeriksa sebelum salah satunya menyimpan. Membungkusnya dengan <code>BEGIN</code> dan <code>COMMIT</code> tidak menolong, karena perubahan yang belum di-<code>COMMIT</code> tidak terlihat oleh yang lain.</p>
+<p>Apakah notifikasi benar-benar bisa datang bersamaan? Bisa. Penyedia juga punya beberapa server, dan kita menjalankan dua aplikasi saat promo.</p>
+<p><b>Usul kedua Dimas: matikan tombol.</b> Notifikasi datang dari server penyedia, bukan dari browser Tika. Tidak ada tombol yang bisa dimatikan. Tombol itu memang punya masalah gandanya sendiri, dan kita selesaikan di <a href="#k-tombol">bagian tombol bayar</a>.</p>
+<p>Kesimpulannya, cara termurah belum cukup. Untungnya, cara yang benar hanya menambah satu constraint dan sedikit kode, tanpa server baru.</p>
+<div class="quote"><b>Sari <span>System Analyst</span></b>Jadi ada dua sumber data ganda. Penyedia mengirim kabar dua kali untuk satu pembayaran. Pembeli mengirim pesanan dua kali untuk satu niat membeli. Aturannya sama, "satu kejadian dicatat satu kali", tetapi tanda pengenalnya berbeda.</div>
+<p class="note"><b>Angka di halaman ini</b>: diukur di satu laptop dengan data latihan toko ramai, PostgreSQL 17 dibatasi 2 CPU, pool 10 koneksi. Hasil uji bersamaan bergantung pada waktu. Di komputermu jumlahnya bisa kurang dari 200, tetapi satu saja sudah salah.</p>
+</section>
+
+<section id="konsep"><h2>Konsep: aman walaupun datang dua kali</h2>
+<p>Sebuah operasi disebut <b>idempotent</b> jika melakukannya berkali-kali akibatnya sama dengan melakukannya satu kali. Tombol lift adalah contohnya: ditekan lima kali, liftnya tetap datang satu. Pelajaran ini membuat empat hal bersifat begitu: menerima notifikasi, membuat pesanan, membuat pembayaran, dan mengembalikan dana.</p>
+
+<h3 id="k-ganda">Mengapa pesan datang ganda?</h3>
+<p>Bukan karena penyedianya ceroboh. Pengirim mana pun menghadapi keadaan yang sama seperti timeout di <a href="33-timeout-dan-retry.html#k-tidak-tahu">pelajaran 33</a>: pesan sudah dikirim, jawaban tidak datang. Ia hanya punya dua pilihan:</p>
+<div class="scroll"><table>
+<tr><th>Pilihan pengirim</th><th>Risikonya</th><th>Nama</th></tr>
+<tr><td>Tidak mengirim lagi</td><td>Kabarnya bisa hilang</td><td>Paling banyak sekali (<i>at most once</i>)</td></tr>
+<tr><td>Mengirim lagi sampai ada jawaban</td><td>Kabarnya bisa ganda</td><td>Paling sedikit sekali (<i>at least once</i>)</td></tr>
+</table></div>
+<p>Untuk uang, kabar yang hilang lebih buruk, jadi penyedia memilih yang kedua. "Tepat satu kali" tidak bisa dijamin oleh pengirim sendirian. Yang bisa dibuat adalah <b>akibat</b> tepat satu kali: pengirim mengulang, dan penerima mengenali ulangannya.</p>
+<p>Ini yang terjadi pada pesanan Tika:</p>
+<div class="scroll"><table>
+<tr><th>Waktu (WIB)</th><th>Penyedia</th><th>Toko</th></tr>
+<tr><td>10.14.05</td><td>Mengirim kabar "lunas"</td><td>Menyimpan pembayaran, lalu mengirim email</td></tr>
+<tr><td>10.14.10</td><td>Lima detik tanpa jawaban, dianggap gagal</td><td>Masih menunggu server email</td></tr>
+<tr><td>10.14.12</td><td></td><td>Selesai dan menjawab 200, tetapi sudah tidak ditunggu</td></tr>
+<tr><td>10.14.16</td><td>Mengirim kabar yang sama lagi</td><td>Menyimpan pembayaran kedua</td></tr>
+</table></div>
+<p>Sumber ganda yang lain: pembeli menekan tombol dua kali, browser mengirim ulang formulir setelah halaman dimuat ulang, retry di aplikasi kita sendiri, dan orang yang menekan "kirim ulang" di halaman admin penyedia. Pesan dari antrean juga bisa ganda. Itu dibahas di <a href="../index.html#p42">pelajaran 42</a> dan <a href="../index.html#p43">43</a>, dengan dasar yang sama.</p>
+
+<h3 id="k-method">Method HTTP yang idempotent</h3>
+<p>HTTP sudah punya janji tentang ini. Client, browser, dan perantara boleh menganggapnya berlaku:</p>
+<div class="scroll"><table>
+<tr><th>Method</th><th>Idempotent?</th><th>Contoh di toko</th></tr>
+<tr><td><code>GET</code>, <code>HEAD</code></td><td>Ya, dan tidak mengubah apa pun</td><td>Membaca produk</td></tr>
+<tr><td><code>PUT</code></td><td>Ya</td><td>Mengganti alamat dengan isi lengkap yang baru</td></tr>
+<tr><td><code>DELETE</code></td><td>Ya</td><td>Menghapus foto. Kali kedua dijawab 404, tetapi keadaannya sama: fotonya tidak ada.</td></tr>
+<tr><td><code>POST</code></td><td>Tidak dijamin</td><td>Membuat pesanan. Dua kali berarti dua pesanan.</td></tr>
+<tr><td><code>PATCH</code></td><td>Tidak dijamin</td><td>Tergantung isinya, lihat di bawah</td></tr>
+</table></div>
+<p>Yang dilihat adalah <b>akibat di server</b>, bukan isi jawabannya. Janji itu juga tidak terjadi dengan sendirinya: kalau kodemu mengurangi stok di dalam <code>GET</code>, method-nya tidak menyelamatkanmu.</p>
+<p>Cara menulis perubahan ikut menentukan:</p>
+<pre>-- idempotent: hasil akhirnya selalu 5
+UPDATE stock SET quantity = 5 WHERE product_id = 2;
+
+-- tidak idempotent: berkurang setiap kali dijalankan
+UPDATE stock SET quantity = quantity - 2 WHERE product_id = 2;</pre>
+<p>Kalau bisa memilih, kirim <b>keadaan yang diinginkan</b>, bukan perubahannya. Kalau tidak bisa, seperti membuat pesanan atau mengurangi stok, setiap kejadian butuh tanda pengenal.</p>
+
+<h3 id="k-key">Idempotency key: tanda pengenal satu niat</h3>
+<p><b>Idempotency key</b> adalah nilai unik yang berarti "ini kejadian yang sama". Permintaan pertama dan semua ulangannya membawa nilai yang sama. Penerima mengerjakan yang pertama dan mengenali sisanya.</p>
+<p>Yang membuat key adalah <b>pihak yang bisa mengulang</b>, dan key dibuat <b>sebelum</b> percobaan pertama. Kalau penerima yang membuatnya saat permintaan tiba, dua permintaan ganda mendapat dua key, dan tidak ada yang dikenali.</p>
+<div class="scroll"><table>
+<tr><th>Kejadian</th><th>Pembuat key</th><th>Key</th></tr>
+<tr><td>Notifikasi pembayaran</td><td>Penyedia</td><td>Nomor pembayaran, <code>PAY-00251343</code></td></tr>
+<tr><td>Pembeli membuat pesanan</td><td>Halaman checkout</td><td>UUID acak, dibuat sekali per checkout</td></tr>
+<tr><td>Aplikasi membuat pembayaran di penyedia</td><td>Aplikasi kita</td><td><code>payment-</code> ditambah ID baris <code>payments</code></td></tr>
+<tr><td>Staf mengembalikan dana</td><td>Formulir di halaman admin</td><td>UUID acak, dibuat saat formulir dibuka</td></tr>
+</table></div>
+<p>Tiga bentuk key yang sering keliru:</p>
+<ul>
+<li><b>Hash dari isi pesanan.</b> Tika mungkin memang ingin membeli dua panci lagi untuk ibunya. Isi yang sama belum tentu niat yang sama.</li>
+<li><b>Waktu saat ini.</b> Ulangan dua detik kemudian mendapat key berbeda.</li>
+<li><b>Nomor HP atau email.</b> Tidak unik per kejadian, dan data pribadi ikut tersebar ke log dan pihak lain.</li>
+</ul>
+<p class="note"><b>UUID</b>: deretan 36 karakter seperti <code>6f1c2a7e-3b0d-4c55-9a41-7d2e8b90c1f4</code>. Versi acaknya punya kemungkinan kembar yang sangat kecil, sehingga setiap pihak bisa membuatnya tanpa bertanya ke server.</p>
+
+<h3 id="k-unique">Unique constraint: database yang menjaga pintu</h3>
+<p><b>Unique constraint</b> membuat PostgreSQL menolak baris kedua dengan nilai yang sama. Ia berlaku untuk semua jalur: dua aplikasi, skrip, dan orang yang mengetik di <code>psql</code>.</p>
+<p>Data latihan sengaja belum memilikinya di <code>payments.provider_ref</code>. Memasangnya sekarang gagal, karena data gandanya sudah ada:</p>
+<pre>ALTER TABLE payments ADD CONSTRAINT payments_provider_ref_key
+  UNIQUE (provider_ref);
+
+ERROR:  could not create unique index "payments_provider_ref_key"
+DETAIL:  Key (provider_ref)=(PAY-00251343) is duplicated.</pre>
+<p>Jadi bereskan dulu. Lihat apa saja yang ganda:</p>
+<pre>SELECT provider_ref, count(*) FROM payments
+WHERE provider_ref IS NOT NULL
+GROUP BY provider_ref HAVING count(*) &gt; 1;
+
+ provider_ref | count
+--------------+-------
+ PAY-00251343 |     3</pre>
+<p><b>Hati-hati, langkah berikutnya menghapus catatan uang.</b> Buat backup, cocokkan daftar ganda itu dengan data penyedia, lalu hapus dan pasang constraint dalam satu transaction. Yang disimpan adalah baris <code>paid</code> dengan ID terkecil:</p>
+<pre>BEGIN;
+
+DELETE FROM payments extra
+USING payments keep
+WHERE extra.provider_ref = keep.provider_ref
+  AND (keep.status = 'paid', -keep.id)
+    &gt; (extra.status = 'paid', -extra.id);
+-- DELETE 2
+
+SELECT id, status, amount, provider_ref FROM payments
+WHERE order_id = 251343;
+--  251344 | paid | 240000 | PAY-00251343
+
+ALTER TABLE payments ADD CONSTRAINT payments_provider_ref_key
+  UNIQUE (provider_ref);
+
+COMMIT; -- atau ROLLBACK jika hasilnya bukan yang kamu harapkan</pre>
+<p>Pada 250 ribu baris, memasang constraint butuh 0,3 detik, dan tabelnya terkunci selama itu. Untuk tabel yang jauh lebih besar, ada cara yang tidak menahan toko di <a href="../index.html#p23">pelajaran 23</a>.</p>
+<p>Dua hal yang perlu diketahui:</p>
+<ul>
+<li><b><code>NULL</code> boleh berulang.</b> PostgreSQL menganggap setiap <code>NULL</code> berbeda. Itu cocok di sini: 50.696 baris COD tidak punya nomor dari penyedia, dan semuanya tetap sah.</li>
+<li><b>Constraint ini membawa index.</b> Mencari pembayaran dengan <code>provider_ref</code> ikut menjadi cepat. Ukurannya 7 MB.</li>
+</ul>
+<p>Unique harus dipasang pada nilai yang benar-benar satu per kejadian. <code>UNIQUE (order_id)</code> akan salah, karena satu pesanan boleh punya beberapa pembayaran: yang pertama kedaluwarsa, yang kedua berhasil.</p>
+
+<h3 id="k-conflict">INSERT ... ON CONFLICT: ditolak tanpa error</h3>
+<p>Dengan constraint saja, notifikasi kedua mendapat error <code>23505</code>. Di dalam transaction, satu error menggagalkan semuanya. <code>ON CONFLICT</code> memberi jalan lain:</p>
+<pre>INSERT INTO payments
+  (order_id, method, status, amount, provider_ref)
+VALUES (251343, 'ewallet', 'pending', 240000, 'PAY-00251343')
+ON CONFLICT (provider_ref) DO NOTHING;
+
+INSERT 0 0</pre>
+<p><code>INSERT 0 0</code> berarti tidak ada baris yang ditambah. Di TypeScript, itu <code>rowCount === 0</code>, dan dari situ kode tahu bahwa kejadian ini sudah pernah datang.</p>
+<div class="scroll"><table>
+<tr><th>Bentuk</th><th>Jika sudah ada</th><th>Cocok untuk</th></tr>
+<tr><td><code>DO NOTHING</code></td><td>Lewati</td><td>Mencatat kejadian satu kali</td></tr>
+<tr><td><code>DO UPDATE SET ...</code></td><td>Ubah baris yang ada, disebut <i>upsert</i></td><td>Menyimpan nilai terbaru, misalnya pengaturan</td></tr>
+</table></div>
+<p><b>Tulis nama kolomnya</b>, seperti <code>(provider_ref)</code>. Tanpa itu, <code>DO NOTHING</code> menelan bentrokan pada constraint unique mana pun, termasuk yang sebenarnya bug. Berhati-hatilah juga dengan <code>DO UPDATE SET status = ...</code>: kabar lama yang terlambat akan menimpa status yang lebih baru.</p>
+
+<h3 id="k-maju">Status yang hanya boleh maju</h3>
+<p>Mengenali kabar yang sama belum cukup. Satu pembayaran bisa punya beberapa kabar yang <b>berbeda</b>: menunggu, kedaluwarsa, lunas. Kabar itu juga bisa datang <b>terbalik</b>. Yang pertama gagal terkirim lalu diulang lima menit kemudian, sedangkan yang kedua langsung sampai.</p>
+<p>Kalau setiap kabar langsung ditulis, pembayaran yang sudah lunas bisa kembali menjadi "menunggu". Karena itu, tetapkan arah yang boleh:</p>
+<div class="scroll"><table>
+<tr><th>Kabar dari penyedia</th><th>Menjadi</th><th>Hanya dari</th></tr>
+<tr><td><code>pending</code></td><td><code>pending</code></td><td>Tidak ada. Hanya membuat barisnya jika belum ada.</td></tr>
+<tr><td><code>expired</code></td><td><code>failed</code></td><td><code>pending</code></td></tr>
+<tr><td><code>paid</code></td><td><code>paid</code></td><td><code>pending</code>, <code>failed</code></td></tr>
+</table></div>
+<p>Mengapa <code>failed</code> boleh menjadi <code>paid</code>? Di pelajaran 33, toko menyatakan gagal setelah sepuluh menit tanpa kepastian. Kalau ternyata uangnya masuk, uang itu nyata dan harus dicatat. Sebaliknya, <code>paid</code> tidak pernah mundur. Uang yang dikembalikan dicatat sebagai baris baru di <code>refunds</code>, sesuai <a href="09-menulis-spesifikasi.html">pelajaran 9</a>.</p>
+<p>Aturannya cukup satu syarat di <code>UPDATE</code>, pola yang sama dengan stok di pelajaran 16:</p>
+<pre>UPDATE payments SET status = 'paid'
+WHERE provider_ref = 'PAY-00251343'
+  AND status IN ('pending', 'failed');</pre>
+<p>Hasil 1 baris berarti kabar ini baru. Hasil 0 baris berarti ulangan atau kabar lama. Jangan memakai waktu kirim untuk menentukan urutan, karena dua kabar bisa punya detik yang sama dan jam server bisa berbeda.</p>
+
+<h3 id="k-catat">Kode lengkap: mencatat pembayaran satu kali</h3>
+<p>Semua bagian tadi digabung dalam satu transaction. File ini juga dipakai saat mencocokkan data nanti. Kolom baru <code>received_at</code> menyimpan waktu uang masuk menurut penyedia: <code>ALTER TABLE payments ADD COLUMN received_at timestamptz</code>.</p>
+<pre>// apply-payment.ts
+import { withTransaction } from './db.ts';
+import { log } from './log.ts';
+
+export type ProviderPayment = {
+  id: string; order_id: number; amount: number;
+  method: 'transfer' | 'ewallet';
+  status: 'pending' | 'paid' | 'expired';
+  paid_at: string | null;
+};
+
+// status baru, dan status lama yang boleh berpindah ke sana
+const steps = {
+  pending: { to: 'pending', from: [] },
+  paid: { to: 'paid', from: ['pending', 'failed'] },
+  expired: { to: 'failed', from: ['pending'] },
+};
+
+export async function applyPayment(payment: ProviderPayment) {
+  const { id, order_id, amount, method, paid_at } = payment;
+  const { to, from } = steps[payment.status];
+
+  const result = await withTransaction(async (client) =&gt; {
+    // 1. Semua kabar untuk satu pesanan antre di sini.
+    const { rows: [order] } = await client.query(
+      'SELECT status, total FROM orders WHERE id = $1 FOR UPDATE',
+      [order_id]);
+    if (!order) return 'order_unknown';
+
+    // 2. Checkout yang timeout belum tahu nomornya. Isi sekarang.
+    await client.query(
+      `UPDATE payments SET provider_ref = $2
+       WHERE order_id = $1 AND status = 'pending'
+         AND provider_ref IS NULL AND method &lt;&gt; 'cod'
+         AND NOT EXISTS (SELECT 1 FROM payments
+                         WHERE provider_ref = $2)`,
+      [order_id, id]);
+
+    // 3. Masih belum ada? Buat barisnya, paling banyak satu.
+    await client.query(
+      `INSERT INTO payments
+         (order_id, method, status, amount, provider_ref)
+       VALUES ($1, $2, 'pending', $3, $4)
+       ON CONFLICT (provider_ref) DO NOTHING`,
+      [order_id, method, amount, id]);
+
+    // 4. Status hanya boleh maju.
+    const moved = await client.query(
+      `UPDATE payments
+       SET status = $2, amount = $3, received_at = $4
+       WHERE provider_ref = $1 AND status = ANY($5)`,
+      [id, to, amount, paid_at, from]);
+    if (moved.rowCount === 0) return 'ignored';
+    if (to !== 'paid') return 'applied';
+
+    // 5. Hanya kabar pertama yang sampai ke baris ini.
+    if (order.status !== 'pending_payment') return 'extra_money';
+    if (order.total !== amount) return 'wrong_amount';
+    await client.query(
+      `UPDATE orders SET status = 'paid' WHERE id = $1`,
+      [order_id]);
+    return 'applied';
+  });
+
+  const fine = result === 'applied' || result === 'ignored';
+  log(fine ? 'info' : 'error', `payment_${result}`,
+    { order_id, provider_ref: id, status: payment.status });
+  return result;
+}</pre>
+<div class="scroll"><table>
+<tr><th>Langkah</th><th>Kejadian yang dijaga</th></tr>
+<tr><td>1. Kunci pesanan</td><td>Dua kabar untuk pesanan yang sama dikerjakan bergantian</td></tr>
+<tr><td>2. Isi nomor yang kosong</td><td>Checkout pelajaran 33 mengalami timeout, lalu notifikasinya datang lebih dulu daripada tugas pemeriksa</td></tr>
+<tr><td>3. <code>INSERT ... ON CONFLICT</code></td><td>Toko sudah menyatakan gagal tanpa mengetahui nomornya, lalu uangnya masuk</td></tr>
+<tr><td>4. <code>UPDATE</code> bersyarat</td><td>Kabar ganda dan kabar yang terbalik</td></tr>
+<tr><td>5. Ubah pesanan</td><td>Hanya berjalan jika langkah 4 mengubah satu baris</td></tr>
+</table></div>
+<p>Semuanya harus dalam <b>satu transaction</b>. Bayangkan pembayaran di-<code>COMMIT</code> dulu, lalu aplikasi mati sebelum pesanan diubah. Penyedia mengirim ulang, langkah 4 menjawab "sudah pernah", dan pesanannya tidak pernah menjadi <code>paid</code>. Tanda "sudah" dan akibatnya harus tersimpan bersama atau tidak sama sekali.</p>
+<p>Tiga hasil sengaja tidak diselesaikan otomatis, dan dicatat sebagai <code>error</code> supaya ada orang yang melihat:</p>
+<ul>
+<li><code>payment_extra_money</code>: pesanan sudah dibatalkan atau sudah dibayar dengan nomor lain. Uangnya tetap dicatat, lalu dikembalikan.</li>
+<li><code>payment_wrong_amount</code>: jumlahnya tidak sama dengan total pesanan. Pesanan tidak dianggap lunas.</li>
+<li><code>payment_order_unknown</code>: pesanannya tidak ada. Ingat pesanan 251340 di <a href="33-timeout-dan-retry.html#coba">pelajaran 33</a>, yang pembayarannya ada tetapi pesanannya hilang.</li>
+</ul>
+<p>Kode ini mencari pembayaran menurut <code>order_id</code>, jadi beri kolom itu index: <code>CREATE INDEX payments_order_id_idx ON payments (order_id)</code>. Tanpa index, setiap notifikasi membaca seluruh tabel. Dalam uji kami, p50 satu notifikasi turun dari sekitar 14 ms menjadi 5 ms.</p>
+<p>Hasil uji urutan yang terbalik dan ganda:</p>
+<pre>paid     applied
+pending  ignored
+expired  ignored
+paid     ignored
+status akhir: pesanan paid, pembayaran paid</pre>
+
+<h3 id="k-bersamaan">Dua permintaan pada saat yang sama</h3>
+<p>Apa yang dilakukan PostgreSQL jika dua transaction memasukkan nilai unik yang sama, dan yang pertama belum selesai? Kami mencobanya di dua terminal:</p>
+<div class="scroll"><table>
+<tr><th>Transaction pertama</th><th>Transaction kedua</th></tr>
+<tr><td><code>INSERT ... ON CONFLICT</code>: 1 baris</td><td></td></tr>
+<tr><td>Masih bekerja</td><td><code>INSERT ... ON CONFLICT</code>: menunggu</td></tr>
+<tr><td><code>COMMIT</code></td><td>Lanjut dengan <b>0 baris</b>, setelah menunggu 1,2 detik</td></tr>
+</table></div>
+<p>Kami mengulanginya, tetapi yang pertama diakhiri <code>ROLLBACK</code>. Kali ini yang kedua lanjut dengan <b>1 baris</b> dan mengambil alih pekerjaannya. Jadi tidak ada celah: selalu tepat satu yang berhasil, dan kegagalan yang pertama tidak menghalangi ulangannya.</p>
+<p>Inilah yang tidak bisa dilakukan oleh "periksa lalu simpan". <code>SELECT</code> tidak menunggu siapa pun.</p>
+<p>Karena yang kedua menunggu, transaction harus singkat. Jangan memanggil penyedia di dalamnya, seperti aturan di pelajaran 33.</p>
+
+<h3 id="k-redis">Mengapa bukan kunci di Redis?</h3>
+<p>Redis punya perintah "simpan hanya jika belum ada", dan banyak contoh di internet memakainya. Kami mencobanya: kunci disimpan di Redis, lalu pembayaran dicatat di PostgreSQL. Pada percobaan pertama, database sengaja dibuat gagal.</p>
+<div class="scroll"><table>
+<tr><th>Notifikasi</th><th>Redis</th><th>PostgreSQL</th><th>Jawaban</th></tr>
+<tr><td>Pertama</td><td>Kunci tersimpan</td><td>Gagal</td><td>500</td></tr>
+<tr><td>Kedua</td><td>"Sudah pernah"</td><td>Tidak disentuh</td><td>200</td></tr>
+</table></div>
+<p>Penyedia menerima 200 dan berhenti mengirim. Pesanan tetap "menunggu pembayaran", dan <b>tidak ada pembayaran yang tercatat lunas</b>. Uang Tika masuk, tetapi toko tidak tahu. Menghapus kunci saat gagal menutup sebagian celah, tetapi aplikasi juga bisa mati sebelum sempat menghapusnya.</p>
+<p>Kunci di Redis berguna untuk mengurangi pekerjaan ganda, misalnya supaya satu laporan berat tidak dihitung dua kali. Untuk uang, tanda dan datanya harus berada di satu transaction.</p>
+
+<h3 id="k-webhook">Webhook: menerima kabar dari luar</h3>
+<p>Notifikasi server ke server seperti ini disebut <b>webhook</b>. Alamatnya, <code>POST /payment-notifications</code>, terbuka di internet. Siapa pun bisa mengirim ke sana, jadi urutan kerjanya penting:</p>
+<ol>
+<li>Baca isi permintaan apa adanya, dengan batas ukuran.</li>
+<li>Periksa tanda tangannya. Salah berarti 401, tanpa menyentuh database.</li>
+<li>Periksa bentuk datanya.</li>
+<li>Catat dalam satu transaction.</li>
+<li>Jawab 200 secepatnya.</li>
+</ol>
+<h4>Tanda tangan: benarkah ini dari penyedia?</h4>
+<p>Tanpa pemeriksaan, orang iseng bisa mengirim "pesanan 251343 lunas" dan mendapat panci gratis. Penyedia dan toko karena itu berbagi satu rahasia. Penyedia menghitung <b>HMAC</b> dari isi pesan dengan rahasia itu dan menaruhnya di header:</p>
+<pre>POST /payment-notifications
+X-Signature: t=1922325245,v1=9f86d0...
+
+{"id":"EVT-00004711","data":{"id":"PAY-00251343",
+ "order_id":251343,"amount":240000,"method":"ewallet",
+ "status":"paid","paid_at":"2030-12-01T03:14:05Z"}}</pre>
+<p>Kita menghitung ulang dengan rahasia yang sama, lalu membandingkan:</p>
+<pre>// signature.ts
+import { createHmac, timingSafeEqual } from 'node:crypto';
+
+const secret = process.env.PAYMENT_WEBHOOK_SECRET;
+if (!secret) throw new Error('PAYMENT_WEBHOOK_SECRET kosong');
+
+export function sign(time: number, body: Buffer) {
+  return createHmac('sha256', secret!)
+    .update(`${time}.`).update(body).digest();
+}
+
+export function isFromProvider(header: string, body: Buffer) {
+  const match = /^t=(\d+),v1=([0-9a-f]{64})$/.exec(header);
+  if (!match) return false;
+  const time = Number(match[1]);
+  if (Math.abs(Date.now() / 1000 - time) &gt; 300) return false;
+  const received = Buffer.from(match[2]!, 'hex');
+  return timingSafeEqual(received, sign(time, body));
+}</pre>
+<ul>
+<li><b>Hitung dari byte asli</b>, bukan dari hasil <code>JSON.parse</code> yang diubah menjadi teks lagi. Spasi atau urutan yang berbeda menghasilkan tanda tangan yang berbeda.</li>
+<li><b><code>timingSafeEqual</code></b> selalu memakai waktu yang sama. Pembanding <code>===</code> bisa berhenti di huruf pertama yang salah, dan selisih waktunya memberi petunjuk. Fungsi ini melempar error jika panjangnya berbeda, jadi panjangnya sudah diperiksa oleh pola di atasnya.</li>
+<li><b>Batas lima menit</b> mencegah pesan asli yang tercuri dikirim lagi berbulan-bulan kemudian. Setiap pengiriman ulang dari penyedia membawa waktu dan tanda tangan baru. Jam server harus tepat.</li>
+<li><b>Rahasianya</b> ada di environment variable, berbeda untuk staging dan production. Aplikasi menolak menyala jika kosong, karena tanda tangan dengan rahasia kosong bisa dibuat siapa pun.</li>
+</ul>
+<p class="note"><b>HMAC</b>: sidik jari dari sebuah pesan yang hanya bisa dibuat oleh pemegang rahasia. Mengubah satu angka di pesan mengubah seluruh sidik jarinya. Bentuk header berbeda di setiap penyedia. Ikuti dokumentasinya, atau pakai library resminya.</p>
+<h4>Penerimanya</h4>
+<pre>// notifications.ts
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { applyPayment } from './apply-payment.ts';
+import type { ProviderPayment } from './apply-payment.ts';
+import { isFromProvider } from './signature.ts';
+import { log } from './log.ts';
+
+export async function handleNotification(
+  req: IncomingMessage, res: ServerResponse,
+) {
+  const answer = (status: number) =&gt; {
+    res.writeHead(status).end();
+  };
+  try {
+    const body = await readBody(req); // byte asli, maks 10.000
+    if (!body) return answer(413);
+    const signature = String(req.headers['x-signature'] ?? '');
+    if (!isFromProvider(signature, body)) {
+      log('warn', 'notification_rejected');
+      return answer(401);
+    }
+    const payment = parsePayment(body);
+    if (!payment) return answer(400);
+    await applyPayment(payment);
+    answer(200); // juga untuk kabar yang sudah pernah datang
+  } catch (error) {
+    log('error', 'notification_failed', { error: String(error) });
+    answer(500); // penyedia akan mengirim lagi
+  }
+}
+
+// readBody: mengembalikan undefined jika lebih dari batas
+// parsePayment: memeriksa tipe, status, dan jumlah &gt; 0</pre>
+<p>Hasil uji lewat HTTP:</p>
+<div class="scroll"><table>
+<tr><th>Dikirim</th><th>Jawaban</th></tr>
+<tr><td>Tanpa tanda tangan</td><td>401</td></tr>
+<tr><td>Tanda tangan karangan</td><td>401</td></tr>
+<tr><td>Jumlah diubah dari 120000 menjadi 1200, tanda tangan asli</td><td>401</td></tr>
+<tr><td>Tanda tangan sah, tetapi berumur sepuluh menit</td><td>401</td></tr>
+<tr><td>Sah</td><td>200, pesanan lunas</td></tr>
+<tr><td>Sah, dikirim lagi</td><td>200, tidak ada yang berubah</td></tr>
+<tr><td>Tanda tangan sah, isinya bukan JSON</td><td>400</td></tr>
+<tr><td>Isi 20.000 byte</td><td>413</td></tr>
+</table></div>
+<h4>Jawab cepat, dan jawab dengan kode yang benar</h4>
+<p>Kabar ganda dijawab <b>200</b>, bukan 409. Bagi penyedia, selain 2xx berarti "belum diterima", dan ia akan terus mengirim. Sebaliknya, kegagalan sungguhan di pihak kita harus dijawab 500 supaya dikirim lagi. Jangan menelan error lalu menjawab 200.</p>
+<p>Penyedia kita menunggu lima detik, lalu mengulang setelah 1, 5, dan 30 menit, kemudian setiap jam sampai 24 jam. Mencatat pembayaran hanya butuh beberapa milidetik, jadi itu dikerjakan sebelum menjawab. Pekerjaan lambat seperti mengirim email dipindah keluar, dan hanya dijalankan jika hasilnya <code>applied</code>. Dengan begitu Tika juga tidak menerima dua email.</p>
+<div class="quote"><b>Bayu <span>DevOps</span></b>Jadi kalau server kita mati sejam, kabarnya datang lagi sendiri. Kalau mati lebih dari sehari, kita yang harus bertanya. Itu alasan saya minta data dicocokkan setiap pagi.</div>
+<p>Bagaimana jika aplikasi mati tepat setelah <code>COMMIT</code>, sebelum email dikirim? Emailnya hilang, dan pengiriman ulang dijawab "sudah pernah". <a href="../index.html#p42">Pelajaran 42</a> menutup celah itu dengan menyimpan tugas email di transaction yang sama.</p>
+<p>Halaman "terima kasih" tempat browser Tika kembali setelah membayar <b>bukan bukti pembayaran</b>, karena alamatnya bisa dibuka siapa saja. Hanya notifikasi yang sah atau jawaban langsung dari API penyedia yang boleh mengubah status.</p>
+
+<h3 id="k-tombol">Tombol bayar diklik dua kali</h3>
+<p>Sekarang sumber kedua yang disebut Sari. Kami meniru 100 pembeli yang mengklik "Bayar" dua kali. Kode pelajaran 33 membuat <b>200 pesanan</b> dan 200 pembayaran, dan stok berkurang dua kali. Setiap pesanan itu sah, jadi unique pada <code>provider_ref</code> tidak menolong: nomornya memang berbeda.</p>
+<p>Mematikan tombol menahan klik ganda di satu halaman. Ia tidak menahan pembeli yang sinyalnya putus, memuat ulang halaman, lalu mencoba lagi. Yang dibutuhkan adalah key dari halaman checkout:</p>
+<pre>// di halaman checkout
+export async function submitOrder(order) {
+  let key = sessionStorage.getItem('checkout-key');
+  if (!key) {
+    key = crypto.randomUUID();
+    sessionStorage.setItem('checkout-key', key);
+  }
+  const res = await fetch('/checkout', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json',
+               'Idempotency-Key': key },
+    body: JSON.stringify(order),
+    signal: AbortSignal.timeout(20000),
+  });
+  const answer = await res.json();
+  if (!res.ok) return answer;           // key disimpan
+  if (answer.pay_url || answer.payment !== 'pending') {
+    sessionStorage.removeItem('checkout-key'); // selesai
+  }
+  return answer;
+}</pre>
+<p>Key dibuat sekali dan disimpan di <code>sessionStorage</code>, jadi ia bertahan saat halaman dimuat ulang. Key baru dihapus setelah hasilnya pasti. Pesanan berikutnya, walaupun isinya sama, mendapat key baru. <code>crypto.randomUUID()</code> hanya tersedia di halaman HTTPS dan di <code>localhost</code>. Kalau formulirnya harus jalan tanpa JavaScript, server menaruh UUID di isian tersembunyi saat menampilkan halaman.</p>
+<p>Batasnya: dua tab yang dibuka sendiri-sendiri punya dua key, jadi hasilnya tetap dua pesanan. Server tidak bisa membedakannya dari pembeli yang memang ingin memesan dua kali. Untuk keadaan itu cukup tampilkan pertanyaan, misalnya "Kamu baru saja memesan barang yang sama. Pesan lagi?", dan jangan menolaknya diam-diam.</p>
+<h4>Menyimpan key bersama pesanannya</h4>
+<pre>CREATE TABLE idempotency_keys (
+  key          uuid PRIMARY KEY,
+  request_hash text NOT NULL,
+  order_id     bigint REFERENCES orders,
+  response     jsonb,
+  created_at   timestamptz NOT NULL DEFAULT now()
+);
+GRANT SELECT, INSERT, UPDATE, DELETE
+  ON idempotency_keys TO shop_app;</pre>
+<p>Aplikasi memakai pengguna database <code>shop_app</code> dari <a href="19-backup-database.html">pelajaran 19</a>, dan tabel ini nanti perlu dibersihkan, jadi izinnya ditambah di sini.</p>
+<pre>// checkout.ts
+export class KeyReusedError extends Error {}
+
+export async function saveOrderOnce(
+  key: string, input: Order,
+): Promise&lt;SavedOrder&gt; {
+  const hash = createHash('sha256')
+    .update(JSON.stringify(input)).digest('hex');
+
+  return withTransaction(async (client) =&gt; {
+    const claimed = await client.query(
+      `INSERT INTO idempotency_keys (key, request_hash)
+       VALUES ($1, $2) ON CONFLICT (key) DO NOTHING`,
+      [key, hash]);
+
+    if (claimed.rowCount === 0) {            // sudah pernah datang
+      const { rows: [first] } = await client.query(
+        `SELECT k.request_hash, k.response, o.id::int, o.total,
+                p.id::int AS "paymentId", p.status
+         FROM idempotency_keys k
+         JOIN orders o ON o.id = k.order_id
+         JOIN payments p ON p.order_id = o.id
+         WHERE k.key = $1 ORDER BY p.id LIMIT 1`, [key]);
+      if (first.request_hash !== hash) throw new KeyReusedError();
+      return first;
+    }
+
+    const order = await insertOrder(client, input);
+    await client.query(
+      'UPDATE idempotency_keys SET order_id = $2 WHERE key = $1',
+      [key, order.id]);
+    return { ...order, status: 'pending', response: null };
+  });
+}</pre>
+<p><code>insertOrder</code> adalah isi <code>saveOrder</code> dari pelajaran 33 yang sekarang menerima <code>client</code>, supaya memakai transaction yang sama. Key dan pesanan tersimpan bersama. Kalau stoknya habis, <code>ROLLBACK</code> ikut menghapus key, dan pembeli boleh mencoba lagi dengan jumlah yang lebih kecil.</p>
+
+<h3 id="k-hasil-pertama">Menyimpan hasil pertama</h3>
+<p>Ulangan sebaiknya mendapat jawaban yang sama dengan yang pertama. Kalau dijawab "pesanan sudah ada" saja, pembeli yang kehilangan jawaban pertama tetap tidak tahu ke mana harus membayar.</p>
+<pre>export async function checkout(
+  key: string, input: Order,
+): Promise&lt;Result&gt; {
+  const order = await saveOrderOnce(key, input);
+  if (order.response) return order.response;
+  if (order.status === 'failed') {
+    return { order_id: order.id, payment: 'failed', pay_url: null };
+  }
+  const answer = await startPayment(order, input.method);
+  if (answer.payment !== 'pending' || answer.pay_url) {
+    await pool.query(                        // hasilnya sudah pasti
+      'UPDATE idempotency_keys SET response = $2 WHERE key = $1',
+      [key, answer]);
+  }
+  return answer;
+}</pre>
+<p><code>startPayment</code> adalah bagian pelajaran 33 yang memanggil penyedia, menyimpan nomornya, dan menerjemahkan kegagalan. Ada tiga keadaan saat key yang sama datang lagi:</p>
+<div class="scroll"><table>
+<tr><th>Keadaan percobaan pertama</th><th>Yang dilakukan ulangannya</th></tr>
+<tr><td>Sudah selesai</td><td>Mendapat <code>response</code> yang tersimpan</td></tr>
+<tr><td>Belum <code>COMMIT</code></td><td>Menunggu di <code>INSERT</code>, lalu melanjutkan seperti baris berikut</td></tr>
+<tr><td>Pesanan tersimpan, pembayaran belum pasti</td><td>Melanjutkan ke penyedia untuk pesanan yang <b>sama</b></td></tr>
+</table></div>
+<p>Baris terakhir juga menolong jika aplikasi mati di tengah jalan. Hasil yang belum pasti sengaja tidak disimpan. Kalau disimpan, pembeli akan terus melihat "sedang disiapkan" walaupun pembayarannya sudah jadi.</p>
+<p>Ini juga jawaban untuk koneksi yang putus tepat saat <code>COMMIT</code>, yang ditinggalkan pelajaran 16. Kirim ulang dengan key yang sama. Kalau pesanannya sudah tersimpan, ia ditemukan. Kalau belum, ia dibuat.</p>
+<p>Seratus pembeli yang sama, masing-masing dua klik, sekarang menghasilkan <b>100 pesanan</b> dan 100 pembayaran.</p>
+
+<h3 id="k-beda">Key sama, isi berbeda</h3>
+<p>Tika mengirim dua panci, sinyalnya putus, lalu ia mengubah jumlahnya menjadi tiga dan menekan "Bayar" lagi dari halaman yang sama. Key-nya sama, isinya tidak. Mengembalikan hasil lama diam-diam membuat Tika mengira ia mendapat tiga panci. Membuat pesanan baru menghasilkan dua pesanan.</p>
+<p>Karena itu, sidik jari isinya disimpan di <code>request_hash</code> dan dibandingkan. Kalau berbeda, tolak dengan jelas:</p>
+<pre>const key = String(req.headers['idempotency-key'] ?? '');
+if (!uuid.test(key)) {
+  return sendJson(res, 400, { code: 'invalid_input',
+    error: 'Muat ulang halaman, lalu coba lagi' });
+}
+try {
+  return sendJson(res, 201, await checkout(key, input));
+} catch (error) {
+  if (!(error instanceof KeyReusedError)) throw error;
+  return sendJson(res, 409, { code: 'idempotency_key_reused',
+    error: 'Pesanan dari halaman ini sudah tercatat' });
+}</pre>
+<p>Di halaman, pesan itu disertai tautan untuk melihat pesanan yang sudah tercatat, atau memulai checkout baru. <code>input</code> di sini adalah hasil pemeriksaan isian dengan urutan yang tetap, sehingga isi yang sama selalu menghasilkan hash yang sama. API kita memakai 409 karena <a href="12-merancang-api.html">pelajaran 12</a> tidak memakai 422. Banyak API lain menjawab 422 untuk keadaan ini, dan 409 jika permintaan pertama masih berjalan.</p>
+
+<h3 id="k-provider">Membuat pembayaran yang aman diulang</h3>
+<p>Di pelajaran 33, <code>POST</code> ke penyedia tidak boleh diulang setelah timeout. Penyedia kita ternyata menerima header <code>Idempotency-Key</code>, dan dokumentasinya berjanji:</p>
+<ul>
+<li>Key yang sama dengan isi yang sama: hasil pertama dikembalikan, tanpa pembayaran baru.</li>
+<li>Permintaan pertama masih berjalan: 409.</li>
+<li>Isinya berbeda: 422.</li>
+<li>Key diingat selama 24 jam.</li>
+</ul>
+<pre>export async function createPayment(
+  orderId: number, amount: number, key: string, totalMs = 3000,
+): Promise&lt;Payment&gt; {
+  return send('/v1/payments', key,
+    { order_id: orderId, amount }, totalMs);
+}
+
+// POST yang aman diulang: kunci yang sama di setiap percobaan
+export async function send&lt;T&gt;(
+  path: string, key: string, body: object, totalMs = 3000,
+): Promise&lt;T&gt; {
+  const total = AbortSignal.timeout(totalMs);
+  return retry(() =&gt; call&lt;T&gt;(path, {
+    method: 'POST',
+    headers: { 'Idempotency-Key': key },
+    body: JSON.stringify(body),
+    signal: AbortSignal.any([total, AbortSignal.timeout(1000)]),
+  }), { attempts: 3, signal: total,
+    retryable: (e) =&gt; outcomeOf(e) !== 'rejected' });
+}</pre>
+<p>Key dibuat dari ID baris <code>payments</code>, jadi ia sama setelah aplikasi dinyalakan ulang. Memakai <code>order_id</code> akan salah, karena pembayaran kedua untuk pesanan yang sama akan mendapat hasil yang pertama. Kalau key dibuat acak di dalam <code>retry</code>, setiap percobaan mendapat key baru dan perlindungannya hilang.</p>
+<p>Dua perubahan kecil lagi di <code>call</code>: header tambahan diteruskan, dan 409 dari penyedia digolongkan <code>unknown</code>, bukan <code>rejected</code>, supaya diulang. Hasilnya saat jawaban pertama hilang di jalan:</p>
+<div class="scroll"><table>
+<tr><th>Aplikasi mengulang</th><th>Panggilan</th><th>Pembayaran yang dibuat penyedia</th></tr>
+<tr><td>Tanpa key</td><td>2</td><td><b>2</b></td></tr>
+<tr><td>Dengan key</td><td>2</td><td><b>1</b></td></tr>
+</table></div>
+<p>Jadi baris "Jangan" di tabel pelajaran 33 berubah menjadi "Ulangi, dengan key yang sama". Ini hanya berlaku jika penyedianya mendukung. Kalau tidak, aturan lama tetap: tanyakan statusnya. Tugas pemeriksa juga tetap diperlukan untuk gangguan yang lebih lama dari tiga detik.</p>
+
+<h3 id="k-simpan">Berapa lama key disimpan?</h3>
+<p>Key harus hidup <b>lebih lama daripada ulangan paling akhir yang mungkin datang</b>. Setelah key dihapus, permintaan yang sama dianggap baru.</p>
+<div class="scroll"><table>
+<tr><th>Tanda pengenal</th><th>Disimpan</th><th>Alasan</th></tr>
+<tr><td><code>payments.provider_ref</code></td><td>Selama barisnya ada</td><td>Bagian dari catatan uang, tidak perlu dibersihkan</td></tr>
+<tr><td><code>idempotency_keys</code></td><td>7 hari</td><td>Pembeli bisa membuka lagi tab yang ditinggal beberapa hari</td></tr>
+<tr><td>Key di penyedia</td><td>24 jam, aturan mereka</td><td>Setelah itu, bertanya dulu dan jangan mengulang</td></tr>
+</table></div>
+<p>Baris lama dihapus oleh tugas terjadwal setiap malam:</p>
+<pre>DELETE FROM idempotency_keys
+WHERE created_at &lt; now() - interval '7 days';</pre>
+<p>Tanpa <code>GRANT DELETE</code> di skema tadi, perintah ini gagal dengan <code>permission denied for table idempotency_keys</code>. Dengan sekitar 500 pesanan per hari, tabelnya hanya berisi ribuan baris.</p>
+
+<h3 id="k-refund">Pengembalian dana ganda</h3>
+<p>Satu dari dua panci Tika tiba penyok. Staf keuangan mengembalikan Rp40.000 dan menekan tombolnya dua kali karena halamannya lambat. Aturan A14 dari pelajaran 9, "total pengembalian tidak melebihi uang yang diterima", tidak menahannya: Rp80.000 masih di bawah Rp240.000. Dalam uji kami, dua klik tanpa key yang sama mengirim uang dua kali.</p>
+<p>Obatnya sama. Formulir membawa UUID yang dibuat saat dibuka, dan tabel <code>refunds</code> dari <a href="11-merancang-tabel.html">pelajaran 11</a> mendapat satu kolom:</p>
+<pre>ALTER TABLE refunds ADD COLUMN request_key uuid;
+ALTER TABLE refunds ADD CONSTRAINT refunds_request_key_key
+  UNIQUE (request_key);</pre>
+<pre>// refund.ts
+import type pg from 'pg';
+import { pool, withTransaction } from './db.ts';
+import { send } from './payment.ts';
+
+export class RefundError extends Error {}
+
+export async function refund(
+  key: string, orderId: number, amount: number, reason: string,
+) {
+  const saved = await withTransaction(async (client) =&gt; {
+    await client.query(
+      'SELECT 1 FROM orders WHERE id = $1 FOR UPDATE', [orderId]);
+
+    const { rows: [first] } = await client.query(
+      `SELECT id::int, order_id::int, amount, status
+       FROM refunds WHERE request_key = $1`, [key]);
+    if (first) {
+      if (first.order_id !== orderId || first.amount !== amount) {
+        throw new RefundError('Kunci dipakai untuk isi berbeda');
+      }
+      return first;
+    }
+
+    if (amount &gt; await refundableAmount(client, orderId)) {
+      throw new RefundError('Melebihi uang yang diterima');
+    }
+    const { rows: [added] } = await client.query(
+      `INSERT INTO refunds (order_id, amount, reason, request_key)
+       VALUES ($1, $2, $3, $4)
+       RETURNING id::int, order_id::int, amount, status`,
+      [orderId, amount, reason, key]);
+    return added;
+  });
+  if (saved.status === 'sent') return saved.id;
+
+  const sent = await send&lt;{ id: string }&gt;('/v1/refunds',
+    `refund-${saved.id}`, { order_id: orderId, amount });
+  await pool.query(
+    `UPDATE refunds SET status = 'sent', bank_ref = $2,
+            sent_at = now()
+     WHERE id = $1 AND status = 'pending'`, [saved.id, sent.id]);
+  return saved.id;
+}
+
+async function refundableAmount(
+  client: pg.PoolClient, orderId: number,
+): Promise&lt;number&gt; {
+  const { rows: [row] } = await client.query(
+    `SELECT ((SELECT coalesce(sum(amount), 0) FROM payments
+              WHERE order_id = $1 AND status = 'paid')
+           - (SELECT coalesce(sum(amount), 0) FROM refunds
+              WHERE order_id = $1))::int AS amount`, [orderId]);
+  return row.amount;
+}</pre>
+<ul>
+<li><b>Simpan, <code>COMMIT</code>, baru panggil.</b> Baris <code>pending</code> membuktikan niatnya sudah ada, walaupun aplikasi mati saat memanggil penyedia.</li>
+<li><b>Dua key, dua tugas.</b> <code>request_key</code> mencegah dua baris di toko. <code>refund-</code> ditambah ID mencegah dua pengiriman uang di penyedia. Dua klik bersamaan yang sama-sama sampai ke penyedia tetap menghasilkan satu pengembalian.</li>
+<li><b>Di sini <code>SELECT</code> lalu <code>INSERT</code> aman</b>, karena baris pesanannya dikunci lebih dulu dan semua pengembalian untuk pesanan itu antre. Unique tetap dipasang sebagai penjaga terakhir.</li>
+<li><b>Hanya pembayaran <code>paid</code> yang dihitung.</b> Versi pelajaran 16 menjumlahkan semua baris. Sejak pelajaran 33 ada baris <code>pending</code> dan <code>failed</code>, yang uangnya tidak pernah masuk.</li>
+</ul>
+<p>Hasil dua klik bersamaan ditambah satu klik lagi, dengan jawaban pertama penyedia sengaja dihilangkan: satu baris di <code>refunds</code>, satu pengembalian di penyedia. Pengembalian yang masih <code>pending</code> cukup ditekan lagi dari formulir yang sama. Tetapi jika umurnya mendekati 24 jam, tanyakan dulu ke penyedia, karena key-nya di sana bisa sudah dilupakan.</p>
+
+<h3 id="k-cocok">Mencocokkan data dengan penyedia</h3>
+<p>Semua kode di atas masih bisa kalah oleh satu hal: kabar yang tidak pernah sampai. Server mati lebih dari sehari, alamat webhook salah setelah pindah domain, atau rahasianya diganti dan semua kabar dijawab 401. Karena itu, dua catatan dicocokkan setiap hari. Istilahnya <b>rekonsiliasi</b>.</p>
+<p>Setiap pukul 06.00 WIB, sebuah tugas mengambil daftar pembayaran lunas kemarin dari penyedia, lalu membandingkannya:</p>
+<pre>// reconcile.ts
+import { applyPayment } from './apply-payment.ts';
+import type { ProviderPayment } from './apply-payment.ts';
+import { pool } from './db.ts';
+import { log } from './log.ts';
+
+// date: tanggal WIB, misalnya '2030-11-30'
+export async function reconcile(
+  date: string, theirs: ProviderPayment[],
+) {
+  const { rows: ours } = await pool.query(
+    `SELECT provider_ref, amount FROM payments
+     WHERE status = 'paid' AND provider_ref = ANY($1)`,
+    [theirs.map((p) =&gt; p.id)]);
+  const amounts = new Map(
+    ours.map((p) =&gt; [p.provider_ref, p.amount]));
+
+  let fixed = 0;
+  let review = 0;
+  for (const payment of theirs) {
+    const amount = amounts.get(payment.id);
+    if (amount === payment.amount) continue;
+    if (amount === undefined
+        &amp;&amp; await applyPayment(payment) === 'applied') fixed += 1;
+    else review += 1; // jumlah beda, atau perlu dilihat orang
+  }
+
+  // Tercatat lunas di toko, tetapi tidak ada di daftar mereka.
+  const known = theirs.map((p) =&gt; p.id);
+  const { rows: extra } = await pool.query(
+    `SELECT provider_ref FROM payments
+     WHERE status = 'paid' AND method &lt;&gt; 'cod'
+       AND (received_at AT TIME ZONE 'Asia/Jakarta')::date = $1
+       AND NOT (provider_ref = ANY($2))`, [date, known]);
+  const summary = { date, checked: theirs.length, fixed,
+    review, extra: extra.length };
+  log(review + extra.length &gt; 0 ? 'error' : 'info',
+    'payments_reconciled', summary);
+  return summary;
+}</pre>
+<div class="scroll"><table>
+<tr><th>Yang ditemukan</th><th>Tindakan</th></tr>
+<tr><td>Ada di penyedia, belum lunas di toko</td><td>Dimasukkan lewat <code>applyPayment</code>, fungsi yang sama dengan notifikasi</td></tr>
+<tr><td>Jumlahnya berbeda, atau pesanannya bermasalah</td><td>Diperiksa orang</td></tr>
+<tr><td>Lunas di toko, tidak ada di penyedia</td><td>Diperiksa orang. Ini yang paling mencurigakan.</td></tr>
+</table></div>
+<p>Kami membuat enam pembayaran di daftar penyedia, dua di antaranya tanpa notifikasi, ditambah satu yang hanya ada di toko:</p>
+<pre>{ date: '2030-11-30', checked: 6, fixed: 2, review: 0, extra: 1 }
+{ date: '2030-11-30', checked: 6, fixed: 0, review: 0, extra: 1 }</pre>
+<p>Baris kedua adalah tugas yang sama, dijalankan sekali lagi. Karena <code>applyPayment</code> idempotent, menjalankannya dua kali tidak merusak apa pun. Kalau tugas ini mati di tengah, jalankan saja lagi dari awal.</p>
+<p>Tanggalnya diambil dari <code>received_at</code>, bukan dari waktu notifikasi tiba, agar kedua pihak sama. Bandingkan hari menurut zona waktu yang sama, dan ambil semua halaman jika daftarnya terbagi. Pengembalian dana dicocokkan dengan cara serupa. Kalau <code>fixed</code> tiba-tiba besar, notifikasinya sedang bermasalah, jadi pasang alert.</p>
+
+<h3 id="k-uji">Menguji: kirim dua kali dengan sengaja</h3>
+<p>Kesalahan ini tidak terlihat jika kamu mencoba satu per satu. Test-nya harus memakai database sungguhan dan mengirim bersamaan:</p>
+<pre>test('sepuluh kabar bersamaan dicatat satu kali', async () =&gt; {
+  const results = await Promise.all(
+    Array.from({ length: 10 }, () =&gt; notify('paid')));
+  assert.equal(results.filter((r) =&gt; r === 'applied').length, 1);
+  assert.deepEqual(await state(),
+    [{ order: 'paid', payment: 'paid' }]);
+});</pre>
+<pre>$ node --test src/apply-payment.test.ts
+✔ sepuluh kabar bersamaan dicatat satu kali
+✔ kabar lama yang terlambat tidak memundurkan status
+✔ uang masuk setelah dinyatakan kedaluwarsa tetap dicatat</pre>
+<p><code>notify</code> memanggil <code>applyPayment</code> untuk pesanan uji yang baru, dan <code>state</code> membaca status pesanan beserta pembayarannya. Untuk setiap operasi yang mengubah uang atau stok, uji empat keadaan: dua kali berurutan, dua kali bersamaan, gagal di tengah lalu diulang, dan urutan terbalik.</p>
+
+<h3 id="k-hasil">Hasil akhir</h3>
+<div class="scroll"><table>
+<tr><th>Diuji</th><th>Sebelum</th><th>Sesudah</th></tr>
+<tr><td>200 notifikasi, masing-masing dikirim dua kali bersamaan</td><td>200 pembayaran dobel</td><td><b>0</b></td></tr>
+<tr><td>100 pembeli mengklik dua kali</td><td>200 pesanan</td><td><b>100</b></td></tr>
+<tr><td>Jawaban penyedia hilang, lalu diulang</td><td>2 pembayaran</td><td><b>1</b></td></tr>
+<tr><td>Pengembalian dana ditekan dua kali</td><td>2 pengiriman uang</td><td><b>1</b></td></tr>
+</table></div>
+<ul>
+<li><b>Untuk Dimas:</b> memeriksa dulu baru menyimpan hanya aman jika ada yang membuat keduanya antre. Tombolnya tetap dimatikan setelah diklik, tetapi sebagai kenyamanan, bukan penjaga.</li>
+<li><b>Untuk Sari:</b> dua panci tambahan dikembalikan ke rak, dan daftar kirim sekarang satu baris per pesanan.</li>
+<li><b>Untuk Bu Ratna:</b> laporan kembali Rp240.000, dan dicocokkan dengan penyedia setiap pagi. Biaya server tidak naik.</li>
+<li><b>Untuk Bayu:</b> kabar yang datang saat server mati dikirim ulang selama 24 jam. Yang terlewat ditemukan pencocokan harian.</li>
+</ul>
+<details class="ref"><summary>Rujukan bagian ini</summary><p class="note">Definisi dan method: <a href="https://developer.mozilla.org/en-US/docs/Glossary/Idempotent">MDN, Idempotent</a>. Notifikasi ganda, terbalik, dan batas waktunya: <a href="https://docs.midtrans.com/reference/best-practices-to-handle-notification">Midtrans, Best Practices to Handle Notification</a>. Tanda tangan, batas lima menit, dan jawaban cepat: <a href="https://docs.stripe.com/webhooks">Stripe, Webhooks</a>. Menyimpan hasil pertama dan masa simpan key: <a href="https://docs.stripe.com/api/idempotent_requests">Stripe, Idempotent requests</a>. Key dari pengirim dan pencatatan dalam satu operasi: <a href="https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/">AWS, Making retries safe with idempotent APIs</a>. Kode 400, 409, dan 422 (masih rancangan): <a href="https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/">IETF, The Idempotency-Key HTTP Header Field</a>. <a href="https://www.postgresql.org/docs/17/sql-insert.html">PostgreSQL 17, INSERT</a> dan <a href="https://www.postgresql.org/docs/17/ddl-constraints.html">PostgreSQL 17, Constraints</a>. <a href="https://developer.mozilla.org/en-US/docs/Web/API/Crypto/randomUUID">MDN, randomUUID()</a>. <a href="https://nodejs.org/docs/latest-v24.x/api/crypto.html">Node.js 24, Crypto</a>. Mencocokkan jumlah dan nomor pesanan: <a href="https://cheatsheetseries.owasp.org/cheatsheets/Third_Party_Payment_Gateway_Integration_Cheat_Sheet.html">OWASP, Third Party Payment Gateway Integration</a>. Penyedia pembayaran di cerita ini fiktif; angka uji adalah hasil uji materi ini.</p></details>
+</section>
+
+<section id="kuis"><h2>Kuis</h2>
+<script type="application/json">
+[
+["Mengapa penyedia mengirim notifikasi yang sama lebih dari sekali?",["Pembeli membayar dua kali untuk satu pesanan","Jawaban toko tidak datang tepat waktu","Database toko meminta salinan cadangan"],1,"Tanpa jawaban, pengirim tidak tahu apakah kabarnya sampai. Mengulang lebih aman daripada kehilangan kabar."],
+["Apa arti operasi yang idempotent?",["Dilakukan berkali-kali, akibatnya sama dengan sekali","Hanya bisa dijalankan satu kali oleh server","Jawabannya selalu sama persis setiap kali"],0,"Yang dinilai adalah akibatnya di server, bukan isi jawabannya."],
+["DELETE pertama dijawab 200 dan yang kedua 404. Apakah DELETE itu idempotent?",["Tidak, karena status code-nya berbeda","Hanya jika keduanya dikirim bersamaan","Ya, karena keadaan akhirnya sama"],2,"Setelah keduanya, datanya sama-sama tidak ada."],
+["Method mana yang tidak dijamin idempotent?",["PUT","POST","GET"],1,"POST biasanya membuat sesuatu yang baru setiap kali."],
+["Perintah mana yang idempotent?",["SET quantity = 5","SET quantity = quantity - 2","SET quantity = quantity + 1"],0,"Hasil akhirnya selalu 5, berapa kali pun dijalankan."],
+["Siapa yang sebaiknya membuat idempotency key untuk checkout?",["Database, saat pesanan disimpan","Server, saat permintaan tiba","Halaman checkout, sebelum mengirim"],2,"Yang bisa mengulang harus membuatnya sebelum percobaan pertama, agar ulangannya membawa key yang sama."],
+["Mengapa hash dari isi pesanan bukan key yang baik?",["Hash terlalu panjang untuk disimpan database","Pembeli bisa sengaja memesan isi yang sama lagi","Hash selalu berubah walaupun isinya sama"],1,"Isi yang sama belum tentu niat yang sama."],
+["Memeriksa lalu menyimpan lolos saat dicoba sendiri. Mengapa gagal saat dua kabar datang bersamaan?",["Keduanya memeriksa sebelum salah satunya menyimpan","PostgreSQL menolak dua SELECT bersamaan","Notifikasi kedua selalu membawa nomor baru"],0,"Ini race condition. Keduanya melihat \"belum ada\"."],
+["Apakah membungkus periksa-lalu-simpan dengan BEGIN dan COMMIT memperbaikinya?",["Ya, karena transaction berjalan satu per satu","Ya, asalkan pool-nya cukup besar","Tidak, dalam uji hasilnya tetap dobel"],2,"Perubahan yang belum di-COMMIT tidak terlihat oleh transaction lain."],
+["Di kolom mana unique dipasang untuk notifikasi pembayaran?",["order_id, nomor pesanan","provider_ref, nomor dari penyedia","amount, jumlah yang dibayar"],1,"Satu pesanan boleh punya beberapa pembayaran, tetapi satu nomor penyedia adalah satu pembayaran."],
+["Memasang unique gagal dengan pesan \"is duplicated\". Apa langkahnya?",["Periksa dan bereskan data ganda, lalu pasang lagi","Tambah kolom baru agar semua baris berbeda","Nyalakan ulang PostgreSQL, lalu pasang lagi"],0,"Constraint hanya bisa dipasang jika data yang ada sudah memenuhinya."],
+["Ribuan pembayaran COD punya provider_ref NULL. Apakah unique menolaknya?",["Ya, hanya satu NULL yang boleh ada","Ya, kecuali order_id-nya berbeda","Tidak, setiap NULL dianggap berbeda"],2,"Itu perilaku bawaan PostgreSQL."],
+["INSERT ... ON CONFLICT (provider_ref) DO NOTHING menjawab INSERT 0 0. Apa artinya?",["Transaction-nya gagal dan harus diulang","Nomor itu sudah ada, tidak ada baris baru","Barisnya ditambah, tetapi nilainya kosong"],1,"rowCount 0 memberi tahu kode bahwa kejadian ini sudah pernah datang."],
+["Dua transaction memasukkan key yang sama, dan yang pertama belum COMMIT. Apa yang dilakukan yang kedua?",["Menunggu sampai yang pertama selesai","Langsung menyimpan baris kedua","Langsung gagal dengan deadlock"],0,"Setelah yang pertama selesai, barulah ia tahu apakah nilainya sudah terpakai."],
+["Pada keadaan itu, yang pertama ternyata ROLLBACK. Apa yang terjadi pada yang kedua?",["Ikut dibatalkan bersama yang pertama","Mendapat 0 baris dan berhenti","Menyimpan barisnya dan melanjutkan"],2,"Kegagalan yang pertama tidak menghalangi ulangannya."],
+["Kabar \"pending\" datang setelah kabar \"paid\". Apa yang harus terjadi?",["Status dikembalikan menjadi pending","Kabarnya diabaikan, status tetap paid","Pesanannya dibatalkan otomatis"],1,"Kabar bisa datang terbalik. Status hanya boleh maju."],
+["Toko sudah menandai pembayaran failed, lalu datang kabar lunas yang sah. Apa yang dilakukan?",["Catat sebagai paid, karena uangnya nyata","Tolak, karena failed adalah status akhir","Buat pesanan baru dengan isi yang sama"],0,"failed di toko bisa berarti kita menyerah menunggu, bukan bahwa uangnya tidak ada."],
+["Mengapa pembayaran dan status pesanan diubah dalam satu transaction?",["Agar notifikasi tidak perlu diperiksa tanda tangannya","Agar email terkirim sebelum COMMIT","Agar tidak ada yang tersimpan sendirian jika gagal di tengah"],2,"Kalau tanda \"sudah\" tersimpan tanpa akibatnya, ulangan akan diabaikan dan pesanan tidak pernah lunas."],
+["Kunci disimpan di Redis, lalu PostgreSQL gagal. Apa bahayanya saat notifikasi diulang?",["Pembayarannya dicatat dua kali","Ulangannya dianggap sudah selesai, pembayarannya hilang","Redis menolak semua kunci berikutnya"],1,"Kunci dan data ada di dua tempat, jadi salah satunya bisa berhasil sendirian."],
+["Mengapa tanda tangan webhook dihitung dari byte asli?",["Teks JSON yang ditulis ulang bisa berbeda","Byte asli lebih cepat dikirim ke database","Byte asli sudah terenkripsi oleh penyedia"],0,"Spasi atau urutan yang berubah menghasilkan tanda tangan yang berbeda."],
+["Webhook datang tanpa tanda tangan yang sah. Apa yang dilakukan?",["Catat dulu, periksa besok pagi","Jawab 200 agar tidak dikirim lagi","Jawab 401 tanpa mengubah data"],2,"Alamat itu terbuka di internet, jadi siapa pun bisa mengirim kabar palsu."],
+["Untuk apa batas umur lima menit pada tanda tangan?",["Memberi waktu database menyimpan pembayaran","Mencegah pesan asli yang lama dikirim ulang orang lain","Membatasi waktu pembeli untuk membayar"],1,"Penyedia membuat waktu dan tanda tangan baru setiap kali mengirim."],
+["Notifikasi yang sudah pernah dicatat datang lagi. Status code mana yang tepat?",["200","409","500"],0,"Selain 2xx berarti belum diterima, sehingga penyedia akan terus mengirim."],
+["Database toko mati saat notifikasi datang. Apa jawaban yang benar?",["200, lalu catat di log","401, agar pengirimnya memeriksa","500, agar dikirim lagi nanti"],2,"Kalau dijawab 200, penyedia berhenti dan kabarnya hilang."],
+["Mengapa email tidak dikirim sebelum menjawab webhook?",["Email hanya boleh dikirim pada malam hari","Email lambat bisa membuat penyedia menganggapnya gagal","Email membuat tanda tangannya tidak sah"],1,"Itulah pemicu kasus ini: jawaban terlambat, lalu kabarnya dikirim lagi."],
+["Pembeli sampai di halaman \"terima kasih\". Apakah pesanannya boleh langsung ditandai lunas?",["Tidak, tunggu notifikasi sah atau tanya penyedia","Ya, karena halaman itu hanya muncul setelah bayar","Ya, asalkan nomor pesanannya ada di alamat"],0,"Alamat halaman itu bisa dibuka siapa saja."],
+["Tombol sudah dimatikan setelah diklik. Mengapa pesanan masih bisa ganda?",["Tombol mati tetap mengirim dua permintaan","Server menyimpan setiap pesanan dua kali","Pembeli bisa memuat ulang lalu mengirim lagi"],2,"Key di sessionStorage bertahan saat halaman dimuat ulang, jadi server mengenalinya."],
+["Permintaan checkout yang sama datang lagi setelah selesai. Apa jawaban terbaik?",["Error bahwa pesanan sudah ada","Hasil pertama yang sudah disimpan","Pesanan baru dengan nomor berikutnya"],1,"Pembeli yang kehilangan jawaban pertama tetap mendapat tautan bayarnya."],
+["Checkout pertama ditolak karena stok habis. Mengapa key-nya boleh dipakai lagi?",["ROLLBACK ikut menghapus key itu","Key hanya disimpan di browser","Key berlaku untuk tiga percobaan"],0,"Key dan pesanan ada dalam satu transaction, jadi keduanya batal bersama."],
+["Key sama, tetapi jumlah barangnya berubah dari 2 menjadi 3. Apa yang dilakukan server?",["Mengembalikan hasil lama tanpa penjelasan","Mengubah pesanan lama menjadi 3 barang","Menolak dan memberi tahu pesanannya sudah tercatat"],2,"Mengembalikan hasil lama diam-diam membuat pembeli salah mengira."],
+["Mengapa key ke penyedia memakai ID baris payments, bukan order_id?",["order_id adalah data pribadi pembeli","Satu pesanan bisa punya pembayaran kedua","ID payments lebih pendek untuk dikirim"],1,"Dengan order_id, pembayaran kedua akan mendapat hasil pembayaran pertama."],
+["Berapa lama idempotency key harus disimpan?",["Lebih lama dari ulangan terakhir yang mungkin","Sampai permintaan pertamanya selesai dijawab","Tepat selama timeout koneksi ke database"],0,"Setelah key dihapus, permintaan yang sama dianggap baru."],
+["Dana Rp40.000 dikembalikan dua kali untuk pesanan Rp240.000. Mengapa batas total tidak menahannya?",["Batas itu hanya berlaku untuk COD","Batas itu diperiksa setelah uang dikirim","Totalnya masih di bawah uang yang diterima"],2,"Setiap pengembalian butuh key sendiri agar klik kedua dikenali."],
+["Apa gunanya mencocokkan data harian jika notifikasi sudah aman dari ganda?",["Mempercepat jawaban webhook ke penyedia","Menemukan kabar yang tidak pernah sampai","Menggantikan pemeriksaan tanda tangan"],1,"Idempotency menangani kabar berlebih, bukan kabar yang hilang."],
+["Tugas pencocokan mati di tengah jalan. Mengapa aman dijalankan lagi dari awal?",["Ia memakai applyPayment yang idempotent","Ia menghapus semua hasil sebelumnya","Ia hanya membaca tanpa mengubah data"],0,"Yang sudah tercatat dikenali dan dilewati."],
+["Ulangan pelajaran 16: UPDATE bersyarat menjawab 0 baris. Apa artinya?",["Database sedang tidak bisa dihubungi","Perubahannya tersimpan tanpa kabar","Syaratnya tidak terpenuhi, tidak ada yang berubah"],2,"Untuk stok berarti habis, dan untuk pembayaran berarti kabarnya sudah pernah dicatat."],
+["Ulangan pelajaran 33: POST pembayaran tanpa idempotency key berakhir timeout total. Apa yang dilakukan?",["Mengirim POST yang sama lagi","Menanyakan statusnya ke penyedia","Menandai pembayarannya gagal"],1,"Hasilnya belum diketahui. Mengulang tanpa key bisa membuat pembayaran kedua."]
+]
+</script>
+</section>
+
+<section id="sumber"><h2>Sumber dan lanjutan</h2>
+<p>Baca <a href="https://docs.midtrans.com/reference/best-practices-to-handle-notification">Midtrans, Best Practices to Handle Notification</a>, dari penyedia pembayaran di Indonesia. Untuk alasan di balik rancangannya: <a href="https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/">AWS, Making retries safe with idempotent APIs</a>. Keduanya berbahasa Inggris.</p>
+<p>Dasar yang sama dipakai lagi di <a href="../index.html#p42">pelajaran 42</a> dan <a href="../index.html#p43">pelajaran 43</a>, saat pesan dari antrean datang lebih dari sekali.</p>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+<nav class="pager" aria-label="Pindah pelajaran">
+<a href="33-timeout-dan-retry.html"><span>Sebelumnya</span>33. Timeout dan retry</a>
+<a href="35-login-dan-session.html"><span>Berikutnya</span>35. Login dan session</a>
+</nav>
+</div>
+</article>
+</body>
+</html>
