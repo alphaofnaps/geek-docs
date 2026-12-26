@@ -470,7 +470,7 @@ await db.query("ROLLBACK");</pre>
 <tr><td>Spatula</td><td>882</td><td>882</td><td>882</td><td>100</td></tr>
 </table></div>
 <p>Perubahan panci berjalan di koneksi lain dan tersimpan, walaupun dibatalkan. Dari empat percobaan, tiga kali ada stok yang salah. Kalau dijalankan sendirian, koneksinya kebetulan selalu sama, jadi masalahnya tidak terlihat. Persis seperti pengalaman Dimas.</p>
-<p>Yang benar: pinjam satu koneksi dengan <code>db.connect()</code>, pakai untuk semua langkah, lalu kembalikan. Tulis sekali saja, di <code>src/db.ts</code>. File ini melengkapi yang ada di <a href="../index.html#p12">pelajaran 12</a>:</p>
+<p>Yang benar: pinjam satu koneksi dengan <code>db.connect()</code>, pakai untuk semua langkah, lalu kembalikan. Tulis sekali saja, di <code>src/db.ts</code>. File ini melengkapi yang ada di <a href="12-merancang-api.html">pelajaran 12</a>:</p>
 <pre>import pg from "pg";
 import { setTimeout as wait } from "node:timers/promises";
 
@@ -631,7 +631,7 @@ export async function createOrder(
 <li><b><code>ON CONFLICT DO NOTHING</code></b> membuat dua pesanan pertama dari HP yang sama tidak saling menggagalkan.</li>
 <li><b><code>lines</code> dan <code>total</code> dibuat di dalam <code>work</code></b>. Kalau di luar, pengulangan akan menjumlahkannya dua kali.</li>
 <li><b>Isian dianggap sudah diperiksa</b> sebelum fungsi ini dipanggil: produknya ada dan masih ditawarkan, jumlahnya wajar, dan tidak ada produk yang ditulis dua kali.</li>
-<li><b>Dibanding <a href="../index.html#p12">pelajaran 12</a></b>, nama fungsi dan parameternya sama. File ini dibuat bisa dicoba sendiri, jadi errornya kelas biasa dan jawabannya hanya <code>id</code> dan <code>total</code>. Di server, stok kurang tetap dijawab 409 dengan kode <code>out_of_stock</code>, dan isi jawabannya tetap lengkap.</li>
+<li><b>Dibanding <a href="12-merancang-api.html">pelajaran 12</a></b>, nama fungsi dan parameternya sama. File ini dibuat bisa dicoba sendiri, jadi errornya kelas biasa dan jawabannya hanya <code>id</code> dan <code>total</code>. Di server, stok kurang tetap dijawab 409 dengan kode <code>out_of_stock</code>, dan isi jawabannya tetap lengkap.</li>
 </ul>
 <h4>Ulangi uji wajan terakhir</h4>
 <p>Untuk mencoba, buat folder <code>src/orders</code>, simpan kedua file di atas dengan <code>nano</code>, lalu simpan ini sebagai <code>src/race.ts</code>:</p>
