@@ -109,7 +109,7 @@ $ tofu plan -out=tfplan
 $ tofu apply tfplan</pre>
 <p>Setelah itu Ansible memasang Docker, firewall, dan setelan SSH. Pukul 08.25, empat server kosong sudah siap: <code>app-1</code>, <code>app-2</code>, <code>db-1</code>, dan <code>db-2</code>. Lamanya 45 menit. Pada latihan pertama di pelajaran 48, langkah yang sama butuh 3 jam 15 menit. Alamat <code>app-1</code> yang baru adalah <code>203.0.113.60</code>. Server lama diberi nama <code>bukti-app-1</code> dan seterusnya, supaya tidak ada yang salah masuk.</p>
 <p><b>Kode pun diperiksa.</b> Token Git dan registry pernah tersimpan di <code>app-1</code> dan <code>app-2</code>. Paket pemulihan di disk B memuat salinan repository dari sebelum serangan, jadi keduanya bisa dibandingkan. Perintah ini menampilkan semua commit yang ada di layanan Git tetapi tidak ada di disk B:</p>
-<pre>$ git clone -q /mnt/backup-b/recovery-kit/toko.bundle check
+<pre>$ git clone -q /mnt/backup-b/recovery-kit/2030-11-12/toko.bundle check
 $ cd check
 $ git fetch -q URL-REPOSITORY main
 $ git log --format='%h %an %s' origin/HEAD..FETCH_HEAD
