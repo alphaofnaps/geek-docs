@@ -160,7 +160,7 @@ console.log(body.success
 </ol>
 <p>Beda <code>PUT</code> dan <code>PATCH</code> terasa saat pemakai lupa satu field. Misalnya Bu Ratna hanya membetulkan alamat pesanan Tika. Dengan <code>PATCH</code>, nama dan HP Tika tetap ada. Dengan <code>PUT</code>, keduanya harus ikut dikirim. Toko memilih <code>PATCH</code>.</p>
 <p>Toko tidak punya <code>DELETE /admin/orders/{id}</code>. Pesanan yang batal tetap dicatat, sesuai <a href="11-merancang-tabel.html#k-hapus">pelajaran 11</a>.</p>
-<p>Method menentukan apa yang aman diulang. <code>POST /orders</code> yang terkirim dua kali membuat dua pesanan, dan kode di halaman ini belum mencegahnya. Itu dibahas di <a href="../index.html#p34">Idempotency</a>.</p>
+<p>Method menentukan apa yang aman diulang. <code>POST /orders</code> yang terkirim dua kali membuat dua pesanan, dan kode di halaman ini belum mencegahnya. Itu dibahas di <a href="34-idempotency.html">Idempotency</a>.</p>
 
 <h3 id="k-status">Status code: angka yang jujur</h3>
 <p>Arti tiap angka sudah kamu kenal di <a href="03-cara-kerja-web.html#k-status">pelajaran 3</a>. Sekarang kamu yang memilihnya. Mulailah dari pertanyaan "siapa yang harus bertindak?"</p>
@@ -183,7 +183,7 @@ console.log(body.success
 <li><b>404 atau daftar kosong?</b> <code>GET /products/99</code> menunjuk benda yang tidak ada, jadi 404. <code>GET /products?category=sapu</code> menunjuk daftar yang ada, tetapi isinya kosong, jadi 200 dengan <code>"data":[]</code>.</li>
 <li><b>Produk tidak dikenal di dalam pesanan?</b> Alamat <code>/orders</code> ada, jadi bukan 404. Isinya yang salah: 400.</li>
 </ul>
-<p><code>401</code> dan <code>403</code> belum dipakai karena belum ada login. Artinya dibahas lagi di <a href="../index.html#p35">Login dan session</a>.</p>
+<p><code>401</code> dan <code>403</code> belum dipakai karena belum ada login. Artinya dibahas lagi di <a href="35-login-dan-session.html">Login dan session</a>.</p>
 <p>Jangan membalik kesalahan sendiri menjadi kesalahan pembeli. Kalau database mati lalu server menjawab 400, pembeli memeriksa isiannya berulang kali, dan tidak ada yang memeriksa database.</p>
 
 <h3 id="k-error">Format error: satu bentuk untuk semua alamat</h3>
@@ -549,7 +549,7 @@ export async function getProduct(id: number): Promise&lt;Product&gt; {
   return product;
 }</pre>
 <h4>Bahaya: memasukkan <code>sort</code> langsung ke SQL</h4>
-<p>Tanda <code>$1</code> hanya bisa menggantikan nilai, bukan nama kolom. Orang lalu tergoda menulis <code>ORDER BY ${query.get("sort")}</code>. Itu membiarkan siapa pun menulis potongan SQL di server kita. Yang aman adalah daftar seperti <code>SORTS</code>: kiriman dari luar hanya memilih, dan SQL-nya kita tulis sendiri. Serangannya dibahas di <a href="../index.html#p36">Keamanan dasar aplikasi</a>.</p>
+<p>Tanda <code>$1</code> hanya bisa menggantikan nilai, bukan nama kolom. Orang lalu tergoda menulis <code>ORDER BY ${query.get("sort")}</code>. Itu membiarkan siapa pun menulis potongan SQL di server kita. Yang aman adalah daftar seperti <code>SORTS</code>: kiriman dari luar hanya memilih, dan SQL-nya kita tulis sendiri. Serangannya dibahas di <a href="36-keamanan-dasar-aplikasi.html">Keamanan dasar aplikasi</a>.</p>
 <p>Setiap urutan diakhiri <code>p.id</code>. Tanpa itu, urutan dua produk dengan harga sama tidak dijamin, sehingga satu produk bisa muncul di dua halaman dan produk lain tidak muncul sama sekali.</p>
 <h4>Halaman yang bergeser</h4>
 <p>Nomor halaman punya kelemahan. Kami membuka halaman 1 daftar pesanan, lalu satu pesanan baru masuk, lalu kami membuka halaman 2:</p>
@@ -557,7 +557,7 @@ export async function getProduct(id: number): Promise&lt;Product&gt; {
 (pesanan 1050 masuk)
 GET /admin/orders?limit=2&amp;page=2   1048, 1047</pre>
 <p>Pesanan 1048 muncul dua kali, karena semua baris terdorong satu tempat. Sebaliknya, jika satu baris hilang dari depan, ada baris yang terlewat. Cara lain adalah <b>cursor</b>: "berikan dua pesanan sebelum nomor 1048". Hasilnya tidak bergeser dan tetap cepat di halaman yang jauh, tetapi orang tidak bisa melompat ke halaman 7.</p>
-<p>Dengan 20 pesanan per hari, Bu Ratna bisa memuat ulang halaman. Nomor halaman sudah cukup. Kecepatannya saat data besar dibahas di <a href="../index.html#p26">Index</a>.</p>
+<p>Dengan 20 pesanan per hari, Bu Ratna bisa memuat ulang halaman. Nomor halaman sudah cukup. Kecepatannya saat data besar dibahas di <a href="26-index.html">Index</a>.</p>
 
 <h3 id="k-bentuk">Nama field, uang, dan tanggal</h3>
 <p>Ini jawaban <code>POST /orders</code> yang berhasil:</p>
@@ -629,7 +629,7 @@ export const pool = new pg.Pool({
 
 // Tanpa ini, koneksi menganggur yang putus mematikan aplikasi.
 pool.on("error", (error) =&gt; console.error("Koneksi putus:", error.message));</pre>
-<p><code>src/orders/price.ts</code> menghitung uang, dan tidak mengenal HTTP maupun database. Karena terpisah, fungsi ini mudah diuji di <a href="../index.html#p14">pelajaran 14</a>:</p>
+<p><code>src/orders/price.ts</code> menghitung uang, dan tidak mengenal HTTP maupun database. Karena terpisah, fungsi ini mudah diuji di <a href="14-red-green-refactor.html">pelajaran 14</a>:</p>
 <pre>export type PricedLine = { unitPrice: number; quantity: number };
 
 export function calculateTotal(lines: PricedLine[]): number {
@@ -931,7 +931,7 @@ console.log(await checkout(5, 0));</pre>
 <tr><td>5xx, jaringan putus, atau jawaban bukan JSON</td><td><b>Tidak pasti</b></td><td>Jangan bilang berhasil, jangan bilang gagal. Arahkan ke chat toko.</td></tr>
 </table></div>
 <p>Baris ketiga mudah terlewat. Jawaban bukan JSON muncul saat aplikasi mati dan server depan yang menjawab dengan halaman HTML. <code>fetch</code> sendiri hanya melempar error jika jaringannya gagal. Status 409 atau 500 tidak dianggap error, jadi harus kamu periksa.</p>
-<p>Halaman checkout sungguhan, dengan pesan di dekat isian dan isian yang tidak hilang, dibuat di <a href="../index.html#p13">Halaman web interaktif</a>.</p>
+<p>Halaman checkout sungguhan, dengan pesan di dekat isian dan isian yang tidak hilang, dibuat di <a href="13-halaman-web-interaktif.html">Halaman web interaktif</a>.</p>
 
 <h3 id="k-berubah">Perubahan yang merusak pemakai, dan versi</h3>
 <p>Setelah API dipakai, setiap field menjadi janji. <b>Perubahan yang merusak</b> (breaking change) adalah perubahan yang membuat pemakai lama gagal, padahal pemakai itu tidak mengubah apa pun. Contohnya, <code>total</code> diganti nama menjadi <code>total_price</code>. Halaman lama tidak error. Ia menampilkan:</p>
@@ -1433,12 +1433,12 @@ docker compose start db</pre>
 
 <section id="sumber"><h2>Sumber dan lanjutan</h2>
 <p>Baca <a href="https://learn.microsoft.com/en-us/azure/architecture/best-practices/api-design">Microsoft, Web API design best practices</a>, terutama bagian resource, method, pagination, dan versi. Lewati bagian HATEOAS dulu. Lalu lihat contoh di awal <a href="https://www.rfc-editor.org/rfc/rfc9457.html">RFC 9457</a> untuk format error standar. Simpan <a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status">daftar status code MDN</a> dan <a href="https://learn.openapis.org/introduction.html">pengantar OpenAPI</a> sebagai rujukan. Semuanya berbahasa Inggris.</p>
-<p>Untuk dibuka sambil bekerja: Lembar Ringkasan <a href="../index.html#l3">HTTP dan API</a>.</p>
+<p>Untuk dibuka sambil bekerja: Lembar Ringkasan <a href="../sheets/03-http-dan-api.html">HTTP dan API</a>.</p>
 </section>
 <p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
 <nav class="pager" aria-label="Pindah pelajaran">
 <a href="11-merancang-tabel.html"><span>Sebelumnya</span>11. Merancang tabel</a>
-<a href="../index.html#p13"><span>Berikutnya</span>13. Halaman web interaktif</a>
+<a href="13-halaman-web-interaktif.html"><span>Berikutnya</span>13. Halaman web interaktif</a>
 </nav>
 </div>
 </article>

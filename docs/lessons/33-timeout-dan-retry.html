@@ -1,0 +1,686 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>33. Timeout dan retry</title>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/site.js"></script>
+</head>
+<body>
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Babak 2: Toko ramai · Pelajaran 33 · Peran Utama: Developer</div>
+<h1>Timeout dan retry</h1>
+<p class="meta">Buka lagi bila perlu: <a href="03-cara-kerja-web.html">3. Cara kerja web (HTTP)</a>, <a href="25-log-metrik-dan-p99.html">25. Log, metrik, dan p99</a></p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="kasus"><h2>Kasus</h2>
+<p>Tahun ke-3, sore hari promo. Penyedia pembayaran biasanya menjawab dalam 0,3 detik. Sore ini jawabannya baru datang setelah lebih dari lima menit. Dua menit setelah gangguan itu mulai, tidak ada checkout yang selesai, termasuk pesanan COD. Halaman katalog pun ikut macet, padahal CPU server dan database hampir menganggur.</p>
+<ul class="talk">
+<li><b>Sari</b><span>COD tidak lewat penyedia pembayaran. Mengapa pembelinya ikut tertahan?</span></li>
+<li><b>Dimas</b><span>Koneksi database habis. Naikkan saja jumlahnya, dan kalau pembayaran gagal, ulangi terus sampai berhasil.</span></li>
+<li><b>Bu Ratna</b><span>Kalau pembeli ditagih dua kali, siapa yang menanggung?</span></li>
+<li><b>Bayu</b><span>Kalau penyedia itu mati dua jam, toko kita ikut mati dua jam?</span></li>
+</ul>
+<p>Ini isi checkout, dipersingkat:</p>
+<pre>const db = await pool.connect();
+try {
+  await db.query('BEGIN');
+  // kurangi stok, simpan pesanan
+  // lalu, khusus transfer dan e-wallet:
+  const res = await fetch(`${PAYMENT_URL}/v1/payments`, {
+    method: 'POST',
+    body: JSON.stringify({ order_id: order.id,
+                           amount: order.total }),
+  });
+  // simpan nomor pembayaran dari penyedia
+  await db.query('COMMIT');
+} catch (error) {
+  await db.query('ROLLBACK');
+  throw error;
+} finally {
+  db.release();
+}</pre>
+<p class="note"><b>Penyedia pembayaran</b>: perusahaan lain yang menerima uang pembeli lewat transfer atau e-wallet. Toko memanggil API-nya untuk membuat pembayaran, lalu pembeli diarahkan ke halaman bayarnya. <b>COD</b>: bayar di tempat saat barang tiba.</p>
+</section>
+
+<section id="pilihan"><h2>Pilihan yang tersedia</h2>
+<p>Pilihan ini diurutkan kira-kira dari yang paling sedikit menambah pekerjaan. Baris hijau adalah pilihan ideal untuk kasus ini.</p>
+<div class="scroll"><table>
+<tr><th>Pilihan</th><th>Alasan dipilih</th><th>Konsekuensi</th><th>Di kasus ini</th></tr>
+<tr><td><b>Menunggu tanpa batas</b></td><td>Tidak perlu menulis apa pun; ini yang terjadi jika tidak ada yang memikirkannya</td><td>Satu layanan luar yang lambat menahan koneksi sampai seluruh toko berhenti</td><td>Penyebab kasus ini</td></tr>
+<tr><td><b>Pool lebih besar</b></td><td>Cukup mengubah satu angka</td><td>Koneksi tambahan juga habis, hanya lebih lambat. Database menanggung lebih banyak koneksi.</td><td>Menunda macet sekitar satu menit dalam uji kami</td></tr>
+<tr><td><b>Langsung mengulang</b></td><td>Menolong saat gangguannya hanya sekejap</td><td>Beban penyedia yang sedang sakit berlipat, dan pembeli bisa mendapat dua pembayaran</td><td>Berbahaya untuk membuat pembayaran</td></tr>
+<tr class="ideal"><td><b>Timeout pendek, status "menunggu pembayaran", dan retry terbatas dengan jeda acak</b>, hanya untuk permintaan yang aman diulang</td><td>Toko tetap jalan, pesanan tidak hilang, dan tidak perlu sistem baru</td><td>Ada pembayaran yang hasilnya belum diketahui. Harus ada tugas yang memeriksanya.</td><td><b>Pilihan ideal</b></td></tr>
+<tr><td><b>Circuit breaker</b></td><td>Berhenti memanggil layanan yang jelas sedang rusak, sehingga pembeli tidak menunggu sama sekali</td><td>Satu keadaan lagi yang harus diatur, diuji, dan dipantau. Bisa memperlambat pemulihan.</td><td>Pelengkap nanti, jika timeout saja belum cukup</td></tr>
+<tr><td><b>Memindahkan ke antrean</b></td><td>Checkout tidak menunggu penyedia. Pekerjaan yang gagal dicoba lagi di belakang layar.</td><td>Butuh proses lain, dan pembeli harus menunggu tautan bayarnya muncul</td><td>Cocok untuk email. Untuk pembayaran, pembeli sedang menunggu. Dibahas di <a href="../index.html#p42">pelajaran 42</a>.</td></tr>
+</table></div>
+<p>Untuk memilih, ajukan tiga pertanyaan:</p>
+<ol>
+<li>Berapa lama pembeli masih mau menunggu? Itu batas teratas timeout.</li>
+<li>Kalau waktunya habis, apakah kita tahu hasilnya? Jika tidak, simpan sebagai "belum diketahui", bukan "gagal".</li>
+<li>Kalau permintaan yang sama sampai dua kali, apa akibatnya? Jika ada uang atau barang yang bergerak, jangan ulangi otomatis.</li>
+</ol>
+</section>
+
+<section id="coba"><h2>Coba yang termurah dulu</h2>
+<p>Kami meniru sore itu di laptop: satu aplikasi dengan pool 10 koneksi, 140 permintaan katalog per detik, dan sekitar satu pesanan setiap 6,5 detik. Itu kira-kira separuh beban promo toko, karena aplikasinya berjalan dua. Penyedia pembayaran palsu lalu dibuat lambat selama empat menit.</p>
+<p><b>Usul Dimas: pool dinaikkan dari 10 ke 20.</b></p>
+<div class="scroll"><table>
+<tr><th>Selama penyedia lambat</th><th>Pool 10</th><th>Pool 20</th></tr>
+<tr><td>Katalog mulai macet</td><td>setelah 90 detik</td><td>setelah 162 detik</td></tr>
+<tr><td>Permintaan katalog yang gagal</td><td>19.542 dari 31.572</td><td>10.156 dari 32.115</td></tr>
+<tr><td>Pesanan COD yang gagal</td><td>6 dari 10</td><td>4 dari 10</td></tr>
+<tr><td>Pesanan transfer dan e-wallet yang gagal</td><td>27 dari 27</td><td>27 dari 27</td></tr>
+</table></div>
+<p>Pool yang lebih besar hanya menunda. Penyebabnya, yaitu koneksi yang dipegang selama menunggu, tidak berubah.</p>
+<p><b>Berikutnya: satu baris timeout.</b> <code>fetch</code> diberi batas tiga detik, dan kode lainnya dibiarkan:</p>
+<pre>const res = await fetch(`${PAYMENT_URL}/v1/payments`, {
+  method: 'POST',
+  body: JSON.stringify({ order_id: order.id,
+                         amount: order.total }),
+  signal: AbortSignal.timeout(3000), // baru
+});</pre>
+<div class="scroll"><table>
+<tr><th>Selama penyedia lambat</th><th>Tanpa timeout</th><th>Timeout 3 detik</th></tr>
+<tr><td>Permintaan katalog yang gagal</td><td>19.542</td><td><b>0</b>, p99 5 ms</td></tr>
+<tr><td>Pesanan COD yang gagal</td><td>6 dari 10</td><td><b>0 dari 10</b></td></tr>
+<tr><td>Pesanan transfer dan e-wallet yang gagal</td><td>27 dari 27</td><td>27 dari 27</td></tr>
+</table></div>
+<p>Satu baris menyelamatkan katalog dan COD. Kalau kamu hanya punya lima menit saat gangguan terjadi, inilah baris yang dirilis.</p>
+<p>Namun, ini belum cukup. Pertama, semua pesanan yang dibayar online tetap gagal. Kedua, ada akibat yang lebih buruk. Kami membuat penyedia menjawab dalam empat detik, satu detik setelah aplikasi menyerah. Aplikasi membatalkan pesanan 251340 dengan <code>ROLLBACK</code>. Lalu kami bertanya kepada kedua pihak:</p>
+<div class="scroll"><table>
+<tr><th>Tempat</th><th>Pesanan 251340</th></tr>
+<tr><td>Database toko</td><td>Tidak ada, 0 baris</td></tr>
+<tr><td>Penyedia pembayaran</td><td>Ada: <code>PAY-00000001</code>, Rp85.000, menunggu dibayar</td></tr>
+</table></div>
+<p>Pembayaran sudah dibuat untuk pesanan yang tidak dikenal toko. Jika penyedia langsung mengirim tagihan ke pembeli, uangnya masuk tanpa ada barang yang dikirim. Timeout membatasi waktu tunggu, tetapi tidak membatalkan pekerjaan di seberang sana.</p>
+<div class="quote"><b>Sari <span>System Analyst</span></b>Jadi "gagal" bukan kata yang tepat untuk pembeli. Yang benar, kita belum tahu. Di spesifikasi, pesanan seperti itu sudah punya nama: menunggu pembayaran.</div>
+<p class="note"><b>Angka di halaman ini</b>: diukur di satu laptop dengan data latihan, PostgreSQL 17 dibatasi 2 CPU. Urutan pesanannya sama di semua uji. Kode lama memakai pool dengan bawaan library, yaitu mengantre koneksi tanpa batas waktu. Pengunjung menyerah setelah 30 detik dan dihitung gagal. Angka di komputermu akan berbeda.</p>
+</section>
+
+<section id="konsep"><h2>Konsep: hidup dengan layanan yang bisa lambat</h2>
+<p>Setiap panggilan ke luar aplikasi bisa berhasil, gagal, atau <b>tidak dijawab</b>. Yang ketiga paling sering dilupakan, dan justru itu yang paling mahal. Pelajaran ini menjawab tiga hal: berapa lama menunggu, apa yang dilakukan setelah menyerah, dan bagaimana mencegah satu bagian yang sakit menjatuhkan semuanya.</p>
+
+<h3 id="k-cepat">Gagal cepat: mengapa lambat lebih buruk daripada mati?</h3>
+<p>Kalau program penyedia mati, sambungan langsung ditolak. Dalam uji kami itu ketahuan dalam 8 ms, lalu checkout bisa mengambil jalan lain. Kalau penyedia lambat, setiap checkout menunggu sambil memegang sesuatu: koneksi database, memori, dan kesabaran pembeli.</p>
+<p>Jumlah yang sedang tertahan bisa dihitung:</p>
+<pre>tertahan = yang datang per detik x lama menunggu</pre>
+<p>Dalam uji di atas, pesanan online datang 27 kali dalam 240 detik, atau 0,11 per detik:</p>
+<div class="scroll"><table>
+<tr><th>Lama menunggu</th><th>Koneksi yang tertahan, rata-rata</th></tr>
+<tr><td>0,3 detik, hari biasa</td><td>0,03</td></tr>
+<tr><td>320 detik, saat gangguan</td><td>35, padahal pool hanya 10</td></tr>
+<tr><td>3 detik, dengan timeout</td><td>0,33</td></tr>
+</table></div>
+<p>Hitungan yang sama menjelaskan kapan toko berhenti: 10 koneksi dibagi 0,11 per detik sekitar 90 detik. Pesanannya sedikit, tetapi cukup. Rumus ini dikenal sebagai <b>Little's law</b>.</p>
+<p>Inilah jawaban untuk Sari. COD dan katalog tidak memanggil penyedia, tetapi mereka mengambil koneksi dari pool yang sama. Mereka mengantre di belakang checkout yang tidak kunjung selesai.</p>
+<p><b>Gagal cepat</b> berarti menyerah selagi masih ada yang bisa dilakukan untuk pembeli. Jawaban "pesananmu tercatat, pembayaran menyusul" setelah tiga detik lebih baik daripada layar kosong selama lima menit.</p>
+<p>Pembeli yang pergi tidak melepaskan apa pun. Dalam uji kami, pengunjung menyerah setelah 30 detik, tetapi aplikasi tetap menunggu penyedia dan tetap memegang koneksinya. Batas waktu harus dipasang di aplikasimu sendiri.</p>
+
+<h3 id="k-timeout">Timeout koneksi dan timeout total</h3>
+<p>Satu panggilan HTTP terdiri dari beberapa tahap: mencari alamat, menyambung, mengirim, menunggu, lalu membaca jawaban. Dua batas waktu menjaganya:</p>
+<div class="scroll"><table>
+<tr><th>Batas</th><th>Yang dibatasi</th><th>Di Sudut Dapur</th><th>Jika habis</th></tr>
+<tr><td><b>Timeout koneksi</b></td><td>Sampai sambungan terbuka</td><td>1 detik</td><td>Permintaan <b>pasti belum</b> dikirim</td></tr>
+<tr><td><b>Timeout total</b></td><td>Seluruh panggilan, sampai jawaban selesai dibaca</td><td>3 detik</td><td>Permintaan <b>mungkin sudah</b> dikerjakan</td></tr>
+</table></div>
+<p>Keduanya dipisah karena maknanya berbeda. Menyambung biasanya hanya butuh puluhan milidetik, jadi satu detik sudah longgar. Kalau penyedia tidak bisa disambung, tidak perlu menunggu sampai tiga detik untuk mengetahuinya.</p>
+<p>Di <code>curl</code>, batas total adalah <code>--max-time</code> yang sudah kamu pakai di <a href="03-cara-kerja-web.html">pelajaran 3</a>. Batas koneksinya <code>--connect-timeout</code>.</p>
+<p><b>Jangan mengandalkan bawaan.</b> <code>fetch</code> di Node.js 24 menunggu 10 detik untuk menyambung dan 5 menit untuk mendapat awal jawaban. Library lain punya angka lain, dan beberapa di antaranya tidak punya batas sama sekali. Tulis angkanya di kodemu.</p>
+<h4>Dari mana angka tiga detik?</h4>
+<p>Bukan dari perasaan. Ada tiga langkah:</p>
+<ol>
+<li><b>Lihat lama panggilan pada hari biasa</b>, misalnya dari log. Untuk penyedia ini p50-nya 0,3 detik, p99 0,9 detik, dan p99,9 sekitar 2 detik (estimasi cerita).</li>
+<li><b>Tentukan berapa banyak panggilan sehat yang rela kamu potong.</b> Dengan batas 2 detik, satu dari seribu panggilan yang sebenarnya berhasil akan terputus. Kami menambah sedikit ruang menjadi 3 detik.</li>
+<li><b>Cocokkan dengan kesabaran pembeli dan jumlah yang tertahan.</b> Tiga detik masih wajar saat checkout, dan hitungan di atas hanya 0,33 koneksi.</li>
+</ol>
+<p>Terlalu pendek juga salah: pembayaran yang sehat ikut terpotong dan menambah kasus "belum diketahui". Hitung ulang angkanya jika penyedia berganti atau p99-nya bergeser.</p>
+<h4>Batas di setiap lapis</h4>
+<p>Permintaan pembeli melewati beberapa lapis. Setiap lapis luar harus lebih sabar daripada yang di dalamnya. Kalau server depan menyerah lebih dulu, pembeli melihat 504 padahal aplikasi masih bekerja.</p>
+<div class="scroll"><table>
+<tr><th>Lapis</th><th>Batas</th></tr>
+<tr><td>Browser menunggu jawaban checkout</td><td>20 detik</td></tr>
+<tr><td>Server depan menunggu aplikasi</td><td>15 detik</td></tr>
+<tr><td>Aplikasi menunggu penyedia, semua percobaan dijumlahkan</td><td>3 detik</td></tr>
+<tr><td>Aplikasi menunggu koneksi dari pool</td><td>2 detik</td></tr>
+<tr><td>Database mengerjakan satu query</td><td>2 detik</td></tr>
+</table></div>
+<p>Perhatikan "semua percobaan dijumlahkan". Tiga percobaan yang masing-masing boleh tiga detik berarti pembeli bisa menunggu sembilan detik lebih.</p>
+
+<h3 id="k-signal">AbortSignal: cara membatalkan di TypeScript</h3>
+<p><code>AbortSignal</code> adalah tanda "berhenti" yang diberikan kepada pekerjaan. Saat tanda itu menyala, <code>fetch</code> memutus sambungan dan melempar error.</p>
+<pre>try {
+  const res = await fetch(url, {
+    signal: AbortSignal.timeout(3000),
+  });
+  const body = await res.json(); // masih dalam batas yang sama
+} catch (error) {
+  // error.name === 'TimeoutError'
+}</pre>
+<p><code>await fetch</code> selesai begitu <b>header</b> jawaban tiba. Isinya bisa saja berhenti di tengah. Karena tandanya masih berlaku saat <code>res.json()</code> membaca, batas ini mencakup semuanya.</p>
+<div class="scroll"><table>
+<tr><th>Bentuk</th><th>Gunanya</th><th>Nama error</th></tr>
+<tr><td><code>AbortSignal.timeout(ms)</code></td><td>Menyala sendiri setelah waktu tertentu</td><td><code>TimeoutError</code></td></tr>
+<tr><td><code>new AbortController()</code>, lalu <code>.abort()</code></td><td>Kamu yang menyalakan, misalnya saat pengguna menekan "Batal"</td><td><code>AbortError</code></td></tr>
+<tr><td><code>AbortSignal.any([a, b])</code></td><td>Menyala saat salah satunya menyala</td><td>Mengikuti yang menyala</td></tr>
+</table></div>
+<p>Beda dengan <code>Promise.race</code> di <a href="29-cache.html#k-mati">pelajaran 29</a>: <code>race</code> hanya berhenti <b>menunggu</b>, sedangkan panggilannya tetap berjalan di belakang. Untuk <code>fetch</code>, pakai <code>signal</code> supaya sambungannya benar-benar dilepas.</p>
+<p>Timeout koneksi tidak bisa diatur dari <code>fetch</code> saja. Pasang library <code>undici</code>, mesin di balik <code>fetch</code> milik Node.js. Kami memakai versi 7, sama dengan yang ada di dalam Node.js 24:</p>
+<pre>import { Agent } from 'undici';
+
+const dispatcher = new Agent({ connect: { timeout: 1000 } });
+// lalu: fetch(url, { dispatcher, signal })</pre>
+<p><b>Membatalkan bukan mengurungkan.</b> Tanda itu hanya menghentikan pihak kita. Penyedia yang sudah menerima permintaan tetap bisa mengerjakannya sampai selesai.</p>
+
+<h3 id="k-tidak-tahu">Setelah timeout: hasilnya tidak diketahui</h3>
+<p>Dari sisi aplikasi, tiga kejadian ini terlihat sama persis:</p>
+<div class="scroll"><table>
+<tr><th>Yang sebenarnya terjadi</th><th>Pembayaran dibuat?</th><th>Yang dilihat aplikasi</th></tr>
+<tr><td>Permintaan hilang di jalan</td><td>Tidak</td><td>Timeout</td></tr>
+<tr><td>Penyedia masih mengerjakannya</td><td>Sebentar lagi</td><td>Timeout</td></tr>
+<tr><td>Penyedia selesai, jawabannya yang hilang</td><td>Ya</td><td>Timeout</td></tr>
+</table></div>
+<p>Karena itu, hasil panggilan ada tiga, bukan dua. Kode kita menamainya:</p>
+<div class="scroll"><table>
+<tr><th><code>outcome</code></th><th>Artinya</th><th>Contoh</th></tr>
+<tr><td><code>not_sent</code></td><td>Pasti belum dikerjakan</td><td>Sambungan ditolak, nama server tidak ditemukan, timeout koneksi, 429</td></tr>
+<tr><td><code>rejected</code></td><td>Penyedia menolak, dan mengulang tidak akan mengubahnya</td><td>400, 401, 404, 422</td></tr>
+<tr><td><code>unknown</code></td><td>Mungkin sudah dikerjakan</td><td>Timeout total, sambungan putus di tengah, 500, 502, 503, 504</td></tr>
+</table></div>
+<p>Kalau ragu, masukkan ke <code>unknown</code>. Salah menebak "belum dikerjakan" bisa membuat pembeli ditagih dua kali. Status 429 masuk <code>not_sent</code> karena dokumentasi penyedia kita menyatakan permintaan itu ditolak sebelum diproses. Periksa janji yang sama di penyediamu.</p>
+<p>Ini kode yang menerjemahkannya:</p>
+<pre>const dispatcher = new Agent({ connect: { timeout: 1000 } });
+const notSent = new Set(['ECONNREFUSED', 'ENOTFOUND',
+  'EAI_AGAIN', 'UND_ERR_CONNECT_TIMEOUT']);
+
+async function call&lt;T&gt;(
+  path: string, init: RequestInit,
+): Promise&lt;T&gt; {
+  let res: Response;
+  try {
+    res = await fetch(`${process.env.PAYMENT_URL}${path}`, {
+      ...init,
+      headers: { 'Content-Type': 'application/json',
+        Authorization: `Bearer ${process.env.PAYMENT_KEY}` },
+      dispatcher,
+    } as RequestInit);
+    if (res.ok) return await res.json() as T;
+  } catch (error) {
+    const reason = error instanceof Error ? error.cause ?? error : error;
+    const code = (reason as { code?: unknown }).code;
+    throw new PaymentError(
+      notSent.has(String(code)) ? 'not_sent' : 'unknown',
+      String(reason), 0, { cause: error });
+  }
+  await res.body?.cancel();
+  const seconds = Number(res.headers.get('Retry-After'));
+  if (res.status === 429) throw new PaymentError('not_sent',
+    'HTTP 429', seconds * 1000 || 0);
+  throw new PaymentError(
+    res.status &lt; 500 ? 'rejected' : 'unknown',
+    `HTTP ${res.status}`);
+}</pre>
+<p>Kunci API datang dari environment variable dan tidak pernah ditulis ke log. <code>PaymentError</code> adalah class error biasa dengan dua tambahan: <code>outcome</code>, dan <code>retryAfterMs</code> yang dipakai sebentar lagi.</p>
+<p>Setelah hasilnya tidak diketahui, langkah yang aman adalah <b>bertanya, bukan mengulang</b>. Penyedia menyediakan alamat untuk mencari pembayaran dengan nomor pesanan. Dalam uji kami, <code>createPayment</code> menyerah setelah tiga detik, lalu pencarian menemukan pembayarannya:</p>
+<pre>POST /v1/payments                 menyerah, 3.004 ms
+GET /v1/payments?order_id=251341  200, 54 ms
+{"payments":[{"id":"PAY-00000002","order_id":251341,
+  "amount":85000,"status":"pending",
+  "pay_url":"https://pay.example.com/PAY-00000002"}]}</pre>
+<p>Jawaban "tidak ada" harus dibaca hati-hati. Permintaan pertama mungkin masih dikerjakan, jadi pembayarannya bisa muncul beberapa detik kemudian.</p>
+
+<h3 id="k-transaction">Jangan menahan transaction saat memanggil luar</h3>
+<p>Kode di Kasus memanggil penyedia di antara <code>BEGIN</code> dan <code>COMMIT</code>. Selama menunggu, transaction yang terbuka memegang dua hal:</p>
+<ul>
+<li><b>Satu koneksi</b>, seperti yang sudah dihitung.</li>
+<li><b>Kunci pada baris stok.</b> <code>UPDATE stock</code> mengunci baris Wajan 28 cm sampai transaction selesai. Kami menahan satu checkout wajan, lalu memesan wajan lain dengan COD. Pesanan itu menunggu, lalu gagal setelah dua detik oleh batas waktu query. Pesanan COD untuk Panci 20 cm selesai seketika.</li>
+</ul>
+<p>Jadi pool sebesar apa pun tidak menolong pembeli produk terlaris. PostgreSQL juga bisa menunjukkan siapa yang menahan. Ini hasil saat gangguan ditiru:</p>
+<pre>SELECT pid, state,
+       date_trunc('second', now() - xact_start) AS open_for,
+       left(query, 30) AS last_query
+FROM pg_stat_activity
+WHERE state = 'idle in transaction'
+ORDER BY xact_start LIMIT 3;
+
+ pid |        state        | open_for |           last_query
+-----+---------------------+----------+--------------------------------
+ 389 | idle in transaction | 00:01:00 | INSERT INTO order_items VALUES
+ 387 | idle in transaction | 00:00:56 | INSERT INTO order_items VALUES
+ 406 | idle in transaction | 00:00:38 | INSERT INTO order_items VALUES</pre>
+<p><code>idle in transaction</code> berarti transaction terbuka tetapi database tidak sedang diminta mengerjakan apa pun. Itulah mengapa CPU tampak menganggur saat toko macet.</p>
+<p>Perbaikannya: simpan dulu, <code>COMMIT</code>, baru panggil penyedia. Aturan umumnya sudah kamu temui di <a href="16-transaction-database.html">pelajaran 16</a>: transaction singkat, dan tidak ada panggilan jaringan ke luar di dalamnya. Ini berlaku juga untuk mengirim email dan mengunggah file.</p>
+
+<h3 id="k-menunggu">Status "menunggu pembayaran": menyimpan yang belum pasti</h3>
+<p>Kalau penyedia dipanggil setelah <code>COMMIT</code>, pesanan tidak hilang apa pun hasilnya. Pesanan disimpan dengan status <code>pending_payment</code>, "Menunggu pembayaran", yang sudah ada sejak <a href="09-menulis-spesifikasi.html">pelajaran 9</a>. Satu baris di <code>payments</code> juga disimpan dalam transaction yang sama, dengan status <code>pending</code> dan <code>provider_ref</code> yang masih kosong.</p>
+<pre>export async function checkout(input: Order) {
+  const order = await saveOrder(input);   // sudah COMMIT
+  if (input.method === 'cod') return { order_id: order.id };
+  try {
+    const payment = await createPayment(order.id, order.total);
+    await saveRef(order.paymentId, payment.id);
+    return { order_id: order.id, payment: 'pending',
+      pay_url: payment.pay_url };
+  } catch (error) {
+    log('warn', 'payment_unconfirmed',
+      { order_id: order.id, error: String(error) });
+    const outcome = outcomeOf(error);
+    if (outcome === 'not_sent' || outcome === 'rejected') {
+      await failPayment(order.paymentId); // pasti tidak dibuat
+      return { order_id: order.id, payment: 'failed',
+        pay_url: null };
+    }
+    return { order_id: order.id, payment: 'pending',
+      pay_url: null };                    // belum tahu
+  }
+}</pre>
+<p><code>saveOrder</code> berisi <code>BEGIN</code> sampai <code>COMMIT</code>, lalu mengembalikan koneksinya. <code>saveRef</code> mengisi <code>provider_ref</code>. Selama menunggu penyedia, tidak ada koneksi yang dipegang.</p>
+<div class="scroll"><table>
+<tr><th>Hasil dari penyedia</th><th>Baris <code>payments</code></th><th>Yang dilihat pembeli</th></tr>
+<tr><td>Berhasil</td><td><code>pending</code>, <code>provider_ref</code> terisi</td><td>Diarahkan ke halaman bayar</td></tr>
+<tr><td>Pasti tidak dibuat</td><td><code>failed</code></td><td>"Pesanan 251342 tersimpan. Pembayaran belum bisa dibuat. Pilih cara bayar lain atau coba lagi."</td></tr>
+<tr><td>Belum diketahui</td><td><code>pending</code>, <code>provider_ref</code> kosong</td><td>"Pesanan 251341 tersimpan. Halaman pembayaran sedang disiapkan. Kamu tidak perlu memesan lagi."</td></tr>
+</table></div>
+<p>Kalimat terakhir itu penting. Pembeli yang melihat "gagal" akan memesan ulang, dan stok berkurang dua kali.</p>
+<p class="note"><b>Dibanding data latihan</b>: di sana pesanan sudah selesai semua, jadi <code>payments.status</code> hanya berisi <code>paid</code> dan <code>failed</code>. Status <code>pending</code> ditambahkan di pelajaran ini.</p>
+<h4>Yang belum pasti harus diperiksa</h4>
+<p>Status yang menggantung tidak selesai sendiri. Sebuah tugas berjalan setiap 30 detik dan bertanya kepada penyedia:</p>
+<pre>export async function checkPendingPayments() {
+  const { rows } = await pool.query(
+    `SELECT id::int, order_id::int,
+            created_at &lt; now() - interval '10 minutes' AS expired
+     FROM payments
+     WHERE status = 'pending' AND provider_ref IS NULL
+       AND method &lt;&gt; 'cod'
+       AND created_at &lt; now() - interval '30 seconds'
+     ORDER BY created_at LIMIT 20`);
+  for (const row of rows) {
+    try {
+      const payment = await findPayment(row.order_id);
+      if (payment) await saveRef(row.id, payment.id);
+      else if (row.expired) await failPayment(row.id);
+    } catch (error) {
+      log('warn', 'payment_check_failed',
+        { order_id: row.order_id, error: String(error) });
+      return; // penyedia masih sakit, lanjut putaran berikutnya
+    }
+  }
+}</pre>
+<p>Hasilnya untuk pesanan 251341, sebelum dan sesudah tugas itu berjalan:</p>
+<pre> order_id |  order_status   | payment_status | provider_ref
+----------+-----------------+----------------+--------------
+   251341 | pending_payment | pending        |
+
+   251341 | pending_payment | pending        | PAY-00000002</pre>
+<p>Mengapa menunggu 10 menit sebelum menyatakan <code>failed</code>? Penyedia kita berjanji di dokumentasinya bahwa permintaan yang belum selesai dalam lima menit dibatalkan. Sepuluh menit memberi ruang dua kali lipat. Setelah itu, "tidak ada" benar-benar berarti tidak ada, dan pembeli boleh membuat pembayaran baru. Tanpa janji seperti itu, tanyakan ke penyedia dan jangan menebak.</p>
+<p>Syarat <code>status = 'pending' AND provider_ref IS NULL</code> di setiap <code>UPDATE</code> membuat tugas ini aman walaupun berjalan di dua aplikasi sekaligus. Yang terlambat hanya mengubah 0 baris.</p>
+<div class="quote"><b>Bayu <span>DevOps</span></b>Kalau penyedia masih sakit, tugas ini berhenti di pesanan pertama dan mencoba lagi 30 detik kemudian. Jadi kita tidak ikut menyerbu mereka saat sedang memulihkan diri.</div>
+<p>Pembeli baru membayar setelah halaman bayarnya terbuka. Kabar "sudah dibayar" datang dari penyedia lewat notifikasi, dan itu bahan <a href="34-idempotency.html">pelajaran 34</a>.</p>
+
+<h3 id="k-ulang">Error mana yang boleh diulang?</h3>
+<p><b>Retry</b> berarti mencoba lagi permintaan yang gagal. Ada dua syarat, dan keduanya harus terpenuhi:</p>
+<ol>
+<li><b>Gangguannya mungkin sementara.</b> Sambungan putus bisa pulih. Alamat yang salah tidak akan menjadi benar.</li>
+<li><b>Mengulang tidak menambah akibat.</b> Membaca status dua kali tidak mengubah apa pun. Membuat pembayaran dua kali menghasilkan dua pembayaran.</li>
+</ol>
+<div class="scroll"><table>
+<tr><th>Yang terjadi</th><th>Membaca status (<code>GET</code>)</th><th>Membuat pembayaran (<code>POST</code>)</th></tr>
+<tr><td>Sambungan ditolak, nama tidak ditemukan, timeout koneksi</td><td>Ulangi</td><td>Ulangi, karena pasti belum terkirim</td></tr>
+<tr><td>429, terlalu banyak permintaan</td><td>Ulangi setelah <code>Retry-After</code></td><td>Ulangi setelah <code>Retry-After</code>, jika penyedia menjamin belum diproses</td></tr>
+<tr><td>Timeout total, sambungan putus di tengah</td><td>Ulangi</td><td><b>Jangan.</b> Tanyakan statusnya.</td></tr>
+<tr><td>500, 502, 503, 504</td><td>Ulangi</td><td><b>Jangan.</b> Tanyakan statusnya.</td></tr>
+<tr><td>400, 401, 403, 404, 422</td><td>Jangan</td><td>Jangan. Perbaiki permintaannya.</td></tr>
+</table></div>
+<p>Permintaan yang akibatnya sama walaupun dikirim berkali-kali disebut <b>idempotent</b>. <code>GET</code> seharusnya selalu begitu, sedangkan <code>POST</code> tidak. Di <a href="34-idempotency.html">pelajaran 34</a>, kamu membuat <code>POST</code> pembayaran aman diulang dengan kunci khusus. Sampai saat itu, baris "Jangan" di tabel ini berlaku penuh.</p>
+<p>Di kode, bedanya hanya satu fungsi kecil:</p>
+<pre>export async function createPayment(
+  orderId: number, amount: number, totalMs = 3000,
+): Promise&lt;Payment&gt; {
+  const signal = AbortSignal.timeout(totalMs);
+  return retry(() =&gt; call&lt;Payment&gt;('/v1/payments', {
+    method: 'POST', signal,
+    body: JSON.stringify({ order_id: orderId, amount }),
+  }), { attempts: 3, signal,
+    retryable: (e) =&gt; outcomeOf(e) === 'not_sent' });
+}
+
+export async function findPayment(
+  orderId: number, totalMs = 3000,
+): Promise&lt;Payment | undefined&gt; {
+  const total = AbortSignal.timeout(totalMs);
+  const found = await retry(() =&gt; call&lt;{ payments: Payment[] }&gt;(
+    `/v1/payments?order_id=${orderId}`, {
+      signal: AbortSignal.any([total, AbortSignal.timeout(1000)]),
+    }), { attempts: 3, signal: total,
+    retryable: (e) =&gt; outcomeOf(e) !== 'rejected' });
+  return found.payments[0];
+}</pre>
+<p><code>findPayment</code> punya dua batas: satu detik per percobaan dan tiga detik untuk semuanya. <code>createPayment</code> memakai satu tanda untuk semua percobaan, jadi pembeli tidak pernah menunggu lebih dari tiga detik.</p>
+<div class="scroll"><table>
+<tr><th>Penyedia palsu dibuat</th><th><code>createPayment</code></th><th><code>findPayment</code></th></tr>
+<tr><td>Menjawab 500</td><td>1 panggilan, <code>unknown</code></td><td>3 panggilan, 465 ms</td></tr>
+<tr><td>Memutus sambungan</td><td>1 panggilan, <code>unknown</code></td><td>3 panggilan, 285 ms</td></tr>
+<tr><td>Menjawab 429, <code>Retry-After: 1</code></td><td>3 panggilan, 2.006 ms</td><td>3 panggilan, 2.004 ms</td></tr>
+</table></div>
+
+<h3 id="k-jeda">Backoff dan jitter: jeda yang makin panjang dan acak</h3>
+<p>Dimas ingin mengulang "sampai berhasil". Bayangkan penyedia yang kewalahan, lalu semua tokonya mengirim ulang pada saat yang sama. Beban naik tepat ketika harus turun. Tiga hal mencegahnya:</p>
+<ul>
+<li><b>Batas percobaan.</b> Dua atau tiga kali, termasuk yang pertama. Gangguan sekejap biasanya sudah lewat; gangguan panjang tidak selesai dengan percobaan kesepuluh.</li>
+<li><b>Backoff.</b> Jeda yang makin panjang: 200 ms, 400 ms, 800 ms, dan seterusnya sampai batas tertentu.</li>
+<li><b>Jitter.</b> Jeda itu diacak, supaya yang gagal bersamaan tidak mengulang bersamaan.</li>
+</ul>
+<pre>// retry.ts
+import { setTimeout as sleep } from 'node:timers/promises';
+
+type Options = {
+  attempts: number;     // termasuk percobaan pertama
+  signal: AbortSignal;  // batas waktu untuk semuanya
+  retryable: (error: unknown) =&gt; boolean;
+};
+
+export async function retry&lt;T&gt;(
+  work: () =&gt; Promise&lt;T&gt;, options: Options,
+): Promise&lt;T&gt; {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await work();
+    } catch (error) {
+      if (attempt &gt;= options.attempts) throw error;
+      if (!options.retryable(error)) throw error;
+      const wait = Math.max(
+        backoff(attempt), retryAfterMs(error));
+      try {
+        await sleep(wait, undefined, { signal: options.signal });
+      } catch {
+        throw error; // waktu habis saat menunggu
+      }
+    }
+  }
+}
+
+// 1: 0-200 ms, 2: 0-400 ms, 3: 0-800 ms, ... paling lama 2 detik
+export function backoff(attempt: number) {
+  return Math.random() * Math.min(2000, 200 * 2 ** (attempt - 1));
+}
+
+function retryAfterMs(error: unknown) {
+  return error instanceof Error &amp;&amp; 'retryAfterMs' in error
+    ? Number(error.retryAfterMs) : 0;
+}</pre>
+<p>Header <code>Retry-After</code> memberi tahu berapa lama harus menunggu, jadi angka itu dihormati jika lebih panjang. Kode ini membaca bentuk detik; ada juga bentuk tanggal, yang di sini diabaikan. Kalau waktu totalnya habis saat menunggu, error terakhir yang dilempar, sehingga <code>outcome</code> tidak hilang.</p>
+<p>Seberapa besar pengaruhnya? Kami membuat 200 checkout gagal pada saat yang sama, masing-masing mengulang tiga kali:</p>
+<div class="scroll"><table>
+<tr><th>Cara mengulang</th><th>Total panggilan</th><th>Retry terbanyak dalam 50 ms</th></tr>
+<tr><td>Langsung</td><td>800</td><td>321</td></tr>
+<tr><td>Backoff tanpa jitter</td><td>800</td><td>151</td></tr>
+<tr><td>Backoff dengan jitter</td><td>800</td><td>76</td></tr>
+</table></div>
+<p>Jitter meratakan serbuan, tetapi totalnya tetap 800, empat kali lipat dari 200. Hanya batas percobaan yang mengurangi jumlah. Kamu sudah bertemu jitter di <a href="29-cache.html#k-ttl">pelajaran 29</a>, untuk mencegah cache habis bersamaan.</p>
+
+<h3 id="k-berlapis">Retry berlapis: 3 x 3 x 3 = 27</h3>
+<p>Halaman mengulang ke aplikasi tiga kali. Aplikasi mengulang ke layanan pembayaran internal tiga kali. Layanan itu mengulang ke penyedia tiga kali. Setiap lapis merasa wajar. Kami menyusunnya, lalu membuat ujungnya selalu gagal. Satu klik menghasilkan <b>27 panggilan</b>. Dengan lima lapis, 3 x 3 x 3 x 3 x 3 = 243.</p>
+<p>Aturannya: <b>ulangi di satu lapis saja</b>, biasanya yang paling dekat dengan layanan yang gagal, karena lapis itu paling tahu error mana yang aman. Lapis di atasnya cukup menerima kegagalan.</p>
+<p>Periksa juga retry yang tersembunyi. Banyak library dan SDK penyedia mengulang sendiri secara bawaan, dan server depan bisa diatur untuk mengirim ulang ke aplikasi lain. Baca pengaturannya sebelum menambah retry sendiri.</p>
+
+<h3 id="k-pool">Connection pool: ukuran, antrean, dan kebocoran</h3>
+<p>Membuka koneksi database itu mahal, jadi aplikasi menyimpan beberapa koneksi untuk dipakai bergantian. Kumpulan itu disebut <b>connection pool</b>. Pool juga layanan yang bisa membuatmu menunggu, jadi ia butuh batas waktu sendiri.</p>
+<pre>export const pool = new pg.Pool({
+  connectionString: process.env.DATABASE_URL,
+  max: 10,
+  connectionTimeoutMillis: 2000,
+  statement_timeout: 2000,
+  idle_in_transaction_session_timeout: 5000,
+});
+
+// tanpa ini, satu koneksi yang diputus mematikan aplikasi
+pool.on('error', (e) =&gt; log('error', 'db_lost', { error: String(e) }));
+pool.on('connect', (db) =&gt; {
+  db.on('error', (e) =&gt; log('error', 'db_lost', { error: String(e) }));
+});</pre>
+<ul>
+<li><code>max</code>: paling banyak koneksi per aplikasi. Bawaannya 10.</li>
+<li><code>connectionTimeoutMillis</code>: berapa lama request mengantre koneksi sebelum gagal. Di <a href="16-transaction-database.html">pelajaran 16</a> batasnya tiga detik. Di sini dua detik, karena checkout mengambil koneksi dua kali.</li>
+<li><code>statement_timeout</code>: PostgreSQL menghentikan query yang terlalu lama, termasuk yang sedang menunggu kunci.</li>
+<li><code>idle_in_transaction_<wbr>session_timeout</code>: PostgreSQL memutus transaction yang dibiarkan menganggur.</li>
+</ul>
+<p>Tiga yang terakhir bawaannya 0, artinya menunggu tanpa batas. Query panjang yang memang disengaja, misalnya laporan atau perubahan tabel, dijalankan dengan batasnya sendiri, bukan dengan melonggarkan batas aplikasi.</p>
+<p><b>Hati-hati dengan dua baris <code>on('error')</code>.</b> Saat PostgreSQL memutus koneksi yang sedang dipegang aplikasi, library <code>pg</code> mengirim kejadian <code>error</code>. Jika tidak ada yang menangkapnya, Node.js berhenti. Kami mencobanya: tanpa baris itu, satu koneksi yang diputus <b>mematikan seluruh aplikasi</b>. Dengan baris itu, hanya satu request yang gagal.</p>
+<h4>Ukuran: lebih besar belum tentu lebih baik</h4>
+<p>Database hanya bisa mengerjakan beberapa query sekaligus, kira-kira sebanyak CPU dan disknya. Koneksi selebihnya hanya memindahkan antrean dari aplikasi ke database, tempat yang lebih sulit dilihat. Hitung juga totalnya: dua aplikasi dengan pool 10 memakai 20 koneksi. PostgreSQL secara bawaan menerima 100 untuk semuanya, termasuk skrip dan orang yang membuka <code>psql</code>.</p>
+<p>Mulailah dari 10. Naikkan hanya jika ada antrean <b>dan</b> database masih longgar <b>dan</b> setiap koneksi dipakai sebentar. Kalau koneksinya dipegang lama, perbaiki pemegangnya.</p>
+<h4>Antrean: tiga angka untuk melihatnya</h4>
+<p><code>pool.totalCount</code> adalah koneksi yang terbuka, <code>pool.idleCount</code> yang menganggur, dan <code>pool.waitingCount</code> request yang mengantre. Saat gangguan ditiru dengan pool 10, antreannya mencapai 19.574. Dengan <code>connectionTimeoutMillis</code>, setiap request menyerah setelah dua detik, sehingga antrean tidak tumbuh tanpa batas.</p>
+<h4>Kebocoran: koneksi yang tidak dikembalikan</h4>
+<p>Bisakah kamu menemukan yang salah di sini?</p>
+<pre>const db = await pool.connect();
+const { rows } = await db.query(
+  'SELECT * FROM products WHERE id = $1', [id]);
+if (rows.length === 0) throw new Error('Produk tidak ada');
+db.release();</pre>
+<p>Kalau produknya tidak ada, <code>release</code> tidak pernah dijalankan. Setiap kunjungan ke produk yang salah menghilangkan satu koneksi. Hasilnya, dengan pool 10:</p>
+<pre>10    7 ms  Produk tidak ada
+11 2001 ms  timeout exceeded when trying to connect
+{ total: 10, idle: 0, waiting: 0 }</pre>
+<p>Pada kunjungan kesebelas aplikasi tidak bisa memakai database lagi, dan hanya pulih setelah dinyalakan ulang. Kebocoran bisa tersembunyi berminggu-minggu karena hanya terjadi di jalur error. Dua kebiasaan mencegahnya:</p>
+<ul>
+<li>Untuk satu query, pakai <code>pool.query(...)</code>. Koneksinya dikembalikan otomatis.</li>
+<li>Untuk transaction, tulis <code>db.release()</code> di dalam <code>finally</code>, tepat setelah <code>connect</code>.</li>
+</ul>
+
+<h3 id="k-breaker">Circuit breaker: berhenti mencoba untuk sementara</h3>
+<p>Dengan timeout, setiap pembeli selama gangguan tetap menunggu tiga detik untuk hasil yang sudah bisa ditebak. <b>Circuit breaker</b> mengingat kegagalan sebelumnya, seperti sekring listrik di rumah:</p>
+<div class="scroll"><table>
+<tr><th>Keadaan</th><th>Yang terjadi</th><th>Berpindah ketika</th></tr>
+<tr><td><b>Tertutup</b> (normal)</td><td>Semua panggilan diteruskan</td><td>Lima kegagalan berturut-turut: menjadi terbuka</td></tr>
+<tr><td><b>Terbuka</b></td><td>Semua panggilan langsung ditolak</td><td>Setelah 30 detik: menjadi setengah terbuka</td></tr>
+<tr><td><b>Setengah terbuka</b></td><td>Satu panggilan percobaan diteruskan</td><td>Berhasil: tertutup. Gagal: terbuka lagi.</td></tr>
+</table></div>
+<pre>// breaker.ts
+import { outcomeOf } from './payment.ts';
+
+export class CircuitOpenError extends Error {}
+
+export class CircuitBreaker {
+  failures = 0;
+  openUntil = 0;
+  probing = false;
+
+  async run&lt;T&gt;(work: () =&gt; Promise&lt;T&gt;): Promise&lt;T&gt; {
+    if (this.openUntil &gt; 0) {                // terbuka
+      if (Date.now() &lt; this.openUntil || this.probing) {
+        throw new CircuitOpenError('Penyedia sedang bermasalah');
+      }
+      this.probing = true;                   // setengah terbuka
+    }
+    try {
+      const result = await work();
+      this.failures = 0;
+      this.openUntil = 0;                    // tertutup lagi
+      return result;
+    } catch (error) {
+      if (outcomeOf(error) === 'rejected') throw error;
+      this.failures += 1;
+      if (this.probing || this.failures &gt;= 5) {
+        this.openUntil = Date.now() + 30_000;
+      }
+      throw error;
+    } finally {
+      this.probing = false;
+    }
+  }
+}</pre>
+<p>Kami memanggilnya berurutan saat penyedia diam:</p>
+<pre>1  3004 ms  TimeoutError: The operation was aborted ...
+...
+5  3001 ms  TimeoutError: The operation was aborted ...
+6     0 ms  Penyedia sedang bermasalah
+7     0 ms  Penyedia sedang bermasalah
+   (30 detik kemudian, penyedia masih diam)
+8  3002 ms  TimeoutError: The operation was aborted ...
+9     0 ms  Penyedia sedang bermasalah
+   (30 detik kemudian, penyedia sudah pulih)
+10  303 ms  berhasil</pre>
+<p>Penolakan seperti 400 tidak dihitung, karena itu kesalahan satu permintaan, bukan tanda penyedianya sakit. Kegagalan karena breaker terbuka pasti belum terkirim, jadi pembayarannya boleh langsung dianggap tidak dibuat. Kalau kamu memasangnya, <code>checkout</code> harus mengenali <code>CircuitOpenError</code> sebagai <code>not_sent</code>.</p>
+<p>Mengapa bukan pilihan ideal di sini? Pesanan online hanya datang sekitar sembilan detik sekali di setiap aplikasi, jadi butuh sekitar 45 detik untuk mengumpulkan lima kegagalan. Timeout sudah menyelamatkan toko. Breaker menambah keadaan yang jarang terjadi dan sulit diuji, dan bisa menolak pembeli selama 30 detik padahal penyedia sudah pulih. Ia lebih berharga jika panggilannya ratusan per detik, atau jika satu halaman memanggil banyak layanan.</p>
+
+<h3 id="k-pisah">Memisahkan sumber daya: satu bagian bocor, kapal tetap mengapung</h3>
+<p>Badan kapal dibagi menjadi beberapa ruang, supaya satu lubang tidak menenggelamkan semuanya. Pola yang sama di aplikasi disebut <b>bulkhead</b>, nama Inggris untuk sekat itu. Setiap bagian diberi jatah sendiri.</p>
+<p><b>Pool terpisah.</b> Kami mengembalikan kode lama tanpa timeout, tetapi memberi katalog pool sendiri berisi lima koneksi:</p>
+<div class="scroll"><table>
+<tr><th>Selama penyedia lambat</th><th>Pool bersama</th><th>Pool terpisah</th></tr>
+<tr><td>Katalog yang gagal</td><td>19.542 dari 31.572</td><td>0 dari 32.531</td></tr>
+<tr><td>COD yang gagal</td><td>6 dari 10</td><td>6 dari 10</td></tr>
+</table></div>
+<p>Katalog selamat walaupun checkout tetap rusak. Sekat membatasi kerusakan; ia tidak memperbaiki penyebabnya. Pasang untuk bagian yang paling tidak boleh ikut mati.</p>
+<p><b>Batas jumlah panggilan.</b> Setelah penyedia dipanggil di luar transaction, yang tertahan bukan lagi koneksi database, melainkan memori dan sambungan keluar. Batasi juga:</p>
+<pre>// limit.ts
+let active = 0;
+
+export async function withSlot&lt;T&gt;(work: () =&gt; Promise&lt;T&gt;) {
+  if (active &gt;= 20) throw new Error('Terlalu banyak panggilan');
+  active += 1;
+  try {
+    return await work();
+  } finally {
+    active -= 1;
+  }
+}</pre>
+<p>Kami menjalankan 50 panggilan bersamaan: 20 berjalan dan 30 langsung ditolak. Penolakan itu juga berarti pasti belum terkirim.</p>
+<p>Satu pemisahan lagi yang sering terlewat ada di pemeriksaan kesehatan. <b>Jangan masukkan penyedia pembayaran ke <code>/health</code>.</b> Kalau penyedia mati, load balancer dari <a href="../index.html#p27">pelajaran 27</a> akan menganggap semua aplikasi sakit dan mengeluarkannya. Toko mati total karena layanan orang lain.</p>
+
+<h3 id="k-cadangan">Jawaban cadangan: apa yang masih bisa diberikan?</h3>
+<p>Setelah menyerah, aplikasi harus menjawab sesuatu. Pilih cadangan dengan bertanya apakah isinya jujur dan masih berguna:</p>
+<div class="scroll"><table>
+<tr><th>Yang gagal</th><th>Cadangan yang baik</th><th>Cadangan yang berbahaya</th></tr>
+<tr><td>Membuat pembayaran</td><td>Pesanan tersimpan, tautan bayar menyusul, tawarkan COD jika pembayarannya pasti belum dibuat</td><td>Menampilkan "berhasil dibayar"</td></tr>
+<tr><td>Kotak "Terlaris"</td><td>Kotak disembunyikan</td><td>Halaman gagal seluruhnya</td></tr>
+<tr><td>Stok saat checkout</td><td>Tidak ada. Katakan pesanan belum bisa diterima.</td><td>Memakai stok lama dari cache</td></tr>
+</table></div>
+<p>Untuk uang dan stok, lebih baik menolak dengan jelas daripada menjawab dengan tebakan. Cadangan juga harus lebih ringan daripada jalan utamanya. Kalau cadangannya memanggil layanan lain yang juga lambat, masalahnya hanya berpindah.</p>
+<p>Halaman di browser pun perlu batas. Setelah 20 detik tanpa jawaban, jangan tulis "Pesanan gagal". Tulis "Kami belum menerima jawaban. Periksa status pesananmu sebelum memesan lagi."</p>
+
+<h3 id="k-uji">Mencoba keadaan lambat sebelum terjadi sungguhan</h3>
+<p>Penyedia yang selalu cepat di laptop menyembunyikan semua masalah tadi. Buat keadaan buruknya dengan sengaja. Jangan pernah mengujinya ke penyedia sungguhan.</p>
+<p><b>Di test.</b> Server kecil di dalam test cukup untuk meniru penyedia yang diam. Fungsi <code>withProvider</code> menyalakan server HTTP di port kosong, menjalankan test, lalu mematikannya:</p>
+<pre>test('penyedia diam: menyerah tepat waktu, tanpa retry', async () =&gt; {
+  let calls = 0;
+  await withProvider(() =&gt; { calls += 1; }, async () =&gt; {
+    const start = performance.now();
+    await assert.rejects(createPayment(1, 85000, 200),
+      { outcome: 'unknown' });
+    assert.ok(performance.now() - start &lt; 1000);
+    assert.equal(calls, 1);
+  });
+});</pre>
+<p><code>200</code> adalah batas waktu khusus untuk test, agar selesai dalam sekejap. Test berikutnya mencoba jawaban yang berhenti di tengah, error 500, dan penolakan:</p>
+<pre>$ node --test payment.test.ts
+✔ penyedia diam: menyerah tepat waktu, tanpa retry
+✔ jawaban berhenti di tengah juga dibatasi
+✔ membaca status diulang setelah error 500
+✔ ditolak penyedia: tidak diulang</pre>
+<p><b>Di lingkungan uji.</b> Jalankan penyedia palsu sebagai container, lalu bekukan:</p>
+<pre>docker pause fake-provider    # diam, sambungan tetap diterima
+docker unpause fake-provider  # hidup lagi
+docker stop fake-provider     # mati, tidak bisa disambung</pre>
+<p><code>pause</code> dan <code>stop</code> menguji dua hal yang berbeda, dan yang pertama lebih sering terlupa. Saat penyedia palsu kami bekukan, checkout menjawab setelah 3.081 ms dengan pesanan tersimpan. Saat dimatikan, <code>createPayment</code> menyerah setelah 345 ms dengan <code>not_sent</code>, termasuk dua percobaan ulang. Ulangi juga di bawah beban, seperti di <a href="../index.html#p30">pelajaran 30</a>. Dengan satu pesanan saja, kode lama pun terlihat baik-baik saja.</p>
+<div class="scroll"><table>
+<tr><th>Keadaan</th><th>Yang harus terbukti</th></tr>
+<tr><td>Diam</td><td>Checkout menjawab dalam batasnya, katalog tidak terpengaruh</td></tr>
+<tr><td>Menjawab terlambat, setelah kita menyerah</td><td>Pesanan ada, dan tugas pemeriksa menemukan pembayarannya</td></tr>
+<tr><td>Error 500 dan sambungan putus</td><td>Pembayaran tidak dikirim dua kali</td></tr>
+<tr><td>Mati</td><td>Pembeli langsung ditawari cara lain</td></tr>
+<tr><td>Hidup kembali</td><td>Toko pulih tanpa dinyalakan ulang</td></tr>
+</table></div>
+
+<h3 id="k-pantau">Memantau: tahu sebelum pembeli mengeluh</h3>
+<p>Pakai log dan metrik dari <a href="25-log-metrik-dan-p99.html">pelajaran 25</a>. Empat hal ini yang akan menunjukkan gangguan lebih awal:</p>
+<ul>
+<li><b>Lama dan hasil setiap panggilan ke penyedia</b>, dipisah menurut <code>outcome</code>. Kenaikan p99 di sini muncul sebelum timeout pertama.</li>
+<li><b><code>db_pool_waiting</code></b>. Pada hari biasa angkanya hampir selalu nol.</li>
+<li><b>Jumlah retry.</b> Retry yang berhasil menyembunyikan gangguan dari pembeli, jadi catat sebagai <code>warn</code>.</li>
+<li><b>Umur pembayaran tertua yang <code>pending</code> tanpa <code>provider_ref</code>.</b> Jika lewat 15 menit, tugas pemeriksanya mungkin mati.</li>
+</ul>
+<pre># alerts.yml, ditambahkan ke daftar rules
+- alert: DbPoolWaiting
+  expr: db_pool_waiting &gt; 0
+  for: 1m</pre>
+
+<h3 id="k-hasil">Hasil akhir</h3>
+<p>Sore yang sama ditiru sekali lagi dengan kode baru:</p>
+<div class="scroll"><table>
+<tr><th>Selama penyedia lambat</th><th>Kode lama</th><th>Kode baru</th></tr>
+<tr><td>Permintaan katalog yang gagal</td><td>19.542 dari 31.572</td><td>0 dari 32.617</td></tr>
+<tr><td>Pesanan COD yang gagal</td><td>6 dari 10</td><td>0 dari 10</td></tr>
+<tr><td>Pesanan online yang hilang</td><td>27 dari 27</td><td><b>0 dari 27</b>, tersimpan sebagai menunggu pembayaran</td></tr>
+<tr><td>Checkout online paling lama</td><td>lebih dari 30 detik</td><td>3,0 detik</td></tr>
+</table></div>
+<p>Penyedianya tetap lambat, dan 27 pembeli itu belum bisa langsung membayar. Yang berubah, gangguan milik orang lain tidak lagi menjadi gangguan seluruh toko.</p>
+<ul>
+<li><b>Untuk Dimas:</b> pool lebih besar hanya menunda. Mengulang boleh, tetapi terbatas, berjeda acak, dan hanya untuk yang aman.</li>
+<li><b>Untuk Bu Ratna:</b> tidak ada pembayaran yang dikirim ulang selama hasilnya belum jelas, jadi aplikasi tidak menagih dua kali. Biaya server tidak naik.</li>
+<li><b>Untuk Bayu:</b> kalau penyedia mati dua jam, katalog dan COD tetap jalan. Pesanan online tersimpan, dan pembeli punya waktu 24 jam untuk membayar.</li>
+</ul>
+<details class="ref"><summary>Rujukan bagian ini</summary><p class="note">Memilih timeout dari persentil, dua jenis timeout, retry berlapis 243 kali, dan keberatan pada circuit breaker: <a href="https://builder.aws.com/content/3EumjoZascWd1oZiEgL8ORlv3qE/timeouts-retries-and-backoff-with-jitter">AWS, Timeouts, retries, and backoff with jitter</a>. Perbandingan cara jitter: <a href="https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/">AWS, Exponential Backoff And Jitter</a>. <code>AbortSignal</code>: <a href="https://developer.mozilla.org/en-US/docs/Web/API/AbortSignal/timeout_static">MDN, AbortSignal.timeout()</a> dan <a href="https://nodejs.org/docs/latest-v24.x/api/globals.html">Node.js 24, Globals</a>. Bawaan <code>fetch</code> di Node.js: <a href="https://github.com/nodejs/undici/blob/main/docs/docs/api/Client.md">undici, Client</a>. <a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Retry-After">MDN, Retry-After</a>. <a href="https://developer.mozilla.org/en-US/docs/Glossary/Idempotent">MDN, Idempotent</a>. Pool: <a href="https://node-postgres.com/apis/pool">node-postgres, Pool</a>. Batas waktu di database: <a href="https://www.postgresql.org/docs/17/runtime-config-client.html">PostgreSQL 17, Client Connection Defaults</a>. Jumlah koneksi bawaan: <a href="https://www.postgresql.org/docs/17/runtime-config-connection.html">PostgreSQL 17, Connections and Authentication</a>. <a href="https://learn.microsoft.com/en-us/azure/architecture/patterns/circuit-breaker">Microsoft, Circuit Breaker pattern</a>. <a href="https://learn.microsoft.com/en-us/azure/architecture/patterns/bulkhead">Microsoft, Bulkhead pattern</a>. Angka uji dan aplikasi yang mati saat koneksi diputus: hasil uji materi ini.</p></details>
+</section>
+
+<section id="kuis"><h2>Kuis</h2>
+<script type="application/json">
+[
+["Penyedia pembayaran lambat. Mengapa katalog, yang tidak memanggil penyedia, ikut macet?",["Katalog menunggu koneksi database yang dipegang checkout","CPU database habis dipakai untuk menghitung pembayaran","Penyedia pembayaran juga menyimpan data produk toko"],0,"Checkout memegang koneksi selama menunggu, dan katalog mengambil koneksi dari pool yang sama."],
+["Pesanan online datang 0,5 per detik, dan setiap panggilan tertahan 20 detik sambil memegang koneksi. Berapa koneksi yang tertahan rata-rata?",["2,5","10","40"],1,"Yang tertahan = 0,5 x 20 = 10. Itu sudah menghabiskan pool berisi 10."],
+["Mengapa penyedia yang lambat bisa lebih merugikan daripada yang mati total?",["Penyedia yang lambat selalu mengirim jawaban yang salah","Penyedia yang mati tetap menerima semua pembayaran","Setiap checkout menunggu sambil memegang koneksi"],2,"Sambungan yang ditolak langsung memberi jawaban. Yang lambat menahan sumber daya."],
+["Penyedia lambat selama satu jam. Apa akibat menaikkan pool dari 10 ke 20?",["Macetnya hilang karena koneksi selalu cukup","Macetnya hanya datang lebih lambat","Macetnya datang lebih cepat daripada sebelumnya"],1,"Dalam uji, katalog macet setelah 162 detik, bukan 90 detik. Penyebabnya tidak berubah."],
+["Apa yang pasti benar jika timeout koneksi habis?",["Permintaan belum sampai ke penyedia","Pembayaran sudah dibuat penyedia","Kunci API kita ditolak penyedia"],0,"Sambungannya belum terbuka, jadi belum ada yang dikirim."],
+["Dari mana sebaiknya angka timeout diambil?",["Dari angka bawaan library yang dipakai","Dari lama panggilan paling cepat","Dari persentil lama panggilan pada hari biasa"],2,"Persentil menunjukkan berapa banyak panggilan sehat yang akan ikut terpotong."],
+["Server depan menyerah setelah 2 detik, tetapi aplikasi menunggu penyedia 3 detik. Apa masalahnya?",["Pembeli melihat error padahal aplikasi masih bekerja","Aplikasi berhenti begitu server depan menyerah","Penyedia menerima dua permintaan untuk satu pesanan"],0,"Lapis luar harus lebih sabar daripada lapis di dalamnya."],
+["Apa yang dilakukan AbortSignal.timeout(3000) pada fetch?",["Menunda pengiriman permintaan selama 3 detik","Memutus panggilan yang belum selesai setelah 3 detik","Mengirim ulang permintaan setiap 3 detik"],1,"Setelah waktunya habis, fetch memutus sambungan dan melempar TimeoutError."],
+["Header jawaban sudah tiba, tetapi isinya berhenti di tengah. Apakah signal yang sama masih membatasi res.json()?",["Tidak, karena fetch sudah selesai","Hanya jika statusnya bukan 200","Ya, sampai isinya selesai dibaca"],2,"Batas itu mencakup seluruh panggilan, termasuk membaca isi jawaban."],
+["Apa beda signal pada fetch dengan Promise.race?",["signal memutus panggilannya, race hanya berhenti menunggu","signal hanya berhenti menunggu, race memutus panggilannya","signal mengurungkan pekerjaan di server penyedia"],0,"Pada race, panggilannya tetap berjalan di belakang."],
+["Membuat pembayaran berakhir dengan timeout total. Apa kesimpulan yang benar?",["Pembayaran pasti belum dibuat","Pembayaran mungkin sudah dibuat","Pembayaran pasti sudah dibuat"],1,"Permintaannya bisa hilang, masih dikerjakan, atau sudah selesai tetapi jawabannya hilang."],
+["Hasil pembuatan pembayaran tidak diketahui. Apa langkah aman berikutnya?",["Mengirim POST yang sama sekali lagi","Menghapus pesanan dari database","Menanyakan statusnya dengan nomor pesanan"],2,"Bertanya tidak menambah akibat, sedangkan mengulang bisa membuat pembayaran kedua."],
+["Penyedia dipanggil di dalam transaction, lalu timeout memicu ROLLBACK. Apa bahayanya?",["Pembayaran ada di penyedia, pesanannya tidak ada di toko","Pesanan tersimpan dua kali di database toko","Stok berkurang walaupun pesanannya dibatalkan"],0,"ROLLBACK hanya mengurungkan perubahan di database kita."],
+["Selain koneksi, apa yang ditahan checkout wajan selama transaction-nya terbuka?",["Kunci pada seluruh tabel produk","Kunci pada baris stok wajan","Kunci pada halaman katalog"],1,"Pembeli lain untuk produk yang sama harus menunggu kunci baris itu."],
+["Urutan checkout mana yang benar?",["Panggil penyedia, simpan pesanan, COMMIT","BEGIN, panggil penyedia, simpan pesanan, COMMIT","Simpan pesanan, COMMIT, panggil penyedia"],2,"Pesanan sudah aman, dan tidak ada koneksi yang dipegang selama menunggu."],
+["Pembayaran belum diketahui hasilnya. Pesan mana yang tepat untuk pembeli?",["Pesanan gagal. Silakan pesan lagi.","Pesanan tersimpan. Halaman pembayaran sedang disiapkan.","Pembayaran berhasil. Pesanan segera dikirim."],1,"Pesan ini jujur dan tidak mendorong pembeli memesan dua kali."],
+["Mengapa pembayaran yang tidak ditemukan baru dinyatakan failed setelah 10 menit?",["Permintaan pertama mungkin masih dikerjakan penyedia","Database butuh 10 menit untuk menyimpan status","Pembeli hanya boleh membayar setelah 10 menit"],0,"Penyedia berjanji membatalkan permintaan yang belum selesai dalam 5 menit, jadi 10 menit memberi ruang."],
+["POST untuk membuat pembayaran dijawab 500. Apa yang dilakukan?",["Ulangi segera sampai berhasil","Ulangi tiga kali dengan jeda","Jangan ulangi, tanyakan statusnya"],2,"Error 500 bisa terjadi setelah pembayarannya telanjur dibuat."],
+["Permintaan mana yang aman diulang setelah timeout total?",["Membaca status pembayaran","Membuat pembayaran baru","Mengirim pengembalian dana"],0,"Membaca berulang kali tidak mengubah apa pun."],
+["Penyedia menjawab 400 karena jumlahnya salah. Apakah perlu retry?",["Ya, dengan jeda yang makin panjang","Tidak, permintaannya harus diperbaiki","Ya, tetapi paling banyak dua kali"],1,"Permintaan yang salah tetap salah walaupun dikirim lagi."],
+["Apa gunanya backoff?",["Membuat setiap percobaan lebih cepat selesai","Menjamin percobaan terakhir pasti berhasil","Memberi layanan yang sakit waktu untuk pulih"],2,"Jeda yang makin panjang mengurangi tekanan pada layanan itu."],
+["Semua aplikasi memakai backoff yang sama tanpa jitter. Apa yang terjadi setelah gangguan sesaat?",["Semua mengulang pada saat yang sama","Tidak ada yang mengulang lagi","Setiap aplikasi mengulang tanpa henti"],0,"Jitter mengacak jeda, sehingga serbuannya tersebar."],
+["Tiga lapis masing-masing mencoba tiga kali. Berapa panggilan yang bisa sampai ke layanan terakhir?",["9","27","81"],1,"3 x 3 x 3 = 27. Karena itu, retry cukup di satu lapis."],
+["connectionTimeoutMillis di pool dibiarkan pada bawaannya. Apa akibatnya saat pool habis?",["Request langsung mendapat error","Pool otomatis menambah koneksi","Request menunggu tanpa batas"],2,"Bawaannya 0, yang berarti tanpa batas waktu."],
+["Kapan menaikkan ukuran pool masuk akal?",["Koneksi dipakai sebentar, ada antrean, dan database masih longgar","Koneksi dipegang lama karena menunggu layanan luar","Database sudah penuh dan setiap query melambat"],0,"Kalau koneksinya dipegang lama, yang diperbaiki adalah pemegangnya."],
+["Koneksi habis walaupun toko sepi, dan idleCount selalu 0. Apa dugaan pertama?",["Penyedia pembayaran menolak kunci API","Ada kode yang tidak menjalankan release saat error","TTL cache produk terlalu pendek"],1,"Itu tanda kebocoran. Tulis release di dalam finally."],
+["Mengapa kejadian error pada koneksi pg harus ditangkap?",["Agar query yang lambat menjadi lebih cepat","Agar password database tidak masuk log","Agar satu koneksi yang putus tidak mematikan aplikasi"],2,"Kejadian error yang tidak ditangkap menghentikan Node.js."],
+["Apa yang dilakukan circuit breaker saat terbuka?",["Langsung menolak panggilan tanpa mencoba","Mengirim setiap panggilan dua kali","Menunggu sampai penyedia menjawab"],0,"Setelah jeda, satu panggilan percobaan menentukan apakah ia boleh tertutup lagi."],
+["Mengapa circuit breaker bukan pilihan pertama untuk toko ini?",["Tidak bisa dipakai bersama timeout","Pesanannya sedikit, dan timeout sudah menyelamatkan toko","Membuat koneksi database lebih cepat habis"],1,"Breaker menambah keadaan yang sulit diuji, dan manfaatnya kecil pada jumlah panggilan ini."],
+["Katalog diberi pool sendiri, tetapi checkout masih memakai kode lama. Apa yang terjadi saat penyedia lambat?",["Katalog dan checkout sama-sama macet","Katalog dan checkout sama-sama jalan","Katalog tetap jalan, checkout macet"],2,"Sekat membatasi kerusakan, tetapi tidak memperbaiki penyebabnya."],
+["Mengapa penyedia pembayaran tidak diperiksa di /health?",["Semua aplikasi bisa dikeluarkan saat penyedia mati","Pemeriksaannya membuat pembayaran sungguhan","Alamat /health hanya boleh dibuka pembeli"],0,"Load balancer akan menganggap semua aplikasi sakit, padahal katalog dan COD masih bisa dilayani."],
+["Kapan jawaban cadangan sebaiknya berupa penolakan yang jelas?",["Saat kotak Terlaris gagal dimuat","Saat stok checkout tidak bisa diperiksa","Saat foto produk terlambat muncul"],1,"Menebak stok bisa menjual barang yang sudah habis."],
+["Bagaimana meniru penyedia yang menerima sambungan tetapi tidak menjawab?",["docker stop pada penyedia palsu","docker rm pada penyedia palsu","docker pause pada penyedia palsu"],2,"pause membekukan penyedia, sedangkan stop dan rm hanya menguji keadaan mati."],
+["Ulangan pelajaran 3: server menjawab 503. Di bagian mana masalahnya?",["Di sisi server atau layanan di belakangnya","Di isi formulir yang dikirim pembeli","Di alamat yang salah diketik pembeli"],0,"Kelompok 5xx berarti server gagal memenuhi permintaan. Kesalahan dari client memakai 4xx."],
+["Ulangan pelajaran 25: di log, wait_ms besar tetapi db_ms kecil. Apa artinya?",["Query-nya berat dan perlu index","Request lama mengantre koneksi database","Jaringan pembeli sedang lambat"],1,"wait_ms mencatat lamanya menunggu koneksi dari pool."]
+]
+</script>
+</section>
+
+<section id="sumber"><h2>Sumber dan lanjutan</h2>
+<p>Baca <a href="https://builder.aws.com/content/3EumjoZascWd1oZiEgL8ORlv3qE/timeouts-retries-and-backoff-with-jitter">AWS, Timeouts, retries, and backoff with jitter</a>. Untuk pool: <a href="https://node-postgres.com/apis/pool">node-postgres, Pool</a>. Keduanya berbahasa Inggris.</p>
+<p>Lanjutannya ada di <a href="34-idempotency.html">pelajaran 34</a>: membuat pembayaran aman diulang, dan menangani notifikasi yang datang dua kali.</p>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+<nav class="pager" aria-label="Pindah pelajaran">
+<a href="32-solid-2.html"><span>Sebelumnya</span>32. SOLID 2: Liskov, Interface Segregation, Dependency Inversion</a>
+<a href="34-idempotency.html"><span>Berikutnya</span>34. Idempotency</a>
+</nav>
+</div>
+</article>
+</body>
+</html>
