@@ -1,0 +1,1061 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>22. CI/CD: setiap perubahan diperiksa mesin</title>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/site.js"></script>
+</head>
+<body>
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Babak 2: Toko ramai · Pelajaran 22 · Peran Utama: DevOps</div>
+<h1>CI/CD: setiap perubahan diperiksa mesin</h1>
+<p class="meta">Buka lagi bila perlu: <a href="14-red-green-refactor.html">14. Red-green-refactor</a>, <a href="18-rilis-dan-rollback.html">18. Rilis dan rollback</a>, <a href="21-code-review.html">21. Code review</a></p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="kasus"><h2>Kasus</h2>
+<p>Tahun ke-3. Dimas dan rekannya mengerjakan dua hal yang berbeda. Dimas memisahkan harga menjadi belanja, potongan, dan total, supaya halaman toko bisa menampilkan potongannya. Rekannya membatasi bayar di tempat (COD) sampai Rp500.000. Keduanya menjalankan test, keduanya disetujui, dan keduanya digabung pada Selasa pagi. Git tidak melaporkan conflict, lalu <code>main</code> dirilis.</p>
+<p>Kamis, kurir kembali membawa 10 Set pisau dapur seharga Rp1.350.000. Pembelinya memilih COD, lalu menolak membayar. Pagi itu kamu juga membuat branch baru dari <code>main</code>, dan test-nya merah sebelum kamu mengubah satu baris pun.</p>
+<ul class="talk">
+<li><b>Bu Ratna</b><span>Katanya COD sudah dibatasi Rp500.000. Mengapa yang ini lolos?</span></li>
+<li><b>Dimas</b><span>Test saya hijau. Test rekan saya juga hijau. Kami tidak menyentuh file yang sama.</span></li>
+<li><b>Sari</b><span>Siapa yang menjalankan test untuk gabungan keduanya?</span></li>
+<li><b>Bayu</b><span>Tidak ada. Lalu apa yang menjaga main kalau kita semua sedang sibuk?</span></li>
+</ul>
+<p>Ini perubahan Dimas di <code>src/orders/price.ts</code>. Fungsi <code>calculateTotal</code> dulu mengembalikan angka, sekarang object. Semua pemakainya saat itu sudah ia sesuaikan:</p>
+<pre>export type Price = {
+  subtotal: number; discount: number; total: number;
+};
+
+export function calculateTotal(lines: PricedLine[]): Price {
+  // ...
+  return { subtotal, discount, total: subtotal - discount };
+}</pre>
+<p>Ini file baru rekannya, <code>src/orders/cod.ts</code>. Ia menulisnya saat <code>calculateTotal</code> masih mengembalikan angka:</p>
+<pre>import type { PricedLine } from "./price.ts";
+import { calculateTotal } from "./price.ts";
+
+const COD_LIMIT = 500_000;
+
+// Alasan bayar di tempat ditolak, atau null jika boleh.
+export function codRejection(lines: PricedLine[]): string | null {
+  if (calculateTotal(lines) &gt; COD_LIMIT) {
+    return "Bayar di tempat hanya sampai Rp500.000";
+  }
+  return null;
+}</pre>
+<p>Setelah digabung, <code>calculateTotal(lines) &gt; 500_000</code> membandingkan object dengan angka. JavaScript tidak melempar error. Hasilnya selalu <code>false</code>, jadi COD tidak pernah ditolak. Node.js juga tidak mengeluh, karena <a href="06-typescript-dasar.html">ia menjalankan TypeScript tanpa memeriksa tipenya</a>.</p>
+<p class="note"><b>Conflict tersembunyi</b> (semantic conflict): dua perubahan yang masing-masing benar, tetapi salah setelah digabung. Git hanya melihat baris yang bertabrakan, bukan artinya. Kejadian dan harinya adalah cerita. Kodenya kami jalankan sungguhan, dan hasil di halaman ini disalin dari sana.</p>
+</section>
+
+<section id="pilihan"><h2>Pilihan yang tersedia</h2>
+<p>Pertanyaannya: siapa yang menjamin bahwa gabungan semua pekerjaan masih benar? Pilihannya diurutkan kira-kira dari yang paling sedikit membutuhkan persiapan. Baris hijau adalah pilihan ideal untuk kasus ini.</p>
+<div class="scroll"><table>
+<tr><th>Pilihan</th><th>Alasan dipilih</th><th>Konsekuensi</th><th>Di kasus ini</th></tr>
+<tr><td><b>Tiap orang menjalankan test sendiri</b></td><td>Gratis dan bisa dimulai hari ini. Wajar kalau developernya hanya satu.</td><td>Bergantung pada ingatan. Yang diuji adalah laptop masing-masing, bukan gabungannya.</td><td>Sudah dilakukan keduanya, dan tetap lolos</td></tr>
+<tr><td><b>Branch panjang per fitur</b></td><td>Setiap orang bekerja tenang, dan kode setengah jadi tidak masuk <code>main</code></td><td>Masalah gabungan tidak hilang, hanya ditunda dan menumpuk sampai minggu terakhir</td><td>Batas COD dan pemisahan harga baru bertemu beberapa minggu kemudian</td></tr>
+<tr><td><b>Satu orang bertugas menggabungkan</b></td><td>Ada satu orang yang melihat semuanya dan memeriksa gabungannya</td><td>Semua menunggu dia. Kalau ia cuti atau lelah, penjagaannya ikut hilang.</td><td>Bayu akan menghabiskan pagi untuk menggabungkan pekerjaan tiga developer</td></tr>
+<tr class="ideal"><td><b>CI di setiap pull request, rilis production dengan persetujuan</b></td><td>Mesin memeriksa hasil gabungan setiap kali. Rilis hanya satu tombol, dan orang memilih waktunya.</td><td>Perlu menulis dan merawat pipeline. Pipeline yang lambat atau sering salah akan diabaikan.</td><td><b>Pilihan ideal</b>: sekitar empat hari kerja Bayu, lalu sekitar Rp369 ribu per bulan</td></tr>
+<tr><td><b>Rilis otomatis sampai production</b></td><td>Perubahan sampai ke pembeli dalam hitungan menit, dan setiap rilis kecil</td><td>Hanya aman kalau test, pemantauan, dan rollback sudah sangat dipercaya. Tidak ada orang yang menahan.</td><td>Belum. Test alur checkout masih sedikit, dan pemantauan baru dibangun di <a href="25-log-metrik-dan-p99.html">pelajaran 25</a>.</td></tr>
+</table></div>
+<p>Untuk memilih, ajukan tiga pertanyaan:</p>
+<ol>
+<li><b>Berapa orang yang mengubah kode yang sama?</b> Mulai dari dua orang, gabungannya perlu diuji.</li>
+<li><b>Berapa lama kesalahan boleh tersembunyi?</b> Makin cepat ketahuan, makin sedikit perubahan yang harus dicurigai.</li>
+<li><b>Seberapa percaya kamu pada test-mu?</b> Itu yang menentukan apakah production boleh tanpa persetujuan orang.</li>
+</ol>
+<p class="note"><b>Dari mana Rp369 ribu?</b> Lima akun GitHub Team × $4 = $20, dengan kurs Rp18.442 seperti di <a href="10-desain-termurah.html">pelajaran 10</a>. Harga dibaca dari situs GitHub saat pelajaran ini ditulis. Paket gratis bisa menjalankan pipeline, tetapi tidak bisa mengunci <code>main</code> di repository tertutup. Empat hari kerja adalah estimasi cerita.</p>
+</section>
+
+<section id="coba"><h2>Coba yang termurah dulu</h2>
+<p>Yang termurah adalah disiplin: sebelum menggabungkan, jalankan pemeriksaan tipe dan test. Kami mengulang hari Selasa itu. Pertama, di branch Dimas:</p>
+<pre>$ npm run check &amp;&amp; npm run test:unit
+...
+ℹ pass 13
+ℹ fail 0</pre>
+<p>Lalu di branch rekannya, dengan dua test baru untuk COD:</p>
+<pre>$ npm run check &amp;&amp; npm run test:unit
+...
+ℹ pass 15
+ℹ fail 0</pre>
+<p>Dua-duanya hijau. Tidak ada yang malas dan tidak ada yang berbohong. Sekarang gabungkan keduanya ke <code>main</code>, lalu jalankan perintah yang sama:</p>
+<pre>$ npm run check
+src/orders/cod.ts(8,7): error TS2365: Operator '&gt;' cannot
+be applied to types 'Price' and 'number'.
+$ npm run test:unit
+...
+✖ COD di atas Rp500.000 ditolak (0.673166ms)
+  + null
+  - 'Bayar di tempat hanya sampai Rp500.000'
+...
+ℹ pass 14
+ℹ fail 1</pre>
+<p>Pemeriksaan tipe <b>dan</b> test sama-sama menemukannya. Jadi alatnya sudah cukup. Yang kurang hanya satu: tidak ada yang menjalankannya <b>untuk hasil gabungan</b>.</p>
+<p>Percobaan kedua: Bayu menjadi satu-satunya yang boleh menggabungkan, dan ia menjalankan test setiap kali. Ini menangkap kesalahan tadi. Namun dengan tiga developer, setiap pull request menunggu Bayu selesai rapat, dan setelah pull request pertama masuk, yang kedua harus diuji ulang. Pekerjaannya selalu sama persis. Itu tanda bahwa mesin seharusnya mengerjakannya.</p>
+<div class="quote"><b>Bu Ratna <span>Pemilik toko</span></b>Saya tidak menyuruh satu orang berdiri menjaga timbangan. Saya beli timbangan yang tidak bisa bohong.</div>
+</section>
+
+<section id="konsep"><h2>Konsep: CI/CD</h2>
+<p>Yang akan kita bangun adalah satu jalan untuk semua perubahan, dari pull request sampai production. Tidak ada jalan samping:</p>
+<div class="scroll"><svg width="452" height="330" viewBox="0 0 452 330" role="img" aria-label="Alur pipeline. Pull request melewati check, test, dan image. Setelah hijau dan disetujui, perubahan digabung ke main. Di main, pemeriksaan diulang, image disimpan sekali di registry, lalu dirilis otomatis ke staging. Seseorang menekan tombol, dan image yang sama dirilis ke production." fill="none" stroke="currentColor" stroke-width="1.4" font-size="13">
+<defs><marker id="panah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor" stroke="none"></path></marker></defs>
+<rect x="2" y="2" width="448" height="92" rx="8" stroke-dasharray="6 5"></rect>
+<text x="12" y="20" fill="currentColor" stroke="none" font-weight="600">Setiap pull request</text>
+<rect x="24" y="32" width="100" height="44" rx="6"></rect><text x="74" y="51" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">check</text><text x="74" y="67" text-anchor="middle" fill="currentColor" stroke="none" font-size="11">format, lint, tipe</text>
+<rect x="150" y="32" width="100" height="44" rx="6"></rect><text x="200" y="51" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">test</text><text x="200" y="67" text-anchor="middle" fill="currentColor" stroke="none" font-size="11">dan PostgreSQL</text>
+<rect x="300" y="32" width="128" height="44" rx="6"></rect><text x="364" y="51" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">image</text><text x="364" y="67" text-anchor="middle" fill="currentColor" stroke="none" font-size="11">dibuat, lalu dicoba</text>
+<path d="M250 54H298" marker-end="url(#panah)"></path>
+<path d="M74 76V85H364V78" marker-end="url(#panah)"></path>
+<path d="M226 94V130" marker-end="url(#panah)"></path>
+<text x="234" y="117" fill="currentColor" stroke="none" font-size="12">hijau, dan disetujui satu orang</text>
+<rect x="2" y="132" width="448" height="92" rx="8" stroke-dasharray="6 5"></rect>
+<text x="12" y="150" fill="currentColor" stroke="none" font-weight="600">Setiap penggabungan ke main</text>
+<rect x="24" y="162" width="100" height="44" rx="6"></rect><text x="74" y="181" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">check, test</text><text x="74" y="197" text-anchor="middle" fill="currentColor" stroke="none" font-size="11">diulang</text>
+<rect x="150" y="162" width="124" height="44" rx="6"></rect><text x="212" y="181" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">image 1.4.37</text><text x="212" y="197" text-anchor="middle" fill="currentColor" stroke="none" font-size="11">disimpan sekali</text>
+<rect x="300" y="162" width="128" height="44" rx="6"></rect><text x="364" y="181" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">staging</text><text x="364" y="197" text-anchor="middle" fill="currentColor" stroke="none" font-size="11">otomatis</text>
+<path d="M124 184H148" marker-end="url(#panah)"></path><path d="M274 184H298" marker-end="url(#panah)"></path>
+<path d="M364 224V268" marker-end="url(#panah)"></path>
+<text x="354" y="250" text-anchor="end" fill="currentColor" stroke="none" font-size="12">satu orang menekan tombol, image yang sama</text>
+<rect x="300" y="270" width="128" height="48" rx="6"></rect><text x="364" y="290" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">production</text><text x="364" y="307" text-anchor="middle" fill="currentColor" stroke="none" font-size="11">1.4.37</text>
+</svg></div>
+<div class="scroll"><table>
+<tr><th>Pertanyaan</th><th>Dibahas di</th></tr>
+<tr><td>Apa beda CI, delivery, dan deployment?</td><td>CI dan CD</td></tr>
+<tr><td>Bagaimana mencegah gabungan yang besar?</td><td>Branch pendek, Feature flag</td></tr>
+<tr><td>Apa yang diperiksa mesin?</td><td>Isi pipeline; Format, lint, dan tipe; Test dengan PostgreSQL</td></tr>
+<tr><td>Siapa yang menolak perubahan yang salah?</td><td>Melindungi main, Pipeline merah</td></tr>
+<tr><td>Bagaimana perubahan sampai ke pembeli?</td><td>Image dibuat sekali, Staging, Production, Rollback</td></tr>
+<tr><td>Bagaimana menjaga pipeline-nya sendiri?</td><td>Rahasia, Cache, Library yang rentan</td></tr>
+</table></div>
+
+<h3 id="k-arti">CI dan CD: tiga istilah yang sering tertukar</h3>
+<div class="scroll"><table>
+<tr><th>Istilah</th><th>Artinya</th><th>Di Sudut Dapur</th></tr>
+<tr><td><b>Continuous integration (CI)</b></td><td>Setiap orang sering menggabungkan pekerjaannya ke satu branch, paling lambat setiap hari, dan setiap gabungan diperiksa otomatis</td><td>Dimulai hari ini</td></tr>
+<tr><td><b>Continuous delivery</b></td><td><code>main</code> selalu dalam keadaan <b>bisa</b> dirilis. Kapan dirilis diputuskan orang.</td><td>Tujuan pelajaran ini</td></tr>
+<tr><td><b>Continuous deployment</b></td><td>Setiap perubahan yang lulus <b>langsung</b> dirilis ke production, tanpa keputusan orang</td><td>Belum sekarang</td></tr>
+</table></div>
+<p>Singkatan CD dipakai untuk keduanya, jadi tanyakan yang mana saat rekanmu menyebutnya. Bedanya hanya satu tombol, tetapi akibatnya besar.</p>
+<p>Perhatikan juga kata pertama. Memasang alat CI belum berarti melakukan CI. Tim yang punya pipeline canggih tetapi menggabungkan sebulan sekali tetap akan bertemu conflict tersembunyi, hanya sekali sebulan dan jauh lebih besar.</p>
+<p class="note"><b>Pipeline</b>: urutan pemeriksaan dan langkah rilis yang dijalankan mesin setiap kali kode berubah. Hijau berarti semua lulus. Merah berarti ada yang gagal.</p>
+
+<h3 id="k-branch">Branch pendek: gabungkan sebelum sempat jauh</h3>
+<p>Selama branch-mu terbuka, <code>main</code> terus berubah tanpa kamu tahu. Makin lama, makin banyak perubahan orang lain yang belum pernah bertemu dengan perubahanmu. Riset DORA tentang tim yang rilisnya lancar menyarankan paling banyak tiga branch aktif, dan digabung setidaknya sekali sehari.</p>
+<p>Aturan tim: <b>satu branch hidup paling lama dua hari kerja</b>. Pull request 200 baris dari <a href="21-code-review.html#k-kecil">pelajaran 21</a> membuat ini mungkin. Kalau belum selesai, bawa pekerjaannya bertahap:</p>
+<ul>
+<li><b>Tambah dulu, ganti belakangan.</b> Jangan mengubah bentuk fungsi yang dipakai banyak orang dalam satu langkah.</li>
+<li><b>Sembunyikan yang belum siap</b> dengan <a href="#k-flag">feature flag</a>, bukan dengan branch yang dibiarkan terbuka.</li>
+<li><b>Ambil <code>main</code> setiap pagi</b> selama branch-mu terbuka: <code>git fetch</code>, lalu <code>git merge origin/main</code>.</li>
+</ul>
+<p>Dengan cara pertama, perubahan Dimas menjadi seperti ini. Fungsi lama tetap ada dengan bentuk yang sama, dan yang baru diberi nama baru:</p>
+<pre>export type PriceSummary = {
+  subtotal: number;
+  discount: number;
+  total: number;
+};
+
+export function calculateTotal(lines: PricedLine[]): number {
+  return priceSummary(lines).total;
+}
+
+export function priceSummary(lines: PricedLine[]): PriceSummary {
+  const subtotal = calculateSubtotal(lines);
+  const discount = Math.max(
+    percentDiscount(subtotal),
+    bundleDiscount(subtotal, countItems(lines)),
+  );
+  return { subtotal, discount, total: subtotal - discount };
+}</pre>
+<p>Tidak satu pun pemakai <code>calculateTotal</code> perlu diubah, termasuk yang sedang ditulis rekannya dan belum diketahui Dimas. Kami menjalankannya: ke-13 test lama tetap hijau tanpa disentuh.</p>
+<h4>Mengapa branch panjang terasa nyaman?</h4>
+<p>Karena masalahnya belum terlihat. Dua bulan bekerja tanpa conflict terasa produktif, sampai semua digabung di minggu terakhir. Kalau sebuah branch memang harus panjang, misalnya percobaan yang mungkin dibuang, setidaknya gabungkan <code>main</code> ke sana setiap hari.</p>
+
+<h3 id="k-pipeline">Isi pipeline: workflow, job, dan step</h3>
+<p>Repository kita ada di GitHub, jadi kita memakai <b>GitHub Actions</b>. GitLab CI dan alat lain memakai susunan yang mirip. Pipeline ditulis sebagai file di dalam repository, sehingga perubahannya juga lewat pull request dan bisa dibaca siapa saja.</p>
+<div class="scroll"><table>
+<tr><th>Istilah</th><th>Artinya</th><th>Contoh kita</th></tr>
+<tr><td><b>Workflow</b></td><td>Satu file di <code>.github/workflows/</code></td><td><code>ci.yml</code></td></tr>
+<tr><td><b>Event</b></td><td>Kejadian yang memulainya</td><td>Pull request, atau perubahan di <code>main</code></td></tr>
+<tr><td><b>Job</b></td><td>Sekelompok langkah di satu komputer</td><td><code>check</code>, <code>test</code>, <code>image</code>, <code>staging</code></td></tr>
+<tr><td><b>Step</b></td><td>Satu langkah: perintah (<code>run</code>) atau <i>action</i> buatan orang lain (<code>uses</code>)</td><td><code>npm ci</code></td></tr>
+<tr><td><b>Runner</b></td><td>Komputer yang menjalankan job. Selalu baru, dan dibuang setelah selesai.</td><td><code>ubuntu-24.04</code></td></tr>
+</table></div>
+<p>Runner yang selalu baru adalah kelebihan utamanya. Tidak ada file yang lupa di-commit, tidak ada library yang kebetulan terpasang di laptop Dimas, dan tidak ada environment variable yang hanya ada di sana.</p>
+<p>Berikut bagian pertama <code>.github/workflows/ci.yml</code>. Potongan berikutnya di halaman ini disambung di bawahnya, sesuai urutan, menjadi satu file:</p>
+<pre>name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  VERSION: 1.4.${{ github.run_number }}
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Format
+        run: npm run format:check
+      - name: Lint
+        run: npm run lint
+      - name: Tipe
+        run: npm run check</pre>
+<div class="scroll"><table>
+<tr><th>Bagian</th><th>Gunanya</th></tr>
+<tr><td><code>pull_request</code></td><td>Berjalan setiap kali pull request dibuat atau ditambah commit. Yang diperiksa bukan branch-mu saja, melainkan <b>hasil gabungannya dengan <code>main</code></b>.</td></tr>
+<tr><td><code>push</code> ke <code>main</code></td><td>Berjalan lagi setelah digabung, lalu dilanjutkan sampai staging</td></tr>
+<tr><td><code>permissions</code></td><td>Pipeline hanya boleh membaca kode, kecuali job yang meminta lebih</td></tr>
+<tr><td><code>concurrency</code></td><td>Commit baru di pull request membatalkan pemeriksaan commit lama. Di <code>main</code>, yang sedang berjalan tidak dibatalkan, agar rilis tidak putus di tengah.</td></tr>
+<tr><td><code>VERSION</code></td><td>Nomor versi, dibahas di <a href="#k-image">Image dibuat sekali</a></td></tr>
+<tr><td><code>timeout-minutes</code></td><td>Job yang macet dihentikan setelah 10 menit. Bawaan GitHub adalah enam jam.</td></tr>
+<tr><td><code>uses: ...@3d3c42e...</code></td><td>Action dikunci ke satu commit, dibahas di <a href="#k-rahasia">Rahasia di pipeline</a></td></tr>
+</table></div>
+<p class="note"><b>YAML</b> memakai spasi untuk susunannya, seperti <code>compose.yaml</code>. Satu spasi yang salah mengubah artinya. Alat <code>actionlint</code> memeriksa file workflow di laptop, dan kami memakainya untuk semua file di halaman ini.</p>
+
+<h3 id="k-check">Format, lint, dan tipe: pemeriksaan tanpa menjalankan kode</h3>
+<p>Job <code>check</code> menjawab tiga pertanyaan yang berbeda, dari yang tercepat:</p>
+<div class="scroll"><table>
+<tr><th>Pemeriksaan</th><th>Pertanyaannya</th><th>Contoh yang tertangkap</th></tr>
+<tr><td><b>Format</b></td><td>Apakah tulisannya seragam?</td><td>Spasi, tanda kutip, dan panjang baris</td></tr>
+<tr><td><b>Lint</b></td><td>Apakah ada pola yang biasanya salah?</td><td><code>await</code> yang terlupa, test yang dilewati</td></tr>
+<tr><td><b>Tipe</b></td><td>Apakah semua bagian cocok satu sama lain?</td><td>Object dibandingkan dengan angka, seperti pada Kasus</td></tr>
+</table></div>
+<p>Kita memakai <b>Biome</b>, satu alat untuk format dan lint. Pasangan Prettier dan ESLint juga umum, dan mungkin itu yang kamu temui di tempat kerja. Pasang dengan versi yang tepat, supaya semua orang mendapat hasil yang sama:</p>
+<pre>npm install --save-dev --save-exact @biomejs/biome@2.6.12</pre>
+<p>Setelannya di <code>biome.json</code>. Dua aturan kita jadikan error:</p>
+<pre>{
+  "$schema": "https://biomejs.dev/schemas/2.6.12/schema.json",
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true
+  },
+  "formatter": { "indentStyle": "space" },
+  "linter": {
+    "rules": {
+      "nursery": { "noFloatingPromises": "error" },
+      "suspicious": { "noSkippedTests": "error" }
+    }
+  }
+}</pre>
+<p>Lalu lengkapi <code>scripts</code> di <code>package.json</code>. Baris <code>check</code> dan <code>test</code> sudah ada sejak <a href="14-red-green-refactor.html">pelajaran 14</a>:</p>
+<pre>    "format": "biome format --write",
+    "format:check": "biome format",
+    "lint": "biome lint",
+    "check": "tsc",
+    "test": "node --test",
+    "test:unit": "node --test \"src/**/*.test.ts\""</pre>
+<p><code>npm run format</code> merapikan file, dan <code>npm run format:check</code> hanya memeriksa. Pipeline selalu memakai yang kedua. Mesin yang diam-diam mengubah kode setelah disetujui orang justru merusak review.</p>
+<h4>Yang ditemukan lint, tetapi tidak oleh tipe</h4>
+<p>Potongan ini lulus <code>tsc</code>. Kata <code>await</code> di depan <code>createOrder</code> terlupa, jadi toko menjawab "Pesanan tersimpan" sebelum pesanannya tersimpan, juga kalau penyimpanannya kemudian gagal:</p>
+<pre>export async function save(order: NewOrder): Promise&lt;string&gt; {
+  createOrder(order, "chat");
+  return "Pesanan tersimpan";
+}</pre>
+<pre>$ npm run lint
+src/try.ts:5:3 lint/nursery/noFloatingPromises
+  × A "floating" Promise was found, meaning it is not
+    properly handled and could lead to ignored errors
+...
+src/try.test.ts:3:6 lint/suspicious/noSkippedTests
+  × Don't disable tests.</pre>
+<p>Laporan kedua menjaga aturan gabung nomor 3 dari pelajaran 21: tidak ada test yang dilewati diam-diam. Biome menaruh <code>noFloatingPromises</code> di kelompok <code>nursery</code>, artinya aturannya masih bisa berubah. Periksa lagi saat menaikkan versi Biome.</p>
+<p>Lint juga memberi <b>peringatan</b>, yang tidak membuat merah. Tanda <code>!</code> yang merusak checkout di <a href="18-rilis-dan-rollback.html#kasus">pelajaran 18</a> termasuk di sini. Di kode toko sekarang masih ada tiga.</p>
+<h4>Merapikan kode lama cukup sekali</h4>
+<p>Saat pertama dipasang, 13 file toko tidak sesuai. Rapikan semuanya dengan <code>npm run format</code> di <b>satu pull request yang isinya hanya itu</b>, saat tidak ada branch lain yang terbuka. Kalau dicampur dengan perubahan lain, pemeriksa tidak akan menemukan yang penting. Setelah itu tidak ada lagi komentar review tentang spasi.</p>
+
+<h3 id="k-test">Test dengan PostgreSQL: database baru setiap kali</h3>
+<p>Test integrasi dari <a href="14-red-green-refactor.html">pelajaran 14</a> butuh PostgreSQL sungguhan. Database tiruan tidak akan menolak total nol rupiah, seperti yang kita lihat di sana. Untungnya service <code>db-test</code> dan <code>test</code> di <code>compose.yaml</code> sudah menyiapkan semuanya, jadi pipeline cukup memanggil perintah yang <b>sama dengan di laptop</b>:</p>
+<pre>  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Test dengan PostgreSQL
+        run: docker compose run --rm test</pre>
+<p>Runner menunggu database siap karena <code>depends_on</code> memakai healthcheck. Skemanya dimuat dari <code>db/schema.sql</code>, datanya di memori, dan semuanya hilang bersama runner. Tidak ada test yang bergantung pada sisa kemarin.</p>
+<p>Ada dua penyesuaian. Sejak pelajaran 18, aplikasi menolak menyala tanpa <code>CHAT_URL</code>, jadi tambahkan nilai uji di <code>environment</code> milik service <code>test</code>:</p>
+<pre>      CHAT_URL: https://chat.example.com/uji</pre>
+<p>Dan kalau file test integrasinya sudah lebih dari satu, jalankan bergantian dengan <code>node --test --test-concurrency=1</code>, karena semuanya memakai database yang sama.</p>
+<h4>Bentuk lain yang akan sering kamu temui</h4>
+<p>GitHub Actions juga bisa menyalakan database lewat <code>services</code>. Kami menjalankan bentuk ini, dan ke-16 test-nya juga lulus:</p>
+<pre>    services:
+      db:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: latihan
+          POSTGRES_DB: toko_test
+        ports:
+          - 5432:5432
+        options: &gt;-
+          --health-cmd "pg_isready -h 127.0.0.1"
+          --health-interval 2s
+          --health-retries 30
+    env:
+      DATABASE_URL: postgres://postgres:latihan@localhost:5432/toko_test
+      CHAT_URL: https://chat.example.com/uji
+    steps:
+      # ... checkout, setup-node, npm ci
+      - run: psql "$DATABASE_URL" -q -f db/schema.sql
+      - run: npm test</pre>
+<p>Kelemahannya, susunan ini hanya ada di pipeline. Kalau merah, kamu tidak bisa mengulangnya di laptop dengan satu perintah. Karena itu berlaku aturan umum: <b>simpan logikanya di skrip atau Compose, dan biarkan file YAML hanya memanggilnya</b>.</p>
+<p class="note">Password <code>latihan</code> boleh tertulis di sini. Databasenya hanya hidup beberapa detik, tidak bisa dihubungi dari luar, dan kosong. <b>Jangan pernah menyalin data pembeli ke pipeline.</b></p>
+
+<h3 id="k-lindungi">Melindungi main: aturan yang tidak bisa dilupakan</h3>
+<p>Pipeline yang merah belum mencegah apa pun. Orang masih bisa menekan "Merge", atau mengirim langsung ke <code>main</code>. Yang mencegah adalah <b>branch protection</b>, setelan repository di GitHub. Aturan gabung dari <a href="21-code-review.html#k-gabung">pelajaran 21</a> sekarang dijaga mesin:</p>
+<div class="scroll"><table>
+<tr><th>Setelan untuk <code>main</code></th><th>Aturan yang dijaga</th></tr>
+<tr><td>Require a pull request before merging</td><td>1: tidak ada perubahan langsung ke <code>main</code></td></tr>
+<tr><td>Require approvals: 1</td><td>4: disetujui satu orang selain penulis</td></tr>
+<tr><td>Dismiss stale pull request approvals when new commits are pushed</td><td>6: berubah sesudah disetujui berarti diperiksa lagi</td></tr>
+<tr><td>Require conversation resolution before merging</td><td>5: semua pertanyaan terjawab</td></tr>
+<tr><td>Require status checks: <code>check</code>, <code>test</code>, <code>image</code></td><td>3: semua pemeriksaan lulus</td></tr>
+<tr><td><b>Require branches to be up to date before merging</b></td><td>Baru: gabungan <b>terakhir</b> yang diuji</td></tr>
+<tr><td>Do not allow bypassing the above settings</td><td>Berlaku juga untuk Dimas dan Bayu sebagai admin</td></tr>
+</table></div>
+<h4>Baris yang mencegah hari Selasa itu</h4>
+<p>Pemeriksaan pull request berjalan saat ada commit baru <b>di pull request itu</b>, bukan saat <code>main</code> berubah. Jadi kalau dua pull request dibuka bersamaan, keduanya diuji dengan <code>main</code> yang lama. Keduanya hijau, lalu digabung berurutan, dan gabungannya tetap tidak pernah diuji.</p>
+<p>"Up to date" menutup celah itu. Setelah perubahan Dimas masuk, pull request COD terkunci sampai branch-nya mengambil <code>main</code> terbaru. GitHub menyediakan tombol "Update branch" untuk itu. Kami menirunya dengan <code>git merge main</code> di branch COD, dan inilah ringkasan hasil pipeline sesudahnya:</p>
+<pre>CI/check   ✅ npm ci
+CI/check   ✅ Format
+CI/check   ✅ Lint
+CI/check   ❌ Tipe
+  src/orders/cod.ts(8,7): error TS2365: Operator '&gt;' cannot
+  be applied to types 'Price' and 'number'.
+CI/test    ❌ Test dengan PostgreSQL
+  ✖ COD di atas Rp500.000 ditolak (0.705625ms)</pre>
+<p>Job <code>image</code> tidak dijalankan sama sekali. Rekan Dimas memperbaikinya di pull request, dan pembeli tidak pernah tahu.</p>
+<p>Harganya: setelah setiap penggabungan, pull request lain harus diperbarui, menunggu pipeline lagi, dan kadang disetujui lagi. Dengan tiga developer dan pipeline dua menit, ini murah. Dengan belasan developer, orang mulai mengantre. Untuk itu GitHub punya <b>merge queue</b>, yang menguji dan menggabungkan antrean secara otomatis.</p>
+<h4>Dua jebakan</h4>
+<ul>
+<li><b>Job yang dilewati dianggap lulus.</b> <code>image</code> menunggu <code>check</code> dan <code>test</code>. Kalau salah satunya merah, <code>image</code> dilewati, dan GitHub tidak menahannya. Jadi wajibkan <b>ketiganya</b>, bukan hanya yang terakhir.</li>
+<li><b>Nama pemeriksaan adalah nama job.</b> Kalau <code>test</code> diganti nama, GitHub terus menunggu pemeriksaan lama yang tidak akan datang. Ubah setelannya bersamaan, dan jangan memakai nama job yang sama di dua workflow.</li>
+</ul>
+<div class="quote"><b>Sari <span>System Analyst</span></b>Mesin membuktikan bahwa kodenya konsisten. Apakah Rp500.000 memang batas yang diminta Bu Ratna, itu tetap pertanyaan untuk orang.</div>
+
+<h3 id="k-merah">Pipeline merah: diperbaiki sebelum yang lain</h3>
+<p>Merah di pull request adalah urusan penulisnya. Merah di <code>main</code> adalah urusan <b>semua orang</b>, karena setiap branch baru mewarisi kerusakannya. Itulah yang menimpamu pada Kamis pagi.</p>
+<ol>
+<li><b>Hentikan penggabungan lain.</b> Menambah perubahan di atas kode yang rusak membuat penyebabnya makin sulit dicari.</li>
+<li><b>Orang yang terakhir menggabungkan memimpin.</b> Ia memberi tahu di chat: "main merah, saya kerjakan."</li>
+<li><b>Baca error pertama</b>, bukan yang terakhir. Sisanya sering hanya akibat.</li>
+<li><b>Belum jelas dalam 10 menit? Batalkan dulu</b> dengan <code>git revert</code> lewat pull request, sampai <code>main</code> hijau. Perbaiki dengan tenang di branch.</li>
+</ol>
+<p>Ini sama dengan rollback di production: pulihkan dulu, cari sebabnya kemudian. Kami membatalkan penggabungan Dimas dengan <code>git revert -m 1</code>, dan ke-18 test hijau lagi. Batas COD langsung bekerja, karena yang dibatalkan hanya perubahan harga. Langkahnya bisa kamu coba di <a href="#k-latihan">bagian latihan</a>.</p>
+<h4>Yang tidak boleh dilakukan</h4>
+<ul>
+<li><b>Menekan "Re-run" sampai hijau.</b> Kalau ulangan kedua lulus tanpa perubahan, kamu punya test yang kadang gagal. Buat tiketnya hari itu juga, dan perbaiki seperti di <a href="14-red-green-refactor.html">pelajaran 14</a>. Tim yang terbiasa mengulang akan mengabaikan merah yang sungguhan.</li>
+<li><b>Menghapus atau melewati test</b> supaya bisa rilis.</li>
+<li><b>Mematikan perlindungan <code>main</code></b> "sebentar saja".</li>
+</ul>
+
+<h3 id="k-cache">Cache dan waktu tunggu: usahakan di bawah sepuluh menit</h3>
+<p>Kalau hasilnya datang setelah satu jam, orang sudah mengerjakan hal lain, dan mulai mengumpulkan perubahan besar supaya menunggunya sekali saja. Sepuluh menit adalah batas yang umum disarankan. Pipeline kita jauh di bawah itu:</p>
+<div class="scroll"><table>
+<tr><th>Job</th><th>Isinya</th><th>Waktu</th></tr>
+<tr><td><code>check</code></td><td><code>npm ci</code>, format, lint, tipe</td><td>11 detik</td></tr>
+<tr><td><code>test</code></td><td><code>npm ci</code>, PostgreSQL, 16 test</td><td>Sekitar 12 detik</td></tr>
+<tr><td><code>image</code></td><td>Membuat image, menyalakan, memesan</td><td>Sekitar 15 detik</td></tr>
+<tr><td><code>staging</code></td><td>Mengirim dan memeriksa di server uji</td><td>21 detik</td></tr>
+</table></div>
+<p class="note">Diukur di satu laptop dengan <code>act</code>, alat yang menjalankan workflow GitHub di container. Image PostgreSQL dan Node.js sudah terunduh. Di GitHub waktunya akan lebih lama, karena semua diunduh dan prosesornya berbeda.</p>
+<p>Yang paling lama di <code>check</code> adalah <code>npm ci</code>, bukan pemeriksaannya. Baris <code>cache: npm</code> menyimpan file yang pernah diunduh di antara dua pipeline. Dalam uji kami, <code>npm ci</code> turun dari 5,5 detik menjadi 1,5 sampai 2,8 detik.</p>
+<p>Yang disimpan adalah folder unduhan npm, <b>bukan <code>node_modules</code></b>. Isinya tetap dicocokkan dengan <code>package-lock.json</code> setiap kali. Cache harus selalu boleh hilang: tanpa cache, pipeline lebih lambat tetapi hasilnya sama. Kalau hasilnya berbeda, yang disimpan terlalu banyak. Jangan menyimpan rahasia di cache, karena job lain bisa membacanya.</p>
+<p>Kalau pipeline mulai lambat, kerjakan berurutan:</p>
+<ol>
+<li>Lihat step mana yang paling lama. Jangan menebak.</li>
+<li>Jalankan job yang tidak saling menunggu secara bersamaan, seperti <code>check</code> dan <code>test</code>.</li>
+<li>Batalkan pemeriksaan commit lama, seperti <code>concurrency</code> tadi.</li>
+<li>Baru setelah itu bagi test ke beberapa runner. Ini menambah tagihan.</li>
+</ol>
+<h4>Berapa menit yang dibayar?</h4>
+<p>Paket Team memberi pemakaian senilai $18 per bulan. Runner Linux biasa dihargai $0,006 per menit, jadi cukup untuk 3.000 menit. Perkiraan kita: 15 pipeline sehari × 22 hari × 6 menit = 1.980 menit. Angka 15 dan 6 adalah estimasi cerita, jadi lihat halaman tagihan setelah bulan pertama, dan pasang batas belanja.</p>
+
+<h3 id="k-image">Image dibuat sekali: yang dicoba adalah yang dirilis</h3>
+<p>Di <a href="18-rilis-dan-rollback.html#k-versi">pelajaran 18</a>, Dimas membuat image di laptop lalu mengirimnya dengan <code>scp</code>. Sekarang pipeline yang membuatnya, <b>satu kali</b>, dan image yang sama dipakai di staging dan production. Kalau dibuat ulang untuk production, isinya bisa berbeda walaupun kodenya sama, misalnya karena <code>node:24-alpine</code> baru saja diperbarui.</p>
+<pre>  image:
+    needs: [check, test]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Buat image
+        run: &gt;-
+          docker build --pull -t "toko-app:$VERSION"
+          --label "org.opencontainers.image.revision=$GITHUB_SHA"
+          --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY"
+          .
+      - name: Coba image
+        run: ops/try-image.sh "$VERSION"
+      - name: Simpan di registry
+        if: github.ref == 'refs/heads/main'
+        env:
+          REGISTRY_TOKEN: ${{ github.token }}
+        run: ops/push-image.sh "$VERSION"</pre>
+<ul>
+<li><b>Di pull request</b>, image dibuat dan dicoba, lalu dibuang. Jadi <code>Dockerfile</code> yang rusak ketahuan sebelum digabung.</li>
+<li><b>Di <code>main</code></b>, image yang baru dicoba itu disimpan di registry.</li>
+</ul>
+<p>Kalau <a href="13-halaman-web-interaktif.html">halaman interaktif dari pelajaran 13</a> sudah ikut dirilis, <code>npm run build</code> untuk kode browser terjadi di dalam <code>Dockerfile</code>. Jadi step ini juga memeriksanya.</p>
+<h4>Nomor versi dari mesin</h4>
+<p>Dengan beberapa penggabungan sehari, memilih nomor versi dan membuat tag dengan tangan menjadi pekerjaan yang mudah tertukar. Sekarang <code>VERSION</code> berisi <code>1.4.</code> ditambah nomor urut pipeline, misalnya <code>1.4.37</code>. Aturan pelajaran 18 tetap berlaku: tiga angka, tidak pernah dipakai ulang, dan tanpa <code>latest</code>. Dua hal berubah:</p>
+<ul>
+<li>Nomornya melompat, misalnya dari 1.4.37 ke 1.4.41, karena pull request juga memakai nomor. Itu tidak masalah.</li>
+<li>Tag Git tidak diperlukan lagi. Commit asalnya dicatat di dalam image sebagai label:</li>
+</ul>
+<pre>$ sudo docker image inspect toko-app:1.4.37 --format \
+  '{{index .Config.Labels "org.opencontainers.image.revision"}}'
+0e83b1b60207955b8de154b1afdaeaae7ff38d00</pre>
+<p>Buka commit itu dengan <code>git show 0e83b1b</code>. Angka <code>1.4</code> diubah dengan tangan di <code>ci.yml</code>, hanya saat ada perubahan yang memang layak disebut.</p>
+<h4>Mencoba image-nya, bukan hanya kodenya</h4>
+<p>Test tadi menjalankan kode di folder, bukan image. <code>ops/try-image.sh</code> menyalakan image dengan <code>ops/compose.yaml</code> yang juga dipakai production, lalu memesan satu spatula:</p>
+<pre>#!/usr/bin/env bash
+# ops/try-image.sh 1.4.37
+# Menyalakan image di tempat sementara, lalu memesan satu barang.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+version="${1:?tulis versinya}"
+dir="$(mktemp -d)"
+compose() { (cd "$dir" &amp;&amp; docker compose "$@"); }
+trap 'compose down -v 2&gt; /dev/null; rm -r "$dir"' EXIT
+
+mkdir "$dir/photos"
+cp ops/compose.yaml "$dir/"
+cat &gt; "$dir/.env" &lt;&lt;EOF
+PROJECT=toko-try
+APP_VERSION=$version
+APP_PORT=4100
+ADMIN_PORT=4102
+DB_PASSWORD=latihan
+CHAT_URL=https://chat.example.com/uji
+EOF
+
+compose up -d --wait db
+cat db/schema.sql db/seed.sql |
+  compose exec -T db \
+  psql -q -v ON_ERROR_STOP=1 -U postgres -d toko
+if ! compose up -d --wait --wait-timeout 60; then
+  compose logs app
+  exit 1
+fi
+ops/smoke-test.sh http://127.0.0.1:4100 --order</pre>
+<p>Kami memasukkan lagi kesalahan dari pelajaran 18: kode yang membaca environment variable yang tidak pernah diisi. Pemeriksaan tipe lulus. Lima pemeriksaan image menemukannya:</p>
+<pre>$ ops/try-image.sh 0.0.1
+...
+OK     health
+OK     katalog
+OK     satu produk
+OK     pesanan kosong ditolak
+GAGAL  pesanan lengkap: 500, seharusnya 201</pre>
+<p>Dulu enam pembeli yang menemukannya. Sekarang ketahuan di pull request, dalam waktu kurang dari satu menit.</p>
+<h4>Menyimpan di registry</h4>
+<p>Sekarang <a href="05-docker-dasar.html#k-registry">registry</a> sepadan, karena yang membuat image adalah mesin yang langsung dibuang. Kita memakai GitHub Container Registry, <code>ghcr.io</code>, dengan <code>ops/push-image.sh</code>:</p>
+<pre>#!/usr/bin/env bash
+# Di pipeline: menyimpan image yang sudah dicoba ke registry.
+set -euo pipefail
+version="${1:?tulis versinya}"
+image="ghcr.io/sudut-dapur/toko-app:$version"
+
+echo "$REGISTRY_TOKEN" |
+  docker login "${image%%/*}" -u "$GITHUB_ACTOR" --password-stdin
+
+if docker pull -q "$image" &gt; /dev/null 2&gt;&amp;1; then
+  echo "$image sudah ada, tidak ditimpa." &gt;&amp;2
+  exit 1
+fi
+docker tag "toko-app:$version" "$image"
+docker push "$image"</pre>
+<p>Registry mengizinkan nama yang sama ditimpa. Karena itu skripnya memeriksa dulu. Saat kami menjalankan pipeline nomor 37 dua kali, yang kedua berhenti dengan <code>toko-app:1.4.37 sudah ada, tidak ditimpa</code>. Kalau hanya job <code>staging</code> yang gagal, pilih "Re-run failed jobs", bukan "Re-run all jobs". Image-nya tidak dibuat ulang.</p>
+
+<h3 id="k-rahasia">Rahasia di pipeline: sesedikit dan sesempit mungkin</h3>
+<p>Pipeline bisa merilis ke production, jadi siapa pun yang menguasai pipeline menguasai toko. Simpan rahasia di <b>GitHub Secrets</b>, bukan di file. GitHub menampilkannya sebagai <code>***</code> di log, tetapi penyamaran itu mudah lolos. Kami mencetak kunci palsu dua kali, yang kedua setelah diubah ke base64:</p>
+<pre>***
+cmFoYXNpYS11amktMTIzNDUK</pre>
+<p>Baris kedua bisa dibaca siapa pun yang bisa membuka log. Jadi <b>jangan pernah mencetak rahasia</b>, juga untuk mencari kesalahan. Kalau telanjur, ganti rahasianya.</p>
+<div class="scroll"><table>
+<tr><th>Nama</th><th>Jenis dan tempat</th><th>Isinya</th></tr>
+<tr><td><code>DEPLOY_KEY</code></td><td>Secret, <b>berbeda</b> di environment <code>staging</code> dan <code>production</code></td><td>Kunci SSH yang hanya bisa meminta rilis</td></tr>
+<tr><td><code>SERVER</code></td><td>Variable repository</td><td><code>203.0.113.10</code></td></tr>
+<tr><td><code>SERVER_HOST_KEY</code></td><td>Variable repository</td><td>Sidik jari server, supaya pipeline tidak tertipu server lain</td></tr>
+<tr><td><code>RELEASERS</code></td><td>Variable repository</td><td>Akun yang boleh merilis, misalnya <code>["dimas-sd","bayu-sd"]</code></td></tr>
+<tr><td><code>github.token</code></td><td>Dibuat GitHub untuk setiap job</td><td>Izin ke registry, mati saat job selesai</td></tr>
+</table></div>
+<p><code>DB_PASSWORD</code> dan rahasia aplikasi lain <b>tidak</b> ada di daftar. Semuanya tetap di <code>.env</code> di server. Pipeline tidak membutuhkannya, jadi pipeline tidak memilikinya.</p>
+<h4>Empat cara rahasia bisa keluar</h4>
+<div class="scroll"><table>
+<tr><th>Celah</th><th>Penjagaannya</th></tr>
+<tr><td>Izin bawaan terlalu luas</td><td><code>permissions: contents: read</code> di atas, lalu tambah per job</td></tr>
+<tr><td>Action orang lain dibajak, dan tag <code>v7</code> diarahkan ke kode jahat</td><td>Kunci ke hash commit yang lengkap, dan tulis versinya sebagai komentar. Tag bisa dipindah, hash tidak.</td></tr>
+<tr><td>Kode dari luar dijalankan dengan rahasia</td><td>Pull request dari fork tidak mendapat rahasia. Hindari event <code>pull_request_target</code>, yang memberikannya.</td></tr>
+<tr><td>Teks dari luar menjadi perintah</td><td>Masukkan lewat <code>env</code>, jangan langsung ke <code>run</code></td></tr>
+</table></div>
+<p>Celah terakhir paling tidak terduga. Judul pull request ditulis orang. Kalau ditempel langsung ke perintah, isinya ikut dijalankan. Kami memberi judul <code>Rapikan"; echo "Ini perintah dari judul: $(whoami)</code> pada dua step ini:</p>
+<pre># Berbahaya
+- run: |
+    echo "Judul: ${{ github.event.pull_request.title }}"
+
+# Aman
+- env:
+    TITLE: ${{ github.event.pull_request.title }}
+  run: |
+    echo "Judul: $TITLE"</pre>
+<pre>Judul: Rapikan
+Ini perintah dari judul: root
+
+Judul: Rapikan"; echo "Ini perintah dari judul: $(whoami)</pre>
+<p>Step pertama menjalankan <code>whoami</code>. Yang kedua hanya mencetak teksnya. <code>actionlint</code> juga menandai bentuk pertama. Ini kesalahan yang sekeluarga dengan SQL injection di <a href="36-keamanan-dasar-aplikasi.html">Keamanan dasar aplikasi</a>.</p>
+
+<h3 id="k-staging">Rilis otomatis ke staging: setiap penggabungan</h3>
+<p>Setelah image tersimpan, job terakhir di <code>ci.yml</code> meminta server memasangnya di staging. Baris <code>if</code> membuatnya hanya berjalan di <code>main</code>:</p>
+<pre>  staging:
+    if: github.ref == 'refs/heads/main'
+    needs: image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: staging
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Rilis ke staging
+        env:
+          SERVER: ${{ vars.SERVER }}
+          SERVER_HOST_KEY: ${{ vars.SERVER_HOST_KEY }}
+          DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
+          REGISTRY_TOKEN: ${{ github.token }}
+        run: ops/deploy.sh "$VERSION"</pre>
+<p><code>ops/deploy.sh</code> hanya mengirim satu baris lewat SSH. Tidak ada perintah yang dikirim, karena servernya yang menentukan apa yang boleh dilakukan:</p>
+<pre>#!/usr/bin/env bash
+# Di pipeline: meminta server memasang satu versi.
+# Kunci SSH-nya yang menentukan staging atau production.
+set -euo pipefail
+version="${1:?tulis versinya}"
+dir="$(mktemp -d)"
+trap 'rm -r "$dir"' EXIT
+
+(umask 077; printf '%s\n' "$DEPLOY_KEY" &gt; "$dir/key")
+printf '%s\n' "$SERVER_HOST_KEY" &gt; "$dir/known_hosts"
+
+echo "$version $GITHUB_ACTOR $REGISTRY_TOKEN" |
+  ssh -T -i "$dir/key" -o BatchMode=yes -o IdentitiesOnly=yes \
+    -o UserKnownHostsFile="$dir/known_hosts" \
+    -o StrictHostKeyChecking=yes "deploy@$SERVER"</pre>
+<p><b>Jangan memakai <code>StrictHostKeyChecking=no</code></b>, walaupun banyak contoh di internet menulisnya. Dengan itu, pipeline mau mengirim token ke server mana pun yang mengaku sebagai toko.</p>
+<h4>Di sisi server: kunci yang hanya bisa merilis</h4>
+<p>Simpan skrip ini sebagai <code>ops/toko-deploy.sh</code>. Ia mengambil image dari registry, lalu memanggil <code>release.sh</code> dari <a href="18-rilis-dan-rollback.html#k-rilis">pelajaran 18</a> yang tidak berubah:</p>
+<pre>#!/usr/bin/env bash
+# Di server: /usr/local/sbin/toko-deploy staging|production
+# Dipanggil pipeline lewat SSH. Isi stdin: versi, nama, token.
+set -euo pipefail
+target="${1:?staging atau production}"
+image="ghcr.io/sudut-dapur/toko-app"
+passed=/srv/toko-staging/passed.txt
+
+read -r version user token
+if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  echo "Versi tidak sah." &gt;&amp;2; exit 2
+fi
+
+exec 9&gt; /run/toko-deploy.lock
+flock 9   # rilis lain menunggu giliran
+
+case "$target" in
+  staging) cd /srv/toko-staging ;;
+  production)
+    cd /srv/toko
+    if ! grep -qx "$version" "$passed"; then
+      echo "$version belum lulus staging." &gt;&amp;2; exit 1
+    fi ;;
+  *) exit 2 ;;
+esac
+
+if ! docker image inspect "toko-app:$version" &gt; /dev/null 2&gt;&amp;1
+then
+  DOCKER_CONFIG="$(mktemp -d)"; export DOCKER_CONFIG
+  trap 'rm -r "$DOCKER_CONFIG"' EXIT
+  echo "$token" |
+    docker login "${image%%/*}" -u "$user" --password-stdin
+  docker pull -q "$image:$version"
+  docker tag "$image:$version" "toko-app:$version"
+fi
+
+./release.sh "$version"
+
+if [ "$target" = staging ]; then
+  # Isi lagi stok barang uji, agar pesanan uji tidak kehabisan.
+  docker compose exec -T db psql -q -U postgres -d toko \
+    -c "UPDATE stock SET quantity = 100 WHERE product_id = 3"
+  ./smoke-test.sh http://127.0.0.1:4000 --order
+  echo "$version" &gt;&gt; "$passed"
+fi</pre>
+<ol>
+<li><b>Versi diperiksa bentuknya</b>, karena datang dari luar.</li>
+<li><b>Satu rilis pada satu waktu.</b> <code>flock</code> membuat yang kedua menunggu.</li>
+<li><b>Production menolak versi yang belum lulus staging.</b> Buktinya di <code>passed.txt</code>.</li>
+<li><b>Token hanya dipakai sebentar.</b> Setelah skrip selesai, tidak ada login registry yang tersimpan di server.</li>
+<li><b>Staging diperiksa dengan pesanan sungguhan.</b> Stok spatulanya diisi lagi setiap kali. Tanpa itu, pipeline akan merah setelah beberapa belas rilis, hanya karena stok uji habis.</li>
+</ol>
+<p>Bayu memasangnya sekali di server, setelah folder <code>ops</code> terbaru disalin:</p>
+<pre>sudo adduser --disabled-password --gecos "" deploy
+sudo install -m 755 ~/ops/toko-deploy.sh \
+  /usr/local/sbin/toko-deploy
+sudo visudo -f /etc/sudoers.d/toko-deploy</pre>
+<p><code>visudo</code> memeriksa isinya sebelum menyimpan, sehingga salah ketik tidak mengunci <code>sudo</code>. Isinya satu baris. Tanda <code>\</code> menyambung baris yang panjang:</p>
+<pre>deploy ALL=(root) NOPASSWD: \
+  /usr/local/sbin/toko-deploy staging, \
+  /usr/local/sbin/toko-deploy production</pre>
+<p>Lalu tambahkan <code>deploy</code> ke baris <code>AllowUsers</code> di <code>/etc/ssh/sshd_config.d/00-toko.conf</code>, dan muat ulang SSH seperti di <a href="17-menyiapkan-server.html">pelajaran 17</a>. Terakhir, buat dua pasang kunci tanpa passphrase dan isi <code>authorized_keys</code> milik <code>deploy</code>:</p>
+<pre>restrict,command="sudo /usr/local/sbin/toko-deploy staging" ssh-ed25519 AAAA... pipeline-staging
+restrict,command="sudo /usr/local/sbin/toko-deploy production" ssh-ed25519 AAAA... pipeline-production</pre>
+<p><code>command</code> memaksa kunci itu hanya menjalankan satu perintah, apa pun yang diminta. <code>restrict</code> menutup terminal dan terowongan. Kami mencoba menyalahgunakan kunci staging:</p>
+<div class="scroll"><table>
+<tr><th>Yang dicoba dengan kunci staging</th><th>Hasil</th></tr>
+<tr><td>Mengirim <code>1.4.37;reboot</code> sebagai versi</td><td><code>Versi tidak sah.</code></td></tr>
+<tr><td>Menjalankan <code>cat /srv/toko/.env</code></td><td>Tidak dijalankan, dijawab <code>Versi tidak sah.</code></td></tr>
+<tr><td>Membuat terowongan ke halaman admin di 3002</td><td><code>administratively prohibited: open failed</code></td></tr>
+</table></div>
+<p>Jadi kalau kunci ini bocor, pencurinya hanya bisa memasang versi yang memang ada di registry kita, di staging. Tetap ganti kuncinya, tetapi tokonya aman. Salin isi file kunci rahasia ke GitHub Secrets, lalu hapus dari laptop.</p>
+<p>Isi <code>SERVER_HOST_KEY</code> diambil dari koneksi yang sudah kamu percaya, bukan dari internet: jalankan <code>cat /etc/ssh/ssh_host_ed25519_key.pub</code> di server, lalu tulis <code>203.0.113.10</code> di depannya.</p>
+<h4>Yang belum otomatis</h4>
+<ul>
+<li><b>Nama baru di <code>.env</code></b> tetap diisi orang, di kedua lingkungan, <b>sebelum</b> digabung. Kalau lupa, <code>release.sh</code> menolak dan pipeline merah di staging. Production tidak tersentuh.</li>
+<li><b>Perubahan <code>compose.yaml</code> dan skrip</b> masih disalin Bayu dengan tangan. Ini diselesaikan di <a href="../index.html#p49">Infrastructure as Code</a>.</li>
+<li><b>Perubahan tabel</b> punya langkah sendiri di <a href="../index.html#p23">Mengubah struktur tabel</a>.</li>
+</ul>
+<p>Staging sekarang dibiarkan menyala, supaya Sari bisa mencoba perubahan sebelum pembeli melihatnya. Bayu memeriksa sisa memori server lebih dulu, karena staging berbagi tempat dengan toko.</p>
+
+<h3 id="k-production">Persetujuan untuk production: satu tombol, satu orang</h3>
+<p>Persetujuan code review menjawab "apakah kodenya benar?". Persetujuan rilis menjawab pertanyaan lain: "apakah <b>sekarang</b> waktunya?". Mesin tidak tahu bahwa promo dimulai satu jam lagi, atau bahwa Dimas sebentar lagi pulang.</p>
+<p>Tombolnya adalah workflow kedua, <code>.github/workflows/release.yml</code>:</p>
+<pre>name: Production
+run-name: Production ${{ inputs.version }} oleh ${{ github.actor }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Versi yang sudah lulus staging, misalnya 1.4.37
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: production
+  cancel-in-progress: false
+
+jobs:
+  production:
+    if: contains(fromJSON(vars.RELEASERS), github.actor)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: production
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Rilis ke production
+        env:
+          VERSION: ${{ inputs.version }}
+          SERVER: ${{ vars.SERVER }}
+          SERVER_HOST_KEY: ${{ vars.SERVER_HOST_KEY }}
+          DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
+          REGISTRY_TOKEN: ${{ github.token }}
+        run: ops/deploy.sh "$VERSION"</pre>
+<p><code>workflow_dispatch</code> menambahkan tombol "Run workflow" di tab Actions. Orang mengisi nomor versi, dan <b>menekan tombol itulah persetujuannya</b>. Tidak ada image yang dibuat. Nama pemeriksaan di GitHub mencatat siapa merilis apa.</p>
+<p>Kami menjalankannya empat kali:</p>
+<div class="scroll"><table>
+<tr><th>Percobaan</th><th>Hasil</th></tr>
+<tr><td>Bayu merilis 1.4.36, yang tidak pernah lulus staging</td><td><code>1.4.36 belum lulus staging.</code></td></tr>
+<tr><td>Akun yang tidak ada di <code>RELEASERS</code></td><td>Job dilewati, server tidak dihubungi</td></tr>
+<tr><td>Bayu merilis 1.4.37</td><td><code>1.3.2 -&gt; 1.4.37 berhasil</code>, 13 detik</td></tr>
+<tr><td>Bayu mengisi 1.3.2</td><td><code>1.4.37 -&gt; 1.3.2 berhasil</code>, 13 detik</td></tr>
+</table></div>
+<p>Di setelan environment <code>production</code>, izinkan hanya branch <code>main</code>. Tanpa itu, orang bisa mengubah <code>release.yml</code> di branch-nya sendiri, menghapus baris <code>if</code>, lalu menjalankannya.</p>
+<h4>Siapa yang menekan?</h4>
+<p>Aturan 7 dari pelajaran 21 tetap berlaku: penulis perubahan ikut melihat hasilnya. Yang menekan adalah Dimas atau Bayu, setelah membaca <a href="18-rilis-dan-rollback.html#k-daftar">daftar periksa rilis</a>, dan ia menunggui satu jam sesudahnya. Pesanan "Uji rilis" lewat halaman toko juga tetap dibuat. Butir "test lulus" dan "staging lulus" tidak perlu diperiksa lagi, karena mesin yang menjaganya.</p>
+<p>Rilislah sering. Kalau 20 perubahan menunggu di staging dan production lalu rusak, ada 20 tersangka. Targetnya paling banyak beberapa perubahan per rilis, dari Selasa sampai Kamis pagi.</p>
+<p class="note"><b>Cara lain:</b> GitHub punya "Required reviewers" untuk environment. Pipeline berhenti dan menunggu orang tertentu menekan "Approve". Bentuknya lebih rapi, tetapi untuk repository tertutup hanya ada di paket Enterprise, $21 per orang. Untuk toko ini, tombol di atas sudah cukup.</p>
+<h4>Kapan boleh tanpa persetujuan?</h4>
+<p>Pertimbangkan continuous deployment kalau tiga hal ini sudah terbukti: hampir semua kerusakan tertangkap sebelum production, pemantauan memberi tahu dalam beberapa menit, dan rollback berjalan sendiri. Untuk alat internal yang tidak menyentuh uang, syaratnya bisa lebih longgar.</p>
+<div class="quote"><b>Bu Ratna <span>Pemilik toko</span></b>Silakan mesin yang mengepak dan menimbang. Tetapi yang memutuskan truk berangkat hari ini atau besok, tetap orang.</div>
+
+<h3 id="k-rollback">Rollback: tombol yang sama</h3>
+<p>Mundur berarti menjalankan <code>release.yml</code> dengan nomor sebelumnya. Karena image lama masih disimpan, tidak ada yang dibangun ulang, dan <code>check</code>, <code>test</code>, serta <code>image</code> tidak perlu diulang.</p>
+<ol>
+<li>Lihat versi sebelumnya di <code>releases.log</code>, atau di daftar pipeline "Production".</li>
+<li>Tekan "Run workflow", isi nomor itu.</li>
+<li>Buat pull request <code>git revert</code> untuk perubahan yang rusak.</li>
+</ol>
+<p><b>Jangan melewatkan langkah ketiga.</b> Rollback hanya mengganti yang berjalan. <code>main</code> masih berisi kode yang rusak, sehingga rilis berikutnya membawanya kembali.</p>
+<p>Batas "kapan mundur" dari <a href="18-rilis-dan-rollback.html#k-rollback">pelajaran 18</a> tidak berubah. Begitu juga batas kemampuannya: isi dan bentuk database tidak ikut mundur.</p>
+<h4>Kalau GitHub sedang mati</h4>
+<p>Jalan lama tetap ada. Bayu masuk ke server dan menjalankan <code>cd /srv/toko &amp;&amp; sudo ./release.sh 1.3.2</code>. Ini hanya berhasil kalau image-nya masih di server. Karena versi baru sekarang datang setiap hari, <b>"simpan tiga versi terakhir" berarti tiga versi terakhir yang pernah berjalan di production</b>, bukan tiga yang terbaru di staging. Baca <code>tail -3 /srv/toko/releases.log</code> sebelum menghapus image lama, dan hapus menurut nama.</p>
+<p>Saat pertama kali memasang pipeline, versi yang sedang berjalan belum tercatat di <code>passed.txt</code>. Tambahkan nomornya sekali dengan tangan, agar rollback pertama tidak ditolak.</p>
+
+<h3 id="k-library">Library yang rentan: lockfile, audit, dan pembaruan</h3>
+<p>Toko memakai kode orang lain lewat npm. Ada dua risiko yang berlawanan: memakai versi lama yang celahnya sudah diketahui, dan memakai versi baru yang ternyata disusupi. Karena itu perubahannya harus terlihat dan disengaja.</p>
+<h4>Lockfile dan npm ci</h4>
+<p><code>package.json</code> menyebut versi yang <b>boleh</b>, misalnya <code>^8.15.0</code>. <code>package-lock.json</code> mencatat versi yang <b>dipakai</b>, termasuk library milik library, beserta sidik jari isinya. Commit keduanya.</p>
+<div class="scroll"><table>
+<tr><th>Perintah</th><th>Yang dilakukan</th><th>Dipakai di</th></tr>
+<tr><td><code>npm install</code></td><td>Boleh mengubah lockfile</td><td>Laptop, saat sengaja menambah atau memperbarui</td></tr>
+<tr><td><code>npm ci</code></td><td>Memasang persis isi lockfile, dan gagal jika tidak cocok</td><td>Pipeline dan <code>Dockerfile</code></td></tr>
+</table></div>
+<p>Kami mengubah versi di <code>package.json</code> tanpa memperbarui lockfile:</p>
+<pre>$ npm ci
+npm error `npm ci` can only install packages when your
+package.json and package-lock.json ... are in sync.
+...
+npm error Invalid: lock file's pg@8.23.1 does not satisfy
+pg@8.22.0</pre>
+<p>Ini kegagalan yang baik. Tanpa itu, laptop dan production bisa memakai library yang berbeda. Kalau <code>Dockerfile</code> toko masih memakai <code>npm install</code>, ganti sekarang:</p>
+<pre>FROM node:24-alpine
+WORKDIR /app
+COPY package.json package-lock.json .npmrc ./
+RUN npm ci --omit=dev
+COPY src ./src
+USER node
+CMD ["node", "src/server.ts"]</pre>
+<p>Tambahkan juga file <code>.npmrc</code> di repository:</p>
+<pre>ignore-scripts=true
+min-release-age=3</pre>
+<p>Baris pertama melarang library menjalankan skrip saat dipasang. Itu jalan masuk yang sering dipakai library jahat. Library kita tetap berjalan tanpanya. Baris kedua membuat <code>npm install</code> menghindari versi yang umurnya kurang dari tiga hari, karena library yang disusupi sering ketahuan dalam waktu itu.</p>
+<h4>Memeriksa celah yang sudah diketahui</h4>
+<p><code>npm audit</code> mencocokkan lockfile dengan daftar celah. Kami memasang versi lama sebuah library untuk melihat hasilnya:</p>
+<pre>$ npm audit --audit-level=high
+ws  8.0.0 - 8.22.2
+Severity: high
+ws affected by a DoS when handling a request with many
+HTTP headers - https://github.com/advisories/GHSA-3h5v-...
+...
+fix available via `npm audit fix`
+1 high severity vulnerability</pre>
+<p>Exit code-nya 1, jadi step ini merah. <code>npm audit fix</code> menaikkannya ke versi yang aman, dan test memastikan toko masih jalan.</p>
+<p>Pemeriksaan ini sengaja diletakkan di workflow terpisah, <code>audit.yml</code>, dan <b>tidak</b> diwajibkan untuk menggabungkan:</p>
+<pre>name: Audit
+
+on:
+  schedule:
+    - cron: "17 1 * * 1-5" # 08.17 WIB, Senin sampai Jumat
+  pull_request:
+    paths: [package-lock.json]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: npm audit --audit-level=high</pre>
+<p>Alasannya: celah baru diumumkan kapan saja, tanpa ada yang mengubah kode. Kalau audit diwajibkan, semua pull request bisa mendadak terkunci pada Selasa pagi, termasuk perbaikan darurat. Dengan jadwal, tim tahu setiap pagi, lalu membuat tiket. GitHub mengirim kabar kegagalannya ke orang yang terakhir mengubah jadwal itu, jadi pastikan orangnya masih bekerja di sini.</p>
+<p>Tidak semua temuan sama mendesaknya. Tanyakan: apakah library itu ikut ke production, dan apakah bagian yang rentan dipanggil dengan data dari luar? Celah berat di jalur checkout diperbaiki hari itu. Celah di alat yang hanya dipakai di laptop bisa menunggu minggu depan.</p>
+<h4>Pembaruan yang datang sendiri</h4>
+<p><b>Dependabot</b> membuka pull request saat ada versi baru. Simpan setelannya di <code>.github/dependabot.yml</code>:</p>
+<pre>version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      minor:
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly</pre>
+<p>Pembaruan kecil dikumpulkan menjadi satu pull request seminggu, dan versi utama datang terpisah. Bagian kedua memperbarui hash action yang tadi kita kunci. Semua tetap lewat pipeline dan disetujui orang. Baca catatan rilisnya, terutama untuk versi utama.</p>
+
+<h3 id="k-flag">Feature flag: kode sudah dirilis, fitur belum menyala</h3>
+<p>Branch pendek berarti fitur besar masuk ke <code>main</code> sebelum selesai. Supaya pembeli tidak melihatnya, bungkus dengan <b>feature flag</b>: saklar yang memutuskan apakah sebuah fitur menyala. Dengan begitu, <b>merilis kode</b> dan <b>menyalakan fitur</b> menjadi dua keputusan terpisah.</p>
+<p>Contohnya lacak pesanan, tiket R6a dari <a href="20-memecah-dan-memprioritaskan-pekerjaan.html">pelajaran 20</a>. Saklarnya dibaca di <code>src/config.ts</code> bersama konfigurasi lain:</p>
+<pre>// Feature flag: "on" atau "off", bawaannya mati.
+function flag(name: string): boolean {
+  const value = process.env[name] || "off";
+  if (value !== "on" &amp;&amp; value !== "off") {
+    throw new Error(`${name} harus on atau off`);
+  }
+  return value === "on";
+}
+
+export const config = {
+  databaseUrl: required("DATABASE_URL"),
+  chatUrl: new URL(required("CHAT_URL")).href,
+  orderTracking: flag("ORDER_TRACKING"),
+};</pre>
+<p>Di <code>src/server.ts</code>, alamat barunya hanya dikenal jika saklarnya menyala:</p>
+<pre>if (config.orderTracking &amp;&amp; path === "/order-status") {
+  allow(request, response, "POST");
+  const lookup = parseStatusRequest(await readJson(request));
+  sendJson(response, 200, await findOrderStatus(lookup));
+  return;
+}</pre>
+<p>Dan satu baris di <code>ops/compose.yaml</code>, dengan nilai bawaan mati:</p>
+<pre>      ORDER_TRACKING: "${ORDER_TRACKING:-off}"</pre>
+<p>Kami merilis image 1.4.41 yang sama ke dua lingkungan. Hanya <code>.env</code> staging yang berisi <code>ORDER_TRACKING=on</code>:</p>
+<pre>staging     {"id":1042,"status":"pending_payment"}
+production  {"error":"Alamat tidak ditemukan",
+             "code":"not_found"}</pre>
+<p>Untuk menyalakannya di production, tambahkan baris itu ke <code>/srv/toko/.env</code>, lalu jalankan <code>sudo docker compose up -d --wait app</code>. Di server uji selesai dalam 13 detik, tanpa merilis versi baru. Mematikannya sama cepatnya.</p>
+<h4>Aturan memakainya</h4>
+<ul>
+<li><b>Periksa di server.</b> Menyembunyikan tombol di halaman saja tidak cukup, karena alamatnya masih bisa dipanggil langsung.</li>
+<li><b>Bawaannya mati.</b> Lupa mengisi berarti pembeli tidak melihat apa-apa, bukan melihat fitur setengah jadi.</li>
+<li><b>Uji dua keadaan.</b> Di pipeline kita, <code>image</code> mencoba keadaan mati seperti production, dan staging mencoba keadaan menyala.</li>
+<li><b>Flag tidak melindungi database.</b> Tabel yang diubah tetap berubah, walaupun fiturnya mati.</li>
+<li><b>Bukan tempat rahasia, dan bukan izin akses.</b> Siapa yang boleh melihat data diatur di <a href="37-data-sensitif-pelanggan.html">Data sensitif dan hak akses</a>.</li>
+</ul>
+<p>Menyimpan flag di <code>.env</code> berarti aplikasi harus menyala ulang untuk mengubahnya. Kalau toko perlu mengubahnya setiap jam, atau hanya untuk 5% pembeli, simpan di database atau pakai layanan khusus. Sekarang belum perlu.</p>
+<h4>Membersihkan flag</h4>
+<p>Setiap flag menggandakan keadaan yang mungkin. Tiga flag berarti delapan kombinasi, dan tidak ada yang menguji semuanya. Kode di cabang yang mati juga membusuk diam-diam. Martin Fowler mencatat perusahaan saham yang rugi $460 juta sebagai peringatan tentang flag yang tidak diurus.</p>
+<p>Karena itu, tiket untuk <b>menghapus</b> flag dibuat pada hari yang sama dengan flag-nya:</p>
+<div class="scroll"><table>
+<tr><th>Jenis</th><th>Umurnya</th><th>Contoh</th></tr>
+<tr><td><b>Flag rilis</b></td><td>Dihapus paling lambat dua minggu setelah menyala untuk semua pembeli</td><td><code>ORDER_TRACKING</code></td></tr>
+<tr><td><b>Saklar darurat</b></td><td>Tetap, tetapi sedikit dan dicatat, untuk mematikan bagian yang berat saat toko kewalahan</td><td><code>SHOW_SOLD_COUNT</code> di <a href="25-log-metrik-dan-p99.html">pelajaran 25</a></td></tr>
+</table></div>
+<p>Menghapusnya mudah kalau tempatnya sedikit. Cari namanya, buang <code>if</code>-nya tetapi pertahankan isinya, lalu hapus dari konfigurasi:</p>
+<pre>$ git grep -n -i "orderTracking\|ORDER_TRACKING"
+ops/compose.yaml:13:      ORDER_TRACKING: "${ORDER_TRACKING:-off}"
+src/config.ts:21:  orderTracking: flag("ORDER_TRACKING"),
+src/server.ts:51:  if (config.orderTracking &amp;&amp; path === "/order-status") {</pre>
+<p>Terakhir, hapus barisnya dari kedua <code>.env</code>, dan jangan memakai nama itu lagi untuk fitur lain. Batas tim: paling banyak tiga flag rilis pada satu waktu.</p>
+<div class="quote"><b>Dimas <span>Developer</span></b>Dulu saya menunggu fiturnya selesai baru berani menggabungkan. Sekarang yang belum selesai ikut dirilis, dan tidak ada yang tahu. Itu terasa aneh selama dua hari pertama.</div>
+
+<h3 id="k-latihan">Coba di laptop: dua branch hijau, gabungan merah</h3>
+<p>Kamu bisa mengalami Kasus ini sendiri, tanpa akun GitHub. Yang dibutuhkan: Docker, Git, dan folder <code>latihan-api</code> yang sudah selesai di <a href="14-red-green-refactor.html">pelajaran 14</a>. Tidak bisa menjalankannya? Baca saja perintah dan hasilnya.</p>
+<h4>1. Siapkan salinan dan pipeline kecil</h4>
+<pre>cd ~
+ls -d latihan-ci</pre>
+<p>Lanjutkan hanya jika jawabannya "No such file or directory". Kalau foldernya sudah ada, pakai nama lain di perintah berikut:</p>
+<pre>cp -R latihan-api latihan-ci &amp;&amp; cd latihan-ci
+printf 'node_modules\n' &gt; .gitignore
+docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
+  -v "$PWD":/app -w /app node:24-alpine npm install</pre>
+<p>Perintah terakhir juga membuat <code>package-lock.json</code>. Lalu buat <code>pipeline.sh</code> dengan <code>nano</code>:</p>
+<pre>#!/usr/bin/env bash
+# Pemeriksaan yang sama untuk setiap orang.
+# Berhenti di langkah pertama yang gagal.
+set -euo pipefail
+cd "$(dirname "$0")"
+
+node24() {
+  docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
+    -v "$PWD":/app -w /app node:24-alpine "$@"
+}
+
+echo "== Pasang"
+node24 npm ci --silent
+echo "== Tipe"
+node24 npm run --silent check
+echo "== Test dengan PostgreSQL"
+docker compose -p latihan-ci run --rm test
+echo "== LULUS"</pre>
+<p>Jalankan sekali di <code>main</code>:</p>
+<pre>chmod +x pipeline.sh
+git init -b main
+git add .
+git commit -m "Toko sebelum pipeline"
+./pipeline.sh</pre>
+<pre>== Pasang
+== Tipe
+== Test dengan PostgreSQL
+...
+ℹ tests 16
+ℹ pass 16
+ℹ fail 0
+...
+== LULUS</pre>
+<h4>2. Branch Dimas</h4>
+<pre>git switch -c price-detail</pre>
+<p>Di <code>src/orders/price.ts</code>, ubah <code>calculateTotal</code> seperti di <a href="#kasus">Kasus</a>: tambahkan <code>type Price</code>, ganti tipe hasilnya, dan ganti baris <code>return</code>. Pemakainya cukup disesuaikan dengan satu perintah:</p>
+<pre>perl -pi -e \
+  's/const total = calculateTotal/const { total } = calculateTotal/' \
+  src/orders/create-order.ts src/orders/price.test.ts
+./pipeline.sh
+git commit -am "Pisahkan belanja, potongan, dan total"</pre>
+<p>Hasilnya <code>pass 16</code>, lalu <code>== LULUS</code>.</p>
+<h4>3. Branch rekannya, mulai dari main yang lama</h4>
+<pre>git switch main
+git switch -c cod-limit</pre>
+<p>Buat <code>src/orders/cod.ts</code> seperti di Kasus, dan <code>src/orders/cod.test.ts</code>:</p>
+<pre>import assert from "node:assert/strict";
+import { test } from "node:test";
+import { codRejection } from "./cod.ts";
+
+test("COD tepat Rp500.000 boleh", () =&gt; {
+  // Belanja Rp555.556, dipotong 10%
+  const lines = [{ unitPrice: 555_556, quantity: 1 }];
+
+  assert.equal(codRejection(lines), null);
+});
+
+test("COD di atas Rp500.000 ditolak", () =&gt; {
+  // 10 Set pisau dapur, dipotong 10%: Rp1.350.000
+  const lines = [{ unitPrice: 150_000, quantity: 10 }];
+
+  assert.equal(
+    codRejection(lines),
+    "Bayar di tempat hanya sampai Rp500.000",
+  );
+});</pre>
+<pre>./pipeline.sh
+git add .
+git commit -m "Batasi COD sampai Rp500.000"</pre>
+<p>Hasilnya <code>pass 18</code>, lalu <code>== LULUS</code>. Kedua branch hijau.</p>
+<h4>4. Gabungkan keduanya</h4>
+<pre>git switch main
+git merge --no-ff -m "Gabungkan price-detail" price-detail
+git merge --no-ff -m "Gabungkan cod-limit" cod-limit
+./pipeline.sh</pre>
+<pre>Merge made by the 'ort' strategy.
+...
+== Pasang
+== Tipe
+src/orders/cod.ts(8,7): error TS2365: Operator '&gt;' cannot
+be applied to types 'Price' and 'number'.</pre>
+<p>Git berhasil menggabungkan tanpa conflict, dan <code>main</code> rusak. Inilah yang dijalankan pipeline untukmu, tetapi <b>sebelum</b> penggabungannya terjadi.</p>
+<h4>5. Hijaukan dulu, perbaiki kemudian</h4>
+<p><code>HEAD^</code> adalah commit sebelum yang terakhir, yaitu penggabungan <code>price-detail</code>. <code>-m 1</code> berarti "kembali ke isi <code>main</code> sebelum penggabungan itu":</p>
+<pre>git revert --no-edit -m 1 HEAD^
+./pipeline.sh</pre>
+<pre>[main 6e9d7d7] Revert "Gabungkan price-detail"
+...
+ℹ pass 18
+ℹ fail 0
+...
+== LULUS</pre>
+<p>Ingin melanjutkan? Buat branch baru, dan kerjakan lagi keinginan Dimas dengan <code>priceSummary</code> dari bagian <a href="#k-branch">Branch pendek</a>.</p>
+<h4>6. Bersihkan</h4>
+<pre>docker compose -p latihan-ci --profile test down -v</pre>
+<p>Perintah itu hanya menghapus container dan jaringan latihan ini. Folder <code>latihan-ci</code> boleh dihapus lewat pengelola file. <code>latihan-api</code> tidak berubah.</p>
+<h4>Kalau hasilmu berbeda</h4>
+<ul>
+<li><b>"npm ci can only install..."</b>: <code>package-lock.json</code> belum dibuat. Ulangi <code>npm install</code> di langkah 1.</li>
+<li><b>"no such service: test"</b>: folder <code>latihan-api</code>-mu belum sampai akhir pelajaran 14.</li>
+<li><b>"Please tell me who you are"</b>: isi nama dan email Git seperti di <a href="02-git.html">pelajaran 2</a>.</li>
+<li><b>Langkah 2 merah dengan TS2365 atau TS2322</b>: ada pemakai <code>calculateTotal</code> yang belum disesuaikan, atau baris <code>return</code> belum diganti.</li>
+<li><b>Langkah 4 tetap hijau</b>: branch <code>cod-limit</code> mungkin dibuat dari <code>price-detail</code>, bukan dari <code>main</code>.</li>
+<li><b>"Permission denied"</b>: <code>chmod +x</code> terlewat.</li>
+</ul>
+
+<h3 id="k-hasil">Kembali ke Kasus: Selasa dengan cara baru</h3>
+<div class="scroll"><table>
+<tr><th></th><th>Selasa itu</th><th>Dengan pipeline</th></tr>
+<tr><td>Gabungan dua perubahan</td><td>Tidak pernah diuji</td><td>Diuji sebelum tombol "Merge" terbuka</td></tr>
+<tr><td>Kesalahan COD ditemukan oleh</td><td>Kurir, dua hari kemudian</td><td><code>check</code> dan <code>test</code>, dalam hitungan menit</td></tr>
+<tr><td>Branch barumu</td><td>Merah sejak awal</td><td>Dimulai dari <code>main</code> yang hijau</td></tr>
+<tr><td>Membuat dan mengirim image</td><td>Dimas, dari laptopnya</td><td>Mesin, satu kali</td></tr>
+<tr><td>Staging</td><td>Kalau ada yang ingat</td><td>Setiap penggabungan</td></tr>
+<tr><td>Rilis dan rollback production</td><td>Masuk ke server, satu perintah</td><td>Satu tombol, 13 detik di server uji</td></tr>
+<tr><td>Biaya tambahan per bulan</td><td>Tidak ada</td><td>Sekitar Rp369 ribu</td></tr>
+</table></div>
+<p>Pertanyaan Bayu, "apa yang menjaga main kalau kita semua sibuk?", sudah dijawab di <a href="#k-lindungi">Melindungi main</a>. Yang tetap menjadi tugas orang: membaca kode, memutuskan waktu rilis, dan melihat hasilnya.</p>
+<p>Bu Ratna menukar Rp369 ribu sebulan dengan satu paket seperti Kamis itu, yang nilainya Rp1.350.000. Ia setuju, dengan satu syarat: tagihannya dilihat lagi setelah tiga bulan.</p>
+<p>Pipeline ini belum bisa mengubah tabel dengan aman. Kalau kolomnya berganti nama, aplikasi lama dan baru tidak bisa memakai database yang sama. Itu pelajaran berikutnya.</p>
+<p class="note"><b>Tentang uji ini</b>: file workflow di halaman ini dijalankan di satu laptop dengan <code>act</code>, registry sendiri, dan server uji berupa container Ubuntu 26.04. Alamat registry dan tokennya diganti untuk uji. Yang <b>tidak</b> bisa kami coba tanpa repository GitHub sungguhan: perlindungan <code>main</code>, tombol "Run workflow" dan "Update branch", batas environment, <code>ghcr.io</code>, cache antar-pipeline, jadwal, dan Dependabot. Bagian itu mengikuti dokumentasi GitHub.</p>
+<details class="ref"><summary>Rujukan bagian ini</summary><p class="note">Arti CI, delivery, deployment, build sepuluh menit, dan semantic conflict: <a href="https://martinfowler.com/articles/continuousIntegration.html">Martin Fowler, Continuous Integration</a>. Umur branch: <a href="https://dora.dev/capabilities/trunk-based-development/">DORA, Trunk-based development</a>. Image dibuat sekali: <a href="https://martinfowler.com/bliki/DeploymentPipeline.html">Martin Fowler, Deployment Pipeline</a>. Susunan file workflow: <a href="https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax">GitHub, Workflow syntax</a>. Hasil gabungan yang diuji, <code>workflow_dispatch</code>, dan kabar jadwal: <a href="https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows">Events that trigger workflows</a>. Aturan biome: <a href="https://biomejs.dev/linter/rules/no-floating-promises/">Biome, noFloatingPromises</a>. Database di pipeline: <a href="https://docs.github.com/en/actions/tutorials/use-containerized-services/create-postgresql-service-containers">GitHub, PostgreSQL service containers</a>. Perlindungan branch: <a href="https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches">About protected branches</a>. Pemeriksaan yang dilewati: <a href="https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/collaborating-on-repositories-with-code-quality-features/troubleshooting-required-status-checks">Troubleshooting required status checks</a>. Hash commit, script injection, dan izin: <a href="https://docs.github.com/en/actions/reference/security/secure-use">GitHub, Secure use reference</a>. Environment dan "Required reviewers": <a href="https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments">Deployments and environments</a>. Isi paket: <a href="https://docs.github.com/en/get-started/learning-about-github/githubs-plans">GitHub's plans</a>, harganya di <a href="https://github.com/pricing">halaman harga</a>, dan menitnya di <a href="https://docs.github.com/en/billing/concepts/product-billing/github-actions">GitHub Actions billing</a>. Registry: <a href="https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry">Working with the Container registry</a>. <code>restrict</code> dan <code>command</code>: <a href="https://man.openbsd.org/sshd.8">sshd, AUTHORIZED_KEYS FILE FORMAT</a>. Lockfile: <a href="https://docs.npmjs.com/cli/v11/commands/npm-ci">npm ci</a> dan <a href="https://docs.npmjs.com/cli/v11/commands/npm-audit">npm audit</a>. <code>ignore-scripts</code> dan <code>min-release-age</code>: <a href="https://docs.npmjs.com/cli/v11/using-npm/config">npm, config</a>. Pembaruan otomatis: <a href="https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference">Dependabot options</a>. Jenis flag, membersihkannya, dan kerugian $460 juta: <a href="https://martinfowler.com/articles/feature-toggles.html">Feature Toggles</a>. Menjalankan workflow di laptop: <a href="https://nektosact.com/">act</a>.</p></details>
+</section>
+
+<section id="kuis"><h2>Kuis</h2>
+<script type="application/json">
+[
+["Mengapa batas COD tidak bekerja, padahal test kedua branch hijau?",["Gabungan keduanya tidak pernah diuji","Rekan Dimas lupa menulis test","Git membuang salah satu perubahan"],0,"Masing-masing benar sendiri. Setelah digabung, calculateTotal mengembalikan object, dan object > 500000 selalu false."],
+["Apa itu conflict tersembunyi (semantic conflict)?",["Dua orang mengubah baris yang sama","Dua perubahan benar, tetapi salah setelah digabung","Pull request yang belum disetujui"],1,"Git hanya melihat baris yang bertabrakan, bukan arti kodenya, jadi tidak ada peringatan."],
+["Apa kelemahan utama \"tiap orang menjalankan test sendiri\"?",["Test di laptop selalu lebih lambat","Laptop tidak bisa menjalankan PostgreSQL","Bergantung pada ingatan, dan tidak menguji gabungan"],2,"Dimas dan rekannya sudah melakukannya, dan kesalahannya tetap lolos."],
+["Apa beda continuous delivery dan continuous deployment?",["Delivery: orang memutuskan kapan rilis","Delivery: hanya untuk aplikasi HP","Delivery: tanpa test otomatis"],0,"Pada delivery, main selalu bisa dirilis. Pada deployment, setiap yang lulus langsung dirilis."],
+["Tim punya pipeline lengkap, tetapi menggabungkan sebulan sekali. Apakah itu CI?",["Ya, karena test-nya otomatis","Belum, karena jarang digabung","Ya, asalkan pipeline-nya hijau"],1,"CI adalah kebiasaan sering menggabungkan. Alatnya hanya membantu."],
+["Bagaimana Dimas sebaiknya mengubah calculateTotal yang dipakai banyak orang?",["Di branch panjang sampai semua selesai","Langsung di main pada malam hari","Tambah priceSummary, fungsi lama tetap sama"],2,"Tambah dulu, ganti belakangan. Pemakai lama dan yang belum ia ketahui tidak ikut rusak."],
+["Apa kelebihan runner yang selalu baru?",["Yang hanya ada di laptop seseorang tidak ikut","Test tidak perlu database","Kode tidak perlu diunduh"],0,"File yang lupa di-commit atau environment variable di satu laptop langsung ketahuan."],
+["await di depan createOrder terlupa. Siapa yang menemukannya?",["Pemeriksaan tipe","Lint","Format"],1,"tsc lulus. Aturan noFloatingPromises di lint yang melaporkannya."],
+["Mengapa pipeline memakai format:check, bukan format?",["Agar tidak mengubah kode yang sudah disetujui","Agar hanya file test yang diperiksa","Agar npm ci bisa dilewati"],0,"Pipeline hanya memeriksa. Yang merapikan adalah penulisnya, sebelum meminta review."],
+["Kapan sebaiknya seluruh kode lama dirapikan formatnya?",["Sedikit demi sedikit di setiap fitur","Di satu pull request khusus","Tepat sebelum rilis production"],1,"Kalau dicampur, perubahan penting tenggelam di antara ratusan baris spasi."],
+["Mengapa pipeline menjalankan docker compose run --rm test?",["Agar test unit dilewati","Agar data production bisa dipakai","Agar sama dengan perintah di laptop"],2,"Kalau merah, kamu bisa mengulangnya di laptop dengan satu perintah."],
+["Data apa yang dipakai PostgreSQL di pipeline?",["Skema kosong dan data karangan","Salinan pesanan minggu lalu","Backup tanpa nomor HP"],0,"Database dibuat baru dan dibuang setiap kali. Data pembeli tidak boleh ada di pipeline."],
+["Dua pull request hijau dibuka bersamaan. Setelan mana yang memaksa gabungan terakhir diuji?",["Require approvals","Require conversation resolution","Require branches to be up to date"],2,"Setelah yang pertama masuk, yang kedua harus mengambil main terbaru dan diuji lagi."],
+["Mengapa check, test, dan image semuanya diwajibkan, bukan hanya image?",["Job yang dilewati dianggap lulus","GitHub meminta minimal tiga","Agar pipeline lebih cepat"],0,"Jika check merah, image dilewati, dan GitHub tidak menahannya."],
+["main merah, dan penyebabnya belum jelas setelah 10 menit. Apa yang dilakukan?",["Menekan Re-run sampai hijau","Membatalkan perubahan dengan git revert","Melewati test yang gagal"],1,"Hijaukan dulu, karena semua branch baru mewarisi kerusakannya. Perbaiki dengan tenang di branch."],
+["Pipeline merah, lalu hijau setelah diulang tanpa perubahan. Apa artinya?",["Masalahnya sudah selesai","GitHub sedang sibuk","Ada test yang kadang gagal"],2,"Buat tiketnya hari itu. Tim yang terbiasa mengulang akan mengabaikan merah yang sungguhan."],
+["Apa yang disimpan oleh cache: npm?",["File yang pernah diunduh npm","Hasil test terakhir","Rahasia untuk job berikutnya"],0,"Isinya tetap dicocokkan dengan lockfile. Tanpa cache, pipeline lebih lambat tetapi hasilnya sama."],
+["Mengapa image tidak dibuat ulang untuk production?",["Registry hanya menerima satu image","Yang dirilis harus sama dengan yang dicoba","Production tidak memakai Docker"],1,"Dibuat ulang, isinya bisa berbeda walaupun kodenya sama, misalnya karena image dasarnya baru."],
+["Container berjalan dari toko-app:1.4.37. Bagaimana menemukan commit asalnya?",["Menebak dari tanggal rilis","Mencari tag Git v1.4.37","Membaca label revision di image"],2,"Pipeline mencatat commit di label org.opencontainers.image.revision."],
+["Mengapa try-image.sh memesan satu barang, bukan hanya memanggil /health?",["Agar stok berkurang","Agar kerusakan checkout ketahuan","Agar database terisi"],1,"Kesalahan seperti di pelajaran 18 lulus health check, tetapi gagal pada pesanan lengkap."],
+["GitHub menampilkan rahasia sebagai ***. Apakah aman mencetaknya?",["Ya, semua bentuknya disamarkan","Ya, asalkan log dihapus","Tidak, setelah diubah bentuknya bisa terbaca"],2,"Kunci yang diubah ke base64 muncul utuh di log uji kami."],
+["Mengapa action dikunci ke hash commit, bukan tag v7?",["Hash lebih cepat diunduh","Tag tidak bisa dipakai di GitHub","Tag bisa diarahkan ke kode lain"],2,"Kalau pemiliknya dibajak, tag yang sama bisa berisi kode jahat. Hash selalu menunjuk isi yang sama."],
+["Bagaimana memakai judul pull request di dalam run dengan aman?",["Lewat env, lalu $TITLE","Langsung dengan ${{ }}","Dengan menambah tanda kutip"],0,"Ditempel langsung, judul bisa berisi perintah yang ikut dijalankan."],
+["Kunci deploy staging bocor. Apa yang bisa dilakukan pencurinya?",["Membaca .env production","Meminta rilis versi kita ke staging","Membuka halaman admin"],1,"command dan restrict di authorized_keys membatasi kunci itu ke satu perintah."],
+["Mengapa DB_PASSWORD tidak disimpan di GitHub Secrets?",["Pipeline tidak membutuhkannya","GitHub menolak password","Password database bukan rahasia"],0,"Nilainya tetap di .env di server. Yang tidak dimiliki pipeline tidak bisa bocor dari pipeline."],
+["Apa yang diputuskan orang saat menekan tombol rilis production?",["Apakah test sudah lulus","Apakah image perlu dibuat lagi","Apakah sekarang waktu yang tepat"],2,"Mesin sudah menjaga test dan staging. Mesin tidak tahu ada promo satu jam lagi."],
+["Bayu mengisi versi yang belum lulus staging. Apa yang terjadi?",["Versi itu dirilis dengan peringatan","Server menolaknya","Pipeline membuat image baru"],1,"toko-deploy mencocokkannya dengan passed.txt sebelum menyentuh production."],
+["Production sudah di-rollback. Mengapa main juga perlu di-revert?",["Agar image lama terhapus","Agar rilis berikutnya tidak membawa kerusakannya","Agar database ikut mundur"],1,"Rollback hanya mengganti yang berjalan. Kode yang rusak masih ada di main."],
+["Apa beda npm ci dan npm install di pipeline?",["npm ci memasang persis isi lockfile","npm ci selalu mengambil versi terbaru","npm ci hanya untuk Windows"],0,"Jika package.json dan lockfile tidak cocok, npm ci gagal, bukan diam-diam memilih versi lain."],
+["Mengapa npm audit tidak diwajibkan untuk menggabungkan?",["Hasilnya selalu salah","Celah baru bisa mendadak mengunci semua pull request","npm audit butuh database"],1,"Celah diumumkan tanpa ada yang mengubah kode. Jadwal pagi memberi tahu tanpa menahan perbaikan darurat."],
+["Apa gunanya feature flag?",["Mempercepat pipeline","Mengatur izin membaca data","Merilis kode tanpa menyalakan fiturnya"],2,"Kode setengah jadi bisa masuk main tanpa branch panjang, dan fiturnya dinyalakan belakangan."],
+["Tombol fitur disembunyikan di halaman, tetapi server tidak memeriksa flag. Apa masalahnya?",["Alamatnya masih bisa dipanggil langsung","Halaman menjadi lebih lambat","Flag tidak bisa dimatikan"],0,"Halaman bisa dilewati. Yang menentukan harus server."],
+["Kapan tiket untuk menghapus flag rilis dibuat?",["Setelah ada yang mengeluh","Bersamaan dengan flag-nya","Saat jumlahnya lebih dari sepuluh"],1,"Flag yang tertinggal menggandakan keadaan yang harus diuji, dan mudah dilupakan setelah fiturnya jalan."],
+["Ulangan pelajaran 14: Mengapa test integrasi memakai PostgreSQL sungguhan?",["Tiruan tidak menjalankan aturan tabel","Tiruan lebih lambat","Tiruan butuh internet"],0,"Tiruan menerima total nol rupiah, sedangkan database sungguhan menolaknya lewat CHECK."],
+["Ulangan pelajaran 14: Ada bug yang lolos. Apa langkah pertama sebelum memperbaikinya?",["Menghapus test yang lama","Menulis ulang seluruh file","Menulis test yang gagal karena bug itu"],2,"Test merah membuktikan bug-nya tertangkap, dan mencegahnya kembali."],
+["Ulangan pelajaran 18: Apakah nomor versi yang rusak boleh dipakai lagi untuk perbaikannya?",["Boleh, jika belum ada yang tahu","Tidak, perbaikannya memakai nomor baru","Boleh, setelah image lama dihapus"],1,"Satu nomor selalu berarti satu isi. Kalau ditimpa, tidak ada versi untuk dituju saat mundur."],
+["Ulangan pelajaran 18: Apa yang tidak ikut kembali saat rollback?",["Isi database","Nomor versi aplikasi","Kode di dalam image"],0,"Aplikasi disimpan per versi, sedangkan database hanya satu dan terus diisi."],
+["Ulangan pelajaran 21: Pipeline hijau. Apakah orang masih perlu membaca pull request?",["Tidak, mesin sudah memeriksa","Hanya jika lebih dari 200 baris","Ya, untuk mencocokkan dengan yang diminta"],2,"Mesin memeriksa yang pasti. Apakah aturannya benar dan memang diminta, itu dijawab orang."],
+["Ulangan pelajaran 21: Mengapa pull request dibuat kecil?",["Agar pipeline tidak perlu berjalan","Agar pemeriksa sungguh bisa membacanya","Agar tidak perlu deskripsi"],1,"Perubahan besar cenderung disetujui tanpa dibaca, dan lebih lama menunggu untuk digabung."]
+]
+</script>
+</section>
+
+<section id="sumber"><h2>Sumber dan lanjutan</h2>
+<p>Mulai dari <a href="https://martinfowler.com/articles/continuousIntegration.html">Martin Fowler, Continuous Integration</a>. Tulisan itu menjelaskan mengapa menggabungkan lebih sering justru mengurangi rasa sakitnya. Lanjutkan ke <a href="https://docs.github.com/en/actions/get-started/understand-github-actions">GitHub, Understanding GitHub Actions</a> untuk istilah workflow, job, dan runner. Sebelum menyimpan rahasia pertama, baca <a href="https://docs.github.com/en/actions/reference/security/secure-use">Secure use reference</a>. Untuk flag, baca <a href="https://martinfowler.com/articles/feature-toggles.html">Feature Toggles</a>. Semuanya gratis dan berbahasa Inggris.</p>
+<p>Langkah rilis dan rollback halaman ini diringkas di Lembar Ringkasan <a href="../index.html#l9">Rilis dan perubahan tabel</a>.</p>
+<p>Pelajaran berikutnya, <a href="../index.html#p23">Mengubah struktur tabel</a>, memakai pipeline ini saat sebuah kolom harus berganti nama tanpa merusak aplikasi versi lama.</p>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+<nav class="pager" aria-label="Pindah pelajaran">
+<a href="21-code-review.html"><span>Sebelumnya</span>21. Code review</a>
+<a href="../index.html#p23"><span>Berikutnya</span>23. Mengubah struktur tabel</a>
+</nav>
+</div>
+</article>
+</body>
+</html>

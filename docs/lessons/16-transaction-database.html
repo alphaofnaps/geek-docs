@@ -317,7 +317,7 @@ ROLLBACK;</pre>
 <li><b>Barisnya harus ada.</b> Tidak ada yang terkunci kalau hasilnya nol baris.</li>
 </ul>
 <p>Untuk stok, <code>FOR UPDATE</code> juga benar: di uji 20 pembeli, hanya satu yang lolos. Namun <code>UPDATE</code> bersyarat mencapai hal yang sama dengan satu perintah.</p>
-<p class="note"><b>Tidak mau menunggu?</b> Tambahkan <code>NOWAIT</code> untuk langsung mendapat error jika barisnya terkunci, atau <code>SKIP LOCKED</code> untuk melewatinya. Yang kedua berguna untuk antrean pekerjaan di <a href="../index.html#p42">pelajaran 42</a>.</p>
+<p class="note"><b>Tidak mau menunggu?</b> Tambahkan <code>NOWAIT</code> untuk langsung mendapat error jika barisnya terkunci, atau <code>SKIP LOCKED</code> untuk melewatinya. Yang kedua berguna untuk antrean pekerjaan di <a href="42-tabel-antrean-di-postgresql.html">pelajaran 42</a>.</p>
 
 <h3 id="k-level">Isolation level: apa yang terlihat dari transaction lain?</h3>
 <p><b>Isolation level</b> menentukan seberapa terpisah sebuah transaction dari yang berjalan bersamaan. Bawaan PostgreSQL adalah <b>Read Committed</b>:</p>
@@ -431,7 +431,7 @@ CONTEXT:  while updating tuple (0,19) in relation "stock"</pre>
 <ol>
 <li>Periksa isian dan siapkan semua data <b>sebelum</b> <code>BEGIN</code>.</li>
 <li>Di dalam transaction, hanya jalankan query.</li>
-<li>Panggil layanan luar <b>setelah</b> <code>COMMIT</code>. Bagaimana jika aplikasi mati tepat di antara keduanya? Pelajaran <a href="../index.html#p42">42</a> menyimpannya sebagai tugas di dalam transaction yang sama.</li>
+<li>Panggil layanan luar <b>setelah</b> <code>COMMIT</code>. Bagaimana jika aplikasi mati tepat di antara keduanya? Pelajaran <a href="42-tabel-antrean-di-postgresql.html">42</a> menyimpannya sebagai tugas di dalam transaction yang sama.</li>
 </ol>
 <h4>Menemukan transaction yang tertinggal</h4>
 <p>Penyebab yang sering terjadi adalah <code>psql</code> yang ditinggalkan setelah <code>BEGIN</code>. Tandanya: satu perintah sederhana tidak kunjung selesai. Cari siapa yang menahannya dari terminal lain:</p>

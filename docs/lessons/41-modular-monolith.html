@@ -426,7 +426,7 @@ BARU   warehouse/picking-list.ts: memakai tabel orders milik ordering
 <p>Sembilan pelanggaran, enam di antaranya di dalam query. Setelah semuanya diperbaiki dengan cara di halaman ini, hasilnya <code>0 pelanggaran baru, 0 yang lama</code>. Kalau seseorang memberi Pembayaran izin memakai Pesanan, lingkarannya langsung terlihat:</p>
 <pre>BARU   modules.ts: lingkaran ordering -&gt; payment -&gt; ordering</pre>
 <h4>Pasang di CI</h4>
-<p><b>CI</b> (continuous integration) menjalankan pemeriksaan untuk setiap pull request, dan perubahan yang gagal tidak bisa digabung. Cara kerjanya dibahas di <a href="../index.html#p22">pelajaran 22</a>. Toko sudah menjalankan <code>npm run check</code> di sana, jadi cukup tambahkan satu perintah di <code>package.json</code>:</p>
+<p><b>CI</b> (continuous integration) menjalankan pemeriksaan untuk setiap pull request, dan perubahan yang gagal tidak bisa digabung. Cara kerjanya dibahas di <a href="22-ci-cd.html">pelajaran 22</a>. Toko sudah menjalankan <code>npm run check</code> di sana, jadi cukup tambahkan satu perintah di <code>package.json</code>:</p>
 <pre>"check": "tsc &amp;&amp; node tools/check-boundaries.ts"</pre>
 <p>Skripnya keluar dengan exit code 1 jika ada pelanggaran, dan itulah yang membuat CI berhenti.</p>
 <h4>Yang tidak terlihat oleh pemeriksa</h4>
@@ -509,9 +509,9 @@ export async function catchUpPickingItems() {
     await addPickingItems(orderId, items);
   }
 }</pre>
-<p>Fungsi ini boleh dijalankan berulang kali, karena <code>addPickingItems</code> memakai <code>ON CONFLICT DO NOTHING</code>. Kami menghapus isi tabelnya, menjalankannya dua kali, dan tiap barang muncul satu kali. Cara menyimpan event agar tidak hilang ada di <a href="../index.html#p42">pelajaran 42</a>.</p>
+<p>Fungsi ini boleh dijalankan berulang kali, karena <code>addPickingItems</code> memakai <code>ON CONFLICT DO NOTHING</code>. Kami menghapus isi tabelnya, menjalankannya dua kali, dan tiap barang muncul satu kali. Cara menyimpan event agar tidak hilang ada di <a href="42-tabel-antrean-di-postgresql.html">pelajaran 42</a>.</p>
 <h4>Satu pengecualian yang tertulis</h4>
-<p>Pembatalan dan pengembalian dana harus tersimpan bersama, atau tidak sama sekali. Karena itu <code>refundInFull</code> menerima <code>client</code> milik transaction Pesanan. Ini membocorkan sedikit urusan database lewat pintu, dan hanya mungkin karena keduanya satu aplikasi dan satu database. Kami menerimanya, menuliskannya di komentar, dan membatasinya pada satu fungsi. Setelah <a href="../index.html#p42">pelajaran 42</a>, pengecualian ini bisa diganti event.</p>
+<p>Pembatalan dan pengembalian dana harus tersimpan bersama, atau tidak sama sekali. Karena itu <code>refundInFull</code> menerima <code>client</code> milik transaction Pesanan. Ini membocorkan sedikit urusan database lewat pintu, dan hanya mungkin karena keduanya satu aplikasi dan satu database. Kami menerimanya, menuliskannya di komentar, dan membatasinya pada satu fungsi. Setelah <a href="42-tabel-antrean-di-postgresql.html">pelajaran 42</a>, pengecualian ini bisa diganti event.</p>
 <h3 id="k-skema">Skema database per modul</h3>
 <p>Pemeriksa kode hanya melihat file di repo. Database bisa menjaga dari sisi lain. <b>Skema</b> di PostgreSQL adalah folder untuk tabel. Selama ini semua tabel toko ada di skema bawaan bernama <code>public</code>. Sekarang tiap modul mendapat skema sendiri:</p>
 <pre>CREATE SCHEMA catalog;
@@ -702,7 +702,7 @@ BARU   finance/report.ts: memakai tabel stored_items milik warehouse
 <li>Semua modul memakai versi Node.js dan library yang sama.</li>
 <li>Satu modul tidak bisa diberi server lebih banyak sendirian.</li>
 </ul>
-<p>Sebagian masih bisa diringankan tanpa memecah aplikasi: rilis lebih sering dengan isi lebih sedikit, dan sembunyikan fitur yang belum siap di balik <a href="../index.html#p22">feature flag</a>. Rilis yang benar-benar terpisah membutuhkan aplikasi yang terpisah, dengan harga yang tidak kecil. Pertimbangannya ada di <a href="../index.html#p44">pelajaran 44</a>.</p>
+<p>Sebagian masih bisa diringankan tanpa memecah aplikasi: rilis lebih sering dengan isi lebih sedikit, dan sembunyikan fitur yang belum siap di balik <a href="22-ci-cd.html">feature flag</a>. Rilis yang benar-benar terpisah membutuhkan aplikasi yang terpisah, dengan harga yang tidak kecil. Pertimbangannya ada di <a href="../index.html#p44">pelajaran 44</a>.</p>
 <p>Jawaban untuk Dimas: usulnya tidak salah, hanya belum waktunya. Modul dengan pintu yang jelas, tabel sendiri, dan arah yang rapi adalah persiapan yang tetap berguna, baik nanti dipisah maupun tidak. Kalau batasnya salah, sekarang kita cukup memindahkan folder.</p>
 <div class="quote"><b>Bayu <span>DevOps</span></b>Satu aplikasi berarti satu log, satu rilis, dan satu hal yang harus hidup. Selama itu masih cukup, saya tidur lebih nyenyak.</div>
 <h3 id="k-perlu">Kapan belum perlu</h3>
@@ -787,12 +787,12 @@ BARU   finance/report.ts: memakai tabel stored_items milik warehouse
 </section>
 <section id="sumber"><h2>Sumber dan lanjutan</h2>
 <p>Mulai dari <a href="https://shopify.engineering/deconstructing-monolith-designing-software-maximizes-developer-productivity">Shopify, Deconstructing the Monolith</a>, cerita toko online besar yang memilih menata ulang satu aplikasinya. Setelah itu baca <a href="https://www.kamilgrzybek.com/blog/posts/modular-monolith-primer">Kamil Grzybek, Modular Monolith: A Primer</a> untuk pengertiannya langkah demi langkah. Keduanya berbahasa Inggris.</p>
-<p>Event yang tidak boleh hilang dibahas di <a href="../index.html#p42">pelajaran 42</a>. Kapan satu modul pantas menjadi aplikasi sendiri dijawab di <a href="../index.html#p44">pelajaran 44</a>.</p>
+<p>Event yang tidak boleh hilang dibahas di <a href="42-tabel-antrean-di-postgresql.html">pelajaran 42</a>. Kapan satu modul pantas menjadi aplikasi sendiri dijawab di <a href="../index.html#p44">pelajaran 44</a>.</p>
 </section>
 <p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
 <nav class="pager" aria-label="Pindah pelajaran">
 <a href="40-domain-driven-design-2.html"><span>Sebelumnya</span>40. Domain-Driven Design 2: aggregate</a>
-<a href="../index.html#p42"><span>Berikutnya</span>42. Tabel antrean di PostgreSQL</a>
+<a href="42-tabel-antrean-di-postgresql.html"><span>Berikutnya</span>42. Tabel antrean di PostgreSQL</a>
 </nav>
 </div>
 </article>
