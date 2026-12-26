@@ -443,6 +443,7 @@ export async function consume(
     log("info", "consumer_stopping", { queue });
     await channel.cancel(consumerTag);   // jangan kirim lagi
     await Promise.all(running);          // selesaikan yang ada
+    await channel.close();               // pastikan ack sampai
     await connection.close();
     process.exit(0);
   }
@@ -463,6 +464,7 @@ function parse(content: Buffer): OrderMessage {
   return message;
 }</pre>
 <p><code>PermanentError</code> berasal dari pelajaran 42: kegagalan yang tidak berubah walaupun diulang. Saat menerima <code>SIGTERM</code>, consumer berhenti meminta pesan, menyelesaikan yang sedang dipegang, lalu keluar. Dalam uji kami, email yang butuh 4 detik tetap selesai setelah sinyal itu datang.</p>
+<p><b>Tutup channel sebelum koneksi.</b> <code>ack</code> juga hanya menaruh data di koneksi, tanpa menunggu jawaban. Dalam uji kami, menutup koneksi tepat setelah <code>ack</code> membuat <code>ack</code> terakhir hilang, dan pesan yang sudah selesai kembali ke queue. <code>channel.close()</code> menunggu RabbitMQ memproses semuanya dulu. Dengan baris itu, tidak ada pesan yang kembali.</p>
 <p>Consumer email menjadi sangat pendek, <code>src/consumers/email.ts</code>:</p>
 <pre>import { sendOrderEmail } from "../emails/order-email.ts";
 import { consume } from "../messaging/index.ts";
@@ -559,6 +561,7 @@ for (let i = 0; i &lt; messageCount; i++) {
   channel.ack(dead);                     // baru hapus dari .dead
 }
 console.log(`${messageCount} pesan dikembalikan ke ${queue}`);
+await channel.close();                   // pastikan ack sampai
 await connection.close();</pre>
 <p>Pesan dikirim langsung ke satu queue lewat default exchange, bukan ke <code>shop.events</code>. Kalau dikirim ke exchange, penerima lain yang sudah berhasil akan mendapatnya lagi. Jumlahnya dibatasi di awal, karena pesan yang masih rusak akan kembali ke <code>.dead</code> dan perulangannya tidak pernah selesai.</p>
 
@@ -934,6 +937,8 @@ rm -r 43-rabbitmq</pre>
 <ul>
 <li><b><code>mkdir: 43-rabbitmq: File exists</code></b> (di sebagian Linux: <code>mkdir: cannot create directory '43-rabbitmq': File exists</code>): folder itu sudah ada, jadi tidak ada yang diunduh atau diubah. Ganti nama yang lama dengan <code>mv 43-rabbitmq 43-rabbitmq-lama</code>, lalu ulangi langkah 1.</li>
 <li><b>Unduhan gagal atau terputus</b>: foldernya telanjur dibuat, tetapi kosong atau tidak lengkap. Jalankan <code>cd ~</code>, ganti namanya seperti di atas, lalu ulangi.</li>
+<li><b><code>process "/bin/sh -c npm ci" did not complete successfully</code></b>: library-nya gagal diunduh. Coba <code>./reset.sh</code> sekali lagi. Kalau tetap gagal, mungkin internetmu lambat tersambung, sedangkan Node.js hanya menunggu 0,25 detik untuk setiap alamat. Di <code>Dockerfile</code>, tambahkan baris ini tepat di atas <code>RUN npm ci</code>, lalu jalankan <code>./reset.sh</code>:
+<pre>ENV NODE_OPTIONS=--network-family-autoselection-attempt-timeout=10000</pre></li>
 <li><b><code>Cannot connect to the Docker daemon</code></b> atau <code>failed to connect to the docker API</code>: Docker belum menyala. Lihat <a href="05-docker-dasar.html#k-masalah-pasang">masalah pemasangan</a>.</li>
 <li><b><code>address already in use</code> untuk port 15672</b>: program lain memakai port itu. Di <code>compose.yaml</code>, ganti <code>127.0.0.1:15672:15672</code> menjadi <code>127.0.0.1:15673:15672</code>, jalankan <code>./reset.sh</code>, dan buka port 15673 di browser.</li>
 <li><b><code>terkirim</code> muncul, tetapi tidak ada penerima yang mencatatnya</b>: penerimanya belum pernah menyala, jadi queue-nya belum ada dan kabarnya dibuang. Jalankan <code>./reset.sh</code>.</li>
