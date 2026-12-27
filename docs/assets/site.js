@@ -51,7 +51,37 @@
     const data = document.querySelector('#kuis script[type="application/json"]');
     if (!data) return;
     const container = createElement('div');
-    JSON.parse(data.textContent).forEach(([question, options, correctIndex, explanation], index) => {
+    data.after(container);
+    showQuestions(container, JSON.parse(data.textContent).map((question, index) => ({ question, number: index + 1 })));
+  }
+
+  // Skor dihitung dari jawaban pertama tiap soal, dan hilang saat halaman ditutup.
+  function showQuestions(container, items) {
+    const result = createElement('div', 'quiz-result'), score = createElement('p');
+    const wrong = [];
+    let answered = 0, finished = 0;
+    score.setAttribute('role', 'status');
+    result.append(score);
+    const updateScore = () => {
+      const correct = `${answered - wrong.length} benar pada jawaban pertama`;
+      if (finished < items.length) {
+        score.textContent = `Terjawab ${answered} dari ${items.length} soal, ${correct}.`;
+        return;
+      }
+      score.textContent = `Selesai: ${correct} dari ${items.length} soal.`;
+      if (!wrong.length) return;
+      const retryButton = createElement('button', '', `Ulangi yang salah (${wrong.length})`);
+      retryButton.type = 'button';
+      retryButton.onclick = () => {
+        showQuestions(container, items.filter(item => wrong.includes(item)));
+        container.querySelector('button').focus();
+      };
+      result.append(retryButton);
+    };
+    container.replaceChildren();
+    items.forEach(item => {
+      const [question, options, correctIndex, explanation] = item.question;
+      let isFirstAnswer = true;
       const questionBox = createElement('div', 'q');
       const feedback = createElement('div', 'fb');
       feedback.setAttribute('aria-live', 'polite');
@@ -63,12 +93,19 @@
           option.classList.add(isCorrect ? 'ok' : 'no');
           (isCorrect ? buttons : [option]).forEach(other => { other.disabled = true; });
           feedback.textContent = isCorrect ? 'Benar. ' + explanation : 'Belum tepat. Coba lagi.';
+          if (isFirstAnswer) {
+            isFirstAnswer = false;
+            answered += 1;
+            if (!isCorrect) wrong.push(item);
+          }
+          if (isCorrect) finished += 1;
+          updateScore();
         };
       });
-      questionBox.append(createElement('b', '', `${index + 1}. ${question}`), ...buttons, feedback);
+      questionBox.append(createElement('b', '', `${item.number}. ${question}`), ...buttons, feedback);
       container.append(questionBox);
     });
-    data.after(container);
+    container.append(result);
   }
 
   // Daftar isi dibentuk dari h2 tiap section dan h3 di dalamnya, sampai tanda titik dua.
