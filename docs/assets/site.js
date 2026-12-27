@@ -1,4 +1,4 @@
-// Perilaku bersama semua halaman: mode warna, daftar isi, kuis, ikon salin, dan alamat unduhan.
+// Perilaku bersama semua halaman: mode warna, daftar isi, kuis, ikon salin, alamat unduhan, dan simpanan offline.
 // Dimuat di <head> tanpa defer, agar pilihan warna terpasang sebelum halaman digambar.
 (() => {
   const root = document.documentElement;
@@ -159,11 +159,52 @@
     document.querySelectorAll('.site-address').forEach(e => { e.textContent = siteAddress; });
   }
 
+  // Halaman disimpan oleh sw.js agar bisa dibaca tanpa internet.
+  function setupOffline() {
+    if (!('serviceWorker' in navigator)) return;
+    addEventListener('load', async () => {
+      try {
+        await navigator.serviceWorker.register(siteAddress + '/sw.js');
+        const registration = await navigator.serviceWorker.ready;
+        registration.active.postMessage('sync');
+        // Hanya di aplikasi terpasang, karena sebagian browser menampilkan permintaan izin.
+        if (matchMedia('(display-mode:standalone)').matches) await navigator.storage.persist();
+      } catch {}
+    });
+  }
+
+  // Daftar pelajaran menautkan pelajaran yang terakhir dibuka. Hanya satu alamat yang diingat, di perangkat Murid.
+  function setupLastLesson() {
+    const path = (location.origin + location.pathname).slice(siteAddress.length + 1);
+    if (path.startsWith('lessons/')) {
+      try { localStorage.setItem('pelajaran-terakhir', path); } catch {}
+      return;
+    }
+    const list = document.querySelector('main ol');
+    if (!list) return;
+    const box = createElement('p', 'last-lesson');
+    const update = () => {
+      let lastPath;
+      try { lastPath = localStorage.getItem('pelajaran-terakhir'); } catch {}
+      const listed = [...document.querySelectorAll('main li > a')].find(a => a.getAttribute('href') === lastPath);
+      if (!listed) return;
+      const a = createElement('a', '', `Lanjutkan: ${listed.parentElement.id.slice(1)}. ${listed.textContent}`);
+      a.href = lastPath;
+      box.replaceChildren(a);
+      document.querySelector('main h2').before(box);
+    };
+    update();
+    // Tombol kembali bisa menampilkan halaman lama tanpa memuatnya ulang.
+    addEventListener('pageshow', event => { if (event.persisted) update(); });
+  }
+
+  setupOffline();
   document.addEventListener('DOMContentLoaded', () => {
     setupTheme();
     setupQuiz();
     setupContents();
     setupCopyButtons();
     setupSiteAddress();
+    setupLastLesson();
   });
 })();

@@ -33,6 +33,8 @@ class MiniSite(unittest.TestCase):
         self.site = Path(temporary.name) / 'situs'
         shutil.copytree(TESTS_DIR / 'mini-site', self.site)
         shutil.copytree(ROOT / 'docs/assets', self.site / 'assets')
+        for name in ('manifest.webmanifest', 'sw.js'):
+            shutil.copy(ROOT / 'docs' / name, self.site / name)
 
     def replace(self, file, old, new):
         path = self.site / file
@@ -547,6 +549,57 @@ class SharedAssets(MiniSite):
         self.replace('lessons/03-index.html', '<ol id="toc"></ol>', '')
         self.fails('lessons/03-index.html', 'id="tema"')
         self.fails('lessons/03-index.html', 'id="toc"')
+
+
+class InstallableApp(MiniSite):
+    def test_lesson_list_without_manifest(self):
+        self.replace('index.html', '<link rel="manifest" href="manifest.webmanifest">\n', '')
+        self.fails('index.html', 'manifest.webmanifest')
+
+    def test_lesson_list_without_iphone_icon(self):
+        self.replace('index.html', '<link rel="apple-touch-icon" href="assets/icon-180.png">\n', '')
+        self.fails('index.html', 'apple-touch-icon')
+
+    def test_missing_manifest(self):
+        (self.site / 'manifest.webmanifest').unlink()
+        self.fails('manifest.webmanifest', 'tidak ada')
+
+    def test_unreadable_manifest(self):
+        self.replace('manifest.webmanifest', '{', '{,')
+        self.fails('manifest.webmanifest', 'bukan JSON')
+
+    def test_manifest_without_name(self):
+        self.replace('manifest.webmanifest', '"name": "Geek Docs"', '"name": ""')
+        self.fails('manifest.webmanifest', 'name')
+
+    def test_missing_start_page(self):
+        self.replace('manifest.webmanifest', '"start_url": "index.html"', '"start_url": "beranda.html"')
+        self.fails('manifest.webmanifest', 'beranda.html')
+
+    def test_absolute_start_page_breaks_in_subfolder(self):
+        self.replace('manifest.webmanifest', '"start_url": "index.html"', '"start_url": "/index.html"')
+        self.fails('manifest.webmanifest', '/index.html')
+
+    def test_shortcut_to_missing_row(self):
+        self.replace('manifest.webmanifest', 'index.html#l1', 'index.html#l99')
+        self.fails('manifest.webmanifest', 'index.html#l99')
+
+    def test_missing_icon(self):
+        (self.site / 'assets/icon-512.png').unlink()
+        self.fails('manifest.webmanifest', 'assets/icon-512.png')
+
+    def test_icon_with_wrong_size(self):
+        shutil.copy(self.site / 'assets/icon-192.png', self.site / 'assets/icon-512.png')
+        self.fails('manifest.webmanifest', '192x192')
+
+    def test_manifest_without_required_icon_size(self):
+        content = (self.site / 'manifest.webmanifest').read_text(encoding='utf-8')
+        self.write('manifest.webmanifest', content.replace('icon-192.png', 'icon-180.png').replace('192x192', '180x180'))
+        self.fails('manifest.webmanifest', '192x192')
+
+    def test_missing_service_worker(self):
+        (self.site / 'sw.js').unlink()
+        self.fails('sw.js', 'tidak ada')
 
 
 if __name__ == '__main__':

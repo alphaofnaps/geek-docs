@@ -77,7 +77,14 @@ Ditulis sebagai JSON di dalam `<section id="kuis">`:
 - Tanpa library dan tanpa variabel global.
 - Satu fungsi per perilaku. Fungsi itu berhenti dengan tenang jika elemennya tidak ada di halaman.
 - Teks dari halaman atau kuis dimasukkan lewat `textContent`. `innerHTML` hanya untuk ikon yang ditulis di dalam skrip.
+- `docs/sw.js` hanya mengurus simpanan offline. Setiap perubahan di sana diuji saat online, tanpa internet, dan dengan internet lambat.
+- Catatan di perangkat Murid hanya mode warna dan pelajaran terakhir. Jawaban, skor, dan centang tidak disimpan.
 - Halaman tetap bisa dibaca jika `localStorage` atau clipboard ditolak browser.
+
+## Aplikasi
+
+- Manifest, ikon, dan service worker lengkap, dan alamat di manifest relatif. **[otomatis]**
+- Tag manifest dan ikon hanya ada di `docs/index.html`.
 
 ## Python
 

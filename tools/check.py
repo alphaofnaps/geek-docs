@@ -8,6 +8,7 @@ Tanpa library tambahan. Keluar dengan kode 1 jika ada kesalahan.
 import argparse
 import json
 import re
+import struct
 import sys
 import threading
 import urllib.error
@@ -24,6 +25,7 @@ from pack import archive_files, folder_files, is_published, open_archive
 
 ROOT = Path(__file__).resolve().parent.parent
 SUBFOLDER = '/materi/'  # GitHub Pages menaruh situs di subfolder, jadi server uji juga
+MANIFEST = 'manifest.webmanifest'
 VOID_TAGS = set('area base br col embed hr img input link meta source track wbr'.split())
 
 
@@ -602,13 +604,58 @@ def check_navigation(site, syllabus):
                 site.report(name, f'elemen id="{i}" untuk skrip bersama tidak ada')
 
 
+def check_app(site, syllabus):
+    """Situs bisa dipasang sebagai aplikasi: manifest, ikon, dan service worker lengkap."""
+    links = {(e.attributes.get('rel'), site.resolve_link('index.html', e.attributes.get('href') or ''))
+             for e in site.pages['index.html'].find_all('link')}
+    if ('manifest', Target(MANIFEST)) not in links:
+        site.report('index.html', f'{MANIFEST} tidak ditautkan')
+    if not any(rel == 'apple-touch-icon' and target and target.file in site.files for rel, target in links):
+        site.report('index.html', 'ikon untuk iPhone (apple-touch-icon) tidak ditautkan atau berkasnya tidak ada')
+    if 'sw.js' not in site.files:
+        site.report('sw.js', 'tidak ada; harus di folder teratas agar menjangkau semua halaman')
+    if MANIFEST not in site.files:
+        site.report(MANIFEST, 'tidak ada')
+        return
+    try:
+        manifest = json.loads(site.fetch(MANIFEST))
+    except ValueError as error:
+        site.report(MANIFEST, f'bukan JSON yang benar: {error}')
+        return
+    for key in ('name', 'short_name'):
+        if not manifest.get(key):
+            site.report(MANIFEST, f'{key} kosong')
+    for url in [manifest.get('start_url', ''), *(s['url'] for s in manifest.get('shortcuts', []))]:
+        target = site.resolve_link(MANIFEST, url)
+        page = target and site.pages.get(target.file)
+        if not page or target.anchor and not page.id(target.anchor):
+            site.report(MANIFEST, f'halaman tidak ada, atau alamatnya tidak relatif: "{url}"')
+    check_app_icons(site, manifest.get('icons', []))
+
+
+def check_app_icons(site, icons):
+    """Ikon PNG ada, ukurannya sesuai yang ditulis, dan ukuran yang diminta browser tersedia."""
+    for icon in icons:
+        target = site.resolve_link(MANIFEST, icon['src'])
+        if not target or target.file not in site.files:
+            site.report(MANIFEST, f'ikon tidak ada: {icon["src"]}')
+        elif target.file.endswith('.png'):
+            width, height = struct.unpack('>II', site.fetch(target.file)[16:24])
+            if icon.get('sizes') != f'{width}x{height}':
+                site.report(MANIFEST, f'{icon["src"]} berukuran {width}x{height}, tetapi ditulis {icon.get("sizes")}')
+    for size in ('192x192', '512x512'):
+        if size not in [icon.get('sizes') for icon in icons]:
+            site.report(MANIFEST, f'ikon {size} belum ada')
+
+
 def page_ids(page):
     return [e.attributes['id'] for e in page.find_all() if e.attributes.get('id')]
 
 
 RULES = [check_links, check_lesson_list, check_syllabus, check_stale_references, check_extra_stories,
           check_sections, check_quiz, check_contacts, check_practice, check_download_commands,
-          check_shared_assets, check_inline_code, check_external_assets, check_unique_ids, check_navigation]
+          check_shared_assets, check_inline_code, check_external_assets, check_unique_ids, check_navigation,
+          check_app]
 
 
 def main():

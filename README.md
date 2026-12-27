@@ -9,6 +9,8 @@ Situs kursus berbahasa Indonesia: HTML, CSS, dan JavaScript biasa, tanpa langkah
 | `docs/` | Situs yang terbit. Namanya `docs` karena GitHub Pages hanya bisa menerbitkan folder akar atau `docs` langsung dari sebuah branch. |
 | `docs/index.html` | Daftar pelajaran dan Lembar Ringkasan |
 | `docs/assets/` | Satu stylesheet dan satu skrip untuk semua halaman |
+| `docs/manifest.webmanifest` | Nama, ikon, dan pintasan saat situs dipasang sebagai aplikasi |
+| `docs/sw.js` | Penyimpan halaman untuk dibaca tanpa internet |
 | `docs/lessons/NN-nama.html` | Satu pelajaran, misalnya `29-cache.html` |
 | `docs/sheets/NN-nama.html` | Satu Lembar Ringkasan, misalnya `01-perintah-linux.html` |
 | `docs/practice/NN-nama/` | Isi satu Praktik, beserta data latihannya |
@@ -48,3 +50,25 @@ Halaman yang belum ditulis dirujuk ke barisnya di daftar: `#p16` untuk pelajaran
    ```
 
 3. Coba Praktik dari hasil unduhan di folder lain, bukan di `docs/practice/`, agar berkas hasil latihan tidak ikut terbit.
+
+## Aplikasi dan simpanan offline
+
+Situs bisa dipasang lewat menu browser dengan nama Geek Docs. Pemasangan dilakukan dari daftar pelajaran, karena hanya `docs/index.html` yang menautkan manifest.
+
+- `docs/sw.js` menyimpan semua halaman yang ditautkan daftar pelajaran, jadi halaman baru ikut tersimpan tanpa daftar terpisah.
+- Versi internet selalu didahulukan. Simpanan dipakai jika internet mati atau lebih dari 3 detik tidak menjawab.
+- Semua simpanan diperiksa ulang paling sering sekali sehari, saat situs dibuka.
+- Arsip Praktik tidak disimpan, karena diunduh dengan `curl`.
+
+Jika `sw.js` bermasalah, menghapus berkasnya tidak cukup: yang lama bisa tetap aktif di perangkat Murid. Ganti seluruh isinya dengan ini, lalu terbitkan:
+
+```js
+addEventListener('install', () => skipWaiting());
+addEventListener('activate', event => event.waitUntil(caches.delete('geek-docs').then(() => registration.unregister())));
+```
+
+Biarkan versi itu terbit sampai perbaikannya siap, agar Murid yang lama tidak berkunjung juga mendapatkannya.
+
+## Sumber ikon
+
+Ikon aplikasi memakai gambar "programming" dari [Pixel Icon Library](https://github.com/hackernoon/pixel-icon-library) oleh HackerNoon, berlisensi [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), dengan warna dan latar yang diubah. PNG di `docs/assets/` dibuat dari `icon.svg`.
