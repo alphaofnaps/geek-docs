@@ -72,4 +72,4 @@ Biarkan versi itu terbit sampai perbaikannya siap, agar Murid yang lama tidak be
 
 ## Sumber ikon
 
-Ikon aplikasi memakai gambar "programming" dari [Pixel Icon Library](https://github.com/hackernoon/pixel-icon-library) oleh HackerNoon, berlisensi [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), dengan warna dan latar yang diubah. PNG di `docs/assets/` dibuat dari `icon.svg`.
+Ikon aplikasi memakai logo [Ghostty](https://ghostty.org) dari [selfh.st/icons](https://github.com/selfhst/icons), berlisensi [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). PNG di `docs/assets/` dibuat dari `icon.svg`. Latarnya transparan, kecuali `icon-180.png` untuk iPhone yang berlatar putih, karena iPhone mengganti latar transparan dengan hitam.
