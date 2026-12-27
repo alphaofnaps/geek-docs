@@ -1,0 +1,45 @@
+name: Deploy GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  # Deploy manual: pilih branch di "Use workflow from". Hasilnya menggantikan situs yang tayang.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Deploy yang sedang berjalan dibiarkan selesai; dari yang mengantre, hanya yang terbaru yang dijalankan.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check site
+        run: python3 tools/check.py
+      - name: Test checker
+        run: python3 -m unittest discover -s tools/tests
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: docs
+          # Berkas berawalan titik di folder Praktik juga harus ikut terbit.
+          include-hidden-files: true
+
+  deploy:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
