@@ -119,38 +119,53 @@
     highlightCurrent();
   }
 
-  // Ikon salin muncul untuk <code> di kolom pertama tabel .commands, tidak untuk <kbd> dan <samp>.
-  function setupCopyButtons() {
+  function createCopyButton(source, name) {
     const copyIcon = svg(16, '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/>');
     const copiedIcon = svg(16, '<path d="M5 13l4 4L19 7"/>');
     const failedIcon = svg(16, '<path d="M6 6l12 12M18 6 6 18"/>');
+    const copyButton = createElement('button');
+    copyButton.type = 'button';
+    const show = (className, icon, label) => {
+      copyButton.className = className;
+      copyButton.innerHTML = icon;
+      copyButton.title = label;
+      copyButton.setAttribute('aria-label', label);
+    };
+    const showDefault = () => show('copy-button', copyIcon, name);
+    let resetTimer;
+    copyButton.onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(source.textContent);
+        show('copy-button copied', copiedIcon, 'Tersalin');
+      } catch {
+        show('copy-button failed', failedIcon, 'Gagal menyalin');
+      }
+      clearTimeout(resetTimer);
+      resetTimer = setTimeout(showDefault, 1500);
+    };
+    showDefault();
+    return copyButton;
+  }
+
+  // Ikon salin muncul untuk <code> di kolom pertama tabel .commands, tidak untuk <kbd> dan <samp>.
+  function setupCommandCopy() {
     document.querySelectorAll('.commands td:first-child').forEach(cell => {
       const code = cell.querySelector('code');
       if (!code) return;
-      const wrapper = createElement('div', 'command-cell'), text = createElement('span', 'command-text'), copyButton = createElement('button');
-      copyButton.type = 'button';
-      const show = (className, icon, name) => {
-        copyButton.className = className;
-        copyButton.innerHTML = icon;
-        copyButton.title = name;
-        copyButton.setAttribute('aria-label', name);
-      };
-      const showDefault = () => show('copy-button', copyIcon, 'Salin perintah');
-      let resetTimer;
-      copyButton.onclick = async () => {
-        try {
-          await navigator.clipboard.writeText(code.textContent);
-          show('copy-button copied', copiedIcon, 'Tersalin');
-        } catch {
-          show('copy-button failed', failedIcon, 'Gagal menyalin');
-        }
-        clearTimeout(resetTimer);
-        resetTimer = setTimeout(showDefault, 1500);
-      };
-      showDefault();
+      const wrapper = createElement('div', 'command-cell'), text = createElement('span', 'command-text');
       text.append(...cell.childNodes);
-      wrapper.append(text, copyButton);
+      wrapper.append(text, createCopyButton(code, 'Salin perintah'));
       cell.append(wrapper);
+    });
+  }
+
+  // Blok dengan baris "$ " mencampur perintah dan hasilnya, jadi tidak diberi ikon salin.
+  function setupCodeCopy() {
+    document.querySelectorAll('body:not(.sheet) .content pre').forEach(pre => {
+      if (/^\$ /m.test(pre.textContent)) return;
+      const wrapper = createElement('div', 'code-block');
+      pre.replaceWith(wrapper);
+      wrapper.append(pre, createCopyButton(pre, 'Salin kode'));
     });
   }
 
@@ -371,7 +386,8 @@
     setupSearch();
     setupQuiz();
     setupContents();
-    setupCopyButtons();
+    setupCommandCopy();
+    setupCodeCopy();
     setupSiteAddress();
     setupLastLesson();
   });
