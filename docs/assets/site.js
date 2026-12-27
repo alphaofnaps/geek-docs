@@ -206,6 +206,21 @@
     });
   }
 
+  // Centang tidak disimpan, jadi pemakaian berikutnya mulai bersih.
+  function setupChecklists() {
+    document.querySelectorAll('.checklist > li').forEach(li => {
+      const box = createElement('input');
+      box.type = 'checkbox';
+      box.autocomplete = 'off';
+      box.setAttribute('aria-label', li.textContent.trim());
+      li.prepend(box);
+      li.addEventListener('click', event => {
+        if (event.target.closest('a,button,input,pre') || !getSelection().isCollapsed) return;
+        box.checked = !box.checked;
+      });
+    });
+  }
+
   // Perintah unduh memuat alamat situs yang sedang dibuka, jadi berlaku di localhost dan di subfolder GitHub Pages.
   function setupSiteAddress() {
     document.querySelectorAll('.site-address').forEach(e => { e.textContent = siteAddress; });
@@ -425,6 +440,7 @@
     setupContents();
     setupCommandCopy();
     setupCodeCopy();
+    setupChecklists();
     setupSiteAddress();
     setupLastLesson();
   });
