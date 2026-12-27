@@ -1,4 +1,4 @@
-// Perilaku bersama semua halaman: mode warna, daftar isi, kuis, ikon salin, alamat unduhan, dan simpanan offline.
+// Perilaku bersama semua halaman: mode warna, daftar isi, kuis, ikon salin, alamat unduhan, simpanan offline, dan pencarian.
 // Dimuat di <head> tanpa defer, agar pilihan warna terpasang sebelum halaman digambar.
 (() => {
   const root = document.documentElement;
@@ -198,9 +198,177 @@
     addEventListener('pageshow', event => { if (event.persisted) update(); });
   }
 
+  // Pencarian membaca halaman yang tersimpan, jadi tetap jalan tanpa internet. Isinya baru dibaca saat pertama dibuka.
+  function setupSearch() {
+    const themeButton = $('tema');
+    if (!themeButton || !window.HTMLDialogElement) return;
+    const openButton = createElement('button', 'search-button');
+    openButton.type = 'button';
+    openButton.title = 'Cari (tekan /)';
+    openButton.setAttribute('aria-label', 'Cari');
+    openButton.innerHTML = svg(20, '<circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/>');
+    themeButton.before(openButton);
+
+    const dialog = createElement('dialog', 'search'), bar = createElement('div', 'search-bar');
+    const input = createElement('input'), closeButton = createElement('button', '', 'Tutup');
+    const status = createElement('p', 'meta'), results = createElement('ol');
+    dialog.setAttribute('aria-label', 'Cari di semua pelajaran');
+    input.type = 'search';
+    input.placeholder = 'Cari di semua pelajaran';
+    input.setAttribute('aria-label', 'Kata yang dicari');
+    input.autocomplete = 'off';
+    closeButton.type = 'button';
+    status.setAttribute('role', 'status');
+    bar.append(input, closeButton);
+    dialog.append(bar, status, results);
+    document.body.append(dialog);
+
+    let entries, typingTimer;
+    const update = () => {
+      if (!entries) return;
+      const words = input.value.toLowerCase().split(/\s+/).filter(Boolean);
+      const isReady = words.join('').length >= 2;
+      const found = isReady ? findEntries(entries, words) : [];
+      results.replaceChildren(...found.slice(0, 30).map(entry => createResult(entry, words)));
+      status.textContent = !isReady ? 'Ketik minimal dua huruf.'
+        : !found.length ? 'Tidak ada yang cocok. Coba kata lain atau lebih sedikit kata.'
+        : found.length > 30 ? `30 teratas dari ${found.length} hasil. Tambah kata untuk mempersempit.`
+        : `${found.length} hasil.`;
+    };
+    const open = async () => {
+      if (dialog.open) return;
+      dialog.showModal();
+      input.select();
+      if (entries) return;
+      status.textContent = 'Menyiapkan pencarian...';
+      try {
+        const { found, missing } = await readAllPages();
+        // Jika ada yang gagal dibaca, coba lagi saat pencarian dibuka berikutnya.
+        entries = found;
+        update();
+        if (missing) {
+          status.textContent += ` ${missing} halaman belum tersimpan dan tidak ikut dicari.`;
+          dialog.addEventListener('close', () => { entries = undefined; }, { once: true });
+        }
+      } catch {
+        status.textContent = 'Pencarian belum bisa dipakai. Sambungkan internet, lalu buka lagi.';
+      }
+    };
+    openButton.onclick = open;
+    closeButton.onclick = () => dialog.close();
+    input.oninput = () => {
+      clearTimeout(typingTimer);
+      typingTimer = setTimeout(update, 150);
+    };
+    dialog.onclick = event => { if (event.target === dialog || event.target.closest('a')) dialog.close(); };
+    addEventListener('keydown', event => {
+      if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey || event.target.closest?.('input,textarea')) return;
+      event.preventDefault();
+      open();
+    });
+  }
+
+  async function readPage(address) {
+    const saved = window.caches && await caches.match(address).catch(() => undefined);
+    const response = saved || await fetch(address);
+    if (!response.ok) throw new Error(address);
+    return new DOMParser().parseFromString(await response.text(), 'text/html');
+  }
+
+  async function readAllPages() {
+    const list = await readPage(siteAddress + '/index.html');
+    const found = [];
+    let missing = 0;
+    await Promise.all([...list.querySelectorAll('main li > a')].map(async (a, order) => {
+      const row = a.parentElement, address = `${siteAddress}/${a.getAttribute('href')}`;
+      const label = row.id.startsWith('l') ? 'Lembar Ringkasan' : 'Pelajaran';
+      const page = `${label} ${row.id.slice(1)}. ${a.textContent}`;
+      const description = row.querySelector('div')?.textContent || '';
+      try {
+        const sections = splitIntoSections(await readPage(address));
+        found.push({ order, page, title: a.textContent, text: description, address, isPage: true });
+        sections.forEach(({ id, title, text }) => found.push({ order, page, title, text, address: `${address}#${id}` }));
+      } catch {
+        missing += 1;
+      }
+    }));
+    // Urutan daftar pelajaran dipakai jika dua hasil sama kuat.
+    found.sort((a, b) => a.order - b.order);
+    found.forEach(entry => {
+      entry.lowerTitle = entry.title.toLowerCase();
+      entry.lowerText = entry.text.toLowerCase();
+    });
+    return { found, missing };
+  }
+
+  // Satu butir per h2 dan h3. Kuis tidak ikut, agar jawabannya tidak terlihat di hasil.
+  function splitIntoSections(page) {
+    const sections = [];
+    page.querySelectorAll('section:not(#kuis)').forEach(section => {
+      let current;
+      const start = (id, heading) => {
+        current = { id, title: heading.textContent.trim(), text: '' };
+        sections.push(current);
+      };
+      const walker = page.createTreeWalker(section, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+      while (walker.nextNode()) {
+        const node = walker.currentNode;
+        if (node.nodeType === Node.TEXT_NODE) {
+          if (current && !node.parentElement.closest('h2,h3,script')) current.text += node.data;
+        } else if (node.matches('h2')) start(section.id, node);
+        else if (node.matches('h3[id]')) start(node.id, node);
+        else if (current && !node.matches('a,b,i,em,strong,code,kbd,samp')) current.text += ' ';
+      }
+    });
+    sections.forEach(section => { section.text = section.text.replace(/\s+/g, ' ').trim(); });
+    return sections;
+  }
+
+  // Awal kata harus cocok: "trans" menemukan "transaction", tetapi "action" tidak.
+  const wordStart = (words, flags) =>
+    new RegExp(`(^|[^\\p{L}\\p{N}])(${words.map(word => word.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&')).join('|')})`, flags);
+
+  // Semua kata harus ada. Judul halaman paling atas, lalu judul bagian, lalu isi yang paling sering menyebutnya.
+  function findEntries(entries, words) {
+    const patterns = words.map(word => wordStart([word], 'gu'));
+    const count = (text, pattern) => (text.match(pattern) || []).length;
+    return entries.map(entry => {
+      if (!words.every(word => entry.lowerTitle.includes(word) || entry.lowerText.includes(word))) return { score: 0 };
+      const inTitle = patterns.map(pattern => count(entry.lowerTitle, pattern));
+      const inText = patterns.map(pattern => count(entry.lowerText, pattern));
+      if (!words.every((_, i) => inTitle[i] || inText[i])) return { score: 0 };
+      const isTitleMatch = inTitle.every(Boolean);
+      return { entry, score: (isTitleMatch ? entry.isPage ? 20000 : 10000 : 0) + Math.min(...inText.map((n, i) => n + inTitle[i])) };
+    }).filter(({ score }) => score).sort((a, b) => b.score - a.score).map(({ entry }) => entry);
+  }
+
+  function createResult(entry, words) {
+    const pattern = wordStart(words, 'giu');
+    const highlight = (element, text) => {
+      let end = 0;
+      for (const match of text.matchAll(pattern)) {
+        const start = match.index + match[1].length;
+        element.append(text.slice(end, start), createElement('mark', '', match[2]));
+        end = start + match[2].length;
+      }
+      element.append(text.slice(end));
+      return element;
+    };
+    const li = createElement('li'), a = createElement('a');
+    a.href = entry.address;
+    a.append(highlight(createElement('b'), entry.title), createElement('span', 'meta', entry.page));
+    // Cuplikan dimulai di awal kata, sedikit sebelum kata yang cocok.
+    const from = entry.text.lastIndexOf(' ', Math.max(0, entry.text.search(pattern) - 40)) + 1, to = from + 160;
+    const snippet = (from ? '…' : '') + entry.text.slice(from, to) + (to < entry.text.length ? '…' : '');
+    if (entry.text) a.append(highlight(createElement('span'), snippet));
+    li.append(a);
+    return li;
+  }
+
   setupOffline();
   document.addEventListener('DOMContentLoaded', () => {
     setupTheme();
+    setupSearch();
     setupQuiz();
     setupContents();
     setupCopyButtons();

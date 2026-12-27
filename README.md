@@ -58,6 +58,7 @@ Situs bisa dipasang lewat menu browser dengan nama Geek Docs. Pemasangan dilakuk
 - `docs/sw.js` menyimpan semua halaman yang ditautkan daftar pelajaran, jadi halaman baru ikut tersimpan tanpa daftar terpisah.
 - Versi internet selalu didahulukan. Simpanan dipakai jika internet mati atau lebih dari 3 detik tidak menjawab.
 - Semua simpanan diperiksa ulang paling sering sekali sehari, saat situs dibuka.
+- Pencarian membaca halaman yang tersimpan saat pertama dibuka, jadi tidak ada berkas indeks yang perlu dibuat. Isi kuis tidak ikut dicari.
 - Arsip Praktik tidak disimpan, karena diunduh dengan `curl`.
 
 Jika `sw.js` bermasalah, menghapus berkasnya tidak cukup: yang lama bisa tetap aktif di perangkat Murid. Ganti seluruh isinya dengan ini, lalu terbitkan:
