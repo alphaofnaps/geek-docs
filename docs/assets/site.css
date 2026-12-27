@@ -109,6 +109,23 @@ th,td{text-align:left;padding:8px 10px 8px 0;border-bottom:1px solid var(--line)
 .quiz-result p{margin:0 0 .6em;font-weight:600}
 .quiz-result button{background:var(--card);border:1px solid var(--blue);color:var(--blue);border-radius:6px;padding:8px 14px}
 
+/* Pembacaan suara */
+.listen-button{width:32px;height:32px;padding:0;display:inline-grid;place-items:center;vertical-align:middle;background:none;border:1px solid transparent;border-radius:6px;color:var(--soft)}
+.listen-button:hover{border-color:var(--line);color:var(--blue)}
+.speech-bar{position:fixed;inset:auto 0 0;z-index:2;background:var(--card);border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
+.speech-bar p{max-width:640px;margin:0 auto 10px;font-size:.92rem}
+.speech-bar p:empty{display:none}
+.speech-controls{display:flex;justify-content:center;gap:8px}
+.speech-controls button,.speech-controls select{height:44px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:6px}
+.speech-controls button{width:48px;padding:0;display:grid;place-items:center}
+.speech-controls select{font:inherit;padding:0 8px}
+.speech-controls button:hover,.speech-controls select:hover{border-color:var(--blue)}
+@media screen{
+.has-speech-bar body{padding-bottom:88px}
+.speaking{outline:2px solid var(--blue);outline-offset:4px;border-radius:2px}
+tr.speaking{outline-offset:-2px}
+}
+
 /* Lembar Ringkasan */
 .sheet section{margin-bottom:32px}
 .sheet table{margin-bottom:0}
@@ -173,7 +190,7 @@ article{padding:20px 20px 28px}
 /* Cetak */
 @page{size:A4;margin:13mm 14mm}
 @media print{
-.search,.topbar,nav,.last-lesson,.copy-button,.back-to-top,.fb:empty,.quiz-result,.checklist input{display:none!important}
+.search,.topbar,nav,.last-lesson,.copy-button,.listen-button,.speech-bar,.back-to-top,.fb:empty,.quiz-result,.checklist input{display:none!important}
 body{background:#fff}
 /* Browser biasanya tidak mencetak warna latar, jadi kode memakai huruf gelap dan garis tepi. */
 pre,.code-block pre{white-space:pre-wrap;padding-right:16px;background:none;color:var(--ink);border:1px solid var(--line)}

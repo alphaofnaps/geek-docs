@@ -1,4 +1,4 @@
-// Perilaku bersama semua halaman: mode warna, waktu baca, daftar isi, kuis, ikon salin, daftar periksa, alamat unduhan, simpanan offline, dan pencarian.
+// Perilaku bersama semua halaman: mode warna, waktu baca, daftar isi, kuis, ikon salin, daftar periksa, alamat unduhan, simpanan offline, pencarian, dan pembacaan suara.
 // Dimuat di <head> tanpa defer, agar pilihan warna terpasang sebelum halaman digambar.
 (() => {
   const root = document.documentElement;
@@ -441,6 +441,268 @@
     return li;
   }
 
+  // Suara berasal dari perangkat Murid, jadi pelajaran bisa didengar tanpa internet jika suara Indonesia sudah terpasang.
+  function setupSpeech() {
+    const content = document.querySelector('body:not(.sheet) article > .content');
+    if (!content || !('speechSynthesis' in window)) return;
+    const items = [...content.querySelectorAll('h2,h3,h4,p,li,tr,pre,.quote,svg[role="img"]')]
+      .filter(element => !element.closest('#kuis,#sumber,details'))
+      .map(element => ({ element, sentences: splitIntoSentences(speechTextOf(element)) }))
+      .filter(item => item.sentences.length);
+    if (!items.length) return;
+
+    const player = createSpeechPlayer(items);
+    items.forEach(({ element }, index) => {
+      if (!element.matches('h2,h3')) return;
+      const button = createIconButton('listen-button', 'Dengarkan mulai dari sini', '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>');
+      button.onclick = () => player.start(index, button);
+      element.append(' ', button);
+    });
+  }
+
+  function createIconButton(className, label, shapes) {
+    const button = createElement('button', className);
+    button.type = 'button';
+    button.title = label;
+    button.setAttribute('aria-label', label);
+    button.innerHTML = svg(18, shapes);
+    return button;
+  }
+
+  // Kode hanya diumumkan. Baris tabel dibaca dengan nama kolomnya.
+  function speechTextOf(element) {
+    if (element.matches('pre')) return 'Lihat contoh kode di layar.';
+    if (element.matches('svg')) return `Gambar: ${element.getAttribute('aria-label')}`;
+    if (element.matches('tr')) return speechTextOfRow(element);
+    const copy = element.cloneNode(true);
+    copy.querySelectorAll('pre,button').forEach(e => e.remove());
+    // Nama Tokoh tampil di baris atau kolom sendiri, jadi perlu jeda sebelum ucapannya.
+    if (element.matches('.quote,.talk > li')) copy.querySelector('b')?.append('. ');
+    return copy.textContent;
+  }
+
+  function speechTextOfRow(row) {
+    const cells = [...row.cells];
+    if (cells.every(cell => cell.matches('th'))) return '';
+    const headings = [...row.closest('table').rows[0].cells];
+    let column = 0;
+    return cells.map(cell => {
+      const heading = cell.colSpan === 1 && headings[column]?.matches('th') ? headings[column].textContent.trim() : '';
+      column += cell.colSpan;
+      const text = cell.textContent.trim();
+      if (!text) return '';
+      return `${heading ? heading + ': ' : ''}${text}${/[.!?]$/.test(text) ? '' : '.'}`;
+    }).join(' ');
+  }
+
+  // Per kalimat, karena jeda bawaan browser di Android tidak andal: lanjut berarti mengulang kalimat terakhir.
+  const splitIntoSentences = text =>
+    text.replace(/\s+/g, ' ').trim().match(/\S.*?(?:[.!?]["”')]*(?= |$)|$)/g) || [];
+
+  function createSpeechPlayer(items) {
+    const speeds = [0.75, 1, 1.25, 1.5, 2];
+    let speed = 1.25;
+    try {
+      const savedSpeed = Number(localStorage.getItem('kecepatan-suara'));
+      if (speeds.includes(savedSpeed)) speed = savedSpeed;
+    } catch {}
+
+    const pauseIcon = '<path d="M8 5v14M16 5v14"/>', playIcon = '<path d="M7 4v16l13-8z"/>';
+    const bar = createElement('div', 'speech-bar');
+    const controls = createElement('div', 'speech-controls');
+    const notice = createElement('p');
+    const backButton = createIconButton('', 'Mundur satu paragraf', '<path d="M18 5v14L8 12zM6 5v14"/>');
+    const playButton = createIconButton('', 'Jeda', pauseIcon);
+    const nextButton = createIconButton('', 'Maju satu paragraf', '<path d="M6 5v14l10-7zM18 5v14"/>');
+    const closeButton = createIconButton('', 'Tutup', '<path d="M6 6l12 12M18 6 6 18"/>');
+    const speedSelect = createElement('select');
+    speedSelect.setAttribute('aria-label', 'Kecepatan suara');
+    speeds.forEach(value => {
+      const option = createElement('option', '', `${String(value).replace('.', ',')}×`);
+      option.value = value;
+      option.selected = value === speed;
+      speedSelect.append(option);
+    });
+    bar.setAttribute('role', 'region');
+    bar.setAttribute('aria-label', 'Pembacaan pelajaran');
+    bar.hidden = true;
+    notice.setAttribute('role', 'status');
+    controls.append(backButton, playButton, nextButton, speedSelect, closeButton);
+    bar.append(notice, controls);
+    document.body.append(bar);
+
+    let index = 0, sentence = 0, playing = false, following = true;
+    let turn = 0;  // Bertambah setiap kali suara dihentikan, agar kabar dari kalimat lama diabaikan.
+    let utterance, timer, startButton, wakeLock;
+
+    // Sebagian Android memakai kode bahasa lama "in" atau garis bawah, misalnya in_ID.
+    const findVoice = () => {
+      const voices = speechSynthesis.getVoices().filter(voice => /^(id|in)([-_]|$)/i.test(voice.lang));
+      return voices.find(voice => voice.localService) || voices[0];
+    };
+
+    // Daftar suara bisa baru terisi sesaat setelah halaman dibuka.
+    const waitForVoice = async () => {
+      for (let i = 0; i < 20 && !findVoice(); i++) await new Promise(resolve => { setTimeout(resolve, 100); });
+      return findVoice();
+    };
+
+    const keepScreenOn = async () => {
+      if (wakeLock && !wakeLock.released) return;
+      try {
+        const lock = await navigator.wakeLock.request('screen');
+        if (playing && (!wakeLock || wakeLock.released)) wakeLock = lock;
+        else lock.release();
+      } catch {}
+    };
+
+    const setPlaying = value => {
+      playing = value;
+      const name = playing ? 'Jeda' : 'Lanjutkan';
+      playButton.title = name;
+      playButton.setAttribute('aria-label', name);
+      playButton.innerHTML = svg(18, playing ? pauseIcon : playIcon);
+      if (playing) keepScreenOn();
+      else {
+        wakeLock?.release().catch(() => {});
+        wakeLock = undefined;
+      }
+    };
+
+    const silence = () => {
+      turn += 1;
+      clearTimeout(timer);
+      speechSynthesis.cancel();
+    };
+
+    const pause = () => {
+      silence();
+      setPlaying(false);
+    };
+
+    const showNotice = problem => {
+      pause();
+      notice.textContent = `${problem} Di Android, buka Setelan, cari "text-to-speech", lalu pasang data suara Bahasa Indonesia. Setelah itu, tutup dan buka lagi browsermu.`;
+    };
+
+    const showPosition = () => {
+      const { element } = items[index];
+      document.querySelector('.speaking')?.classList.remove('speaking');
+      element.classList.add('speaking');
+      if (!following) return;
+      const box = element.getBoundingClientRect(), bottom = innerHeight - bar.offsetHeight;
+      if (box.top >= 40 && box.bottom <= bottom - 20) return;
+      const top = scrollY + box.top - Math.max(40, (bottom - box.height) / 3);
+      scrollTo({ top, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
+    };
+
+    const close = () => {
+      const hadFocus = bar.contains(document.activeElement);
+      pause();
+      bar.hidden = true;
+      root.classList.remove('has-speech-bar');
+      document.querySelector('.speaking')?.classList.remove('speaking');
+      if (hadFocus) startButton.focus({ preventScroll: true });
+    };
+
+    const speak = async () => {
+      silence();
+      const currentTurn = turn;
+      notice.textContent = '';
+      setPlaying(true);
+      const voice = findVoice() || await waitForVoice();
+      if (currentTurn !== turn) return;
+      if (!voice) {
+        showNotice('Suara Bahasa Indonesia belum ada di perangkat ini.');
+        return;
+      }
+      utterance = new SpeechSynthesisUtterance(items[index].sentences[sentence]);
+      utterance.voice = voice;
+      utterance.lang = voice.lang;
+      utterance.rate = speed;
+      utterance.onend = () => {
+        if (currentTurn !== turn) return;
+        sentence += 1;
+        if (sentence === items[index].sentences.length) {
+          if (index === items.length - 1) {
+            close();
+            return;
+          }
+          index += 1;
+          sentence = 0;
+          showPosition();
+        }
+        speak();
+      };
+      utterance.onerror = event => {
+        if (currentTurn !== turn) return;
+        if (/^(interrupted|canceled)$/.test(event.error)) pause();
+        else showNotice('Suara gagal diputar.');
+      };
+      // Sebagian browser menelan ucapan yang dikirim tepat setelah cancel().
+      timer = setTimeout(() => speechSynthesis.speak(utterance), 50);
+    };
+
+    const move = step => {
+      const target = index + step;
+      if (target >= items.length) {
+        close();
+        return;
+      }
+      index = Math.max(0, target);
+      sentence = 0;
+      following = true;
+      showPosition();
+      if (playing) speak();
+    };
+
+    backButton.onclick = () => move(-1);
+    nextButton.onclick = () => move(1);
+    closeButton.onclick = close;
+    playButton.onclick = () => {
+      if (playing) {
+        pause();
+        return;
+      }
+      following = true;
+      showPosition();
+      speak();
+    };
+    speedSelect.onchange = () => {
+      speed = Number(speedSelect.value);
+      try { localStorage.setItem('kecepatan-suara', speed); } catch {}
+      following = true;
+      showPosition();
+      if (playing) speak();
+    };
+
+    // Halaman berhenti mengikuti suara begitu Murid menggulir atau melompat sendiri.
+    const stopFollowing = () => { following = false; };
+    addEventListener('wheel', stopFollowing, { passive: true });
+    addEventListener('touchmove', stopFollowing, { passive: true });
+    addEventListener('hashchange', stopFollowing);
+    addEventListener('keydown', event => {
+      if (!bar.contains(event.target) && /^(Arrow(Up|Down)|Page(Up|Down)|Home|End| )$/.test(event.key)) stopFollowing();
+    });
+    document.addEventListener('visibilitychange', () => { if (document.hidden && playing) pause(); });
+    // Tanpa ini, sebagian browser tetap bersuara setelah pindah halaman.
+    addEventListener('pagehide', () => { if (playing) pause(); });
+    speechSynthesis.getVoices();
+
+    return {
+      start(itemIndex, button) {
+        index = itemIndex;
+        sentence = 0;
+        startButton = button;
+        following = true;
+        bar.hidden = false;
+        root.classList.add('has-speech-bar');
+        showPosition();
+        speak();
+      },
+    };
+  }
+
   setupOffline();
   document.addEventListener('DOMContentLoaded', () => {
     setupTheme();
@@ -453,5 +715,6 @@
     setupChecklists();
     setupSiteAddress();
     setupLastLesson();
+    setupSpeech();
   });
 })();
