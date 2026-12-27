@@ -1,4 +1,4 @@
-// Perilaku bersama semua halaman: mode warna, daftar isi, kuis, ikon salin, alamat unduhan, simpanan offline, dan pencarian.
+// Perilaku bersama semua halaman: mode warna, waktu baca, daftar isi, kuis, ikon salin, daftar periksa, alamat unduhan, simpanan offline, dan pencarian.
 // Dimuat di <head> tanpa defer, agar pilihan warna terpasang sebelum halaman digambar.
 (() => {
   const root = document.documentElement;
@@ -44,6 +44,15 @@
     };
     systemDark.addEventListener('change', updateButton);
     updateButton();
+  }
+
+  // Perkiraan dengan 200 kata per menit, dibulatkan ke 5 menit. Latihan dan kuis butuh waktu tambahan.
+  function setupReadingTime() {
+    const info = document.querySelector('body:not(.sheet) article > header > .meta');
+    if (!info) return;
+    const text = [...document.querySelectorAll('section:not(#kuis)')].map(section => section.textContent).join(' ');
+    const minutes = Math.max(5, Math.round(text.split(/\s+/).length / 200 / 5) * 5);
+    info.append(` · Waktu baca sekitar ${minutes} menit, di luar latihan dan kuis`);
   }
 
   // Soal ditulis sebagai JSON di bagian Kuis: [pertanyaan, [pilihan, ...], indeks jawaban benar, penjelasan].
@@ -436,6 +445,7 @@
   document.addEventListener('DOMContentLoaded', () => {
     setupTheme();
     setupSearch();
+    setupReadingTime();
     setupQuiz();
     setupContents();
     setupCommandCopy();
