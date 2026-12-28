@@ -126,6 +126,40 @@ th,td{text-align:left;padding:8px 10px 8px 0;border-bottom:1px solid var(--line)
 tr.speaking{outline-offset:-2px}
 }
 
+/* Bar navigasi HP dan panel isi halaman. Di laptop, daftar isi di kiri menggantikannya. */
+.bottom-bars{position:fixed;inset:auto 0 0;z-index:2;pointer-events:none}
+.bottom-bars>*{pointer-events:auto}
+.bottom-bars .speech-bar{position:relative;z-index:1}
+.reading-nav{display:none}
+@media screen and (max-width:860px){
+.has-reading-nav{scroll-padding-bottom:72px}
+.has-reading-nav body{padding-bottom:calc(56px + env(safe-area-inset-bottom))}
+.has-reading-nav.has-speech-bar body{padding-bottom:144px}
+.has-reading-nav .back-to-top{display:none}
+.has-reading-nav article{-webkit-tap-highlight-color:transparent}
+.has-reading-nav article :is(a,button,summary){-webkit-tap-highlight-color:rgb(128 128 128/.3)}
+.reading-nav{display:flex;justify-content:center;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.has-speech-bar .reading-nav{padding-bottom:0}
+.reading-nav.tucked{transform:translateY(100%)}
+.reading-nav>*{flex:1;max-width:140px;height:55px;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:none;border:0;color:var(--ink);font-size:.75rem;line-height:1.3;text-decoration:none}
+.reading-nav>:focus-visible{outline-offset:-3px}
+}
+@media (prefers-reduced-motion:no-preference){
+.reading-nav{transition:transform .2s}
+}
+.contents-panel{width:100%;max-width:640px;max-height:75dvh;margin:auto auto 0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:var(--card);color:var(--ink);border:1px solid var(--line);border-bottom:0;border-radius:12px 12px 0 0}
+.contents-panel[open]{display:flex;flex-direction:column}
+.contents-panel:focus{outline:none}
+.contents-panel::backdrop{background:rgb(0 0 0/.5)}
+:root:has(.contents-panel[open]){overflow:hidden}
+.contents-bar{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.contents-bar button{background:none;border:1px solid var(--line);border-radius:6px;padding:8px 12px}
+.contents-panel ol{list-style:none;margin:0;padding:0;overflow-y:auto;overscroll-behavior:contain}
+.contents-panel li a{display:block;padding:9px 0 9px 14px;border-left:3px solid var(--line);color:var(--ink);text-decoration:none}
+.contents-panel li a.sub{padding-left:28px;font-size:.92rem}
+.contents-panel li a.now{border-color:var(--blue);color:var(--blue);font-weight:600}
+.contents-panel li a:focus-visible{outline-offset:-3px}
+
 /* Lembar Ringkasan */
 .sheet section{margin-bottom:32px}
 .sheet table{margin-bottom:0}
@@ -190,7 +224,7 @@ article{padding:20px 20px 28px}
 /* Cetak */
 @page{size:A4;margin:13mm 14mm}
 @media print{
-.search,.topbar,nav,.last-lesson,.copy-button,.listen-button,.speech-bar,.back-to-top,.fb:empty,.quiz-result,.checklist input{display:none!important}
+.search,.contents-panel,.topbar,nav,.last-lesson,.copy-button,.listen-button,.speech-bar,.back-to-top,.fb:empty,.quiz-result,.checklist input{display:none!important}
 body{background:#fff}
 /* Browser biasanya tidak mencetak warna latar, jadi kode memakai huruf gelap dan garis tepi. */
 pre,.code-block pre{white-space:pre-wrap;padding-right:16px;background:none;color:var(--ink);border:1px solid var(--line)}

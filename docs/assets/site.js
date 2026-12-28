@@ -1,4 +1,4 @@
-// Perilaku bersama semua halaman: mode warna, waktu baca, daftar isi, kuis, ikon salin, daftar periksa, alamat unduhan, simpanan offline, pencarian, dan pembacaan suara.
+// Perilaku bersama semua halaman: mode warna, waktu baca, daftar isi, kuis, ikon salin, daftar periksa, alamat unduhan, simpanan offline, pencarian, pembacaan suara, dan bar navigasi HP.
 // Dimuat di <head> tanpa defer, agar pilihan warna terpasang sebelum halaman digambar.
 (() => {
   const root = document.documentElement;
@@ -140,17 +140,19 @@
     setupContentsHighlight(toc, wideScreen);
   }
 
+  // Tautan daftar isi yang menunjuk bagian yang sedang dibaca.
+  function findCurrentLink(links) {
+    if (innerHeight + scrollY >= root.scrollHeight - 2) return links[links.length - 1];
+    return links.filter(a => $(a.hash.slice(1)).getBoundingClientRect().top < innerHeight * .35).pop() || links[0];
+  }
+
   // Di laptop, daftar isi menandai bagian yang sedang dibaca dan ikut bergeser.
   function setupContentsHighlight(toc, wideScreen) {
     const panel = $('daftar');
     const links = [...toc.querySelectorAll('a')];
     const highlightCurrent = () => {
       if (!wideScreen.matches || !links.length) return;
-      let current = links[0];
-      links.forEach(a => {
-        if ($(a.hash.slice(1)).getBoundingClientRect().top < innerHeight * .35) current = a;
-      });
-      if (innerHeight + scrollY >= root.scrollHeight - 2) current = links[links.length - 1];
+      const current = findCurrentLink(links);
       if (current.classList.contains('now')) return;
       links.forEach(a => {
         a.classList.toggle('now', a === current);
@@ -342,6 +344,7 @@
       event.preventDefault();
       open();
     });
+    return open;
   }
 
   async function readPage(address) {
@@ -590,7 +593,8 @@
       document.querySelector('.speaking')?.classList.remove('speaking');
       element.classList.add('speaking');
       if (!following) return;
-      const box = element.getBoundingClientRect(), bottom = innerHeight - bar.offsetHeight;
+      const box = element.getBoundingClientRect(), navHeight = document.querySelector('.reading-nav:not(.tucked)')?.offsetHeight || 0;
+      const bottom = innerHeight - bar.offsetHeight - navHeight;
       if (box.top >= 40 && box.bottom <= bottom - 20) return;
       const top = scrollY + box.top - Math.max(40, (bottom - box.height) / 3);
       scrollTo({ top, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
@@ -703,10 +707,119 @@
     };
   }
 
+  // Di HP, bar bawah membuka daftar pelajaran, isi halaman, pencarian, dan pelajaran berikutnya dari tengah bacaan.
+  function setupReadingNav(openSearch) {
+    const article = document.querySelector('article'), toc = $('toc');
+    if (!article || !toc || !openSearch) return;
+    const nav = createElement('nav', 'reading-nav');
+    nav.setAttribute('aria-label', 'Navigasi bacaan');
+    const addItem = (tag, text, shapes) => {
+      const item = createElement(tag);
+      item.innerHTML = svg(22, shapes);
+      item.append(createElement('span', '', text));
+      nav.append(item);
+      return item;
+    };
+    const addLink = (source, text, shapes) => { if (source) addItem('a', text, shapes).href = source.href; };
+    const addButton = (text, shapes, action) => {
+      const button = addItem('button', text, shapes);
+      button.type = 'button';
+      button.setAttribute('aria-haspopup', 'dialog');
+      button.onclick = action;
+    };
+    const setTucked = tucked => nav.classList.toggle('tucked', tucked);
+
+    addLink(document.querySelector('.topbar a'), 'Daftar', '<path d="M3 11l9-8 9 8M5 9.5V21h14V9.5M10 21v-6h4v6"/>');
+    addButton('Isi', '<path d="M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01"/>', createContentsPanel(toc, () => setTucked(true)));
+    addButton('Cari', '<circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/>', openSearch);
+    // Pelajaran terakhir menautkan daftar pelajaran, yang sudah punya tombol sendiri.
+    addLink(document.querySelector('.pager a:last-child:not([href*="index.html"])'), 'Berikutnya', '<path d="M5 12h14M13 6l6 6-6 6"/>');
+
+    // Pemutar suara ikut masuk ke wadah ini, jadi bar navigasi selalu tepat di atasnya.
+    const bars = createElement('div', 'bottom-bars'), speechBar = document.querySelector('.speech-bar');
+    bars.append(nav);
+    if (speechBar) bars.append(speechBar);
+    document.body.append(bars);
+    root.classList.add('has-reading-nav');
+
+    setupNavVisibility(article, nav, setTucked);
+  }
+
+  // Bar sembunyi saat Murid menggulir ke bawah, dan berganti saat area bacaan diketuk.
+  function setupNavVisibility(article, nav, setTucked) {
+    // Guliran oleh pembacaan suara, lompatan tautan, atau browser tidak menyembunyikan bar.
+    let scrolledByReader = false, hadSelection = false, highest = scrollY;
+    const hasSelection = () => !getSelection().isCollapsed;
+    addEventListener('pointerdown', () => {
+      scrolledByReader = false;
+      hadSelection = hasSelection();
+    }, { passive: true });
+    const markReader = () => { scrolledByReader = true; };
+    addEventListener('touchmove', markReader, { passive: true });
+    addEventListener('wheel', markReader, { passive: true });
+    addEventListener('keydown', event => {
+      scrolledByReader = /^(ArrowDown|PageDown|End| )$/.test(event.key) && !event.target.closest?.('.bottom-bars,button,input,select,summary');
+    });
+    addEventListener('scroll', () => {
+      // Pantulan di ujung halaman iPhone tidak dihitung.
+      const position = Math.max(0, Math.min(scrollY, root.scrollHeight - innerHeight));
+      if (!scrolledByReader || position < highest) highest = position;
+      else if (position - highest > 8) setTucked(true);
+    }, { passive: true });
+
+    // Dipasang di article karena iPhone tidak meneruskan ketukan pada teks biasa sampai ke document.
+    article.addEventListener('click', event => {
+      if (hadSelection || hasSelection() || event.target.closest('a,button,input,select,summary,pre,.checklist li')) return;
+      highest = scrollY;
+      setTucked(!nav.classList.contains('tucked'));
+    });
+    nav.addEventListener('focusin', event => { if (event.target.matches(':focus-visible')) setTucked(false); });
+    addEventListener('pageshow', event => { if (event.persisted) setTucked(false); });
+  }
+
+  // Mengembalikan fungsi pembuka panel. onJump dipanggil setelah Murid memilih satu bagian.
+  function createContentsPanel(toc, onJump) {
+    const dialog = createElement('dialog', 'contents-panel'), bar = createElement('div', 'contents-bar');
+    const closeButton = createElement('button', '', 'Tutup');
+    const list = toc.cloneNode(true), links = [...list.querySelectorAll('a')];
+    list.removeAttribute('id');
+    links.forEach(a => {
+      a.classList.remove('now');
+      a.removeAttribute('aria-current');
+    });
+    dialog.setAttribute('aria-label', 'Isi halaman');
+    // Fokus awal di panel, agar tombol Tutup tidak berbingkai saat dibuka lewat sentuhan.
+    dialog.tabIndex = -1;
+    dialog.autofocus = true;
+    closeButton.type = 'button';
+    bar.append(createElement('b', '', 'Isi halaman'), closeButton);
+    dialog.append(bar, list);
+    document.body.append(dialog);
+
+    dialog.onclick = event => {
+      const isJump = event.target.closest('a');
+      if (event.target !== dialog && event.target !== closeButton && !isJump) return;
+      dialog.close();
+      // Browser mengembalikan fokus ke tombol Isi. Itu hanya berguna bagi pemakai keyboard, yang kliknya bernilai detail 0.
+      if (isJump || event.detail) document.activeElement?.blur();
+      if (isJump) onJump();
+    };
+    return () => {
+      const current = findCurrentLink(links);
+      links.forEach(a => {
+        a.classList.toggle('now', a === current);
+        if (a === current) a.setAttribute('aria-current', 'location');
+        else a.removeAttribute('aria-current');
+      });
+      dialog.showModal();
+      list.scrollTop += current.getBoundingClientRect().top - list.getBoundingClientRect().top - list.clientHeight / 2;
+    };
+  }
+
   setupOffline();
   document.addEventListener('DOMContentLoaded', () => {
     setupTheme();
-    setupSearch();
+    const openSearch = setupSearch();
     setupReadingTime();
     setupQuiz();
     setupContents();
@@ -716,5 +829,6 @@
     setupSiteAddress();
     setupLastLesson();
     setupSpeech();
+    setupReadingNav(openSearch);
   });
 })();
