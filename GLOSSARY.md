@@ -20,6 +20,14 @@ _Avoid_: Modul, bab, fase
 Kumpulan pelajaran setelah cerita utama tamat, yang berdiri sendiri dan boleh dilewati atau dibaca dengan urutan bebas.
 _Avoid_: Babak 5, bonus, lampiran
 
+**Pelajaran Tak Terdaftar**:
+Pelajaran Cerita Tambahan tanpa nomor yang tidak tampil di daftar pelajaran, dan hanya ditemukan lewat alamat atau pencarian.
+_Avoid_: Halaman rahasia, halaman tersembunyi
+
+**Baca Cepat**:
+Alat di setiap pelajaran yang menjalankan garis penunjuk di bawah kata, pengganti jari, dengan kecepatan yang dipilih murid.
+_Avoid_: Pacer, mode cepat, skimming
+
 **Sudut Dapur**:
 Toko online fiktif penjual perlengkapan rumah dan dapur yang menjadi latar seluruh cerita.
 _Avoid_: Perusahaan X, klien, startup

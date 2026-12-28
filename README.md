@@ -39,6 +39,14 @@ python3 -m unittest discover -s tools/tests # uji pemeriksanya
 
 Halaman yang belum ditulis dirujuk ke barisnya di daftar: `#p16` untuk pelajaran 16, `#l1` untuk lembar 1.
 
+### Pelajaran yang tidak tampil di daftar
+
+Pelajaran seperti `docs/lessons/speed-reading.html` hanya ditemukan lewat alamat atau pencarian. Isinya bukan rahasia.
+
+1. Catat di `tak_terdaftar` dalam `tools/syllabus.json`, tanpa nomor.
+2. Pakai kerangka pelajaran dengan Kasus, dengan `<body class="unlisted">` dan tanpa tautan pindah pelajaran. Kelas itu mencegah tautan "Lanjutkan" di daftar tertimpa.
+3. Tambahkan `<link rel="help" href="lessons/nama.html" title="Judul">` di `<head>` `docs/index.html`. Pencarian dan simpanan offline membacanya dari situ.
+
 ## Menambah Praktik
 
 1. Taruh berkasnya di `docs/practice/NN-nama/`, lalu jalankan `just pack`. Ulangi setiap kali isinya berubah, dan commit folder beserta arsipnya.
@@ -55,7 +63,7 @@ Halaman yang belum ditulis dirujuk ke barisnya di daftar: `#p16` untuk pelajaran
 
 Situs bisa dipasang lewat menu browser dengan nama Geek Docs. Pemasangan dilakukan dari daftar pelajaran, karena hanya `docs/index.html` yang menautkan manifest.
 
-- `docs/sw.js` menyimpan semua halaman yang ditautkan daftar pelajaran, jadi halaman baru ikut tersimpan tanpa daftar terpisah.
+- `docs/sw.js` menyimpan semua halaman yang ditautkan `docs/index.html`, termasuk yang hanya ada di `<head>`, jadi halaman baru ikut tersimpan tanpa daftar terpisah.
 - Versi internet selalu didahulukan. Simpanan dipakai jika internet mati atau lebih dari 3 detik tidak menjawab.
 - Semua simpanan diperiksa ulang paling sering sekali sehari, saat situs dibuka.
 - Pencarian membaca halaman yang tersimpan saat pertama dibuka, jadi tidak ada berkas indeks yang perlu dibuat. Isi kuis tidak ikut dicari.

@@ -1,4 +1,4 @@
-// Perilaku bersama semua halaman: mode warna, waktu baca, daftar isi, kuis, ikon salin, daftar periksa, alamat unduhan, simpanan offline, pencarian, pembacaan suara, dan bar navigasi HP.
+// Perilaku bersama semua halaman: mode warna, waktu baca, daftar isi, kuis, ikon salin, daftar periksa, alamat unduhan, simpanan offline, pencarian, pembacaan suara, bar navigasi HP, dan baca cepat.
 // Dimuat di <head> tanpa defer, agar pilihan warna terpasang sebelum halaman digambar.
 (() => {
   const root = document.documentElement;
@@ -254,6 +254,8 @@
   // Daftar pelajaran menautkan pelajaran yang terakhir dibuka. Hanya satu alamat yang diingat, di perangkat Murid.
   function setupLastLesson() {
     const path = (location.origin + location.pathname).slice(siteAddress.length + 1);
+    // Pelajaran yang tidak tampil di daftar tidak menggantikan catatan ini.
+    if (document.body.matches('.unlisted')) return;
     if (path.startsWith('lessons/')) {
       try { localStorage.setItem('pelajaran-terakhir', path); } catch {}
       return;
@@ -358,14 +360,16 @@
     const list = await readPage(siteAddress + '/index.html');
     const found = [];
     let missing = 0;
-    await Promise.all([...list.querySelectorAll('main li > a')].map(async (a, order) => {
-      const row = a.parentElement, address = `${siteAddress}/${a.getAttribute('href')}`;
-      const label = row.id.startsWith('l') ? 'Lembar Ringkasan' : 'Pelajaran';
-      const page = `${label} ${row.id.slice(1)}. ${a.textContent}`;
-      const description = row.querySelector('div')?.textContent || '';
+    // Pelajaran yang tidak tampil di daftar ditautkan di <head>.
+    await Promise.all([...list.querySelectorAll('main li > a'), ...list.querySelectorAll('link[rel=help]')].map(async (a, order) => {
+      const row = a.closest('li'), address = `${siteAddress}/${a.getAttribute('href')}`;
+      const pageTitle = row ? a.textContent : a.title;
+      const label = !row ? 'Cerita Tambahan:' : `${row.id.startsWith('l') ? 'Lembar Ringkasan' : 'Pelajaran'} ${row.id.slice(1)}.`;
+      const page = `${label} ${pageTitle}`;
+      const description = row?.querySelector('div')?.textContent || '';
       try {
         const sections = splitIntoSections(await readPage(address));
-        found.push({ order, page, title: a.textContent, text: description, address, isPage: true });
+        found.push({ order, page, title: pageTitle, text: description, address, isPage: true });
         sections.forEach(({ id, title, text }) => found.push({ order, page, title, text, address: `${address}#${id}` }));
       } catch {
         missing += 1;
@@ -461,6 +465,7 @@
       button.onclick = () => player.start(index, button);
       element.append(' ', button);
     });
+    return player.close;
   }
 
   function createIconButton(className, label, shapes) {
@@ -502,6 +507,25 @@
   const splitIntoSentences = text =>
     text.replace(/\s+/g, ' ').trim().match(/\S.*?(?:[.!?]["”')]*(?= |$)|$)/g) || [];
 
+  // Menjaga layar HP tetap menyala. Browser boleh menolak, dan melepasnya sendiri saat halaman ditinggalkan.
+  function createScreenLock() {
+    let wanted = false, lock;
+    return async on => {
+      wanted = on;
+      if (!on) {
+        lock?.release().catch(() => {});
+        lock = undefined;
+        return;
+      }
+      if (lock && !lock.released) return;
+      try {
+        const newLock = await navigator.wakeLock.request('screen');
+        if (wanted && (!lock || lock.released)) lock = newLock;
+        else newLock.release();
+      } catch {}
+    };
+  }
+
   function createSpeechPlayer(items) {
     const speeds = [0.75, 1, 1.25, 1.5, 2];
     let speed = 1.25;
@@ -536,7 +560,8 @@
 
     let index = 0, sentence = 0, playing = false, following = true;
     let turn = 0;  // Bertambah setiap kali suara dihentikan, agar kabar dari kalimat lama diabaikan.
-    let utterance, timer, startButton, wakeLock;
+    let utterance, timer, startButton;
+    const keepScreenOn = createScreenLock();
 
     // Sebagian Android memakai kode bahasa lama "in" atau garis bawah, misalnya in_ID.
     const findVoice = () => {
@@ -550,26 +575,13 @@
       return findVoice();
     };
 
-    const keepScreenOn = async () => {
-      if (wakeLock && !wakeLock.released) return;
-      try {
-        const lock = await navigator.wakeLock.request('screen');
-        if (playing && (!wakeLock || wakeLock.released)) wakeLock = lock;
-        else lock.release();
-      } catch {}
-    };
-
     const setPlaying = value => {
       playing = value;
       const name = playing ? 'Jeda' : 'Lanjutkan';
       playButton.title = name;
       playButton.setAttribute('aria-label', name);
       playButton.innerHTML = svg(18, playing ? pauseIcon : playIcon);
-      if (playing) keepScreenOn();
-      else {
-        wakeLock?.release().catch(() => {});
-        wakeLock = undefined;
-      }
+      keepScreenOn(playing);
     };
 
     const silence = () => {
@@ -694,6 +706,7 @@
     speechSynthesis.getVoices();
 
     return {
+      close: () => { if (!bar.hidden) close(); },
       start(itemIndex, button) {
         index = itemIndex;
         sentence = 0;
@@ -816,6 +829,217 @@
     };
   }
 
+  // Penunjuk yang berjalan di bawah kata, pengganti jari. Kode dilompati, dan berhenti sebelum Kuis.
+  function setupQuickReading(closeSpeech) {
+    const sections = [...document.querySelectorAll('body:not(.sheet) article > .content > section:not(#kuis,#sumber)')];
+    if (!sections.length) return;
+    const start = createQuickReader(sections, closeSpeech);
+    sections.forEach(section => {
+      const button = createIconButton('quick-button', 'Baca cepat mulai dari sini', '<path d="M4 6h16M4 12h16"/><path d="M4 18h7" stroke-width="4"/>');
+      button.onclick = () => start(section);
+      section.querySelector('h2').append(' ', button);
+    });
+  }
+
+  // Satu butir per baris teks di layar, atau per baris tabel. Letaknya dihitung dari awal dokumen.
+  function measureLines(sections) {
+    const lines = [], rows = new Set();
+    let line, wordCount = 0;
+    const hasLetter = word => /[\p{L}\p{N}]/u.test(word);
+    const addRow = row => {
+      if (rows.has(row) || [...row.cells].every(cell => cell.matches('th'))) return;
+      rows.add(row);
+      const box = row.getBoundingClientRect(), frame = row.closest('.scroll,table').getBoundingClientRect();
+      const count = [...row.cells].flatMap(cell => cell.textContent.split(/\s+/)).filter(hasLetter).length;
+      lines.push({ block: row, left: frame.left + scrollX - 9, top: box.top + scrollY, bottom: box.bottom + scrollY, first: wordCount, count });
+      wordCount += count;
+      line = undefined;
+    };
+    const addWord = (block, word, box) => {
+      const left = box.left + scrollX, right = box.right + scrollX, top = box.top + scrollY, bottom = box.bottom + scrollY;
+      const middle = (top + bottom) / 2;
+      if (line?.block !== block || left < line.right - 4 || middle < line.top || middle > line.bottom) {
+        line = { block, words: [], left, right, top, bottom, first: wordCount, count: 0 };
+        lines.push(line);
+      }
+      line.words.push({ left, right });
+      line.right = Math.max(line.right, right);
+      line.bottom = Math.max(line.bottom, bottom);
+      if (!word) return;
+      line.count += 1;
+      wordCount += 1;
+    };
+    sections.forEach(section => {
+      const walker = document.createTreeWalker(section, NodeFilter.SHOW_TEXT);
+      while (walker.nextNode()) {
+        const text = walker.currentNode, parent = text.parentElement;
+        if (!text.data.trim() || parent.closest('pre,button,script,svg,details,noscript')) continue;
+        if (parent.closest('tr')) {
+          addRow(parent.closest('tr'));
+          continue;
+        }
+        const block = parent.closest('h2,h3,h4,p,li,.quote,section');
+        for (const { 0: word, index } of text.data.matchAll(/\S+/g)) {
+          const range = document.createRange();
+          range.setStart(text, index);
+          range.setEnd(text, index + word.length);
+          // Kata yang terpotong di ujung baris punya dua kotak, tetapi dihitung sekali.
+          [...range.getClientRects()].filter(box => box.width).forEach((box, i) => addWord(block, i === 0 && hasLetter(word), box));
+        }
+      }
+    });
+    return lines;
+  }
+
+  // Mengembalikan fungsi yang memulai penunjuk dari satu bagian.
+  function createQuickReader(sections, closeSpeech) {
+    const speeds = [250, 350, 450], wordsPerStep = 3;
+    const article = document.querySelector('article');
+    const pointer = createElement('div', 'quick-pointer'), bar = createElement('div', 'quick-bar');
+    const speedButton = createElement('button');
+    const pauseIcon = '<path d="M8 5v14M16 5v14"/>', playIcon = '<path d="M7 4v16l13-8z"/>';
+    const playButton = createIconButton('', 'Jeda', pauseIcon);
+    const stopButton = createIconButton('', 'Berhenti', '<path d="M6 6l12 12M18 6 6 18"/>');
+    speedButton.type = 'button';
+    bar.setAttribute('role', 'region');
+    bar.setAttribute('aria-label', 'Baca cepat');
+    pointer.hidden = bar.hidden = true;
+    bar.append(speedButton, playButton, stopButton);
+    document.body.append(pointer, bar);
+
+    let speed = speeds[0], remaining = [], lines = [], index = 0, progress = 0;  // progress: 0 sampai 1 di baris ini
+    let playing = false, lastTime = 0, frame, hadSelection = false;
+    const keepScreenOn = createScreenLock();
+    const durationOf = line => Math.max(line.count, 0.5) * 60000 / speed;
+
+    const showSpeed = () => {
+      speedButton.textContent = speed;
+      speedButton.title = 'Ganti kecepatan';
+      speedButton.setAttribute('aria-label', `Kecepatan ${speed} kata per menit. Ganti`);
+    };
+
+    const draw = () => {
+      const line = lines[index];
+      let { left, top } = line, width = 5, height = line.bottom - line.top;
+      if (line.words) {
+        const first = Math.floor(progress * line.words.length / wordsPerStep) * wordsPerStep;
+        const group = line.words.slice(first, first + wordsPerStep);
+        left = group[0].left;
+        width = group[group.length - 1].right - left;
+        top = line.bottom;
+        height = 4;
+      }
+      pointer.style.width = `${width}px`;
+      pointer.style.height = `${height}px`;
+      pointer.style.transform = `translate(${left}px,${top}px)`;
+    };
+
+    // Halaman bergeser saat paragraf berikutnya tidak muat, bukan di setiap baris.
+    const follow = isStart => {
+      const line = lines[index], limit = innerHeight - 90;
+      const isNewBlock = line.block !== lines[index - 1]?.block;
+      const top = line.top - scrollY, bottom = (isNewBlock ? line.block.getBoundingClientRect().bottom : line.bottom - scrollY);
+      if (!isStart && top >= 16 && bottom <= limit) return;
+      const margin = Math.min(innerHeight * 0.2, Math.max(16, limit - (line.bottom - line.top)));
+      scrollTo({ top: line.top - margin, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'instant' : 'smooth' });
+    };
+
+    // Letak baris berubah saat layar diputar atau isi halaman dibuka, jadi posisi diingat sebagai kata ke berapa.
+    const measure = () => {
+      const current = lines[index], word = current ? current.first + Math.floor(progress * current.count) : 0;
+      lines = measureLines(remaining);
+      if (!current) return;
+      index = Math.max(0, lines.findLastIndex(line => line.first <= word));
+      progress = Math.min(0.99, (word - lines[index].first) / Math.max(lines[index].count, 1));
+    };
+
+    const setPlaying = value => {
+      playing = value;
+      const name = playing ? 'Jeda' : 'Lanjutkan';
+      playButton.title = name;
+      playButton.setAttribute('aria-label', name);
+      playButton.innerHTML = svg(18, playing ? pauseIcon : playIcon);
+      keepScreenOn(playing);
+      cancelAnimationFrame(frame);
+      if (!playing) return;
+      follow(true);
+      draw();
+      lastTime = performance.now();
+      frame = requestAnimationFrame(tick);
+    };
+    const pause = () => { if (playing) setPlaying(false); };
+
+    const stop = () => {
+      if (bar.hidden) return;
+      const hadFocus = bar.contains(document.activeElement);
+      const section = lines[index]?.block.closest('section');
+      setPlaying(false);
+      pointer.hidden = bar.hidden = true;
+      root.classList.remove('has-quick-bar');
+      if (hadFocus) section?.querySelector('.quick-button').focus({ preventScroll: true });
+    };
+
+    function tick(now) {
+      progress += Math.max(0, Math.min(now - lastTime, 100)) / durationOf(lines[index]);
+      lastTime = now;
+      while (progress >= 1) {
+        const extraTime = (progress - 1) * durationOf(lines[index]);
+        if (index === lines.length - 1) {
+          stop();
+          return;
+        }
+        index += 1;
+        progress = extraTime / durationOf(lines[index]);
+        follow();
+      }
+      draw();
+      frame = requestAnimationFrame(tick);
+    }
+
+    speedButton.onclick = () => {
+      speed = speeds[(speeds.indexOf(speed) + 1) % speeds.length];
+      showSpeed();
+    };
+    playButton.onclick = () => setPlaying(!playing);
+    stopButton.onclick = stop;
+    showSpeed();
+
+    // Menggulir sendiri berarti Murid ingin melihat bagian lain, jadi penunjuk menunggu.
+    addEventListener('wheel', pause, { passive: true });
+    addEventListener('touchmove', pause, { passive: true });
+    addEventListener('hashchange', pause);
+    addEventListener('keydown', event => {
+      if (!bar.contains(event.target) && /^(Arrow(Up|Down)|Page(Up|Down)|Home|End| )$/.test(event.key)) pause();
+    });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+    new ResizeObserver(() => {
+      if (bar.hidden) return;
+      measure();
+      draw();
+    }).observe(article);
+
+    // Ketukan pada teks menjeda atau melanjutkan. Dipasang di article seperti bar navigasi, dan didahulukan darinya.
+    const hasSelection = () => !getSelection().isCollapsed;
+    addEventListener('pointerdown', () => { hadSelection = hasSelection(); }, { passive: true });
+    article.addEventListener('click', event => {
+      if (event.target.closest('.listen-button')) stop();
+      if (bar.hidden || hadSelection || hasSelection() || event.target.closest('a,button,input,select,summary,pre,.checklist li')) return;
+      event.stopPropagation();
+      setPlaying(!playing);
+    }, true);
+
+    return section => {
+      closeSpeech?.();
+      remaining = sections.slice(sections.indexOf(section));
+      lines = [];
+      index = progress = 0;
+      pointer.hidden = bar.hidden = false;
+      root.classList.add('has-quick-bar');
+      measure();
+      setPlaying(true);
+    };
+  }
+
   setupOffline();
   document.addEventListener('DOMContentLoaded', () => {
     setupTheme();
@@ -828,7 +1052,8 @@
     setupChecklists();
     setupSiteAddress();
     setupLastLesson();
-    setupSpeech();
+    const closeSpeech = setupSpeech();
     setupReadingNav(openSearch);
+    setupQuickReading(closeSpeech);
   });
 })();

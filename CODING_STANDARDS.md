@@ -42,6 +42,7 @@ Halaman baru disalin dari kerangka yang disebut di README, lalu diisi.
   - Pelajaran dengan Kasus: Kasus, Pilihan yang tersedia, Coba yang termurah dulu, Konsep, Kuis, Sumber dan lanjutan.
 - Bagian tambahan seperti Praktik boleh ada, asalkan urutan bagian wajib tetap.
 - Selalu ada dua tautan pindah. Jika tidak ada pelajaran sebelum atau sesudahnya, tautkan daftar pelajaran. **[otomatis]**
+- Pelajaran Tak Terdaftar tidak bernomor, tidak punya tautan pindah, dan tidak ditautkan dari daftar atau cerita utama. Cara menambahkannya ada di README. **[otomatis]** kecuali soal tautan pindah.
 - Cerita utama tidak menautkan ke Cerita Tambahan. **[otomatis]**
 
 **Lembar Ringkasan**
@@ -78,7 +79,7 @@ Ditulis sebagai JSON di dalam `<section id="kuis">`:
 - Satu fungsi per perilaku. Fungsi itu berhenti dengan tenang jika elemennya tidak ada di halaman.
 - Teks dari halaman atau kuis dimasukkan lewat `textContent`. `innerHTML` hanya untuk ikon yang ditulis di dalam skrip.
 - `docs/sw.js` hanya mengurus simpanan offline. Setiap perubahan di sana diuji saat online, tanpa internet, dan dengan internet lambat.
-- Catatan di perangkat Murid hanya mode warna, pelajaran terakhir, dan kecepatan suara. Jawaban, skor, dan centang tidak disimpan.
+- Catatan di perangkat Murid hanya mode warna, pelajaran terakhir, dan kecepatan suara. Jawaban, skor, centang, dan kecepatan Baca Cepat tidak disimpan.
 - Halaman tetap bisa dibaca jika `localStorage` atau clipboard ditolak browser.
 
 ## Aplikasi

@@ -158,7 +158,7 @@ UNWRITTEN = 'belum ditulis'
 class SyllabusItem:
     """Satu pelajaran atau satu Lembar Ringkasan di silabus."""
     def __init__(self, data, group, page_type):
-        self.no, self.title, self.file = data['no'], data['judul'], data['berkas']
+        self.no, self.title, self.file = data.get('no'), data['judul'], data['berkas']
         self.group, self.kind, self.page_type = group['judul'], group['jenis'], page_type
         self.is_extra = self.kind == 'tambahan'
         self.row = ('p' if page_type == 'pelajaran' else 'l') + str(self.no)
@@ -176,7 +176,10 @@ class Syllabus:
                        for key, page_type in (('kelompok', 'pelajaran'), ('lembar', 'lembar')) for group in data[key]]
         self.items = [item for _, items in self.groups for item in items]
         self.lessons = {item.no: item for item in self.items if item.page_type == 'pelajaran'}
-        self.by_file = {item.file: item for item in self.items}
+        # Pelajaran tanpa nomor, yang tidak tampil di daftar dan hanya ditemukan lewat alamat atau pencarian.
+        group = data.get('tak_terdaftar', {'pelajaran': []})
+        self.unlisted = [SyllabusItem(d, group, 'pelajaran') for d in group['pelajaran']]
+        self.by_file = {item.file: item for item in self.items + self.unlisted}
         self.by_row = {item.row: item for item in self.items}
 
     def find_target(self, target):
@@ -315,13 +318,15 @@ def check_syllabus(site, syllabus):
         if item.page_type == 'pelajaran':
             if not any(h1 == n or h1.startswith(n + ':') for n in item.titles):
                 report(f'h1 "{h1}" harus "{item.title}", boleh diikuti titik dua dan penjelasan')
-            if page_title != f'{item.no}. {h1}':
-                report(f'title "{page_title}" harus "{item.no}. {h1}"')
-            label = f'{item.group} · Pelajaran {item.no}' + (f' · Peran Utama: {item.role}' if item.role else '')
+            expected_title = f'{item.no}. {h1}' if item.no else item.title + h1[len(item.title):]
+            if page_title != expected_title:
+                report(f'title "{page_title}" harus "{expected_title}"')
+            label = item.group + (f' · Pelajaran {item.no}' if item.no else '') + (f' · Peran Utama: {item.role}' if item.role else '')
             if label not in [e.text() for e in header.find_all()]:
                 report(f'di atas judul harus tertulis "{label}"')
             check_references(site, name, header, sources, 'Prasyarat')
-            check_pager(site, syllabus, name, page, item)
+            if item.no:
+                check_pager(site, syllabus, name, page, item)
         else:
             if h1 != item.title:
                 report(f'h1 "{h1}" harus "{item.title}"')
@@ -331,6 +336,24 @@ def check_syllabus(site, syllabus):
             for lesson in sources:
                 if lesson.file in site.pages and Target(name) not in link_targets(site, lesson.file):
                     site.report(lesson.file, f'belum menautkan {name}, lembar yang merangkumnya')
+
+
+def check_unlisted_lessons(site, syllabus):
+    """Pelajaran tak terdaftar tidak tampil di daftar, tetapi dikenali pencarian, simpanan offline, dan tautan "Lanjutkan"."""
+    unlisted = {item.file: item for item in syllabus.unlisted}
+    for name, page, item in syllabus.pages(site):
+        marked = 'unlisted' in (page.find('body') or Element('body')).attributes.get('class', '').split()
+        if marked != (name in unlisted):
+            site.report(name, f'<body class="unlisted"> {"hanya untuk" if marked else "wajib di"} pelajaran yang tidak tampil di daftar')
+    if 'index.html' not in site.pages:
+        return
+    announced = {site.resolve_link('index.html', e.attributes.get('href', '')): e.attributes.get('title')
+                 for e in site.pages['index.html'].find_all('link') if e.attributes.get('rel') == 'help'}
+    for item in syllabus.unlisted:
+        if item.file in site.files and announced.get(Target(item.file)) != item.title:
+            site.report('index.html', f'di <head> harus ada <link rel="help" href="{item.file}" title="{item.title}">')
+        if item.file in {target.file for target in link_targets(site, 'index.html') if target}:
+            site.report('index.html', f'{item.file} tidak boleh tampil di daftar')
 
 
 def link_targets(site, name, element=None):
@@ -652,7 +675,7 @@ def page_ids(page):
     return [e.attributes['id'] for e in page.find_all() if e.attributes.get('id')]
 
 
-RULES = [check_links, check_lesson_list, check_syllabus, check_stale_references, check_extra_stories,
+RULES = [check_links, check_lesson_list, check_syllabus, check_unlisted_lessons, check_stale_references, check_extra_stories,
           check_sections, check_quiz, check_contacts, check_practice, check_download_commands,
           check_shared_assets, check_inline_code, check_external_assets, check_unique_ids, check_navigation,
           check_app]

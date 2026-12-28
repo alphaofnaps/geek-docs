@@ -249,6 +249,47 @@ class ExtraStories(MiniSite):
         self.fails('sheets/01-perintah-linux.html', 'Cerita Tambahan')
 
 
+class UnlistedLessons(MiniSite):
+    """Halaman yang tidak tampil di daftar, dan hanya ditemukan lewat alamat atau pencarian."""
+    def test_page_not_announced_to_search_and_offline_copy(self):
+        self.replace('index.html', '<link rel="help" href="lessons/skimming.html" title="Skimming">', '')
+        self.fails('index.html', 'lessons/skimming.html')
+
+    def test_title_shown_in_search_results(self):
+        self.replace('index.html', 'title="Skimming"', 'title="Membaca"')
+        self.fails('index.html', 'Skimming')
+
+    def test_page_shown_in_lesson_list(self):
+        self.replace('index.html', '</main>', '<p><a href="lessons/skimming.html">Skimming</a></p></main>')
+        self.fails('index.html', 'tidak boleh tampil')
+
+    def test_page_replaces_last_lesson(self):
+        self.replace('lessons/skimming.html', '<body class="unlisted">', '<body>')
+        self.fails('lessons/skimming.html', 'unlisted')
+
+    def test_listed_lesson_is_not_remembered(self):
+        self.replace('lessons/03-index.html', '<body>', '<body class="unlisted">')
+        self.fails('lessons/03-index.html', 'unlisted')
+
+    def test_page_heading_and_tab_title(self):
+        self.replace('lessons/skimming.html', '<h1>Skimming', '<h1>Membaca')
+        self.fails('lessons/skimming.html', 'h1')
+        self.fails('lessons/skimming.html', 'title')
+
+    def test_required_sections_and_quiz(self):
+        self.replace('lessons/skimming.html', '<h2>Kasus</h2>', '<h2>Cerita</h2>')
+        self.fails('lessons/skimming.html', '"Kasus" tidak ada')
+
+    def test_main_story_links_to_unlisted_page(self):
+        self.replace('lessons/03-index.html', 'https://developer.mozilla.org/', 'skimming.html')
+        self.fails('lessons/03-index.html', 'Cerita Tambahan')
+
+    def test_page_not_written_yet(self):
+        (self.site / 'lessons/skimming.html').unlink()
+        self.replace('index.html', '<link rel="help" href="lessons/skimming.html" title="Skimming">', '')
+        self.passes()
+
+
 class Sections(MiniSite):
     def test_required_sections_of_case_lesson(self):
         self.replace('lessons/03-index.html', '<section id="pilihan"><h2>Pilihan yang tersedia</h2>',

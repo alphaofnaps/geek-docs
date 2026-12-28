@@ -109,9 +109,11 @@ th,td{text-align:left;padding:8px 10px 8px 0;border-bottom:1px solid var(--line)
 .quiz-result p{margin:0 0 .6em;font-weight:600}
 .quiz-result button{background:var(--card);border:1px solid var(--blue);color:var(--blue);border-radius:6px;padding:8px 14px}
 
+/* Tombol pembacaan suara dan baca cepat di judul bagian */
+.listen-button,.quick-button{width:32px;height:32px;padding:0;display:inline-grid;place-items:center;vertical-align:middle;background:none;border:1px solid transparent;border-radius:6px;color:var(--soft)}
+.listen-button:hover,.quick-button:hover{border-color:var(--line);color:var(--blue)}
+
 /* Pembacaan suara */
-.listen-button{width:32px;height:32px;padding:0;display:inline-grid;place-items:center;vertical-align:middle;background:none;border:1px solid transparent;border-radius:6px;color:var(--soft)}
-.listen-button:hover{border-color:var(--line);color:var(--blue)}
 .speech-bar{position:fixed;inset:auto 0 0;z-index:2;background:var(--card);border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
 .speech-bar p{max-width:640px;margin:0 auto 10px;font-size:.92rem}
 .speech-bar p:empty{display:none}
@@ -124,6 +126,17 @@ th,td{text-align:left;padding:8px 10px 8px 0;border-bottom:1px solid var(--line)
 .has-speech-bar body{padding-bottom:88px}
 .speaking{outline:2px solid var(--blue);outline-offset:4px;border-radius:2px}
 tr.speaking{outline-offset:-2px}
+}
+
+/* Baca cepat: garis penunjuk di bawah kata, atau di kiri baris tabel. */
+.quick-pointer{position:absolute;left:0;top:0;z-index:1;pointer-events:none;background:#f0a51e;border-radius:3px}
+.quick-bar{position:fixed;right:12px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:2;display:flex;gap:6px;padding:6px;background:var(--card);border:1px solid var(--line);border-radius:12px}
+.quick-pointer[hidden],.quick-bar[hidden]{display:none}
+.quick-bar button{width:48px;height:44px;padding:0;display:grid;place-items:center;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:6px}
+.quick-bar button:hover{border-color:var(--blue)}
+@media screen{
+.has-quick-bar .reading-nav{display:none}
+.has-quick-bar article{-webkit-tap-highlight-color:transparent}
 }
 
 /* Bar navigasi HP dan panel isi halaman. Di laptop, daftar isi di kiri menggantikannya. */
@@ -224,7 +237,7 @@ article{padding:20px 20px 28px}
 /* Cetak */
 @page{size:A4;margin:13mm 14mm}
 @media print{
-.search,.contents-panel,.topbar,nav,.last-lesson,.copy-button,.listen-button,.speech-bar,.back-to-top,.fb:empty,.quiz-result,.checklist input{display:none!important}
+.search,.contents-panel,.topbar,nav,.last-lesson,.copy-button,.listen-button,.quick-button,.quick-pointer,.quick-bar,.speech-bar,.back-to-top,.fb:empty,.quiz-result,.checklist input{display:none!important}
 body{background:#fff}
 /* Browser biasanya tidak mencetak warna latar, jadi kode memakai huruf gelap dan garis tepi. */
 pre,.code-block pre{white-space:pre-wrap;padding-right:16px;background:none;color:var(--ink);border:1px solid var(--line)}
