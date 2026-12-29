@@ -829,37 +829,42 @@
     };
   }
 
-  // Penunjuk yang berjalan di bawah kata, pengganti jari. Kode dilompati, dan berhenti sebelum Kuis.
+  // Penunjuk yang berjalan di bawah kata, pengganti jari. Di kode ia turun per baris, dan berhenti sebelum Kuis.
   function setupQuickReading(closeSpeech) {
     const sections = [...document.querySelectorAll('body:not(.sheet) article > .content > section:not(#kuis,#sumber)')];
     if (!sections.length) return;
     const start = createQuickReader(sections, closeSpeech);
-    sections.forEach(section => {
+    sections.flatMap(section => [...section.querySelectorAll('h2,h3')]).forEach(heading => {
       const button = createIconButton('quick-button', 'Baca cepat mulai dari sini', '<path d="M4 6h16M4 12h16"/><path d="M4 18h7" stroke-width="4"/>');
-      button.onclick = () => start(section);
-      section.querySelector('h2').append(' ', button);
+      button.onclick = () => start(heading);
+      heading.append(' ', button);
     });
   }
 
-  // Satu butir per baris teks di layar, atau per baris tabel. Letaknya dihitung dari awal dokumen.
+  // Satu butir per baris teks di layar, termasuk di dalam sel tabel, atau per baris kode. Letaknya dihitung dari awal dokumen.
   function measureLines(sections) {
-    const lines = [], rows = new Set();
+    const lines = [], codeBlocks = new Set();
     let line, wordCount = 0;
     const hasLetter = word => /[\p{L}\p{N}]/u.test(word);
-    const addRow = row => {
-      if (rows.has(row) || [...row.cells].every(cell => cell.matches('th'))) return;
-      rows.add(row);
-      const box = row.getBoundingClientRect(), frame = row.closest('.scroll,table').getBoundingClientRect();
-      const count = [...row.cells].flatMap(cell => cell.textContent.split(/\s+/)).filter(hasLetter).length;
-      lines.push({ block: row, left: frame.left + scrollX - 9, top: box.top + scrollY, bottom: box.bottom + scrollY, first: wordCount, count });
-      wordCount += count;
+    const addCode = block => {
+      if (codeBlocks.has(block)) return;
+      codeBlocks.add(block);
+      const box = block.getBoundingClientRect(), style = getComputedStyle(block), height = parseFloat(style.lineHeight);
+      const firstTop = box.top + scrollY + parseFloat(style.paddingTop);
+      block.textContent.split('\n').forEach((text, i) => {
+        if (!text.trim()) return;
+        const top = firstTop + i * height, count = text.split(/\s+/).filter(hasLetter).length;
+        lines.push({ block, left: box.left + scrollX - 9, top, bottom: top + height, first: wordCount, count });
+        wordCount += count;
+      });
       line = undefined;
     };
     const addWord = (block, word, box) => {
       const left = box.left + scrollX, right = box.right + scrollX, top = box.top + scrollY, bottom = box.bottom + scrollY;
       const middle = (top + bottom) / 2;
       if (line?.block !== block || left < line.right - 4 || middle < line.top || middle > line.bottom) {
-        line = { block, words: [], left, right, top, bottom, first: wordCount, count: 0 };
+        const frame = block.closest('.scroll');
+        line = { block, words: [], left, right, top, bottom, first: wordCount, count: 0, frame, frameScroll: frame?.scrollLeft };
         lines.push(line);
       }
       line.words.push({ left, right });
@@ -873,12 +878,12 @@
       const walker = document.createTreeWalker(section, NodeFilter.SHOW_TEXT);
       while (walker.nextNode()) {
         const text = walker.currentNode, parent = text.parentElement;
-        if (!text.data.trim() || parent.closest('pre,button,script,svg,details,noscript')) continue;
-        if (parent.closest('tr')) {
-          addRow(parent.closest('tr'));
+        if (!text.data.trim() || parent.closest('button,script,svg,details,noscript')) continue;
+        if (parent.closest('pre')) {
+          addCode(parent.closest('pre'));
           continue;
         }
-        const block = parent.closest('h2,h3,h4,p,li,.quote,section');
+        const block = parent.closest('td,th') || parent.closest('h2,h3,h4,p,li,.quote,section');
         for (const { 0: word, index } of text.data.matchAll(/\S+/g)) {
           const range = document.createRange();
           range.setStart(text, index);
@@ -891,9 +896,10 @@
     return lines;
   }
 
-  // Mengembalikan fungsi yang memulai penunjuk dari satu bagian.
+  // Mengembalikan fungsi yang memulai penunjuk dari satu judul atau subjudul.
   function createQuickReader(sections, closeSpeech) {
     const speeds = [250, 350, 450], wordsPerStep = 3;
+    const slowPace = 0.5, minCodeLineTime = 500;  // Kode dan tabel butuh waktu lebih lama daripada kalimat.
     const article = document.querySelector('article');
     const pointer = createElement('div', 'quick-pointer'), bar = createElement('div', 'quick-bar');
     const speedButton = createElement('button');
@@ -910,7 +916,10 @@
     let speed = speeds[0], remaining = [], lines = [], index = 0, progress = 0;  // progress: 0 sampai 1 di baris ini
     let playing = false, lastTime = 0, frame, hadSelection = false;
     const keepScreenOn = createScreenLock();
-    const durationOf = line => Math.max(line.count, 0.5) * 60000 / speed;
+    const durationOf = line => {
+      const pace = line.block.matches('pre,td,th') ? slowPace : 1;
+      return Math.max(Math.max(line.count, 0.5) * 60000 / (speed * pace), line.words ? 0 : minCodeLineTime);
+    };
 
     const showSpeed = () => {
       speedButton.textContent = speed;
@@ -926,6 +935,7 @@
         const group = line.words.slice(first, first + wordsPerStep);
         left = group[0].left;
         width = group[group.length - 1].right - left;
+        if (line.frame) left -= line.frame.scrollLeft - line.frameScroll;
         top = line.bottom;
         height = 4;
       }
@@ -937,6 +947,11 @@
     // Halaman bergeser saat paragraf berikutnya tidak muat, bukan di setiap baris.
     const follow = isStart => {
       const line = lines[index], limit = innerHeight - 90;
+      // Tabel yang lebih lebar dari layar digeser ke samping sampai selnya terlihat.
+      if (line.frame) {
+        const cell = line.block.getBoundingClientRect(), frame = line.frame.getBoundingClientRect();
+        if (cell.left < frame.left || cell.right > frame.right) line.frame.scrollLeft += cell.left - frame.left;
+      }
       const isNewBlock = line.block !== lines[index - 1]?.block;
       const top = line.top - scrollY, bottom = (isNewBlock ? line.block.getBoundingClientRect().bottom : line.bottom - scrollY);
       if (!isStart && top >= 16 && bottom <= limit) return;
@@ -972,11 +987,12 @@
     const stop = () => {
       if (bar.hidden) return;
       const hadFocus = bar.contains(document.activeElement);
-      const section = lines[index]?.block.closest('section');
+      const block = lines[index]?.block;
+      const button = [...document.querySelectorAll('.quick-button')].findLast(item => !block || item.parentElement === block || item.compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING);
       setPlaying(false);
       pointer.hidden = bar.hidden = true;
       root.classList.remove('has-quick-bar');
-      if (hadFocus) section?.querySelector('.quick-button').focus({ preventScroll: true });
+      if (hadFocus) button?.focus({ preventScroll: true });
     };
 
     function tick(now) {
@@ -1018,6 +1034,8 @@
       draw();
     }).observe(article);
 
+    article.addEventListener('scroll', () => { if (!bar.hidden) draw(); }, { capture: true, passive: true });
+
     // Ketukan pada teks menjeda atau melanjutkan. Dipasang di article seperti bar navigasi, dan didahulukan darinya.
     const hasSelection = () => !getSelection().isCollapsed;
     addEventListener('pointerdown', () => { hadSelection = hasSelection(); }, { passive: true });
@@ -1028,14 +1046,15 @@
       setPlaying(!playing);
     }, true);
 
-    return section => {
+    return heading => {
       closeSpeech?.();
-      remaining = sections.slice(sections.indexOf(section));
+      remaining = sections.slice(sections.indexOf(heading.closest('section')));
       lines = [];
       index = progress = 0;
       pointer.hidden = bar.hidden = false;
       root.classList.add('has-quick-bar');
       measure();
+      index = Math.max(0, lines.findIndex(line => line.block === heading));
       setPlaying(true);
     };
   }
