@@ -1,4 +1,4 @@
-// Perilaku bersama semua halaman: mode warna, waktu baca, daftar isi, kuis, ikon salin, daftar periksa, alamat unduhan, simpanan offline, pencarian, pembacaan suara, bar navigasi HP, dan baca cepat.
+// Perilaku bersama semua halaman: mode warna, waktu baca, daftar isi, kuis, ikon salin, daftar periksa, alamat unduhan, simpanan offline, pencarian, pembacaan suara, navigasi laptop, bar navigasi HP, dan baca cepat.
 // Dimuat di <head> tanpa defer, agar pilihan warna terpasang sebelum halaman digambar.
 (() => {
   const root = document.documentElement;
@@ -160,7 +160,8 @@
         else a.removeAttribute('aria-current');
       });
       const currentBox = current.getBoundingClientRect(), panelBox = panel.getBoundingClientRect();
-      if (currentBox.top < panelBox.top + 40 || currentBox.bottom > panelBox.bottom - 40) panel.scrollTop += currentBox.top - panelBox.top - panelBox.height / 2;
+      const headHeight = panel.querySelector('.side-nav')?.offsetHeight || 40;
+      if (currentBox.top < panelBox.top + headHeight || currentBox.bottom > panelBox.bottom - 40) panel.scrollTop += currentBox.top - panelBox.top - panelBox.height / 2;
     };
     addEventListener('scroll', highlightCurrent, { passive: true });
     wideScreen.addEventListener('change', highlightCurrent);
@@ -286,7 +287,7 @@
     openButton.type = 'button';
     openButton.title = 'Cari (tekan /)';
     openButton.setAttribute('aria-label', 'Cari');
-    openButton.innerHTML = svg(20, '<circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/>');
+    openButton.innerHTML = svg(20, searchShape);
     themeButton.before(openButton);
 
     const dialog = createElement('dialog', 'search'), bar = createElement('div', 'search-bar');
@@ -462,7 +463,7 @@
     items.forEach(({ element }, index) => {
       if (!element.matches('h2,h3')) return;
       const button = createIconButton('listen-button', 'Dengarkan mulai dari sini', '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>');
-      button.onclick = () => player.start(index, button);
+      button.onclick = event => player.start(index, event);
       element.append(' ', button);
     });
     return player.close;
@@ -578,7 +579,7 @@
     const setPlaying = value => {
       playing = value;
       const name = playing ? 'Jeda' : 'Lanjutkan';
-      playButton.title = name;
+      playButton.title = `${name} (Spasi)`;
       playButton.setAttribute('aria-label', name);
       playButton.innerHTML = svg(18, playing ? pauseIcon : playIcon);
       keepScreenOn(playing);
@@ -674,8 +675,9 @@
 
     backButton.onclick = () => move(-1);
     nextButton.onclick = () => move(1);
+    closeButton.title = 'Tutup (Esc)';
     closeButton.onclick = close;
-    playButton.onclick = () => {
+    const toggle = () => {
       if (playing) {
         pause();
         return;
@@ -684,6 +686,8 @@
       showPosition();
       speak();
     };
+    playButton.onclick = toggle;
+    setupPlayerKeys(bar, toggle, close);
     speedSelect.onchange = () => {
       speed = Number(speedSelect.value);
       try { localStorage.setItem('kecepatan-suara', speed); } catch {}
@@ -698,7 +702,7 @@
     addEventListener('touchmove', stopFollowing, { passive: true });
     addEventListener('hashchange', stopFollowing);
     addEventListener('keydown', event => {
-      if (!bar.contains(event.target) && /^(Arrow(Up|Down)|Page(Up|Down)|Home|End| )$/.test(event.key)) stopFollowing();
+      if (!event.target.closest?.('select') && /^(Arrow(Up|Down)|Page(Up|Down)|Home|End)$/.test(event.key)) stopFollowing();
     });
     document.addEventListener('visibilitychange', () => { if (document.hidden && playing) pause(); });
     // Tanpa ini, sebagian browser tetap bersuara setelah pindah halaman.
@@ -707,17 +711,76 @@
 
     return {
       close: () => { if (!bar.hidden) close(); },
-      start(itemIndex, button) {
+      start(itemIndex, event) {
         index = itemIndex;
         sentence = 0;
-        startButton = button;
+        startButton = event.currentTarget;
         following = true;
         bar.hidden = false;
         root.classList.add('has-speech-bar');
+        releaseStartButton(event, playButton);
         showPosition();
         speak();
       },
     };
+  }
+
+  // Pelajaran terakhir menautkan daftar pelajaran, yang sudah punya tautan sendiri.
+  const findNextLesson = () => document.querySelector('.pager a:last-child:not([href*="index.html"])');
+
+  const searchShape = '<circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/>';
+  const homeShape = '<path d="M3 11l9-8 9 8M5 9.5V21h14V9.5M10 21v-6h4v6"/>';
+
+  // Di laptop, daftar pelajaran, pencarian, dan pelajaran berikutnya menempel sebaris di atas daftar isi.
+  function setupSideNav(openSearch) {
+    const home = document.querySelector('#daftar > .home'), next = findNextLesson();
+    if (!home) return;
+    const nav = createElement('div', 'side-nav');
+    home.before(nav);
+    nav.append(home);
+    // Dua tombol pertama hanya ikon, agar sisa kolom yang sempit cukup untuk judul pelajaran berikutnya.
+    home.innerHTML = svg(18, homeShape);
+    home.title = 'Daftar pelajaran';
+    home.setAttribute('aria-label', 'Daftar pelajaran');
+    if (openSearch) {
+      const button = createElement('button');
+      button.type = 'button';
+      button.title = 'Cari (tekan /)';
+      button.setAttribute('aria-label', 'Cari');
+      button.setAttribute('aria-keyshortcuts', '/');
+      button.innerHTML = svg(18, searchShape);
+      button.onclick = openSearch;
+      nav.append(button);
+    }
+    if (next) {
+      const link = createElement('a', 'next-lesson'), title = next.lastChild.textContent.trim();
+      link.href = next.href;
+      link.title = `Berikutnya: ${title}`;
+      link.setAttribute('aria-label', link.title);
+      link.append(createElement('span', '', title.replace(/^\d+\. /, '')), ' →');
+      nav.append(link);
+    }
+  }
+
+  // Selama bar pemutar terbuka, Spasi menjeda atau melanjutkan, dan Esc menutupnya.
+  function setupPlayerKeys(bar, toggle, close) {
+    addEventListener('keydown', event => {
+      if (bar.hidden || event.ctrlKey || event.metaKey || event.altKey || document.querySelector('dialog[open]')) return;
+      if (event.key === 'Escape') close();
+      if (event.key !== ' ' || event.target.closest?.('button,input,textarea,select,summary')) return;
+      event.preventDefault();
+      if (!event.repeat) toggle();
+    });
+    // Tombol yang diklik dengan mouse tidak menahan fokus, agar Spasi sesudahnya tidak menekannya lagi.
+    bar.addEventListener('click', event => {
+      if (event.detail && event.target.closest('button')) document.activeElement?.blur();
+    });
+  }
+
+  // Sesudah pemutar dimulai, fokus pindah dari tombol di judul, agar Spasi menjeda dan bukan memulai ulang.
+  function releaseStartButton(event, playButton) {
+    if (event.detail) event.currentTarget.blur();
+    else playButton.focus({ preventScroll: true });
   }
 
   // Di HP, bar bawah membuka daftar pelajaran, isi halaman, pencarian, dan pelajaran berikutnya dari tengah bacaan.
@@ -742,11 +805,10 @@
     };
     const setTucked = tucked => nav.classList.toggle('tucked', tucked);
 
-    addLink(document.querySelector('.topbar a'), 'Daftar', '<path d="M3 11l9-8 9 8M5 9.5V21h14V9.5M10 21v-6h4v6"/>');
+    addLink(document.querySelector('.topbar a'), 'Daftar', homeShape);
     addButton('Isi', '<path d="M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01"/>', createContentsPanel(toc, () => setTucked(true)));
-    addButton('Cari', '<circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/>', openSearch);
-    // Pelajaran terakhir menautkan daftar pelajaran, yang sudah punya tombol sendiri.
-    addLink(document.querySelector('.pager a:last-child:not([href*="index.html"])'), 'Berikutnya', '<path d="M5 12h14M13 6l6 6-6 6"/>');
+    addButton('Cari', searchShape, openSearch);
+    addLink(findNextLesson(), 'Berikutnya', '<path d="M5 12h14M13 6l6 6-6 6"/>');
 
     // Pemutar suara ikut masuk ke wadah ini, jadi bar navigasi selalu tepat di atasnya.
     const bars = createElement('div', 'bottom-bars'), speechBar = document.querySelector('.speech-bar');
@@ -836,7 +898,7 @@
     const start = createQuickReader(sections, closeSpeech);
     sections.flatMap(section => [...section.querySelectorAll('h2,h3')]).forEach(heading => {
       const button = createIconButton('quick-button', 'Baca cepat mulai dari sini', '<path d="M4 6h16M4 12h16"/><path d="M4 18h7" stroke-width="4"/>');
-      button.onclick = () => start(heading);
+      button.onclick = event => start(heading, event);
       heading.append(' ', button);
     });
   }
@@ -971,7 +1033,7 @@
     const setPlaying = value => {
       playing = value;
       const name = playing ? 'Jeda' : 'Lanjutkan';
-      playButton.title = name;
+      playButton.title = `${name} (Spasi)`;
       playButton.setAttribute('aria-label', name);
       playButton.innerHTML = svg(18, playing ? pauseIcon : playIcon);
       keepScreenOn(playing);
@@ -1016,8 +1078,11 @@
       speed = speeds[(speeds.indexOf(speed) + 1) % speeds.length];
       showSpeed();
     };
-    playButton.onclick = () => setPlaying(!playing);
+    const toggle = () => setPlaying(!playing);
+    playButton.onclick = toggle;
+    stopButton.title = 'Berhenti (Esc)';
     stopButton.onclick = stop;
+    setupPlayerKeys(bar, toggle, stop);
     showSpeed();
 
     // Menggulir sendiri berarti Murid ingin melihat bagian lain, jadi penunjuk menunggu.
@@ -1025,7 +1090,7 @@
     addEventListener('touchmove', pause, { passive: true });
     addEventListener('hashchange', pause);
     addEventListener('keydown', event => {
-      if (!bar.contains(event.target) && /^(Arrow(Up|Down)|Page(Up|Down)|Home|End| )$/.test(event.key)) pause();
+      if (!event.target.closest?.('select') && /^(Arrow(Up|Down)|Page(Up|Down)|Home|End)$/.test(event.key)) pause();
     });
     document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
     new ResizeObserver(() => {
@@ -1046,13 +1111,14 @@
       setPlaying(!playing);
     }, true);
 
-    return heading => {
+    return (heading, event) => {
       closeSpeech?.();
       remaining = sections.slice(sections.indexOf(heading.closest('section')));
       lines = [];
       index = progress = 0;
       pointer.hidden = bar.hidden = false;
       root.classList.add('has-quick-bar');
+      releaseStartButton(event, playButton);
       measure();
       index = Math.max(0, lines.findIndex(line => line.block === heading));
       setPlaying(true);
@@ -1065,6 +1131,7 @@
     const openSearch = setupSearch();
     setupReadingTime();
     setupQuiz();
+    setupSideNav(openSearch);
     setupContents();
     setupCommandCopy();
     setupCodeCopy();

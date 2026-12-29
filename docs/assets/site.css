@@ -53,6 +53,9 @@ button{font:inherit;color:inherit;cursor:pointer}
 /* Daftar pelajaran */
 main{max-width:680px;margin:0 auto;padding:48px 24px}
 main h1{margin-top:0}
+/* Pencarian dan mode warna tetap terlihat saat daftar digulir. */
+main .topbar{position:sticky;top:0;z-index:1;background:var(--bg);padding:8px 0;margin:-8px 0 20px}
+:root:has(main){scroll-padding-top:68px}
 main h2{line-height:1.6;margin:1.8em 0 .4em}
 main ol{margin:0;padding-left:2.2em}
 main li{padding:8px 0;border-bottom:1px solid var(--line)}
@@ -74,7 +77,7 @@ section{margin-bottom:40px;min-width:0}
 #toc a{display:block;padding:4px 0;text-decoration:none;break-inside:avoid}
 #toc a:hover{text-decoration:underline}
 #toc a.sub{padding-left:16px;font-size:.88rem}
-.home{display:none}
+.home,.side-nav{display:none}
 .pager{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:end;border-top:1px solid var(--line);padding-top:20px}
 .pager span{display:block;color:var(--soft);font-size:.85rem}
 .pager a:last-child{text-align:right}
@@ -208,10 +211,17 @@ tr.speaking{outline-offset:-2px}
 @media screen and (min-width:861px){
 article{max-width:960px;display:grid;grid-template-columns:200px minmax(0,640px);gap:0 64px}
 article .topbar{grid-column:1/-1;margin-bottom:12px}
-article .topbar>a,.back-to-top{display:none}
+article .topbar>a,article .search-button,.back-to-top{display:none}
+article .search-button+#tema{margin-left:auto}
 header,.content{grid-column:2;min-width:0}
-#daftar{grid-column:1;grid-row:2/span 2;position:sticky;top:24px;align-self:start;max-height:calc(100vh - 48px);overflow-y:auto;border:0;background:none;padding:0;margin:0}
-.home{display:block;position:sticky;top:0;z-index:1;background:var(--bg);padding-bottom:14px}
+#daftar{grid-column:1;grid-row:2/span 2;position:sticky;top:24px;align-self:start;max-height:calc(100vh - 48px);overflow-y:auto;border:0;background:none;padding:0;margin:0;scroll-padding-top:56px}
+.side-nav{display:flex;gap:4px;position:sticky;top:0;z-index:1;background:var(--bg);padding-bottom:14px}
+.home,.side-nav button{flex:none;width:32px;display:grid;place-items:center}
+.next-lesson{display:flex;gap:4px;min-width:0}
+.next-lesson span{overflow:hidden;text-overflow:ellipsis}
+.side-nav>*{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:4px 6px;font-size:.88rem;line-height:1.5;text-decoration:none;white-space:nowrap}
+.side-nav>:hover{border-color:var(--blue);color:var(--blue)}
+.side-nav :focus-visible{outline-offset:-3px}
 #toc{columns:1;margin-top:8px}
 #toc a{padding:4px 0 4px 14px;border-left:3px solid var(--line);color:var(--ink)}
 #toc a:hover{color:var(--blue);text-decoration:none}
