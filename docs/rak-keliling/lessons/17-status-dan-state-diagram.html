@@ -1,0 +1,442 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>17. Status dan state diagram: apa yang boleh terjadi, dan kapan tidak boleh lagi</title>
+<link rel="stylesheet" href="../../assets/site.css">
+<script src="../../assets/site.js"></script>
+</head>
+<body>
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Babak 2: Buku titipan · Pelajaran 17</div>
+<h1>Status dan state diagram: apa yang boleh terjadi, dan kapan tidak boleh lagi</h1>
+<p class="meta">Prasyarat: <a href="14-model-data.html">14. Model data (ERD)</a>, <a href="15-activity-diagram.html">15. Activity diagram</a></p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="kasus"><h2>Kasus</h2>
+<p>Pameran di gedung pameran Yogyakarta tutup hari Minggu, 16 Juli. Rabu sore, setelah <a href="16-sql-untuk-mencocokkan-stok.html#d-ps01">PS-01</a> selesai diperiksa, Yusuf membuat laporan penyelesaian pertama: berapa buku yang terjual, dan berapa yang harus dibayar kepada penerbitnya. Ia mulai dari Penerbit 012, karena semua labelnya cocok. Laporannya berupa file di folder bersama, dan tautannya ia kirim lewat email.</p>
+<p>Kamis pukul 09.00, Penerbit 012 membalas, "Setuju." Sorenya, mereka membuka tautan yang sama.</p>
+<div class="scroll"><table>
+<tr><th>Penerbit 012</th><th>Saat disetujui</th><th>Kamis sore</th></tr>
+<tr><td>Eksemplar terjual</td><td>383</td><td>380</td></tr>
+<tr><td>Hak penerbit</td><td>Rp18.202.800</td><td>Rp18.102.000</td></tr>
+</table></div>
+<ul class="talk">
+<li><b>Penerbit 012</b><span>Tadi pagi saya menyetujui Rp18.202.800. Sekarang isinya lain. Yang saya setujui yang mana?</span></li>
+<li><b>Yusuf</b><span>Tiga penjualan yang batal ikut terhitung. Siang tadi saya perbaiki. Angka yang baru yang benar.</span></li>
+<li><b>Raka</b><span>Kalau laporan yang sudah disetujui masih bisa diubah, persetujuannya untuk apa?</span></li>
+</ul>
+<p>Yusuf benar tentang hitungannya: yang batal tidak dihitung (<a href="07-aturan-bisnis.html#dokumen">BR-13</a>). Penerbitnya juga benar, karena ia tidak pernah menyetujui Rp18.102.000. Yang belum ada adalah kesepakatan tentang keadaan sebuah laporan: kapan masih boleh diubah, siapa yang boleh mengubahnya, dan kapan sudah final.</p>
+<p>Masih ada 29 laporan lain. Kamu diminta membereskannya sebelum semuanya dikirim.</p>
+</section>
+
+<section id="pilihan"><h2>Pilihan yang tersedia</h2>
+<p>Keadaan laporan bisa dicatat dengan beberapa cara. Baris hijau adalah pilihan ideal untuk kasus ini.</p>
+<div class="scroll"><table>
+<tr><th>Pilihan</th><th>Alasan dipilih</th><th>Konsekuensi</th><th>Di kasus ini</th></tr>
+<tr><td><b>Kolom status bebas</b></td><td>Satu kolom di Excel, langsung bisa dipakai</td><td>Setiap orang menulis dengan katanya sendiri, dan tidak ada yang mencegah perubahan</td><td>Dicoba pertama</td></tr>
+<tr><td><b>Beberapa tanda ya atau tidak</b></td><td>Mudah dibaca: sudah dikirim, sudah disetujui, sudah dibayar</td><td>Tanda-tandanya bisa saling bertentangan, misalnya dibayar tetapi belum disetujui</td><td>Empat tanda memberi 16 kemungkinan, sedangkan yang masuk akal hanya lima</td></tr>
+<tr class="ideal"><td><b>Status terbatas dengan tabel perpindahan</b></td><td>Setiap laporan punya tepat satu keadaan, dan hanya perpindahan yang disepakati yang diterima</td><td>Harus dibahas dulu dengan semua pihak, termasuk yang tidak boleh</td><td><b>Pilihan ideal</b>: lima status dan tujuh perpindahan, dipakai Rak Keliling dan penerbit</td></tr>
+<tr><td><b>Semua kejadian dicatat, tanpa status</b></td><td>Tidak ada yang terlupa, dan urutannya bisa diputar ulang</td><td>Keadaan sekarang harus disimpulkan dari daftar kejadiannya setiap kali</td><td>Riwayatnya berguna, tetapi Yusuf perlu melihat keadaan 30 laporan sekaligus</td></tr>
+</table></div>
+<p>Untuk memilih, tanyakan: adakah hal yang boleh dilakukan sekarang, tetapi tidak boleh lagi nanti? Jika tidak ada, kolom keterangan biasa sudah cukup. Jika ada, keadaannya perlu dibatasi.</p>
+</section>
+
+<section id="coba"><h2>Coba yang termurah dulu</h2>
+<p>Kamis sore kamu menambahkan satu kolom "Status" di daftar laporan milik Yusuf. Kamu, Yusuf, dan Wulan mengisinya untuk 30 laporan yang sedang disiapkan. Jumat pagi isinya begini:</p>
+<div class="scroll"><table>
+<tr><th>Isi kolom</th><th>Laporan</th><th>Artinya menurut penulisnya</th></tr>
+<tr><td>ok</td><td>9</td><td>Wulan: jumlah bukunya sudah saya periksa</td></tr>
+<tr><td>OK</td><td>4</td><td>Yusuf: siap dikirim</td></tr>
+<tr><td>siap</td><td>6</td><td>Yusuf: siap dikirim, atau siap dibayar</td></tr>
+<tr><td>cek lagi</td><td>7</td><td>Tidak jelas siapa yang harus mengecek</td></tr>
+<tr><td>hampir</td><td>3</td><td>Kamu: tinggal dirapikan</td></tr>
+<tr><td>disetujui</td><td>1</td><td>Penerbit 012, dan angkanya sudah lain</td></tr>
+</table></div>
+<p>Kolom itu membantu: untuk pertama kalinya ke-30 laporan terlihat di satu tempat. Namun ada dua masalah.</p>
+<ul>
+<li><b>Artinya berbeda.</b> Yusuf mengira sembilan "ok" berarti sudah disetujui penerbit. Padahal laporannya belum dikirim.</li>
+<li><b>Tidak ada yang dicegah.</b> Laporan bertuliskan "disetujui" tetap bisa diubah siapa pun yang membuka filenya.</li>
+</ul>
+<p>Untuk satu orang dengan beberapa laporan, kolom bebas sudah cukup. Di sini ada 30 penerbit, tiga orang, dan uang yang harus dibayar.</p>
+<p class="note"><b>Angka di halaman ini</b>: jumlah buku dan uang Penerbit 012 dihitung dari <a href="16-sql-untuk-mencocokkan-stok.html#coba-sendiri">file data fiktif pelajaran 16</a>, dan tanggalnya mengikuti data itu. Isi kolom percobaan dan jam kejadian adalah estimasi cerita.</p>
+</section>
+
+<section id="konsep"><h2>Konsep: status dan perpindahannya</h2>
+<p><b>Status</b> adalah keadaan sebuah benda yang menentukan apa yang boleh terjadi berikutnya. <b>State diagram</b> menggambarkan semua statusnya beserta jalan di antaranya. Ia bagian dari UML, dan nama resminya <i>state machine diagram</i>.</p>
+<p>Seperti lampu lalu lintas. Lampunya selalu dalam satu keadaan: merah, kuning, atau hijau. Dari hijau ia pergi ke kuning, dan tidak pernah langsung ke merah. Yang boleh kamu lakukan di persimpangan bergantung pada keadaannya sekarang.</p>
+
+<h3 id="k-cara">Cara membuatnya: dari satu benda sampai disepakati</h3>
+<ol>
+<li><b>Pilih satu benda</b>, di sini satu laporan untuk satu penerbit.</li>
+<li><b>Kumpulkan keadaannya</b> dari percakapan, lalu buang yang sebenarnya aksi.</li>
+<li><b>Hubungkan keadaannya</b>, dan tulis pemicu setiap panah.</li>
+<li><b>Tambahkan syarat, akibat, dan pelakunya.</b></li>
+<li><b>Tanyakan waktu:</b> "Kalau tidak ada yang bertindak, apa yang terjadi?"</li>
+<li><b>Periksa setiap pasangan status dan kejadian</b>, termasuk yang harus ditolak.</li>
+<li><b>Jalankan beberapa kejadian</b> di atas gambarnya, lalu sepakati.</li>
+<li><b>Simpan</b> sebagai nilai kolom di model data, beserta riwayatnya.</li>
+</ol>
+<p>Di kasus ini: Kamis kejadiannya dan percobaan kolom bebas, Jumat pagi menggambar bersama Yusuf dan Raka, Jumat siang disepakati dengan Pak Hendra dan Bu Marlina, dan Sabtu laporannya dikirim. Papan tulis sudah cukup untuk mulai. Sesudahnya bisa dirapikan di draw.io, Visual Paradigm, atau PlantUML.</p>
+
+<h3 id="k-keadaan">Keadaan dibedakan dari aksi</h3>
+<p>Jumat pagi, papan tulismu berisi kata-kata dari hari sebelumnya. Sebagian bukan keadaan.</p>
+<div class="scroll"><table>
+<tr><th>Kata di papan</th><th>Jenisnya</th><th>Yang dilakukan</th></tr>
+<tr><td>Kirim laporan</td><td>Aksi, selesai dalam sesaat</td><td>Menjadi panah</td></tr>
+<tr><td>Terkirim</td><td>Keadaan: menunggu jawaban penerbit, bisa berhari-hari</td><td>Menjadi status</td></tr>
+<tr><td>Penerbit keberatan</td><td>Kejadian</td><td>Menjadi panah menuju Disanggah</td></tr>
+<tr><td>Cek lagi</td><td>Pekerjaan seseorang</td><td>Dilakukan selama laporannya masih Draf</td></tr>
+<tr><td>Terlambat dibayar</td><td>Bisa dihitung dari tanggal</td><td>Bukan status, lihat <a href="#k-waktu">batas waktu</a></td></tr>
+</table></div>
+<p>Tiga cara mengujinya:</p>
+<ul>
+<li><b>Kalimat "sekarang":</b> "Sekarang laporan ini disanggah" terdengar wajar. "Sekarang laporan ini kirim" tidak.</li>
+<li><b>Lamanya:</b> benda bisa berada di sebuah status selama beberapa waktu, sambil menunggu sesuatu.</li>
+<li><b>Bedanya:</b> di dua status yang berbeda, yang boleh dilakukan juga berbeda. Jika semuanya sama, mungkin keduanya satu status.</li>
+</ul>
+<p>Hasilnya lima status: <b>Draf</b>, <b>Terkirim</b>, <b>Disanggah</b>, <b>Disetujui</b>, dan <b>Dibayar</b>. Tulis arti masing-masing dalam satu kalimat, seperti di <a href="13-glosarium.html">glosarium</a>. Arti lengkapnya ada di <a href="#d-status">ST-01</a>.</p>
+
+<h3 id="k-simbol">Simbol yang dipakai</h3>
+<div class="scroll"><table>
+<tr><th>Simbol</th><th>Nama</th><th>Artinya</th></tr>
+<tr><td><svg width="44" height="30" viewBox="0 0 44 30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="22" cy="15" r="8" fill="currentColor"/></svg></td><td><b>Awal</b><br><i>initial pseudostate</i></td><td>Bendanya mulai ada. Panah keluarnya menuju status pertama.</td></tr>
+<tr><td><svg width="44" height="30" viewBox="0 0 44 30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="4" width="40" height="22" rx="9"/></svg></td><td><b>Status</b><br><i>state</i></td><td>Satu keadaan, ditulis dengan kata sifat atau kata "di-" dan "ter-"</td></tr>
+<tr><td><svg width="44" height="30" viewBox="0 0 44 30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 15H40M32 9L40 15L32 21"/></svg></td><td><b>Perpindahan</b><br><i>transition</i></td><td>Jalan yang diizinkan dari satu status ke status lain</td></tr>
+<tr><td><svg width="44" height="30" viewBox="0 0 44 30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="40" height="26" rx="6"/><path d="M2 9H42"/><rect x="7" y="13" width="12" height="10" rx="4"/><rect x="25" y="13" width="12" height="10" rx="4"/></svg></td><td><b>Status yang memuat status</b><br><i>composite state</i></td><td>Semua status di dalamnya punya satu sifat yang sama</td></tr>
+<tr><td><svg width="44" height="30" viewBox="0 0 44 30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="22" cy="15" r="11"/><circle cx="22" cy="15" r="6" fill="currentColor"/></svg></td><td><b>Akhir</b><br><i>final state</i></td><td>Perjalanannya selesai. Tidak ada panah keluar.</td></tr>
+</table></div>
+<p>Kotaknya mirip dengan aksi di activity diagram, tetapi isinya berbeda. Bacalah katanya: "Kirim" adalah aksi, "Terkirim" adalah status.</p>
+<p>Di diagram orang lain kamu mungkin menemukan <code>entry /</code> dan <code>exit /</code> di dalam kotak. Itu pekerjaan yang selalu dilakukan saat masuk ke status itu atau keluar darinya.</p>
+
+<h3 id="k-baca">Pemicu, syarat, dan akibat: membaca satu panah</h3>
+<p>Tulisan di panah punya tiga bagian, selalu dalam urutan ini:</p>
+<p><code>pemicu [syarat] / akibat</code></p>
+<div class="scroll"><svg width="312" height="190" viewBox="0 0 312 190" role="img" aria-label="State diagram kecil dengan dua status dan satu perpindahan. Penjelasannya ada di bawah gambar." fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="76" cy="10" r="8" fill="currentColor"/><path d="M76 18L76 40"/><path d="M71 32L76 40L81 32"/><rect x="16" y="40" width="120" height="36" rx="12" fill="var(--bg)"/><text x="76.0" y="63.0" font-size="14" font-weight="600" text-anchor="middle" fill="currentColor" stroke="none">Draf</text><path d="M76 76L76 150"/><path d="M71 142L76 150L81 142"/><text x="86" y="102" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--blue)" stroke="none">1. kirim</text><text x="86" y="117" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--blue)" stroke="none">[sudah diperiksa]</text><text x="86" y="132" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--blue)" stroke="none">/ catat tanggal diterima</text><rect x="16" y="150" width="120" height="36" rx="12" fill="var(--bg)"/><text x="76.0" y="173.0" font-size="14" font-weight="600" text-anchor="middle" fill="currentColor" stroke="none">Terkirim</text></svg></div>
+<details class="ref"><summary>Perpindahannya dalam kalimat</summary><ol class="steps"><li>Dari Draf ke Terkirim saat laporannya dikirim, hanya jika sudah diperiksa. <span>Akibatnya, tanggal diterima dicatat.</span></li></ol></details>
+<div class="scroll"><table>
+<tr><th>Bagian</th><th>Menjawab</th><th>Di gambar</th></tr>
+<tr><td><b>Pemicu</b>, <i>trigger</i></td><td>Kejadian apa yang membuatnya pindah?</td><td><code>kirim</code></td></tr>
+<tr><td><b>Syarat</b>, <i>guard</i></td><td>Apa yang harus benar pada saat itu?</td><td><code>[sudah diperiksa]</code></td></tr>
+<tr><td><b>Akibat</b>, <i>effect</i></td><td>Apa lagi yang dilakukan sambil pindah?</td><td><code>/ catat tanggal diterima</code></td></tr>
+</table></div>
+<p>Syarat tidak menggerakkan apa pun. Laporan yang sudah diperiksa tetap Draf sampai ada yang mengirimnya. Sebaliknya, jika dikirim sebelum diperiksa, laporannya tetap Draf, dan pengirimnya harus diberi tahu mengapa.</p>
+<p>Syarat dan akibat boleh tidak ada. Panah dari titik awal juga tidak memakai syarat.</p>
+
+<h3 id="k-salah-kamis">Membaca masalah hari Kamis di gambar</h3>
+<p>Gambarlah dulu keadaan yang sebenarnya terjadi, bukan yang diharapkan:</p>
+<div class="scroll"><svg width="312" height="262" viewBox="0 0 312 262" role="img" aria-label="State diagram keadaan hari Kamis: laporan yang disetujui masih bisa diubah. Penjelasannya ada di bawah gambar." fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="76" cy="10" r="8" fill="currentColor"/><path d="M76 18L76 40"/><path d="M71 32L76 40L81 32"/><rect x="16" y="40" width="120" height="36" rx="12" fill="var(--bg)"/><text x="76.0" y="63.0" font-size="14" font-weight="600" text-anchor="middle" fill="currentColor" stroke="none">Draf</text><path d="M76 76L76 132"/><path d="M71 124L76 132L81 124"/><text x="86" y="108" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--blue)" stroke="none">1. kirim</text><rect x="16" y="132" width="120" height="36" rx="12" fill="var(--bg)"/><text x="76.0" y="155.0" font-size="14" font-weight="600" text-anchor="middle" fill="currentColor" stroke="none">Terkirim</text><path d="M76 168L76 224"/><path d="M71 216L76 224L81 216"/><text x="86" y="200" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--blue)" stroke="none">2. setujui</text><rect x="16" y="224" width="120" height="36" rx="12" fill="var(--bg)"/><text x="76.0" y="247.0" font-size="14" font-weight="600" text-anchor="middle" fill="currentColor" stroke="none">Disetujui</text><g stroke="var(--no)"><path d="M136 234L176 234L176 250L136 250"/><path d="M144 245L136 250L144 255"/></g><text x="184" y="240" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--no)" stroke="none">3. ubah angka</text><text x="184" y="256" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--no)" stroke="none">salah</text></svg></div>
+<details class="ref"><summary>Perpindahannya dalam kalimat</summary><ol class="steps"><li>Dari Draf ke Terkirim saat dikirim.</li><li>Dari Terkirim ke Disetujui saat penerbit setuju.</li><li>Dari Disetujui kembali ke Disetujui saat angkanya diubah. <span>Ini yang salah. Statusnya tetap, tetapi isinya sudah bukan yang disetujui.</span></li></ol></details>
+<p>Panah yang kembali ke status yang sama memang boleh ada di UML. Yang bermasalah adalah isinya. Kata "Disetujui" di gambar ini tidak lagi berarti "penerbit menyetujui angka ini". Siapa pun yang membaca statusnya, termasuk Yusuf minggu depan, akan percaya pada persetujuan yang tidak pernah ada.</p>
+
+<h3 id="k-kunci">Mengunci laporan, dan penyesuaian sesudahnya</h3>
+<p>Perbaikannya: begitu disetujui, isi laporan <b>dikunci</b>. Tidak ada yang bisa mengubahnya, termasuk Yusuf dan Pak Hendra. Di gambar, sifat ini berlaku untuk dua status sekaligus, Disetujui dan Dibayar. Keduanya digambar di dalam satu kotak besar bernama <b>Terkunci</b>.</p>
+<p>Lalu bagaimana jika sesudahnya ditemukan kesalahan? Laporannya tetap. Koreksinya ditulis sebagai catatan baru yang menunjuk laporan itu, bernama <b>penyesuaian</b>. Andai satu penjualan ternyata tercatat dua kali:</p>
+<div class="scroll"><table>
+<tr><th>Catatan</th><th>Hak penerbit</th></tr>
+<tr><td>Laporan yang disetujui, tidak berubah</td><td>Rp18.144.000</td></tr>
+<tr><td>Penyesuaian: satu eksemplar tercatat dua kali</td><td>-Rp29.400</td></tr>
+<tr><td><b>Seharusnya dibayar</b></td><td><b>Rp18.114.600</b></td></tr>
+</table></div>
+<p>Hasil akhirnya sama dengan mengubah angkanya langsung. Bedanya, semua orang masih bisa melihat apa yang disetujui, apa yang dikoreksi, dan mengapa. Prinsipnya sudah kamu kenal dari tutup kas: hasil yang disetujui tidak diubah (<a href="07-aturan-bisnis.html#dokumen">BR-19</a>).</p>
+<p>Di pelajaran ini cukup pahami kuncinya dan prinsip penyesuaian. Cara mengerjakan koreksinya dibahas di <a href="../index.html#p24">Perbaikan dan uji ulang</a>.</p>
+<p>Sistem tagihan sungguhan memakai pola yang mirip. Di Stripe, tagihan dimulai sebagai draf yang bebas diubah. Setelah difinalkan, hampir semua isinya tidak bisa diubah lagi, dan pengurangan jumlahnya dicatat di dokumen terpisah bernama <i>credit note</i>.</p>
+
+<h3 id="k-waktu">Batas waktu sebagai pemicu</h3>
+<p>Yusuf bertanya, "Kalau penerbitnya diam saja, kapan saya boleh membayar?" Tidak ada orang yang menekan tombol, tetapi laporannya harus bergerak. Di sini pemicunya adalah waktu. UML menulisnya dengan kata <code>after</code>, diikuti lamanya.</p>
+<div class="scroll"><svg width="312" height="162" viewBox="0 0 312 162" role="img" aria-label="State diagram kecil dengan tiga jalan keluar dari status Terkirim. Penjelasannya ada di bawah gambar." fill="none" stroke="currentColor" stroke-width="1.5"><rect x="8" y="1" width="296" height="36" rx="12" fill="var(--bg)"/><text x="156.0" y="24.0" font-size="14" font-weight="600" text-anchor="middle" fill="currentColor" stroke="none">Terkirim</text><path d="M56 37L56 124"/><path d="M51 116L56 124L61 116"/><text x="63" y="62" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--blue)" stroke="none">1. sanggah</text><path d="M158 37L158 124"/><path d="M153 116L158 124L163 116"/><text x="165" y="62" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--blue)" stroke="none">2. setujui</text><path d="M280 37L280 124"/><path d="M275 116L280 124L285 116"/><text x="273" y="100" font-size="12.5" font-weight="600" text-anchor="end" fill="var(--blue)" stroke="none">3. after 14 hari</text><rect x="4" y="124" width="116" height="36" rx="12" fill="var(--bg)"/><text x="62.0" y="147.0" font-size="14" font-weight="600" text-anchor="middle" fill="currentColor" stroke="none">Disanggah</text><rect x="144" y="124" width="164" height="36" rx="12" fill="var(--bg)"/><text x="226.0" y="147.0" font-size="14" font-weight="600" text-anchor="middle" fill="currentColor" stroke="none">Disetujui</text></svg></div>
+<details class="ref"><summary>Perpindahannya dalam kalimat</summary><ol class="steps"><li>Dari Terkirim ke Disanggah saat penerbit menyanggah.</li><li>Dari Terkirim ke Disetujui saat penerbit menyetujui.</li><li>Dari Terkirim ke Disetujui setelah 14 hari tanpa jawaban.</li></ol></details>
+<p>Waktunya dihitung sejak laporan masuk ke status Terkirim. Siapa yang datang lebih dulu, ia yang dipakai. Jika penerbit menyetujui di hari ketiga, laporannya sudah meninggalkan Terkirim, jadi panah 3 tidak berlaku lagi.</p>
+<p>Tulis batasnya dengan contoh, supaya tidak ditafsirkan sendiri:</p>
+<div class="scroll"><table>
+<tr><th>Kejadian</th><th>Tanggal</th></tr>
+<tr><td>Laporan diterima. Hari ini tidak dihitung.</td><td>Sabtu, 22 Juli</td></tr>
+<tr><td>Hari ke-14. Sanggahan masih diterima sampai hari berakhir.</td><td>Sabtu, 5 Agustus</td></tr>
+<tr><td>Tanpa sanggahan: disetujui</td><td>Minggu, 6 Agustus</td></tr>
+<tr><td>Paling lambat dibayar, 7 hari setelah disetujui</td><td>Minggu, 13 Agustus</td></tr>
+</table></div>
+<p>Tidak semua batas waktu memindahkan status. Lewat tujuh hari, laporan yang belum dibayar <b>tidak</b> otomatis menjadi Dibayar, karena uangnya memang belum keluar. Statusnya tetap Disetujui. Yusuf cukup membuka daftar laporan Disetujui yang tanggalnya sudah lewat tujuh hari. "Terlambat" bisa dihitung dari tanggal, jadi tidak perlu menjadi status.</p>
+<div class="scroll"><table>
+<tr><th>Batas</th><th>Jika lewat</th></tr>
+<tr><td>Laporan dikirim paling lambat 7 hari setelah tutup</td><td>Tetap Draf. Yusuf melihatnya di daftar yang terlambat.</td></tr>
+<tr><td>Sanggahan paling lambat 14 hari setelah diterima</td><td><b>Pindah</b> ke Disetujui</td></tr>
+<tr><td>Dibayar paling lambat 7 hari setelah disetujui</td><td>Tetap Disetujui. Yusuf melihatnya di daftar yang terlambat.</td></tr>
+</table></div>
+<div class="quote"><b>Bu Marlina <span>Wakil penerbit</span></b>Empat belas hari cukup bagi kantor saya untuk mencocokkannya dengan catatan kami. Yang penting saya tahu tanggal terakhirnya.</div>
+
+<h3 id="k-sanggah">Sanggahan: jalan kembali yang disengaja</h3>
+<p>Penerbit boleh tidak setuju. Selama <b>Disanggah</b>, laporan menunggu kedua pihak memeriksanya. Ada dua jalan keluar:</p>
+<ul>
+<li><b>Ada yang perlu diperbaiki.</b> Yusuf merevisinya. Laporan kembali menjadi Draf dengan nomor versi baru, diperiksa, lalu dikirim lagi. Batas 14 hari dimulai dari awal, karena isinya baru.</li>
+<li><b>Ternyata sudah benar.</b> Yusuf menunjukkan buktinya, lalu penerbit menyetujui. Laporannya langsung menjadi Disetujui.</li>
+</ul>
+<p>Dari Disanggah tidak ada panah waktu, dan itu sengaja. Jika ada, Rak Keliling cukup diam selama 14 hari untuk memenangkan setiap sanggahan. Kalau keduanya belum sepakat, Pak Hendra membahasnya dengan penerbit, dan statusnya tetap Disanggah.</p>
+<p>Jalan kembali ke Draf hanya ada di sini, yaitu <b>sebelum</b> disetujui. Itulah bedanya dengan yang terjadi hari Kamis.</p>
+
+<h3 id="k-larang">Perpindahan yang dilarang</h3>
+<p>Di UML, kejadian yang tidak punya panah dari status sekarang diabaikan begitu saja. Untuk orang yang menekan tombol, diam saja membingungkan. Jadi sepakati juga apa yang ditolak dan pesannya.</p>
+<p>Cara mencarinya: buat tabel kecil berisi setiap status dan setiap kejadian, lalu isi semua kotaknya. Angkanya menunjuk panah di <a href="#d-st01">ST-01</a>, dan "-" berarti ditolak. Di HP, geser tabelnya untuk melihat kolom terakhir.</p>
+<div class="scroll"><table>
+<tr><th>Kejadian</th><th>Draf</th><th>Terkirim</th><th>Disanggah</th><th>Disetujui</th><th>Dibayar</th></tr>
+<tr><td>Kirim</td><td>1</td><td>-</td><td>-</td><td>-</td><td>-</td></tr>
+<tr><td>Sanggah</td><td>-</td><td>2</td><td>-</td><td>-</td><td>-</td></tr>
+<tr><td>Revisi</td><td>-</td><td>-</td><td>3</td><td>-</td><td>-</td></tr>
+<tr><td>Setujui</td><td>-</td><td>4</td><td>6</td><td>-</td><td>-</td></tr>
+<tr><td>Lewat 14 hari</td><td>-</td><td>5</td><td>-</td><td>-</td><td>-</td></tr>
+<tr><td>Bayar</td><td>-</td><td>-</td><td>-</td><td>7</td><td>-</td></tr>
+</table></div>
+<p>Ada 30 kotak: 7 diizinkan dan 23 tidak. Untuk setiap "-", tanyakan, "Benar tidak boleh, atau kita lupa?" Pertanyaan itu menemukan panah 6. Di gambar pertama, laporan yang disanggah hanya bisa direvisi, padahal sanggahannya bisa saja keliru. Larangan yang paling sering ditemui ditulis di <a href="#d-larang">ST-01</a>, beserta pesannya.</p>
+
+<h3 id="k-siapa">Siapa yang boleh memindahkan</h3>
+<p>Diagram menunjukkan jalannya, tetapi tidak selalu pelakunya. Tambahkan satu kolom di tabel perpindahan. Di sini Yusuf mengirim, merevisi, dan membayar, sedangkan menyetujui dan menyanggah adalah hak wakil penerbit.</p>
+<p>Penerbit belum bisa masuk ke sistem, jadi Yusuf yang mengetikkan jawabannya. Mengetikkan bukan berarti memutuskan. Ia harus menyimpan email jawabannya, supaya persetujuan selalu punya bukti dari pihak yang berhak.</p>
+<p>Periksa juga pelaku yang sama di dua langkah penting. Orang yang menyusun laporan tidak memeriksanya sendiri. Jika hari Rabu ada orang kedua yang mencocokkan jumlahnya dengan PS-01, tiga penjualan yang batal itu sudah terlihat sebelum laporannya dikirim. Karena itu <code>[sudah diperiksa]</code> berarti sudah diperiksa Wulan.</p>
+
+<h3 id="k-akhir">Status akhir</h3>
+<p>Setiap benda sebaiknya bisa mencapai akhir. Di ST-01 hanya ada satu jalan: dari Dibayar. Panahnya tanpa tulisan, artinya tidak perlu kejadian lain. Di data, kolom statusnya tetap berisi <code>dibayar</code>, karena simbol akhir bukan status baru.</p>
+<p>Periksa dua hal. Adakah status yang <b>bisa dimasuki tetapi tidak bisa ditinggalkan</b>, padahal bukan akhir? Laporannya akan tertahan di sana. Adakah status yang <b>tidak bisa dicapai</b> dari awal? Mungkin ada panah yang terlupa.</p>
+
+<h3 id="k-kolom">Satu kolom status dibanding beberapa</h3>
+<p>Raka bertanya, "Saya simpan sebagai apa?" Bandingkan dua cara untuk laporan yang sama:</p>
+<div class="scroll"><table>
+<tr><th>Cara</th><th>Isinya</th><th>Yang bisa salah</th></tr>
+<tr><td>Empat tanda: <code>terkirim</code>, <code>disanggah</code>, <code>disetujui</code>, <code>dibayar</code></td><td>ya, ya, tidak, ya</td><td>Dibayar, masih disanggah, dan belum disetujui. Mana yang benar?</td></tr>
+<tr><td>Satu kolom: <code>status</code></td><td><code>disanggah</code></td><td>Selalu tepat satu keadaan</td></tr>
+</table></div>
+<p>Empat tanda ya atau tidak memberi 2 x 2 x 2 x 2 = 16 kombinasi. Hanya lima yang masuk akal, dan sebelas sisanya harus dicegah satu per satu.</p>
+<p>Jangan juga menambah kolom <code>terkunci</code>. Laporan terkunci jika statusnya <code>disetujui</code> atau <code>dibayar</code>. Sesuatu yang bisa disimpulkan dari status tidak perlu disimpan dua kali, seperti yang kamu pelajari di <a href="14-model-data.html#k-normal">normalisasi</a>.</p>
+<p>Namun satu kolom tidak selalu cukup. Tanyakan: apakah kedua hal ini bergerak <b>sendiri-sendiri</b>? Pengiriman kardus retur tidak menunggu laporannya disetujui, dan laporannya tidak menunggu kardus. Jika digabung, statusnya menjadi "disetujui, kardus belum", "disetujui, kardus sudah", dan seterusnya. Setiap tambahan melipatgandakan jumlahnya. Simpan terpisah: <code>status</code> untuk laporan, dan catatan sendiri untuk pengiriman.</p>
+
+<h3 id="k-riwayat">Riwayat perubahan</h3>
+<p>Kolom <code>status</code> hanya menyimpan keadaan <b>sekarang</b>. Ia tidak bisa menjawab, "Kapan disetujui, dan oleh siapa?" Karena itu setiap perpindahan juga menambah satu baris riwayat: waktu, dari, ke, oleh siapa, dan keterangannya. Baris riwayat tidak diubah dan tidak dihapus.</p>
+<p>Setiap versi yang dikirim juga disimpan sebagai PDF. Dengan begitu, "Yang saya setujui yang mana?" selalu punya jawaban. Contohnya ada di <a href="#d-riwayat">riwayat laporan Penerbit 012</a>.</p>
+<p>Status dan riwayat harus cocok: isi kolom <code>status</code> sama dengan kolom "ke" di baris riwayat terakhir. Jika berbeda, ada yang mengubah statusnya tanpa melalui jalan yang disepakati.</p>
+
+<h3 id="k-tanggung">Sebelum dikunci: siapa menanggung apa?</h3>
+<p>Laporan yang akan dikunci harus memakai aturan yang sudah disepakati. Dua pertanyaan masih terbuka: <a href="13-glosarium.html#d-tanya">T7</a> tentang buku rusak dan contoh baca, serta <a href="16-sql-untuk-mencocokkan-stok.html#d-tanya">T8</a> tentang buku titipan yang hilang. Penerbit 012 sendiri punya 2 buku rusak dan 3 contoh baca.</p>
+<p>Jawabannya mengubah uang kedua pihak, jadi bukan kamu atau Yusuf yang memutuskan. Jumat siang, Pak Hendra dan Bu Marlina menyepakatinya:</p>
+<div class="scroll"><table>
+<tr><th>Keadaan buku</th><th>Ditanggung</th><th>Alasannya</th></tr>
+<tr><td><b>Rusak</b> atau <b>hilang</b> sesudah diterima baik</td><td>Rak Keliling. Penerbit dibayar seperti buku itu terjual.</td><td>Bukunya sedang dijaga Rak Keliling</td></tr>
+<tr><td><b>Contoh baca</b> yang diizinkan penerbit</td><td>Penerbit. Tidak ada hak penerbit.</td><td>Penerbit mengizinkannya supaya judulnya dikenal pengunjung</td></tr>
+</table></div>
+<p>Buku rusak tetap dikembalikan, walaupun sudah dibayar. Contoh baca juga dikembalikan, dan tetap dicatat sebagai contoh baca. Keduanya menjadi <a href="#d-tambahan">PJ-01 tambahan 3</a>, bersama batas waktu dan penguncian laporan. Jawaban yang sama berlaku untuk 2 buku rusak dan 6 contoh baca dari pameran kampus.</p>
+
+<h3 id="k-beda">State diagram atau activity diagram?</h3>
+<div class="scroll"><table>
+<tr><th></th><th>Activity diagram</th><th>State diagram</th></tr>
+<tr><td><b>Menceritakan</b></td><td>Satu pekerjaan, oleh beberapa orang</td><td>Satu benda, selama hidupnya</td></tr>
+<tr><td><b>Kotak</b></td><td>Aksi: "Kirim laporan"</td><td>Status: "Terkirim"</td></tr>
+<tr><td><b>Panah</b></td><td>Sesudah ini, lanjut ke sana</td><td>Pindah jika ada pemicu</td></tr>
+<tr><td><b>Menjawab</b></td><td>Siapa mengerjakan apa, dan kapan?</td><td>Apa yang boleh terjadi sekarang?</td></tr>
+</table></div>
+<p>Di <a href="15-activity-diagram.html#k-benda">pelajaran 15</a> kamu melihat <code>[ditandatangani]</code> di dalam kotak benda. Itulah satu status, dilihat dari sisi pekerjaannya. Buat state diagram jika bendanya punya beberapa status dan ada perpindahan yang dilarang. Untuk <code>transaksi</code> yang hanya punya <code>selesai</code> dan <code>batal</code>, satu kalimat aturan sudah cukup.</p>
+
+<h3 id="k-periksa">Memeriksa diagram dengan beberapa kejadian</h3>
+<p>Jumat siang kalian menaruh sebuah uang logam di atas Draf, lalu menggerakkannya menurut lima kejadian karangan. Uang logamnya hanya boleh berjalan jika ada panah.</p>
+<div class="scroll"><table>
+<tr><th>Kejadian</th><th>Jalannya</th><th>Hasil</th></tr>
+<tr><td>Penerbit setuju di hari ketiga, lalu dibayar</td><td>1, 4, 7</td><td>Selesai</td></tr>
+<tr><td>Penerbit tidak menjawab</td><td>1, 5, 7</td><td>Selesai</td></tr>
+<tr><td>Disanggah di hari ke-14, dan laporannya memang keliru</td><td>1, 2, 3, 1, 4, 7</td><td>Selesai, versi 2</td></tr>
+<tr><td>Disanggah, tetapi laporannya ternyata benar</td><td>1, 2, 6, 7</td><td>Selesai, versi 1</td></tr>
+<tr><td>Yusuf menemukan salah hitung sesudah disetujui</td><td>1, 4, lalu tidak ada panah untuk mengubah</td><td>Ditolak. Ditulis sebagai penyesuaian.</td></tr>
+</table></div>
+<p>Baris terakhir adalah kejadian hari Kamis. Lalu bagaimana dengan laporan Penerbit 012 sendiri? Persetujuannya terjadi sebelum aturan ini ada. Kedua pihak sepakat menarik file lama, lalu membuat laporannya dari awal menurut ST-01.</p>
+<div class="quote"><b>Yusuf <span>Keuangan</span></b>Sekarang saya tidak bisa memperbaikinya diam-diam, walaupun maksud saya baik. Itu justru melindungi saya.</div>
+
+<h3 id="k-lanjut">Dipakai untuk apa sesudahnya</h3>
+<div class="scroll"><table>
+<tr><th>Hasil</th><th>Dipakai oleh</th><th>Untuk</th></tr>
+<tr><td>Tabel perpindahan dan larangannya</td><td>Raka</td><td>Membuat tombol, pemeriksaan, dan pesan penolakan</td></tr>
+<tr><td>Status dan batas waktunya</td><td>Yusuf</td><td>Melihat laporan mana yang menunggu, dan kapan harus dibayar</td></tr>
+<tr><td>PJ-01 tambahan 3</td><td>Penerbit</td><td>Mengetahui waktu untuk menyanggah dan kapan uangnya datang</td></tr>
+<tr><td>Setiap baris di tabel perpindahan</td><td>Kamu dan penguji</td><td>Menjadi skenario <a href="11-uji-terima.html">uji terima</a>, termasuk yang harus ditolak</td></tr>
+</table></div>
+
+<h3 id="k-salah">Kesalahan umum pada status</h3>
+<div class="scroll"><table>
+<tr><th>Kesalahan</th><th>Akibatnya</th><th>Perbaikannya</th></tr>
+<tr><td>Aksi digambar sebagai status</td><td>Diagramnya menjadi activity diagram yang membingungkan</td><td>Uji dengan kalimat "sekarang laporan ini ..."</td></tr>
+<tr><td>Hanya jalan normal yang digambar</td><td>Developer menebak apa yang terjadi saat ditolak atau didiamkan</td><td>Isi tabel setiap status dan kejadian</td></tr>
+<tr><td>Panah tanpa pemicu</td><td>Tidak ada yang tahu kapan pindah</td><td>Tulis kejadiannya, atau batas waktunya</td></tr>
+<tr><td>Semua status bisa diubah ke semua status</td><td>Status menjadi kolom bebas dengan pilihan</td><td>Terima hanya yang ada di tabel perpindahan</td></tr>
+<tr><td>Setiap keterangan dijadikan status</td><td>Jumlahnya berlipat, misalnya "disetujui tetapi terlambat"</td><td>Pisahkan yang bergerak sendiri, dan hitung yang bisa dihitung</td></tr>
+<tr><td>Menyimpan status tanpa riwayat</td><td>Tidak bisa dibuktikan siapa yang menyetujui</td><td>Satu baris riwayat untuk setiap perpindahan</td></tr>
+</table></div>
+</section>
+
+<section id="dokumen"><h2>Dokumen: status dan laporan penyelesaian</h2>
+<p>Semua dokumen di bawah ini <b>BARU</b>. ST dari status, LP dari laporan penyelesaian. Disepakati hari Jumat, 21 Juli, oleh Pak Hendra, Yusuf, Wulan, dan Raka. Bagian yang menyangkut penerbit disetujui Bu Marlina.</p>
+<h3 id="d-st01">ST-01 Status laporan penyelesaian</h3>
+<p>Berlaku untuk satu laporan: satu penerbit di satu pameran.</p>
+<div class="scroll"><svg width="312" height="584" viewBox="0 0 312 584" role="img" aria-label="State diagram ST-01 Status laporan penyelesaian: lima status, tujuh perpindahan bernomor, awal, dan akhir. Kalimatnya ada di bawah gambar." fill="none" stroke="currentColor" stroke-width="1.5"><rect x="4" y="318" width="304" height="210" rx="14" fill="var(--tint)"/><path d="M4 344H308"/><text x="210" y="336" font-size="14" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">Terkunci</text><circle cx="100" cy="12" r="8" fill="currentColor"/><path d="M100 20L100 44"/><path d="M95 36L100 44L105 36"/><rect x="36" y="44" width="124" height="36" rx="12" fill="var(--bg)"/><text x="98.0" y="67.0" font-size="14" font-weight="600" text-anchor="middle" fill="currentColor" stroke="none">Draf</text><path d="M100 80L100 150"/><path d="M95 142L100 150L105 142"/><text x="108" y="104" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--blue)" stroke="none">1. kirim</text><text x="108" y="119" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--blue)" stroke="none">[sudah diperiksa]</text><text x="108" y="134" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--blue)" stroke="none">/ catat tanggal diterima</text><rect x="36" y="150" width="124" height="36" rx="12" fill="var(--bg)"/><text x="98.0" y="173.0" font-size="14" font-weight="600" text-anchor="middle" fill="currentColor" stroke="none">Terkirim</text><path d="M160 168L222 168L222 214"/><path d="M217 206L222 214L227 206"/><text x="166" y="161" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--blue)" stroke="none">2. sanggah</text><rect x="196" y="214" width="110" height="36" rx="12" fill="var(--bg)"/><text x="251.0" y="237.0" font-size="14" font-weight="600" text-anchor="middle" fill="currentColor" stroke="none">Disanggah</text><path d="M290 214L290 62L160 62"/><path d="M168 57L160 62L168 67"/><text x="170" y="40" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--blue)" stroke="none">3. revisi</text><text x="170" y="55" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--blue)" stroke="none">/ naikkan versi</text><path d="M52 186L52 372"/><path d="M47 364L52 372L57 364"/><text x="59" y="214" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--blue)" stroke="none">4. setujui</text><text x="59" y="229" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--blue)" stroke="none">/ kunci isi</text><path d="M140 186L140 372"/><path d="M135 364L140 372L145 364"/><text x="147" y="276" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--blue)" stroke="none">5. after 14 hari</text><text x="147" y="291" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--blue)" stroke="none">/ kunci isi</text><path d="M284 250L284 392L160 392"/><path d="M168 387L160 392L168 397"/><text x="170" y="370" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--blue)" stroke="none">6. setujui</text><text x="170" y="385" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--blue)" stroke="none">/ kunci isi</text><rect x="36" y="372" width="124" height="38" rx="12" fill="var(--bg)"/><text x="98.0" y="396.0" font-size="14" font-weight="600" text-anchor="middle" fill="currentColor" stroke="none">Disetujui</text><path d="M100 410L100 472"/><path d="M95 464L100 472L105 464"/><text x="108" y="436" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--blue)" stroke="none">7. bayar</text><text x="108" y="451" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--blue)" stroke="none">/ simpan bukti transfer</text><rect x="36" y="472" width="124" height="36" rx="12" fill="var(--bg)"/><text x="98.0" y="495.0" font-size="14" font-weight="600" text-anchor="middle" fill="currentColor" stroke="none">Dibayar</text><path d="M100 508L100 556"/><path d="M95 548L100 556L105 548"/><circle cx="100" cy="567" r="11" fill="var(--bg)"/><circle cx="100" cy="567" r="6" fill="currentColor"/></svg></div>
+<details class="ref"><summary>Perpindahannya dalam kalimat</summary><p>Laporan dimulai sebagai Draf.</p><ol class="steps"><li><b>Draf ke Terkirim:</b> saat dikirim, jika sudah diperiksa. <span>Tanggal diterima dicatat.</span></li><li><b>Terkirim ke Disanggah:</b> saat penerbit menyanggah.</li><li><b>Disanggah ke Draf:</b> saat direvisi. <span>Nomor versinya naik.</span></li><li><b>Terkirim ke Disetujui:</b> saat penerbit menyetujui. <span>Isinya dikunci.</span></li><li><b>Terkirim ke Disetujui:</b> setelah 14 hari tanpa jawaban. <span>Isinya dikunci.</span></li><li><b>Disanggah ke Disetujui:</b> saat penerbit menyetujui. <span>Isinya dikunci.</span></li><li><b>Disetujui ke Dibayar:</b> saat dibayar. <span>Bukti transfernya disimpan.</span></li></ol><p>Disetujui dan Dibayar berada di dalam Terkunci. Dari Dibayar, perjalanan laporan berakhir.</p></details>
+<p class="meta">Nomor di panah hanya untuk menunjuknya, bukan bagian dari notasi UML.</p>
+
+<h3 id="d-status">ST-01, arti setiap status</h3>
+<div class="scroll"><table>
+<tr><th>Status</th><th>Artinya</th><th>Isi boleh diubah?</th></tr>
+<tr><td><b>Draf</b></td><td>Sedang disusun atau direvisi, belum dikirim</td><td>Ya, oleh Yusuf</td></tr>
+<tr><td><b>Terkirim</b></td><td>Sudah diterima penerbit, dan menunggu jawabannya</td><td>Tidak</td></tr>
+<tr><td><b>Disanggah</b></td><td>Penerbit menolak sebagian isinya, dan kedua pihak sedang memeriksanya</td><td>Tidak, sampai direvisi</td></tr>
+<tr><td><b>Disetujui</b></td><td>Penerbit setuju, atau 14 hari lewat tanpa sanggahan</td><td>Tidak, terkunci</td></tr>
+<tr><td><b>Dibayar</b></td><td>Hak penerbit sudah ditransfer</td><td>Tidak, terkunci</td></tr>
+</table></div>
+
+<h3 id="d-pindah">ST-01, tabel perpindahan</h3>
+<p>Di HP, geser tabelnya untuk melihat akibatnya.</p>
+<div class="scroll"><table>
+<tr><th>No</th><th>Dari, ke</th><th>Pemicu dan syarat</th><th>Oleh</th><th>Akibat</th></tr>
+<tr><td>1</td><td>Draf, Terkirim</td><td>Kirim. Sudah diperiksa Wulan.</td><td>Yusuf</td><td>Tanggal diterima dicatat, versinya disimpan sebagai PDF</td></tr>
+<tr><td>2</td><td>Terkirim, Disanggah</td><td>Sanggahan tertulis</td><td>Wakil penerbit</td><td>Hal yang disanggah dicatat</td></tr>
+<tr><td>3</td><td>Disanggah, Draf</td><td>Revisi</td><td>Yusuf</td><td>Nomor versi naik</td></tr>
+<tr><td>4</td><td>Terkirim, Disetujui</td><td>Persetujuan tertulis</td><td>Wakil penerbit</td><td>Isi dikunci</td></tr>
+<tr><td>5</td><td>Terkirim, Disetujui</td><td>14 hari sejak diterima</td><td>Sistem</td><td>Isi dikunci</td></tr>
+<tr><td>6</td><td>Disanggah, Disetujui</td><td>Persetujuan tertulis</td><td>Wakil penerbit</td><td>Isi dikunci</td></tr>
+<tr><td>7</td><td>Disetujui, Dibayar</td><td>Bayar. Paling lambat 7 hari.</td><td>Yusuf</td><td>Bukti transfer disimpan</td></tr>
+</table></div>
+<p>Setiap perpindahan menambah satu baris riwayat. Jawaban penerbit diketikkan Yusuf, dengan emailnya sebagai bukti.</p>
+
+<h3 id="d-larang">ST-01, yang ditolak</h3>
+<div class="scroll"><table>
+<tr><th>Yang dicoba</th><th>Pesannya</th></tr>
+<tr><td>Mengirim draf yang belum diperiksa</td><td>"Laporan ini belum diperiksa Wulan."</td></tr>
+<tr><td>Mengubah isi laporan yang Terkirim</td><td>"Laporan sedang menunggu jawaban penerbit."</td></tr>
+<tr><td>Membayar laporan yang Terkirim atau Disanggah</td><td>"Laporan belum disetujui."</td></tr>
+<tr><td>Mengubah isi laporan yang Disetujui atau Dibayar</td><td>"Laporan sudah dikunci. Koreksi ditulis sebagai penyesuaian."</td></tr>
+<tr><td>Menyanggah laporan yang Disetujui</td><td>"Batas sanggahan sudah lewat, atau laporan sudah disetujui."</td></tr>
+<tr><td>Membayar laporan yang sudah Dibayar</td><td>"Laporan ini sudah dibayar."</td></tr>
+</table></div>
+
+<h3 id="d-lp01">LP-01 Laporan penyelesaian</h3>
+<p>Satu halaman untuk setiap penerbit, dengan rincian per label di lampirannya. Jumlah berarti eksemplar. Contoh ini milik Penerbit 012, versi 1.</p>
+<div class="scroll"><table>
+<tr><th>No</th><th>Stok Titipan</th><th>Jumlah</th><th>Hak penerbit</th></tr>
+<tr><td>1</td><td>Diterima baik</td><td>1.117</td><td>-</td></tr>
+<tr><td>2</td><td>Terjual</td><td>380</td><td>Rp18.102.000</td></tr>
+<tr><td>3</td><td>Rusak, dikembalikan</td><td>2</td><td>Rp42.000</td></tr>
+<tr><td>4</td><td>Contoh baca, dikembalikan</td><td>3</td><td>Rp0</td></tr>
+<tr><td>5</td><td>Sisa, dikembalikan</td><td>732</td><td>Rp0</td></tr>
+<tr><td>6</td><td>Belum terjelaskan</td><td>0</td><td>-</td></tr>
+<tr><td></td><td><b>Total</b></td><td></td><td><b>Rp18.144.000</b></td></tr>
+</table></div>
+<div class="scroll"><table>
+<tr><th>Baris</th><th>Dari mana</th></tr>
+<tr><td>2</td><td>Penjualan yang tidak dibatalkan. Haknya dihitung per eksemplar menurut <a href="12-stakeholder-dan-kebutuhan-yang-bertentangan.html#d-aturan">BR-24</a>: komisi 30%, diskon disetujui 20%.</td></tr>
+<tr><td>3</td><td>Dua judul dengan label Rp45.000 dan Rp30.000: 70% x 36.000 + 70% x 24.000 = Rp42.000</td></tr>
+<tr><td>3, 4, 5</td><td>Hitung fisik. Jumlahnya 737 eksemplar, sama dengan isi kardus retur.</td></tr>
+<tr><td>6</td><td>Baris 1 dikurangi baris 2 sampai 5. Seperti di PS-01, laporan tidak menebak sebabnya.</td></tr>
+</table></div>
+
+<h3 id="d-riwayat">Riwayat laporan Penerbit 012</h3>
+<p>Riwayatnya sampai selesai, termasuk sesudah hari Jumat itu.</p>
+<div class="scroll"><table>
+<tr><th>Waktu</th><th>Dari, ke</th><th>Oleh</th><th>Keterangan</th></tr>
+<tr><td>Sabtu 22 Juli, 09.00</td><td>-, Draf</td><td>Yusuf</td><td>Versi 1. File Excel hari Rabu ditarik.</td></tr>
+<tr><td>Sabtu 22 Juli, 13.00</td><td>Draf, Terkirim</td><td>Yusuf</td><td>Diperiksa Wulan, Rp18.144.000</td></tr>
+<tr><td>Selasa 25 Juli, 10.15</td><td>Terkirim, Disetujui</td><td>Penerbit 012</td><td>Email persetujuan disimpan</td></tr>
+<tr><td>Jumat 28 Juli, 14.00</td><td>Disetujui, Dibayar</td><td>Yusuf</td><td>Batasnya Selasa 1 Agustus</td></tr>
+</table></div>
+
+<h3 id="d-tambahan">PJ-01, tambahan 3</h3>
+<div class="scroll"><table>
+<tr><th>Mengubah</th><td>Menambah pasal 12 sampai 18. Pasal lain tetap.</td></tr>
+<tr><th>Pasal 12</th><td>Eksemplar yang hilang atau rusak sesudah diterima baik ditanggung Rak Keliling. Hak penerbitnya dihitung seperti terjual, dengan diskon yang disetujui untuk pameran itu. Yang rusak tetap dikembalikan.</td></tr>
+<tr><th>Pasal 13</th><td>Contoh baca yang disetujui penerbit ditanggung penerbit, dan dikembalikan sebagai contoh baca.</td></tr>
+<tr><th>Pasal 14</th><td>Retur dan satu laporan penyelesaian diserahkan paling lambat 7 hari setelah setiap pameran tutup.</td></tr>
+<tr><th>Pasal 15</th><td>Sanggahan dibuat tertulis, paling lambat 14 hari setelah laporan diterima. Laporan tanpa sanggahan dianggap disetujui.</td></tr>
+<tr><th>Pasal 16</th><td>Hak penerbit dibayar paling lambat 7 hari setelah laporan disetujui.</td></tr>
+<tr><th>Pasal 17</th><td>Laporan yang disetujui tidak diubah. Koreksi sesudahnya dicatat sebagai penyesuaian baru.</td></tr>
+<tr><th>Pasal 18</th><td>Pasal 12 dan 13 juga berlaku untuk 2 buku rusak dan 6 contoh baca dari pameran kampus. Seperti di pasal 6, hak untuk kedua buku rusak itu dihitung tanpa potongan diskon.</td></tr>
+<tr><th>Arti kata</th><td>Mengikuti GL-01 versi 1.0</td></tr>
+<tr><th>Disetujui</th><td>Pak Hendra dan Bu Marlina, tertulis, Jumat, mengikuti pasal 8</td></tr>
+</table></div>
+<p>Seperti tambahan 2, isi yang sama ditawarkan kepada penerbit lain dan berlaku setelah masing-masing menyetujuinya. Penerbit 012 menyetujuinya hari Jumat itu juga.</p>
+
+<h3 id="d-aturan">Aturan bisnis</h3>
+<div class="scroll"><table>
+<tr><th>No</th><th>Aturan</th><th>Sumber</th><th>Contoh</th></tr>
+<tr><td>BR-31</td><td><b>Hitungan.</b> Eksemplar titipan yang hilang atau rusak sesudah diterima baik menimbulkan hak penerbit seperti terjual, dengan diskon yang disetujui untuk pameran itu.</td><td>Pasal 12, menjawab T7 dan T8</td><td>Rusak, label Rp45.000: 70% x 36.000 = Rp25.200</td></tr>
+<tr><td>BR-32</td><td><b>Syarat.</b> Contoh baca yang disetujui penerbit tidak menimbulkan hak penerbit, dan dikembalikan sebagai contoh baca.</td><td>Pasal 13, menjawab T7</td><td>3 contoh baca: Rp0</td></tr>
+<tr><td>BR-33</td><td><b>Batas.</b> Retur dan laporan diserahkan paling lambat 7 hari setelah pameran tutup, satu laporan untuk satu penerbit.</td><td>Pasal 14</td><td>Tutup 16 Juli: paling lambat 23 Juli</td></tr>
+<tr><td>BR-34</td><td><b>Batas.</b> Sanggahan tertulis diterima sampai akhir hari ke-14 setelah laporan diterima. Tanpa sanggahan, laporannya disetujui.</td><td>Pasal 15</td><td>Diterima 22 Juli: sampai 5 Agustus</td></tr>
+<tr><td>BR-35</td><td><b>Batas.</b> Hak penerbit dibayar paling lambat 7 hari setelah laporan disetujui.</td><td>Pasal 16</td><td>Disetujui 25 Juli: paling lambat 1 Agustus</td></tr>
+<tr><td>BR-36</td><td><b>Syarat.</b> Laporan yang disetujui dikunci. Koreksi sesudahnya ditulis sebagai penyesuaian baru yang menunjuk laporan itu.</td><td>Pasal 17</td><td>Laporan tetap Rp18.144.000</td></tr>
+<tr><td>BR-37</td><td><b>Izin.</b> Hanya wakil penerbit yang menyetujui atau menyanggah laporannya. Hanya Yusuf yang mengirim, merevisi, dan mencatat pembayaran, setelah drafnya diperiksa Wulan.</td><td>Yusuf</td><td>ST-01, kolom Oleh</td></tr>
+</table></div>
+<p><b>Pemilik:</b> BR-31 sampai BR-36 Pak Hendra, dan perubahannya membutuhkan persetujuan penerbit. BR-37 Yusuf.</p>
+
+<h3 id="d-md01">MD-01 versi 1.1, tabel baru</h3>
+<p>Kedelapan tabel lama tidak berubah. Raka membuatnya minggu berikutnya. Sampai itu selesai, Yusuf memakai lembar dengan lima pilihan status yang sama.</p>
+<div class="scroll"><table>
+<tr><th>Tabel</th><th>Satu baris berarti</th><th>Kolom pokoknya</th></tr>
+<tr><td><code>laporan</code></td><td>Satu laporan untuk satu penerbit</td><td><code>penerbit_id</code>, <code>versi</code>, <code>status</code>, <code>waktu_dibuat</code>, <code>tanggal_diterima</code>, <code>tanggal_disetujui</code>, <code>tanggal_dibayar</code></td></tr>
+<tr><td><code>laporan_rinci</code></td><td>Satu label dalam satu laporan</td><td><code>laporan_id</code>, <code>label_id</code>, <code>terjual</code>, <code>rusak</code>, <code>contoh_baca</code>, <code>sisa</code>, <code>belum_terjelaskan</code>, <code>hak_penerbit</code></td></tr>
+<tr><td><code>laporan_riwayat</code></td><td>Satu perpindahan status</td><td><code>laporan_id</code>, <code>waktu</code>, <code>dari</code>, <code>ke</code>, <code>oleh</code>, <code>keterangan</code></td></tr>
+</table></div>
+<p><code>status</code> wajib diisi, nilai awalnya <code>draf</code>, dan isinya hanya <code>draf</code>, <code>terkirim</code>, <code>disanggah</code>, <code>disetujui</code>, atau <code>dibayar</code>. Angka di <code>laporan_rinci</code> disalin saat laporan dibuat, supaya perubahan di tabel lain tidak ikut mengubah laporan yang sudah dikunci. Alasannya sama dengan <a href="14-model-data.html#k-saat">harga saat kejadian</a>.</p>
+
+<h3 id="d-tanya">Pertanyaan yang terjawab</h3>
+<div class="scroll"><table>
+<tr><th>No</th><th>Pertanyaan</th><th>Jawabannya</th></tr>
+<tr><td>T7</td><td>Siapa yang menanggung buku rusak dan contoh baca?</td><td>Rusak: Rak Keliling (BR-31). Contoh baca: penerbit (BR-32).</td></tr>
+<tr><td>T8</td><td>Siapa yang menanggung buku titipan yang hilang?</td><td>Rak Keliling (BR-31)</td></tr>
+</table></div>
+</section>
+
+<section id="kuis"><h2>Kuis</h2>
+<script type="application/json">
+[
+["Ulangan pelajaran 14: mengapa harga_label disimpan lagi di penjualan, padahal sudah ada di judul?",["Supaya hitungan lama tetap benar walaupun harganya berubah","Supaya kasir bisa mengganti harganya untuk satu pembeli","Supaya query tidak perlu membuka tabel judul lagi"],0,"Yang satu harga sekarang, yang lain harga saat dijual. Alasan yang sama dipakai untuk menyalin angka ke laporan."],
+["Ulangan pelajaran 14: sebuah kolom status di kamus data bertipe TEXT, wajib, tanpa keterangan lain. Apa yang paling perlu ditambahkan?",["Nama developer yang membuat kolomnya","Jumlah huruf terpanjang yang bisa disimpan","Daftar isi yang sah beserta artinya"],2,"Tanpa daftar itu, setiap orang mengisi dengan katanya sendiri. Itulah yang terjadi pada kolom \"ok\" dan \"OK\"."],
+["Ulangan pelajaran 15: di activity diagram, dua jalan keluar dari fork lalu masuk ke join. Kapan langkah sesudahnya dimulai?",["Saat jalan pertama tiba","Setelah kedua jalan tiba","Saat guard salah satunya benar"],1,"Join menunggu semuanya, lalu meneruskan satu. Yang meneruskan siapa pun yang tiba lebih dulu adalah gabungan."],
+["Ulangan pelajaran 15: Yusuf ingin tahu siapa memeriksa draf, dan pekerjaan apa yang bisa berjalan bersamaan dengannya. Diagram mana yang menjawab?",["Activity diagram dengan partisi","State diagram, karena memuat semua status laporan","ERD, karena memuat tabel dan hubungannya"],0,"Partisi menunjukkan pelaku, dan fork menunjukkan pekerjaan yang bersamaan. State diagram menceritakan satu benda."],
+["Kamis sore ada dua angka untuk Penerbit 012. Apa inti masalahnya?",["Yusuf salah menghitung haknya untuk kedua kali","Penerbit terlambat membaca laporannya","Isinya berubah, tetapi statusnya tetap \"disetujui\""],2,"Angka barunya benar menurut BR-13. Yang hilang adalah hubungan antara persetujuan dan isi yang disetujui."],
+["Mana yang merupakan status, bukan aksi?",["Menunggu pembayaran","Bayar tagihan","Kirim pengingat"],0,"Sebuah tagihan bisa menunggu selama beberapa hari. Dua lainnya dikerjakan seseorang, lalu selesai."],
+["Di papan tulis ada status Dikirim, Diterima, Dibuka, dan Dibaca. Di keempatnya, yang boleh dilakukan sama persis. Apa saranmu?",["Menggabungkannya menjadi satu status","Menambah satu tanda ya atau tidak untuk masing-masing","Memberi panah di antara setiap pasangannya"],0,"Status dibedakan karena yang boleh terjadi berbeda. Jika sama, satu status sudah cukup, dan waktunya bisa masuk riwayat."],
+["Di sebuah panah tertulis: batalkan [belum dikirim] / kembalikan stok. Pesanannya sudah dikirim, lalu pembeli menekan Batalkan. Apa yang terjadi?",["Pesanan batal, tetapi stoknya tidak kembali","Pesanannya tetap di status semula, begitu juga stoknya","Stoknya kembali, lalu pesanannya dikirim ulang ke pembeli"],1,"Syaratnya tidak benar, jadi perpindahan dan akibatnya sama-sama tidak terjadi. Pembeli perlu diberi tahu alasannya."],
+["Masih dari soal sebelumnya: bagian mana yang disebut pemicu?",["kembalikan stok","belum dikirim","batalkan"],2,"Pemicu adalah kejadiannya. Yang di kurung siku adalah syarat, dan yang sesudah garis miring adalah akibat."],
+["Lihat ST-01. Draf sudah diperiksa Wulan, tetapi belum ada yang mengirimnya. Apa statusnya?",["Terkirim, karena syaratnya sudah benar","Disetujui oleh Wulan","Draf, sampai ada yang mengirimnya"],2,"Syarat yang benar tidak memindahkan apa pun. Laporannya menunggu pemicu, yaitu dikirim."],
+["Lihat ST-01. Laporan diterima 22 Juli, dan penerbit menyanggah 5 Agustus sore. Apa yang terjadi?",["Sanggahannya diterima, karena hari ke-14 belum berakhir","Sanggahannya ditolak, karena 14 hari sudah lewat","Laporannya langsung kembali menjadi Draf versi 2"],0,"22 Juli tidak dihitung, jadi 5 Agustus adalah hari ke-14. Laporannya menjadi Disanggah, dan baru menjadi Draf jika direvisi."],
+["Lihat ST-01. Laporan disetujui 25 Juli dan belum dibayar sampai 3 Agustus. Apa statusnya?",["Dibayar, karena batas tujuh harinya sudah lewat","Disetujui, dan terlambat dibayar","Terlambat"],1,"Lewatnya waktu tidak mengeluarkan uang. Keterlambatannya terlihat dari tanggal, jadi tidak perlu menjadi status sendiri."],
+["Seseorang mengusulkan panah \"after 14 hari\" dari Disanggah ke Disetujui. Apa akibatnya?",["Penerbit mendapat waktu tambahan untuk menyanggah","Sanggahan bisa kalah hanya karena tidak dijawab","Laporan yang disanggah akan dibayar dua kali"],1,"Rak Keliling cukup diam, lalu laporannya dianggap disetujui. Karena itu Disanggah sengaja tidak punya pemicu waktu."],
+["Laporan Terkirim, disanggah, lalu direvisi dan dikirim lagi. Sejak kapan 14 hari dihitung untuk versi 2?",["Sejak versi 1 pertama kali diterima","Sejak versi 2 diterima penerbit","Sejak sanggahannya ditulis"],1,"Waktunya dihitung sejak laporan masuk lagi ke Terkirim. Penerbit perlu waktu penuh untuk isi yang baru."],
+["Sesudah sebuah laporan disetujui, Yusuf menemukan satu penjualan tercatat dua kali. Langkah mana yang sesuai dengan BR-36?",["Mengembalikan status ke Draf, lalu menaikkan versinya","Mengubah angkanya, lalu mengabari penerbit hari itu juga","Mencatat penyesuaian baru yang menunjuk laporan itu"],2,"Laporan yang dikunci tetap seperti saat disetujui. Jalan kembali ke Draf hanya ada sebelum persetujuan."],
+["Mengapa tidak ada kolom terkunci di tabel laporan?",["Bisa disimpulkan dari statusnya","Hanya Raka yang boleh mengunci laporan","Semua status terkunci"],0,"Terkunci berarti statusnya disetujui atau dibayar. Dua kolom untuk hal yang sama bisa saling bertentangan."],
+["Sebuah tabel pesanan memakai tiga kolom ya atau tidak: dibayar, dikirim, dibatalkan. Ada baris berisi ya, ya, ya. Apa kelemahan rancangannya?",["Jumlah kolomnya kurang, perlu satu kolom lagi untuk retur","Kombinasi yang tidak masuk akal tetap bisa disimpan","Isi kolomnya seharusnya angka, supaya mudah dijumlahkan"],1,"Tiga tanda memberi delapan kombinasi, dan sebagian tidak masuk akal. Satu kolom status membuat keadaannya selalu satu."],
+["Pesanan punya urusan pembayaran dan urusan pengiriman. Keduanya bisa maju tanpa menunggu yang lain. Bagaimana menyimpannya?",["Dua status, masing-masing di kolomnya sendiri","Satu status berisi semua gabungannya","Satu status, pengirimannya ditulis di keterangan"],0,"Yang bergerak sendiri-sendiri disimpan sendiri-sendiri. Jika digabung, jumlah statusnya berlipat."],
+["Sebuah diagram punya status Ditinjau. Ada panah masuk, tidak ada panah keluar, dan tidak ada simbol akhir. Apa risikonya?",["Bendanya kembali ke awal setiap kali ditinjau","Bendanya dihapus setelah selesai ditinjau","Bendanya tertahan di sana selamanya"],2,"Status tanpa jalan keluar seharusnya memang akhir. Jika bukan, ada panah yang terlupa."],
+["Tabel status dan kejadian menunjukkan \"-\" di pertemuan Terkirim dan Bayar. Apa yang sebaiknya kamu lakukan?",["Menanyakan apakah memang dilarang, lalu menulis pesannya","Menghapus barisnya, supaya tabelnya lebih pendek","Mengisinya dengan nomor panah yang paling dekat"],0,"Kotak kosong bisa berarti larangan atau kelupaan. Jika dilarang, orang yang mencobanya perlu tahu alasannya."],
+["Kolom status sebuah laporan berisi dibayar, sedangkan baris riwayat terakhirnya berbunyi \"Draf, Terkirim\". Apa dugaan pertamamu?",["Statusnya diubah tanpa melalui perpindahan yang disepakati","Riwayatnya memang hanya mencatat perpindahan pertama","Penerbitnya menyetujui dan dibayar pada hari yang sama"],0,"Setiap perpindahan menambah satu baris. Bahkan jika terjadi pada hari yang sama, seharusnya ada dua baris lagi."],
+["Yusuf mengetikkan \"disetujui\" atas nama penerbit di sistem. Apa yang membuat catatan itu bisa dipercaya?",["Email persetujuan dari wakil penerbit disimpan","Angkanya sudah diperiksa Wulan sebelum dikirim","Yusuf adalah orang yang menyusun laporannya"],0,"Hak menyetujui ada pada penerbit. Yusuf hanya mencatat, jadi buktinya harus datang dari pihak yang berhak."],
+["Sebuah judul berlabel Rp50.000 rusak di pameran. Diskon yang disetujui 20%, komisi 30%. Berapa hak penerbitnya?",["Rp0, karena bukunya tidak terjual","Rp28.000","Rp35.000, karena diskonnya tidak berlaku"],1,"BR-31 menghitungnya seperti terjual: 70% x (50.000 - 10.000) = Rp28.000. Bukunya tetap dikembalikan."],
+["Seorang penerbit meminta contoh baca yang ia izinkan dibayar seperti buku rusak, karena sampulnya sobek. Apa jawabannya menurut perjanjian?",["Dibayar, karena sobeknya terjadi sesudah diterima baik","Dibayar separuh, karena rusaknya ditanggung bersama","Tidak dibayar, tetapi bukunya dikembalikan"],2,"Menurut GL-01, contoh baca yang sobek tetap contoh baca. BR-32 menetapkan bahwa penerbit yang menanggungnya."]
+]
+</script>
+</section>
+
+<section id="sumber"><h2>Sumber dan lanjutan</h2>
+<ul>
+<li><a href="https://www.visual-paradigm.com/guide/uml-unified-modeling-language/what-is-state-machine-diagram/">Visual Paradigm, What is State Machine Diagram</a> (bahasa Inggris, dari pembuat alat). Mulai dari sini: status, kejadian, perpindahan, dan status di dalam status.</li>
+<li><a href="https://docs.stripe.com/invoicing/overview">Stripe, How Invoicing works</a> (bahasa Inggris). Contoh nyata: arti setiap status tagihan, yang boleh dilakukan di masing-masing, dan <i>credit note</i> untuk koreksi sesudah difinalkan.</li>
+<li><a href="https://www.uml-diagrams.org/state-machine-diagrams.html">uml-diagrams.org, State Machine Diagrams</a> (bahasa Inggris). Setiap simbol satu per satu, termasuk yang tidak dibahas di sini.</li>
+<li><a href="https://www.omg.org/spec/UML/2.5.1/">OMG, spesifikasi UML 2.5.1</a> (bahasa Inggris, teknis). Aturan resminya ada di bab 14, dan penulisan <code>after</code> di 13.3.4.</li>
+</ul>
+<p>Isi laporan, batas waktu, dan pembagian tanggungannya kami susun sendiri untuk cerita ini, bukan standar industri. Pajaknya perlu dicek konsultan pajak.</p>
+<p>Babak 2 selesai: buku titipan punya arti, data, langkah, dan laporan yang disepakati. Berikutnya, pameran dibuka di tiga kota sekaligus. Lanjut ke <a href="../index.html#p18">Kebutuhan nonfungsional</a>.</p>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+<nav class="pager" aria-label="Pindah pelajaran">
+<a href="16-sql-untuk-mencocokkan-stok.html"><span>Sebelumnya</span>16. SQL untuk mencocokkan stok</a>
+<a href="../index.html#p18"><span>Berikutnya</span>18. Kebutuhan nonfungsional</a>
+</nav>
+</div>
+</article>
+</body>
+</html>
