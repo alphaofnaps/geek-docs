@@ -60,6 +60,7 @@ Halaman baru disalin dari kerangka yang disebut di README, lalu diisi.
 - Memakai `<body class="sheet">` dan `<table class="commands">`, satu baris per perintah.
 - Di kolom pertama: `<code>` untuk perintah (mendapat ikon salin), `<kbd>` untuk tombol, `<samp>` untuk pesan error.
 - `<span class="linux-only">Linux</span>` menandai perintah yang tidak berlaku di macOS. `<span class="warning">` hanya untuk hal yang merusak atau membocorkan.
+- Lembar tanpa perintah boleh memakai `<b>` di kolom pertama, dan tabel biasa jika kolomnya lebih dari dua.
 - Hanya memuat hal yang sudah diajarkan. Tiap bagian menautkan pelajaran asalnya, dan pelajaran asal menautkan lembarnya. **[otomatis]** untuk tautan dari pelajaran asal.
 - Paling banyak dua halaman A4. Jika lebih, kurangi isinya, jangan kecilkan hurufnya.
 
