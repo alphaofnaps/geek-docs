@@ -683,6 +683,75 @@ class DataBuilder(unittest.TestCase):
         self.assertIn('menghasilkan 4140000, seharusnya 4140001', output)
         self.assertNotIn('03-tabel-dan-sql-dasar.sqlite', files)
 
+    def test_stock_file_with_wrong_total_is_not_written(self):
+        syllabus = (ROOT / 'tools/syllabus.json').read_text(encoding='utf-8')
+        self.assertIn('856800000', syllabus)
+        changed = self.folder / 'silabus.json'
+        changed.write_text(syllabus.replace('856800000', '857000000'), encoding='utf-8')
+        code, output, files = self.build('situs', '--silabus', changed)
+        self.assertEqual(code, 1, output)
+        self.assertIn('menghasilkan 856800000, seharusnya 857000000', output)
+        self.assertNotIn('16-sql-untuk-mencocokkan-stok.sqlite', files)
+
+
+class StockFile(unittest.TestCase):
+    """File Babak 2 yang terbit cocok dengan cerita dan dengan contoh di halaman pelajaran 14 dan 15."""
+    def setUp(self):
+        path = ROOT / 'docs/rak-keliling/data/16-sql-untuk-mencocokkan-stok.sqlite'
+        self.assertTrue(path.exists(), 'file Babak 2 belum ada; jalankan just data')
+        connection = sqlite3.connect(f'{path.as_uri()}?mode=ro', uri=True)
+        self.addCleanup(connection.close)
+        self.rows = lambda query: connection.execute(query).fetchall()
+
+    def differences(self):
+        """Ditemukan dikurangi tercatat per label, dihitung tanpa join supaya tidak meniru query di halaman."""
+        found = {label: good + damaged + sample for label, good, damaged, sample in self.rows('SELECT * FROM hitung_fisik')}
+        for label, accepted in self.rows('SELECT label_id, diterima_baik FROM kiriman_rinci'):
+            found[label] -= accepted
+        finished = {number for number, in self.rows("SELECT id FROM transaksi WHERE status = 'selesai'")}
+        for label, payment in self.rows('SELECT label_id, transaksi_id FROM penjualan'):
+            found[label] += payment in finished
+        return {label: difference for label, difference in found.items() if difference}
+
+    def test_lost_copies_and_swapped_labels(self):
+        labels = {label: (title, origin) for label, title, origin in self.rows('SELECT id, judul_id, asal_stok FROM label')}
+        by_title = {}
+        for label, difference in self.differences().items():
+            by_title.setdefault(labels[label][0], {})[labels[label][1]] = difference
+        pairs = [found for found in by_title.values() if len(found) == 2]
+        single = [difference for found in by_title.values() if len(found) == 1 for difference in found.values()]
+        self.assertEqual([sorted(pair.values()) for pair in pairs], [[-1, 1]] * 4)
+        self.assertEqual((len(single), sum(single), max(single)), (16, -27, -1))
+
+    def test_records_already_shown_on_pages(self):
+        self.assertEqual(self.rows("SELECT j.id, p.nama, j.nama, j.harga_label, l.id, l.asal_stok FROM label l JOIN judul j ON j.id = l.judul_id "
+                                   "JOIN penerbit p ON p.id = j.penerbit_id WHERE l.id IN (1041, 1042, 1050) ORDER BY l.id"),
+                         [(421, 'Lumbung Huruf', 'Statistik untuk Pemula', 85000, 1041, 'titipan'),
+                          (421, 'Lumbung Huruf', 'Statistik untuk Pemula', 85000, 1042, 'internal'),
+                          (428, 'Lumbung Huruf', 'Kopi di Lereng Merapi', 48500, 1050, 'titipan')])
+        self.assertEqual(self.rows('SELECT * FROM kiriman_rinci WHERE label_id IN (1041, 1050, 1063, 1071, 1088) ORDER BY kiriman_id, label_id'),
+                         [(12, 1041, 20, 20), (12, 1050, 15, 15), (12, 1063, 25, 21), (12, 1071, 20, 18), (12, 1088, 30, 28), (31, 1041, 10, 10)])
+        self.assertEqual(self.rows('SELECT SUM(dikirim), SUM(diterima_baik) FROM kiriman_rinci WHERE kiriman_id = 12'), [(600, 592)])
+        self.assertEqual(self.rows('SELECT SUM(diterima_baik) FROM kiriman_rinci WHERE label_id = 1042'), [(10,)])
+        others = self.rows("SELECT id, nama FROM judul WHERE id NOT IN (421, 428)")
+        self.assertEqual([name for _, name in others], [f'Judul {number:05}' for number, _ in others])
+
+    def test_sales_follow_the_rules(self):
+        """Diskon 20% tanpa pembulatan; hak penerbit hanya untuk titipan; batal di hari yang sama."""
+        self.assertEqual(self.rows("""SELECT COUNT(*) FROM penjualan p JOIN label l ON l.id = p.label_id WHERE p.harga_label % 2500 <> 0
+            OR p.harga_label NOT BETWEEN 30000 AND 200000 OR p.diskon * 5 <> p.harga_label
+            OR (l.asal_stok = 'titipan') <> (p.diskon_disetujui IS NOT NULL) OR (l.asal_stok = 'titipan') <> (p.komisi_persen IS NOT NULL)"""), [(0,)])
+        self.assertEqual(self.rows("""SELECT COUNT(*) FROM transaksi WHERE (status = 'batal') <> (waktu_batal IS NOT NULL)
+            OR date(waktu_batal) <> date(waktu) OR waktu_batal <= waktu OR status NOT IN ('selesai', 'batal') OR cara_bayar NOT IN ('Tunai', 'QRIS')"""), [(0,)])
+        self.assertEqual(self.rows('SELECT COUNT(DISTINCT date(waktu)), COUNT(DISTINCT kasir) FROM transaksi'), [(7, 10)])
+
+    def test_learning_traps(self):
+        """Label yang datang dua kali, label tanpa penjualan, dan penjualan yang dibatalkan."""
+        self.assertEqual(self.rows('SELECT COUNT(*) FROM (SELECT label_id FROM kiriman_rinci GROUP BY label_id HAVING COUNT(*) = 2)'), [(150,)])
+        self.assertGreater(self.rows('SELECT COUNT(*) FROM label WHERE id NOT IN (SELECT label_id FROM penjualan)')[0][0], 100)
+        unsold = {label for label, in self.rows("SELECT id FROM label WHERE id NOT IN (SELECT label_id FROM penjualan)")}
+        self.assertTrue(unsold & set(self.differences()), 'tanpa label selisih yang tidak terjual, lupa COALESCE tidak terlihat')
+
 
 class SharedAssets(MiniSite):
     def test_styles_copied_into_page(self):

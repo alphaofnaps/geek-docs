@@ -1,0 +1,759 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>16. SQL untuk mencocokkan stok: dari beberapa tabel menjadi satu jawaban</title>
+<link rel="stylesheet" href="../../assets/site.css">
+<script src="../../assets/site.js"></script>
+</head>
+<body>
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Babak 2: Buku titipan · Pelajaran 16</div>
+<h1>SQL untuk mencocokkan stok: dari beberapa tabel menjadi satu jawaban</h1>
+<p class="meta">Prasyarat: <a href="03-tabel-dan-sql-dasar.html">3. Tabel dan SQL dasar</a>, <a href="14-model-data.html">14. Model data (ERD)</a></p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="kasus"><h2>Kasus</h2>
+<p>Pameran di gedung pameran Yogyakarta tutup hari Minggu, setelah tujuh hari dan 12.600 eksemplar terjual. Senin, semua buku yang masih ada dihitung bersama penerbit menurut <a href="15-activity-diagram.html#d-p03">P-03</a>. Selasa pagi hasilnya sudah masuk sistem, dan jumlahnya tidak sama dengan catatan.</p>
+<div class="scroll"><table>
+<tr><th>Semua label</th><th>Eksemplar</th></tr>
+<tr><td>Seharusnya masih ada, menurut catatan</td><td>27.400</td></tr>
+<tr><td>Ditemukan saat hitung fisik</td><td>27.373</td></tr>
+<tr><td><b>Selisih</b></td><td><b>kurang 27</b></td></tr>
+</table></div>
+<ul class="talk">
+<li><b>Wulan</b><span>Kurang 27 dari 27.400. Kalau semuanya dihitung ulang, tim saya butuh satu hari lagi.</span></li>
+<li><b>Yusuf</b><span>27 itu judul apa? Titipan atau milik kita? Saya butuh daftarnya, bukan jumlahnya.</span></li>
+<li><b>Wulan</b><span>Bukunya juga harus segera dikembalikan ke penerbit. Rak mana yang perlu saya periksa dulu?</span></li>
+</ul>
+<p>Datanya lengkap, tetapi tersebar. Yang diterima ada di satu tabel, yang terjual di tabel lain, dan hasil hitung di tabel lain lagi. Tugasmu adalah menggabungkannya, menemukan label yang berbeda, dan menjelaskan hasilnya sejauh yang bisa dibuktikan datanya.</p>
+</section>
+
+<section id="pilihan"><h2>Pilihan yang tersedia</h2>
+<p>Baris hijau adalah pilihan ideal untuk kasus ini.</p>
+<div class="scroll"><table>
+<tr><th>Pilihan</th><th>Alasan dipilih</th><th>Konsekuensi</th><th>Di kasus ini</th></tr>
+<tr><td><b>Menghitung ulang semua buku</b></td><td>Tidak perlu membuka data</td><td>Satu hari kerja lagi, dan hasilnya tetap hanya jumlah yang ditemukan</td><td>27.373 buku dipegang lagi, sedangkan 2.726 label sudah cocok</td></tr>
+<tr><td><b>Mencocokkan di spreadsheet</b></td><td>Alatnya dikenal semua orang</td><td>Menyalin tiga sumber dengan tangan, dan rawan salah baris</td><td>Dicoba pertama, untuk satu penerbit</td></tr>
+<tr class="ideal"><td><b>Query per judul dan asal stok, lalu memeriksa yang selisih saja</b></td><td>Semua label diperiksa dengan cara yang sama, dan bisa diulang kapan saja</td><td>Query yang salah tetap memberi angka, jadi hasilnya harus diuji</td><td><b>Pilihan ideal</b>: dari 2.750 label, tinggal 24 yang diperiksa di rak</td></tr>
+<tr><td><b>Menunggu laporan dari developer</b></td><td>Dibuat orang yang paling mengenal databasenya</td><td>Masuk antrean kerja, dan arti setiap angkanya tetap harus kamu jelaskan</td><td>Cocok jika pencocokan ini sudah menjadi laporan tetap</td></tr>
+</table></div>
+<p>Untuk memilih, tanyakan: apakah datanya sudah ada, dan berapa banyak yang harus diperiksa dengan tangan sesudahnya?</p>
+</section>
+
+<section id="coba"><h2>Coba yang termurah dulu</h2>
+<p>Selasa pagi kamu dan Yusuf mencobanya di spreadsheet, hanya untuk Lumbung Huruf: 92 judul. Diterima, terjual, dan ditemukan disalin ke satu lembar, dijumlahkan <b>per judul</b>. Setelah 40 menit, tiga judul berbeda:</p>
+<div class="scroll"><table>
+<tr><th>Judul</th><th>Seharusnya ada</th><th>Ditemukan</th><th>Selisih</th></tr>
+<tr><td>Judul 00425</td><td>28</td><td>27</td><td>-1</td></tr>
+<tr><td>Judul 00436</td><td>6</td><td>4</td><td>-2</td></tr>
+<tr><td>Judul 00464</td><td>6</td><td>5</td><td>-1</td></tr>
+<tr><td>Statistik untuk Pemula</td><td>23</td><td>23</td><td>0</td></tr>
+</table></div>
+<p>Caranya berhasil, tetapi ada dua masalah:</p>
+<ul>
+<li><b>Terlalu lama.</b> 92 judul butuh 40 menit. Untuk 2.500 judul, dengan kecepatan yang sama, sekitar 18 jam.</li>
+<li><b>Ada yang tersembunyi.</b> Statistik untuk Pemula terlihat cocok. Padahal yang titipan kurang satu, dan yang internal lebih satu. Karena dijumlahkan per judul, keduanya saling menutupi.</li>
+</ul>
+<p>Untuk bazar dengan 20 judul, spreadsheet sudah cukup. Di sini ia tetap berguna: tiga judul tadi menjadi pembanding untuk menguji query-mu nanti.</p>
+<p class="note"><b>Angka di halaman ini</b>: waktu kerja adalah estimasi cerita. Jumlah buku diambil dari <a href="#coba-sendiri">file data fiktif</a> yang bisa kamu unduh.</p>
+</section>
+
+<section id="konsep"><h2>Konsep: menggabungkan tabel untuk mencocokkan</h2>
+<p><b>Mencocokkan</b> berarti membandingkan dua catatan tentang hal yang sama, lalu menjelaskan setiap perbedaannya. Seperti membandingkan daftar belanja dengan isi tas: satu per satu, bukan hanya jumlah barangnya. Jumlahnya bisa sama walaupun isinya tertukar.</p>
+
+<h3 id="k-cara">Cara melakukannya: dari pertanyaan sampai disampaikan</h3>
+<ol>
+<li><b>Tulis pertanyaannya</b>, beserta arti setiap angkanya.</li>
+<li><b>Baca ERD</b> untuk menemukan tabel dan jalannya.</li>
+<li><b>Mulai dari satu atau dua label</b>, lalu cocokkan dengan hitungan tangan.</li>
+<li><b>Hitung setiap bagian</b>: diterima, terjual, ditemukan.</li>
+<li><b>Gabungkan</b>, lalu jalankan untuk semua label.</li>
+<li><b>Periksa hasilnya</b> dengan total yang sudah diketahui.</li>
+<li><b>Periksa yang selisih di rak.</b></li>
+<li><b>Catat</b> query, waktu pengambilan data, dan hasilnya.</li>
+<li><b>Sampaikan</b> dengan kata yang dipakai penerimanya.</li>
+</ol>
+<p>Alatnya sama seperti di <a href="03-tabel-dan-sql-dasar.html">pelajaran 3</a>: aplikasi database dengan akses baca saja. Di kantor bisa DBeaver, pgAdmin, atau alat bawaan databasenya. Di kasus ini, langkah 1 sampai 6 selesai Selasa siang, langkah 7 Rabu pagi, dan hasilnya disampaikan Rabu siang.</p>
+
+<h3 id="k-erd">Baca ERD sebelum menulis query</h3>
+<p>Buka <a href="14-model-data.html#d-erd">ERD di MD-01</a>, lalu cari tiga hal: tabel yang menyimpan jawabannya, kolom yang menghubungkannya, dan ujung garis yang berarti "banyak".</p>
+<div class="scroll"><table>
+<tr><th>Yang dicari</th><th>Tabel dan kolom</th><th>Hubungan dengan satu label</th></tr>
+<tr><td>Diterima baik</td><td><code>kiriman_rinci.diterima_baik</code></td><td>Nol atau <b>banyak</b> baris</td></tr>
+<tr><td>Terjual</td><td><code>penjualan</code>, disaring dengan <code>transaksi.status</code></td><td>Nol atau <b>banyak</b> baris</td></tr>
+<tr><td>Ditemukan</td><td><code>hitung_fisik</code>: <code>sisa</code>, <code>rusak</code>, <code>contoh_baca</code></td><td>Nol atau satu baris</td></tr>
+<tr><td>Titipan atau internal</td><td><code>label.asal_stok</code></td><td>Di tabel <code>label</code> sendiri</td></tr>
+</table></div>
+<p>Semuanya bertemu di <code>label</code>, jadi query dimulai dari sana. Dua baris pertama juga memberi peringatan: ada dua hubungan "banyak". Ingat ini, karena di sanalah <a href="#k-bengkak">jumlah bisa membengkak</a>.</p>
+
+<h3 id="k-inner">INNER JOIN dan alias: menyambung dua tabel</h3>
+<p><code>label</code> hanya menyimpan <code>judul_id</code>. Nama judulnya ada di <code>judul</code>. <code>JOIN</code> menyambung baris dari dua tabel, dan <code>ON</code> menyebut kolom yang harus sama:</p>
+<pre>SELECT l.id, l.asal_stok,
+       j.nama
+FROM label AS l
+INNER JOIN judul AS j
+  ON j.id = l.judul_id
+WHERE l.id IN (1041, 1042, 1050)
+ORDER BY l.id;</pre>
+<p class="meta">Hasil: 3 baris</p>
+<div class="scroll"><table>
+<tr><th>id</th><th>asal_stok</th><th>nama</th></tr>
+<tr><td>1041</td><td>titipan</td><td>Statistik untuk Pemula</td></tr>
+<tr><td>1042</td><td>internal</td><td>Statistik untuk Pemula</td></tr>
+<tr><td>1050</td><td>titipan</td><td>Kopi di Lereng Merapi</td></tr>
+</table></div>
+<p><code>label AS l</code> memberi nama pendek, atau <b>alias</b>, selama query ini. <code>l.id</code> berarti kolom <code>id</code> milik <code>label</code>. Kedua tabel sama-sama punya <code>id</code>, jadi tanpa alias database tidak tahu mana yang kamu maksud. Alias yang sama juga dipakai untuk memberi nama kolom hasil, misalnya <code>AS terjual</code>.</p>
+<p>Foreign key menunjukkan isi <code>ON</code>: <code>label.judul_id</code> menunjuk <code>judul.id</code>. Jika salah menulisnya, misalnya <code>j.id = l.id</code>, query tetap berjalan dan memasangkan label dengan judul yang salah.</p>
+<p><code>INNER JOIN</code> hanya menampilkan baris yang <b>punya pasangan</b> di kedua tabel. Menulis <code>JOIN</code> saja artinya sama.</p>
+
+<h3 id="k-left">LEFT JOIN: yang tidak punya pasangan tetap ikut</h3>
+<p>Berapa baris penjualan untuk ketiga label tadi? Coba dengan <code>JOIN</code> biasa:</p>
+<pre>SELECT l.id,
+       COUNT(*) AS baris
+FROM label AS l
+JOIN penjualan AS p
+  ON p.label_id = l.id
+WHERE l.id IN (1041, 1042, 1050)
+GROUP BY l.id
+ORDER BY l.id;</pre>
+<p class="meta">Hasil: 2 baris</p>
+<div class="scroll"><table>
+<tr><th>id</th><th>baris</th></tr>
+<tr><td>1041</td><td>14</td></tr>
+<tr><td>1042</td><td>4</td></tr>
+</table></div>
+<p>Label 1050, Kopi di Lereng Merapi, lenyap. Judul itu tidak pernah terjual, jadi tidak punya pasangan. Padahal bukunya ada di rak dan harus ikut dicocokkan.</p>
+<p><code>LEFT JOIN</code> mempertahankan semua baris tabel di kiri, yaitu yang disebut lebih dulu. Jika tidak ada pasangannya, kolom dari tabel kanan berisi <code>NULL</code>:</p>
+<pre>SELECT l.id,
+       COUNT(*) AS baris,
+       COUNT(p.id) AS penjualan
+FROM label AS l
+LEFT JOIN penjualan AS p
+  ON p.label_id = l.id
+WHERE l.id IN (1041, 1042, 1050)
+GROUP BY l.id
+ORDER BY l.id;</pre>
+<p class="meta">Hasil: 3 baris</p>
+<div class="scroll"><table>
+<tr><th>id</th><th>baris</th><th>penjualan</th></tr>
+<tr><td>1041</td><td>14</td><td>14</td></tr>
+<tr><td>1042</td><td>4</td><td>4</td></tr>
+<tr><td>1050</td><td>1</td><td>0</td></tr>
+</table></div>
+<p>Lihat label 1050: <code>COUNT(*)</code> memberi 1, karena barisnya memang ada, walaupun isinya kosong. <code>COUNT(p.id)</code> memberi 0, karena <code>NULL</code> tidak dihitung. Setelah <code>LEFT JOIN</code>, hitunglah kolom dari tabel kanan.</p>
+<div class="scroll"><table>
+<tr><th></th><th>INNER JOIN</th><th>LEFT JOIN</th></tr>
+<tr><td><b>Baris kiri tanpa pasangan</b></td><td>Hilang</td><td>Tetap ada, kolom kanannya <code>NULL</code></td></tr>
+<tr><td><b>Cocok untuk</b></td><td>Pasangannya pasti ada: setiap label punya judul</td><td>Pasangannya boleh tidak ada: label belum tentu terjual</td></tr>
+<tr><td><b>Tanda di ERD</b></td><td>Garis tegak: paling sedikit satu</td><td>Lingkaran: boleh nol</td></tr>
+</table></div>
+
+<h3 id="k-tanpa">Mencari baris tanpa pasangan</h3>
+<p>Sifat tadi bisa dipakai untuk mencari yang <b>tidak ada</b>. Label mana yang tidak punya penjualan sama sekali? Gabungkan dengan <code>LEFT JOIN</code>, lalu ambil yang kanannya kosong:</p>
+<pre>SELECT l.asal_stok,
+       COUNT(*) AS jumlah_label
+FROM label AS l
+LEFT JOIN penjualan AS p
+  ON p.label_id = l.id
+WHERE p.id IS NULL
+GROUP BY l.asal_stok
+ORDER BY l.asal_stok;</pre>
+<p class="meta">Hasil: 2 baris</p>
+<div class="scroll"><table>
+<tr><th>asal_stok</th><th>jumlah_label</th></tr>
+<tr><td>internal</td><td>40</td></tr>
+<tr><td>titipan</td><td>346</td></tr>
+</table></div>
+<p>Ada 386 label tanpa penjualan. Dengan <code>JOIN</code> biasa, semuanya hilang dari daftar tanpa pesan error. Pola yang sama menjawab banyak pertanyaan lain: penerbit tanpa kiriman, label yang belum dihitung, atau pelanggan tanpa pesanan.</p>
+
+<h3 id="k-batal">Menyaring yang dibatalkan, di tempat yang benar</h3>
+<p>Menurut <a href="13-glosarium.html#d-gl01">GL-01</a>, terjual berarti tercatat dan tidak dibatalkan. Statusnya ada di <code>transaksi</code>, jadi perlu satu sambungan lagi. Query ini menaruh syaratnya di <code>WHERE</code>:</p>
+<pre>SELECT l.id,
+       COUNT(t.id) AS terjual
+FROM label AS l
+LEFT JOIN penjualan AS p
+  ON p.label_id = l.id
+LEFT JOIN transaksi AS t
+  ON t.id = p.transaksi_id
+WHERE l.id IN (1041, 1050, 1182)
+  AND t.status = 'selesai'
+GROUP BY l.id
+ORDER BY l.id;</pre>
+<p class="meta">Hasil: 1 baris</p>
+<div class="scroll"><table>
+<tr><th>id</th><th>terjual</th></tr>
+<tr><td>1041</td><td>13</td></tr>
+</table></div>
+<p>Label 1050 dan 1182 hilang lagi, walaupun sudah memakai <code>LEFT JOIN</code>. Status label yang tidak terjual adalah <code>NULL</code>, dan <code>NULL</code> tidak lolos syarat <code>= 'selesai'</code>. Pindahkan syaratnya ke <code>ON</code>:</p>
+<pre>SELECT l.id,
+       COUNT(t.id) AS terjual
+FROM label AS l
+LEFT JOIN penjualan AS p
+  ON p.label_id = l.id
+LEFT JOIN transaksi AS t
+  ON t.id = p.transaksi_id
+  AND t.status = 'selesai'
+WHERE l.id IN (1041, 1050, 1182)
+GROUP BY l.id
+ORDER BY l.id;</pre>
+<p class="meta">Hasil: 3 baris</p>
+<div class="scroll"><table>
+<tr><th>id</th><th>terjual</th></tr>
+<tr><td>1041</td><td>13</td></tr>
+<tr><td>1050</td><td>0</td></tr>
+<tr><td>1182</td><td>0</td></tr>
+</table></div>
+<ul>
+<li><b>1041</b> punya 14 baris penjualan, tetapi satu dibatalkan. Terjual 13.</li>
+<li><b>1050</b> tidak punya baris penjualan. Terjual 0.</li>
+<li><b>1182</b> punya satu baris, dan itu dibatalkan. Terjual 0.</li>
+</ul>
+<p>Patokannya: syarat di <code>ON</code> menentukan <b>pasangan mana yang disambung</b>. Syarat di <code>WHERE</code> menentukan <b>baris mana yang ditampilkan</b> setelah semuanya disambung. Untuk tabel kanan pada <code>LEFT JOIN</code>, keduanya memberi hasil berbeda.</p>
+
+<h3 id="k-rumus">Rumus stok: dari diterima sampai ditemukan</h3>
+<p>Sebelum menulis query yang besar, tulis rumusnya dengan kata. Ketiga istilah ini dipakai untuk pencocokan ini saja:</p>
+<div class="scroll"><table>
+<tr><th>Istilah</th><th>Rumus</th><th>Aturannya</th></tr>
+<tr><td><b>Tercatat</b></td><td>diterima baik - terjual</td><td>Diterima baik dari semua kiriman, bukan jumlah di surat (<a href="15-activity-diagram.html#d-aturan">BR-26</a>). Yang batal kembali ke stok (<a href="07-aturan-bisnis.html#dokumen">BR-13</a>).</td></tr>
+<tr><td><b>Ditemukan</b></td><td>sisa + rusak + contoh baca</td><td>Buku rusak dan contoh baca tetap ada, hanya tidak dijual (GL-01 nomor 7 dan 9)</td></tr>
+<tr><td><b>Selisih</b></td><td>ditemukan - tercatat</td><td>Negatif berarti kurang, positif berarti lebih</td></tr>
+</table></div>
+<p>Sekarang hitung satu label dengan tangan. Label 1041 datang dua kali:</p>
+<pre>SELECT kiriman_id,
+       diterima_baik
+FROM kiriman_rinci
+WHERE label_id = 1041
+ORDER BY kiriman_id;</pre>
+<p class="meta">Hasil: 2 baris</p>
+<div class="scroll"><table>
+<tr><th>kiriman_id</th><th>diterima_baik</th></tr>
+<tr><td>12</td><td>20</td></tr>
+<tr><td>31</td><td>10</td></tr>
+</table></div>
+<p>Hasil hitung fisiknya:</p>
+<pre>SELECT sisa, rusak,
+       contoh_baca
+FROM hitung_fisik
+WHERE label_id = 1041;</pre>
+<p class="meta">Hasil: 1 baris</p>
+<div class="scroll"><table>
+<tr><th>sisa</th><th>rusak</th><th>contoh_baca</th></tr>
+<tr><td>15</td><td>0</td><td>1</td></tr>
+</table></div>
+<ul>
+<li>Tercatat: 20 + 10 - 13 = <b>17</b></li>
+<li>Ditemukan: 15 + 0 + 1 = <b>16</b></li>
+<li>Selisih: 16 - 17 = <b>-1</b></li>
+</ul>
+<p>Angka -1 ini menjadi kunci jawaban. Query apa pun yang kamu tulis nanti harus menghasilkan -1 untuk label 1041.</p>
+
+<h3 id="k-bengkak">Jumlah yang membengkak setelah join</h3>
+<p>Semua tabel sudah bisa disambung. Mengapa tidak digabung sekaligus lalu dijumlahkan?</p>
+<pre>SELECT l.id,
+       COUNT(p.id) AS penjualan,
+       SUM(k.diterima_baik)
+         AS diterima
+FROM label AS l
+JOIN kiriman_rinci AS k
+  ON k.label_id = l.id
+JOIN penjualan AS p
+  ON p.label_id = l.id
+WHERE l.id IN (1041, 1042)
+GROUP BY l.id
+ORDER BY l.id;</pre>
+<p class="meta">Hasil: 2 baris</p>
+<div class="scroll"><table>
+<tr><th>id</th><th>penjualan</th><th>diterima</th></tr>
+<tr><td>1041</td><td>28</td><td>420</td></tr>
+<tr><td>1042</td><td>4</td><td>40</td></tr>
+</table></div>
+<p>Label 1041 diterima 420? Kamu baru saja menghitungnya: 30. Penjualannya juga menjadi 28, padahal hanya ada 14 baris.</p>
+<p>Ini sebabnya. Setiap baris kiriman dipasangkan dengan <b>setiap</b> baris penjualan, karena keduanya hanya dihubungkan lewat label yang sama:</p>
+<div class="scroll"><table>
+<tr><th>Label 1041</th><th>Baris penjualan</th><th>Baris setelah join</th><th>Jumlah diterima</th></tr>
+<tr><td>Kiriman 12, diterima 20</td><td>14</td><td>14</td><td>14 x 20 = 280</td></tr>
+<tr><td>Kiriman 31, diterima 10</td><td>14</td><td>14</td><td>14 x 10 = 140</td></tr>
+<tr><td><b>Semuanya</b></td><td></td><td><b>28</b></td><td><b>420</b></td></tr>
+</table></div>
+<p>Label 1042 hanya datang sekali, tetapi ikut membengkak: 4 x 10 = 40. Satu hubungan "banyak" sudah cukup untuk mengulang angka di tabel seberangnya.</p>
+<p>Tiga tanda jumlah yang membengkak:</p>
+<ul>
+<li>hasilnya lebih besar daripada total yang kamu ketahui;</li>
+<li>hasilnya kelipatan dari angka yang benar;</li>
+<li>jumlah baris bertambah setelah satu <code>JOIN</code> ditambahkan.</li>
+</ul>
+<p><code>DISTINCT</code> terlihat seperti obat, tetapi berbahaya. <code>COUNT(DISTINCT p.id)</code> memang mengembalikan 14, karena setiap <code>id</code> unik. Namun <code>SUM(DISTINCT k.diterima_baik)</code> membuang <b>angka</b> yang sama, bukan baris yang sama. Jika kedua kiriman berisi 10, hasilnya 10, bukan 20.</p>
+
+<h3 id="k-dulu">Hitung dulu, baru gabung</h3>
+<p>Perbaikannya: ringkas setiap tabel menjadi <b>satu baris per label</b>, lalu sambungkan. Satu baris bertemu satu baris, jadi tidak ada yang berulang.</p>
+<pre>SELECT l.id, masuk.diterima,
+       laku.terjual
+FROM label AS l
+JOIN (
+  SELECT label_id,
+    SUM(diterima_baik)
+      AS diterima
+  FROM kiriman_rinci
+  GROUP BY label_id
+) AS masuk
+  ON masuk.label_id = l.id
+LEFT JOIN (
+  SELECT p.label_id,
+    COUNT(*) AS terjual
+  FROM penjualan AS p
+  JOIN transaksi AS t
+    ON t.id = p.transaksi_id
+  WHERE t.status = 'selesai'
+  GROUP BY p.label_id
+) AS laku
+  ON laku.label_id = l.id
+WHERE l.id IN (1041, 1042, 1050)
+ORDER BY l.id;</pre>
+<p class="meta">Hasil: 3 baris</p>
+<div class="scroll"><table>
+<tr><th>id</th><th>diterima</th><th>terjual</th></tr>
+<tr><td>1041</td><td>30</td><td>13</td></tr>
+<tr><td>1042</td><td>10</td><td>4</td></tr>
+<tr><td>1050</td><td>15</td><td>NULL</td></tr>
+</table></div>
+<p>Sekarang 1041 kembali menjadi 30 dan 13. Bacalah dari dalam ke luar:</p>
+<ol class="steps">
+<li><code>masuk</code>: satu baris per label, berisi jumlah diterima dari semua kirimannya.</li>
+<li><code>laku</code>: satu baris per label yang pernah terjual, tanpa transaksi batal. <span>Di dalamnya cukup <code>JOIN</code> dan <code>WHERE</code>, karena kita hanya menghitung yang terjual.</span></li>
+<li>Keduanya disambung ke <code>label</code>. <span><code>laku</code> memakai <code>LEFT JOIN</code>, supaya label yang tidak terjual tetap ada.</span></li>
+</ol>
+<p>Query di dalam kurung bekerja seperti tabel sementara yang diberi nama. Di sini cukup kenali bentuknya. Cara menyusunnya untuk penelusuran yang lebih panjang dibahas di <a href="../index.html#p22">Menelusuri selisih dengan SQL</a>.</p>
+
+<h3 id="k-coalesce">COALESCE: mengganti NULL yang berarti nol</h3>
+<p>Di hasil tadi, <code>terjual</code> untuk label 1050 berisi <code>NULL</code>. Jika dipakai menghitung, 15 - <code>NULL</code> hasilnya <code>NULL</code>, bukan 15. Label itu lalu tidak lolos syarat apa pun dan menghilang dari daftar selisih.</p>
+<p><code>COALESCE(a, b)</code> mengambil nilai pertama yang tidak <code>NULL</code>. Contoh kecilnya, uang dari pembeli untuk dua label:</p>
+<pre>SELECT l.id,
+  SUM(p.harga_label - p.diskon)
+    AS uang,
+  COALESCE(
+    SUM(p.harga_label
+        - p.diskon), 0)
+    AS uang_rapi
+FROM label AS l
+LEFT JOIN penjualan AS p
+  ON p.label_id = l.id
+WHERE l.id IN (1042, 1050)
+GROUP BY l.id
+ORDER BY l.id;</pre>
+<p class="meta">Hasil: 2 baris</p>
+<div class="scroll"><table>
+<tr><th>id</th><th>uang</th><th>uang_rapi</th></tr>
+<tr><td>1042</td><td>272000</td><td>272000</td></tr>
+<tr><td>1050</td><td>NULL</td><td>0</td></tr>
+</table></div>
+<p>Pakai hanya jika kosong memang berarti nol. Tidak ada penjualan berarti terjual 0, jadi benar. Namun <code>diterima_baik</code> yang kosong berarti <b>belum diperiksa</b> menurut <a href="14-model-data.html#d-kamus">kamus data</a>. Menggantinya dengan 0 menyembunyikan kiriman yang belum selesai.</p>
+
+<h3 id="k-case">CASE: memberi keterangan menurut syarat</h3>
+<p><code>CASE</code> memeriksa syarat dari atas ke bawah, lalu memakai yang pertama benar. <code>ELSE</code> menangkap sisanya. Ini semua bagian tadi dalam satu query, untuk satu judul:</p>
+<pre>SELECT l.id, l.asal_stok,
+  masuk.diterima
+    - COALESCE(laku.terjual, 0)
+    AS tercatat,
+  h.sisa + h.rusak
+    + h.contoh_baca
+    AS ditemukan,
+  CASE
+    WHEN h.sisa + h.rusak
+       + h.contoh_baca
+     &lt; masuk.diterima
+     - COALESCE(laku.terjual, 0)
+      THEN 'kurang'
+    WHEN h.sisa + h.rusak
+       + h.contoh_baca
+     &gt; masuk.diterima
+     - COALESCE(laku.terjual, 0)
+      THEN 'lebih'
+    ELSE 'cocok'
+  END AS hasil
+FROM label AS l
+JOIN hitung_fisik AS h
+  ON h.label_id = l.id
+JOIN (
+  SELECT label_id,
+    SUM(diterima_baik)
+      AS diterima
+  FROM kiriman_rinci
+  GROUP BY label_id
+) AS masuk
+  ON masuk.label_id = l.id
+LEFT JOIN (
+  SELECT p.label_id,
+    COUNT(*) AS terjual
+  FROM penjualan AS p
+  JOIN transaksi AS t
+    ON t.id = p.transaksi_id
+  WHERE t.status = 'selesai'
+  GROUP BY p.label_id
+) AS laku
+  ON laku.label_id = l.id
+WHERE l.judul_id = 421
+ORDER BY l.id;</pre>
+<p class="meta">Hasil: 2 baris</p>
+<div class="scroll"><table>
+<tr><th>id</th><th>asal_stok</th><th>tercatat</th><th>ditemukan</th><th>hasil</th></tr>
+<tr><td>1041</td><td>titipan</td><td>17</td><td>16</td><td>kurang</td></tr>
+<tr><td>1042</td><td>internal</td><td>6</td><td>7</td><td>lebih</td></tr>
+</table></div>
+<p>Label 1041 menghasilkan 17 dan 16, sama dengan hitungan tanganmu. Query ini boleh dijalankan untuk semua label. Cukup ganti <code>WHERE</code>-nya supaya hanya yang berbeda yang tampil. Hasil lengkapnya ada di <a href="#d-daftar">PS-01</a>: dari 2.750 label, 24 berselisih.</p>
+<p>Jangan biarkan <code>CASE</code> tanpa <code>ELSE</code>. Baris yang tidak memenuhi syarat mana pun akan berisi <code>NULL</code>, dan pembaca harus menebak artinya.</p>
+
+<h3 id="k-asal">Memisahkan Stok Titipan dan Stok Internal</h3>
+<p>Yusuf bertanya: titipan atau milik kita? Hasil per label bisa diringkas lagi dengan <code>GROUP BY</code> pada kolom dari tabel lain, yaitu <code>asal_stok</code>:</p>
+<pre>SELECT l.asal_stok,
+  SUM(masuk.diterima)
+    - SUM(COALESCE(
+        laku.terjual, 0))
+    AS tercatat,
+  SUM(h.sisa + h.rusak
+      + h.contoh_baca)
+    AS ditemukan
+FROM label AS l
+JOIN hitung_fisik AS h
+  ON h.label_id = l.id
+JOIN (
+  SELECT label_id,
+    SUM(diterima_baik)
+      AS diterima
+  FROM kiriman_rinci
+  GROUP BY label_id
+) AS masuk
+  ON masuk.label_id = l.id
+LEFT JOIN (
+  SELECT p.label_id,
+    COUNT(*) AS terjual
+  FROM penjualan AS p
+  JOIN transaksi AS t
+    ON t.id = p.transaksi_id
+  WHERE t.status = 'selesai'
+  GROUP BY p.label_id
+) AS laku
+  ON laku.label_id = l.id
+GROUP BY l.asal_stok
+ORDER BY l.asal_stok;</pre>
+<p class="meta">Hasil: 2 baris</p>
+<div class="scroll"><table>
+<tr><th>asal_stok</th><th>tercatat</th><th>ditemukan</th></tr>
+<tr><td>internal</td><td>2740</td><td>2739</td></tr>
+<tr><td>titipan</td><td>24660</td><td>24634</td></tr>
+</table></div>
+<p>Internal kurang 1, titipan kurang 26. Jumlahnya 27, sama dengan angka Selasa pagi. Namun hati-hati menyimpulkan. "Internal kurang 1" adalah angka <b>bersih</b>: ada label yang kurang dan ada yang lebih. Semakin banyak yang dijumlahkan, semakin banyak yang bisa saling menutupi:</p>
+<div class="scroll"><table>
+<tr><th>Dilihat per</th><th>Yang berselisih</th><th>Selisih bersih</th></tr>
+<tr><td>Semua label sekaligus</td><td>1 angka</td><td>-27</td></tr>
+<tr><td>Asal stok</td><td>2 dari 2</td><td>-27</td></tr>
+<tr><td>Judul</td><td>16 dari 2.500</td><td>-27</td></tr>
+<tr><td><b>Judul dan asal stok, yaitu label</b></td><td><b>24 dari 2.750</b></td><td>-27</td></tr>
+</table></div>
+<p>Selisih bersihnya selalu -27, tetapi hanya baris terakhir yang menunjukkan semuanya. Cocokkan pada tingkat paling rinci yang dimiliki kedua catatan, baru ringkas.</p>
+
+<h3 id="k-periksa">Memeriksa hasil sebelum dipercaya</h3>
+<p>Query tadi panjang, dan tidak ada pesan error bukan bukti bahwa ia benar. Empat pemeriksaan ini selesai dalam beberapa menit:</p>
+<ol>
+<li><b>Satu label dengan tangan.</b> 1041 harus -1. Periksa juga satu yang tidak pernah terjual, misalnya 1050: 15 - 0 = 15, dan di rak ada 15.</li>
+<li><b>Pembanding dari cara lain.</b> Spreadsheet Selasa pagi menemukan judul 425, 436, dan 464. Ketiganya juga muncul di query.</li>
+<li><b>Total yang sudah diketahui.</b> Jumlah diterima harus 40.000, dan jumlah terjual harus 12.600.</li>
+<li><b>Jumlah baris.</b> Tanpa syarat selisih, query harus mengembalikan 2.750 label. Jika kurang, ada yang hilang saat join. Jika lebih, ada yang membengkak.</li>
+</ol>
+<p>Ini yang terjadi di file yang sama jika satu bagian saja salah:</p>
+<div class="scroll"><table>
+<tr><th>Kesalahannya</th><th>Label berselisih</th><th>Selisih bersih</th></tr>
+<tr><td><b>Query yang benar</b></td><td><b>24</b></td><td><b>-27</b></td></tr>
+<tr><td>Lupa <code>COALESCE</code>, atau memakai <code>JOIN</code> untuk <code>laku</code></td><td>23</td><td>-26</td></tr>
+<tr><td>Transaksi batal ikut dihitung</td><td>102</td><td>+53</td></tr>
+<tr><td>Hanya <code>sisa</code>, tanpa rusak dan contoh baca</td><td>148</td><td>-167</td></tr>
+<tr><td>Memakai <code>dikirim</code>, bukan <code>diterima_baik</code></td><td>39</td><td>-57</td></tr>
+<tr><td>Semua tabel digabung sekaligus</td><td>2.037</td><td>-170.474</td></tr>
+</table></div>
+<p>Kesalahan terakhir mudah terlihat. Yang paling berbahaya justru yang pertama: 23 dan -26 terdengar sangat masuk akal. Label yang hilang adalah 1340, yang tidak pernah terjual dan kurang satu. Hanya pemeriksaan total yang menemukannya.</p>
+
+<h3 id="k-arti">Dari 24 label menjadi penjelasan</h3>
+<p>Lihat <a href="#d-daftar">daftar di PS-01</a> dan perhatikan kolom <code>judul</code>. Sebagian nomor muncul dua kali.</p>
+<div class="scroll"><table>
+<tr><th>Pola</th><th>Jumlah</th><th>Yang bisa dikatakan</th><th>Yang belum bisa</th></tr>
+<tr><td><b>Kurang, tanpa pasangan</b></td><td>16 label, 27 eksemplar</td><td>Diterima baik, tidak terjual, dan tidak ditemukan. Menurut GL-01 nomor 8 ini <b>hilang</b>.</td><td>Kapan, di mana, dan mengapa</td></tr>
+<tr><td><b>Judul sama, satu kurang dan satu lebih</b></td><td>4 pasang, 8 label</td><td>Jumlah per judulnya cocok, jadi bukunya ada. Dugaannya, satu eksemplar tercatat di label pasangannya.</td><td>Eksemplar yang mana, dan kapan tertukarnya</td></tr>
+</table></div>
+<p>Statistik untuk Pemula adalah contoh pola kedua. Titipannya kurang satu dan internalnya lebih satu. Ada dua cara yang masuk akal: stikernya tertukar saat ditempel, atau kasir mengetik nomor label pasangannya karena stikernya tidak terbaca. Kedua cara meninggalkan angka yang sama, jadi datanya tidak bisa memilih.</p>
+<p>Karena itu bedakan kata-katanya. <b>Selisih</b> adalah hasil hitungan. <b>Hilang</b> adalah kesimpulan untuk sebagian selisih. <b>Tertukar</b> masih dugaan, walaupun didukung polanya.</p>
+<p>Rabu pagi, tim Wulan menghitung ulang 24 label itu saja, termasuk mencari di kardus dan rak di sekitarnya. Pekerjaannya selesai dalam 30 menit, dan tidak ada angka yang berubah. Jadi salah hitung bisa dicoret dari daftar dugaan. Kamu tetap tidak menulis "dicuri" atau "salah kasir", karena tidak ada data yang menunjukkannya.</p>
+<div class="quote"><b>Wulan <span>Kepala operasional</span></b>Dua puluh empat tumpukan bisa saya periksa sebelum gudang buka. Yang 2.726 lagi tidak perlu disentuh, jadi bukunya bisa mulai dikemas.</div>
+
+<h3 id="k-catat">Mencatat query dan waktu pengambilan data</h3>
+<p>Besok seseorang bertanya, "27 itu dari mana?" Tanpa catatan, kamu harus mengingatnya. Untuk setiap hasil yang dibagikan, simpan:</p>
+<ul>
+<li><b>Pertanyaannya</b>, dalam satu kalimat.</li>
+<li><b>Sumbernya:</b> database atau salinan yang mana.</li>
+<li><b>Waktu diambil.</b> Data bisa berubah sesudahnya, misalnya jika isian hitung fisik diperbaiki. Tanpa waktu, dua angka yang berbeda terlihat seperti kesalahan.</li>
+<li><b>Query lengkapnya</b>, bukan ringkasannya.</li>
+<li><b>Arti dan aturan</b> yang dipakai, misalnya "yang batal tidak dihitung".</li>
+<li><b>Hasil dan pemeriksaannya.</b></li>
+</ul>
+<p>Simpan di tempat yang bisa dibuka tim, misalnya di sebelah MD-01. Orang lain yang menjalankan query yang sama pada salinan yang sama harus mendapat angka yang sama.</p>
+
+<h3 id="k-sampaikan">Menyampaikan hasil kepada orang nonteknis</h3>
+<p>Pak Hendra tidak membutuhkan kata <code>LEFT JOIN</code>. Ia ingin tahu apa yang terjadi, seberapa besar, dan apa yang perlu dilakukan. Bandingkan dua pesan ini:</p>
+<div class="scroll"><table>
+<tr><th>Kurang membantu</th><th>Lebih membantu</th></tr>
+<tr><td>"Hasil join label dan hitung_fisik ada 24 baris yang selisihnya tidak nol, totalnya minus 27."</td><td>"27 dari 40.000 buku tidak ditemukan. Tersebar di 16 label, paling banyak 4 buku per label."</td></tr>
+</table></div>
+<p>Urutan yang mudah diikuti:</p>
+<ol>
+<li><b>Jawabannya</b>, dalam satu kalimat.</li>
+<li><b>Ukurannya</b>, dibandingkan dengan sesuatu yang dikenal: 27 dari 40.000.</li>
+<li><b>Yang pasti dan yang belum</b>, dipisahkan dengan jelas.</li>
+<li><b>Yang dibutuhkan dari pembacanya</b>, atau langkah berikutnya.</li>
+</ol>
+<p>Pesan lengkapnya ada di <a href="#d-pesan">PS-01</a>. Query dan daftarnya tetap dilampirkan untuk Yusuf, yang akan menelusurinya.</p>
+<div class="quote"><b>Yusuf <span>Keuangan</span></b>Yang saya cari ada: nomor label, jumlahnya, dan jam datanya diambil. Kalau ada yang bertanya, saya bisa menunjuk barisnya.</div>
+
+<h3 id="k-lain">Jika databasenya bukan SQLite</h3>
+<p>Semua query di halaman ini juga kami jalankan di PostgreSQL 18, dan hasilnya sama. Satu perbedaan perlu diketahui. SQLite mengizinkan nama kolom hasil dipakai lagi di <code>WHERE</code>, misalnya <code>WHERE ditemukan &lt;&gt; tercatat</code>. PostgreSQL menolaknya dengan error, karena <code>WHERE</code> dikerjakan sebelum nama itu ada. Itulah sebabnya rumusnya ditulis dua kali di sini.</p>
+
+<h3 id="k-lanjut">Dipakai untuk apa sesudahnya</h3>
+<div class="scroll"><table>
+<tr><th>Hasil</th><th>Dipakai oleh</th><th>Untuk</th></tr>
+<tr><td>Daftar 24 label</td><td>Wulan dan tim gudang</td><td>Memeriksa rak yang berselisih saja, lalu mengemas sisanya</td></tr>
+<tr><td>Jumlah per label dan asal stok</td><td>Yusuf</td><td>Bahan laporan untuk setiap penerbit, di <a href="../index.html#p17">Status dan state diagram</a></td></tr>
+<tr><td>Query dan rumusnya</td><td>Raka</td><td>Bisa dijadikan laporan tetap untuk pameran berikutnya</td></tr>
+<tr><td>Pertanyaan T8</td><td>Pak Hendra</td><td>Memutuskan bersama penerbit</td></tr>
+</table></div>
+
+<h3 id="k-salah">Kesalahan umum saat mencocokkan data</h3>
+<div class="scroll"><table>
+<tr><th>Kesalahan</th><th>Akibatnya</th><th>Perbaikannya</th></tr>
+<tr><td>Hanya membandingkan totalnya</td><td>Selisih yang saling menutupi tidak terlihat</td><td>Cocokkan per label, baru ringkas</td></tr>
+<tr><td>Langsung menggabung semua tabel</td><td>Jumlahnya membengkak</td><td>Ringkas menjadi satu baris per label, baru gabung</td></tr>
+<tr><td>Memakai <code>JOIN</code> untuk data yang boleh tidak ada</td><td>Label yang tidak terjual hilang</td><td><code>LEFT JOIN</code>, lalu <code>COALESCE</code></td></tr>
+<tr><td>Menaruh syarat tabel kanan di <code>WHERE</code></td><td><code>LEFT JOIN</code> kembali menjadi seperti <code>INNER JOIN</code></td><td>Pindahkan syaratnya ke <code>ON</code></td></tr>
+<tr><td>Menutup angka yang membengkak dengan <code>DISTINCT</code></td><td>Angka yang kebetulan sama ikut terbuang</td><td>Cari baris yang berulang, lalu perbaiki sumbernya</td></tr>
+<tr><td>Menulis dugaan sebagai sebab</td><td>Orang dituduh tanpa bukti</td><td>Pisahkan yang dihitung, yang disimpulkan, dan yang diduga</td></tr>
+</table></div>
+</section>
+
+<section id="dokumen"><h2>Dokumen: pencocokan stok</h2>
+<p>Dokumen ini <b>BARU</b>. PS dari <i>pencocokan stok</i>.</p>
+<h3 id="d-ps01">PS-01 Pencocokan stok sesudah pameran</h3>
+<div class="scroll"><table>
+<tr><th>Pertanyaan</th><td>Label mana yang jumlah bukunya berbeda antara catatan dan hitung fisik, dan berapa bedanya?</td></tr>
+<tr><th>Berlaku untuk</th><td>Pameran di gedung pameran Yogyakarta, tahun ke-2. Semua label, titipan dan internal.</td></tr>
+<tr><th>Sumber</th><td>Salinan baca saja dari database pameran, menurut <a href="14-model-data.html#d-md01">MD-01</a> versi 1.0</td></tr>
+<tr><th>Data diambil</th><td>Selasa pukul 09.10, sesudah semua hasil P-03 dimasukkan</td></tr>
+<tr><th>Rumus</th><td>Tercatat = diterima baik - terjual, tanpa yang batal. Ditemukan = sisa + rusak + contoh baca.</td></tr>
+<tr><th>Dibuat; diperiksa</th><td>Kamu, Selasa; Yusuf untuk hitungannya dan Wulan untuk raknya, Rabu</td></tr>
+</table></div>
+
+<h3 id="d-daftar">PS-01, query dan daftar selisih</h3>
+<pre>SELECT l.judul_id AS judul,
+  l.id AS label,
+  l.asal_stok,
+  masuk.diterima
+    - COALESCE(laku.terjual, 0)
+    AS tercatat,
+  h.sisa + h.rusak
+    + h.contoh_baca
+    AS ditemukan
+FROM label AS l
+JOIN hitung_fisik AS h
+  ON h.label_id = l.id
+JOIN (
+  SELECT label_id,
+    SUM(diterima_baik)
+      AS diterima
+  FROM kiriman_rinci
+  GROUP BY label_id
+) AS masuk
+  ON masuk.label_id = l.id
+LEFT JOIN (
+  SELECT p.label_id,
+    COUNT(*) AS terjual
+  FROM penjualan AS p
+  JOIN transaksi AS t
+    ON t.id = p.transaksi_id
+  WHERE t.status = 'selesai'
+  GROUP BY p.label_id
+) AS laku
+  ON laku.label_id = l.id
+WHERE h.sisa + h.rusak
+   + h.contoh_baca
+  &lt;&gt; masuk.diterima
+   - COALESCE(laku.terjual, 0)
+ORDER BY l.judul_id, l.id;</pre>
+<p class="meta">Hasil: 24 baris</p>
+<div class="scroll"><table>
+<tr><th>judul</th><th>label</th><th>asal_stok</th><th>tercatat</th><th>ditemukan</th></tr>
+<tr><td>187</td><td>1340</td><td>titipan</td><td>14</td><td>13</td></tr>
+<tr><td>421</td><td>1041</td><td>titipan</td><td>17</td><td>16</td></tr>
+<tr><td>421</td><td>1042</td><td>internal</td><td>6</td><td>7</td></tr>
+<tr><td>425</td><td>1047</td><td>internal</td><td>14</td><td>13</td></tr>
+<tr><td>436</td><td>1060</td><td>titipan</td><td>6</td><td>4</td></tr>
+<tr><td>464</td><td>1095</td><td>titipan</td><td>6</td><td>5</td></tr>
+<tr><td>610</td><td>118</td><td>titipan</td><td>14</td><td>11</td></tr>
+<tr><td>721</td><td>252</td><td>titipan</td><td>14</td><td>11</td></tr>
+<tr><td>801</td><td>332</td><td>titipan</td><td>11</td><td>10</td></tr>
+<tr><td>1109</td><td>663</td><td>titipan</td><td>6</td><td>4</td></tr>
+<tr><td>1161</td><td>727</td><td>titipan</td><td>10</td><td>9</td></tr>
+<tr><td>1161</td><td>728</td><td>internal</td><td>8</td><td>9</td></tr>
+<tr><td>1166</td><td>734</td><td>titipan</td><td>15</td><td>14</td></tr>
+<tr><td>1568</td><td>1697</td><td>titipan</td><td>8</td><td>7</td></tr>
+<tr><td>1658</td><td>1796</td><td>titipan</td><td>14</td><td>10</td></tr>
+<tr><td>1930</td><td>2108</td><td>titipan</td><td>6</td><td>5</td></tr>
+<tr><td>1930</td><td>2109</td><td>internal</td><td>7</td><td>8</td></tr>
+<tr><td>1935</td><td>2115</td><td>titipan</td><td>21</td><td>19</td></tr>
+<tr><td>1949</td><td>2133</td><td>titipan</td><td>19</td><td>18</td></tr>
+<tr><td>2419</td><td>2649</td><td>titipan</td><td>6</td><td>5</td></tr>
+<tr><td>2448</td><td>2686</td><td>internal</td><td>13</td><td>11</td></tr>
+<tr><td>2454</td><td>2693</td><td>titipan</td><td>20</td><td>19</td></tr>
+<tr><td>2464</td><td>2705</td><td>titipan</td><td>6</td><td>7</td></tr>
+<tr><td>2464</td><td>2706</td><td>internal</td><td>19</td><td>18</td></tr>
+</table></div>
+
+<h3 id="d-ringkas">PS-01, ringkasan</h3>
+<div class="scroll"><table>
+<tr><th>No</th><th>Temuan</th><th>Label</th><th>Eksemplar</th><th>Keadaannya</th></tr>
+<tr><td>1</td><td>Hilang, Stok Titipan</td><td>14</td><td>24</td><td>Sebabnya tidak diketahui</td></tr>
+<tr><td>2</td><td>Hilang, Stok Internal</td><td>2</td><td>3</td><td>Sebabnya tidak diketahui</td></tr>
+<tr><td>3</td><td>Diduga tertukar: judul 421, 1161, 1930, dan 2464</td><td>8, yaitu 4 pasang</td><td>Kurang 4, lebih 4</td><td>Jumlah per judulnya cocok</td></tr>
+<tr><td></td><td><b>Jumlah</b></td><td><b>24</b></td><td><b>kurang 27</b></td><td>Sama dengan 27.373 - 27.400</td></tr>
+</table></div>
+<div class="scroll"><table>
+<tr><th>Pemeriksaan</th><th>Hasil</th></tr>
+<tr><td>Jumlah diterima baik; jumlah terjual</td><td>40.000; 12.600, sesuai</td></tr>
+<tr><td>Label yang ikut diperiksa</td><td>2.750, semuanya</td></tr>
+<tr><td>Label 1041 dihitung tangan</td><td>17 dan 16, sesuai</td></tr>
+<tr><td>24 label dihitung ulang di rak, Rabu pagi</td><td>Tidak ada yang berubah</td></tr>
+</table></div>
+<p>Catatan penjualan tidak diubah. Untuk keempat pasangan, Yusuf memakai daftar ini saat menyusun laporan penerbitnya.</p>
+
+<h3 id="d-pesan">PS-01, pesan untuk Pak Hendra</h3>
+<div class="quote"><b>Kamu <span>Rabu, 13.00</span></b>Pak, 27 dari 40.000 buku tidak ditemukan sesudah pameran: 24 buku titipan dan 3 buku milik kita, tersebar di 16 label. Wulan sudah menghitung ulang, dan hasilnya sama. Kami belum tahu sebabnya, dan datanya tidak menunjukkannya. Selain itu, di empat judul sepertinya ada satu buku yang tercatat di label yang salah: titipan tertulis milik kita, atau sebaliknya. Bukunya ada. Yang perlu diputuskan bersama penerbit: siapa yang menanggung buku titipan yang hilang. Daftar lengkapnya saya lampirkan untuk Yusuf.</div>
+
+<h3 id="d-tanya">Pertanyaan terbuka</h3>
+<div class="scroll"><table>
+<tr><th>No</th><th>Pertanyaan</th><th>Yang memutuskan</th><th>Keadaannya</th></tr>
+<tr><td><a href="13-glosarium.html#d-tanya">T7</a></td><td>Siapa yang menanggung buku rusak dan contoh baca?</td><td>Pak Hendra, bersama penerbit</td><td>Masih terbuka</td></tr>
+<tr><td>T8, <b>BARU</b></td><td>Siapa yang menanggung buku titipan yang hilang?</td><td>Pak Hendra, bersama penerbit</td><td>Masih terbuka</td></tr>
+</table></div>
+<p>PS-01 hanya menyebut jumlahnya. Siapa yang menanggung bukan pertanyaan yang bisa dijawab query.</p>
+</section>
+
+<section id="coba-sendiri"><h2>Coba sendiri</h2>
+<p class="note"><b>Boleh dilewati, butuh laptop.</b> Kuis bisa dijawab tanpa bagian ini. Waktunya sekitar 10 menit jika DB Browser sudah terpasang. Cara memasangnya ada di <a href="03-tabel-dan-sql-dasar.html#c-pasang">pelajaran 3</a>.</p>
+<ol class="steps">
+<li><b>Unduh datanya:</b> <a href="../data/16-sql-untuk-mencocokkan-stok.sqlite" download>16-sql-untuk-mencocokkan-stok.sqlite</a> (1 MB). <span>Isinya kedelapan tabel MD-01. Semua orang, penerbit, dan judulnya fiktif.</span></li>
+<li><b>Buka untuk dibaca saja:</b> menu <b>File</b>, lalu <b>Open Database Read Only...</b></li>
+<li><b>Jalankan query PS-01.</b> Salin dari <a href="#d-daftar">daftar selisih</a>, tempel di tab <b>Execute SQL</b>, lalu tekan <kbd>Ctrl</kbd>+<kbd>Enter</kbd>. <span>Di Mac: <kbd>⌘</kbd>+<kbd>Return</kbd>. Di bawahnya harus tertulis <code>24 rows returned</code>.</span></li>
+</ol>
+
+<h3 id="c-judul">Perubahan 1: ganti judulnya</h3>
+<p>Query ini menampilkan satu judul saja. Nomornya sudah diganti dari 421 menjadi 1930. Sebelum menjalankannya, cari judul itu di daftar PS-01 dan tebak hasilnya.</p>
+<pre>SELECT l.id, l.asal_stok,
+  masuk.diterima
+    - COALESCE(laku.terjual, 0)
+    AS tercatat,
+  h.sisa + h.rusak
+    + h.contoh_baca
+    AS ditemukan
+FROM label AS l
+JOIN hitung_fisik AS h
+  ON h.label_id = l.id
+JOIN (
+  SELECT label_id,
+    SUM(diterima_baik)
+      AS diterima
+  FROM kiriman_rinci
+  GROUP BY label_id
+) AS masuk
+  ON masuk.label_id = l.id
+LEFT JOIN (
+  SELECT p.label_id,
+    COUNT(*) AS terjual
+  FROM penjualan AS p
+  JOIN transaksi AS t
+    ON t.id = p.transaksi_id
+  WHERE t.status = 'selesai'
+  GROUP BY p.label_id
+) AS laku
+  ON laku.label_id = l.id
+WHERE l.judul_id = 1930
+ORDER BY l.id;</pre>
+<details class="ref"><summary>Periksa hasilnya</summary>
+<p class="meta">Hasil: 2 baris</p>
+<div class="scroll"><table>
+<tr><th>id</th><th>asal_stok</th><th>tercatat</th><th>ditemukan</th></tr>
+<tr><td>2108</td><td>titipan</td><td>6</td><td>5</td></tr>
+<tr><td>2109</td><td>internal</td><td>7</td><td>8</td></tr>
+</table></div>
+<p>Polanya sama dengan Statistik untuk Pemula: titipan kurang satu, internal lebih satu, dan jumlahnya 14 di kedua sisi.</p>
+</details>
+
+<h3 id="c-coalesce">Perubahan 2: rusak dengan sengaja</h3>
+<p>Kembali ke query PS-01. Ganti kedua <code>COALESCE(laku.terjual, 0)</code> menjadi <code>laku.terjual</code>, lalu jalankan lagi. Label mana yang hilang dari daftar, dan mengapa?</p>
+<details class="ref"><summary>Periksa hasilnya</summary>
+<p>Sekarang tertulis <code>23 rows returned</code>. Yang hilang label 1340, judul 187. Judul itu tidak pernah terjual, jadi <code>tercatat</code> menjadi <code>NULL</code> dan tidak lolos syarat <code>&lt;&gt;</code>.</p>
+</details>
+<p class="note"><b>Yang sudah kami coba:</b> langkah 3 dan kedua perubahan dengan file ini, di DB Browser 3.13 untuk Linux. Cara membuka untuk dibaca saja dicoba dengan file pelajaran 3. Tombol untuk Mac diambil dari halaman resminya, jadi tampilannya bisa sedikit berbeda di Windows dan macOS.</p>
+</section>
+
+<section id="kuis"><h2>Kuis</h2>
+<script type="application/json">
+[
+["Ulangan pelajaran 3: sebuah kolom berisi 20, NULL, dan 10. Apa hasil COUNT(kolom) dan SUM(kolom)?", ["3 dan 30", "2 dan 30", "3 dan NULL"], 1, "COUNT(kolom) hanya menghitung yang terisi, dan SUM melewati NULL. Yang menghitung semua baris adalah COUNT(*)."],
+["Ulangan pelajaran 3: di mana syarat \"jumlah per label lebih dari 20\" ditulis?", ["Di WHERE, sebelum barisnya dikelompokkan", "Di ORDER BY, sesudah hasilnya diurutkan", "Di HAVING, sesudah GROUP BY"], 2, "Jumlah per label baru ada setelah barisnya dikelompokkan. WHERE bekerja sebelum itu."],
+["Ulangan pelajaran 14: satu label punya nol atau banyak baris di penjualan. Bagaimana tandanya di ujung garis dekat penjualan?", ["Lingkaran dan cakar", "Dua garis tegak", "Garis tegak dan cakar"], 0, "Lingkaran berarti boleh nol, dan cakar berarti boleh banyak. Tanda inilah yang memberi tahu bahwa LEFT JOIN diperlukan."],
+["Ulangan pelajaran 14: Statistik untuk Pemula punya label 1041 dan 1042. Mengapa stoknya tidak dicocokkan dengan ISBN saja?", ["ISBN-nya sama, jadi asal stoknya tidak terlihat", "ISBN-nya belum diisi untuk eksemplar yang dibeli", "ISBN kedua label itu berbeda satu angka"], 0, "ISBN menunjukkan buku apa, bukan milik siapa. Yang membedakan titipan dan internal adalah label."],
+["Kamu ingin menampilkan nama judul di sebelah nomor label. Isi ON mana yang benar?", ["ON j.id = l.id", "ON j.nama = l.judul_id", "ON j.id = l.judul_id"], 2, "Foreign key label.judul_id menunjuk judul.id. ON j.id = l.id juga berjalan tanpa error, tetapi memasangkan label dengan judul yang salah."],
+["Rekanmu membuat daftar semua label beserta jumlah terjualnya, memakai INNER JOIN ke penjualan. Hasilnya 2.364 baris, padahal ada 2.750 label. Apa penjelasan yang paling mungkin?", ["Label yang datang dua kali digabung menjadi satu baris", "Label tanpa penjualan tidak ikut tampil", "Penjualan yang dibatalkan dibuang oleh join"], 1, "INNER JOIN membuang baris tanpa pasangan. Selisihnya 386, yaitu label yang tidak punya baris penjualan."],
+["Setelah LEFT JOIN ke penjualan, label yang tidak pernah terjual menunjukkan angka 1. Apa yang paling mungkin tertulis di query-nya?", ["COUNT(p.id)", "SUM(p.id)", "COUNT(*)"], 2, "Barisnya memang ada, walaupun kolom penjualannya kosong, dan COUNT(*) menghitung baris. COUNT(p.id) akan memberi 0."],
+["Kamu mencari penerbit yang belum mengirim apa pun. Query mana yang tepat?", ["JOIN ke kiriman, lalu WHERE k.id IS NULL", "LEFT JOIN ke kiriman, lalu WHERE k.id IS NULL", "LEFT JOIN ke kiriman, lalu WHERE k.id = NULL"], 1, "LEFT JOIN menyimpan penerbit tanpa kiriman, dan kolom kirimannya NULL. JOIN membuangnya lebih dulu, dan = NULL tidak pernah benar."],
+["Sebuah query memakai LEFT JOIN transaksi AS t, lalu WHERE t.status = 'selesai'. Apa akibatnya bagi label yang tidak pernah terjual?", ["Hilang dari hasil", "Tampil dengan jumlah 0", "Tampil dengan status 'selesai'"], 0, "Statusnya NULL, dan NULL tidak lolos syarat itu. Pindahkan syaratnya ke ON supaya labelnya tetap ada."],
+["Label X diterima 12 lalu 8. Terjual 9, termasuk 2 di transaksi yang dibatalkan. Berapa yang tercatat masih ada?", ["11", "5", "13"], 2, "Diterima 12 + 8 = 20. Yang benar-benar terjual 9 - 2 = 7. Jadi 20 - 7 = 13."],
+["Label Y tercatat 18. Hitung fisiknya sisa 15, rusak 1, dan contoh baca 1. Berapa selisihnya?", ["-3", "-1", "0"], 1, "Ditemukan 15 + 1 + 1 = 17, lalu 17 - 18 = -1. Buku rusak dan contoh baca tetap ada, jadi ikut dihitung."],
+["Mengapa rumus stok memakai diterima_baik, bukan dikirim?", ["Yang masuk stok hanya eksemplar yang diterima baik", "Kolom dikirim hanya diisi untuk Stok Internal", "Angka di dikirim selalu lebih kecil daripada kenyataannya"], 0, "BR-26 menghitung dari yang diterima baik. Buku yang tidak ada atau cacat saat tiba tidak pernah masuk rak."],
+["Sebuah label diterima dalam 3 kiriman, masing-masing 10 eksemplar, dan punya 5 baris penjualan. Kedua tabel langsung digabung lewat label. Berapa SUM(diterima_baik)?", ["30", "50", "150"], 2, "Setiap kiriman berulang 5 kali, jadi ada 15 baris: 15 x 10 = 150. Yang benar 30."],
+["Masih dari soal sebelumnya: rekanmu memakai SUM(DISTINCT diterima_baik) supaya tidak membengkak. Apa hasilnya?", ["10, karena angka yang sama hanya dihitung sekali", "30, karena baris yang berulang sudah dibuang", "150, karena DISTINCT tidak berlaku di dalam SUM"], 0, "DISTINCT membuang angka yang sama, bukan baris yang sama. Ketiga kiriman berisi 10, jadi hanya satu yang dijumlahkan."],
+["Apa cara paling aman menggabungkan jumlah diterima dan jumlah terjual untuk setiap label?", ["Menggabung kedua tabel, lalu memakai GROUP BY label", "Menjumlahkan masing-masing per label, baru menggabungkannya", "Menggabung kedua tabel, lalu membagi hasilnya dengan jumlah kiriman"], 1, "Setelah diringkas, setiap sisi hanya punya satu baris per label. GROUP BY sesudah join terlambat, karena barisnya sudah berulang."],
+["Kolom mana yang TIDAK tepat diberi COALESCE(..., 0)?", ["Jumlah terjual untuk label tanpa penjualan", "diterima_baik yang belum diisi", "Uang dari label tanpa penjualan"], 1, "Kosong di diterima_baik berarti belum diperiksa. Menjadikannya 0 membuat kiriman itu terlihat seperti tidak ada yang baik."],
+["CASE WHEN selisih < 0 THEN 'kurang' WHEN selisih > 0 THEN 'lebih' END. Apa yang tampil untuk label dengan selisih 0?", ["'lebih'", "'cocok'", "NULL"], 2, "Tidak ada syarat yang terpenuhi, dan tidak ada ELSE. Tambahkan ELSE 'cocok'."],
+["Yusuf melihat \"Stok Internal: selisih -1\" dan menulis, \"Hanya satu buku internal yang bermasalah.\" Apa tanggapanmu?", ["Benar, karena angkanya sudah dihitung dengan SQL", "Belum tentu, -1 adalah angka bersih", "Keliru, karena Stok Internal tidak perlu dicocokkan"], 1, "Kurang dan lebih saling menutupi. Di daftar PS-01 ada enam label internal yang berselisih: tiga lebih dan tiga kurang."],
+["Spreadsheet per judul menunjukkan Statistik untuk Pemula cocok, 23 dan 23. Query per label menunjukkan dua selisih. Mana yang benar?", ["Keduanya, karena dihitung pada tingkat yang berbeda", "Spreadsheet, karena dihitung langsung oleh manusia", "Query, karena spreadsheet tidak memuat Stok Internal"], 0, "Titipan kurang satu dan internal lebih satu. Saat dijumlahkan per judul, keduanya menjadi nol."],
+["Lihat PS-01. Judul 2464: titipan lebih satu, internal kurang satu. Kesimpulan mana yang paling tepat?", ["Satu eksemplar internal hilang, dan satu titipan datang terlambat", "Kemungkinan satu eksemplar tercatat di label pasangannya", "Kasir salah memindai, jadi ia perlu dimintai penjelasan"], 1, "Jumlah per judulnya cocok, jadi polanya mendukung dugaan tertukar. Datanya tidak menunjukkan siapa atau kapan."],
+["Lihat PS-01. Label 1796 kurang 4. Kalimat mana yang didukung data?", ["Empat eksemplar dicuri pengunjung selama pameran", "Empat eksemplar tertukar dengan label di sebelahnya", "Empat eksemplar tidak ditemukan, dan sebabnya belum diketahui"], 2, "Data hanya menunjukkan jumlah. Judulnya juga tidak punya label lain yang lebih, jadi tidak ada tanda tertukar."],
+["Query-mu menemukan 23 label dengan selisih bersih -26. Apa petunjuk pertama bahwa ada yang salah?", ["Selisih bersihnya tidak sama dengan 27.373 - 27.400", "Jumlah labelnya ganjil, padahal pasangannya genap", "Query-nya selesai tanpa menampilkan pesan error"], 0, "Total sudah diketahui sebelum query ditulis, yaitu -27. Satu label tercecer, dan di kasus ini sebabnya COALESCE yang terlupa."],
+["Seminggu kemudian, query yang sama menghasilkan 25 label. Catatan mana di PS-01 yang paling membantu mencari sebabnya?", ["Nama orang yang menerima pesannya", "Waktu datanya diambil", "Jumlah penerbit yang ikut pameran"], 1, "Dengan waktunya, kamu bisa mencari apa yang berubah di antara kedua pengambilan data, misalnya isian yang diperbaiki."],
+["Kalimat pembuka mana yang paling cocok untuk Pak Hendra?", ["\"Query sudah saya perbaiki, sekarang memakai LEFT JOIN dan COALESCE.\"", "\"Ada 24 baris dengan selisih tidak nol, rinciannya di lampiran.\"", "\"27 dari 40.000 buku tidak ditemukan, tersebar di 16 label.\""], 2, "Ia mendapat jawaban dan ukurannya lebih dulu. \"24 baris\" perlu dijelaskan lagi, karena delapan di antaranya hanya diduga tertukar."]
+]
+</script>
+</section>
+
+<section id="sumber"><h2>Sumber dan lanjutan</h2>
+<ul>
+<li><a href="https://datacarpentry.github.io/sql-ecology-lesson/03-sql-joins.html">Data Carpentry, Combining Data With Joins</a> (bahasa Inggris). Mulai dari sini: <code>JOIN</code>, <code>LEFT JOIN</code>, <code>GROUP BY</code> setelah join, alias, dan <code>COALESCE</code>, memakai data hewan dan DB Browser.</li>
+<li><a href="https://sqlbolt.com/lesson/select_queries_with_outer_joins">SQLBolt, OUTER JOINs</a> (bahasa Inggris). Latihan pendek <code>LEFT JOIN</code> langsung di browser.</li>
+<li><a href="https://www.postgresql.org/docs/current/queries-table-expressions.html">PostgreSQL, Table Expressions</a> (bahasa Inggris, teknis). Bagian 7.2.1.1 menunjukkan perbedaan syarat di <code>ON</code> dan di <code>WHERE</code> dengan tabel kecil.</li>
+<li><a href="https://www.postgresql.org/docs/current/functions-conditional.html">PostgreSQL, Conditional Expressions</a> (bahasa Inggris, teknis). Rujukan resmi <code>CASE</code> dan <code>COALESCE</code>.</li>
+<li><a href="https://learn.microsoft.com/id-id/dynamics365/business-central/inventory-how-count-adjust-reclassify">Microsoft, menghitung dan menyesuaikan persediaan</a> (isinya bahasa Inggris saat kami buka). Contoh aplikasi yang membandingkan jumlah hitungan fisik dengan jumlah menurut catatan.</li>
+<li><a href="https://github.com/sqlitebrowser/sqlitebrowser/wiki">DB Browser for SQLite, panduan pemakaian</a> (bahasa Inggris).</li>
+</ul>
+<p>Rumus stok titipan, contoh jumlah yang membengkak, dan isi PS-01 kami susun sendiri untuk cerita ini.</p>
+<p>Berikutnya, jumlah setiap label sudah jelas, dan Yusuf bisa menyusun laporan untuk setiap penerbit. Lalu sebuah laporan yang sudah disetujui ternyata berubah. Lanjut ke <a href="../index.html#p17">Status dan state diagram</a>.</p>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+<nav class="pager" aria-label="Pindah pelajaran">
+<a href="15-activity-diagram.html"><span>Sebelumnya</span>15. Activity diagram</a>
+<a href="../index.html#p17"><span>Berikutnya</span>17. Status dan state diagram</a>
+</nav>
+</div>
+</article>
+</body>
+</html>

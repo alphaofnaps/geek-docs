@@ -140,7 +140,17 @@
           {"no": 13, "judul": "Glosarium", "berkas": "lessons/13-glosarium.html", "kasus": "\"Sisa\" dan \"rusak\" berarti lain bagi tiap orang", "prasyarat": [12]},
           {"no": 14, "judul": "Model data (ERD)", "berkas": "lessons/14-model-data.html", "kasus": "Judul yang sama bisa milik penerbit atau Rak Keliling", "prasyarat": [3, 13]},
           {"no": 15, "judul": "Activity diagram", "berkas": "lessons/15-activity-diagram.html", "kasus": "Kiriman datang, dan setiap orang punya urutan kerja sendiri", "prasyarat": [5]},
-          {"no": 16, "judul": "SQL untuk mencocokkan stok", "berkas": "lessons/16-sql-untuk-mencocokkan-stok.html", "kasus": "Hitung fisik berbeda dari catatan", "prasyarat": [3, 14]},
+          {"no": 16, "judul": "SQL untuk mencocokkan stok", "berkas": "lessons/16-sql-untuk-mencocokkan-stok.html", "kasus": "Hitung fisik berbeda dari catatan", "prasyarat": [3, 14],
+           "data": {"baris": {"penerbit": 30, "judul": 2500, "label": 2750, "kiriman": 60, "kiriman_rinci": 2900, "hitung_fisik": 2750, "transaksi": 6340, "penjualan": 12680},
+                    "total": {"SELECT SUM(diterima_baik) FROM kiriman_rinci": 40000,
+                              "SELECT SUM(diterima_baik) FROM kiriman_rinci JOIN label ON label.id = label_id WHERE asal_stok = 'internal'": 4000,
+                              "SELECT COUNT(*) FROM transaksi WHERE status = 'batal'": 40,
+                              "SELECT COUNT(*) FROM penjualan JOIN transaksi ON transaksi.id = transaksi_id WHERE status = 'selesai'": 12600,
+                              "SELECT SUM(harga_label - diskon) FROM penjualan JOIN transaksi ON transaksi.id = transaksi_id WHERE status = 'selesai'": 856800000,
+                              "SELECT COUNT(*) FROM (SELECT judul_id, label.id, SUM(jumlah) AS selisih FROM label JOIN (SELECT label_id, -diterima_baik AS jumlah FROM kiriman_rinci UNION ALL SELECT label_id, 1 FROM penjualan JOIN transaksi ON transaksi.id = transaksi_id WHERE status = 'selesai' UNION ALL SELECT label_id, sisa + rusak + contoh_baca FROM hitung_fisik) ON label_id = label.id GROUP BY label.id HAVING SUM(jumlah) <> 0)": 24,
+                              "SELECT SUM(selisih) FROM (SELECT judul_id, label.id, SUM(jumlah) AS selisih FROM label JOIN (SELECT label_id, -diterima_baik AS jumlah FROM kiriman_rinci UNION ALL SELECT label_id, 1 FROM penjualan JOIN transaksi ON transaksi.id = transaksi_id WHERE status = 'selesai' UNION ALL SELECT label_id, sisa + rusak + contoh_baca FROM hitung_fisik) ON label_id = label.id GROUP BY label.id HAVING SUM(jumlah) <> 0)": -27,
+                              "SELECT COUNT(*) FROM (SELECT judul_id, label.id, SUM(jumlah) AS selisih FROM label JOIN (SELECT label_id, -diterima_baik AS jumlah FROM kiriman_rinci UNION ALL SELECT label_id, 1 FROM penjualan JOIN transaksi ON transaksi.id = transaksi_id WHERE status = 'selesai' UNION ALL SELECT label_id, sisa + rusak + contoh_baca FROM hitung_fisik) ON label_id = label.id GROUP BY judul_id HAVING SUM(jumlah) <> 0)": 16,
+                              "SELECT COUNT(*) FROM pragma_foreign_key_check": 0}}},
           {"no": 17, "judul": "Status dan state diagram", "berkas": "lessons/17-status-dan-state-diagram.html", "kasus": "Laporan penyelesaian berubah setelah disetujui", "prasyarat": [14, 15]}
         ]},
         {"judul": "Babak 3: Beberapa kota serentak", "jenis": "kasus", "pelajaran": [
