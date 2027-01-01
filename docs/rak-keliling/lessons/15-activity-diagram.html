@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>15. Activity diagram: siapa mengerjakan apa, dan apa yang bisa bersamaan</title>
+<link rel="stylesheet" href="../../assets/site.css">
+<script src="../../assets/site.js"></script>
+</head>
+<body>
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Babak 2: Buku titipan · Pelajaran 15</div>
+<h1>Activity diagram: siapa mengerjakan apa, dan apa yang bisa bersamaan</h1>
+<p class="meta">Prasyarat: <a href="05-memetakan-proses.html">5. Memetakan proses</a></p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="kasus"><h2>Kasus</h2>
+<p>Senin, lima minggu sebelum pameran di gedung pameran Yogyakarta. Truk membawa kiriman pertama Lumbung Huruf ke gudang: 12 kardus. Di surat kiriman tertulis 600 eksemplar. Sopir menurunkan kardusnya, meminta tanda tangan, lalu pergi.</p>
+<p>Tiga orang langsung bekerja, masing-masing dengan urutannya sendiri. Sorenya ada tiga angka untuk kiriman yang sama.</p>
+<div class="scroll"><table>
+<tr><th>Siapa</th><th>Urutan kerjanya</th><th>Angkanya</th></tr>
+<tr><td>Raka</td><td>Memasukkan surat kiriman ke sistem, lalu mencetak Label Stok</td><td>600</td></tr>
+<tr><td>Yusuf</td><td>Menghitung semua buku yang ada, lalu membandingkannya dengan surat</td><td>594</td></tr>
+<tr><td>Wulan</td><td>Menyisihkan buku yang basah, lalu menghitung yang layak dijual</td><td>592</td></tr>
+</table></div>
+<ul class="talk">
+<li><b>Raka</b><span>Stikernya sisa delapan. Bukunya belum ditempeli, atau memang tidak ada?</span></li>
+<li><b>Yusuf</b><span>Enam tidak ada di kardus. Saya sudah menghitungnya sebelum ada yang dipindahkan.</span></li>
+<li><b>Wulan</b><span>Dua lagi basah, sudah saya pisahkan. Tim saya menunggu. Yang dicatat angka yang mana?</span></li>
+</ul>
+<p>Tidak ada yang salah hitung. Mereka menghitung pada saat yang berbeda. Tempat untuk mencatatnya sudah ada di <a href="14-model-data.html#d-kamus">MD-01</a>: <code>dikirim</code> dan <code>diterima_baik</code>. Yang belum ada adalah kesepakatan tentang siapa mengerjakan apa, kapan, dan apa yang dilakukan jika jumlahnya berbeda.</p>
+<p>Puluhan kiriman lain dari 30 penerbit akan datang sampai pameran dibuka. Kamu diminta menyusun satu cara kerja untuk semuanya.</p>
+</section>
+
+<section id="pilihan"><h2>Pilihan yang tersedia</h2>
+<p>Cara kerja di gudang bisa ditulis dalam beberapa bentuk. Baris hijau adalah pilihan ideal untuk kasus ini.</p>
+<div class="scroll"><table>
+<tr><th>Pilihan</th><th>Alasan dipilih</th><th>Konsekuensi</th><th>Di kasus ini</th></tr>
+<tr><td><b>Daftar periksa</b></td><td>Dibuat dalam sepuluh menit, dan bisa ditempel di dinding</td><td>Hanya punya satu urutan. Cabang dan kerja bersamaan tidak terlihat.</td><td>Dicoba pertama</td></tr>
+<tr><td><b>Flowchart</b></td><td>Urutan dan cabangnya jelas, dan hampir semua orang bisa membacanya</td><td>Tanpa jalur, pelakunya tidak terlihat. Kerja bersamaan biasanya digambar berurutan.</td><td>Yang dipermasalahkan justru siapa dan kapan</td></tr>
+<tr class="ideal"><td><b>Activity diagram dengan partisi</b></td><td>Menunjukkan pelaku, cabang, kerja bersamaan, dan titik saling menunggu</td><td>Beberapa simbol harus dijelaskan dulu kepada pembacanya</td><td><b>Pilihan ideal</b>: dua pekerjaan bisa berjalan bersamaan, tetapi harus bertemu sebelum dicatat</td></tr>
+<tr><td><b>BPMN lengkap</b></td><td>Simbolnya paling kaya, termasuk pesan antarperusahaan dan batas waktu</td><td>Lebih lama dipelajari, dan sebagian besar simbolnya tidak terpakai di sini</td><td>Terlalu berat untuk satu gudang</td></tr>
+</table></div>
+<p>Untuk memilih, tanyakan: adakah langkah yang dikerjakan bersamaan, lalu harus saling menunggu? Jika tidak ada, daftar periksa atau <a href="05-memetakan-proses.html#k-swimlane">swimlane</a> sudah cukup.</p>
+</section>
+
+<section id="coba"><h2>Coba yang termurah dulu</h2>
+<p>Selasa pagi kamu dan Wulan menempelkan daftar ini di dinding gudang:</p>
+<ol>
+<li>Hitung kardus, lalu tanda tangani tanda terima sopir.</li>
+<li>Masukkan isi surat kiriman ke sistem.</li>
+<li>Hitung isi kardus.</li>
+<li>Jika berbeda dari surat, bereskan dulu.</li>
+<li>Isi jumlah diterima baik, lalu tempel labelnya.</li>
+</ol>
+<p>Siang itu datang 3 kardus, dikerjakan satu orang. Daftarnya berhasil. Semua urutan sama dan tidak ada yang terlewat.</p>
+<p>Rabu datang 10 kardus dari penerbit lain, dikerjakan Wulan dan tiga orang tim gudang. Dua masalah muncul:</p>
+<ul>
+<li><b>Tiga orang menunggu 25 menit.</b> Menurut daftar, langkah 3 baru dimulai setelah langkah 2 selesai. Padahal kardus bisa dihitung tanpa menunggu Wulan mengetik.</li>
+<li><b>"Bereskan dulu" dikerjakan dengan tiga cara.</b> Satu orang menghitung ulang, satu orang mencari di kardus lain, dan satu orang mengikuti angka di surat.</li>
+</ul>
+<p>Untuk satu orang dan kiriman yang cocok, daftar periksa sudah cukup. Untuk beberapa orang yang bekerja bersamaan dan punya pengecualian, kamu perlu gambar yang menunjukkan keduanya.</p>
+<p class="note"><b>Angka di halaman ini</b>: estimasi cerita, bukan hasil pengukuran di gudang sungguhan.</p>
+</section>
+
+<section id="konsep"><h2>Konsep: activity diagram</h2>
+<p><b>Activity diagram</b> menggambarkan urutan pekerjaan dari awal sampai akhir, termasuk cabangnya dan pekerjaan yang berjalan bersamaan. Ia bagian dari <b>UML</b> (<i>Unified Modeling Language</i>), kumpulan notasi baku yang banyak dipakai tim software. <a href="06-batas-sistem-dan-use-case.html">Diagram use case</a> juga bagian dari UML.</p>
+<p>Seperti dua orang yang menyiapkan makan malam. Nasi bisa dimasak sambil sayur dipotong, tetapi makan baru dimulai setelah keduanya siap. Daftar langkah biasa hanya bisa berkata "masak nasi, lalu potong sayur". Activity diagram bisa menunjukkan keduanya sekaligus.</p>
+
+<h3 id="k-cara">Cara membuatnya: dari gudang sampai disepakati</h3>
+<ol>
+<li><b>Tetapkan pemicu dan hasilnya</b>, seperti di <a href="05-memetakan-proses.html#k-bagian">pelajaran 5</a>.</li>
+<li><b>Gambar jalur normal</b>, satu aksi demi satu aksi.</li>
+<li><b>Bagi menurut pelakunya.</b></li>
+<li><b>Tanyakan setiap urutan:</b> "Harus menunggu, atau hanya kebiasaan?" Yang tidak harus menunggu bisa bersamaan.</li>
+<li><b>Tambahkan benda atau dokumen</b> yang berpindah, jika penerimanya tidak bisa bekerja tanpanya.</li>
+<li><b>Tambahkan pengecualian</b> beserta jalan keluarnya.</li>
+<li><b>Pecah</b> jika sudah sulit dibaca.</li>
+<li><b>Jalankan satu kejadian nyata</b> bersama pelakunya, lalu sepakati.</li>
+</ol>
+<p>Di kasus ini: Senin kejadiannya, Selasa dan Rabu mencoba daftar periksa, Kamis menggambar di papan tulis gudang, dan Jumat disepakati. Sesudahnya gambar bisa dirapikan di draw.io atau Visual Paradigm. Tim yang menyimpan dokumen bersama kode kadang memakai PlantUML, yang membuat gambar dari tulisan.</p>
+
+<h3 id="k-simbol">Simbol yang dipakai</h3>
+<p>Sebagian bentuknya sudah kamu kenal dari flowchart. Perhatikan awal, akhir, dan garis tebalnya.</p>
+<div class="scroll"><table>
+<tr><th>Simbol</th><th>Nama</th><th>Artinya</th></tr>
+<tr><td><svg width="44" height="30" viewBox="0 0 44 30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="22" cy="15" r="8" fill="currentColor"/></svg></td><td><b>Awal</b><br><i>initial node</i></td><td>Pekerjaan dimulai di sini</td></tr>
+<tr><td><svg width="44" height="30" viewBox="0 0 44 30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="4" width="40" height="22" rx="9"/></svg></td><td><b>Aksi</b><br><i>action</i></td><td>Satu langkah kerja, ditulis dengan kata kerja dan benda</td></tr>
+<tr><td><svg width="44" height="30" viewBox="0 0 44 30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 15H40M32 9L40 15L32 21"/></svg></td><td><b>Alur</b><br><i>edge</i></td><td>Sesudah ini, lanjut ke sana</td></tr>
+<tr><td><svg width="44" height="30" viewBox="0 0 44 30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M22 8L29 15L22 22L15 15Z"/><path d="M1 15H15M11 11L15 15L11 19M29 15H43M39 11L43 15L39 19M22 22V29M19 26L22 29L25 26"/></svg></td><td><b>Keputusan</b><br><i>decision</i></td><td>Satu masuk, beberapa keluar, dan hanya <b>satu</b> yang dipilih</td></tr>
+<tr><td><svg width="44" height="30" viewBox="0 0 44 30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M22 8L29 15L22 22L15 15Z"/><path d="M1 15H15M11 11L15 15L11 19M29 15H43M39 11L43 15L39 19M22 0V8M19 5L22 8L25 5"/></svg></td><td><b>Gabungan</b><br><i>merge</i></td><td>Beberapa masuk, satu keluar. Siapa pun yang tiba langsung lewat.</td></tr>
+<tr><td><svg width="44" height="30" viewBox="0 0 44 30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M1 15H18M14 11L18 15L14 19M22 7H43M39 3L43 7L39 11M22 23H43M39 19L43 23L39 27"/><path d="M20 2V28" stroke-width="4"/></svg></td><td><b>Fork</b></td><td>Satu masuk, beberapa keluar, dan <b>semuanya</b> dikerjakan</td></tr>
+<tr><td><svg width="44" height="30" viewBox="0 0 44 30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M1 7H21M17 3L21 7L17 11M1 23H21M17 19L21 23L17 27M25 15H43M39 11L43 15L39 19"/><path d="M23 2V28" stroke-width="4"/></svg></td><td><b>Join</b></td><td>Beberapa masuk, satu keluar, setelah <b>semuanya</b> tiba</td></tr>
+<tr><td><svg width="44" height="30" viewBox="0 0 44 30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 2H42V28H2ZM22 2V28M2 10H42"/></svg></td><td><b>Partisi</b><br><i>partition</i></td><td>Jalur untuk satu pelaku. Sebutan sehari-harinya swimlane.</td></tr>
+<tr><td><svg width="44" height="30" viewBox="0 0 44 30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="5" width="40" height="20"/></svg></td><td><b>Benda</b><br><i>object node</i></td><td>Barang, dokumen, atau data yang berpindah. Sudutnya tajam.</td></tr>
+<tr><td><svg width="44" height="30" viewBox="0 0 44 30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="40" height="24" rx="9"/><path d="M30 12v9M24 21v-4h12v4"/></svg></td><td><b>Aksi yang dirinci</b></td><td>Tanda garpu kecil: langkahnya ada di diagram lain</td></tr>
+<tr><td><svg width="44" height="30" viewBox="0 0 44 30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="22" cy="15" r="11"/><circle cx="22" cy="15" r="6" fill="currentColor"/></svg></td><td><b>Akhir</b><br><i>activity final</i></td><td>Seluruh pekerjaan berhenti, termasuk cabang yang masih berjalan</td></tr>
+</table></div>
+<p>Satu simbol lagi cukup dikenali saat membaca diagram orang lain: lingkaran berisi tanda X, atau <i>flow final</i>. Yang berhenti hanya cabang itu, sedangkan cabang lain tetap berjalan.</p>
+
+<h3 id="k-baca">Cara membacanya: ikuti satu kelereng</h3>
+<p>Bayangkan sebuah kelereng ditaruh di titik awal. Ia berjalan mengikuti panah, dan sebuah aksi dikerjakan saat kelereng tiba. UML menyebutnya <i>token</i>.</p>
+<ul>
+<li>Di <b>keputusan</b>, kelereng memilih satu jalan.</li>
+<li>Di <b>gabungan</b>, kelereng lewat begitu saja.</li>
+<li>Di <b>fork</b>, kelereng menjadi beberapa, satu untuk setiap jalan.</li>
+<li>Di <b>join</b>, kelereng yang tiba lebih dulu menunggu sampai semuanya datang. Lalu satu kelereng keluar.</li>
+</ul>
+<p>Jika kelereng berhenti di tengah dan tidak ada yang bisa membuatnya berjalan lagi, diagramnya salah. Cara sederhana ini menemukan kebanyakan kesalahan di halaman ini.</p>
+
+<h3 id="k-keputusan">Keputusan dan gabungan: pilih satu jalan</h3>
+<p>Di flowchart, pertanyaannya ditulis di dalam belah ketupat. Di UML, belah ketupatnya kosong, dan syaratnya ditulis di setiap panah keluar dalam kurung siku. Syarat itu disebut <b>guard</b>. Ini sepotong kecil dari pekerjaan di gudang:</p>
+<div class="scroll"><svg width="312" height="330" viewBox="0 0 312 330" role="img" aria-label="Activity diagram kecil tentang keputusan dan gabungan, dengan tiga langkah. Langkahnya ada di bawah gambar." fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="156" cy="10" r="8" fill="currentColor"/><path d="M156 18L156 38"/><path d="M151 30L156 38L161 30"/><rect x="78" y="38" width="156" height="48" rx="12" fill="var(--bg)"/><text x="156" y="58.5" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">1. Cocokkan hitungan</text><text x="156" y="74.5" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">dengan surat</text><path d="M156 86L156 106"/><path d="M151 98L156 106L161 98"/><path d="M142 120L156 106L170 120L156 134Z" fill="var(--bg)"/><path d="M156 134L156 164"/><path d="M151 156L156 164L161 156"/><text x="164" y="152" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--blue)" stroke="none">[berbeda]</text><rect x="78" y="164" width="156" height="40" rx="12" fill="var(--bg)"/><text x="156" y="188.5" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">2. Hitung ulang</text><path d="M156 204L156 224"/><path d="M151 216L156 224L161 216"/><path d="M142 238L156 224L170 238L156 252Z" fill="var(--bg)"/><path d="M170 120L262 120L262 238L170 238"/><path d="M178 233L170 238L178 243"/><text x="176" y="113" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--blue)" stroke="none">[sama]</text><text x="134" y="124.5" font-size="12.5" font-weight="400" text-anchor="end" fill="currentColor" stroke="none">keputusan</text><text x="134" y="242.5" font-size="12.5" font-weight="400" text-anchor="end" fill="currentColor" stroke="none">gabungan</text><path d="M156 252L156 272"/><path d="M151 264L156 272L161 264"/><rect x="78" y="272" width="156" height="40" rx="12" fill="var(--bg)"/><text x="156" y="296.5" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">3. Isi diterima baik</text></svg></div>
+<details class="ref"><summary>Langkahnya dalam kalimat</summary><ol class="steps"><li>Cocokkan hitungan dengan surat. <span>Keputusan. Sama: ke langkah 3. Berbeda: ke langkah 2.</span></li><li>Hitung ulang. <span>Kedua jalan bertemu di gabungan, lalu ke langkah 3.</span></li><li>Isi diterima baik.</li></ol></details>
+<p>Empat hal tentang guard:</p>
+<ul>
+<li><b>Tidak tumpang tindih.</b> <code>[kurang dari 10]</code> dan <code>[kurang dari 20]</code> sama-sama benar untuk angka 5. Jalannya menjadi tidak pasti.</li>
+<li><b>Tidak ada yang tertinggal.</b> Jika hanya ada <code>[kurang]</code> dan <code>[sama]</code>, apa yang terjadi saat jumlahnya lebih?</li>
+<li><b>Boleh memakai <code>[lainnya]</code></b> untuk semua yang belum disebut. Di diagram berbahasa Inggris tertulis <code>[else]</code>.</li>
+<li><b>Jawabannya sudah diketahui sebelum belah ketupat.</b> Aksi sebelumnya yang mencari tahu, yaitu "Cocokkan hitungan dengan surat". Belah ketupat hanya memilih jalan.</li>
+</ul>
+<p>Mengapa kedua jalan tidak langsung masuk ke langkah 3? Di UML, aksi dengan dua panah masuk baru dimulai setelah <b>keduanya</b> tiba. Padahal di sini hanya satu jalan yang dipakai. Gabungan meneruskan siapa pun yang datang. Banyak orang menggambarnya tanpa gabungan, jadi jika menemukan diagram seperti itu, tanyakan maksudnya.</p>
+
+<h3 id="k-fork">Fork dan join: kerjakan semua, lalu tunggu</h3>
+<p>Hari Rabu, tiga orang menunggu padahal pekerjaannya sudah ada di depan mereka. Setelah kardusnya diterima, menghitung isi dan mencatat surat tidak saling membutuhkan. Mencocokkan membutuhkan keduanya.</p>
+<div class="scroll"><svg width="312" height="292" viewBox="0 0 312 292" role="img" aria-label="Activity diagram kecil tentang fork dan join, dengan empat langkah. Langkahnya ada di bawah gambar." fill="none" stroke="currentColor" stroke-width="1.5"><rect x="81" y="1" width="150" height="48" rx="12" fill="var(--bg)"/><text x="156" y="21.5" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">1. Tanda tangani</text><text x="156" y="37.5" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">tanda terima</text><path d="M156 49L156 74"/><path d="M151 66L156 74L161 66"/><rect x="20" y="73.5" width="272" height="5" fill="currentColor" stroke="none"/><text x="168" y="68" font-size="12.5" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">fork</text><path d="M78 79L78 104"/><path d="M73 96L78 104L83 96"/><path d="M234 79L234 104"/><path d="M229 96L234 104L239 96"/><rect x="10" y="104" width="136" height="40" rx="12" fill="var(--bg)"/><text x="78" y="128.5" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">2. Hitung isi kardus</text><rect x="166" y="104" width="136" height="40" rx="12" fill="var(--bg)"/><text x="234" y="128.5" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">3. Catat isi surat</text><path d="M78 144L78 169"/><path d="M73 161L78 169L83 161"/><path d="M234 144L234 169"/><path d="M229 161L234 169L239 161"/><rect x="20" y="168.5" width="272" height="5" fill="currentColor" stroke="none"/><path d="M156 174L156 204"/><path d="M151 196L156 204L161 196"/><text x="168" y="192" font-size="12.5" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">join</text><rect x="78" y="204" width="156" height="48" rx="12" fill="var(--bg)"/><text x="156" y="224.5" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">4. Cocokkan hitungan</text><text x="156" y="240.5" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">dengan surat</text><path d="M156 252L156 284"/><path d="M151 276L156 284L161 276"/></svg></div>
+<details class="ref"><summary>Langkahnya dalam kalimat</summary><ol class="steps"><li>Tanda tangani tanda terima. <span>Fork: langkah 2 dan 3 sama-sama boleh dimulai.</span></li><li>Hitung isi kardus.</li><li>Catat isi surat.</li><li>Cocokkan hitungan dengan surat. <span>Join: dimulai setelah langkah 2 dan 3 selesai.</span></li></ol></details>
+<p>"Bersamaan" berarti <b>boleh dalam urutan apa pun</b>, bukan harus mulai pada detik yang sama. Jika hanya ada satu orang, ia boleh mengerjakan langkah 3 dulu, lalu 2. Gambarnya tetap benar.</p>
+<p>Waktunya untuk kiriman hari Rabu:</p>
+<div class="scroll"><table>
+<tr><th></th><th>Berurutan</th><th>Bersamaan</th></tr>
+<tr><td>Kardus dan tanda terima</td><td>10 menit</td><td>10 menit</td></tr>
+<tr><td>Mencatat surat</td><td>25 menit</td><td rowspan="2">60 menit, yang terlama</td></tr>
+<tr><td>Menghitung isi kardus</td><td>60 menit</td></tr>
+<tr><td><b>Sampai siap dicocokkan</b></td><td><b>95 menit</b></td><td><b>70 menit</b></td></tr>
+</table></div>
+<p>Yang dijumlahkan hanya jalan yang <b>paling lama</b>. Pekerjaannya sendiri tidak berkurang, hanya waktu menunggunya. Jadi jika Wulan mengetik dua kali lebih cepat, kiriman ini tetap siap dalam 70 menit.</p>
+<p>Keputusan dan fork sama-sama bercabang, jadi sering tertukar:</p>
+<div class="scroll"><table>
+<tr><th></th><th>Keputusan dan gabungan</th><th>Fork dan join</th></tr>
+<tr><td><b>Yang dikerjakan</b></td><td>Satu jalan</td><td>Semua jalan</td></tr>
+<tr><td><b>Di panah keluar</b></td><td>Ada guard</td><td>Biasanya tanpa guard</td></tr>
+<tr><td><b>Saat bertemu lagi</b></td><td>Langsung lewat</td><td>Saling menunggu</td></tr>
+<tr><td><b>Kata di percakapan</b></td><td>"Kalau", "tergantung"</td><td>"Sambil", "sementara itu", "setelah semuanya"</td></tr>
+</table></div>
+<p>Patokannya, yang dibuka dengan keputusan ditutup dengan gabungan, dan yang dibuka dengan fork ditutup dengan join. Ini yang terjadi jika tertukar:</p>
+<div class="scroll"><svg width="312" height="286" viewBox="0 0 312 286" role="img" aria-label="Contoh activity diagram yang salah: keputusan ditutup dengan join, dengan tiga langkah. Penjelasannya ada di bawah gambar." fill="none" stroke="currentColor" stroke-width="1.5"><rect x="78" y="1" width="156" height="40" rx="12" fill="var(--bg)"/><text x="156" y="25.5" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">1. Cocokkan hitungan</text><path d="M156 41L156 62"/><path d="M151 54L156 62L161 54"/><path d="M142 76L156 62L170 76L156 90Z" fill="var(--bg)"/><path d="M142 76L78 76L78 122"/><path d="M73 114L78 122L83 114"/><text x="136" y="69" font-size="12.5" font-weight="600" text-anchor="end" fill="var(--blue)" stroke="none">[berbeda]</text><rect x="16" y="122" width="124" height="40" rx="12" fill="var(--bg)"/><text x="78" y="146.5" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">2. Hitung ulang</text><path d="M78 162L78 188"/><path d="M73 180L78 188L83 180"/><path d="M170 76L234 76L234 188"/><path d="M229 180L234 188L239 180"/><text x="176" y="69" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--blue)" stroke="none">[sama]</text><rect x="20" y="187.5" width="272" height="5" fill="currentColor" stroke="none"/><text x="292" y="212" font-size="12.5" font-weight="600" text-anchor="end" fill="var(--no)" stroke="none">salah: join</text><path d="M156 193L156 226"/><path d="M151 218L156 226L161 218"/><rect x="78" y="226" width="156" height="40" rx="12" fill="var(--bg)"/><text x="156" y="250.5" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">3. Isi diterima baik</text></svg></div>
+<details class="ref"><summary>Langkahnya dalam kalimat</summary><ol class="steps"><li>Cocokkan hitungan. <span>Keputusan. Berbeda: ke langkah 2. Sama: langsung ke join.</span></li><li>Hitung ulang. <span>Lanjut ke join.</span></li><li>Isi diterima baik. <span>Tidak pernah dimulai, karena join menunggu dua jalan dan hanya satu yang datang.</span></li></ol></details>
+<p>Kebalikannya juga bermasalah. Jika fork ditutup dengan gabungan, tidak ada yang menunggu. Langkah 4 tadi akan dikerjakan dua kali, dan yang pertama terjadi saat datanya baru setengah.</p>
+
+<h3 id="k-partisi">Partisi: satu jalur untuk satu pelaku</h3>
+<p>Partisi bekerja seperti swimlane di pelajaran 5. Setiap aksi ditaruh di jalur orang yang mengerjakannya, dan panah yang menyeberang berarti pekerjaan pindah tangan.</p>
+<p>Dua hal yang perlu diperhatikan saat ada fork:</p>
+<ul>
+<li><b>Dua jalan di partisi berbeda</b> benar-benar bisa menghemat waktu, karena orangnya berbeda.</li>
+<li><b>Dua jalan di partisi yang sama</b> hanya menghemat waktu jika pelakunya lebih dari satu orang. Jika tidak, ia tetap mengerjakannya bergantian.</li>
+</ul>
+<p>Pakai nama <b>peran</b> jika orangnya bisa berganti, misalnya "Tim gudang". Peran juga menyederhanakan gambar. Di <a href="#d-p03">hitung fisik</a>, orang kedua biasanya wakil penerbit, tetapi kadang orang lain. Dengan jalur bernama "Penghitung kedua", gambarnya cukup satu.</p>
+<p>Garis fork dan join boleh melintasi beberapa partisi. Garis itu bukan pekerjaan siapa pun.</p>
+
+<h3 id="k-benda">Benda dan dokumen yang berpindah</h3>
+<p>Kadang yang penting bukan hanya urutannya, tetapi apa yang dibawa. Gambar bendanya di antara dua aksi, dengan sudut tajam. Jika perlu, tulis keadaannya di dalam kurung siku.</p>
+<div class="scroll"><svg width="312" height="196" viewBox="0 0 312 196" role="img" aria-label="Activity diagram kecil tentang benda yang berpindah dari Wulan ke Tim gudang, dengan dua langkah. Langkahnya ada di bawah gambar." fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="1" width="155" height="194" fill="var(--tint)"/><path d="M1 31h155"/><text x="78.5" y="21" font-size="14" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">Wulan</text><rect x="156" y="1" width="155" height="194" fill="var(--card)"/><path d="M156 31h155"/><text x="233.5" y="21" font-size="14" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">Tim gudang</text><rect x="10" y="44" width="136" height="40" rx="12" fill="var(--bg)"/><text x="78" y="68.5" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">1. Cetak label</text><path d="M78 84L78 112"/><path d="M73 104L78 112L83 104"/><rect x="20" y="112" width="116" height="40" fill="var(--bg)"/><text x="78" y="128.5" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">Label Stok</text><text x="78" y="144.5" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">[dicetak]</text><path d="M136 132L170 132"/><path d="M162 127L170 132L162 137"/><rect x="170" y="112" width="128" height="40" rx="12" fill="var(--bg)"/><text x="234" y="136.5" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">2. Tempel di buku</text></svg></div>
+<details class="ref"><summary>Langkahnya dalam kalimat</summary><ol class="steps"><li><b>Wulan:</b> cetak label. <span>Hasilnya Label Stok yang sudah dicetak, diserahkan kepada Tim gudang.</span></li><li><b>Tim gudang:</b> tempel di buku.</li></ol></details>
+<p>Gambar ini menyelesaikan stiker sisa dari hari Senin. Raka mencetak dari surat kiriman, jadi stikernya 600. Sekarang label baru dicetak setelah <code>diterima_baik</code> diisi, jadi jumlahnya 592. Jika masih ada stiker yang tersisa, berarti ada buku yang terlewat ditempeli.</p>
+<p>Jangan menggambar semua benda. Tanyakan: bisakah penerima bekerja tanpanya? Kalkulator tidak perlu digambar. Lembar hitung yang dibaca orang berikutnya perlu.</p>
+<p>Kurung siku di dalam benda berbeda dari guard. <code>[dicetak]</code> di dalam kotak adalah <b>keadaan</b> benda itu. <code>[berbeda]</code> di samping panah adalah <b>syarat</b>. Jika sebuah benda punya banyak keadaan, misalnya laporan dari draf sampai dibayar, gambarnya lain lagi. Itu dibahas di <a href="../index.html#p17">Status dan state diagram</a>.</p>
+
+<h3 id="k-pengecualian">Pengecualian dan jalan keluarnya</h3>
+<p>Jalur normal selesai digambar Kamis pagi. Lalu kamu bertanya di setiap aksi: "Kalau tidak, bagaimana?" Untuk setiap pengecualian, empat hal harus terjawab:</p>
+<ol>
+<li><b>Siapa</b> yang mengerjakannya?</li>
+<li><b>Apa</b> yang dikerjakan dan dicatat?</li>
+<li><b>Kapan berhenti?</b></li>
+<li><b>Ke mana</b> sesudahnya: kembali ke jalur normal, atau selesai?</li>
+</ol>
+<p>"Bereskan dulu" di daftar hari Selasa tidak menjawab satu pun.</p>
+<div class="scroll"><table>
+<tr><th>Pengecualian</th><th>Jalan keluarnya</th><th>Di gambar?</th></tr>
+<tr><td>Jumlah kardus berbeda dari surat</td><td>Tanda terima diisi jumlah kardus yang ada, lalu lanjut</td><td>Tidak, langkahnya sama</td></tr>
+<tr><td>Ada buku yang cacat saat tiba</td><td>Tim gudang menyisihkannya ke kardus terpisah, dan jumlahnya ditulis di lembar hitung</td><td>Ya, di dalam langkah 3</td></tr>
+<tr><td>Jumlahnya berbeda dari surat</td><td>Orang kedua menghitung ulang satu kali. Jika tetap berbeda, Wulan menulis selisih dan sebabnya. Lanjut ke langkah 7.</td><td>Ya, menjadi P-02A</td></tr>
+<tr><td>Judulnya belum punya harga label</td><td>Tetap diterima dan dicatat, tetapi belum boleh dijual (<a href="07-aturan-bisnis.html#dokumen">BR-08</a>)</td><td>Tidak, aturannya sudah ada</td></tr>
+<tr><td>Sistem tidak bisa dibuka</td><td>Penghitungan jalan terus di kertas. Langkah 4 menyusul, dan join menahan langkah 5 sampai suratnya tercatat.</td><td>Tidak, join sudah mengaturnya</td></tr>
+</table></div>
+<p>Mengapa hitung ulangnya hanya satu kali? Hitungan pertama bisa keliru, jadi perlu orang kedua yang belum mengetahui hasilnya. Jika orang kedua juga tidak menemukannya, hitungan ketiga tidak akan memunculkan buku yang tidak ada.</p>
+<div class="quote"><b>Yusuf <span>Keuangan</span></b>Saya menghitung dari yang diterima baik. Selama jumlah di surat, jumlah yang ada, dan sebabnya tercatat, saya bisa menelusurinya.</div>
+
+<h3 id="k-tanggung">Gambar memerlukan aturan: siapa menanggung yang kurang?</h3>
+<p>Diagram menunjukkan langkahnya, bukan alasan atau pembagian uangnya. Saat membahas langkah 7, Yusuf bertanya: delapan eksemplar tadi dihitung sebagai tanggungan siapa?</p>
+<p>Kamu tidak bisa menjawabnya sendiri, begitu juga Wulan. Jawabannya mengubah hal yang disepakati dengan penerbit, jadi kedua pihak harus setuju (<a href="12-stakeholder-dan-kebutuhan-yang-bertentangan.html#d-pj01">PJ-01 pasal 8</a>). Kamu menyiapkan usulan yang berlaku untuk semua kiriman, lalu membawanya kepada Pak Hendra dan Bu Marlina.</p>
+<ul>
+<li><b>Usulannya:</b> yang dihitung hanya eksemplar yang diterima baik. Yang kurang atau cacat saat tiba ditanggung penerbit, karena penerbit yang mengemas dan mengirimnya.</li>
+<li><b>Permintaan Bu Marlina:</b> jumlah yang berbeda harus dihitung ulang oleh orang kedua, sebelum bukunya bercampur dengan buku lain.</li>
+</ul>
+<p>Keduanya disetujui tertulis hari Jumat sebagai <a href="#d-tambahan">PJ-01 tambahan 2</a>, lalu ditulis menjadi aturan bernomor. Di diagram, permintaan Bu Marlina terlihat sebagai P-02A langkah 1, sebelum label ditempel.</p>
+<p>Perhatikan katanya. Dua buku yang basah tidak disebut "rusak". Di <a href="13-glosarium.html#d-gl01">GL-01</a>, rusak berarti cacat <b>sesudah</b> diterima baik. Yang ini cacat saat tiba, jadi tidak pernah termasuk diterima baik.</p>
+
+<h3 id="k-pecah">Memecah diagram yang terlalu padat</h3>
+<p>Gambar pertamamu di papan tulis memuat semuanya: 16 aksi, 4 keputusan, dan panah yang saling memotong. Wulan kehilangan jejak di tengah. Tanda bahwa diagram perlu dipecah:</p>
+<ul>
+<li>pembaca tidak bisa menyebut langkah berikutnya tanpa menelusuri garis dengan jari;</li>
+<li>ada bagian yang hanya terjadi sesekali, tetapi memakan separuh gambar;</li>
+<li>sebagian langkah berlaku untuk satu kiriman, dan sebagian lagi untuk satu label.</li>
+</ul>
+<p>Cara memecahnya:</p>
+<ol>
+<li><b>Cari bagian yang punya satu pintu masuk dan satu pintu keluar.</b> Di sini: semua yang terjadi jika jumlahnya berbeda.</li>
+<li><b>Ganti bagian itu dengan satu aksi</b>, dan beri tanda garpu.</li>
+<li><b>Gambar isinya terpisah</b>, dengan awal dan akhirnya sendiri. Saat diagram kecil itu selesai, pekerjaan kembali ke diagram besarnya.</li>
+<li><b>Beri nama yang sama di kedua tempat</b>, supaya mudah ditemukan.</li>
+</ol>
+<p>Hasilnya <a href="#d-p02">P-02</a> untuk satu kiriman, dan <a href="#d-p02a">P-02A</a> untuk setiap label yang berbeda. Jangan memecah di antara fork dan join, karena pembaca tidak bisa melihat siapa menunggu siapa. Jangan pula mengecilkan hurufnya supaya muat.</p>
+
+<h3 id="k-hitung">Proses kedua: hitung fisik bersama</h3>
+<p>Cara yang sama dipakai untuk pekerjaan di ujung lain pameran. Satu hari setelah tutup, buku yang masih ada dihitung bersama penerbitnya. Langkahnya disusun sekarang, supaya penerbit bisa menyiapkan orangnya.</p>
+<p>Ada dua cara untuk "bersama":</p>
+<div class="scroll"><table>
+<tr><th>Cara</th><th>Kelebihan</th><th>Kelemahan</th></tr>
+<tr><td>Satu orang menghitung, yang lain melihat</td><td>Lebih cepat</td><td>Yang melihat cenderung ikut setuju, jadi salah hitung bisa lewat</td></tr>
+<tr><td><b>Dua orang menghitung terpisah, lalu dibandingkan</b></td><td>Salah hitung terlihat sebagai perbedaan</td><td>Setiap buku dihitung dua kali</td></tr>
+</table></div>
+<p>Yang dipilih cara kedua, karena hasilnya dipakai untuk mengembalikan buku dan membahas uang. Di gambar, keduanya menjadi fork dan join. Supaya tidak berebut tumpukan yang sama, kedua penghitung mulai dari rak yang berbeda, lalu bertukar.</p>
+<p>Hasilnya tiga angka untuk setiap label: <b>sisa</b>, <b>rusak</b>, dan <b>contoh baca</b>, dengan arti di GL-01. Membandingkannya dengan catatan penjualan adalah pekerjaan lain, dan dibahas di <a href="../index.html#p16">SQL untuk mencocokkan stok</a>.</p>
+<p>Bagaimana jika wakil penerbit tidak datang? Bu Marlina setuju bahwa orang lain dari Rak Keliling menjadi penghitung kedua. Gambarnya tidak berubah, karena jalurnya memakai nama peran.</p>
+
+<h3 id="k-beda">Flowchart, activity diagram, atau BPMN?</h3>
+<p>Ketiganya menggambar langkah, jadi bagian dasarnya mirip. Ini yang berbeda:</p>
+<div class="scroll"><table>
+<tr><th></th><th>Flowchart</th><th>Activity diagram</th><th>BPMN</th></tr>
+<tr><td><b>Mulai dan selesai</b></td><td>Kotak lonjong bertuliskan Mulai dan Selesai</td><td>Bulatan penuh, dan bulatan di dalam lingkaran</td><td>Lingkaran tipis, dan lingkaran tebal</td></tr>
+<tr><td><b>Keputusan</b></td><td>Pertanyaan di dalam belah ketupat</td><td>Belah ketupat kosong, guard di panahnya</td><td>Belah ketupat, kosong atau dengan tanda X</td></tr>
+<tr><td><b>Bersamaan</b></td><td>Jarang digambar</td><td>Garis tebal, fork dan join</td><td>Belah ketupat dengan tanda +</td></tr>
+<tr><td><b>Pelaku</b></td><td>Jalur, jika ditambahkan</td><td>Partisi</td><td>Pool dan lane</td></tr>
+<tr><td><b>Pihak luar</b></td><td>Tidak dibedakan</td><td>Bisa diberi jalur, tanpa jenis panah khusus</td><td>Pool terpisah, dihubungkan message flow</td></tr>
+</table></div>
+<p>Kapan memakai yang mana:</p>
+<ul>
+<li><b>Flowchart</b> jika urutannya lurus dengan beberapa cabang, atau pembacanya belum pernah melihat diagram.</li>
+<li><b>Activity diagram</b> jika ada pekerjaan bersamaan yang saling menunggu, atau timmu sudah memakai UML untuk sistemnya.</li>
+<li><b>BPMN</b> jika prosesnya melibatkan pesan antarperusahaan dan banyak batas waktu, akan dijalankan oleh aplikasi pengelola proses, atau sudah menjadi kebiasaan di perusahaanmu.</li>
+</ul>
+<p>Ini patokan, bukan larangan. Jika timmu sudah bisa membaca salah satunya, biasanya itu yang terbaik. Yang perlu dihindari adalah mencampur simbolnya di satu gambar, misalnya belah ketupat bertanda + di dalam activity diagram.</p>
+
+<h3 id="k-periksa">Memeriksa diagram dengan satu kejadian nyata</h3>
+<p>Kamis sore kalian menjalankan kiriman hari Senin di atas gambar, dengan sebuah tutup botol sebagai kelerengnya. Setiap orang menggerakkannya di jalurnya sendiri.</p>
+<div class="scroll"><table>
+<tr><th>Label</th><th>Di surat</th><th>Baik</th><th>Cacat</th><th>Tidak ada</th></tr>
+<tr><td>1063</td><td>25</td><td>21</td><td>0</td><td>4</td></tr>
+<tr><td>1071</td><td>20</td><td>18</td><td>0</td><td>2</td></tr>
+<tr><td>1088</td><td>30</td><td>28</td><td>2</td><td>0</td></tr>
+<tr><td>Label lainnya</td><td>525</td><td>525</td><td>0</td><td>0</td></tr>
+<tr><td><b>Jumlah</b></td><td><b>600</b></td><td><b>592</b></td><td><b>2</b></td><td><b>6</b></td></tr>
+</table></div>
+<p>Jadi ketiga angka hari Senin benar, dan masing-masing punya tempat. 600 ditulis di langkah 4, 594 (yang baik dan yang cacat) terlihat di lembar hitung, dan 592 diisi di langkah 7.</p>
+<p>Percobaan itu juga menemukan satu kekurangan. Di gambar pertama, tim gudang memegang surat kiriman saat menghitung. Salah satu dari mereka berkata, "Kalau suratnya bilang 25, saya berhenti menghitung di 25." Sekarang suratnya langsung diserahkan kepada Wulan. Tim gudang menulis judul dan jumlah yang mereka temukan di lembar hitung kosong, dan angkanya baru dibandingkan dengan surat di langkah 5.</p>
+<p>Sebelum disepakati, periksa daftar ini:</p>
+<ul>
+<li>Setiap jalan dari awal bisa mencapai akhir.</li>
+<li>Setiap keputusan punya guard yang lengkap dan tidak tumpang tindih.</li>
+<li>Keputusan ditutup gabungan, dan fork ditutup join.</li>
+<li>Setiap aksi berada di jalur orang yang mengerjakannya.</li>
+<li>Setiap pengecualian punya pelaku, catatan, batas, dan tujuan.</li>
+<li>Kata di gambar sama dengan kata di glosarium.</li>
+</ul>
+<div class="quote"><b>Wulan <span>Kepala operasional</span></b>Yang saya tempel di gudang gambarnya, satu halaman. Orang baru tinggal mencari jalurnya sendiri.</div>
+
+<h3 id="k-lanjut">Dipakai untuk apa sesudahnya</h3>
+<div class="scroll"><table>
+<tr><th>Hasil</th><th>Dipakai oleh</th><th>Untuk</th></tr>
+<tr><td>P-02 dan P-02A</td><td>Wulan dan tim gudang</td><td>Menerima setiap kiriman dengan cara yang sama</td></tr>
+<tr><td>Langkah 4, 5, dan 7</td><td>Raka</td><td>Membuat layar kiriman: kapan <code>dikirim</code> dan <code>diterima_baik</code> diisi, dan kapan label bisa dicetak</td></tr>
+<tr><td>P-03</td><td>Wulan dan penerbit</td><td>Menyiapkan orang untuk hari sesudah pameran tutup</td></tr>
+<tr><td>Hasil hitung di P-03 langkah 7</td><td>Kamu</td><td>Membandingkan catatan dengan isi gudang, di <a href="../index.html#p16">SQL untuk mencocokkan stok</a></td></tr>
+</table></div>
+
+<h3 id="k-salah">Kesalahan umum pada activity diagram</h3>
+<div class="scroll"><table>
+<tr><th>Kesalahan</th><th>Akibatnya</th><th>Perbaikannya</th></tr>
+<tr><td>Keputusan ditutup dengan join</td><td>Pekerjaan berhenti selamanya, menunggu jalan yang tidak dipilih</td><td>Tutup dengan gabungan</td></tr>
+<tr><td>Fork dipakai untuk "pilih salah satu"</td><td>Kedua jalan dikerjakan</td><td>Pakai keputusan dengan guard</td></tr>
+<tr><td>Akhir ditaruh di salah satu cabang fork</td><td>Cabang lain ikut dihentikan sebelum selesai</td><td>Satukan dulu dengan join, baru akhir</td></tr>
+<tr><td>Kebiasaan digambar sebagai keharusan</td><td>Orang menunggu tanpa alasan</td><td>Tanyakan apa yang dibutuhkan langkah berikutnya</td></tr>
+<tr><td>Semua pengecualian dimasukkan ke satu gambar</td><td>Jalur normalnya tidak terlihat</td><td>Pindahkan ke diagram sendiri, dengan tanda garpu</td></tr>
+<tr><td>Nama tombol atau tabel ditulis sebagai aksi</td><td>Tim gudang tidak mengenali pekerjaannya</td><td>Tulis pekerjaannya, lalu jelaskan kolomnya di tabel terpisah</td></tr>
+</table></div>
+</section>
+
+<section id="dokumen"><h2>Dokumen: terima kiriman dan hitung fisik</h2>
+<p>Semua dokumen di bawah ini <b>BARU</b>. P dari proses, melanjutkan <a href="05-memetakan-proses.html#d-alur">P-01 Tutup kas</a>.</p>
+<h3 id="d-p02">P-02 Terima kiriman</h3>
+<div class="scroll"><table>
+<tr><th>Pemicu</th><td>Truk tiba di gudang</td></tr>
+<tr><th>Hasil</th><td>Buku yang diterima baik sudah berlabel dan tersimpan di rak, dan jumlahnya tercatat</td></tr>
+<tr><th>Berlaku untuk</th><td>Satu kiriman Stok Titipan</td></tr>
+<tr><th>Disepakati</th><td>Wulan, tim gudang, Yusuf, dan Raka, Jumat, lima minggu sebelum pameran</td></tr>
+</table></div>
+<div class="scroll"><svg width="312" height="790" viewBox="0 0 312 790" role="img" aria-label="Activity diagram P-02 Terima kiriman. Pelaku: Tim gudang dan Wulan. Langkahnya ada di bawah gambar." fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="1" width="155" height="788" fill="var(--tint)"/><path d="M1 31h155"/><text x="78.5" y="21" font-size="14" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">Tim gudang</text><rect x="156" y="1" width="155" height="788" fill="var(--card)"/><path d="M156 31h155"/><text x="233.5" y="21" font-size="14" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">Wulan</text><circle cx="78" cy="48" r="8" fill="currentColor"/><path d="M78 56L78 76"/><path d="M73 68L78 76L83 68"/><rect x="10" y="76" width="136" height="48" rx="12" fill="var(--bg)"/><text x="78" y="96.5" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">1. Hitung kardus</text><text x="78" y="112.5" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">bersama sopir</text><path d="M78 124L78 144"/><path d="M73 136L78 144L83 136"/><rect x="10" y="144" width="136" height="48" rx="12" fill="var(--bg)"/><text x="78" y="164.5" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">2. Tanda tangani</text><text x="78" y="180.5" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">tanda terima</text><path d="M78 192L78 212"/><path d="M73 204L78 212L83 204"/><rect x="20" y="211.5" width="272" height="5" fill="currentColor" stroke="none"/><path d="M78 217L78 238"/><path d="M73 230L78 238L83 230"/><path d="M234 217L234 238"/><path d="M229 230L234 238L239 230"/><rect x="7" y="238" width="142" height="48" rx="12" fill="var(--bg)"/><text x="78" y="258.5" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">3. Hitung isi kardus,</text><text x="78" y="274.5" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">pisahkan yang cacat</text><rect x="166" y="238" width="136" height="48" rx="12" fill="var(--bg)"/><text x="234" y="258.5" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">4. Catat isi</text><text x="234" y="274.5" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">surat kiriman</text><path d="M78 286L78 306"/><path d="M73 298L78 306L83 298"/><path d="M234 286L234 306"/><path d="M229 298L234 306L239 298"/><rect x="20" y="305.5" width="272" height="5" fill="currentColor" stroke="none"/><path d="M234 311L234 332"/><path d="M229 324L234 332L239 324"/><rect x="166" y="332" width="136" height="48" rx="12" fill="var(--bg)"/><text x="234" y="352.5" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">5. Cocokkan jumlah</text><text x="234" y="368.5" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">dengan surat</text><path d="M234 380L234 400"/><path d="M229 392L234 400L239 392"/><path d="M220 414L234 400L248 414L234 428Z" fill="var(--bg)"/><path d="M234 428L234 458"/><path d="M229 450L234 458L239 450"/><text x="241" y="446" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--blue)" stroke="none">[berbeda]</text><rect x="166" y="458" width="136" height="48" rx="12" fill="var(--bg)"/><text x="234" y="478.5" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">6. Selesaikan</text><text x="234" y="494.5" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">yang berbeda</text><path d="M288 491v10M282 501v-5h12v5"/><path d="M234 506L234 526"/><path d="M229 518L234 526L239 518"/><path d="M220 540L234 526L248 540L234 554Z" fill="var(--bg)"/><path d="M248 414L306 414L306 540L248 540"/><path d="M256 535L248 540L256 545"/><text x="251" y="407" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--blue)" stroke="none">[sama]</text><path d="M234 554L234 576"/><path d="M229 568L234 576L239 568"/><rect x="166" y="576" width="136" height="48" rx="12" fill="var(--bg)"/><text x="234" y="596.5" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">7. Isi diterima baik,</text><text x="234" y="612.5" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">cetak labelnya</text><path d="M234 624L234 644"/><path d="M229 636L234 644L239 636"/><rect x="176" y="644" width="116" height="40" fill="var(--bg)"/><text x="234" y="660.5" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">Label Stok</text><text x="234" y="676.5" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">[dicetak]</text><path d="M234 684L234 716L146 716"/><path d="M154 711L146 716L154 721"/><rect x="10" y="692" width="136" height="48" rx="12" fill="var(--bg)"/><text x="78" y="712.5" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">8. Tempel label,</text><text x="78" y="728.5" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">simpan di rak</text><path d="M78 740L78 762"/><path d="M73 754L78 762L83 754"/><circle cx="78" cy="773" r="11" fill="var(--bg)"/><circle cx="78" cy="773" r="6" fill="currentColor"/></svg></div>
+<details class="ref"><summary>Langkahnya dalam kalimat</summary><ol class="steps"><li><b>Tim gudang:</b> hitung kardus bersama sopir.</li><li><b>Tim gudang:</b> tanda tangani tanda terima. <span>Fork: langkah 3 dan 4 boleh bersamaan.</span></li><li><b>Tim gudang:</b> hitung isi kardus, pisahkan yang cacat.</li><li><b>Wulan:</b> catat isi surat kiriman.</li><li><b>Wulan:</b> cocokkan jumlah dengan surat. <span>Join: dimulai setelah langkah 3 dan 4 selesai. Lalu keputusan. Sama: ke langkah 7. Berbeda: ke langkah 6.</span></li><li><b>Wulan:</b> selesaikan yang berbeda, bersama orang kedua dari Tim gudang. <span>Dirinci di P-02A. Sesudahnya ke langkah 7.</span></li><li><b>Wulan:</b> isi diterima baik, cetak labelnya. <span>Hasilnya Label Stok yang sudah dicetak, diserahkan kepada Tim gudang.</span></li><li><b>Tim gudang:</b> tempel label, simpan di rak. <span>Selesai.</span></li></ol></details>
+<div class="scroll"><table>
+<tr><th>Langkah</th><th>Keterangan</th></tr>
+<tr><td>2</td><td>Tanda terima sopir hanya memuat jumlah kardus. Sopir tidak menunggu isinya dihitung. Surat kiriman diserahkan kepada Wulan.</td></tr>
+<tr><td>3</td><td>Tim gudang menulis judul dan jumlah yang ditemukan di lembar hitung kosong, tanpa melihat surat. Yang cacat dihitung dan ditaruh di kardus terpisah.</td></tr>
+<tr><td>4</td><td>Mengisi <code>kiriman</code>, lalu <code>dikirim</code> di <code>kiriman_rinci</code>. <code>diterima_baik</code> masih kosong.</td></tr>
+<tr><td>5</td><td>"Sama" berarti jumlah yang baik sama dengan jumlah di surat, untuk setiap label.</td></tr>
+<tr><td>7</td><td>Mengisi <code>diterima_baik</code>. Jumlah label yang dicetak mengikuti angka ini.</td></tr>
+</table></div>
+
+<h3 id="d-p02a">P-02A Selesaikan yang berbeda</h3>
+<p>Rincian P-02 langkah 6, dijalankan untuk setiap label yang jumlahnya berbeda. Lembar hitungnya disimpan Wulan bersama surat kiriman.</p>
+<div class="scroll"><svg width="312" height="470" viewBox="0 0 312 470" role="img" aria-label="Activity diagram P-02A Selesaikan yang berbeda. Pelaku: Tim gudang dan Wulan. Langkahnya ada di bawah gambar." fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="1" width="155" height="468" fill="var(--tint)"/><path d="M1 31h155"/><text x="78.5" y="21" font-size="14" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">Tim gudang</text><rect x="156" y="1" width="155" height="468" fill="var(--card)"/><path d="M156 31h155"/><text x="233.5" y="21" font-size="14" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">Wulan</text><circle cx="78" cy="48" r="8" fill="currentColor"/><path d="M78 56L78 76"/><path d="M73 68L78 76L83 68"/><rect x="10" y="76" width="136" height="48" rx="12" fill="var(--bg)"/><text x="78" y="96.5" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">1. Orang kedua</text><text x="78" y="112.5" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">menghitung ulang</text><path d="M78 124L78 144"/><path d="M73 136L78 144L83 136"/><rect x="20" y="144" width="116" height="40" fill="var(--bg)"/><text x="78" y="160.5" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">Lembar hitung</text><text x="78" y="176.5" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">[dihitung ulang]</text><path d="M78 184L78 220L166 220"/><path d="M158 215L166 220L158 225"/><rect x="166" y="196" width="136" height="48" rx="12" fill="var(--bg)"/><text x="234" y="216.5" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">2. Cocokkan lagi</text><text x="234" y="232.5" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">dengan surat</text><path d="M234 244L234 264"/><path d="M229 256L234 264L239 256"/><path d="M220 278L234 264L248 278L234 292Z" fill="var(--bg)"/><path d="M234 292L234 322"/><path d="M229 314L234 322L239 314"/><text x="241" y="310" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--blue)" stroke="none">[berbeda]</text><rect x="166" y="322" width="136" height="48" rx="12" fill="var(--bg)"/><text x="234" y="342.5" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">3. Tulis selisih dan</text><text x="234" y="358.5" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">sebabnya di lembar</text><path d="M234 370L234 390"/><path d="M229 382L234 390L239 382"/><path d="M220 404L234 390L248 404L234 418Z" fill="var(--bg)"/><path d="M248 278L306 278L306 404L248 404"/><path d="M256 399L248 404L256 409"/><text x="251" y="271" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--blue)" stroke="none">[sama]</text><path d="M234 418L234 438"/><path d="M229 430L234 438L239 430"/><circle cx="234" cy="449" r="11" fill="var(--bg)"/><circle cx="234" cy="449" r="6" fill="currentColor"/></svg></div>
+<details class="ref"><summary>Langkahnya dalam kalimat</summary><ol class="steps"><li><b>Tim gudang:</b> orang kedua menghitung ulang, tanpa melihat hitungan pertama. <span>Hasilnya lembar hitung yang sudah dihitung ulang, diserahkan kepada Wulan.</span></li><li><b>Wulan:</b> cocokkan lagi dengan surat. <span>Sama: selesai. Berbeda: ke langkah 3.</span></li><li><b>Wulan:</b> tulis selisih dan sebabnya di lembar: tidak ada, cacat, atau lebih dari surat. <span>Selesai, kembali ke P-02 langkah 7.</span></li></ol></details>
+
+<h3 id="d-p03">P-03 Hitung fisik bersama</h3>
+<div class="scroll"><table>
+<tr><th>Pemicu</th><td>Satu hari setelah pameran tutup</td></tr>
+<tr><th>Hasil</th><td>Jumlah sisa, rusak, dan contoh baca setiap label disepakati dua penghitung dan tercatat</td></tr>
+<tr><th>Berlaku untuk</th><td>Satu penerbit. Untuk Stok Internal, langkahnya sama.</td></tr>
+<tr><th>Penghitung kedua</th><td>Wakil penerbit. Jika tidak datang, atau untuk Stok Internal, orang lain dari Rak Keliling.</td></tr>
+<tr><th>Disepakati</th><td>Wulan, tim gudang, dan Bu Marlina, Jumat. Dicoba dengan dua kardus.</td></tr>
+</table></div>
+<div class="scroll"><svg width="312" height="744" viewBox="0 0 312 744" role="img" aria-label="Activity diagram P-03 Hitung fisik bersama. Pelaku: Tim gudang dan Penghitung kedua. Langkahnya ada di bawah gambar." fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="1" width="155" height="742" fill="var(--tint)"/><path d="M1 31h155"/><text x="78.5" y="21" font-size="14" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">Tim gudang</text><rect x="156" y="1" width="155" height="742" fill="var(--card)"/><path d="M156 31h155"/><text x="233.5" y="21" font-size="14" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">Penghitung kedua</text><circle cx="78" cy="48" r="8" fill="currentColor"/><path d="M78 56L78 76"/><path d="M73 68L78 76L83 68"/><rect x="10" y="76" width="136" height="48" rx="12" fill="var(--bg)"/><text x="78" y="96.5" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">1. Kumpulkan buku</text><text x="78" y="112.5" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">dan contoh baca</text><path d="M78 124L78 144"/><path d="M73 136L78 144L83 136"/><rect x="20" y="143.5" width="272" height="5" fill="currentColor" stroke="none"/><path d="M78 149L78 170"/><path d="M73 162L78 170L83 162"/><path d="M234 149L234 170"/><path d="M229 162L234 170L239 162"/><rect x="10" y="170" width="136" height="48" rx="12" fill="var(--bg)"/><text x="78" y="190.5" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">2. Hitung setiap</text><text x="78" y="206.5" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">label</text><rect x="166" y="170" width="136" height="48" rx="12" fill="var(--bg)"/><text x="234" y="190.5" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">3. Hitung setiap</text><text x="234" y="206.5" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">label, terpisah</text><path d="M78 218L78 238"/><path d="M73 230L78 238L83 230"/><path d="M234 218L234 238"/><path d="M229 230L234 238L239 230"/><rect x="20" y="237.5" width="272" height="5" fill="currentColor" stroke="none"/><path d="M78 243L78 264"/><path d="M73 256L78 264L83 256"/><rect x="10" y="264" width="136" height="48" rx="12" fill="var(--bg)"/><text x="78" y="284.5" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">4. Bandingkan</text><text x="78" y="300.5" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">kedua hitungan</text><path d="M78 312L78 332"/><path d="M73 324L78 332L83 324"/><path d="M64 346L78 332L92 346L78 360Z" fill="var(--bg)"/><path d="M78 360L78 390"/><path d="M73 382L78 390L83 382"/><text x="85" y="378" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--blue)" stroke="none">[berbeda]</text><rect x="16" y="390" width="124" height="48" rx="12" fill="var(--bg)"/><text x="78" y="410.5" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">5. Hitung ulang</text><text x="78" y="426.5" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">berdua</text><path d="M78 438L78 458"/><path d="M73 450L78 458L83 450"/><path d="M64 472L78 458L92 472L78 486Z" fill="var(--bg)"/><path d="M64 346L8 346L8 472L64 472"/><path d="M56 467L64 472L56 477"/><text x="61" y="339" font-size="12.5" font-weight="600" text-anchor="end" fill="var(--blue)" stroke="none">[sama]</text><path d="M78 486L78 524L166 524"/><path d="M158 519L166 524L158 529"/><rect x="166" y="500" width="136" height="48" rx="12" fill="var(--bg)"/><text x="234" y="520.5" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">6. Tanda tangani</text><text x="234" y="536.5" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">lembar hitung</text><path d="M234 548L234 568"/><path d="M229 560L234 568L239 560"/><rect x="176" y="568" width="116" height="40" fill="var(--bg)"/><text x="234" y="584.5" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">Lembar hitung</text><text x="234" y="600.5" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">[ditandatangani]</text><path d="M234 608L234 650L146 650"/><path d="M154 645L146 650L154 655"/><rect x="10" y="626" width="136" height="48" rx="12" fill="var(--bg)"/><text x="78" y="646.5" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">7. Masukkan</text><text x="78" y="662.5" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">hasilnya ke sistem</text><path d="M78 674L78 702"/><path d="M73 694L78 702L83 694"/><circle cx="78" cy="713" r="11" fill="var(--bg)"/><circle cx="78" cy="713" r="6" fill="currentColor"/></svg></div>
+<details class="ref"><summary>Langkahnya dalam kalimat</summary><ol class="steps"><li><b>Tim gudang:</b> kumpulkan buku dan contoh baca penerbit ini. <span>Fork: langkah 2 dan 3 boleh bersamaan.</span></li><li><b>Tim gudang:</b> hitung setiap label.</li><li><b>Penghitung kedua:</b> hitung setiap label, terpisah.</li><li><b>Tim gudang:</b> bandingkan kedua hitungan. <span>Join: dimulai setelah langkah 2 dan 3 selesai. Lalu keputusan. Sama: ke langkah 6. Berbeda: ke langkah 5.</span></li><li><b>Tim gudang:</b> hitung ulang berdua dengan penghitung kedua, buku demi buku, hanya label yang berbeda. <span>Hasil ini yang dipakai. Lanjut ke langkah 6.</span></li><li><b>Penghitung kedua:</b> tanda tangani lembar hitung. <span>Hasilnya lembar hitung yang sudah ditandatangani.</span></li><li><b>Tim gudang:</b> masukkan hasilnya ke sistem. <span>Selesai.</span></li></ol></details>
+<p>Langkah 7 mengisi <code>sisa</code>, <code>rusak</code>, dan <code>contoh_baca</code> di <code>hitung_fisik</code>. Setiap eksemplar masuk ke satu kolom saja, menurut urutan pertanyaan di <a href="13-glosarium.html#k-stok">istilah stok</a>.</p>
+
+<h3 id="d-tambahan">PJ-01, tambahan 2</h3>
+<div class="scroll"><table>
+<tr><th>Mengubah</th><td>Menambah pasal 9 sampai 11. Pasal lain tetap.</td></tr>
+<tr><th>Pasal 9</th><td>Yang dihitung sebagai Stok Titipan hanya eksemplar yang diterima baik. Yang kurang atau cacat saat kirimannya diperiksa ditanggung penerbit. Yang cacat dikembalikan bersama sisa.</td></tr>
+<tr><th>Pasal 10</th><td>Jumlah yang berbeda dari surat kiriman dihitung ulang oleh orang kedua sebelum bukunya diberi label.</td></tr>
+<tr><th>Pasal 11</th><td>Hitung fisik dilakukan bersama, satu hari setelah pameran tutup. Jika wakil penerbit tidak datang, dua orang dari Rak Keliling yang menghitung.</td></tr>
+<tr><th>Arti kata</th><td>Mengikuti GL-01 versi 1.0</td></tr>
+<tr><th>Disetujui</th><td>Pak Hendra dan Bu Marlina, tertulis, Jumat, mengikuti pasal 8</td></tr>
+</table></div>
+<p>PJ-01 hanya mengikat Rak Keliling dan penerbit yang diwakili Bu Marlina. Yusuf menawarkan isi yang sama kepada penerbit lain. Untuk mereka, BR-26 sampai BR-29 berlaku setelah masing-masing menyetujuinya.</p>
+
+<h3 id="d-aturan">Aturan bisnis</h3>
+<div class="scroll"><table>
+<tr><th>No</th><th>Aturan</th><th>Sumber</th><th>Contoh</th></tr>
+<tr><td>BR-26</td><td><b>Hitungan.</b> Stok Titipan dihitung dari eksemplar yang diterima baik, bukan dari surat kiriman.</td><td>Pasal 9</td><td>Surat 600, diterima baik 592: dihitung 592</td></tr>
+<tr><td>BR-27</td><td><b>Syarat.</b> Eksemplar yang kurang atau cacat saat kiriman diperiksa ditanggung penerbit, jadi tidak menambah hak penerbit.</td><td>Pasal 9</td><td>6 tidak ada dan 2 basah</td></tr>
+<tr><td>BR-28</td><td><b>Syarat.</b> Label yang jumlahnya berbeda dari surat dihitung ulang satu kali oleh orang kedua, sebelum ditempeli Label Stok. Hasil hitung ulang yang dipakai.</td><td>Pasal 10</td><td>P-02A langkah 1</td></tr>
+<tr><td>BR-29</td><td><b>Syarat.</b> Hitung fisik dilakukan dua orang secara terpisah, satu hari setelah pameran tutup.</td><td>Pasal 11, Wulan</td><td>P-03 langkah 2 dan 3</td></tr>
+<tr><td>BR-30</td><td><b>Hitungan.</b> Jumlah Label Stok yang dicetak sama dengan jumlah yang diterima baik.</td><td>Wulan</td><td>592, bukan 600</td></tr>
+</table></div>
+<p><b>Pemilik:</b> BR-26 sampai BR-29 Pak Hendra, dan perubahannya membutuhkan persetujuan penerbit. BR-30 Wulan.</p>
+
+<h3 id="d-ubah">Akibatnya di dokumen lain</h3>
+<div class="scroll"><table>
+<tr><th>Dokumen</th><th>Keadaannya sekarang</th></tr>
+<tr><td><a href="14-model-data.html#d-md01">MD-01</a></td><td>Tidak berubah. P-02 dan P-03 menentukan kapan kolomnya diisi, dan oleh siapa.</td></tr>
+<tr><td><a href="13-glosarium.html#d-gl01">GL-01</a></td><td>Tidak berubah</td></tr>
+<tr><td><a href="13-glosarium.html#d-tanya">T7</a></td><td>Masih terbuka. BR-27 hanya mengatur yang terjadi sebelum buku diterima baik.</td></tr>
+</table></div>
+</section>
+
+<section id="kuis"><h2>Kuis</h2>
+<script type="application/json">
+[
+["Ulangan pelajaran 5: sebuah langkah di peta gudang berbunyi \"Cek kiriman\". Apa yang paling perlu diperbaiki?",["Ditambah nama petugas yang bertugas hari itu","Disebut apa yang dicocokkan, dan dengan apa","Diubah menjadi dua langkah, sebelum dan sesudah"],1,"\"Cek\" bisa berarti menghitung kardus, melihat kondisi, atau membaca surat. Setiap orang akan mengecek hal yang berbeda."],
+["Ulangan pelajaran 5: di peta swimlane, sebuah panah menyeberang dari jalur Tim gudang ke jalur Wulan. Apa yang diperiksa di titik itu?",["Apakah yang diserahkan cukup bagi penerimanya","Apakah kedua jalurnya sama lebar di gambar","Apakah Wulan bisa mengerjakan kedua jalurnya"],0,"Panah yang menyeberang berarti pekerjaan pindah tangan. Di situlah informasi paling mudah hilang."],
+["Senin sore ada tiga angka untuk kiriman yang sama: 600, 594, dan 592. Apa penyebabnya?",["Dua dari tiga orang itu salah menghitung bukunya","Kardusnya tertukar dengan kiriman penerbit lain","Mereka menghitung pada titik yang berbeda"],2,"600 dari surat, 594 semua yang ada, dan 592 yang layak dijual. Ketiganya benar untuk pertanyaan yang berbeda."],
+["Mengapa daftar periksa hari Selasa berhasil, tetapi membuat orang menunggu pada hari Rabu?",["Hari Rabu beberapa orang bekerja sekaligus","Hari Rabu kirimannya tidak disertai surat","Hari Rabu daftarnya tertutup kardus"],0,"Daftar bernomor hanya punya satu urutan. Untuk satu orang itu cukup, tetapi untuk beberapa orang ia membuat pekerjaan yang bisa bersamaan menjadi antre."],
+["Di sebuah activity diagram, satu panah masuk ke garis tebal dan tiga panah keluar. Apa artinya?",["Salah satu dari ketiganya dipilih menurut guard","Ketiganya dikerjakan, dengan urutan bebas","Ketiganya dikerjakan berurutan dari kiri"],1,"Itu fork. Semua jalan dikerjakan, dan tidak ada yang harus didahulukan."],
+["Dari fork keluar dua jalan: 15 menit dan 40 menit. Keduanya dikerjakan orang berbeda, lalu bertemu di join. Berapa lama sampai langkah sesudah join bisa dimulai?",["15 menit","40 menit","55 menit"],1,"Join menunggu jalan yang paling lama. Menjumlahkan keduanya hanya benar jika dikerjakan berurutan."],
+["Masih dari soal sebelumnya: kamu hanya bisa mempercepat satu jalan. Mana yang membuat langkah sesudah join mulai lebih awal?",["Jalan 15 menit, karena lebih mudah dipercepat","Yang mana saja, hasilnya akan sama","Jalan 40 menit"],2,"Jalan yang pendek sudah menunggu. Mempercepatnya hanya menambah lama menunggu."],
+["Sebuah keputusan punya jalan [sama] dan [berbeda]. Keduanya masuk ke garis join. Apa yang terjadi?",["Langkah sesudahnya tidak pernah dimulai","Langkah sesudahnya dikerjakan dua kali","Tidak ada masalah, keduanya akan tiba bergantian"],0,"Hanya satu jalan yang dipilih, sedangkan join menunggu keduanya. Penutup yang benar adalah gabungan."],
+["Fork membagi pekerjaan menjadi \"Hitung isi\" dan \"Catat surat\". Keduanya lalu masuk ke gabungan, bukan join, sebelum \"Cocokkan\". Apa akibatnya?",["Mencocokkan menunggu sampai keduanya selesai","Salah satu dari kedua pekerjaan itu dibatalkan","Mencocokkan sudah dimulai saat satu pekerjaan selesai"],2,"Gabungan meneruskan siapa pun yang tiba. Mencocokkan dimulai dengan data setengah, lalu terjadi sekali lagi."],
+["Sebuah keputusan punya guard [di bawah 50] dan [di atas 50]. Apa yang kurang?",["Jalan untuk jumlah tepat 50","Pertanyaan di dalam belah ketupatnya","Garis tebal sesudah kedua jalannya"],0,"Angka 50 tidak punya jalan. Ubah salah satunya menjadi \"50 atau lebih\", atau tambahkan [lainnya]."],
+["Seseorang berkata, \"Sambil menunggu buku dihitung, saya siapkan raknya. Setelah dua-duanya beres, baru disusun.\" Simbol mana yang cocok?",["Keputusan, lalu gabungan","Fork, lalu join","Dua aksi berurutan, lalu akhir"],1,"\"Sambil\" berarti keduanya dikerjakan. \"Setelah dua-duanya beres\" berarti saling menunggu."],
+["Di P-02, langkah 3 dan 4 digambar bersamaan. Hari ini hanya Wulan yang ada di gudang. Apa yang ia lakukan?",["Mengerjakan keduanya bergantian, urutannya bebas","Menunda kiriman sampai orang lain datang","Melewati langkah 4, karena tidak bisa bersamaan"],0,"Bersamaan berarti boleh dalam urutan apa pun. Langkah 5 tetap menunggu keduanya selesai."],
+["Lihat P-02. Sistem mati sejak pagi, dan tim gudang sudah selesai menghitung. Langkah apa yang belum boleh dimulai?",["Langkah 3, karena hasilnya belum bisa dicatat di sistem","Langkah 2, karena tanda terimanya ada di sistem","Langkah 5, karena surat kirimannya belum tercatat"],2,"Join sebelum langkah 5 menunggu langkah 3 dan 4. Penghitungan tidak membutuhkan sistem."],
+["Mengapa lembar hitung di P-02 langkah 3 tidak memuat jumlah dari surat kiriman?",["Jumlah di surat sering salah ketik, jadi membingungkan","Supaya yang dihitung bukunya, bukan mengikuti suratnya","Supaya lembarnya cukup satu halaman untuk semua label"],1,"Orang yang sudah tahu angka 25 cenderung berhenti di 25. Perbandingannya dilakukan di langkah 5."],
+["Di diagram, kotak bersudut tajam berisi \"Lembar hitung [ditandatangani]\". Apa arti kurung sikunya?",["Keadaan lembar itu saat berpindah","Syarat supaya jalan itu dipilih","Nama orang yang menandatanganinya"],0,"Di dalam benda, kurung siku menunjukkan keadaan. Di samping panah, kurung siku adalah guard."],
+["Label dicetak sesudah langkah 7 mengisi diterima baik. Setelah semua buku ditempeli, masih ada tiga stiker. Dugaan mana yang paling masuk akal?",["Penerbit mengirim tiga eksemplar lebih sedikit","Tiga buku yang cacat belum dikembalikan","Ada tiga buku yang terlewat ditempeli"],2,"Jumlah label sama dengan jumlah buku yang baik. Yang kurang dan cacat sudah tidak ikut dicetak."],
+["Surat kiriman 80, yang ada di kardus 78, dan 3 di antaranya basah. Berapa yang diisi di diterima_baik?",["75","77","78"],0,"Yang layak dijual: 78 - 3 = 75. Dua yang tidak ada dan tiga yang basah tidak termasuk diterima baik."],
+["Di daftar hari Selasa tertulis, \"Jika berbeda dari surat, bereskan dulu.\" Apa kelemahan utamanya?",["Kalimatnya terlalu pendek untuk ditempel di dinding","Tidak jelas siapa berbuat apa, dan kapan berhenti","Perbedaan seperti itu hampir tidak pernah terjadi"],1,"Hari Rabu, tiga orang membereskannya dengan tiga cara. P-02A menyebut pelaku, batas, catatan, dan langkah sesudahnya."],
+["Yusuf bertanya siapa yang menanggung buku yang kurang saat tiba. Mengapa kamu tidak cukup menanyakannya kepada Wulan?",["Wulan tidak hadir saat kirimannya dihitung","Hal itu juga memerlukan persetujuan penerbit","Yang memiliki diagramnya adalah Raka"],1,"Jawabannya mengubah isi perjanjian. Menurut PJ-01 pasal 8, perubahan harus disetujui kedua pihak."],
+["Diagrammu punya 18 aksi. Bagian mana yang paling tepat dipindahkan ke diagram sendiri?",["Sepuluh langkah pertama, supaya jumlahnya seimbang","Salah satu cabang di antara fork dan join","Penanganan judul tanpa ISBN, yang keluar di satu titik"],2,"Bagian dengan satu pintu masuk dan satu pintu keluar bisa diganti satu aksi. Memotong di tengah fork menyembunyikan siapa menunggu siapa."],
+["Di P-03, wakil penerbit tidak datang. Apa yang berubah di diagramnya?",["Tidak ada, perannya diisi orang lain","Langkah 3 dan join sesudahnya dihapus","Jalurnya diganti dengan nama Wulan"],0,"Jalurnya bernama Penghitung kedua, yaitu peran. BR-29 tetap meminta dua orang yang menghitung terpisah."],
+["Mengapa kedua penghitung di P-03 bekerja terpisah, lalu membandingkan hasilnya?",["Supaya pekerjaannya selesai dalam separuh waktu","Supaya masing-masing cukup menghitung separuh buku","Supaya salah hitung terlihat sebagai perbedaan"],2,"Setiap buku justru dihitung dua kali. Yang didapat adalah keyakinan, bukan kecepatan."],
+["Sebuah fork punya dua cabang. Di ujung salah satunya ada simbol akhir, yaitu bulatan di dalam lingkaran. Apa risikonya?",["Cabang satunya ikut berhenti sebelum selesai","Cabang itu kembali ke awal dan berulang","Cabang satunya dikerjakan dua kali"],0,"Simbol akhir menghentikan seluruh pekerjaan. Satukan kedua cabang dengan join dulu, atau pakai flow final."],
+["Perusahaanmu memetakan pertukaran pesan antara tiga perusahaan, dengan banyak batas waktu. Semua orang di sana sudah mengenal ketiga notasi. Mana yang paling cocok?",["Flowchart, karena paling sedikit simbolnya","BPMN, karena punya pool dan message flow","Activity diagram, karena punya fork dan join"],1,"BPMN membedakan urutan kerja di dalam perusahaan dari pesan antarperusahaan, dan punya simbol untuk waktu."]
+]
+</script>
+</section>
+
+<section id="sumber"><h2>Sumber dan lanjutan</h2>
+<ul>
+<li><a href="https://www.visual-paradigm.com/guide/uml-unified-modeling-language/what-is-activity-diagram/">Visual Paradigm, What is Activity Diagram</a> (bahasa Inggris, dari pembuat alat). Mulai dari sini: simbolnya, partisi, dan beberapa contoh.</li>
+<li><a href="https://www.uml-diagrams.org/activity-diagrams-controls.html">uml-diagrams.org, Activity Diagram Controls</a> (bahasa Inggris). Keputusan, gabungan, fork, join, dan dua jenis akhir, satu per satu.</li>
+<li><a href="https://guides.visual-paradigm.com/activity-diagram-vs-flowchart-vs-bpmn/">Visual Paradigm, Activity Diagram vs Flowchart vs BPMN</a> (bahasa Inggris, dari pembuat alat). Kapan memilih yang mana.</li>
+<li><a href="https://www.omg.org/spec/UML/2.5.1/">OMG, spesifikasi UML 2.5.1</a> (bahasa Inggris, teknis). Aturan resminya ada di bab 15. Buka hanya jika perlu memastikan arti sebuah simbol.</li>
+</ul>
+<p>Langkah menerima kiriman dan hitung fisik di halaman ini kami susun sendiri untuk cerita ini, bukan standar industri.</p>
+<p>Berikutnya, pameran sudah tutup dan P-03 dijalankan. Hasil hitungnya tidak sama dengan catatan di sistem. Lanjut ke <a href="../index.html#p16">SQL untuk mencocokkan stok</a>.</p>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+<nav class="pager" aria-label="Pindah pelajaran">
+<a href="14-model-data.html"><span>Sebelumnya</span>14. Model data (ERD)</a>
+<a href="../index.html#p16"><span>Berikutnya</span>16. SQL untuk mencocokkan stok</a>
+</nav>
+</div>
+</article>
+</body>
+</html>
