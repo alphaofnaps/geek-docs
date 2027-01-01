@@ -1,0 +1,553 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>9. User story dan acceptance criteria: kapan sebuah pekerjaan selesai</title>
+<link rel="stylesheet" href="../../assets/site.css">
+<script src="../../assets/site.js"></script>
+</head>
+<body>
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Babak 1: Kasir satu pameran · Pelajaran 9</div>
+<h1>User story dan acceptance criteria: kapan sebuah pekerjaan selesai</h1>
+<p class="meta">Prasyarat: <a href="06-batas-sistem-dan-use-case.html">6. Batas sistem dan use case</a>, <a href="07-aturan-bisnis.html">7. Aturan bisnis</a></p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="kasus"><h2>Kasus</h2>
+<p>Tahun ke-1, Selasa, sepuluh hari sebelum pameran kampus. Layar kasir disepakati kemarin. Supaya Raka bisa mulai, kamu memberinya daftar pekerjaan:</p>
+<ol>
+<li>Layar jual buku</li>
+<li>Pembatalan</li>
+<li>Tutup kas</li>
+</ol>
+<p>Raka menunjuk baris kedua.</p>
+<ul class="talk">
+<li><b>Raka</b><span>Kasir menekan Batalkan, lalu penjualannya batal. Kalau mejanya sudah tutup kas, bagaimana?</span></li>
+<li><b>Kamu</b><span>Ditolak. Ada di BR-09.</span></li>
+<li><b>Raka</b><span>Kalau bayarnya QRIS?</span></li>
+<li><b>Kamu</b><span>Yusuf yang mengembalikan uangnya. Itu BR-11.</span></li>
+<li><b>Raka</b><span>Kalau pembatalannya gagal dicatat, tetapi kasir sudah telanjur mengembalikan uang?</span></li>
+<li><b>Wulan</b><span>Nah, itu. Kasir saya harus bagaimana?</span></li>
+</ul>
+<p>Dua jawaban pertama sudah ada, tetapi tersebar di use case, aturan, dan layar. Jawaban ketiga belum ada di mana pun. Jika Raka tidak bertanya, ia akan menebaknya. Jika ia selalu bertanya, pekerjaannya sering berhenti.</p>
+<p>Tugasmu membagi POS menjadi pekerjaan kecil, lalu menulis untuk setiap pekerjaan: siapa yang membutuhkannya, untuk apa, dan apa yang harus terlihat supaya disebut selesai. Termasuk jawaban atas "kalau tidak, bagaimana?"</p>
+</section>
+
+<section id="pilihan"><h2>Pilihan yang tersedia</h2>
+<p>Pekerjaan untuk developer bisa ditulis dengan beberapa cara. Baris hijau adalah pilihan ideal untuk kasus ini.</p>
+<div class="scroll"><table>
+<tr><th>Pilihan</th><th>Alasan dipilih</th><th>Konsekuensi</th><th>Di kasus ini</th></tr>
+<tr><td><b>Judul tugas saja</b></td><td>Selesai ditulis dalam semenit</td><td>Tujuan dan batasnya hanya ada di kepala penulisnya</td><td>Sudah dicoba di Kasus: setiap baris menimbulkan pertanyaan</td></tr>
+<tr><td><b>User story tanpa kriteria</b></td><td>Pemakai dan tujuannya terlihat, dan percakapan dimulai dari situ</td><td>Setiap orang punya arti "selesai" sendiri</td><td>Dicoba pertama, untuk menemukan perbedaannya</td></tr>
+<tr class="ideal"><td><b>User story dengan kriteria yang bisa diuji</b></td><td>Raka tahu kapan berhenti, dan orang lain bisa memeriksa hasilnya</td><td>Kriterianya perlu dibahas bersama, dan dijaga saat aturannya berubah</td><td><b>Pilihan ideal</b>: sebagian besar menyangkut uang, dan waktunya sepuluh hari</td></tr>
+<tr><td><b>Given-When-Then untuk semuanya</b></td><td>Bentuknya seragam, dan bisa dijalankan oleh alat uji otomatis</td><td>Kalimatnya panjang untuk hal yang sederhana, jadi yang penting tenggelam</td><td>Dipakai untuk beberapa kriteria saja, yang keadaan awalnya menentukan hasil</td></tr>
+</table></div>
+<p>Untuk memilih, tanyakan: jika developer salah memahami baris ini, apa akibatnya? Jika hanya salah tulisan, judul yang jelas cukup. Jika uang, catatan, atau antrean terganggu, tulis kriterianya.</p>
+</section>
+
+<section id="coba"><h2>Coba yang termurah dulu</h2>
+<p>Cara paling ringan adalah satu kalimat, lalu satu pertanyaan. Kamu menulis di kertas:</p>
+<p class="note">"Sebagai kasir, saya ingin membatalkan penjualan, agar catatannya benar."</p>
+<p>Lalu kamu meminta Raka dan Wulan menulis sendiri-sendiri: "Apa yang kamu lihat di layar kalau ini sudah selesai?" Waktunya tiga menit.</p>
+<div class="scroll"><table>
+<tr><th></th><th>Raka</th><th>Wulan</th></tr>
+<tr><td><b>Di daftar penjualan</b></td><td>Penjualan itu hilang</td><td>Penjualan itu masih ada, bertanda batal</td></tr>
+<tr><td><b>Uangnya</b></td><td>Tidak ditulis</td><td>Layar menyebut berapa yang harus dikembalikan</td></tr>
+<tr><td><b>Sesudah tutup kas</b></td><td>Tidak ditulis</td><td>Tidak bisa dibatalkan lagi</td></tr>
+</table></div>
+<p>Keduanya setuju pada kalimatnya, tetapi membayangkan hasil yang berbeda. Dalam tiga menit terlihat bahwa baris pertama Raka melanggar BR-12: penjualan yang batal tidak dihapus.</p>
+<p>Untuk perubahan kecil, misalnya mengganti tulisan di tombol, percakapan seperti ini sering cukup. Di kasus ini belum. Ada enam use case dan dua puluh satu aturan, dan orang yang memeriksa hasilnya nanti belum tentu hadir di percakapan ini. Hasil percakapannya harus tertulis.</p>
+<p class="note"><b>Contoh di halaman ini</b>: judul buku, uang, dan jamnya dibuat untuk cerita, memakai aturan dan layar dari pelajaran sebelumnya.</p>
+</section>
+
+<section id="konsep"><h2>Konsep: user story dan acceptance criteria</h2>
+<p><b>User story</b> adalah kalimat pendek tentang satu kebutuhan: siapa yang membutuhkan, apa yang ingin ia lakukan, dan untuk apa. <b>Acceptance criteria</b>, disingkat kriteria di halaman ini, adalah daftar hasil yang harus terlihat supaya story itu diterima sebagai selesai.</p>
+<p>Seperti memesan baju ke penjahit. "Saya butuh kemeja untuk wisuda, agar terlihat rapi" adalah story-nya. "Lengan sampai pergelangan, lima kancing, selesai hari Kamis" adalah kriterianya. Kalimat pertama membantu penjahit memberi saran. Yang kedua membantu kalian sepakat bahwa bajunya sudah jadi.</p>
+
+<h3 id="k-cara">Cara melakukannya: dari use case sampai siap dikerjakan</h3>
+<ol>
+<li><b>Ambil use case</b> yang ada di dalam batas sistem.</li>
+<li><b>Tulis story-nya</b>: siapa, ingin apa, agar apa.</li>
+<li><b>Periksa dengan INVEST</b>, lalu pecah yang terlalu besar.</li>
+<li><b>Tulis kriteria jalur normal</b>, dengan contoh nyata.</li>
+<li><b>Tanyakan "kalau tidak, bagaimana?"</b> untuk mencari batas dan kegagalannya.</li>
+<li><b>Ganti kata yang tidak bisa diuji</b>, dan tunjuk nomor aturannya.</li>
+<li><b>Bahas bersama developer dan orang yang akan memeriksa hasilnya.</b></li>
+<li><b>Masukkan ke daftar pekerjaan</b>, lalu tandai yang sudah siap dan yang masih menunggu.</li>
+</ol>
+
+<h3 id="k-bentuk">Bentuk user story, dan alasannya</h3>
+<p>Bentuk yang paling sering dipakai:</p>
+<p class="note"><b>Sebagai</b> [siapa], <b>saya ingin</b> [melakukan apa], <b>agar</b> [tujuannya].</p>
+<p>Setiap bagiannya menjawab pertanyaan yang berbeda:</p>
+<div class="scroll"><table>
+<tr><th>Bagian</th><th>Gunanya</th><th>Jika dihilangkan atau asal diisi</th></tr>
+<tr><td><b>Sebagai kasir</b></td><td>Mengingatkan siapa yang memakainya, dan dalam keadaan apa</td><td>"Sebagai pengguna" tidak membedakan kasir yang dikejar antrean dari Yusuf yang bekerja pagi hari</td></tr>
+<tr><td><b>saya ingin membatalkan penjualan tunai yang salah catat</b></td><td>Menyebut satu hal yang ingin dilakukan</td><td>Developer membuat sesuatu yang mirip, tetapi bukan yang dibutuhkan</td></tr>
+<tr><td><b>agar jumlah penjualan cocok dengan uang di laci</b></td><td>Menunjukkan kapan kebutuhannya benar-benar terpenuhi</td><td>Tidak ada yang bisa mengusulkan cara yang lebih baik</td></tr>
+</table></div>
+<p>Bagian "agar" paling sering ditulis asal-asalan, padahal paling berguna. Bandingkan:</p>
+<div class="scroll"><table>
+<tr><th>Tujuan yang ditulis</th><th>Penilaian</th></tr>
+<tr><td>"agar penjualannya batal"</td><td>Hanya mengulang keinginannya</td></tr>
+<tr><td>"agar catatannya benar"</td><td>Benar menurut apa?</td></tr>
+<tr><td><b>"agar jumlah penjualan cocok dengan uang di laci"</b></td><td><b>Bisa diperiksa, dan menjelaskan mengapa penjualan batal tidak boleh ikut dijumlahkan</b></td></tr>
+</table></div>
+<p>Jika kamu tidak menemukan tujuannya, tanyakan kepada peminta apakah itu memang dibutuhkan. Jangan mengarangnya supaya kalimatnya lengkap.</p>
+<p>Kalimatnya tidak harus persis begitu. "Kasir membatalkan penjualan tunai yang salah catat, agar..." sama baiknya, selama ketiga isinya ada.</p>
+<p>Tidak semua pekerjaan adalah user story. Memasukkan 300 judul awal ke POS dikerjakan Raka satu kali, tanpa pemakai yang menekan apa pun. Tulis saja sebagai tugas biasa. Memaksanya menjadi "Sebagai developer, saya ingin..." tidak menambah penjelasan.</p>
+
+<h3 id="k-usecase">Bedanya dengan use case</h3>
+<p>Keduanya menyebut pemakai dan tujuan, jadi wajar jika tertukar. Gunanya yang berbeda:</p>
+<div class="scroll"><table>
+<tr><th></th><th>Use case</th><th>User story</th></tr>
+<tr><td><b>Gunanya</b></td><td>Menjelaskan alur lengkap sampai tujuannya tercapai</td><td>Membagi pekerjaan, dan mengingatkan apa yang harus dibicarakan</td></tr>
+<tr><td><b>Panjangnya</b></td><td>Langkah, cabang, kondisi awal dan akhir</td><td>Satu kalimat, ditambah kriterianya</td></tr>
+<tr><td><b>Ukurannya</b></td><td>Satu tujuan utuh, sering terlalu besar untuk dikerjakan sekaligus</td><td>Cukup kecil untuk selesai dalam beberapa hari</td></tr>
+<tr><td><b>Sesudah dibuat</b></td><td>Tetap dipakai untuk memahami alur</td><td>Selesai bersama pekerjaannya. Kriterianya masih berguna untuk pengujian.</td></tr>
+</table></div>
+<p>Di Berkas Proyek, UC-02 Batalkan penjualan menjadi dua story: US-04 untuk tunai dan US-05 untuk QRIS. Cabang use case tidak hilang. Masing-masing menjadi kriteria.</p>
+<p>Apakah keduanya selalu diperlukan? Tidak. Banyak tim hanya memakai story, lalu menambah gambar alur jika langkahnya rumit. Tim lain hanya memakai use case. Di sini use case sudah ada, jadi story cukup menunjuk nomornya tanpa menyalin langkahnya.</p>
+
+<h3 id="k-invest">INVEST: memeriksa mutu sebuah story</h3>
+<p><b>INVEST</b> adalah singkatan dari enam pertanyaan. Pakai sebelum menulis kriteria, supaya kamu tidak merinci story yang salah ukuran.</p>
+<div class="scroll"><table>
+<tr><th>Huruf</th><th>Pertanyaannya</th><th>Belum baik</th><th>Lebih baik</th></tr>
+<tr><td><b>I</b><br>Independent</td><td>Bisakah dikerjakan tanpa menunggu yang lain?</td><td>Daftar buku terjual digabung dengan persetujuan tutup kas</td><td>Dipisah. US-09 bisa selesai walaupun US-07 masih menunggu jawaban.</td></tr>
+<tr><td><b>N</b><br>Negotiable</td><td>Masih bisakah caranya dibicarakan?</td><td>"Saya ingin tombol merah 3 cm di kanan atas"</td><td>"Saya ingin membatalkan penjualan yang salah catat"</td></tr>
+<tr><td><b>V</b><br>Valuable</td><td>Apa gunanya bagi pemakai atau perusahaan?</td><td>"Membuat tabel penjualan"</td><td>"Kasir tahu apakah penjualannya sudah tercatat"</td></tr>
+<tr><td><b>E</b><br>Estimable</td><td>Bisakah developer memperkirakan waktunya?</td><td>"Hanya Wulan yang bisa menyetujui", tanpa cara memastikan orangnya</td><td>Pertanyaannya dicatat, lalu dijawab dulu</td></tr>
+<tr><td><b>S</b><br>Small</td><td>Bisakah selesai dalam beberapa hari?</td><td>"Kasir mengurus seluruh penjualan hari itu"</td><td>Menemukan harga, menghitung jumlah, dan mencatat, masing-masing satu story</td></tr>
+<tr><td><b>T</b><br>Testable</td><td>Bisakah orang lain memeriksa selesai atau belum?</td><td>"Pencariannya enak dipakai"</td><td>"Mengetik 'merapi' menampilkan kedua judul yang memuat kata itu"</td></tr>
+</table></div>
+<p>INVEST adalah alat bantu, bukan nilai rapor. Story tidak selalu bisa berdiri sendiri. Penjualan harus bisa dicatat dulu sebelum bisa dibatalkan, jadi US-04 dikerjakan sesudah US-03. Yang perlu dihindari adalah dua story yang saling menunggu.</p>
+<p>N dan T terlihat bertentangan, padahal keduanya mengatur hal yang berbeda. <b>Hasilnya</b> harus pasti, sedangkan <b>caranya</b> boleh dibicarakan. Layar yang sudah disepakati di W-01 tetap dipakai. Jika Raka menemukan cara yang lebih sederhana, ia boleh mengusulkannya, lalu layarnya diperbarui bersama.</p>
+
+<h3 id="k-pecah">Memecah story yang terlalu besar</h3>
+<p>Story yang terlalu besar sering disebut <b>epic</b>. Tandanya: kriterianya belasan, ada kata "dan" di keinginannya, atau developer hanya bisa menjawab "mungkin seminggu". Contohnya:</p>
+<p class="note">"Sebagai kasir, saya ingin menutup kas, agar uang dan penjualan hari itu jelas."</p>
+<p>Ada beberapa tempat untuk memotongnya:</p>
+<div class="scroll"><table>
+<tr><th>Dipotong menurut</th><th>Contoh di POS</th><th>Hasilnya</th></tr>
+<tr><td><b>Langkah alur</b></td><td>Melihat selisih, lalu menyetujui</td><td>US-06 dan US-07</td></tr>
+<tr><td><b>Aturan yang berbeda</b></td><td>Pembatalan tunai dan QRIS, karena uangnya kembali lewat jalan yang berbeda</td><td>US-04 dan US-05</td></tr>
+<tr><td><b>Pemakai</b></td><td>Kasir melihat selisih, Wulan menyetujui</td><td>US-06 dan US-07 juga</td></tr>
+<tr><td><b>Yang sederhana dulu</b></td><td>Menjual satu judul dulu, lalu beberapa judul sekaligus</td><td>Tidak dipakai di sini, karena pembeli sering membawa beberapa judul</td></tr>
+</table></div>
+<p>Setiap potongan harus tetap berguna bagi seseorang. Ujinya: <b>jika hanya potongan ini yang selesai, adakah yang bisa memakainya?</b> US-06 lolos, karena kasir sudah bisa melihat selisih dan mencari sebabnya walaupun persetujuannya masih di kertas.</p>
+<p>Potongan yang paling sering salah adalah menurut bagian teknis: "buat layar tutup kas", "buat database tutup kas". Setelah yang pertama selesai, belum ada yang bisa dipakai. Pembagian seperti itu boleh menjadi tugas kecil Raka di dalam satu story, bukan story tersendiri.</p>
+<p>Hati-hati juga memisahkan jalur gagal ke story lain "untuk nanti". Jika waktunya habis, yang tertinggal justru pengaman untuk uang.</p>
+
+<h3 id="k-kriteria">Acceptance criteria dalam bentuk daftar</h3>
+<p>Bentuk paling sederhana adalah daftar. Setiap baris menyebut satu hasil yang bisa dijawab "ya" atau "tidak". Cara mudah memulainya adalah melengkapi kalimat "Ini selesai jika...".</p>
+<p class="note">"Ini selesai jika penjualan yang batal tetap terlihat di daftar, dengan tulisan batal dan jamnya."</p>
+<div class="scroll"><table>
+<tr><th>Patokan</th><th>Belum baik</th><th>Lebih baik</th></tr>
+<tr><td>Satu baris, satu hasil</td><td>Penjualan batal, uang kembali, dan jumlahnya berubah</td><td>Tiga baris dengan nomor masing-masing</td></tr>
+<tr><td>Hasilnya terlihat dari luar</td><td>Kolom status di database berubah</td><td>Tulisan "Batal, pukul 14.15" muncul di daftar</td></tr>
+<tr><td>Memakai contoh nyata</td><td>Jumlahnya dihitung dengan benar</td><td>Dua buku berlabel Rp48.500 menjadi Rp77.000</td></tr>
+<tr><td>Menyebut keadaan yang penting</td><td>Pembatalan ditolak</td><td>Pembatalan ditolak jika tutup kas meja itu sudah disetujui</td></tr>
+<tr><td>Tidak menentukan cara membuatnya</td><td>Data disimpan dengan tabel sementara</td><td>Tidak ada penjualan yang tercatat setengah</td></tr>
+</table></div>
+<p>Beri setiap baris nomor yang bisa ditunjuk. Di Berkas Proyek, story memakai awalan <b>US</b>, dari <i>user story</i>. Kriterianya ditulis di belakang titik, jadi <b>US-04.2</b> berarti kriteria kedua dari US-04. Seperti nomor aturan, nomor yang dihapus tidak dipakai lagi.</p>
+<p>Berapa banyak? Tidak ada angka baku. Tiga sampai tujuh baris biasanya masih nyaman dibahas. Jika sudah lebih dari sepuluh, periksa lagi apakah story-nya perlu dipecah.</p>
+
+<h3 id="k-jalur">Jalur normal, batas, dan gagal: menjawab "kalau tidak, bagaimana?"</h3>
+<p>Kriteria yang ditulis tergesa-gesa biasanya hanya memuat hari yang lancar. Cari tiga jalur untuk setiap story:</p>
+<div class="scroll"><table>
+<tr><th>Jalur</th><th>Pertanyaannya</th><th>Pembatalan tunai</th></tr>
+<tr><td><b>Normal</b></td><td>Apa hasilnya jika semuanya lancar?</td><td>Penjualan pukul 14.10 bertanda batal, dan Rp77.000 dikembalikan</td></tr>
+<tr><td><b>Batas</b></td><td>Di mana hasilnya berganti? Apa yang terjadi tepat sebelum dan sesudahnya?</td><td>Tutup kas belum disetujui: masih boleh. Sudah disetujui: ditolak.</td></tr>
+<tr><td><b>Gagal</b></td><td>Apa yang terhalang, bagaimana keadaan datanya, dan apa langkah orangnya?</td><td>Pembatalan tidak tercatat: ...</td></tr>
+</table></div>
+<p>Jawabannya jarang perlu dikarang. Datangi dokumen yang sudah ada, satu per satu:</p>
+<div class="scroll"><table>
+<tr><th>Datangi</th><th>Yang dicari</th><th>Contoh yang ditemukan</th></tr>
+<tr><td>Cabang use case</td><td>Jalan lain dan kegagalan</td><td>UC-02 cabang 5a, dibayar dengan QRIS</td></tr>
+<tr><td>Nilai batas di aturan</td><td>Tempat hasilnya berganti</td><td>BR-09, sebelum dan sesudah tutup kas disetujui</td></tr>
+<tr><td>Tabel keputusan</td><td>Setiap baris, termasuk yang jarang</td><td>K4, penjualan dari hari lain</td></tr>
+<tr><td>Keadaan di layar</td><td>Kosong, memuat, gagal, berhasil</td><td>L2 tanpa penjualan hari itu</td></tr>
+</table></div>
+<p>Pertanyaan ketiga Raka tidak terjawab oleh satu pun dokumen itu. UC-02 menyebut langkah 4, "sistem menandai penjualan itu batal", tanpa cabang jika gagal. Ini lubang yang sungguhan, jadi kamu membawanya kepada Yusuf, pemilik aturan pembatalan, bersama Wulan. Mereka memutuskan:</p>
+<ul>
+<li>Penjualannya tetap tercatat, dan layar mengatakan bahwa pembatalannya <b>belum</b> tercatat.</li>
+<li>Uang belum dikembalikan. Kasir mencoba sekali lagi.</li>
+<li>Jika tetap gagal, kasir memanggil Wulan. Wulan menulis pembatalannya di kertas, lalu uangnya dikembalikan. Catatan itu dimasukkan ke POS sebelum tutup kas.</li>
+</ul>
+<p>Urutannya penting: catat dulu, baru uang keluar. Dengan begitu, uang yang keluar selalu punya catatan, entah di POS atau di kertas. Jawaban ini menjadi cabang baru UC-02 dan kriteria US-04.6.</p>
+<p>Kapan berhenti bertanya? Dahulukan yang menyangkut uang, catatan yang hilang, atau antrean yang berhenti. Kejadian yang sangat jarang dan akibatnya kecil cukup dijawab "panggil Wulan".</p>
+<div class="quote"><b>Wulan <span>Kepala operasional</span></b>Kasir sempat membaca satu kalimat, bukan satu paragraf. "Jangan kembalikan uangnya dulu." Itu cukup.</div>
+
+<h3 id="k-gwt">Given-When-Then: saat keadaan awalnya menentukan</h3>
+<p><b>Given-When-Then</b> menulis satu kriteria sebagai kejadian kecil dengan tiga bagian. Dalam bahasa Indonesia: <b>Diketahui, Ketika, Maka</b>.</p>
+<div class="scroll"><table>
+<tr><th>Bagian</th><th>Isinya</th><th>Contoh US-04.4</th></tr>
+<tr><td><b>Diketahui</b><br>Given</td><td>Keadaan sebelum kejadian</td><td>Penjualan tunai Rp77.000 tercatat pukul 14.10 di Meja 1, <b>dan</b> tutup kas Meja 1 hari itu sudah disetujui</td></tr>
+<tr><td><b>Ketika</b><br>When</td><td>Satu kejadian atau tindakan</td><td>Kasir mencoba membatalkan penjualan itu</td></tr>
+<tr><td><b>Maka</b><br>Then</td><td>Hasil yang bisa dilihat</td><td>Layar menolak dan menyuruh menghubungi Yusuf, <b>dan</b> penjualannya tetap tercatat</td></tr>
+</table></div>
+<p>Kata "dan" (<i>And</i>) dipakai untuk menambah keadaan atau hasil. Cara menulisnya:</p>
+<ul>
+<li><b>Satu "Ketika".</b> Jika ada dua kejadian, tulis dua contoh. Kalau tidak, saat gagal kamu tidak tahu kejadian mana penyebabnya.</li>
+<li><b>"Diketahui" adalah keadaan, bukan langkah.</b> "Tutup kas sudah disetujui", bukan "Wulan membuka layar, lalu menekan Setujui".</li>
+<li><b>"Maka" harus terlihat</b> oleh pemakai atau sistem lain. Isi database tidak terlihat oleh kasir.</li>
+<li><b>Pakai angka dan jam yang nyata</b>, supaya hasilnya bisa dicocokkan.</li>
+</ul>
+<p>Jika langkahnya sama dan hanya angkanya yang berbeda, jangan menyalin kalimatnya. Tulis satu kali, lalu beri tabel contoh:</p>
+<p class="note"><b>Diketahui</b> hari pertama pameran dan sebuah buku dengan <i>harga label</i>. <b>Ketika</b> kasir memilih satu buku itu. <b>Maka</b> jumlah yang dibayar adalah <i>harga diskon</i>.</p>
+<div class="scroll"><table>
+<tr><th>Harga label</th><th>Harga diskon</th><th>Yang diuji</th></tr>
+<tr><td>Rp85.000</td><td>Rp68.000</td><td>Tidak perlu dibulatkan</td></tr>
+<tr><td>Rp62.000</td><td>Rp49.500</td><td>Turun paling sedikit</td></tr>
+<tr><td>Rp30.500</td><td>Rp24.000</td><td>Turun paling banyak</td></tr>
+</table></div>
+<p>Kapan memakai daftar, dan kapan Given-When-Then?</p>
+<div class="scroll"><table>
+<tr><th>Keadaannya</th><th>Bentuk yang cocok</th></tr>
+<tr><td>Hasilnya selalu sama, misalnya "harga label dan harga diskon tampil"</td><td>Daftar</td></tr>
+<tr><td>Tindakan yang sama memberi hasil berbeda, tergantung keadaan awalnya</td><td>Given-When-Then</td></tr>
+<tr><td>Hitungan dengan banyak angka</td><td>Satu kalimat dan tabel contoh</td></tr>
+</table></div>
+<p>Kamu mungkin mendengar nama <b>Gherkin</b>. Itu aturan penulisan Given-When-Then yang bisa dibaca alat seperti Cucumber, sehingga contohnya dijalankan otomatis. Kamu tidak perlu alat itu untuk memakai bentuknya. Kalimat yang jelas sudah berguna bagi orang.</p>
+
+<h3 id="k-kata">Kata yang tidak bisa diuji</h3>
+<p>Ada kata yang membuat semua orang mengangguk, karena masing-masing mengisi artinya sendiri. Cara menemukannya: <b>mungkinkah dua orang melihat hasil yang sama, lalu satu berkata "sudah" dan yang lain "belum"?</b></p>
+<div class="scroll"><table>
+<tr><th>Kata</th><th>Yang ditanyakan</th><th>Kalimat penggantinya</th></tr>
+<tr><td><b>Cepat</b></td><td>Berapa lama, untuk pekerjaan apa, diukur bagaimana?</td><td>Rata-rata satu transaksi di jam ramai hari pertama paling lama 120 detik (C-01 nomor 9)</td></tr>
+<tr><td><b>Mudah</b></td><td>Siapa yang harus bisa, tanpa bantuan apa?</td><td>Kasir yang baru pertama melihat layarnya mencatat tiga buku tanpa bertanya</td></tr>
+<tr><td><b>Benar, sesuai</b></td><td>Sesuai dengan apa?</td><td>Sesuai BR-03: label Rp30.500 menjadi Rp24.000</td></tr>
+<tr><td><b>Segera, langsung</b></td><td>Kapan paling lambat, atau sesudah kejadian apa?</td><td>Sebelum pembeli berikutnya dicatat</td></tr>
+<tr><td><b>Semua, selalu</b></td><td>Termasuk yang mana saja?</td><td>Semua penjualan Meja 1 hari itu, termasuk yang batal</td></tr>
+<tr><td><b>Jika perlu, biasanya</b></td><td>Siapa yang menilai, dan dengan syarat apa?</td><td>Jika ada selisih, keterangannya wajib diisi</td></tr>
+<tr><td><b>Aman</b></td><td>Aman dari siapa, dan dari kejadian apa?</td><td>Yang bisa dipilih sebagai penyetuju hanya Wulan dan penggantinya hari itu</td></tr>
+<tr><td><b>Dan sebagainya, dll.</b></td><td>Apa lagi yang dimaksud?</td><td>Tulis daftarnya sampai habis</td></tr>
+</table></div>
+<p>Kata-kata itu tidak dilarang dalam percakapan. "Harus cepat" adalah awal yang baik dari Wulan. Tugasmu melanjutkan dengan "secepat apa supaya antreannya tidak memanjang?"</p>
+<p>Angkanya pun harus punya asal. Target 120 detik berasal dari pengamatan di bazar. Jangan menulis "paling lama 2 detik" hanya supaya kalimatnya terlihat bisa diuji. Target kecepatan satu transaksi juga bukan milik satu story, karena merupakan hasil beberapa story bersama pekerjaan tangan kasir. Ukuran seperti itu dibahas di <a href="../index.html#p18">Kebutuhan nonfungsional</a>.</p>
+
+<h3 id="k-aturan">Menghubungkan kriteria ke nomor aturan</h3>
+<p>Aturan dan kriteria saling melengkapi. <b>Aturan</b> menyebut ketentuannya untuk semua keadaan. <b>Kriteria</b> menyebut satu contoh yang bisa dilihat. Tulis nomor aturannya di ujung kriteria:</p>
+<div class="scroll"><table>
+<tr><th>Kriteria</th><th>Penilaian</th></tr>
+<tr><td>"Jumlahnya sesuai diskon"</td><td>Tidak bisa diuji, dan aturannya tidak ditunjuk</td></tr>
+<tr><td>"Diskon 20% dari harga label, dibulatkan ke bawah ke Rp500, lalu dijumlahkan"</td><td>Menyalin tiga aturan. Saat salah satunya berubah, salinan ini tertinggal.</td></tr>
+<tr><td><b>"2 buku berlabel Rp48.500 dan 1 berlabel Rp85.000: jumlahnya Rp145.000 (BR-02 sampai BR-04)"</b></td><td><b>Bisa diperiksa, dan asalnya jelas</b></td></tr>
+</table></div>
+<p>Jika Pak Hendra mengubah persennya, cari "BR-01" dan "BR-02" di daftar story. Kriteria yang contohnya harus dihitung ulang langsung ketemu.</p>
+<p>Sesudah semua story ditulis, periksa dari dua arah:</p>
+<ol>
+<li><b>Dari aturan ke kriteria.</b> Adakah aturan yang tidak diperiksa oleh kriteria mana pun?</li>
+<li><b>Dari kriteria ke aturan.</b> Adakah kriteria yang tidak punya asal? Mungkin kamu baru saja membuat aturan tanpa pemilik.</li>
+</ol>
+<p>Arah pertama menemukan tiga aturan tanpa kriteria: BR-16, BR-20, dan BR-21. Ternyata ketiganya memang dijalankan orang, bukan POS. Wulan menunjuk pengganti setiap pagi, lalu Yusuf bertanya dan memberi kabar. Jadi tulis "dikerjakan orang", supaya pembaca tahu aturannya tidak terlupa. Hasil lengkapnya ada di <a href="#d-lacak">Dokumen</a>.</p>
+<p>Satu aturan lagi sempat menggantung. BR-11 bergantung pada asumsi bahwa uang QRIS bisa dikembalikan lewat penyedianya, dan Yusuf berjanji memastikannya paling lambat Senin. Kabarnya datang tepat waktu: <b>penyedianya memastikan bahwa Yusuf bisa mengembalikan uangnya lewat layanan mereka.</b> Asumsinya ditutup, BR-11 tetap, dan US-05 bisa ditulis tanpa syarat.</p>
+<div class="quote"><b>Yusuf <span>Keuangan</span></b>Sudah saya tanyakan, dan jawabannya tertulis. Bisa dikembalikan, dan saya yang melakukannya.</div>
+<p class="note">Kepastian itu hanya untuk penyedia di cerita ini. Di pekerjaan, tanyakan langsung kepada penyedia yang dipakai perusahaanmu, karena layanannya bisa berbeda.</p>
+
+<h3 id="k-siap">Definition of Ready dan Definition of Done</h3>
+<p>Keduanya adalah daftar periksa yang disepakati tim, dan berlaku untuk <b>semua</b> story. <b>Definition of Ready</b> menjawab "sudah bolehkah mulai dikerjakan?" <b>Definition of Done</b> menjawab "sudah bolehkah disebut selesai?"</p>
+<div class="scroll"><table>
+<tr><th></th><th>Acceptance criteria</th><th>Definition of Ready</th><th>Definition of Done</th></tr>
+<tr><td><b>Berlaku untuk</b></td><td>Satu story</td><td>Semua story</td><td>Semua story</td></tr>
+<tr><td><b>Diperiksa</b></td><td>Saat hasilnya dicoba</td><td>Sebelum mulai</td><td>Sebelum disebut selesai</td></tr>
+<tr><td><b>Contoh</b></td><td>Penjualan batal tetap terlihat</td><td>Tidak ada pertanyaan yang menghalangi</td><td>Dicoba oleh orang selain pembuatnya</td></tr>
+</table></div>
+<p>Tim kecil kita menyepakati ini:</p>
+<div class="scroll"><table>
+<tr><th>Siap dikerjakan</th><th>Selesai</th></tr>
+<tr><td>Pemakai dan tujuannya jelas</td><td>Semua kriterianya dicoba, dan hasilnya sesuai</td></tr>
+<tr><td>Kriteria normal, batas, dan gagal sudah dibahas</td><td>Dicoba oleh orang selain Raka</td></tr>
+<tr><td>Nomor aturan dan layarnya ditunjuk</td><td>Dicoba di laptop yang dipakai di meja kasir</td></tr>
+<tr><td>Tidak ada pertanyaan terbuka yang menghalangi</td><td>Story yang selesai lebih dulu masih berjalan</td></tr>
+<tr><td>Raka bisa menyebut perkiraan waktunya</td><td>Perubahan yang disepakati di tengah jalan sudah ditulis di dokumennya</td></tr>
+</table></div>
+<p>Terapkan pada US-07, menyetujui tutup kas. Pertanyaan T4 belum terjawab: bagaimana POS memastikan yang menekan Setujui memang Wulan atau penggantinya? Enam kriterianya sudah jelas, tetapi satu belum bisa ditulis. Jadi US-07 <b>belum siap</b>. Tulis penghalangnya, siapa yang menjawab, dan kapan. Raka mengerjakan story lain dulu.</p>
+<p>Jangan menjadikan "siap" sebagai alasan untuk menunggu semuanya sempurna. Pertanyaan kecil yang tidak mengubah pekerjaan boleh dijawab sambil jalan. Yang ditahan hanya pertanyaan yang jawabannya bisa membuat pekerjaan diulang.</p>
+<p>Di Scrum, Definition of Done adalah bagian resmi dari panduannya. Definition of Ready tidak ada di panduan itu, tetapi banyak tim memakainya.</p>
+
+<h3 id="k-jira">Menuliskannya di alat seperti Jira</h3>
+<p>Di banyak perusahaan, story menjadi satu <b>tiket</b>, yaitu catatan pekerjaan di alat seperti Jira, Trello, atau Azure DevOps. Dokumentasi Jira sekarang menyebutnya <i>work item</i>, dulu <i>issue</i>. Nama isiannya berbeda di tiap alat, tetapi isinya mirip:</p>
+<div class="scroll"><table>
+<tr><th>Isian</th><th>Yang ditulis</th><th>Contoh</th></tr>
+<tr><td><b>Work type</b> (jenis)</td><td>Story, Task, Bug, atau Epic</td><td>Story</td></tr>
+<tr><td><b>Summary</b> (judul)</td><td>Nomor dan hasilnya, cukup pendek untuk dibaca di papan</td><td>US-04 Batalkan penjualan tunai</td></tr>
+<tr><td><b>Description</b> (uraian)</td><td>Kalimat story, kriteria bernomor, dan tautan ke dokumennya</td><td>Sebagai kasir... US-04.1 sampai US-04.7. Lihat UC-02, L2, L3.</td></tr>
+<tr><td><b>Parent</b> (induk)</td><td>Epic yang menaunginya</td><td>Pembatalan</td></tr>
+<tr><td><b>Status</b></td><td>Keadaan pekerjaannya sekarang</td><td>Siap dikerjakan</td></tr>
+<tr><td><b>Tautan antartiket</b></td><td>Tiket yang harus selesai dulu</td><td>Sesudah US-03</td></tr>
+<tr><td><b>Komentar</b></td><td>Pertanyaan dan jawabannya. Keputusannya dipindah ke uraian.</td><td>"Kalau gagal dicatat? Lihat US-04.6."</td></tr>
+</table></div>
+<p>Alat itu memberi nomornya sendiri, misalnya POS-31. Simpan juga nomor US-04 di judul, karena dokumen lain menunjuk nomor itu.</p>
+<p>Dua kebiasaan yang sering menimbulkan masalah: keputusan hanya ada di komentar ke-14, dan aturan disalin utuh ke setiap tiket. Uraian harus selalu memuat yang terbaru, dan aturannya cukup ditunjuk. Jira juga punya <b>subtask</b>, yaitu pecahan pekerjaan di bawah satu tiket. Biarkan developer yang membuatnya jika ia membutuhkannya.</p>
+<p>Untuk tim lima orang, lembar bersama dengan kolom yang sama sudah cukup. Alatnya boleh menyusul saat orangnya bertambah.</p>
+
+<h3 id="k-bahas">Membahasnya dengan developer dan penguji</h3>
+<p>Story yang dikirim lewat chat tanpa dibahas hanya memindahkan tebakan. Percakapannya butuh tiga sudut pandang:</p>
+<div class="scroll"><table>
+<tr><th>Siapa</th><th>Yang dijaga</th><th>Pertanyaan khasnya</th></tr>
+<tr><td><b>Analis</b></td><td>Kebutuhan dan aturannya</td><td>"Masalah siapa yang selesai?"</td></tr>
+<tr><td><b>Developer</b></td><td>Cara membuat dan waktunya</td><td>"Kalau tidak, bagaimana?"</td></tr>
+<tr><td><b>Penguji</b></td><td>Cara membuktikannya</td><td>"Apa yang saya lihat kalau ini salah?"</td></tr>
+</table></div>
+<p>Rak Keliling belum punya penguji khusus. Wulan mengisi tempat itu, karena kasirnya yang akan memakai hasilnya. Selasa siang kalian bertiga duduk selama 45 menit:</p>
+<ol>
+<li><b>Bacakan kalimat story dan tujuannya.</b> Tanyakan apakah tujuannya masih benar.</li>
+<li><b>Minta Raka menceritakan kembali</b> apa yang akan ia buat. Jangan kamu yang menjelaskan semuanya.</li>
+<li><b>Untuk setiap kriteria, tanyakan "Bagaimana kamu memeriksanya?"</b> Jika tidak ada jawaban, kalimatnya belum bisa diuji.</li>
+<li><b>Giliran "kalau tidak, bagaimana?"</b> Catat jawabannya, atau catat sebagai pertanyaan.</li>
+<li><b>Tandai siap atau belum</b>, lalu minta perkiraan Raka.</li>
+</ol>
+<p>Ini sebagian pertanyaan Raka dan tempat jawabannya:</p>
+<div class="scroll"><table>
+<tr><th>"Kalau tidak, bagaimana?"</th><th>Jawabannya</th><th>Menjadi</th></tr>
+<tr><td>Kalau tombol bayar ditekan dua kali?</td><td>Sudah ada di L1: tombolnya mati selama mencatat</td><td>US-03.4</td></tr>
+<tr><td>Kalau uang tunainya nol?</td><td>Sudah ada di L4: 0 boleh, kosong tidak</td><td>US-06.4</td></tr>
+<tr><td>Kalau pembatalannya gagal dicatat?</td><td>Baru diputuskan Yusuf dan Wulan hari ini</td><td>US-04.6, UC-02 cabang 4a</td></tr>
+<tr><td>Kalau yang menekan Setujui bukan Wulan?</td><td>Belum ada</td><td>T4, menghalangi US-07</td></tr>
+</table></div>
+<p>Hanya satu dari empat yang tetap terbuka. Dua sudah terjawab oleh dokumen lama, dan satu diputuskan hari itu juga.</p>
+<div class="quote"><b>Raka <span>Developer</span></b>Perkiraan saya tidak berubah, tetap 9,5 hari. Bedanya, sekarang saya tahu kapan boleh berhenti.</div>
+
+<h3 id="k-lanjut">Dipakai untuk apa sesudahnya</h3>
+<div class="scroll"><table>
+<tr><th>Hasil</th><th>Dipakai oleh</th><th>Untuk</th></tr>
+<tr><td>Story yang sudah siap</td><td>Raka</td><td>Memilih pekerjaan berikutnya dan mengetahui kapan selesai</td></tr>
+<tr><td>Kriteria bernomor</td><td>Wulan dan kasir</td><td>Menjadi skenario di <a href="../index.html#p11">Uji terima</a></td></tr>
+<tr><td>Semua story dan tabel pelacakannya</td><td>Semua pihak</td><td>Dirangkai dengan use case, aturan, dan layar di <a href="../index.html#p10">Menulis spesifikasi</a></td></tr>
+<tr><td>Story yang masih menunggu</td><td>Wulan dan Raka</td><td>Menjawab T4 sebelum spesifikasi disepakati</td></tr>
+</table></div>
+<p>Saat permintaan lebih banyak daripada waktunya, story juga menjadi satuan untuk memilih urutan. Caranya dibahas di <a href="../index.html#p21">Prioritas dan perubahan kebutuhan</a>.</p>
+
+<h3 id="k-salah">Kesalahan umum pada story dan kriteria</h3>
+<div class="scroll"><table>
+<tr><th>Kesalahan</th><th>Akibatnya</th><th>Perbaikannya</th></tr>
+<tr><td>"Sebagai sistem" atau "Sebagai developer"</td><td>Tidak terlihat siapa yang terbantu</td><td>Cari pemakainya, atau tulis sebagai tugas biasa</td></tr>
+<tr><td>Tujuannya hanya mengulang keinginannya</td><td>Tidak ada pegangan saat caranya harus diubah</td><td>Tanyakan, "Kalau ini ada, apa yang menjadi lebih baik?"</td></tr>
+<tr><td>Kriteria hanya untuk hari yang lancar</td><td>Developer menebak batas dan kegagalannya</td><td>Cari tiga jalur di setiap story</td></tr>
+<tr><td>Story dipecah menjadi layar dan database</td><td>Banyak yang "selesai", tetapi belum ada yang bisa dipakai</td><td>Potong menurut langkah, aturan, atau pemakai</td></tr>
+<tr><td>Kriteria menyalin isi aturan</td><td>Dua versi aturan yang lama-lama berbeda</td><td>Tulis contohnya, lalu tunjuk nomornya</td></tr>
+<tr><td>Pertanyaan terbuka diisi dengan dugaan</td><td>Dugaan itu dibuat menjadi kode tanpa pemilik</td><td>Tandai terhalang, sebut siapa yang menjawab</td></tr>
+<tr><td>Kriteria ditambah setelah pekerjaannya selesai</td><td>"Selesai" tidak pernah berarti selesai</td><td>Buat story baru, lalu bahas urutannya</td></tr>
+</table></div>
+</section>
+
+<section id="dokumen"><h2>Dokumen: user story POS versi pertama</h2>
+<p>Semua story di bawah ini <b>BARU</b>, dibahas hari Selasa oleh kamu, Raka, dan Wulan. Nomor di kolom Asal menunjuk <a href="06-batas-sistem-dan-use-case.html#dokumen">B-01 dan use case</a>, <a href="07-aturan-bisnis.html#dokumen">aturan BR</a>, serta <a href="08-wireframe.html#dokumen">layar di W-01</a>.</p>
+<h3 id="d-daftar">Daftar story</h3>
+<div class="scroll"><table>
+<tr><th>No</th><th>Story</th><th>Dari</th><th>B-01</th><th>Keadaan</th></tr>
+<tr><td>US-01</td><td>Temukan harga buku</td><td>UC-01</td><td>1</td><td>Siap</td></tr>
+<tr><td>US-02</td><td>Hitung jumlah yang dibayar</td><td>UC-01</td><td>1, 12</td><td>Siap</td></tr>
+<tr><td>US-03</td><td>Catat penjualan</td><td>UC-01</td><td>1</td><td>Siap</td></tr>
+<tr><td>US-04</td><td>Batalkan penjualan tunai</td><td>UC-02</td><td>2</td><td>Siap</td></tr>
+<tr><td>US-05</td><td>Batalkan penjualan QRIS</td><td>UC-02</td><td>2</td><td>Siap</td></tr>
+<tr><td>US-06</td><td>Lihat selisih tutup kas</td><td>UC-03</td><td>3</td><td>Siap</td></tr>
+<tr><td>US-07</td><td>Setujui tutup kas</td><td>UC-03</td><td>3</td><td><b>Menunggu T4</b></td></tr>
+<tr><td>US-08</td><td>Tambah buku dan ubah harga</td><td>UC-04</td><td>4</td><td>Siap</td></tr>
+<tr><td>US-09</td><td>Ambil daftar buku terjual</td><td>UC-05</td><td>5</td><td>Siap</td></tr>
+<tr><td>US-10</td><td>Lihat penjualan harian</td><td>UC-06</td><td>6</td><td>Siap</td></tr>
+</table></div>
+<p>Hari kerjanya tetap 9,5 dari 10. Story membagi isi B-01, tidak menambahnya.</p>
+
+<h3 id="d-jual">Jual buku: US-01 sampai US-03</h3>
+<p><b>US-01.</b> Sebagai <b>kasir</b>, saya ingin menemukan harga buku dengan mengetik sebagian judulnya, agar pembeli tidak menunggu saya mencari di daftar cetak.</p>
+<div class="scroll"><table>
+<tr><th>No</th><th>Ini selesai jika</th><th>Asal</th></tr>
+<tr><td>US-01.1</td><td><b>Normal.</b> Mengetik "merapi" menampilkan Kopi di Lereng Merapi dan Merapi dari Dekat</td><td>UC-01 langkah 2, L1 bagian 1</td></tr>
+<tr><td>US-01.2</td><td><b>Normal.</b> Setiap hasil menampilkan kedua harganya, misalnya label Rp48.500 dan harga diskon Rp38.500</td><td>BR-02, BR-03</td></tr>
+<tr><td>US-01.3</td><td><b>Batas.</b> Buku yang dipilih masuk dengan jumlah 1. Jika dikurangi sampai 0, buku itu hilang dari daftar belanja.</td><td>L1 bagian 3</td></tr>
+<tr><td>US-01.4</td><td><b>Gagal.</b> Mengetik "merapy" menampilkan pesan bahwa judulnya tidak ada, dan menyarankan memeriksa ejaan atau memanggil Wulan</td><td>UC-01 cabang 2a, BR-07</td></tr>
+<tr><td>US-01.5</td><td><b>Gagal.</b> Buku tanpa harga label terlihat di hasil, tetapi tidak bisa dipilih</td><td>BR-08, L1 bagian 2</td></tr>
+</table></div>
+<p><b>US-02.</b> Sebagai <b>kasir</b>, saya ingin jumlah yang dibayar dihitung oleh POS, agar kedua meja menyebut jumlah yang sama untuk buku yang sama.</p>
+<div class="scroll"><table>
+<tr><th>No</th><th>Ini selesai jika</th><th>Asal</th></tr>
+<tr><td>US-02.1</td><td><b>Normal.</b> 2 buku berlabel Rp48.500 dan 1 berlabel Rp85.000: jumlahnya Rp145.000</td><td>BR-02 sampai BR-04</td></tr>
+<tr><td>US-02.2</td><td><b>Normal.</b> Dari contoh itu, satu buku berlabel Rp48.500 dikurangi: jumlahnya langsung menjadi Rp106.500</td><td>UC-01 cabang 4a</td></tr>
+<tr><td>US-02.3</td><td><b>Batas.</b> Label Rp85.000, Rp62.000, dan Rp30.500 menjadi Rp68.000, Rp49.500, dan Rp24.000</td><td>BR-03</td></tr>
+<tr><td>US-02.4</td><td><b>Batas.</b> Satu buku berlabel Rp250.000: jumlahnya Rp200.000, tanpa potongan lain</td><td>BR-05</td></tr>
+<tr><td>US-02.5</td><td><b>Batas.</b> Diskon berlaku di hari pertama dan hari ketiga pameran. Sehari sebelumnya dan sehari sesudahnya, jumlahnya memakai harga label.</td><td>BR-01</td></tr>
+<tr><td>US-02.6</td><td><b>Batas.</b> Setelah persen diskonnya diubah, penjualan berikutnya memakai persen baru. Penjualan yang sudah tercatat tidak berubah.</td><td>BR-06</td></tr>
+</table></div>
+<p>US-02 tidak punya jalur gagal sendiri. Buku yang harganya tidak ada sudah ditahan di US-01.5.</p>
+<p><b>US-03.</b> Sebagai <b>kasir</b>, saya ingin tahu apakah penjualannya sudah tercatat, agar saya bisa menyerahkan buku dan melayani pembeli berikutnya tanpa ragu.</p>
+<div class="scroll"><table>
+<tr><th>No</th><th>Ini selesai jika</th><th>Asal</th></tr>
+<tr><td>US-03.1</td><td><b>Normal.</b> Setelah "Tunai diterima" ditekan, layar menulis tercatat beserta jam, jumlah, dan cara bayarnya. Daftar belanja kembali kosong.</td><td>UC-01 langkah 6, L1 bagian 8</td></tr>
+<tr><td>US-03.2</td><td><b>Normal.</b> Setelah "QRIS masuk" ditekan, hasilnya sama, dengan cara bayar QRIS</td><td>UC-01 langkah 5</td></tr>
+<tr><td>US-03.3</td><td><b>Batas.</b> Selama daftar belanja kosong, kedua tombol bayar tidak bisa ditekan</td><td>L1 bagian 6 dan 7</td></tr>
+<tr><td>US-03.4</td><td><b>Batas.</b> Tombol bayar yang ditekan dua kali berturut-turut menghasilkan satu penjualan saja</td><td>L1 bagian 6 dan 7</td></tr>
+<tr><td>US-03.5</td><td><b>Normal.</b> Pembeli tidak jadi membeli: daftar dikosongkan, dan tidak ada yang tercatat</td><td>UC-01 cabang 4b</td></tr>
+<tr><td>US-03.6</td><td><b>Gagal.</b> Jika POS tidak bisa mencatat, layar menulis bahwa penjualannya belum tercatat dan menyuruh menulis nota kertas. Pesan itu tetap ada sampai "Nota sudah ditulis" ditekan.</td><td>UC-01 cabang 6b</td></tr>
+</table></div>
+
+<h3 id="d-batal">Batalkan penjualan: US-04 dan US-05</h3>
+<p><b>US-04.</b> Sebagai <b>kasir</b>, saya ingin membatalkan penjualan tunai yang salah catat, agar jumlah penjualan cocok dengan uang di laci.</p>
+<div class="scroll"><table>
+<tr><th>No</th><th>Ini selesai jika</th><th>Asal</th></tr>
+<tr><td>US-04.1</td><td><b>Normal.</b> Penjualan tunai Rp77.000 pukul 14.10 dibatalkan pukul 14.15. Layar menyuruh mengembalikan Rp77.000 dari laci. Penjualannya tetap terlihat, dengan tulisan batal dan jamnya.</td><td>BR-10 sampai BR-12, L2 dan L3</td></tr>
+<tr><td>US-04.2</td><td><b>Normal.</b> Sesudah itu satu buku Rp38.500 dicatat. Dari kedua penjualan itu, yang dijumlahkan hanya Rp38.500.</td><td>BR-13</td></tr>
+<tr><td>US-04.3</td><td><b>Batas.</b> Hasil tutup kas sudah dilihat, tetapi belum disetujui: pembatalan masih bisa</td><td>BR-09</td></tr>
+<tr><td>US-04.4</td><td><b>Batas.</b> Tutup kas sudah disetujui: pembatalan ditolak, layar menyebut Yusuf, dan penjualannya tetap tercatat</td><td>BR-09, BR-14</td></tr>
+<tr><td>US-04.5</td><td><b>Batas.</b> Penjualan hari Jumat tidak bisa dibatalkan kasir hari Sabtu, walaupun tutup kas hari Jumat belum disetujui</td><td>BR-09, tabel keputusan K4</td></tr>
+<tr><td>US-04.6</td><td><b>Gagal.</b> Jika pembatalan tidak bisa dicatat, penjualannya tetap tercatat. Layar menulis: "Pembatalan ini belum tercatat. Jangan kembalikan uangnya dulu. Coba lagi, atau panggil Wulan."</td><td>UC-02 cabang 4a</td></tr>
+<tr><td>US-04.7</td><td><b>Normal.</b> Memilih "Tidak, kembali" tidak mengubah apa pun</td><td>L3 bagian 7</td></tr>
+</table></div>
+<p>US-04.3 dan US-04.4 dimulai dengan tindakan yang sama, tetapi hasilnya berbeda. Karena itu keduanya juga ditulis dalam Given-When-Then:</p>
+<div class="scroll"><table>
+<tr><th></th><th>US-04.3</th><th>US-04.4</th></tr>
+<tr><td><b>Diketahui</b></td><td>Penjualan tunai Rp77.000 tercatat pukul 14.10 di Meja 1, dan hasil tutup kasnya sudah dilihat tetapi belum disetujui</td><td>Penjualan tunai Rp77.000 tercatat pukul 14.10 di Meja 1, dan tutup kasnya sudah disetujui</td></tr>
+<tr><td><b>Ketika</b></td><td>Kasir membatalkan penjualan itu</td><td>Kasir mencoba membatalkan penjualan itu</td></tr>
+<tr><td><b>Maka</b></td><td>Penjualan itu bertanda batal, dan jumlah penjualan tunai berkurang Rp77.000</td><td>Layar menolak dan menyuruh menghubungi Yusuf, dan jumlah penjualan tunai tidak berubah</td></tr>
+</table></div>
+<p><b>US-05.</b> Sebagai <b>kasir</b>, saya ingin membatalkan penjualan QRIS tanpa mengambil uang dari laci, agar uang tunai tetap cocok saat tutup kas.</p>
+<div class="scroll"><table>
+<tr><th>No</th><th>Ini selesai jika</th><th>Asal</th></tr>
+<tr><td>US-05.1</td><td><b>Normal.</b> Penjualan QRIS Rp68.000 dibatalkan: layar menyuruh memberi tahu Yusuf untuk mengembalikan Rp68.000, dan tidak menyebut laci</td><td>BR-11, L3 bagian 6</td></tr>
+<tr><td>US-05.2</td><td><b>Normal.</b> Jumlah penjualan QRIS berkurang Rp68.000. Jumlah penjualan tunai tidak berubah.</td><td>BR-13</td></tr>
+<tr><td>US-05.3</td><td><b>Batas dan gagal.</b> US-04.3 sampai US-04.7 juga berlaku untuk penjualan QRIS</td><td>BR-09, BR-14</td></tr>
+</table></div>
+
+<h3 id="d-tutup">Tutup kas: US-06 dan US-07</h3>
+<p>Angkanya memakai contoh di <a href="08-wireframe.html#d-tutup">L4 dan L5</a>: penjualan tunai Rp1.240.000 dan QRIS Rp860.000.</p>
+<p><b>US-06.</b> Sebagai <b>kasir</b>, saya ingin melihat selisih uang dan penjualan malam itu juga, agar sebabnya bisa dicari selagi kami masih ingat.</p>
+<div class="scroll"><table>
+<tr><th>No</th><th>Ini selesai jika</th><th>Asal</th></tr>
+<tr><td>US-06.1</td><td><b>Normal.</b> Uang tunai diisi Rp1.240.000: layar menulis "Uang cocok" dan tidak meminta keterangan</td><td>L5 bagian 4 dan 5</td></tr>
+<tr><td>US-06.2</td><td><b>Batas.</b> Diisi Rp1.225.000: "uang kurang Rp15.000". Diisi Rp1.255.000: "uang lebih Rp15.000".</td><td>UC-03 langkah 2, L5 bagian 4</td></tr>
+<tr><td>US-06.3</td><td><b>Normal.</b> Sebelum uang tunai diisi, jumlah penjualan belum terlihat</td><td>L4 bagian 1</td></tr>
+<tr><td>US-06.4</td><td><b>Batas.</b> Isian kosong: "Lihat hasil" tidak bisa ditekan. Diisi 0: bisa, dan selisihnya uang kurang Rp1.240.000.</td><td>L4 bagian 1</td></tr>
+<tr><td>US-06.5</td><td><b>Normal.</b> Memilih "Hitung ulang" kembali ke isian uang, dan angka yang tadi diisi masih ada</td><td>UC-03 cabang 2a, L5 bagian 7</td></tr>
+<tr><td>US-06.6</td><td><b>Gagal.</b> Jika POS tidak bisa dipakai, meja itu tetap tertulis belum tutup kas. Hasilnya bisa dimasukkan dari lembar kertas sebelum pameran buka besoknya.</td><td>UC-03, cabang gagal</td></tr>
+</table></div>
+<p><b>US-07.</b> Sebagai <b>Wulan</b>, saya ingin menyetujui hasil tutup kas satu meja, agar Yusuf memeriksa angka yang tidak berubah lagi.</p>
+<div class="scroll"><table>
+<tr><th>No</th><th>Ini selesai jika</th><th>Asal</th></tr>
+<tr><td>US-07.1</td><td><b>Normal.</b> Setelah disetujui, nama penyetuju dan jamnya tercatat. Layar jual buku hanya menulis "Meja 1 sudah tutup kas".</td><td>BR-15, L1 bagian 9, L5 bagian 8</td></tr>
+<tr><td>US-07.2</td><td><b>Batas.</b> Uang kurang Rp15.000 dan keterangannya kosong: belum bisa disetujui, dan layar meminta dugaannya ditulis dulu</td><td>UC-03 cabang 2b</td></tr>
+<tr><td>US-07.3</td><td><b>Batas.</b> Penyetuju belum dipilih: belum bisa disetujui. Tidak ada pilihan yang terisi sejak awal.</td><td>L5 bagian 6</td></tr>
+<tr><td>US-07.4</td><td><b>Batas.</b> Yang bisa dipilih hanya Wulan dan penggantinya hari itu</td><td>BR-15, BR-17</td></tr>
+<tr><td>US-07.5</td><td><b>Gagal.</b> Wulan dan penggantinya tidak ada: hasilnya tersimpan sebagai "belum disetujui"</td><td>BR-18</td></tr>
+<tr><td>US-07.6</td><td><b>Batas.</b> Hasil yang sudah disetujui bisa dibaca, tetapi tidak bisa diubah siapa pun</td><td>BR-19</td></tr>
+<tr><td>US-07.7</td><td><b>Terhalang T4.</b> Orang selain Wulan dan penggantinya tidak bisa menyetujui. Cara memastikannya belum diputuskan, jadi hasil yang harus terlihat belum bisa ditulis.</td><td>BR-15, BR-17, T4</td></tr>
+</table></div>
+
+<h3 id="d-lain">Daftar buku dan laporan: US-08 sampai US-10</h3>
+<p><b>US-08.</b> Sebagai <b>Wulan</b>, saya ingin menambah buku dan mengubah harga labelnya saat pameran berjalan, agar kasir tidak menebak harga.</p>
+<div class="scroll"><table>
+<tr><th>No</th><th>Ini selesai jika</th><th>Asal</th></tr>
+<tr><td>US-08.1</td><td><b>Normal.</b> Buku baru berlabel Rp76.000 ditambahkan. Kasir di kedua meja bisa menemukannya, dengan harga diskon Rp60.500.</td><td>UC-04, BR-07, BR-03</td></tr>
+<tr><td>US-08.2</td><td><b>Batas.</b> Buku tersimpan tanpa harga label: kasir tidak bisa memilihnya, sampai harganya diisi</td><td>BR-08</td></tr>
+<tr><td>US-08.3</td><td><b>Gagal.</b> Jika buku tidak bisa disimpan, layar menulis bahwa bukunya belum tersimpan, dan isian Wulan masih ada</td><td>Patokan pesan di W-01</td></tr>
+</table></div>
+<p><b>US-09.</b> Sebagai <b>Yusuf</b>, saya ingin mengambil daftar buku terjual per tanggal sebagai file, agar Excel saya terisi tanpa menebak judul.</p>
+<div class="scroll"><table>
+<tr><th>No</th><th>Ini selesai jika</th><th>Asal</th></tr>
+<tr><td>US-09.1</td><td><b>Normal.</b> File untuk satu tanggal memuat judul lengkap dan jumlah yang terjual dari kedua meja, dan bisa dibuka di Excel</td><td>UC-05, B-01 nomor 5</td></tr>
+<tr><td>US-09.2</td><td><b>Batas.</b> Buku dari penjualan yang batal tidak ikut dihitung</td><td>BR-13</td></tr>
+<tr><td>US-09.3</td><td><b>Batas.</b> Tanggal tanpa penjualan: layar menulis "Belum ada penjualan pada tanggal ini"</td><td>Mengikuti keadaan kosong di L2</td></tr>
+<tr><td>US-09.4</td><td><b>Gagal.</b> Jika filenya tidak bisa dibuat, layar menulis bahwa daftarnya belum terambil. Yusuf tidak menerima file yang isinya sebagian.</td><td>Patokan pesan di W-01</td></tr>
+</table></div>
+<p><b>US-10.</b> Sebagai <b>Pak Hendra</b>, saya ingin melihat jumlah penjualan satu tanggal, agar hasil kemarin saya ketahui sebelum pameran buka.</p>
+<div class="scroll"><table>
+<tr><th>No</th><th>Ini selesai jika</th><th>Asal</th></tr>
+<tr><td>US-10.1</td><td><b>Normal.</b> Memilih tanggal kemarin menampilkan jumlah penjualan dan hasil tutup kas setiap meja</td><td>UC-06, C-01 nomor 6</td></tr>
+<tr><td>US-10.2</td><td><b>Batas.</b> Penjualan yang batal tidak ikut dijumlahkan</td><td>BR-13</td></tr>
+<tr><td>US-10.3</td><td><b>Batas.</b> Meja yang tutup kasnya belum disetujui ditulis "belum disetujui", bukan disembunyikan</td><td>BR-18</td></tr>
+<tr><td>US-10.4</td><td><b>Gagal.</b> Jika jumlahnya tidak bisa diambil, layar menulis bahwa datanya belum bisa ditampilkan, bukan Rp0</td><td>Patokan pesan di W-01</td></tr>
+</table></div>
+
+<h3 id="d-lacak">Pelacakan aturan ke kriteria</h3>
+<div class="scroll"><table>
+<tr><th>Aturan</th><th>Diperiksa di</th></tr>
+<tr><td>BR-01</td><td>US-02.5</td></tr>
+<tr><td>BR-02, BR-03</td><td>US-01.2, US-02.1, US-02.3, US-08.1</td></tr>
+<tr><td>BR-04</td><td>US-02.1</td></tr>
+<tr><td>BR-05</td><td>US-02.4</td></tr>
+<tr><td>BR-06</td><td>US-02.6. Keputusannya sendiri dikerjakan orang.</td></tr>
+<tr><td>BR-07</td><td>US-01.4, US-08.1. Cara memastikan orangnya diperiksa lagi setelah T4 dijawab.</td></tr>
+<tr><td>BR-08</td><td>US-01.5, US-08.2</td></tr>
+<tr><td>BR-09</td><td>US-04.3 sampai US-04.5, US-05.3</td></tr>
+<tr><td>BR-10</td><td>US-04.1</td></tr>
+<tr><td>BR-11</td><td>US-04.1, US-05.1</td></tr>
+<tr><td>BR-12</td><td>US-04.1</td></tr>
+<tr><td>BR-13</td><td>US-04.2, US-05.2, US-09.2, US-10.2</td></tr>
+<tr><td>BR-14</td><td>US-04.4, US-05.3. Keputusan Yusuf dikerjakan orang.</td></tr>
+<tr><td>BR-15, BR-17</td><td>US-07.1, US-07.4, US-07.7 (terhalang)</td></tr>
+<tr><td>BR-16</td><td>Dikerjakan orang: Wulan menunjuk pengganti setiap pagi</td></tr>
+<tr><td>BR-18</td><td>US-07.5, US-10.3. Menyegel uang dikerjakan orang.</td></tr>
+<tr><td>BR-19</td><td>US-07.6. Catatan terpisah Yusuf ada di Excel.</td></tr>
+<tr><td>BR-20, BR-21</td><td>Dikerjakan orang: Yusuf bertanya dan memberi kabar</td></tr>
+</table></div>
+
+<h3 id="d-ubah">Yang berubah di dokumen lain</h3>
+<div class="scroll"><table>
+<tr><th>Dokumen</th><th>Perubahan, semuanya BARU</th></tr>
+<tr><td>UC-02 cabang 4a</td><td>Gagal: sistem tidak bisa mencatat pembatalan. Penjualan tetap tercatat, dan uang belum dikembalikan. Kasir mencoba lagi. Jika tetap gagal, Wulan menulis pembatalannya di kertas, lalu uangnya dikembalikan. Catatan itu dimasukkan sebelum UC-03.</td></tr>
+<tr><td>BR-11</td><td>Tidak berubah. Asumsinya ditutup: Penyedia QRIS memastikan Yusuf bisa mengembalikan uangnya.</td></tr>
+<tr><td>L3 bagian 6</td><td>Kalimat untuk QRIS tetap, dan tidak lagi menunggu kepastian BR-11</td></tr>
+<tr><td>L3, pesan gagal</td><td>Ditambah pesan di US-04.6</td></tr>
+</table></div>
+<h3 id="d-tanya">Pertanyaan terbuka</h3>
+<div class="scroll"><table>
+<tr><th>No</th><th>Pertanyaan</th><th>Menghalangi</th><th>Dijawab oleh</th></tr>
+<tr><td>T4</td><td>Bagaimana POS memastikan bahwa yang menekan Setujui memang Wulan atau penggantinya?</td><td>US-07.7, sehingga US-07 belum siap</td><td>Wulan dan Raka, sebelum spesifikasi disepakati</td></tr>
+</table></div>
+</section>
+
+<section id="kuis"><h2>Kuis</h2>
+<script type="application/json">
+[
+["Ulangan pelajaran 6: di UC-01, cabang 6b berbunyi \"Gagal: sistem tidak bisa mencatat\". Apa yang harus jelas di akhir cabang itu?",["Nama teknis kesalahannya","Keadaan datanya dan langkah kasir berikutnya","Siapa yang harus memperbaiki kodenya"],1,"Setiap cabang ditutup: penjualannya belum tercatat, dan kasir menulis nota kertas. Cabang itu lalu menjadi kriteria US-03.6."],
+["Ulangan pelajaran 6: seseorang meminta story untuk mencetak struk. Apa yang diperiksa lebih dulu?",["Ukuran kertas struknya","Apakah Raka suka mengerjakannya","B-01, karena cetak struk ditunda untuk versi pertama"],2,"B-01 nomor 8 menundanya. Permintaan baru dibahas sebagai perubahan batas, bukan diselipkan sebagai story."],
+["Ulangan pelajaran 7: sebuah buku berlabel Rp76.000. Harga diskon mana yang ditulis di kriteria?",["Rp60.500","Rp60.800","Rp61.000"],0,"76.000 dikurangi 20% menjadi 60.800, lalu dibulatkan ke bawah ke kelipatan Rp500 (BR-03)."],
+["Ulangan pelajaran 7: pagi ini pembeli ingin membatalkan belanja kemarin. Tutup kas kemarin belum disetujui. Apa yang berlaku?",["Kasir boleh membatalkan, karena belum disetujui","Kasir membatalkan, lalu memberi tahu Wulan","Kasir tidak boleh membatalkan. Yusuf yang memutuskan."],2,"BR-09 meminta dua syarat: hari yang sama dan tutup kas belum disetujui. Harinya sudah berbeda, jadi BR-14 berlaku."],
+["Mana user story yang paling baik?",["Sebagai developer, saya ingin tabel pembatalan, agar datanya bisa disimpan","Sebagai kasir, saya ingin membatalkan penjualan tunai yang salah catat, agar jumlah penjualan cocok dengan uang di laci","Sebagai pengguna, saya ingin tombol Batalkan, agar bisa menekannya"],1,"Pemakainya jelas, keinginannya tidak mengunci caranya, dan tujuannya bisa diperiksa."],
+["\"Sebagai Yusuf, saya ingin mengambil daftar buku terjual, agar daftarnya terambil.\" Apa yang perlu diperbaiki?",["Tujuannya hanya mengulang keinginannya","Nama Yusuf tidak boleh disebut","Kalimatnya terlalu pendek"],0,"Tanyakan apa yang menjadi lebih baik. Di US-09 jawabannya: Excel terisi tanpa menebak judul."],
+["Tim sudah punya uraian UC-02. Apa guna US-04 dan US-05?",["Menggantikan UC-02, sehingga uraiannya bisa dihapus","Menyalin langkah UC-02 supaya ada cadangannya","Membagi UC-02 menjadi pekerjaan kecil dengan tanda selesai masing-masing"],2,"Use case menjelaskan alur lengkapnya. Story membagi pekerjaannya, lalu menunjuk nomor cabangnya."],
+["\"Sebagai kasir, saya ingin tombol merah 3 cm di kanan atas untuk membatalkan.\" Huruf INVEST mana yang paling terganggu?",["N, karena caranya sudah dikunci dan tidak bisa dibicarakan","S, karena pekerjaannya terlalu besar","T, karena ukurannya tidak bisa diukur"],0,"Ukurannya justru mudah diuji. Masalahnya, kebutuhannya tertutup oleh satu cara tertentu."],
+["Raka berkata, \"Saya tidak bisa memperkirakan US-07, karena belum tahu cara memastikan orangnya.\" Apa langkah terbaik?",["Meminta Raka menebak angka yang aman","Mencatat T4 sebagai penghalang, menyebut siapa yang menjawab, lalu mendahulukan story lain","Menghapus kriteria yang sulit"],1,"E di INVEST belum terpenuhi. Menebak akan membuat cara itu lahir tanpa keputusan Wulan."],
+["Sebuah epic tutup kas dipecah menjadi \"buat layarnya\" dan \"buat database-nya\". Apa masalahnya?",["Jumlah story-nya terlalu sedikit","Database seharusnya dikerjakan lebih dulu","Setelah salah satunya selesai, belum ada yang bisa dipakai siapa pun"],2,"Potong menurut langkah, aturan, atau pemakai. US-06 sudah berguna bagi kasir walaupun US-07 belum selesai."],
+["Kriteria mana yang paling mudah diperiksa orang lain?",["Dua buku berlabel Rp48.500: jumlahnya Rp77.000","Jumlahnya dihitung dengan benar","Hitungannya memakai rumus yang tepat"],0,"Contoh nyata bisa dicocokkan tanpa bertanya lagi. \"Benar\" dan \"tepat\" belum menyebut menurut apa."],
+["Lihat kriteria US-04. Seseorang hanya menyalin US-04.1, US-04.2, dan US-04.7 ke tiket. Apa yang hilang?",["Jalur normal","Jalur batas dan gagal","Nama pemakainya"],1,"Ketiganya terjadi di hari yang lancar. Batas tutup kas, hari lain, dan kegagalan mencatat tidak ikut, jadi Raka harus menebaknya."],
+["Kasir menekan \"Ya, batalkan\", tetapi pembatalannya tidak tercatat. Mengapa US-04.6 menyuruh menahan uang?",["Supaya pembeli berubah pikiran","Karena uang hanya boleh dikembalikan Yusuf","Supaya setiap uang yang keluar dari laci punya catatan"],2,"Jika uang keluar lebih dulu, penjualannya masih terhitung dan laci tampak kurang saat tutup kas."],
+["\"Diketahui kasir membuka layar. Ketika ia membatalkan penjualan dan Wulan menyetujui tutup kas. Maka semuanya tercatat.\" Apa kritik terbaik?",["Ada dua kejadian di bagian Ketika, dan hasilnya tidak jelas","Kata Diketahui seharusnya di akhir","Given-When-Then tidak boleh menyebut Wulan"],0,"Pecah menjadi dua contoh dengan satu kejadian masing-masing. \"Semuanya tercatat\" juga perlu diganti dengan hasil yang terlihat."],
+["Bagian Maka berbunyi \"kolom status di database berisi 2\". Apa yang lebih baik?",["\"Kolom status berisi BATAL\"","\"Di daftar penjualan muncul tulisan batal beserta jamnya\"","\"Database diperbarui dengan cepat\""],1,"Kasir dan Wulan bisa melihatnya sendiri. Cara menyimpannya boleh ditentukan Raka."],
+["Kamu harus menulis kriteria \"harga label dan harga diskon tampil di setiap hasil pencarian\". Bentuk mana yang cukup?",["Given-When-Then dengan lima langkah","Tabel keputusan","Satu baris di daftar"],2,"Hasilnya selalu sama, tanpa keadaan awal yang mengubahnya. Given-When-Then berguna saat tindakan yang sama bisa memberi hasil berbeda."],
+["Wulan berkata, \"Layarnya harus mudah.\" Apa tanggapan terbaik?",["Menulis \"layar mudah dipakai\" sebagai kriteria","Bertanya siapa yang harus bisa memakainya, untuk pekerjaan apa, dan tanpa bantuan apa","Mengatakan bahwa kata itu dilarang"],1,"Kata itu awal percakapan yang baik. Jawabannya bisa menjadi: kasir baru mencatat tiga buku tanpa bertanya."],
+["Seseorang menulis \"pencarian selesai paling lama 0,2 detik\" tanpa bertanya kepada siapa pun. Apa masalahnya?",["Angkanya bisa diuji, tetapi asalnya tidak ada","Angka tidak boleh ada di kriteria","Kecepatan tidak penting bagi kasir"],0,"Angka yang dikarang bisa membuat pekerjaan mahal tanpa manfaat. Cari dasarnya, seperti target 120 detik yang berasal dari pengamatan."],
+["Lihat tabel pelacakan. BR-21 tidak punya kriteria. Apa artinya?",["Tabelnya salah, karena setiap aturan wajib punya kriteria","BR-21 sudah dicabut","Aturan itu dikerjakan orang, jadi tidak ada yang perlu dibuat di POS"],2,"Yusuf yang memberi tahu Pak Hendra. Menulis keterangannya membuat pembaca tahu aturan itu tidak terlupa."],
+["Persen diskon diubah menjadi 15%. Bagaimana menemukan kriteria yang contohnya harus dihitung ulang?",["Membaca semua story dari awal","Mencari nomor aturan diskonnya di daftar story dan tabel pelacakan","Menunggu sampai pengujian gagal"],1,"Itulah guna menunjuk nomor aturan. Contoh di US-01.2 dan US-02.1 langsung ditemukan."],
+["\"Dicoba oleh orang selain pembuatnya\" berlaku untuk semua story. Di mana menulisnya?",["Di Definition of Done","Di kriteria setiap story","Di Definition of Ready"],0,"Syarat yang sama untuk semua pekerjaan cukup ditulis sekali. Kriteria hanya memuat yang khusus untuk satu story."],
+["Di tiket US-04, keputusan tentang pembatalan yang gagal hanya ada di komentar ke-14. Apa langkah yang tepat?",["Membiarkannya, karena semua orang bisa menggulir","Membuat tiket baru berisi komentar itu","Memindahkan keputusannya ke uraian tiket sebagai kriteria bernomor"],2,"Uraian harus memuat yang terbaru. Komentar cocok untuk tanya jawab, tetapi keputusannya mudah terlewat di situ."],
+["Kamu mengirim sepuluh story lewat chat, dan Raka membalas \"oke\". Apa yang sebaiknya dilakukan?",["Menganggap semuanya sudah dipahami","Meminta Raka menceritakan kembali apa yang akan dibuat dan bagaimana setiap kriteria diperiksa","Mengirim ulang dengan kalimat yang lebih panjang"],1,"Perbedaan pemahaman baru terlihat saat orang lain menjelaskannya dengan kata-katanya sendiri."]
+]
+</script>
+</section>
+
+<section id="sumber"><h2>Sumber dan lanjutan</h2>
+<ul>
+<li><a href="https://www.gov.uk/service-manual/agile-delivery/writing-user-stories">GOV.UK, Writing user stories</a> (bahasa Inggris). Mulai dari sini: bentuk story, pentingnya tujuan, kriteria "selesai jika...", dan epic, dalam satu halaman pendek.</li>
+<li><a href="https://cucumber.io/docs/gherkin/reference/">Cucumber, Gherkin reference</a> (bahasa Inggris, agak teknis). Bagian Steps menjelaskan Given, When, dan Then, serta mengapa hasilnya harus terlihat dari luar. Padanan bahasa Indonesianya ada di <a href="https://cucumber.io/docs/gherkin/languages/">daftar bahasa</a>.</li>
+<li><a href="https://www.atlassian.com/agile/project-management/definition-of-ready">Atlassian, Definition of Ready</a> dan <a href="https://www.atlassian.com/agile/project-management/definition-of-done">Definition of Done</a> (bahasa Inggris). Yang pertama juga memuat keenam huruf INVEST. Atlassian adalah pembuat Jira, jadi ada promosi di halamannya.</li>
+<li><a href="https://scrumguides.org/scrum-guide.html">The Scrum Guide</a> (bahasa Inggris). Definition of Done dijelaskan sebagai bagian dari Scrum.</li>
+<li><a href="https://support.atlassian.com/jira-software-cloud/docs/create-a-work-item-and-a-subtask/">Atlassian, Create a work item and a subtask</a> (bahasa Inggris). Langkah membuat tiket di Jira. Mencobanya butuh akun.</li>
+</ul>
+<p>Daftar kata yang tidak bisa diuji, urutan mencari tiga jalur, dan isi kedua daftar periksa kami susun sendiri untuk cerita ini. Timmu boleh punya daftar yang berbeda.</p>
+<p>Berikutnya, use case, aturan, layar, dan story sudah ada, tetapi letaknya terpisah-pisah. Semuanya perlu dirangkai supaya dibaca dengan arti yang sama. Lanjut ke <a href="../index.html#p10">Menulis spesifikasi</a>.</p>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+<nav class="pager" aria-label="Pindah pelajaran">
+<a href="08-wireframe.html"><span>Sebelumnya</span>8. Wireframe</a>
+<a href="../index.html#p10"><span>Berikutnya</span>10. Menulis spesifikasi</a>
+</nav>
+</div>
+</article>
+</body>
+</html>
