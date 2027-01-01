@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>2. Cara kerja aplikasi dan API: yang terjadi setelah tombol ditekan</title>
+<link rel="stylesheet" href="../../assets/site.css">
+<script src="../../assets/site.js"></script>
+</head>
+<body>
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Pelajaran Dasar · Pelajaran 2</div>
+<h1>Cara kerja aplikasi dan API: yang terjadi setelah tombol ditekan</h1>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="tujuan"><h2>Tujuan</h2>
+<p>Kamu memesan kursi mobil travel lewat HP. Tombol "Pesan" ditekan, lingkaran kecil berputar, lalu muncul tulisan "Gagal". Apakah kursinya sudah terpesan? Apakah HP-mu yang bermasalah, internetnya, atau perusahaan travelnya? Jawabannya ada di bagian yang tidak terlihat di layar.</p>
+<p>Analis tidak harus membuat bagian itu. Namun ia perlu tahu apa saja yang terjadi di sana, supaya bisa bertanya dengan tepat dan memahami jawaban developer.</p>
+<p>Setelah pelajaran ini, kamu bisa:</p>
+<ul>
+<li>menjelaskan tugas layar, server, dan database;</li>
+<li>menceritakan perjalanan satu tombol, dari ditekan sampai hasilnya tampil;</li>
+<li>membedakan aplikasi web, HP, dan desktop;</li>
+<li>menjelaskan arti API dan membaca jawaban API dalam bentuk JSON;</li>
+<li>membedakan data di perangkat dan di server, serta keadaan online dan offline;</li>
+<li>memperkirakan apakah masalahnya di perangkat, jaringan, atau server;</li>
+<li>membedakan login dari hak akses.</li>
+</ul>
+<p>Kamu tidak perlu latar belakang IT. Contoh travel di halaman ini karangan, dan hanya dipakai di pelajaran ini.</p>
+</section>
+
+<section id="konsep"><h2>Konsep: cara kerja aplikasi dan API</h2>
+
+<h3 id="k-tiga">Layar, server, dan database: tiga bagian satu aplikasi</h3>
+<p>Aplikasi travel terlihat seperti satu benda di HP. Sebenarnya ada tiga bagian yang bekerja sama. Bayangkan loket travel: ada petugas yang melayani, ada kantor yang memutuskan, dan ada buku catatan pesanan.</p>
+<div class="scroll"><table>
+<tr><th>Bagian</th><th>Tugasnya</th><th>Di aplikasi travel</th></tr>
+<tr><td><b>Layar</b></td><td>Menampilkan informasi dan menerima isian. Developer menyebutnya <i>frontend</i>.</td><td>Daftar jadwal, pilihan kursi, tombol "Pesan"</td></tr>
+<tr><td><b>Server</b></td><td>Menerima permintaan, memeriksa aturan, lalu menjawab. Bagian ini disebut <i>backend</i>.</td><td>Memeriksa apakah kursi masih kosong</td></tr>
+<tr><td><b>Database</b></td><td>Menyimpan data dengan teratur, supaya bisa dicari dan diubah</td><td>Jadwal, kursi, penumpang, dan pesanan</td></tr>
+</table></div>
+<p>Kata <b>server</b> dipakai untuk dua hal: komputer yang siap menerima permintaan lewat jaringan, dan program yang berjalan di dalamnya. Komputernya bisa lebih dari satu, dan databasenya bisa berada di komputer yang sama atau terpisah. Untuk memahami alurnya, tiga bagian ini sudah cukup.</p>
+<p>Mengapa layar tidak langsung membuka database? Karena aturannya harus dijaga di satu tempat. Ribuan HP bisa meminta kursi yang sama. Server memastikan hanya satu yang berhasil, dan penumpang tidak bisa mengubah pesanan orang lain.</p>
+
+<h3 id="k-tombol">Apa yang terjadi saat tombol ditekan</h3>
+<p>Kamu memilih kursi 5 untuk perjalanan Yogyakarta ke Solo, lalu menekan "Pesan". Di gambar ini, kotak adalah bagian aplikasi dan panah adalah pesan yang dikirim. Ikuti nomornya.</p>
+<div class="scroll"><svg width="300" height="300" viewBox="0 0 300 300" role="img" aria-label="Diagram perjalanan satu tombol, dengan tiga bagian: layar, server, dan database. Langkahnya ada di bawah gambar." fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="1" width="298" height="58" rx="6" fill="var(--card)"/><text x="150" y="25" font-size="15" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">Layar di HP</text><text x="150" y="46" font-size="13.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">1. Tombol ditekan · 7. Hasil tampil</text><path d="M40 59V121"/><path d="M40 121L35 112L45 112Z" fill="currentColor" stroke="none"/><text x="50" y="95" font-size="13.5" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">2. Request</text><path d="M190 59V121"/><path d="M190 59L185 68L195 68Z" fill="currentColor" stroke="none"/><text x="200" y="95" font-size="13.5" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">6. Response</text><rect x="1" y="121" width="298" height="58" rx="6" fill="var(--card)"/><text x="150" y="145" font-size="15" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">Server</text><text x="150" y="166" font-size="13.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">3. Periksa permintaannya</text><path d="M40 179V241"/><path d="M40 241L35 232L45 232Z" fill="currentColor" stroke="none"/><text x="50" y="215" font-size="13.5" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">4. Cari dan simpan</text><path d="M190 179V241"/><path d="M190 179L185 188L195 188Z" fill="currentColor" stroke="none"/><text x="200" y="215" font-size="13.5" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">5. Hasilnya</text><rect x="1" y="241" width="298" height="58" rx="6" fill="var(--card)"/><text x="150" y="265" font-size="15" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">Database</text><text x="150" y="286" font-size="13.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">Data disimpan di sini</text></svg></div>
+<details class="ref" open><summary>Langkahnya dalam kalimat</summary><ol class="steps"><li>Tombol ditekan. <span>Layar memeriksa isian yang mudah, misalnya kursi sudah dipilih, lalu menampilkan "Sedang diproses".</span></li><li>Layar mengirim permintaan ke server lewat internet: "Pesan kursi 5".</li><li>Server memeriksa permintaan itu. <span>Siapa yang meminta? Apakah jadwalnya ada?</span></li><li>Server meminta database mencari kursi 5 dan, jika masih kosong, menyimpan pesanannya.</li><li>Database memberi tahu server hasilnya. <span>Tersimpan, atau kursinya sudah diambil orang.</span></li><li>Server mengirim jawaban ke layar. <span>"Berhasil, nomor pesanan TR-204", atau "Kursi 5 sudah dipesan".</span></li><li>Layar menampilkan hasilnya.</li></ol></details>
+<p>Biasanya semua ini selesai dalam waktu singkat. Ada dua hal yang penting bagi analis:</p>
+<ul>
+<li><b>Layar "berhasil" dan data tersimpan adalah dua kejadian berbeda.</b> Pesanan tersimpan di langkah 4, sedangkan kamu baru melihatnya di langkah 7.</li>
+<li><b>Setiap langkah bisa gagal.</b> Jadi tanyakan juga apa yang dilihat pengguna jika tidak berhasil.</li>
+</ul>
+<p>Tidak semua tombol menempuh perjalanan ini. Tombol "Perbesar huruf" bisa selesai di HP, tanpa server.</p>
+
+<h3 id="k-request">Client, request, dan response: yang meminta dan yang menjawab</h3>
+<p>Tiga istilah ini akan sering kamu dengar dari developer:</p>
+<div class="scroll"><table>
+<tr><th>Istilah</th><th>Artinya</th><th>Di contoh tadi</th></tr>
+<tr><td><b>Client</b></td><td>Pihak yang meminta. Ini program, bukan orangnya.</td><td>Aplikasi travel di HP, atau browser</td></tr>
+<tr><td><b>Request</b></td><td>Permintaan dari client ke server</td><td>"Pesan kursi 5, jadwal Senin 08.00"</td></tr>
+<tr><td><b>Response</b></td><td>Jawaban server untuk request itu</td><td>"Berhasil, nomor pesanan TR-204"</td></tr>
+</table></div>
+<p>Pada pola dasar ini, <b>client selalu mulai lebih dulu</b>. Karena itu, layar yang sudah terbuka bisa menampilkan data lama. Kursi 7 tampak kosong di HP-mu, padahal baru saja dipesan orang lain. Layar baru tahu setelah mengirim request lagi. Ada cara lain agar server bisa memberi kabar lebih dulu, misalnya untuk notifikasi, tetapi cara itu harus dibuat khusus.</p>
+<p>Satu layar juga bisa mengirim beberapa request: satu untuk jadwal, satu untuk foto mobil, dan satu untuk promo. Jika hanya promonya yang kosong, mungkin hanya request itu yang gagal.</p>
+<p class="note"><b>Pertanyaan analis:</b> "Seberapa baru data ini harus terlihat?" Sisa kursi perlu diperiksa lagi saat tombol ditekan. Alamat loket jarang berubah, jadi data dari kemarin pun masih berguna.</p>
+
+<h3 id="k-jenis">Aplikasi web, HP, dan desktop</h3>
+<p>Ketiganya bisa memakai server dan database yang sama. Yang berbeda adalah tempat layarnya berjalan. Web dibuka di browser, sedangkan aplikasi HP dan desktop dipasang dulu di perangkat.</p>
+<div class="scroll"><table>
+<tr><th></th><th>Web</th><th>HP dan desktop</th></tr>
+<tr><td><b>Dibuka lewat</b></td><td>Browser, dengan sebuah alamat</td><td>Program yang dipasang. Di HP biasanya dari toko aplikasi.</td></tr>
+<tr><td><b>Pembaruan</b></td><td>Diubah di server, lalu terlihat saat halaman dimuat ulang</td><td>Tiap perangkat perlu mendapat versi baru, jadi versi lama bisa masih dipakai</td></tr>
+<tr><td><b>Kamera, printer, dan alat lain</b></td><td>Bisa untuk sebagian, dibatasi browser</td><td>Lebih leluasa. Di HP perlu izin pengguna.</td></tr>
+<tr><td><b>Tanpa internet</b></td><td>Terbatas, dan harus disiapkan</td><td>Bisa, jika dirancang untuk itu</td></tr>
+</table></div>
+<p>Di perusahaan travel, ketiganya bisa dipakai bersama:</p>
+<ul>
+<li><b>Web</b> untuk penumpang yang memesan sesekali, tanpa memasang apa pun.</li>
+<li><b>HP</b> untuk sopir yang memeriksa tiket di jalan dengan kamera.</li>
+<li><b>Desktop</b> untuk petugas loket yang mencetak tiket seharian dengan printer khusus.</li>
+</ul>
+<p>Batasnya tidak selalu tegas. Sebagian web bisa dipasang seperti aplikasi, dan sebagian aplikasi HP menampilkan halaman web di dalamnya. Jangan memilih dari namanya. Tanyakan dulu siapa yang memakai, di mana, dengan alat apa, dan seberapa sering. Pilihan teknisnya lalu dibahas bersama developer.</p>
+
+<h3 id="k-api">API: cara program meminta sesuatu ke program lain</h3>
+<p>Layar dibuat untuk manusia. Program lain tidak butuh tombol atau warna. Ia butuh cara meminta yang tetap dan jawaban yang susunannya bisa ditebak. Itulah <b>API</b> (<i>application programming interface</i>): aturan tentang apa yang boleh diminta sebuah program kepada program lain, bagaimana memintanya, dan seperti apa jawabannya.</p>
+<p>Seperti loket: kamu mengisi formulir yang sudah ditentukan, lalu menerima jawabannya. Kamu tidak masuk ke ruang arsip, dan tidak perlu tahu cara petugas mencarinya.</p>
+<h4>Contoh nyata: Wikipedia</h4>
+<p>Artikel Borobudur di Wikipedia bisa diminta dengan dua cara:</p>
+<div class="scroll"><table>
+<tr><th>Yang meminta</th><th>Yang diterima</th></tr>
+<tr><td>Kamu, lewat halaman biasa</td><td>Artikel dengan judul, foto, menu, dan warna</td></tr>
+<tr><td>Program, lewat API Wikipedia</td><td>Datanya saja: judul, waktu terakhir diubah, dan lisensinya</td></tr>
+</table></div>
+<p>Pembuat aplikasi wisata bisa memakai API itu untuk menampilkan kapan sebuah artikel terakhir diubah. Ia tidak perlu menyalinnya dengan tangan, dan tidak diberi akses ke database Wikipedia. Kamu akan mencoba kedua cara itu di <a href="#coba">Coba sendiri</a>.</p>
+<h4>Di mana API dipakai</h4>
+<ul>
+<li><b>Di dalam satu produk.</b> Aplikasi travel di HP dan webnya bisa meminta ke API yang sama, sehingga aturan kursinya juga sama.</li>
+<li><b>Antarperusahaan.</b> Aplikasi travel meminta layanan pembayaran membuat tagihan, lalu menanyakan apakah sudah dibayar.</li>
+<li><b>Untuk umum.</b> Seperti Wikipedia tadi. Sebagian bebas dipakai, sebagian perlu mendaftar atau membayar.</li>
+</ul>
+<h4>Yang sering tertukar</h4>
+<ul>
+<li><b>API bukan database.</b> Pemakai API hanya mendapat yang disediakan, bukan semua data.</li>
+<li><b>API bukan berarti terbuka.</b> Banyak API hanya boleh dipakai pihak yang diberi izin.</li>
+<li><b>"Tinggal pakai API" belum menjawab semuanya.</b> Data apa yang dibutuhkan? Siapa pemiliknya? Apa yang terjadi jika layanan itu sedang mati?</li>
+</ul>
+<p>Rincian yang harus disepakati dua pihak, yaitu cara meminta, isi, dan kode kesalahannya, dibahas di <a href="../index.html#p20">Kontrak API</a>.</p>
+
+<h3 id="k-json">JSON: cara umum menulis data untuk program</h3>
+<p>Jawaban API sering ditulis dalam <b>JSON</b>. Bentuknya teks biasa, jadi kamu bisa membacanya tanpa belajar programming. Ini jawaban server untuk pesananmu:</p>
+<pre>{
+  "nomor": "TR-204",
+  "kursi": 5,
+  "harga": 75000,
+  "sudah_bayar": false,
+  "catatan": null,
+  "penumpang": {
+    "nama": "Sari"
+  },
+  "rute": [
+    "Yogyakarta",
+    "Solo"
+  ]
+}</pre>
+<p>Bacalah baris demi baris sebagai <b>nama: nilai</b>. Jadi <code>"kursi": 5</code> berarti "kursinya nomor 5". Tandanya hanya beberapa:</p>
+<div class="scroll"><table>
+<tr><th>Tanda</th><th>Artinya</th><th>Contoh</th></tr>
+<tr><td><code>{&nbsp;}</code></td><td>Satu benda beserta keterangannya, disebut <i>object</i></td><td>Satu pesanan. Di dalamnya ada satu penumpang.</td></tr>
+<tr><td><code>[&nbsp;]</code></td><td>Daftar yang berurutan, disebut <i>array</i></td><td>Dua kota di <code>rute</code></td></tr>
+<tr><td><code>"..."</code></td><td>Teks</td><td><code>"TR-204"</code></td></tr>
+<tr><td>Angka tanpa kutip</td><td>Bilangan, tanpa titik pemisah ribuan</td><td><code>75000</code></td></tr>
+<tr><td><code>true</code>, <code>false</code></td><td>Ya atau tidak</td><td>Belum bayar</td></tr>
+<tr><td><code>null</code></td><td>Sengaja tidak ada isinya</td><td>Tidak ada catatan</td></tr>
+</table></div>
+<p>Nama dan nilai dipisahkan titik dua, dan tiap pasangan dipisahkan koma. Spasi dan baris baru hanya untuk memudahkan manusia. JSON dari API sungguhan sering berupa satu baris panjang, tetapi artinya sama.</p>
+<p>JSON yang rapi pun belum tentu jelas artinya. Ini yang perlu ditanyakan analis:</p>
+<ul>
+<li><code>75000</code> itu rupiah? Sudah termasuk biaya layanan?</li>
+<li>Apa bedanya <code>null</code>, <code>0</code>, dan nama yang tidak muncul sama sekali? Untuk diskon, <code>0</code> bisa berarti "tidak ada diskon", sedangkan <code>null</code> bisa berarti "belum dihitung". Pembuatnya yang harus menjelaskan.</li>
+<li>Apakah setiap pesanan hanya punya satu penumpang? Di contoh, <code>penumpang</code> ditulis dengan <code>{&nbsp;}</code>, bukan daftar.</li>
+</ul>
+
+<h3 id="k-simpan">Data di perangkat dan di server</h3>
+<p>Sebagian data disimpan di perangkat, sebagian di server, dan ada yang di keduanya. Letaknya menentukan apa yang terjadi saat HP hilang atau diganti.</p>
+<div class="scroll"><table>
+<tr><th></th><th>Di perangkat</th><th>Di server</th></tr>
+<tr><td><b>Contoh</b></td><td>Mode gelap, isian yang belum dikirim, salinan tiket</td><td>Pesanan, pembayaran, sisa kursi</td></tr>
+<tr><td><b>Terlihat di perangkat lain?</b></td><td>Tidak, kecuali dikirim ke server</td><td>Ya, bagi yang berhak</td></tr>
+<tr><td><b>Jika HP hilang</b></td><td>Ikut hilang, kecuali ada cadangan</td><td>Tetap ada</td></tr>
+<tr><td><b>Jika internet mati</b></td><td>Masih bisa dibaca, jika aplikasinya disiapkan</td><td>Tidak bisa dijangkau</td></tr>
+</table></div>
+<p>Aplikasi sering menyimpan salinan sementara agar layar cepat terbuka. Salinan seperti ini disebut <b>cache</b>, dan isinya bisa sudah lama. Jika HP menampilkan "sisa 3 kursi" sedangkan server mencatat 0, keputusan tetap harus memakai data server.</p>
+<p>Untuk setiap data penting, tanyakan: "Di mana catatan yang dianggap benar?" Tanyakan juga apakah datanya aman disimpan di perangkat. Salinan KTP penumpang, misalnya, tidak perlu tertinggal di HP sopir yang bisa dipinjam orang.</p>
+
+<h3 id="k-online">Online dan offline</h3>
+<p><b>Online</b> berarti aplikasi bisa mencapai servernya. <b>Offline</b> berarti tidak bisa. Tanda Wi-Fi yang penuh belum menjamin online, karena HP mungkin tersambung ke Wi-Fi yang internetnya mati.</p>
+<p>Saat offline, aplikasi bisa dirancang dengan beberapa cara:</p>
+<div class="scroll"><table>
+<tr><th>Cara</th><th>Yang bisa dilakukan</th><th>Contoh</th></tr>
+<tr><td><b>Berhenti</b></td><td>Hanya menampilkan pesan bahwa tidak ada sambungan</td><td>Mencari jadwal baru</td></tr>
+<tr><td><b>Baca saja</b></td><td>Melihat data yang sudah disimpan di perangkat</td><td>Membuka tiket yang sudah dipesan</td></tr>
+<tr><td><b>Menyimpan dulu</b></td><td>Mengisi data, lalu aplikasi mengirimnya saat online</td><td>Sopir menulis catatan perjalanan</td></tr>
+</table></div>
+<p>Cara ketiga membutuhkan <b>sinkronisasi</b>, yaitu menyamakan data di perangkat dengan data di server. Cara ini paling rumit, karena dua orang bisa mengubah hal yang sama sebelum datanya bertemu. Aturannya harus diputuskan, bukan dibiarkan kepada aplikasi.</p>
+<p>Pilihannya boleh berbeda untuk tiap kegiatan. Membuka tiket tanpa internet sangat membantu. Memesan kursi tanpa internet berisiko, karena HP tidak tahu apakah kursi itu masih kosong.</p>
+
+<h3 id="k-gagal">Gagal di perangkat, jaringan, atau server</h3>
+<p>"Aplikasinya error" belum cukup untuk mencari masalahnya. Mulailah dengan memperkirakan letaknya:</p>
+<div class="scroll"><table>
+<tr><th>Letak</th><th>Contoh penyebab</th><th>Petunjuk awal</th></tr>
+<tr><td><b>Perangkat</b></td><td>Memori penuh, aplikasi versi lama, izin kamera ditolak</td><td>Hanya terjadi di satu HP. Di HP lain, dengan akun yang sama, berhasil.</td></tr>
+<tr><td><b>Jaringan</b></td><td>Sinyal hilang, Wi-Fi tanpa internet</td><td>Aplikasi lain di HP itu juga tidak bisa dipakai, atau berhasil setelah pindah jaringan</td></tr>
+<tr><td><b>Server</b></td><td>Server mati atau terlalu sibuk, ada kesalahan di programnya</td><td>Banyak orang mengalaminya pada waktu yang sama, dari tempat berbeda</td></tr>
+</table></div>
+<p>Petunjuk bukan bukti. Jika masalah hanya terjadi pada satu akun, penyebabnya bisa saja data akun itu di server. Developer memastikannya lewat <b>log</b>, yaitu catatan kejadian yang ditulis program.</p>
+<h4>Ditolak tidak sama dengan rusak</h4>
+<p>Pesan "Kursi 5 sudah dipesan" berarti sistemnya bekerja. Server menerima request, memeriksa aturan, lalu menolak. Pengguna perlu memilih kursi lain, dan developer tidak perlu memperbaiki apa pun.</p>
+<h4>Tidak ada jawaban tidak sama dengan gagal</h4>
+<p>Setelah "Pesan" ditekan, sinyal hilang. Aplikasi menunggu sampai batas waktunya habis, yang disebut <b>timeout</b>. Ada dua kemungkinan:</p>
+<ol>
+<li>Request tidak sampai ke server. Kursinya <b>belum</b> dipesan.</li>
+<li>Request sampai dan pesanan tersimpan, tetapi jawabannya hilang di jalan. Kursinya <b>sudah</b> dipesan.</li>
+</ol>
+<p>Bagi pengguna, keduanya tampak sama. Jika ia menekan "Pesan" lagi, bisa muncul dua pesanan, kecuali sistemnya dirancang untuk mencegah itu. Karena itu, pesan "Gagal, coba lagi" bisa menyesatkan. Pesan yang lebih jujur: "Kami belum menerima kepastian. Periksa Pesanan Saya sebelum memesan lagi."</p>
+<p>Cara menggambarkan urutan pesan dan kegagalannya dibahas di <a href="../index.html#p19">Sequence diagram</a>.</p>
+
+<h3 id="k-login">Login dan hak akses: siapa kamu, dan apa yang boleh</h3>
+<p>Dua hal ini sering dianggap sama:</p>
+<ul>
+<li><b>Login</b> menjawab "siapa kamu?", misalnya dengan password atau kode sekali pakai (OTP). Istilah teknisnya <i>authentication</i>.</li>
+<li><b>Hak akses</b> menjawab "apa yang boleh kamu lihat dan lakukan?". Istilah teknisnya <i>authorization</i>.</li>
+</ul>
+<p>Setelah login, server memberi client tanda pengenal sementara, jadi kamu tidak perlu mengetik password di setiap tombol. Tanda itu bisa habis masa berlakunya, dan kamu diminta login lagi.</p>
+<p>Semua orang berikut bisa login ke sistem travel yang sama, tetapi haknya berbeda:</p>
+<div class="scroll"><table>
+<tr><th>Peran</th><th>Lihat pesanan</th><th>Batalkan</th><th>Ubah harga</th></tr>
+<tr><td>Penumpang</td><td>Miliknya sendiri</td><td>Miliknya sendiri</td><td>Tidak</td></tr>
+<tr><td>Sopir</td><td>Di mobilnya hari itu</td><td>Tidak</td><td>Tidak</td></tr>
+<tr><td>Petugas loket</td><td>Di loketnya</td><td>Ya</td><td>Tidak</td></tr>
+<tr><td>Manajer</td><td>Semua</td><td>Ya</td><td>Ya</td></tr>
+</table></div>
+<p>Tabel sederhana seperti ini membantu analis menemukan keputusan yang terlewat. Perhatikan kata "miliknya sendiri": hak akses tidak hanya tentang tombol, tetapi juga tentang data siapa.</p>
+<p><b>Hak akses harus diperiksa di server.</b> Menyembunyikan tombol "Ubah harga" membuat layar lebih rapi, tetapi belum mencegah orang mengirim request dengan cara lain.</p>
+<p class="note"><b>Jangan pernah meminta password atau OTP pengguna</b>, termasuk saat membantu mencari masalah. Cukup minta nama akun atau nomor pesanannya, lewat saluran resmi kantor.</p>
+
+<h3 id="k-mata">Satu sistem, tiga cara melihat</h3>
+<p>Seorang penumpang melapor, "Saya sudah bayar, tetapi pesanannya tidak ada." Pengguna, analis, dan developer melihat sistem yang sama dari tempat berbeda:</p>
+<div class="scroll"><table>
+<tr><th>Siapa</th><th>Tempat melihat</th><th>Yang ia lihat</th></tr>
+<tr><td><b>Pengguna</b></td><td>Layar dan kejadian nyata</td><td>Saldo berkurang, dan halaman Pesanan Saya kosong</td></tr>
+<tr><td><b>Analis</b></td><td>Alur, aturan, dan arti data. Jika diberi izin, juga data yang hanya bisa dibaca.</td><td>Pembayaran tercatat, pesanan belum "lunas". Apa yang seharusnya terjadi, dan siapa yang memutuskannya?</td></tr>
+<tr><td><b>Developer</b></td><td>Kode, request dan response, log, serta database</td><td>Jawaban dari layanan pembayaran datang setelah batas waktu</td></tr>
+</table></div>
+<p>Ketiganya benar, tetapi masing-masing baru sebagian. Analis menghubungkannya. Laporan "aplikasinya error" bisa diubah menjadi pertanyaan yang bisa dijawab:</p>
+<ol>
+<li>Apa yang kamu lakukan, dan apa yang kamu harapkan terjadi?</li>
+<li>Apa yang muncul di layar? Minta tangkapan layar tanpa password, OTP, atau data kartu.</li>
+<li>Kapan terjadinya, di perangkat apa, dan dengan jaringan apa?</li>
+<li>Hanya kamu, atau orang lain juga?</li>
+<li>Berapa nomor pesanannya?</li>
+</ol>
+<p>Dengan jam dan nomor pesanan, developer bisa mencari kejadian yang tepat di log. Hasilnya lalu kamu jelaskan kembali kepada pengguna dengan bahasa sehari-hari.</p>
+<h4>Pertanyaan untuk setiap tombol baru</h4>
+<p>Cara berpikir yang sama berguna sebelum aplikasi dibuat. Untuk tombol "Pesan", tanyakan:</p>
+<ul>
+<li>Data apa yang dikirim, dan apa yang tersimpan?</li>
+<li>Siapa yang boleh menekannya?</li>
+<li>Aturan apa yang diperiksa sebelum data disimpan?</li>
+<li>Apa yang tampil saat menunggu, berhasil, ditolak, dan tidak ada jawaban?</li>
+<li>Apakah harus bisa dipakai tanpa internet?</li>
+<li>Apakah memerlukan sistem milik pihak lain?</li>
+</ul>
+</section>
+
+<section id="coba"><h2>Coba sendiri</h2>
+<p>Lihat data yang sama seperti pengguna, lalu seperti program. Setelah itu, bedakan jawaban server dari jaringan yang mati. Waktunya sekitar 10 menit, cukup dengan HP dan tanpa akun. Kamu hanya membaca, jadi tidak ada yang berubah di Wikipedia.</p>
+<p class="note"><b>Tidak bisa membuka tautannya?</b> Baca saja hasil yang ditulis di tiap langkah. Semuanya disalin pada 1 Januari 2027.</p>
+
+<h3 id="c-halaman">1. Lihat seperti pengguna</h3>
+<p>Buka <a href="https://id.wikipedia.org/wiki/Borobudur">artikel Borobudur di Wikipedia</a>, lalu gulir sampai paling bawah. Cari keterangan kapan artikelnya terakhir diubah.</p>
+<ul>
+<li><b>Di HP:</b> "Terakhir disunting 1 bulan yang lalu".</li>
+<li><b>Di laptop:</b> "Halaman ini terakhir diubah pada 29 November 2026, pukul 01.57".</li>
+</ul>
+<p>Waktunya bisa lebih baru di tempatmu, karena artikelnya bisa diubah kapan saja.</p>
+
+<h3 id="c-api">2. Lihat seperti program</h3>
+<p>Sekarang buka <a href="https://id.wikipedia.org/w/rest.php/v1/page/Borobudur/bare">data artikel itu lewat API</a>. Halamannya polos dan teksnya rapat. Itu bukan kerusakan, tetapi JSON. Setelah dirapikan dan dipotong, isinya seperti ini:</p>
+<pre>{
+  "id": 6867,
+  "title": "Borobudur",
+  "latest": {
+    "id": 30261246,
+    "timestamp":
+      "2026-11-29T01:57:25Z"
+  },
+  "license": {
+    "title":
+      "Creative Commons ..."
+  }
+}</pre>
+<p>Cari tiga hal: judul artikel, waktu terakhir diubah, dan nama lisensinya. Lalu cocokkan waktunya dengan langkah 1.</p>
+<details class="ref"><summary>Periksa hasilnya</summary>
+<p><b>Judul:</b> <code>title</code> yang pertama, yaitu Borobudur. Ada <code>title</code> lain di dalam <code>license</code>, jadi perhatikan kurungnya.</p>
+<p><b>Waktu:</b> <code>timestamp</code> di dalam <code>latest</code>. Huruf <code>T</code> memisahkan tanggal dan jam. Huruf <code>Z</code> berarti waktu UTC, acuan waktu dunia. WIB adalah UTC ditambah tujuh jam, jadi 01.57 UTC sama dengan 08.57 WIB.</p>
+<p><b>Lisensi:</b> <code>title</code> di dalam <code>license</code>, yaitu Creative Commons Attribution-Share Alike 4.0.</p>
+<p><b>Kesimpulan:</b> datanya sama, tampilannya berbeda. HP menulis "1 bulan yang lalu", laptop menulis tanggal, dan API memberi waktu yang tepat sampai detik.</p>
+</details>
+
+<h3 id="c-tolak">3. Minta sesuatu yang tidak ada</h3>
+<p>Buka <a href="https://id.wikipedia.org/w/rest.php/v1/page/Borobudur_xyz/bare">data artikel bernama Borobudur_xyz</a>. Di antara teksnya, kamu seharusnya menemukan kalimat ini:</p>
+<p><code>Halaman yang dimaksud (Borobudur_xyz) tidak ada</code></p>
+<p>Request-mu sampai, dan server menjawab dengan jelas. Jadi perangkat, jaringan, dan servernya bekerja. Hanya yang diminta yang tidak ada.</p>
+
+<h3 id="c-putus">4. Putuskan jaringannya</h3>
+<ol>
+<li>Kembali ke halaman pelajaran ini. Matikan data seluler <b>dan</b> Wi-Fi.</li>
+<li>Buka <a href="https://id.wikipedia.org/w/rest.php/v1/page/Borobudur_abc/bare">data artikel bernama Borobudur_abc</a>, yang belum pernah kamu buka.</li>
+<li>Nyalakan lagi jaringannya, lalu muat ulang halaman itu.</li>
+</ol>
+<p>Saat jaringan mati, yang muncul adalah pesan dari browser bahwa tidak ada internet. Kata-katanya berbeda di tiap browser. Setelah jaringan menyala, Wikipedia menjawab seperti di langkah 3: halaman Borobudur_abc tidak ada.</p>
+<p>Mengapa bukan alamat dari langkah 3? Sebagian browser menyimpan salinan halaman yang pernah dibuka, lalu menampilkannya saat offline. Itu contoh cache.</p>
+<p>Perhatikan siapa yang berbicara. Di langkah 3, pesannya dari <b>server</b>. Di langkah 4, pesannya dari <b>browser di perangkatmu</b>, karena server tidak pernah menerima request itu.</p>
+</section>
+
+<section id="kuis"><h2>Kuis</h2>
+<script type="application/json">
+[
+["Di aplikasi travel, bagian mana yang seharusnya memutuskan apakah kursi 5 masih boleh dipesan?",["Layar, karena di sana kursinya dipilih","Server, karena semua permintaan melewatinya","Penumpang, karena ia yang melihat daftar kursi"],1,"Layar di HP bisa menampilkan data lama. Server menjaga aturan yang sama untuk semua pengguna."],
+["Kamu menekan \"Pesan\". Urutan mana yang benar?",["Layar mengirim request, server memeriksa dan menyimpan ke database, lalu server mengirim response","Database mengirim request, layar menyimpan, lalu server menampilkan hasil","Server mengirim response, lalu layar mengirim request"],0,"Client meminta lebih dulu. Server mengolahnya bersama database, lalu menjawab."],
+["Developer berkata, \"Request-nya masuk, tetapi client tidak menerima response.\" Apa artinya?",["Permintaan tidak pernah dikirim","Pengguna salah menekan tombol","Permintaan sampai ke server, tetapi jawabannya tidak sampai ke aplikasi"],2,"Request adalah permintaan, dan response adalah jawabannya. Keduanya bisa gagal secara terpisah."],
+["Aturan di aplikasi HP berubah, tetapi sebagian pengguna masih memakai versi lama. Mengapa ini lebih jarang terjadi di web?",["Web tidak memakai server","Halaman web diambil lagi dari server saat dimuat ulang","Web tidak pernah menyimpan data"],1,"Aplikasi HP harus diperbarui di tiap perangkat. Web diubah di server, lalu terlihat saat halamannya dimuat ulang."],
+["Mana penjelasan API yang paling tepat?",["Aturan bagi program untuk meminta sesuatu ke program lain dan menerima jawabannya","Nama lain untuk database","Layar khusus untuk developer"],0,"API menentukan apa yang boleh diminta dan bentuk jawabannya. Isi database tetap tidak terbuka semuanya."],
+["Seorang rekan berkata, \"Pembayaran tinggal pakai API, jadi tidak perlu dianalisis.\" Apa tanggapan yang tepat?",["Benar, API sudah mengurus semuanya","Ganti dengan membuka database mereka langsung","Tetap perlu ditentukan data yang dikirim dan apa yang terjadi jika layanan itu mati"],2,"API menyediakan jalan untuk meminta. Kebutuhan, aturan, dan keadaan gagalnya tetap harus diputuskan."],
+["Di JSON tertulis \"sudah_bayar\": false dan \"catatan\": null. Apa artinya?",["Belum bayar, dan tidak ada catatan","Gagal bayar, dan catatannya berisi kata null","Sudah bayar, dan catatannya rusak"],0,"false berarti tidak. null berarti tidak ada isinya, bukan teks yang bertuliskan null."],
+["JSON berisi \"rute\": [\"Yogyakarta\", \"Solo\"]. Apa arti tanda [ ]?",["Kedua kota boleh dihapus","Daftar yang berisi dua nilai","Satu benda dengan dua keterangan bernama"],1,"Kurung siku berarti daftar. Satu benda dengan nama dan nilai memakai kurung kurawal."],
+["Jawaban API berisi \"diskon\": null. Kamu mengira artinya diskon 0. Apa langkah terbaik?",["Menganggapnya 0, karena sama-sama kosong","Menghapus diskon dari layar","Menanyakan artinya kepada pembuat API, lalu mencatat jawabannya"],2,"null bisa berarti belum dihitung atau tidak berlaku. Artinya perlu ditetapkan, bukan ditebak."],
+["Pengguna mengganti HP. Pesanannya masih ada, tetapi pilihan mode gelapnya kembali ke awal. Mengapa?",["Pesanan disimpan di server, sedangkan mode gelap hanya di HP lama","Server menghapus mode gelap karena terlalu besar","HP baru selalu menolak data dari server"],0,"Data di server bisa dibuka dari perangkat lain. Data yang hanya ada di perangkat tidak ikut pindah."],
+["Sopir perlu melihat daftar penumpang di jalan tanpa sinyal. Kebutuhan mana yang paling sesuai?",["Aplikasi harus menolak dibuka saat offline","Daftar disimpan di HP sebelum berangkat, lalu bisa dibaca saat offline","Sopir harus memasang database milik perusahaan di HP"],1,"Ia hanya perlu membaca, jadi salinan yang diambil saat online sudah cukup. Data pribadi yang ikut tersimpan perlu dibatasi."],
+["Puluhan pengguna dari beberapa kota melapor tidak bisa memesan sejak pukul 10.00. Aplikasi lain di HP mereka lancar. Di mana sebaiknya mulai diperiksa?",["Server","Memori HP setiap pengguna","Wi-Fi di rumah satu pengguna"],0,"Banyak orang terkena pada waktu yang sama dari tempat berbeda. Itu petunjuk awal ke server, yang lalu dipastikan lewat log."],
+["Layar menampilkan \"Kursi 5 sudah dipesan\". Apa yang sebenarnya terjadi?",["Jaringan pengguna terputus","Server mati","Server bekerja dan menolak permintaan karena aturan"],2,"Server menerima permintaan dan menjawab dengan alasan. Ditolak tidak sama dengan rusak."],
+["Setelah \"Bayar\" ditekan, sinyal hilang dan aplikasi tidak menerima jawaban. Pesan mana yang paling tepat?",["\"Pembayaran gagal, silakan bayar lagi.\"","\"Kami belum menerima kepastian. Periksa status pembayaran sebelum membayar lagi.\"","\"Pembayaran berhasil.\""],1,"Pembayaran mungkin sudah tercatat walaupun jawabannya hilang. Membayar lagi tanpa memeriksa bisa membuat pembayaran ganda."],
+["Sopir berhasil login, tetapi tidak boleh mengubah harga. Apa yang membatasinya?",["Koneksi internetnya","Cache di HP-nya","Hak akses perannya"],2,"Login menunjukkan siapa dia. Hak akses menentukan apa yang boleh ia lakukan."],
+["Tombol \"Ubah harga\" disembunyikan dari layar sopir. Apakah itu sudah cukup?",["Belum, server juga harus menolak permintaannya","Cukup, karena yang tidak terlihat tidak bisa dipakai","Cukup, asalkan sopir tidak diberi tahu"],0,"Permintaan bisa dikirim tanpa tombol itu. Server harus memeriksa hak akses setiap kali."],
+["Pengguna melapor, \"Aplikasinya error.\" Informasi apa yang paling membantu developer menemukan kejadiannya di log?",["Password akunnya","Jam kejadian dan nomor pesanannya","Warna HP-nya"],1,"Jam dan nomor pesanan mempersempit pencarian. Password tidak boleh diminta."],
+["Di Coba sendiri, jaringan dimatikan lalu sebuah alamat baru dibuka. Mengapa pesannya bukan dari Wikipedia?",["Wikipedia menghapus artikelnya","JSON hanya bisa dibuka di laptop","Request tidak pernah sampai ke server, jadi browser yang memberi tahu"],2,"Server hanya bisa menjawab request yang diterimanya. Pesan tanpa internet dibuat oleh browser di perangkat."]
+]
+</script>
+</section>
+
+<section id="sumber"><h2>Sumber dan lanjutan</h2>
+<p>Dalam bahasa Indonesia: <a href="https://docs.aws.amazon.com/id_id/appsync/latest/devguide/what-is-an-api.html">AWS, Apa itu API?</a> Baca bagian API, klien, dan sumber daya saja. Sisanya teknis, dan terjemahannya dibuat mesin. AWS menjual layanan server.</p>
+<p>Dalam bahasa Inggris:</p>
+<ul>
+<li><a href="https://developer.mozilla.org/en-US/docs/Learn_web_development/Extensions/Server-side/First_steps/Client-Server_overview">MDN, Client-server overview</a>. Perjalanan request dari browser sampai database, lalu kembali. Sebagian isinya untuk developer.</li>
+<li><a href="https://developer.mozilla.org/en-US/docs/Learn_web_development/Getting_started/Web_standards/How_the_web_works">MDN, How the web works</a>. Client, server, dan apa yang terjadi saat halaman web dibuka.</li>
+<li><a href="https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Scripting/JSON">MDN, Working with JSON</a>. Cukup bagian susunan JSON; sisanya tentang kode.</li>
+<li><a href="https://developer.mozilla.org/en-US/docs/Learn_web_development/Extensions/Client-side_APIs/Client-side_storage">MDN, Client-side storage</a>. Cukup pembukanya, tentang data di perangkat dan di server.</li>
+<li><a href="https://www.mediawiki.org/wiki/API:REST_API/Reference">MediaWiki, REST API reference</a>. Penjelasan resmi API yang kamu buka di Coba sendiri, di bagian "Get page".</li>
+</ul>
+<p>Perbandingan aplikasi web, HP, dan desktop serta tabel letak kegagalan kami susun sendiri sebagai pegangan awal. Kemampuan sebenarnya bergantung pada perangkat dan rancangan aplikasinya.</p>
+<p>Berikutnya, lihat isi database dari dekat dan ajukan pertanyaan pertamamu kepadanya, di <a href="../index.html#p3">Tabel dan SQL dasar</a>.</p>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+<nav class="pager" aria-label="Pindah pelajaran">
+<a href="01-pekerjaan-system-analyst-dan-sdlc.html"><span>Sebelumnya</span>1. Pekerjaan system analyst dan SDLC</a>
+<a href="../index.html#p3"><span>Berikutnya</span>3. Tabel dan SQL dasar</a>
+</nav>
+</div>
+</article>
+</body>
+</html>
