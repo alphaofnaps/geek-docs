@@ -63,10 +63,40 @@ main li:target{background:var(--tint)}
 main li div,.unwritten{color:var(--soft);font-size:.9rem}
 .unwritten{margin-left:6px}
 main a{font-weight:600}
-.courses{list-style:none;margin:0;padding:0}
-.courses li{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:16px 18px;margin-bottom:14px}
-.courses a{font-size:1.15rem}
-.courses p{margin:6px 0 0}
+
+/* Daftar kursus. Warna sampul tiap kursus memakai id-nya. */
+#sudut-dapur{--cover:#1f3fae}
+main:has(.courses,.current-course){max-width:860px}
+.cover{display:flex;flex-direction:column;justify-content:space-between;aspect-ratio:3/4;padding:12px 10px 10px 20px;background:linear-gradient(90deg,rgb(0 0 0/.28) 0 10px,transparent 10px),var(--cover,#53617a);color:#fff;text-decoration:none;border-radius:3px 8px 8px 3px}
+.cover b{font-size:1.05rem;line-height:1.15;overflow-wrap:anywhere}
+.cover svg{align-self:center;width:72%;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
+.courses{list-style:none;margin:14px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:28px 24px}
+.courses li{border:0;padding:0}
+.courses p{margin:8px 0 0;font-size:.9rem;line-height:1.4}
+.current-course{display:grid;grid-template-columns:230px 1fr;gap:36px;align-items:center}
+.current-course .cover{padding:18px 16px 16px 26px}
+.current-course .cover b{font-size:1.5rem}
+.current-course h1{font-size:clamp(2rem,5vw,3rem);margin-bottom:.3em}
+.course-label{margin:0 0 4px;color:var(--blue);font-weight:600}
+.course-progress{margin:10px 0}
+.course-progress progress{display:block;width:100%;height:8px;margin-bottom:4px;appearance:none;border:0;border-radius:4px;overflow:hidden;background:var(--line)}
+.course-progress ::-webkit-progress-bar{background:var(--line)}
+.course-progress ::-webkit-progress-value{background:var(--blue)}
+.course-progress ::-moz-progress-bar{background:var(--blue)}
+.course-links{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin:18px 0}
+.main-action{background:var(--blue);color:var(--card);text-decoration:none;border-radius:6px;padding:11px 18px}
+.current-course .meta{margin:0}
+.next-lessons{list-style:none;margin:0;padding:0}
+.next-lessons li{border:0;padding:6px 0}
+.next-lessons a{font-weight:400}
+@media(max-width:600px){
+.current-course{grid-template-columns:96px 1fr;gap:18px;align-items:start}
+.current-course .cover{padding:10px 8px 8px 16px}
+.current-course .cover b{font-size:.95rem}
+.current-course h1{font-size:1.7rem}
+.courses{grid-template-columns:1fr 1fr}
+}
+
 .last-lesson{background:var(--tint);border-radius:6px;padding:12px 14px}
 /* Pintasan aplikasi menuju #l1, jadi judul bagiannya ikut terlihat. */
 #l1{scroll-margin-top:120px}

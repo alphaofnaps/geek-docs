@@ -37,7 +37,7 @@ python3 -m unittest discover -s tools/tests # uji pemeriksanya
 
 1. Tambahkan kursusnya di `kursus` dalam `tools/syllabus.json`: `folder`, `judul`, `isi`, `untuk`, lalu `kelompok` dan `lembar`. Nomor pelajaran dan lembar mulai lagi dari 1.
 2. Buat `docs/KURSUS/index.html` dengan menyalin `docs/sudut-dapur/index.html`. Pelajaran yang belum ada diberi tanda "belum ditulis".
-3. Tambahkan kursusnya ke daftar di `docs/index.html`. Pencarian dan simpanan offline membacanya dari situ.
+3. Tambahkan kursusnya ke daftar di `docs/index.html`, dengan gambar sampul berupa garis SVG, lalu beri warna sampulnya di `docs/assets/site.css` lewat `id` kursus itu. Pencarian dan simpanan offline membacanya dari situ.
 4. Jalankan pemeriksa.
 
 ## Menambah halaman

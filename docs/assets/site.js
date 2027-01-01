@@ -1,4 +1,4 @@
-// Perilaku bersama semua halaman: mode warna, waktu baca, daftar isi, kuis, ikon salin, daftar periksa, alamat unduhan, simpanan offline, pencarian, pembacaan suara, navigasi laptop, bar navigasi HP, dan baca cepat.
+// Perilaku bersama semua halaman: mode warna, waktu baca, daftar isi, kuis, ikon salin, daftar periksa, alamat unduhan, simpanan offline, daftar kursus, pencarian, pembacaan suara, navigasi laptop, bar navigasi HP, dan baca cepat.
 // Dimuat di <head> tanpa defer, agar pilihan warna terpasang sebelum halaman digambar.
 (() => {
   const root = document.documentElement;
@@ -252,11 +252,24 @@
     });
   }
 
-  // Daftar kursus menautkan pelajaran yang terakhir dibuka, dan daftar pelajaran menautkan yang terakhir di kursusnya.
-  // Yang diingat hanya alamatnya, satu per kursus dan satu untuk semua, di perangkat Murid.
+  // Pelajaran yang terakhir dibuka: satu alamat per kursus dan satu untuk semua, di perangkat Murid.
+  function readLastLesson(course) {
+    try {
+      // Catatan dari sebelum ada beberapa kursus, saat semua pelajaran milik Sudut Dapur.
+      const oldPath = localStorage.getItem('pelajaran-terakhir');
+      if (oldPath?.startsWith('lessons/')) {
+        localStorage.setItem('pelajaran-terakhir', `sudut-dapur/${oldPath}`);
+        localStorage.setItem('pelajaran-terakhir/sudut-dapur', `sudut-dapur/${oldPath}`);
+      }
+      return localStorage.getItem(course ? `pelajaran-terakhir/${course}` : 'pelajaran-terakhir') || '';
+    } catch {
+      return '';
+    }
+  }
+
+  // Daftar pelajaran menautkan pelajaran yang terakhir dibuka di kursusnya.
   function setupLastLesson() {
-    const path = (location.origin + location.pathname).slice(siteAddress.length + 1);
-    const course = path.includes('/') ? path.split('/')[0] : '';
+    const path = (location.origin + location.pathname).slice(siteAddress.length + 1), course = path.split('/')[0];
     // Pelajaran yang tidak tampil di daftar tidak menggantikan catatan ini.
     if (document.body.matches('.unlisted')) return;
     if (path.startsWith(`${course}/lessons/`)) {
@@ -266,34 +279,101 @@
       } catch {}
       return;
     }
-    const list = document.querySelector('main > ol, main > .courses');
-    if (!list) return;
+    if (!document.querySelector('main > ol')) return;
     const box = createElement('p', 'last-lesson');
-    const update = async () => {
-      let lastPath;
-      try {
-        // Catatan dari sebelum ada beberapa kursus, saat semua pelajaran milik Sudut Dapur.
-        const oldPath = localStorage.getItem('pelajaran-terakhir');
-        if (oldPath?.startsWith('lessons/')) {
-          localStorage.setItem('pelajaran-terakhir', `sudut-dapur/${oldPath}`);
-          localStorage.setItem('pelajaran-terakhir/sudut-dapur', `sudut-dapur/${oldPath}`);
-        }
-        lastPath = localStorage.getItem(course ? `pelajaran-terakhir/${course}` : 'pelajaran-terakhir');
-      } catch {}
-      if (!lastPath) return;
-      const [folder, ...rest] = lastPath.split('/');
-      const lessonList = course ? document : await readPage(`${siteAddress}/${folder}/index.html`).catch(() => undefined);
-      const listed = [...lessonList?.querySelectorAll('main li > a') || []].find(a => a.getAttribute('href') === rest.join('/'));
+    const update = () => {
+      const lastPath = readLastLesson(course);
+      const listed = [...document.querySelectorAll('main li > a')].find(a => `${course}/${a.getAttribute('href')}` === lastPath);
       if (!listed) return;
-      const courseTitle = course ? '' : `${lessonList.querySelector('h1').textContent}, `;
-      const a = createElement('a', '', `Lanjutkan: ${courseTitle}${listed.parentElement.id.slice(1)}. ${listed.textContent}`);
-      a.href = `${siteAddress}/${lastPath}`;
+      const a = createElement('a', '', `Lanjutkan: ${listed.parentElement.id.slice(1)}. ${listed.textContent}`);
+      a.href = listed.href;
       box.replaceChildren(a);
-      (document.querySelector('main h2') || list).before(box);
+      document.querySelector('main h2').before(box);
     };
     update();
     // Tombol kembali bisa menampilkan halaman lama tanpa memuatnya ulang.
     addEventListener('pageshow', event => { if (event.persisted) update(); });
+  }
+
+  // Di daftar kursus, kursus yang terakhir dibaca tampil paling atas, dan setiap kursus menunjukkan progresnya.
+  // Tanpa JavaScript, atau jika daftar pelajarannya gagal dibaca, daftar kursus tampil apa adanya.
+  function setupCourseList() {
+    const main = document.querySelector('main'), list = main?.querySelector('.courses');
+    if (!list) return;
+    const original = [...main.children].slice(1).map(element => element.cloneNode(true));
+    const update = async () => {
+      const courses = await Promise.all([...original.find(e => e.matches('.courses')).children].map(readCourse)).catch(() => undefined);
+      if (!courses?.length) return;
+      const lastPath = readLastLesson();
+      const current = courses.find(course => course.last && course.last.path === lastPath) || courses[0];
+      const others = courses.filter(course => course !== current);
+      const elements = [createCurrentCourse(current)];
+      if (others.length) {
+        const otherList = createElement('ul', 'courses');
+        otherList.append(...others.map(course => {
+          const row = course.row.cloneNode(true);
+          row.append(createCourseProgress(course));
+          return row;
+        }));
+        elements.push(createElement('h2', '', 'Kursus lain'), otherList);
+      }
+      while (main.children.length > 1) main.lastElementChild.remove();
+      main.append(...elements);
+    };
+    update();
+    addEventListener('pageshow', event => { if (event.persisted) update(); });
+  }
+
+  async function readCourse(row) {
+    const listAddress = `${siteAddress}/${row.querySelector('a').getAttribute('href')}`;
+    const page = await readPage(listAddress), lastPath = readLastLesson(row.id);
+    const lessons = [...page.querySelectorAll('main li[id^=p]')].map(li => {
+      const a = li.querySelector('a');
+      return { number: Number(li.id.slice(1)), title: a?.textContent, path: a && `${row.id}/${a.getAttribute('href')}` };
+    });
+    return { row, listAddress, lessons, last: lessons.find(lesson => lesson.path && lesson.path === lastPath) };
+  }
+
+  // Progres adalah letak pelajaran terakhir di dalam jalur, karena situs tidak mencatat pelajaran mana yang selesai.
+  function createCourseProgress({ lessons, last }) {
+    const box = createElement('div', 'course-progress'), bar = createElement('progress');
+    const text = last ? `Pelajaran ${last.number} dari ${lessons.length}` : 'Belum dimulai';
+    bar.max = lessons.length;
+    bar.value = last ? last.number : 0;
+    bar.setAttribute('aria-label', 'Progres');
+    box.append(bar, createElement('span', 'meta', text));
+    return box;
+  }
+
+  function createCurrentCourse(course) {
+    const { row, lessons, last, listAddress } = course, written = lessons.filter(lesson => lesson.path);
+    const section = createElement('section', 'current-course'), content = createElement('div'), links = createElement('p', 'course-links');
+    section.id = row.id;
+    const link = (className, text, address) => {
+      const a = createElement('a', className, text);
+      a.href = address;
+      return a;
+    };
+    const lessonLink = ({ number, title, path }) => link('', `${number}. ${title}`, `${siteAddress}/${path}`);
+    const start = last || written[0], next = written.filter(lesson => lesson.number > (last ? last.number : 0)).slice(0, 3);
+    content.append(createElement('p', 'course-label', last ? 'Terakhir dibaca' : 'Mulai dari sini'),
+      createElement('h1', '', last ? `${last.number}. ${last.title}` : 'Cerita pertamamu'));
+    if (!last) content.append(row.querySelector('p').cloneNode(true));
+    content.append(createCourseProgress(course));
+    if (start) links.append(link('main-action', last ? 'Lanjutkan membaca' : `Mulai pelajaran ${start.number}`, `${siteAddress}/${start.path}`));
+    links.append(link('', `Lihat ${lessons.length} pelajaran`, listAddress));
+    content.append(links);
+    if (next.length) {
+      const nextList = createElement('ul', 'next-lessons');
+      nextList.append(...next.map(lesson => {
+        const li = createElement('li');
+        li.append(lessonLink(lesson));
+        return li;
+      }));
+      content.append(createElement('p', 'meta', last ? 'Sesudah ini' : 'Pelajaran pertama'), nextList);
+    }
+    section.append(row.querySelector('.cover').cloneNode(true), content);
+    return section;
   }
 
   // Pencarian membaca halaman yang tersimpan, jadi tetap jalan tanpa internet. Isinya baru dibaca saat pertama dibuka.
@@ -1160,6 +1240,7 @@
     setupChecklists();
     setupSiteAddress();
     setupLastLesson();
+    setupCourseList();
     const closeSpeech = setupSpeech();
     setupReadingNav(openSearch);
     setupQuickReading(closeSpeech);
