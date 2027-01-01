@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>1. Pekerjaan system analyst dan SDLC: dari masalah sampai sistem dipakai</title>
+<link rel="stylesheet" href="../../assets/site.css">
+<script src="../../assets/site.js"></script>
+</head>
+<body>
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Pelajaran Dasar · Pelajaran 1</div>
+<h1>Pekerjaan system analyst dan SDLC: dari masalah sampai sistem dipakai</h1>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="tujuan"><h2>Tujuan</h2>
+<p>Seorang pemilik toko roti berkata, "Saya mau aplikasi pemesanan." Developer bisa menulis kodenya. Namun sebelum itu, seseorang harus mencari tahu: masalah apa yang ingin diselesaikan, siapa yang memakai aplikasinya, dan apa yang terjadi jika pembeli batal? Mencari jawabannya, lalu menuliskannya sampai semua orang memahami hal yang sama, adalah pekerjaan <b>system analyst</b>.</p>
+<p>Setelah pelajaran ini, kamu bisa:</p>
+<ul>
+<li>menjelaskan masalah yang dikerjakan analis, hasil kerjanya, dan siapa yang memakainya;</li>
+<li>membedakan system analyst dari business analyst, product manager, developer, dan QA;</li>
+<li>menyebut tahap pembuatan sistem, dari kebutuhan sampai perawatan;</li>
+<li>membedakan Waterfall, Agile, dan Scrum, serta menemukan tempat analis di dalamnya;</li>
+<li>menjelaskan mengapa salah paham makin mahal jika terlambat ditemukan;</li>
+<li>membaca lowongan pemula dan menilai bagian mana yang sudah bisa kamu siapkan.</li>
+</ul>
+<p>Kamu tidak perlu latar belakang IT. Contoh toko roti di halaman ini karangan, dan hanya dipakai di pelajaran ini.</p>
+</section>
+
+<section id="konsep"><h2>Konsep: pekerjaan system analyst dan SDLC</h2>
+<p><b>Sistem</b> adalah orang, langkah kerja, data, dan aplikasi yang bersama-sama menghasilkan sesuatu. Di toko roti, sistem pemesanan bukan hanya aplikasinya. Pegawai yang menerima pesanan, buku catatan, dan cara membayarnya juga termasuk.</p>
+<p><b>System analyst</b>, sering disingkat SA atau analis, mempelajari sistem itu, lalu menjelaskan apa yang perlu dibuat atau diubah. Seperti arsitek rumah: ia bertanya bagaimana penghuninya hidup, lalu membuat gambar yang bisa diperiksa pemilik dan dikerjakan tukang.</p>
+
+<h3 id="k-masalah">Masalah yang dikerjakan: orang memahami hal yang sama secara berbeda</h3>
+<p>Pemilik toko roti berkata, "Pesanan boleh dibatalkan." Semua orang mengangguk. Ini yang ada di kepala masing-masing:</p>
+<div class="scroll"><table>
+<tr><th>Siapa</th><th>Yang ia pahami</th></tr>
+<tr><td>Pemilik</td><td>Boleh batal selama rotinya belum dibuat</td></tr>
+<tr><td>Developer</td><td>Tombol "Batal" selalu tersedia</td></tr>
+<tr><td>Pegawai dapur</td><td>Pembeli harus menelepon dulu</td></tr>
+<tr><td>Pembeli</td><td>Uangnya kembali seluruhnya, kapan saja</td></tr>
+</table></div>
+<p>Tidak ada yang berbohong, dan tidak ada yang malas. Kalimatnya saja yang belum cukup jelas. Analis menemukan perbedaan seperti ini selagi masih berupa kalimat, sebelum menjadi aplikasi.</p>
+<p>Tiga jenis pertanyaan membantu menemukannya:</p>
+<ul>
+<li><b>Mengapa?</b> Masalah apa yang terjadi sekarang? "Mau aplikasi" adalah solusi. Masalahnya mungkin "pesanan lewat telepon sering tidak tercatat".</li>
+<li><b>Tepatnya bagaimana?</b> Batal sampai kapan, oleh siapa, dan uangnya kembali berapa?</li>
+<li><b>Kalau tidak?</b> Apa yang terjadi jika pembeli tidak datang, atau pembayarannya gagal?</li>
+</ul>
+<p>Kadang jawabannya bukan aplikasi. Jika pesanan hilang karena dicatat di tiga buku berbeda, memakai satu buku bisa dicoba besok pagi. Analis yang baik berani menyampaikan pilihan itu.</p>
+
+<h3 id="k-hasil">Hasil kerja: dokumen yang dipakai orang lain</h3>
+<p>Analis jarang menghasilkan aplikasi. Hasil kerjanya adalah keputusan yang jelas dalam bentuk dokumen, gambar, atau daftar. Kamu akan mempelajarinya satu per satu, jadi sekarang cukup kenali namanya:</p>
+<div class="scroll"><table>
+<tr><th>Hasil kerja</th><th>Isinya</th><th>Dipakai oleh, untuk apa</th></tr>
+<tr><td><b>Catatan kebutuhan</b></td><td>Masalah, keputusan, dan pertanyaan yang belum terjawab</td><td>Semua pihak, untuk memastikan pemahamannya sama</td></tr>
+<tr><td><b>Peta proses</b></td><td>Gambar langkah kerja dan siapa yang mengerjakannya</td><td>Pelaku, untuk memeriksa; analis, untuk mencari masalah</td></tr>
+<tr><td><b>Aturan bisnis</b></td><td>Batas, hitungan, dan izin, misalnya "batal paling lambat sebelum roti dibuat"</td><td>Developer, untuk menulis kode; penguji, untuk memeriksa hasilnya</td></tr>
+<tr><td><b>Wireframe</b></td><td>Sketsa kasar sebuah layar</td><td>Calon pengguna, untuk mencoba sebelum layarnya dibuat</td></tr>
+<tr><td><b>Model data</b></td><td>Data apa yang disimpan dan hubungannya</td><td>Developer, untuk membuat database, yaitu tempat data disimpan</td></tr>
+<tr><td><b>Spesifikasi</b></td><td>Dokumen yang merangkai semuanya</td><td>Pemilik, untuk menyetujui; developer dan penguji, untuk bekerja</td></tr>
+<tr><td><b>Skenario uji terima</b></td><td>Langkah yang dicoba pengguna sebelum sistem dipakai</td><td>Pengguna, untuk memutuskan sistem layak dipakai</td></tr>
+</table></div>
+<p>Alatnya biasa saja: aplikasi dokumen dan spreadsheet, alat gambar seperti draw.io, serta alat daftar pekerjaan seperti Jira. Nama alat berbeda di tiap kantor dan bisa dipelajari sambil bekerja.</p>
+<p>Perhatikan kolom terakhir. Dokumen yang tidak dipakai siapa pun tidak perlu dibuat. Sebelum menulis, tanyakan: "Siapa yang membacanya, dan apa yang ia lakukan setelah itu?"</p>
+<p class="note"><b>Analis menyiapkan, pemilik memutuskan.</b> Boleh tidaknya pesanan dibatalkan adalah keputusan pemilik toko. Tugas analis adalah menunjukkan pilihannya, menjelaskan akibatnya, lalu mencatat keputusannya.</p>
+
+<h3 id="k-peran">Bedanya dengan peran lain</h3>
+<p>Beberapa orang dengan jabatan berbeda bisa mengerjakan satu aplikasi. Bedakan mereka dari pertanyaan utamanya:</p>
+<div class="scroll"><table>
+<tr><th>Peran</th><th>Pertanyaan utamanya</th><th>Di aplikasi toko roti</th></tr>
+<tr><td><b>Business analyst</b></td><td>Apa masalah usahanya, dan perubahan apa yang membantu?</td><td>Menemukan bahwa pesanan telepon sering tidak tercatat, lalu membandingkan beberapa jalan keluar</td></tr>
+<tr><td><b>System analyst</b></td><td>Sistemnya harus bekerja seperti apa, tepatnya?</td><td>Merinci aturan batal, layar, data, dan hubungan ke layanan pembayaran</td></tr>
+<tr><td><b>Product manager</b></td><td>Apa yang paling bernilai untuk dikerjakan sekarang?</td><td>Memilih "pesan roti" lebih dulu daripada "kartu ucapan"</td></tr>
+<tr><td><b>Developer</b></td><td>Bagaimana membuatnya bekerja?</td><td>Menulis kode dan memilih cara teknisnya</td></tr>
+<tr><td><b>QA</b></td><td>Apakah hasilnya sesuai, dan di mana ia gagal?</td><td>Mencoba membatalkan pesanan tepat saat roti mulai dibuat</td></tr>
+</table></div>
+<p>QA singkatan dari <i>quality assurance</i>, yaitu menjaga mutu. Di banyak tim, sebutan ini dipakai untuk orang yang menguji sistem.</p>
+<h4>Mengapa batasnya berbeda di tiap perusahaan</h4>
+<p>Tabel tadi pembagian yang umum, bukan aturan baku. Batasnya bergeser karena beberapa hal:</p>
+<ul>
+<li><b>Ukuran tim.</b> Di tim kecil, satu orang bisa menjadi analis sekaligus penguji. Di perusahaan besar, tiap peran bisa dipegang orang berbeda.</li>
+<li><b>Jenis pekerjaan.</b> Perusahaan yang membuat sistem pesanan klien perlu orang yang merinci permintaan klien itu. Perusahaan dengan produk sendiri bisa menyerahkan sebagian pekerjaan ini kepada product manager.</li>
+<li><b>Kebiasaan memberi nama.</b> Ada lowongan "IT Business Analyst" yang tugasnya sama dengan "System Analyst" di tempat lain.</li>
+<li><b>Kebutuhan teknis.</b> Sebagian tempat ingin analis ikut menulis kode atau query. Sebagian lagi tidak.</li>
+</ul>
+<p>Karena itu, baca daftar tugasnya, bukan hanya nama jabatannya. Saat mulai bekerja, tanyakan: "Siapa yang memutuskan kebutuhan, siapa yang merincinya, dan siapa yang menguji?" Jika satu pertanyaan tidak punya jawaban, pekerjaan itu mudah terlewat.</p>
+
+<h3 id="k-sdlc">SDLC: tahap hidup sebuah sistem</h3>
+<p><b>SDLC</b> (<i>software development life cycle</i>) adalah rangkaian tahap untuk membuat dan merawat perangkat lunak. Jumlah dan nama tahapnya bisa berbeda di tiap sumber. Kursus ini memakai tujuh tahap:</p>
+<div class="scroll"><table>
+<tr><th>Tahap</th><th>Yang dikerjakan di toko roti</th><th>Hasilnya</th><th>Peran analis</th></tr>
+<tr><td><b>1. Perencanaan</b></td><td>Memutuskan tujuan, batas, waktu, dan biayanya</td><td>Rencana awal</td><td>Membantu memperjelas masalah dan batasnya</td></tr>
+<tr><td><b>2. Analisis</b></td><td>Menggali cara pesanan diterima sekarang dan apa yang dibutuhkan</td><td>Kebutuhan yang disepakati</td><td><b>Mengerjakan</b></td></tr>
+<tr><td><b>3. Desain</b></td><td>Merancang layar, data, dan hubungan antarsistem</td><td>Rancangan</td><td><b>Mengerjakan bersama</b> developer dan desainer</td></tr>
+<tr><td><b>4. Coding</b></td><td>Menulis kode aplikasinya</td><td>Aplikasi yang bisa dicoba</td><td>Menjawab pertanyaan, dan mencatat keputusan baru</td></tr>
+<tr><td><b>5. Pengujian</b></td><td>Memeriksa hasil, lalu dicoba pegawai toko</td><td>Masalah yang diperbaiki, dan keputusan layak dipakai</td><td>Menyiapkan skenario dan mendampingi pengguna</td></tr>
+<tr><td><b>6. Rilis</b></td><td>Mulai dipakai pembeli</td><td>Sistem yang berjalan</td><td>Membantu panduan dan pelatihan</td></tr>
+<tr><td><b>7. Perawatan</b></td><td>Memperbaiki masalah dan menambah kebutuhan baru</td><td>Sistem yang terus diperbarui</td><td>Memilah laporan, lalu kembali ke analisis</td></tr>
+</table></div>
+<p>Dua hal sering terlewat oleh pemula. Pertama, analis bekerja paling banyak di tahap 2 dan 3, tetapi tidak menghilang sesudahnya. Kedua, rilis bukan akhir. Toko roti bisa mengubah jam antar, harga, atau cara bayar, dan setiap perubahan memulai putaran baru.</p>
+
+<h3 id="k-waterfall">Waterfall: satu jalan dari awal sampai akhir</h3>
+<p>Tahapnya sudah jelas, tetapi bagaimana urutan menjalaninya? Di <b>Waterfall</b>, yang berarti air terjun, satu tahap diselesaikan dulu sebelum tahap berikutnya dimulai. Di gambar ini, kotak adalah tahap dan panah adalah urutannya.</p>
+<div class="scroll"><svg width="634" height="74" viewBox="0 0 634 74" role="img" aria-label="Diagram urutan Waterfall dengan tujuh tahap. Langkahnya ada di bawah gambar." fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="11" width="92" height="52" fill="var(--card)"/><text x="47.0" y="33" font-size="12.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">1.</text><text x="47.0" y="50" font-size="12.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">Perencanaan</text><path d="M93 37H106"/><path d="M106 37L99 41L99 33Z" fill="currentColor" stroke="none"/><rect x="106" y="11" width="77" height="52" fill="var(--card)"/><text x="144.5" y="33" font-size="12.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">2.</text><text x="144.5" y="50" font-size="12.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">Analisis</text><path d="M183 37H196"/><path d="M196 37L189 41L189 33Z" fill="currentColor" stroke="none"/><rect x="196" y="11" width="77" height="52" fill="var(--card)"/><text x="234.5" y="33" font-size="12.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">3.</text><text x="234.5" y="50" font-size="12.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">Desain</text><path d="M273 37H286"/><path d="M286 37L279 41L279 33Z" fill="currentColor" stroke="none"/><rect x="286" y="11" width="77" height="52" fill="var(--card)"/><text x="324.5" y="33" font-size="12.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">4.</text><text x="324.5" y="50" font-size="12.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">Coding</text><path d="M363 37H376"/><path d="M376 37L369 41L369 33Z" fill="currentColor" stroke="none"/><rect x="376" y="11" width="77" height="52" fill="var(--card)"/><text x="414.5" y="33" font-size="12.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">5.</text><text x="414.5" y="50" font-size="12.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">Pengujian</text><path d="M453 37H466"/><path d="M466 37L459 41L459 33Z" fill="currentColor" stroke="none"/><rect x="466" y="11" width="77" height="52" fill="var(--card)"/><text x="504.5" y="33" font-size="12.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">6.</text><text x="504.5" y="50" font-size="12.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">Rilis</text><path d="M543 37H556"/><path d="M556 37L549 41L549 33Z" fill="currentColor" stroke="none"/><rect x="556" y="11" width="77" height="52" fill="var(--card)"/><text x="594.5" y="33" font-size="12.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">7.</text><text x="594.5" y="50" font-size="12.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">Perawatan</text></svg></div>
+<details class="ref"><summary>Langkahnya dalam kalimat</summary><ol class="steps"><li>Perencanaan untuk seluruh sistem. <span>Selesai, lalu ke langkah 2.</span></li><li>Analisis semua kebutuhan. <span>Selesai, lalu ke langkah 3.</span></li><li>Desain seluruhnya. <span>Selesai, lalu ke langkah 4.</span></li><li>Coding seluruhnya. <span>Selesai, lalu ke langkah 5.</span></li><li>Pengujian seluruhnya. <span>Selesai, lalu ke langkah 6.</span></li><li>Rilis, satu kali. <span>Lalu ke langkah 7.</span></li><li>Perawatan.</li></ol></details>
+<ul>
+<li><b>Cocok jika</b> kebutuhannya sudah jelas dan jarang berubah, atau harus disetujui lengkap sebelum pekerjaan dimulai.</li>
+<li><b>Risikonya</b> pengguna baru melihat hasil di akhir. Jika ada salah paham di analisis, banyak pekerjaan sudah dibangun di atasnya.</li>
+<li><b>Posisi analis</b> paling sibuk di awal. Spesifikasinya harus lengkap dan disetujui, karena tahap berikutnya bergantung padanya. Perubahan sesudah itu biasanya diajukan secara resmi.</li>
+</ul>
+
+<h3 id="k-agile">Agile: bagian kecil yang berulang</h3>
+<p><b>Agile</b> adalah cara berpikir, bukan daftar langkah. Sistem dikerjakan sedikit demi sedikit. Setiap bagian ditunjukkan kepada pengguna, lalu rencana disesuaikan dengan masukannya.</p>
+<div class="scroll"><svg width="634" height="136" viewBox="0 0 634 136" role="img" aria-label="Diagram urutan Agile dengan tiga putaran. Langkahnya ada di bawah gambar." fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="1" width="196" height="134" rx="6" fill="var(--card)"/><text x="99" y="26" font-size="14" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">1. Putaran 1</text><text x="99" y="48" font-size="13.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">Pesan roti</text><path d="M17 62H181" stroke="var(--line)"/><text x="99" y="84" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">Analisis, desain,</text><text x="99" y="102" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">coding, pengujian,</text><text x="99" y="120" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">lalu rilis</text><path d="M197 68H219"/><path d="M219 68L212 72L212 64Z" fill="currentColor" stroke="none"/><rect x="219" y="1" width="196" height="134" rx="6" fill="var(--card)"/><text x="317" y="26" font-size="14" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">2. Putaran 2</text><text x="317" y="48" font-size="13.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">Batalkan pesanan</text><path d="M235 62H399" stroke="var(--line)"/><text x="317" y="84" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">Analisis, desain,</text><text x="317" y="102" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">coding, pengujian,</text><text x="317" y="120" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">lalu rilis</text><path d="M415 68H437"/><path d="M437 68L430 72L430 64Z" fill="currentColor" stroke="none"/><rect x="437" y="1" width="196" height="134" rx="6" fill="var(--card)"/><text x="535" y="26" font-size="14" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">3. Putaran 3</text><text x="535" y="48" font-size="13.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">Bayar di aplikasi</text><path d="M453 62H617" stroke="var(--line)"/><text x="535" y="84" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">Analisis, desain,</text><text x="535" y="102" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">coding, pengujian,</text><text x="535" y="120" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">lalu rilis</text></svg></div>
+<details class="ref"><summary>Langkahnya dalam kalimat</summary><ol class="steps"><li>Putaran 1: pesan roti. <span>Analisis, desain, coding, pengujian, lalu rilis. Masukan pengguna dibawa ke putaran 2.</span></li><li>Putaran 2: batalkan pesanan. <span>Tahap yang sama diulang. Masukan pengguna dibawa ke putaran 3.</span></li><li>Putaran 3: bayar di aplikasi. <span>Tahap yang sama diulang, dan seterusnya.</span></li></ol></details>
+<p>Semua tahap SDLC tetap ada, hanya ukurannya kecil dan berulang. Pemilik toko bisa mencoba pemesanan lebih awal, lalu berkata, "Ternyata pembeli lebih sering mengubah pesanan daripada membatalkannya." Putaran berikutnya pun bisa diubah.</p>
+<ul>
+<li><b>Cocok jika</b> kebutuhannya masih bisa berubah, dan pengguna bisa sering memberi masukan.</li>
+<li><b>Risikonya</b> keputusan kecil menumpuk dan saling bertentangan jika tidak dicatat.</li>
+<li><b>Posisi analis</b> bekerja di setiap putaran: merinci bagian berikutnya, menjawab pertanyaan, lalu memeriksa masukan.</li>
+</ul>
+<p>Agile sering disalahartikan sebagai "tanpa dokumen". Manifesto Agile menulis bahwa perangkat lunak yang bekerja lebih dihargai daripada dokumentasi yang menyeluruh, tetapi dokumentasi tetap punya nilai. Jadi tulis secukupnya: aturan batal tetap perlu dicatat, walaupun hanya satu baris.</p>
+<h4>Waterfall atau Agile?</h4>
+<div class="scroll"><table>
+<tr><th></th><th>Waterfall</th><th>Agile</th></tr>
+<tr><td>Kebutuhan</td><td>Dirinci seluruhnya di awal</td><td>Dirinci per bagian, mendekati waktu dikerjakan</td></tr>
+<tr><td>Pengguna melihat hasil</td><td>Menjelang akhir</td><td>Di setiap putaran</td></tr>
+<tr><td>Perubahan</td><td>Mahal setelah tahapnya lewat</td><td>Diharapkan, tetapi tetap ada biayanya</td></tr>
+<tr><td>Dokumen analis</td><td>Satu dokumen besar yang disetujui</td><td>Potongan kecil yang terus diperbarui</td></tr>
+</table></div>
+<p>Keduanya bisa dicampur. Misalnya, anggaran dan batas proyek disetujui di awal, lalu pembuatannya dilakukan per bagian. Saat masuk tim baru, jangan berdebat soal nama metodenya. Tanyakan kapan kebutuhan harus siap, siapa yang menyetujui, dan bagaimana perubahan dicatat.</p>
+
+<h3 id="k-scrum">Scrum: salah satu cara menjalankan Agile</h3>
+<p><b>Scrum</b> adalah kerangka kerja dengan peran dan pertemuan yang sudah ditentukan. Pekerjaan dibagi menjadi <b>Sprint</b>, yaitu jangka waktu tetap, paling lama satu bulan. Istilah ini akan kamu dengar di tim yang memakai Scrum:</p>
+<div class="scroll"><table>
+<tr><th>Istilah</th><th>Artinya</th></tr>
+<tr><td><b>Product Owner</b></td><td>Satu orang yang bertanggung jawab atas nilai produk dan urutan pekerjaannya</td></tr>
+<tr><td><b>Scrum Master</b></td><td>Membantu tim menjalankan Scrum dan menyingkirkan hambatan</td></tr>
+<tr><td><b>Developers</b></td><td>Semua anggota tim yang membuat hasil di tiap Sprint, tidak hanya penulis kode</td></tr>
+<tr><td><b>Product Backlog</b></td><td>Daftar berurutan berisi hal yang akan dikerjakan. Cara mengurutkannya dibahas di <a href="../index.html#p21">Prioritas dan perubahan kebutuhan</a>.</td></tr>
+<tr><td><b>Sprint Planning</b></td><td>Rapat di awal Sprint untuk memilih pekerjaan dan menyusun rencananya</td></tr>
+<tr><td><b>Daily Scrum</b></td><td>Pertemuan 15 menit setiap hari kerja untuk memeriksa kemajuan</td></tr>
+<tr><td><b>Sprint Review</b></td><td>Hasil ditunjukkan kepada pihak yang berkepentingan, lalu langkah berikutnya dibahas</td></tr>
+<tr><td><b>Sprint Retrospective</b></td><td>Tim membahas cara bekerja yang perlu diperbaiki</td></tr>
+</table></div>
+<p>Panduan Scrum tidak punya jabatan bernama system analyst. Bukan berarti pekerjaannya hilang. Analis bisa menjadi bagian dari Developers, atau membantu Product Owner memperjelas isi backlog. Product Owner tetap yang bertanggung jawab atas backlog itu.</p>
+
+<h3 id="k-biaya">Biaya salah paham: makin terlambat, makin mahal</h3>
+<p>Kembali ke kalimat "Pesanan boleh dibatalkan". Pemilik bermaksud <b>sebelum roti dibuat</b>. Developer memahaminya sebagai <b>kapan saja</b>. Lihat apa yang harus diulang, tergantung kapan perbedaannya ditemukan:</p>
+<div class="scroll"><table>
+<tr><th>Ditemukan saat</th><th>Yang harus diperbaiki</th></tr>
+<tr><td>Analisis</td><td>Satu kalimat di catatan</td></tr>
+<tr><td>Desain</td><td>Kalimat itu, ditambah rancangan layar dan data</td></tr>
+<tr><td>Coding</td><td>Semua di atas, ditambah kode yang sudah ditulis</td></tr>
+<tr><td>Pengujian</td><td>Semua di atas, ditambah pengujian yang harus diulang</td></tr>
+<tr><td>Setelah rilis</td><td>Semua di atas, ditambah roti yang terbuang, uang yang harus dikembalikan, dan pembeli yang kecewa</td></tr>
+</table></div>
+<p>Setiap tahap dibangun di atas tahap sebelumnya, jadi kesalahan di awal ikut terbawa. NASA menulis hal yang sama tentang proyeknya: masalah yang terlambat ditemukan jauh lebih mahal diperbaiki. Besarnya berbeda di tiap proyek, jadi berhati-hatilah dengan klaim seperti "pasti 100 kali lebih mahal".</p>
+<p>Untuk menemukannya lebih awal:</p>
+<ol>
+<li><b>Ulangi dengan kalimatmu sendiri</b>, lalu minta dikoreksi: "Jadi setelah roti dibuat, tombol batal tidak muncul. Benar?"</li>
+<li><b>Pakai contoh nyata:</b> "Bu Ani memesan pukul 08.00, roti mulai dibuat pukul 10.00. Pukul 10.05 ia ingin batal. Apa yang terjadi?"</li>
+<li><b>Tunjukkan sesuatu</b>, walaupun hanya sketsa di kertas. Orang lebih mudah mengoreksi yang terlihat.</li>
+<li><b>Catat keputusannya</b>, beserta siapa yang memutuskan.</li>
+</ol>
+<p>Ini bukan berarti semua harus sempurna sebelum coding. Menunggu terlalu lama juga ada biayanya. Dahulukan pertanyaan yang akibatnya besar jika jawabannya salah, misalnya soal uang, data pribadi, dan hal yang sulit diubah.</p>
+
+<h3 id="k-hari">Satu hari kerja analis</h3>
+<p>Ini contoh karangan, bukan hasil pengukuran. Kamu analis di tim yang membuat aplikasi toko roti:</p>
+<div class="scroll"><table>
+<tr><th>Jam</th><th>Yang dikerjakan</th><th>Yang dihasilkan</th></tr>
+<tr><td>09.00</td><td>Pertemuan singkat tim. Developer bertanya: bolehkah batal jika sebagian roti sudah dibuat?</td><td>Satu pertanyaan, dan siapa yang harus menjawab</td></tr>
+<tr><td>09.30</td><td>Menelepon pemilik toko dengan dua pilihan dan akibat masing-masing</td><td>Keputusan: tidak boleh batal</td></tr>
+<tr><td>10.00</td><td>Memperbarui aturan, lalu memberi tahu developer dan QA</td><td>Aturan yang sama untuk semua</td></tr>
+<tr><td>11.00</td><td>Duduk di samping pegawai yang menerima pesanan telepon</td><td>Catatan langkah kerja yang sebenarnya</td></tr>
+<tr><td>13.30</td><td>Menggambar langkah itu dan menandai yang belum jelas</td><td>Peta proses dengan tiga pertanyaan</td></tr>
+<tr><td>15.00</td><td>Membahas sketsa layar bersama developer</td><td>Satu bagian diubah karena terlalu rumit dibuat</td></tr>
+<tr><td>16.00</td><td>Mencoba hasil kemarin memakai contoh Bu Ani</td><td>Satu laporan masalah</td></tr>
+<tr><td>16.45</td><td>Merapikan daftar pertanyaan terbuka</td><td>Rencana bertanya besok</td></tr>
+</table></div>
+<p>Hari ini berisi banyak percakapan, lalu waktu tenang untuk merapikan hasilnya. Setiap percakapan berakhir dengan sesuatu yang tercatat. Kesibukannya juga berubah menurut tahap: lebih banyak wawancara di awal, lebih banyak menjawab dan menguji menjelang rilis.</p>
+
+<h3 id="k-lowongan">Isi lowongan pemula</h3>
+<p>Untuk menyusun kursus ini, kami membaca 44 iklan lowongan system analyst dan IT business analyst di Indonesia pada Januari 2027. Dari jumlah itu, 18 menerima lulusan baru, peserta magang, atau orang dengan pengalaman sekitar satu tahun. Inilah yang diminta ke-18 iklan itu:</p>
+<div class="scroll"><table>
+<tr><th>Yang diminta</th><th>Jumlah iklan, dari 18</th><th>Dipelajari di</th></tr>
+<tr><td>Menulis dokumentasi atau spesifikasi</td><td>18</td><td><a href="../index.html#p10">Menulis spesifikasi</a></td></tr>
+<tr><td>Menggali kebutuhan</td><td>16</td><td><a href="../index.html#p4">Menggali kebutuhan</a></td></tr>
+<tr><td>Berkomunikasi dengan pengguna dan developer</td><td>16</td><td>Semua Babak, terutama <a href="../index.html#p12">Stakeholder dan kebutuhan yang bertentangan</a></td></tr>
+<tr><td>Ikut menguji</td><td>14</td><td><a href="../index.html#p11">Uji terima (UAT)</a></td></tr>
+<tr><td>Memetakan proses</td><td>13</td><td><a href="05-memetakan-proses.html">Memetakan proses</a></td></tr>
+<tr><td>Memahami database; 5 di antaranya menyebut SQL atau query</td><td>10</td><td><a href="../index.html#p3">Tabel dan SQL dasar</a>, lalu dua pelajaran SQL lain</td></tr>
+<tr><td>Diagram UML, misalnya use case</td><td>9</td><td><a href="../index.html#p6">Batas sistem dan use case</a>, lalu tiga pelajaran diagram</td></tr>
+<tr><td>Merancang data (ERD)</td><td>9</td><td><a href="../index.html#p14">Model data (ERD)</a></td></tr>
+<tr><td>Memahami API, cara dua sistem bertukar data</td><td>9</td><td><a href="../index.html#p2">Cara kerja aplikasi dan API</a>, lalu <a href="../index.html#p20">Kontrak API</a></td></tr>
+<tr><td><b>Programming</b></td><td>9</td><td><b>Tidak ada di kursus ini</b></td></tr>
+<tr><td>Wireframe</td><td>8</td><td><a href="../index.html#p8">Wireframe</a></td></tr>
+</table></div>
+<p class="note"><b>Batas angka ini:</b> iklannya tidak dipilih secara acak, sebagian sudah ditutup, dan satu iklan bisa menyebut banyak kemampuan. Pakai sebagai gambaran, bukan persentase pasar kerja.</p>
+<h4>Programming dan SQL: apakah kursus ini cukup?</h4>
+<p><b>Programming</b> berarti menulis kode aplikasi. Setengah dari iklan pemula tadi meminta pengetahuan atau pengalaman programming, dan kursus ini tidak mengajarkannya. Jika lowongan incaranmu mewajibkannya, lanjutkan ke <a href="../../sudut-dapur/index.html">Sudut Dapur</a>, kursus lain di situs ini. Sudut Dapur tidak diperlukan untuk memahami Rak Keliling.</p>
+<p><b>SQL</b> adalah bahasa untuk bertanya kepada database, dan pertanyaannya disebut <b>query</b>. Kursus ini melatihmu membaca, menjalankan, dan menyesuaikan query. Sebagian lowongan meminta lebih, yaitu menulis query sendiri dari nol. Untuk itu kamu perlu latihan tambahan, dan tautannya akan diberikan di pelajaran SQL.</p>
+<p>Kamu juga akan menemukan singkatan dokumen seperti BRD, PRD, SRS, FSD, dan TSD. Semuanya jenis dokumen kebutuhan atau rancangan, dan isinya dibahas di <a href="../index.html#p10">Menulis spesifikasi</a>.</p>
+
+<h3 id="k-kursus">Cara memakai kursus ini</h3>
+<p>Setelah tiga Pelajaran Dasar, kamu bekerja sebagai analis junior di <b>Rak Keliling</b>, penyelenggara pameran buku fiktif dari Yogyakarta. Ceritanya dibagi menjadi empat Babak:</p>
+<div class="scroll"><table>
+<tr><th>Babak</th><th>Tempat</th><th>Jumlah kasir</th></tr>
+<tr><td>1. Kasir satu pameran</td><td>Satu kampus di Yogyakarta</td><td>2</td></tr>
+<tr><td>2. Buku titipan</td><td>Gedung pameran di Yogyakarta</td><td>10</td></tr>
+<tr><td>3. Beberapa kota serentak</td><td>Yogyakarta, Solo, dan Malang</td><td>30</td></tr>
+<tr><td>4. Krisis</td><td>Pameran nasional di Jakarta</td><td>50</td></tr>
+</table></div>
+<p>Enam Tokoh ini akan sering kamu temui. Masing-masing peduli pada hal yang berbeda, dan itulah yang membuat pekerjaan analis menarik:</p>
+<div class="scroll"><table>
+<tr><th>Tokoh</th><th>Peran</th><th>Yang ia pedulikan</th></tr>
+<tr><td><b>Pak Hendra</b></td><td>Pemilik Rak Keliling</td><td>Pameran ramai, dan penerbit mau ikut lagi</td></tr>
+<tr><td><b>Wulan</b></td><td>Kepala operasional, mengurus kasir dan stok</td><td>Antrean pendek, dan kerja kasir sederhana</td></tr>
+<tr><td><b>Yusuf</b></td><td>Keuangan</td><td>Setiap rupiah bisa dijelaskan</td></tr>
+<tr><td><b>Bu Marlina</b></td><td>Wakil penerbit yang menitipkan buku</td><td>Buku dan uang penerbitnya kembali utuh</td></tr>
+<tr><td><b>Tika</b></td><td>Analis senior paruh waktu, pembimbingmu</td><td>Masalahnya jelas sebelum solusi dipilih</td></tr>
+<tr><td><b>Raka</b></td><td>Developer</td><td>Aturannya lengkap sebelum coding</td></tr>
+</table></div>
+<p>Supaya belajarmu lancar:</p>
+<ol>
+<li><b>Ikuti nomornya.</b> Ceritanya bersambung. Semua pelajaran tetap bisa dibuka tanpa urutan jika kamu hanya perlu mengulang satu hal.</li>
+<li><b>Buka Prasyarat saat bingung.</b> Tautannya ada di bawah judul pelajaran. Jika tidak ada, pelajaran itu bisa dimulai tanpa bekal.</li>
+<li><b>Baca Kasusnya dulu.</b> Mulai Babak 1, setiap pelajaran dibuka dengan masalah. Coba pikirkan jawabanmu sebelum membaca pilihan yang tersedia.</li>
+<li><b>Perhatikan Berkas Proyek.</b> Ini kumpulan dokumen Rak Keliling yang bertambah dari pelajaran ke pelajaran. Kamu melihat bentuk jadinya, tanpa harus menulis dokumen sendiri.</li>
+<li><b>Kerjakan kuisnya.</b> Salah tidak apa-apa. Kamu bisa mencoba lagi dan membaca alasannya. Jawabanmu tidak dinilai dan tidak disimpan.</li>
+<li><b>Simpan Lembar Ringkasan untuk nanti.</b> Isinya langkah dan daftar periksa singkat, untuk dibuka lagi saat bekerja. Pelajaran dan lembar yang belum selesai diberi tanda "belum ditulis".</li>
+</ol>
+<p>HP sudah cukup untuk menyelesaikan kursus ini. Laptop hanya berguna jika kamu ingin menjalankan query sendiri, dan bagian itu boleh dilewati karena query beserta hasilnya ditampilkan di halaman.</p>
+<div class="quote"><b>Tika <span>Analis senior</span></b>Kalau kamu tidak mengerti, tanyakan. Kalau kamu merasa sudah mengerti, tanyakan dengan kalimatmu sendiri. Yang kedua itu lebih sering dilupakan.</div>
+</section>
+
+<section id="coba"><h2>Coba sendiri</h2>
+<p>Baca satu lowongan seperti seorang analis: cari isinya, bukan hanya judulnya. Waktunya sekitar 10 menit, cukup dengan HP. Iklan di bawah ini karangan, tetapi isinya mengikuti hal yang sering muncul di iklan yang kami baca.</p>
+
+<h3 id="c-baca">1. Baca iklannya</h3>
+<div class="scroll"><table>
+<tr><th>No</th><th>Junior System Analyst, lulusan baru boleh melamar</th></tr>
+<tr><td></td><td><b>Tugas</b></td></tr>
+<tr><td>1</td><td>Mewawancarai pengguna dan mencatat kebutuhannya</td></tr>
+<tr><td>2</td><td>Menggambar alur kerja yang berjalan sekarang</td></tr>
+<tr><td>3</td><td>Membuat wireframe dan rancangan data bersama developer</td></tr>
+<tr><td>4</td><td>Menjawab pertanyaan developer selama aplikasi dibuat</td></tr>
+<tr><td>5</td><td>Mendampingi pengguna saat uji terima (UAT) dan mencatat masalahnya</td></tr>
+<tr><td>6</td><td>Membuat panduan dan melatih pengguna sebelum aplikasi mulai dipakai</td></tr>
+<tr><td></td><td><b>Syarat</b></td></tr>
+<tr><td>7</td><td>Bisa menulis query SQL</td></tr>
+<tr><td>8</td><td>Memahami dasar API</td></tr>
+<tr><td>9</td><td>Pernah memakai salah satu bahasa pemrograman</td></tr>
+</table></div>
+
+<h3 id="c-jawab">2. Jawab tiga pertanyaan</h3>
+<p>Jawab dalam hati atau di kertas, sebelum membuka jawabannya:</p>
+<ol>
+<li>Tugas nomor 1 sampai 6 masing-masing berada di tahap SDLC yang mana?</li>
+<li>Syarat mana yang tidak bisa dipenuhi hanya dengan kursus ini?</li>
+<li>Apa yang akan kamu tanyakan kepada perusahaan itu sebelum menerima pekerjaannya?</li>
+</ol>
+
+<h3 id="c-periksa">3. Periksa jawabanmu</h3>
+<details class="ref"><summary>Buka jawaban</summary>
+<p><b>Pertanyaan 1.</b> Nomor 1 dan 2: analisis. Nomor 3: desain. Nomor 4: coding. Nomor 5: pengujian. Nomor 6: rilis. Perencanaan dan perawatan tidak disebut. Mungkin dikerjakan orang lain, atau iklannya tidak lengkap.</p>
+<p><b>Pertanyaan 2.</b> Nomor 9 tidak diajarkan di sini. Nomor 7 terpenuhi sebagian: kamu belajar membaca dan menyesuaikan query, tetapi menulis dari nol butuh latihan tambahan. Nomor 8 dibahas di kursus ini.</p>
+<p><b>Pertanyaan 3.</b> Jawabannya bisa berbeda. Contoh yang baik: "Seberapa sering analis menulis kode?", "Siapa yang memutuskan kebutuhan?", dan "Apakah ada analis senior yang membimbing?" Ketiganya memperjelas hal yang tidak ditulis di iklan.</p>
+</details>
+
+<h3 id="c-asli">4. Bandingkan dengan iklan sungguhan (boleh dilewati)</h3>
+<p>Di browser, cari "lowongan junior system analyst", lalu buka satu iklan yang menampilkan daftar tugas. Kamu hanya membaca, jadi tidak perlu membuat akun atau mengirim data pribadi. Kamu seharusnya menemukan:</p>
+<ul>
+<li>paling sedikit satu tugas yang termasuk analisis, desain, atau pengujian;</li>
+<li>satu syarat yang belum kamu kenal, yang sekarang bisa kamu cari di <a href="../index.html">daftar pelajaran</a>.</li>
+</ul>
+<p>Jika tidak ada tugas seperti itu, baca lagi keterangannya. Mungkin jabatannya memakai nama yang sama untuk pekerjaan yang berbeda, misalnya mengurus server.</p>
+</section>
+
+<section id="kuis"><h2>Kuis</h2>
+<script type="application/json">
+[
+["Pemilik toko berkata, \"Saya mau aplikasi pemesanan.\" Apa langkah pertama analis?",["Menggambar layar aplikasinya","Menanyakan masalah apa yang terjadi dengan pemesanan sekarang","Meminta developer memperkirakan waktunya"],1,"Aplikasi adalah solusi. Masalahnya perlu dipahami dulu, karena jalan keluarnya belum tentu aplikasi."],
+["Pemilik dan developer berbeda pemahaman tentang \"boleh dibatalkan\". Siapa yang memutuskan aturannya?",["Pemilik, setelah analis menunjukkan pilihan dan akibatnya","Analis, karena ia yang menulis dokumennya","Developer, karena ia yang membuat tombolnya"],0,"Analis menyiapkan pilihan dan mencatat keputusan. Aturan usaha tetap milik pemilik usahanya."],
+["Kamu akan membuat diagram sepanjang tiga halaman. Pertanyaan apa yang paling perlu dijawab lebih dulu?",["Alat gambar apa yang paling lengkap?","Berapa banyak warna yang dipakai?","Siapa yang membacanya, dan untuk apa?"],2,"Hasil kerja analis dibuat untuk dipakai orang berikutnya. Tanpa pembaca, diagram itu tidak perlu dibuat."],
+["Siapa yang pertanyaan utamanya \"apa yang paling bernilai untuk dikerjakan sekarang\"?",["QA","Product manager","Developer"],1,"Product manager memilih yang didahulukan. Developer memikirkan cara membuatnya, dan QA memeriksa hasilnya."],
+["Sebuah lowongan berjudul \"IT Business Analyst\", tetapi tugasnya merinci aturan, layar, dan data. Apa kesimpulan yang tepat?",["Iklannya pasti salah tulis","Jabatan itu tidak cocok bagi calon system analyst","Tugasnya mirip system analyst, karena batas dan nama peran berbeda di tiap perusahaan"],2,"Nama jabatan tidak baku. Daftar tugasnya lebih bisa dipercaya daripada judulnya."],
+["Urutan tahap mana yang benar?",["Analisis, desain, coding, pengujian, rilis, perawatan","Desain, analisis, coding, rilis, pengujian, perawatan","Coding, analisis, desain, pengujian, perawatan, rilis"],0,"Kebutuhan dipahami, dirancang, dibuat, diperiksa, lalu dipakai dan dirawat."],
+["Aplikasi toko roti sudah dirilis. Mengapa analis masih dibutuhkan?",["Untuk menulis ulang semua dokumen dari nol","Tidak dibutuhkan, karena pekerjaannya selesai di tahap analisis","Untuk memilah laporan dan merinci kebutuhan baru"],2,"Perawatan memunculkan masalah dan kebutuhan baru. Setiap perubahan kembali melewati analisis."],
+["Kebutuhan sudah jelas, jarang berubah, dan harus disetujui lengkap sebelum dikerjakan. Cara mana yang paling cocok?",["Waterfall","Agile tanpa rencana","Langsung coding"],0,"Waterfall bekerja baik saat kebutuhan bisa dipastikan di awal. Risikonya, pengguna baru melihat hasil menjelang akhir."],
+["Seorang rekan berkata, \"Kita Agile, jadi aturan batal tidak perlu dicatat.\" Apa tanggapan yang tepat?",["Benar, Agile melarang dokumentasi","Agile tetap menghargai dokumentasi, jadi catat secukupnya","Kalau begitu, kita harus pindah ke Waterfall"],1,"Manifesto Agile mendahulukan perangkat lunak yang bekerja, tetapi tidak membuang dokumentasi. Aturan yang tidak tercatat akan dipahami berbeda lagi."],
+["Panduan Scrum tidak menyebut jabatan system analyst. Apa artinya bagi analis di tim Scrum?",["Ia harus menjadi Scrum Master","Pekerjaan analisis tidak diperlukan","Ia bisa menjadi bagian dari Developers atau membantu Product Owner"],2,"Di Scrum, Developers adalah semua yang membuat hasil di tiap Sprint. Pekerjaan memperjelas kebutuhan tetap ada."],
+["Salah paham tentang aturan batal baru ditemukan setelah rilis. Mengapa lebih mahal daripada saat analisis?",["Gaji analis naik setelah rilis","Rancangan, kode, dan pengujian ikut diperbaiki, dan pembeli sudah terkena akibatnya","Setelah rilis, aplikasi tidak bisa diubah lagi"],1,"Setiap tahap dibangun di atas tahap sebelumnya. Setelah rilis, kerugiannya juga sampai ke uang dan pembeli."],
+["Cara mana yang paling cepat menemukan salah paham dalam percakapan dengan pemilik?",["Memberi contoh kejadian dengan jam yang jelas, lalu bertanya apa yang terjadi","Bertanya, \"Sudah jelas, ya?\"","Mengirim dokumen lengkap sebulan kemudian"],0,"Contoh nyata memaksa aturannya disebut dengan tepat. Pertanyaan \"sudah jelas?\" hampir selalu dijawab \"sudah\"."],
+["Pukul 09.30 pemilik toko memutuskan sesuatu lewat telepon. Apa yang dilakukan analis sesudahnya?",["Mengingatnya sampai ada yang bertanya","Menunggu dokumen versi berikutnya","Mencatat keputusannya, lalu memberi tahu developer dan QA"],2,"Keputusan yang hanya ada di kepala satu orang akan dipahami berbeda oleh yang lain."],
+["Lowongan incaranmu mewajibkan programming dan menulis query SQL dari nol. Apa yang perlu kamu siapkan selain kursus ini?",["Tidak ada, kursus ini mencakup keduanya","Belajar programming, misalnya di Sudut Dapur, dan latihan menulis query","Cukup menghafal istilah Scrum"],1,"Kursus ini tidak mengajarkan programming. Untuk SQL, kamu belajar membaca dan menyesuaikan query, jadi menulis dari nol perlu latihan tambahan."]
+]
+</script>
+</section>
+
+<section id="sumber"><h2>Sumber dan lanjutan</h2>
+<p>Dalam bahasa Indonesia: <a href="https://agilemanifesto.org/iso/id/manifesto.html">Manifesto Agile</a>, hanya satu halaman, dan <a href="https://scrumguides.org/docs/scrumguide/v2020/2020-Scrum-Guide-Indonesian.pdf">Panduan Scrum 2020</a> (PDF), untuk peran dan pertemuan di Scrum.</p>
+<p>Dalam bahasa Inggris:</p>
+<ul>
+<li><a href="https://www.ibm.com/think/topics/sdlc">IBM, What is the SDLC?</a> Tujuh tahap seperti di halaman ini, beserta hasil tiap tahap.</li>
+<li><a href="https://www.atlassian.com/agile/project-management/waterfall-methodology">Atlassian, Waterfall methodology</a>. Kelebihan dan kekurangannya, dengan lima tahap. Atlassian adalah pembuat Jira, jadi ada promosi di halamannya.</li>
+<li>Uraian peran di pemerintah Inggris: <a href="https://understand-digital-data-roles-skills.service.gov.uk/role/business-analyst/">business analyst</a>, <a href="https://understand-digital-data-roles-skills.service.gov.uk/role/product-manager/">product manager</a>, dan <a href="https://understand-digital-data-roles-skills.service.gov.uk/role/quality-assurance-test-analyst/">penguji</a>.</li>
+<li><a href="https://www.onetonline.org/link/summary/15-1211.00">O*NET, Computer Systems Analysts</a>. Daftar tugas di Amerika Serikat, dari mewawancarai pekerja sampai menulis kode.</li>
+<li><a href="https://www.nasa.gov/reference/2-5-cost-effectiveness-considerations/">NASA, Cost effectiveness considerations</a>. Mengapa masalah yang terlambat ditemukan lebih mahal. Contohnya proyek antariksa, bukan aplikasi kecil.</li>
+</ul>
+<p>Pembagian peran di tabel dan contoh satu hari kerja kami susun sendiri, karena tidak ada satu sumber baku yang berlaku untuk semua perusahaan.</p>
+<p>Berikutnya, lihat apa yang terjadi di balik layar saat sebuah tombol ditekan, di <a href="../index.html#p2">Cara kerja aplikasi dan API</a>.</p>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+<nav class="pager" aria-label="Pindah pelajaran">
+<a href="../index.html"><span>Sebelumnya</span>Daftar pelajaran</a>
+<a href="../index.html#p2"><span>Berikutnya</span>2. Cara kerja aplikasi dan API</a>
+</nav>
+</div>
+</article>
+</body>
+</html>
