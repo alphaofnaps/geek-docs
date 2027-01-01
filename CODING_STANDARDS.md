@@ -135,9 +135,15 @@ Ditulis sebagai JSON di dalam `<section id="kuis">`:
 - Perintah unduh selalu berbentuk seperti di README. `mkdir` di depannya gagal jika nama itu sudah ada, sehingga tidak ada yang diunduh atau ditimpa, dan `cd` tidak masuk ke folder lama. **[otomatis]**
 - Halaman menjelaskan apa yang dilakukan jika `mkdir` gagal atau unduhan terputus.
 
+## File data
+
+- File SQLite untuk pelajaran SQL dibuat dengan `just data`, tidak dengan tangan. Tabel, jumlah baris, dan total ceritanya ditulis di `tools/syllabus.json`. **[otomatis]** untuk file yang belum ada, tidak bisa dibuka, atau berbeda dari silabus.
+- Hanya memuat tabel yang sudah dijelaskan sampai pelajaran itu, tanpa jejak masalah yang baru muncul nanti.
+- Hasil query di halaman disalin dari file yang terbit.
+
 ## Data dan keamanan
 
-- Semua orang dan data fiktif. Email memakai `example.com` dan nomor HP berpola `0000-0000-0001`, termasuk di berkas unduhan. **[otomatis]**
+- Semua orang dan data fiktif. Email memakai `example.com` dan nomor HP berpola `0000-0000-0001`, termasuk di berkas unduhan. **[otomatis]** kecuali isi file SQLite.
 - Alamat IP server contoh memakai rentang dokumentasi, misalnya `203.0.113.10`.
 - Password, OTP, token, nomor kartu lengkap, dan CVV tidak muncul di contoh layar, respons API, atau log. Nomor HP dan email di log disamarkan atau diganti ID pelanggan.
 - Hapus nama pengguna dan nama komputer asli dari hasil yang disalin.

@@ -116,7 +116,14 @@
         {"judul": "Pelajaran Dasar", "jenis": "dasar", "pelajaran": [
           {"no": 1, "judul": "Pekerjaan system analyst dan SDLC", "berkas": "lessons/01-pekerjaan-system-analyst-dan-sdlc.html", "prasyarat": []},
           {"no": 2, "judul": "Cara kerja aplikasi dan API", "berkas": "lessons/02-cara-kerja-aplikasi-dan-api.html", "prasyarat": []},
-          {"no": 3, "judul": "Tabel dan SQL dasar", "berkas": "lessons/03-tabel-dan-sql-dasar.html", "prasyarat": [2]}
+          {"no": 3, "judul": "Tabel dan SQL dasar", "berkas": "lessons/03-tabel-dan-sql-dasar.html", "prasyarat": [2],
+           "data": {"baris": {"buku": 20, "penjualan": 60},
+                    "total": {"SELECT SUM(harga) FROM buku": 1410000,
+                              "SELECT SUM(jumlah) FROM penjualan": 75,
+                              "SELECT SUM(total) FROM penjualan": 4140000,
+                              "SELECT SUM(total) FROM penjualan WHERE cara_bayar = 'tunai'": 198000,
+                              "SELECT COUNT(*) FROM penjualan WHERE cara_bayar IS NULL": 3,
+                              "SELECT COUNT(*) FROM penjualan WHERE kode_buku NOT IN (SELECT kode_buku FROM buku)": 0}}}
         ]},
         {"judul": "Babak 1: Kasir satu pameran", "jenis": "kasus", "pelajaran": [
           {"no": 4, "judul": "Menggali kebutuhan", "berkas": "lessons/04-menggali-kebutuhan.html", "kasus": "Pak Hendra minta aplikasi kasir, tetapi masalahnya belum jelas", "prasyarat": [1]},

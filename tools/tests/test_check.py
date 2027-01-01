@@ -3,6 +3,7 @@ import gzip
 import io
 import re
 import shutil
+import sqlite3
 import subprocess
 import sys
 import tarfile
@@ -27,6 +28,10 @@ class RealSite(unittest.TestCase):
 
 
 class MiniSite(unittest.TestCase):
+    DATA_FILE = 'sudut-dapur/data/03-index.sqlite'
+    DATA = """CREATE TABLE pesanan (id INTEGER PRIMARY KEY, total INTEGER);
+              INSERT INTO pesanan VALUES (1, 45000), (2, 65000), (3, 35000);"""
+
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
@@ -35,6 +40,15 @@ class MiniSite(unittest.TestCase):
         shutil.copytree(ROOT / 'docs/assets', self.site / 'assets')
         for name in ('manifest.webmanifest', 'sw.js'):
             shutil.copy(ROOT / 'docs' / name, self.site / name)
+        self.write_data()
+
+    def write_data(self, extra=''):
+        path = self.site / self.DATA_FILE
+        path.parent.mkdir(exist_ok=True)
+        path.unlink(missing_ok=True)
+        connection = sqlite3.connect(path)
+        connection.executescript(self.DATA + extra)
+        connection.close()
 
     def replace(self, file, old, new):
         path = self.site / file
@@ -594,6 +608,80 @@ class PracticeDownloads(MiniSite):
         self.pack()
         self.write_download(self.COMMAND, note='')
         self.fails('sudut-dapur/lessons/03-index.html', 'noscript')
+
+
+class DataFiles(MiniSite):
+    """File data SQLite yang diunduh Murid, dengan isi yang dijanjikan silabus mini: 3 pesanan, Rp145.000."""
+    def test_matching_data_file(self):
+        """Pelajaran 6 di silabus mini juga menjanjikan data, tetapi belum ditulis, jadi filenya boleh menyusul."""
+        self.passes()
+
+    def test_row_missing(self):
+        self.write_data('DELETE FROM pesanan WHERE id = 3;')
+        self.fails(self.DATA_FILE, 'tabel pesanan berisi 2 baris, seharusnya 3')
+
+    def test_total_differs_from_story(self):
+        self.write_data('UPDATE pesanan SET total = 53000 WHERE id = 3;')
+        self.fails(self.DATA_FILE, 'SELECT SUM(total) FROM pesanan menghasilkan 163000, seharusnya 145000')
+
+    def test_table_not_taught_yet_or_missing(self):
+        self.write_data('CREATE TABLE laporan (id INTEGER);')
+        self.fails(self.DATA_FILE, 'berisi tabel laporan, pesanan; seharusnya pesanan')
+        self.write_data('DROP TABLE pesanan;')
+        self.fails(self.DATA_FILE, 'berisi tabel tidak ada; seharusnya pesanan')
+
+    def test_file_that_cannot_be_opened(self):
+        path = self.site / self.DATA_FILE
+        content = path.read_bytes()
+        for broken in (b'bukan database', content[:-4096]):
+            with self.subTest(broken[:12]):
+                path.write_bytes(broken)
+                self.fails(self.DATA_FILE, 'tidak bisa dibuka')
+
+    def test_file_missing(self):
+        (self.site / self.DATA_FILE).unlink()
+        self.fails(self.DATA_FILE, 'belum ada')
+
+    def test_file_unknown_to_syllabus(self):
+        self.write('sudut-dapur/data/99-lama.sqlite', '')
+        self.fails('sudut-dapur/data/99-lama.sqlite', 'tidak ada di silabus')
+
+
+class DataBuilder(unittest.TestCase):
+    """Pembuat file data, dijalankan ke folder kosong."""
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.folder = Path(temporary.name)
+
+    def build(self, name, *arguments):
+        code, output = run_command(self.folder / name, *arguments, tool='data.py')
+        return code, output, {path.name: self.contents(path) for path in sorted((self.folder / name).glob('*/data/*'))}
+
+    def contents(self, path):
+        connection = sqlite3.connect(path)
+        try:
+            return list(connection.iterdump())
+        finally:
+            connection.close()
+
+    def test_two_runs_match_each_other_and_the_published_files(self):
+        code, output, first = self.build('satu')
+        self.assertEqual(code, 0, output)
+        self.assertTrue(first, 'tidak ada file yang dibuat')
+        self.assertEqual(self.build('dua')[2], first)
+        self.assertEqual({path.name: self.contents(path) for path in (ROOT / 'docs').glob('*/data/*')}, first,
+                         'file yang terbit berbeda dari pembuatnya; jalankan just data')
+
+    def test_wrong_total_is_not_written(self):
+        syllabus = (ROOT / 'tools/syllabus.json').read_text(encoding='utf-8')
+        self.assertIn('4140000', syllabus)
+        changed = self.folder / 'silabus.json'
+        changed.write_text(syllabus.replace('4140000', '4140001'), encoding='utf-8')
+        code, output, files = self.build('situs', '--silabus', changed)
+        self.assertEqual(code, 1, output)
+        self.assertIn('menghasilkan 4140000, seharusnya 4140001', output)
+        self.assertNotIn('03-tabel-dan-sql-dasar.sqlite', files)
 
 
 class SharedAssets(MiniSite):

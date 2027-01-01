@@ -8,6 +8,7 @@ Tanpa library tambahan. Keluar dengan kode 1 jika ada kesalahan.
 import argparse
 import json
 import re
+import sqlite3
 import struct
 import sys
 import threading
@@ -161,11 +162,13 @@ class SyllabusItem:
         self.no, self.title = data.get('no'), data['judul']
         self.path = data['berkas']  # di dalam folder kursus
         self.file = f'{folder}/{self.path}'
+        self.data_file = f'{folder}/data/{Path(self.path).stem}.sqlite'
         self.group, self.kind, self.page_type = group['judul'], group['jenis'], page_type
         self.is_extra = self.kind == 'tambahan'
         self.row = ('p' if page_type == 'pelajaran' else 'l') + str(self.no)
         self.description = data.get('kasus') or data.get('dipakai') or ''
         self.role = data.get('peran')
+        self.data = data.get('data')  # jumlah baris dan total yang dijanjikan file data
         self.references = data['prasyarat'] if page_type == 'pelajaran' else data['asal']
         # "(mengulang alur)" adalah catatan di daftar, jadi boleh dilepas di tempat lain.
         self.titles = {self.title, self.title.replace(' (mengulang alur)', '')}
@@ -544,6 +547,46 @@ def is_valid_question(question):
             and type(answer) is int and 0 <= answer < len(options))
 
 
+def data_problems(path, promise):
+    """Yang berbeda antara sebuah file data SQLite dan isi yang dijanjikan silabus."""
+    connection = sqlite3.connect(f'{path.resolve().as_uri()}?mode=ro&immutable=1', uri=True)
+    try:
+        status, = connection.execute('PRAGMA integrity_check(1)').fetchone()
+        if status != 'ok':
+            return [f'tidak bisa dibuka dengan utuh: {status}']
+        tables = [name for name, in connection.execute("SELECT name FROM sqlite_master WHERE type IN ('table', 'view') ORDER BY name")]
+        if tables != sorted(promise['baris']):
+            return [f'berisi tabel {", ".join(tables) or "tidak ada"}; seharusnya {", ".join(sorted(promise["baris"]))}']
+        problems = []
+        for table, expected in promise['baris'].items():
+            count, = connection.execute(f'SELECT COUNT(*) FROM "{table}"').fetchone()
+            if count != expected:
+                problems.append(f'tabel {table} berisi {count} baris, seharusnya {expected}')
+        for query, expected in promise['total'].items():
+            total, = connection.execute(query).fetchone()
+            if total != expected:
+                problems.append(f'{query} menghasilkan {total}, seharusnya {expected}')
+        return problems
+    except sqlite3.DatabaseError as error:
+        return [f'tidak bisa dibuka sebagai database SQLite: {error}']
+    finally:
+        connection.close()
+
+
+def check_data(site, course):
+    """File data yang terbit bisa dibuka, dan jumlah baris serta totalnya sesuai cerita di silabus."""
+    promised = {item.data_file: item for item in course.lessons.values() if item.data}
+    for name, item in promised.items():
+        if name in site.files:
+            for problem in data_problems(site.folder / name, item.data):
+                site.report(name, problem)
+        elif item.file in site.files:
+            site.report(name, 'file data belum ada; jalankan just data')
+    for name in site.files:
+        if name.startswith(f'{course.folder}/data/') and name not in promised:
+            site.report(name, 'file data tidak ada di silabus')
+
+
 EMAIL = re.compile(r'[\w.+-]+@(?:[\w-]+\.)+[A-Za-z]{2,}(?![\w-])')
 FICTIONAL_EMAIL = re.compile(r'.+@(?:[\w-]+\.)*example\.com|git@(?:github\.com|gitlab\.com|bitbucket\.org)', re.I)  # git@ di sini alamat SSH
 # Nomor bisa ditulis dengan tanda hubung (-) atau tanda pisah (–).
@@ -739,7 +782,7 @@ def page_ids(page):
 SITE_RULES = [check_links, check_course_list, check_page_names, check_moved_pages, check_contacts, check_practice,
               check_download_commands, check_shared_assets, check_inline_code, check_external_assets, check_unique_ids, check_app]
 COURSE_RULES = [check_lesson_list, check_syllabus, check_unlisted_lessons, check_stale_references, check_extra_stories,
-                check_sections, check_quiz, check_navigation]
+                check_sections, check_quiz, check_data, check_navigation]
 
 
 def main():

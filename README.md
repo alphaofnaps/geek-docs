@@ -21,8 +21,9 @@ Koleksi kursus berbahasa Indonesia, masing-masing dengan jalur dan ceritanya sen
 | `docs/lessons/`, `docs/sheets/` | Pengarah dari alamat lama Sudut Dapur ke `docs/sudut-dapur/`. Jangan dihapus, dan jangan ditambah untuk halaman baru. |
 | `GLOSSARY.md` | Istilah yang berlaku di semua kursus |
 | `glossary/KURSUS.md` | Istilah milik satu kursus, misalnya `glossary/sudut-dapur.md` |
-| `tools/syllabus.json` | Daftar kursus, lalu urutan, judul, Prasyarat, dan nama berkas setiap halamannya |
+| `tools/syllabus.json` | Daftar kursus, lalu urutan, judul, Prasyarat, dan nama berkas setiap halamannya, serta jumlah baris dan total file datanya |
 | `tools/pack.py` | Pembuat arsip unduhan Praktik |
+| `tools/data.py` | Pembuat file data SQLite untuk pelajaran SQL |
 | `tools/check.py` | Pemeriksa situs; ujinya di `tools/tests/` |
 
 ## Menjalankan dan memeriksa
@@ -32,6 +33,7 @@ Butuh Python 3.9 atau lebih baru, tanpa library tambahan.
 ```sh
 python3 -m http.server 8000 -d docs         # buka http://localhost:8000
 python3 tools/pack.py                       # buat ulang arsip unduhan Praktik
+python3 tools/data.py                       # buat ulang file data pelajaran SQL
 python3 tools/check.py                      # periksa seluruh situs
 python3 -m unittest discover -s tools/tests # uji pemeriksanya
 ```
@@ -72,6 +74,18 @@ Pelajaran seperti `docs/sudut-dapur/lessons/speed-reading.html` hanya ditemukan 
    ```
 
 3. Coba Praktik dari hasil unduhan di folder lain, bukan di `docs/`, agar berkas hasil latihan tidak ikut terbit.
+
+## Menambah atau mengubah file data
+
+File data adalah database SQLite yang dibuat `tools/data.py`, tidak diubah dengan tangan.
+
+1. Di `tools/syllabus.json`, tulis isi yang dijanjikan pada `data` milik pelajarannya: `baris` memuat semua tabel dan jumlah barisnya, `total` memuat query dan hasilnya menurut cerita.
+2. Di `tools/data.py`, tulis fungsi pembuat tabelnya, lalu daftarkan di `BUILDERS` dengan nama filenya.
+3. Jalankan `just data`. Isi tabelnya harus sama setiap kali dijalankan. Jika berbeda dari janji di silabus, file tidak ditulis.
+4. Jalankan lagi semua query di halaman pelajarannya dan cocokkan hasilnya. Tulis ukuran file di samping tautan unduhnya.
+5. Commit skrip beserta filenya. Pemeriksa membuka file yang terbit dan mencocokkannya dengan silabus; test memastikan isinya sama dengan hasil skrip.
+
+Jika isinya sudah sama, file tidak ditulis ulang, karena byte-nya bisa berbeda antarversi SQLite.
 
 ## Aplikasi dan simpanan offline
 

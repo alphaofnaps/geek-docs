@@ -20,6 +20,10 @@ check:
 pack:
     python3 tools/pack.py
 
+# Buat ulang file data pelajaran SQL setelah tools/data.py berubah
+data:
+    python3 tools/data.py
+
 # Uji pemeriksa situs
 test:
     python3 -m unittest discover -s tools/tests
