@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>5. Memetakan proses: lihat seluruh jalannya kerja, bukan satu bagian</title>
+<link rel="stylesheet" href="../../assets/site.css">
+<script src="../../assets/site.js"></script>
+</head>
+<body>
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Babak 1: Kasir satu pameran · Pelajaran 5</div>
+<h1>Memetakan proses: lihat seluruh jalannya kerja, bukan satu bagian</h1>
+<p class="meta">Prasyarat: <a href="../index.html#p4">4. Menggali kebutuhan</a></p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="kasus"><h2>Kasus</h2>
+<p>Tahun ke-1, tiga minggu sebelum pameran kampus. Rak Keliling sedang membuka bazar kecil dari Jumat sampai Minggu, dengan satu meja kasir dan nota kertas. Jumat malam kamu duduk di dekat meja itu saat bazar tutup. Kasir menghitung uang, memasukkannya ke amplop bersama nota, lalu Wulan menandatangani amplopnya. Dua puluh menit, selesai.</p>
+<p>Sabtu pagi, Yusuf membuka amplop yang sama.</p>
+<ul class="talk">
+<li><b>Yusuf</b><span>Notanya Rp2.100.000. Uangnya Rp1.525.000. Kurang Rp575.000.</span></li>
+<li><b>Wulan</b><span>Tidak mungkin. Semalam sudah beres, saya sendiri yang tanda tangan.</span></li>
+<li><b>Yusuf</b><span>Beres menurut siapa? Buktinya mana?</span></li>
+<li><b>Tika</b><span>Yang hilang uangnya, atau penjelasannya? Kita belum tahu.</span></li>
+</ul>
+<p>Setelah 45 menit membongkar nota, Yusuf menemukan jawabannya. Sebagian pembeli membayar dengan QRIS, jadi uangnya tidak pernah masuk laci. Di dalam laci juga ada modal awal untuk uang kembalian.</p>
+<pre>Nota tunai                     Rp1.240.000
+Modal awal di laci             Rp  300.000
+Uang yang seharusnya ada       Rp1.540.000
+Uang di amplop                 Rp1.525.000
+Kurang                         Rp   15.000</pre>
+<p>Jadi yang kurang Rp15.000, bukan Rp575.000. Sisa Rp560.000 hanya salah paham. Tentang Rp15.000 itu, kasirnya sudah pulang dan tidak ingat apa-apa.</p>
+<p>Tika memintamu mencari tahu bagaimana tutup kas sebenarnya berjalan. Wulan dan Yusuf sama-sama jujur, tetapi cerita mereka berbeda.</p>
+</section>
+
+<section id="pilihan"><h2>Pilihan yang tersedia</h2>
+<p>Ada beberapa cara untuk menggambarkan sebuah proses. Baris hijau adalah pilihan ideal untuk kasus ini.</p>
+<div class="scroll"><table>
+<tr><th>Pilihan</th><th>Alasan dipilih</th><th>Konsekuensi</th><th>Di kasus ini</th></tr>
+<tr><td><b>Cerita tertulis</b></td><td>Paling cepat dibuat, dan semua orang bisa membacanya</td><td>Langkah yang hilang sulit terlihat. Kata seperti "lalu dicek" tidak menyebut siapa yang mengecek.</td><td>Sudah ada dua cerita, dan keduanya berbeda</td></tr>
+<tr><td><b>Daftar langkah bernomor</b></td><td>Tetap cepat, dan langkahnya bisa ditunjuk dengan nomor</td><td>Percabangan dan perpindahan antar-orang sulit diikuti</td><td>Dicoba pertama</td></tr>
+<tr class="ideal"><td><b>Swimlane sederhana</b></td><td>Terlihat siapa mengerjakan apa, dan kapan pekerjaan pindah tangan</td><td>Perlu waktu menggambar, dan harus diperbarui saat prosesnya berubah</td><td><b>Pilihan ideal</b>: masalahnya ada di perpindahan dari Wulan ke Yusuf</td></tr>
+<tr><td><b>BPMN lengkap</b></td><td>Simbolnya baku, dan bisa dipakai untuk proses yang rumit antarperusahaan</td><td>Pembaca harus mengenal simbolnya dulu</td><td>Terlalu berat untuk tiga orang dan sembilan langkah</td></tr>
+<tr><td><b>Rekaman video</b></td><td>Menangkap yang benar-benar terjadi, termasuk yang lupa diceritakan</td><td>Lama ditonton, tidak menjelaskan alasan, dan perlu izin orang yang direkam</td><td>Tidak perlu, karena kamu bisa duduk di samping meja kasir</td></tr>
+</table></div>
+<p>Untuk memilih, tanyakan dua hal: siapa yang akan membacanya, dan apa yang belum jelas bagi mereka? Jika yang belum jelas adalah <b>urutan</b>, daftar langkah cukup. Jika yang belum jelas adalah <b>siapa</b>, pakai swimlane.</p>
+</section>
+
+<section id="coba"><h2>Coba yang termurah dulu</h2>
+<p>Sabtu siang kamu meminta Wulan dan Yusuf menulis langkah tutup kas masing-masing, tanpa berdiskusi. Waktunya sepuluh menit. Lalu kedua daftar ditaruh bersebelahan:</p>
+<div class="scroll"><table>
+<tr><th>Menurut Wulan</th><th>Menurut Yusuf</th></tr>
+<tr><td>1. Kasir menghitung uang</td><td>1. Amplop datang</td></tr>
+<tr><td>2. Kasir mencocokkannya dengan nota</td><td>2. Saya hitung uangnya</td></tr>
+<tr><td>3. Saya tanda tangan</td><td>3. Saya jumlahkan notanya</td></tr>
+<tr><td>4. Selesai</td><td>4. Jika tidak cocok, saya tanya Wulan</td></tr>
+<tr><td></td><td>5. Saya catat di Excel. Selesai</td></tr>
+</table></div>
+<p>Tanpa gambar pun sudah terlihat bahwa "selesai" bagi Wulan adalah awal bagi Yusuf. Langkah 2 milik Wulan juga tidak cocok dengan yang kamu lihat Jumat malam: kasir menjumlahkan nota, tetapi tidak membandingkannya dengan uang.</p>
+<p>Malam itu kalian mencoba satu perubahan kecil. Di amplop ditulis tiga angka: modal awal, nota tunai, dan nota QRIS.</p>
+<div class="scroll"><table>
+<tr><th></th><th>Jumat</th><th>Sabtu, dengan tiga angka</th></tr>
+<tr><td>Waktu Yusuf</td><td>45 menit</td><td>20 menit</td></tr>
+<tr><td>Selisih yang pertama dilihat Yusuf</td><td>Rp575.000</td><td>Rp20.000</td></tr>
+<tr><td>Selisih yang akhirnya bisa dijelaskan</td><td>Semua, kecuali Rp15.000</td><td>Tidak ada, Rp20.000 tetap tanpa penjelasan</td></tr>
+</table></div>
+<p>Salah paham soal QRIS dan modal hilang, jadi ketiga angka itu tetap dipakai. Namun selisih kecil masih baru ditemukan besok paginya, saat kasir sudah pulang dan lupa. Masalah itu bukan soal isi amplop, melainkan soal <b>siapa memeriksa apa, dan kapan</b>. Untuk melihatnya, kalian butuh peta.</p>
+<p class="note"><b>Angka di halaman ini</b>: estimasi cerita, bukan hasil pengukuran di bazar sungguhan.</p>
+</section>
+
+<section id="konsep"><h2>Konsep: memetakan proses</h2>
+<p><b>Proses</b> adalah rangkaian langkah yang mengubah suatu keadaan menjadi hasil yang dibutuhkan seseorang. <b>Memetakan proses</b> berarti menggambar langkah itu apa adanya, supaya semua orang melihat hal yang sama. Seperti denah rumah: setiap orang mengenal kamarnya sendiri, tetapi hanya denah yang menunjukkan pintu di antara kamar.</p>
+
+<h3 id="k-cara">Cara membuatnya: dari pertanyaan sampai disepakati</h3>
+<ol>
+<li><b>Pilih prosesnya.</b> Mulai dari yang paling sering dikeluhkan atau paling besar akibatnya, bukan dari semua proses sekaligus.</li>
+<li><b>Tetapkan batasnya</b>: apa pemicunya, dan apa hasilnya.</li>
+<li><b>Kumpulkan langkahnya</b> dari wawancara, pengamatan, dan dokumen seperti nota atau formulir.</li>
+<li><b>Gambar jalur normal</b> proses sekarang, lalu tambahkan pengecualian yang penting.</li>
+<li><b>Periksa bersama pelakunya.</b></li>
+<li><b>Tandai masalahnya</b>, lalu gambar proses yang diinginkan.</li>
+<li><b>Coba dalam skala kecil</b> sebelum dijadikan aturan atau aplikasi.</li>
+</ol>
+<p>Mulailah dengan kertas tempel di papan, satu langkah per kertas, karena mudah dipindah saat ada yang mengoreksi. Setelah stabil, rapikan di alat gambar. Yang sering ditemui di perusahaan antara lain draw.io, Microsoft Visio, Lucidchart, dan Miro. Alatnya boleh apa saja, asalkan berkas aslinya disimpan. Gambar yang hanya tersedia sebagai foto tidak bisa diperbarui.</p>
+
+<h3 id="k-bagian">Bagian proses: pemicu, langkah, keputusan, dan hasil</h3>
+<p>Sebelum menggambar, jawab lima pertanyaan ini:</p>
+<div class="scroll"><table>
+<tr><th>Bagian</th><th>Pertanyaannya</th><th>Tutup kas</th></tr>
+<tr><td><b>Pemicu</b></td><td>Kejadian apa yang memulainya?</td><td>Bazar tutup, dan pembeli terakhir sudah dilayani</td></tr>
+<tr><td><b>Langkah</b></td><td>Apa yang dikerjakan?</td><td>Hitung uang di laci</td></tr>
+<tr><td><b>Pelaku</b></td><td>Siapa yang mengerjakannya?</td><td>Kasir, Wulan, Yusuf</td></tr>
+<tr><td><b>Keputusan</b></td><td>Di mana jalannya bercabang?</td><td>Uang dan nota cocok?</td></tr>
+<tr><td><b>Hasil</b></td><td>Apa tandanya sudah selesai, dan untuk siapa?</td><td>Uang dan penjualan hari itu tercatat di Excel Yusuf</td></tr>
+</table></div>
+<p>Pemicu dan hasil adalah batas petamu. Sepakati keduanya lebih dulu. Wulan dan Yusuf berbeda cerita karena batas akhir mereka berbeda.</p>
+<p>Tulis langkah dengan kata kerja dan benda: "Hitung uang", bukan "Uang" atau "Proses kas". Tulis keputusan sebagai pertanyaan, dan beri nama pada setiap jalan keluarnya.</p>
+
+<h3 id="k-sekarang">Proses sekarang dan yang diinginkan: dua peta, jangan dicampur</h3>
+<p><b>Proses sekarang</b> (<i>as-is</i>) adalah yang benar-benar terjadi hari ini. <b>Proses yang diinginkan</b> (<i>to-be</i>) adalah yang disepakati untuk dijalankan nanti.</p>
+<p>Gambar proses sekarang lebih dulu. Jika langsung menggambar yang diinginkan, kamu tidak tahu masalah mana yang diperbaiki dan langkah mana yang ikut hilang.</p>
+<p>Hati-hati, ada peta ketiga yang sering menyamar: proses yang <b>seharusnya</b> terjadi. Saat Wulan berkata "kasir mencocokkannya dengan nota", ia tidak berbohong. Ia menceritakan aturannya. Bandingkan cerita dengan pengamatan, dan jika berbeda, gambar yang kamu lihat.</p>
+<div class="quote"><b>Tika <span>Analis senior</span></b>Di samping tiap langkah, tulis asalnya: dilihat sendiri, diceritakan, atau ditebak. Yang ditebak jangan digambar dulu. Tanyakan.</div>
+
+<h3 id="k-flowchart">Flowchart: urutan dan percabangan</h3>
+<p><b>Flowchart</b> adalah gambar langkah yang dihubungkan panah. Lima bentuk ini sudah cukup untuk kebanyakan proses:</p>
+<div class="scroll"><table>
+<tr><th>Bentuk</th><th>Artinya</th><th>Contoh</th></tr>
+<tr><td><svg width="44" height="30" viewBox="0 0 44 30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="5" width="40" height="20" rx="10"/></svg></td><td>Mulai atau selesai</td><td>Mulai</td></tr>
+<tr><td><svg width="44" height="30" viewBox="0 0 44 30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="5" width="40" height="20"/></svg></td><td>Langkah</td><td>Hitung uang dan nota</td></tr>
+<tr><td><svg width="44" height="30" viewBox="0 0 44 30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 15L22 2L42 15L22 28Z"/></svg></td><td>Keputusan, dengan dua jalan keluar atau lebih</td><td>Cocok?</td></tr>
+<tr><td><svg width="44" height="30" viewBox="0 0 44 30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 4H40V23C31 17 24 30 4 24Z"/></svg></td><td>Dokumen yang dibuat atau dibaca</td><td>Lembar tutup kas</td></tr>
+<tr><td><svg width="44" height="30" viewBox="0 0 44 30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 15H40M33 9L40 15L33 21"/></svg></td><td>Urutan</td><td>Dari hitung ke periksa</td></tr>
+</table></div>
+<div class="scroll"><svg width="626" height="200" viewBox="0 0 626 200" role="img" aria-label="Flowchart tutup kas dengan empat langkah. Langkahnya ada di bawah gambar." fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="44" width="92" height="44" rx="22" fill="var(--card)"/><text x="47" y="71" font-size="13.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">Mulai</text><rect x="125" y="40" width="120" height="52" fill="var(--card)"/><text x="185" y="62" font-size="13.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">1. Hitung uang</text><text x="185" y="79" font-size="13.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">dan nota</text><path d="M277 66L352 26L427 66L352 106Z" fill="var(--card)"/><text x="352" y="71" font-size="13.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">2. Cocok?</text><rect x="463" y="40" width="160" height="52" fill="var(--card)"/><text x="543" y="62" font-size="13.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">4. Tanda tangani</text><text x="543" y="79" font-size="13.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">lembar</text><rect x="282" y="146" width="140" height="52" fill="var(--card)"/><text x="352" y="168" font-size="13.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">3. Cari dan tulis</text><text x="352" y="185" font-size="13.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">selisihnya</text><rect x="497" y="150" width="92" height="44" rx="22" fill="var(--card)"/><text x="543" y="177" font-size="13.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">Selesai</text><path d="M93 66L125 66"/><path d="M125 66L117 70L117 62Z" fill="currentColor" stroke="none"/><path d="M245 66L277 66"/><path d="M277 66L269 70L269 62Z" fill="currentColor" stroke="none"/><path d="M427 66L463 66"/><path d="M463 66L455 70L455 62Z" fill="currentColor" stroke="none"/><path d="M352 106L352 146"/><path d="M352 146L356 138L348 138Z" fill="currentColor" stroke="none"/><path d="M422 172L448 172L448 118L520 118L520 92"/><path d="M520 92L516 100L524 100Z" fill="currentColor" stroke="none"/><path d="M566 92L566 150"/><path d="M566 150L570 142L562 142Z" fill="currentColor" stroke="none"/><text x="445" y="57" font-size="13" font-weight="600" text-anchor="middle" fill="var(--blue)" stroke="none">ya</text><text x="360" y="128" font-size="13" font-weight="600" text-anchor="start" fill="var(--blue)" stroke="none">tidak</text></svg></div>
+<details class="ref"><summary>Langkahnya dalam kalimat</summary><ol class="steps"><li>Hitung uang dan nota.</li><li>Cocok? <span>Ya: ke langkah 4. Tidak: ke langkah 3.</span></li><li>Cari dan tulis selisihnya. <span>Lanjut ke langkah 4.</span></li><li>Tanda tangani lembar. <span>Selesai.</span></li></ol></details>
+<p>Urutannya jelas. Namun gambar ini tidak menjawab pertanyaan kasus kita: siapa yang mencocokkan?</p>
+
+<h3 id="k-swimlane">Swimlane: siapa mengerjakan apa</h3>
+<p><b>Swimlane</b> adalah flowchart yang dibagi menjadi jalur, seperti jalur di kolam renang. Satu jalur untuk satu pelaku, dan setiap langkah ditaruh di jalur orang yang mengerjakannya. Inilah tutup kas pada Jumat malam, seperti yang kamu lihat dan yang diceritakan Yusuf:</p>
+<div class="scroll"><svg width="600" height="708" viewBox="0 0 600 708" role="img" aria-label="Diagram alur tutup kas sekarang. Pelaku: Kasir, Wulan, Yusuf. Langkahnya ada di bawah gambar." fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="1" width="198" height="706" rx="6" fill="var(--tint)" stroke="var(--line)"/><text x="100" y="25" font-size="15" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">Kasir</text><rect x="201" y="1" width="198" height="706" rx="6" fill="var(--card)" stroke="var(--line)"/><text x="300" y="25" font-size="15" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">Wulan</text><rect x="401" y="1" width="198" height="706" rx="6" fill="var(--tint)" stroke="var(--line)"/><text x="500" y="25" font-size="15" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">Yusuf</text><rect x="55" y="62" width="90" height="32" rx="16" fill="var(--bg)"/><text x="100" y="83" font-size="13.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">Mulai</text><rect x="9" y="136" width="182" height="52" rx="0" fill="var(--bg)"/><text x="100" y="167" font-size="13.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">1. Hitung uang di laci</text><rect x="9" y="220" width="182" height="52" rx="0" fill="var(--bg)"/><text x="100" y="251" font-size="13.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">2. Jumlahkan semua nota</text><rect x="9" y="304" width="182" height="52" rx="0" fill="var(--bg)"/><text x="100" y="327" font-size="13.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">3. Masukkan uang dan</text><text x="100" y="343" font-size="13.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">nota ke amplop</text><rect x="209" y="304" width="182" height="52" rx="0" fill="var(--bg)"/><text x="300" y="335" font-size="13.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">4. Tanda tangani amplop</text><rect x="409" y="388" width="182" height="52" rx="0" fill="var(--bg)"/><text x="500" y="411" font-size="13.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">5. Besok paginya,</text><text x="500" y="427" font-size="13.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">hitung ulang semuanya</text><path d="M409 498L500 464L591 498L500 532Z" fill="var(--bg)"/><text x="500" y="495" font-size="13.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">6. Jumlahnya</text><text x="500" y="511" font-size="13.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">cocok?</text><rect x="209" y="472" width="182" height="52" rx="0" fill="var(--bg)"/><text x="300" y="495" font-size="13.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">7. Jawab dari ingatan,</text><text x="300" y="511" font-size="13.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">lewat chat</text><rect x="409" y="556" width="182" height="52" rx="0" fill="var(--bg)"/><text x="500" y="579" font-size="13.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">8. Catat hasilnya di</text><text x="500" y="595" font-size="13.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">Excel</text><rect x="455" y="650" width="90" height="32" rx="16" fill="var(--bg)"/><text x="500" y="671" font-size="13.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">Selesai</text><path d="M100 94L100 136"/><path d="M100 136L104 128L96 128Z" fill="currentColor" stroke="none"/><path d="M100 188L100 220"/><path d="M100 220L104 212L96 212Z" fill="currentColor" stroke="none"/><path d="M100 272L100 304"/><path d="M100 304L104 296L96 296Z" fill="currentColor" stroke="none"/><path d="M191 330L209 330"/><path d="M209 330L201 334L201 326Z" fill="currentColor" stroke="none"/><path d="M391 330L500 330L500 388"/><path d="M500 388L504 380L496 380Z" fill="currentColor" stroke="none"/><path d="M500 440L500 464"/><path d="M500 464L504 456L496 456Z" fill="currentColor" stroke="none"/><path d="M409 498L391 498"/><path d="M391 498L399 494L399 502Z" fill="currentColor" stroke="none"/><path d="M500 532L500 556"/><path d="M500 556L504 548L496 548Z" fill="currentColor" stroke="none"/><text x="506" y="545" font-size="13" font-weight="600" text-anchor="start" fill="var(--blue)" stroke="none">ya</text><path d="M500 608L500 650"/><path d="M500 650L504 642L496 642Z" fill="currentColor" stroke="none"/><path d="M300 472L300 414L409 414"/><path d="M409 414L401 418L401 410Z" fill="currentColor" stroke="none"/><text x="409" y="478" font-size="13" font-weight="600" text-anchor="start" fill="var(--blue)" stroke="none">tidak</text></svg></div>
+<details class="ref"><summary>Langkahnya dalam kalimat</summary><ol class="steps"><li><b>Kasir:</b> Hitung uang di laci. <span></span></li><li><b>Kasir:</b> Jumlahkan semua nota. <span></span></li><li><b>Kasir:</b> Masukkan uang dan nota ke amplop. <span></span></li><li><b>Wulan:</b> Tanda tangani amplop. <span></span></li><li><b>Yusuf:</b> Besok paginya, hitung ulang semuanya. <span></span></li><li><b>Yusuf:</b> Jumlahnya cocok? <span>Ya: ke langkah 8. Tidak: ke langkah 7.</span></li><li><b>Wulan:</b> Jawab dari ingatan, lewat chat. <span>Lanjut ke langkah 5.</span></li><li><b>Yusuf:</b> Catat hasilnya di Excel. <span>Selesai.</span></li></ol></details>
+<p>Cara membacanya: ikuti panah dari Mulai sampai Selesai. Setiap kali panah menyeberang ke jalur lain, pekerjaan <b>pindah tangan</b>. Di titik itulah informasi paling mudah hilang, jadi periksa satu per satu: apa yang diserahkan, dan apa yang perlu diketahui penerimanya?</p>
+<p>Di peta ini Wulan menyerahkan amplop pada langkah 4, tanpa keterangan tentang modal dan QRIS. Yusuf baru mengetahuinya setelah langkah 7.</p>
+<p>Nama jalur sebaiknya berupa peran, misalnya "Kasir", bukan nama kasir yang bertugas malam itu. Di sini Wulan dan Yusuf ditulis dengan nama karena timnya kecil dan perannya hanya dipegang satu orang.</p>
+
+<h3 id="k-rinci">Tingkat rincian: seberapa dalam?</h3>
+<p>Proses yang sama bisa digambar dalam tiga langkah atau lima puluh langkah. Yang tepat bergantung pada pertanyaan yang ingin dijawab.</p>
+<div class="scroll"><table>
+<tr><th>Tingkat</th><th>Contoh</th><th>Cocok untuk</th></tr>
+<tr><td>Terlalu kasar</td><td>"Tutup kas"</td><td>Daftar semua proses, bukan untuk mencari masalah</td></tr>
+<tr><td>Pas untuk kasus ini</td><td>"Jumlahkan nota tunai dan nota QRIS terpisah"</td><td>Melihat siapa memeriksa apa</td></tr>
+<tr><td>Terlalu rinci</td><td>"Ambil kalkulator", "Buka laci"</td><td>Panduan kasir baru, bukan peta proses</td></tr>
+</table></div>
+<p>Dua patokan: pecah langkah jika pelakunya berganti di tengahnya, dan gabungkan langkah jika orang yang sama mengerjakannya sekaligus tanpa keputusan. Jika petamu lebih dari sekitar 15 langkah, coba pecah menjadi dua peta. Angka 15 hanya patokan agar tetap terbaca, bukan aturan baku.</p>
+
+<h3 id="k-pengecualian">Jalur normal dan pengecualian</h3>
+<p><b>Jalur normal</b> adalah jalan saat semuanya lancar. <b>Pengecualian</b> adalah yang terjadi saat ada yang tidak beres. Gambar jalur normal sampai selesai lebih dulu, lalu tanyakan di setiap langkah: "Kalau tidak, bagaimana?"</p>
+<div class="scroll"><table>
+<tr><th>Pengecualian</th><th>Yang terjadi sekarang</th><th>Masuk peta?</th></tr>
+<tr><td>Uang dan nota tidak cocok</td><td>Yusuf bertanya lewat chat besok paginya</td><td>Ya, terjadi dua malam berturut-turut</td></tr>
+<tr><td>Pembeli batal setelah nota ditulis</td><td>Belum ada yang tahu aturannya</td><td>Dicatat sebagai pertanyaan, dijawab di <a href="../index.html#p7">Aturan bisnis</a></td></tr>
+<tr><td>Wulan tidak ada saat bazar tutup</td><td>Belum pernah terjadi</td><td>Dicatat sebagai pertanyaan</td></tr>
+<tr><td>Listrik padam saat menghitung</td><td>Menunggu, atau memakai senter HP</td><td>Tidak, langkahnya tetap sama</td></tr>
+</table></div>
+<p>Masukkan pengecualian yang sering terjadi, atau yang akibatnya besar walaupun jarang. Sisanya cukup dicatat.</p>
+<p>Ada juga jalan yang <b>kembali ke langkah sebelumnya</b>, atau <i>loop</i>. Di peta sekarang, langkah 7 kembali ke langkah 5. Setiap kali menggambar loop, tanyakan: "Kapan berhentinya?" Selisih Rp15.000 tidak pernah terjelaskan, jadi menurut peta itu Yusuf akan menghitung selamanya. Kenyataannya ia menyerah dan mencatatnya. Di alur baru, loop itu diganti jalan keluar yang jelas: selisih yang tersisa ditulis, lalu proses lanjut.</p>
+
+<h3 id="k-masalah">Mencari masalah: tunggu, kerja ganda, dan titik rawan</h3>
+<p>Peta proses sekarang berguna karena masalahnya bisa ditunjuk. Cari tiga hal:</p>
+<div class="scroll"><table>
+<tr><th>Yang dicari</th><th>Artinya</th><th>Di peta sekarang</th></tr>
+<tr><td><b>Tunggu</b></td><td>Pekerjaan diam sampai seseorang melanjutkannya</td><td>Semalaman di antara langkah 4 dan 5. Beberapa jam lagi di langkah 7, sampai Wulan membalas chat.</td></tr>
+<tr><td><b>Kerja ganda</b></td><td>Hal yang sama dikerjakan dua kali</td><td>Langkah 5 mengulang langkah 1 dan 2</td></tr>
+<tr><td><b>Titik rawan</b></td><td>Kesalahan bisa lewat tanpa ketahuan</td><td>Langkah 4: Wulan menandatangani, tetapi tidak ada yang membandingkan uang dengan nota</td></tr>
+</table></div>
+<p>Kerja ganda tidak selalu buruk. Saat uang diperiksa oleh orang kedua, itu pengaman. Orang yang memegang uang sebaiknya bukan satu-satunya orang yang memeriksanya; ini disebut <b>pemisahan tugas</b>. Yang perlu diubah adalah pengulangan yang tidak menambah keyakinan: Yusuf menghitung dari nol karena tidak tahu apa yang sudah diperiksa.</p>
+<h4>Memilih perubahannya</h4>
+<p>Untuk setiap masalah, tanyakan berurutan. Otomatisasi sengaja ditaruh terakhir, karena mengotomatiskan langkah yang tidak perlu hanya membuat pemborosan berjalan lebih cepat.</p>
+<ol>
+<li><b>Hapus:</b> apa yang terjadi jika langkah ini tidak ada?</li>
+<li><b>Gabungkan:</b> bisakah dikerjakan sekaligus dengan langkah lain?</li>
+<li><b>Pindahkan:</b> lebih baik dikerjakan orang lain, atau lebih awal?</li>
+<li><b>Sederhanakan:</b> bisakah lebih sedikit yang dihitung atau ditulis?</li>
+<li><b>Otomatiskan:</b> bisakah sistem yang mengerjakannya?</li>
+</ol>
+<p>Di tutup kas, tiga perubahan sudah cukup:</p>
+<ul>
+<li>Pencocokan dipindah ke malam itu juga, selagi kasir masih ada.</li>
+<li>Modal awal disisihkan, dan nota QRIS dipisah sebelum menjumlahkan.</li>
+<li>Selisih yang belum terjelaskan ditulis di lembar, jadi Yusuf tidak perlu bertanya.</li>
+</ul>
+<p>Hasilnya ada di bagian <a href="#dokumen">Dokumen</a>. Minggu malam kalian mencobanya dengan kertas, tanpa aplikasi apa pun:</p>
+<div class="scroll"><table>
+<tr><th>Waktu kerja</th><th>Jumat</th><th>Minggu, alur baru</th></tr>
+<tr><td>Kasir</td><td>18 menit</td><td>24 menit</td></tr>
+<tr><td>Wulan</td><td>2 menit</td><td>6 menit</td></tr>
+<tr><td>Yusuf</td><td>45 menit</td><td>10 menit</td></tr>
+<tr><td><b>Jumlah</b></td><td><b>65 menit</b></td><td><b>40 menit</b></td></tr>
+<tr><td>Selisih tanpa penjelasan</td><td>Rp15.000</td><td>Rp0</td></tr>
+</table></div>
+<p>Minggu malam sempat ada selisih Rp65.000. Dalam empat menit kasir menemukan satu nota QRIS yang terselip di tumpukan tunai. Besok paginya, mungkin tidak ada yang ingat lagi.</p>
+<h4>Waktu kerja dan waktu total</h4>
+<p>Tabel tadi hanya memuat <b>waktu kerja</b>, yaitu saat seseorang benar-benar mengerjakannya. <b>Waktu total</b> (<i>lead time</i>) dihitung dari pemicu sampai hasil, termasuk menunggu.</p>
+<div class="scroll"><table>
+<tr><th></th><th>Jumat</th><th>Minggu, alur baru</th></tr>
+<tr><td>Bazar tutup</td><td>20.00</td><td>20.00</td></tr>
+<tr><td>Tercatat di Excel, besok harinya</td><td>12.00</td><td>09.10</td></tr>
+<tr><td>Waktu total</td><td>16 jam</td><td>13 jam 10 menit</td></tr>
+<tr><td>Waktu kerja di dalamnya</td><td>65 menit</td><td>40 menit</td></tr>
+</table></div>
+<p>Hampir seluruhnya waktu tunggu, dan di alur baru pun Yusuf tetap baru mulai pukul 09.00. Itu tidak apa-apa, karena tidak ada yang membutuhkan catatannya sebelum pagi. Yang berbahaya adalah menunggu sampai orang yang tahu jawabannya lupa. Jadi jangan hanya bertanya "berapa lama menunggu", tetapi juga "apa akibatnya".</p>
+<p>Catat pula <b>seberapa sering</b> prosesnya berjalan. Hemat 25 menit sekali sehari berbeda nilainya dengan hemat 25 menit sekali setahun.</p>
+<p>Perhatikan juga siapa yang membayar perbaikan ini. Totalnya turun, tetapi kasir bekerja 6 menit lebih lama. Sampaikan itu terus terang.</p>
+<div class="quote"><b>Wulan <span>Kepala operasional</span></b>Kasir sempat melakukan itu? Satu meja, sempat. Di pameran kampus ada dua kasir dan 150 transaksi sehari. Coba hitung lagi untuk itu.</div>
+
+<h3 id="k-sistem">Dari peta ke kebutuhan sistem: langkah mana yang dibantu?</h3>
+<p>Peta yang disepakati menjadi bahan untuk menentukan sistemnya. Tandai setiap langkah dengan salah satu dari tiga ini:</p>
+<div class="scroll"><table>
+<tr><th>Tanda</th><th>Langkah di alur baru</th><th>Yang dibutuhkan dari sistem</th></tr>
+<tr><td><b>Manual</b></td><td>1, 2, 5: menghitung uang, menyisihkan modal, mencari selisih</td><td>Tidak ada</td></tr>
+<tr><td><b>Dibantu sistem</b></td><td>4, 6, 7: mencocokkan, menulis selisih, menandatangani</td><td>Kasir mengisi jumlah uang, lalu sistem menampilkan selisih dan meminta keterangan</td></tr>
+<tr><td><b>Otomatis</b></td><td>3: menjumlahkan tunai dan QRIS</td><td>Jumlah per cara bayar, dihitung dari penjualan hari itu</td></tr>
+</table></div>
+<p>Ini baru usulan, bukan keputusan. Mana yang masuk ke POS versi pertama dibahas di <a href="../index.html#p6">Batas sistem dan use case</a>. Langkah 8 dan 9 milik Yusuf belum ditandai, dan itu pertanyaan yang bagus untuk dibawa ke sana.</p>
+
+<h3 id="k-bpmn">BPMN dasar: simbol baku untuk proses</h3>
+<p><b>BPMN</b> (<i>Business Process Model and Notation</i>) adalah standar internasional untuk menggambar proses. Banyak perusahaan memakainya, jadi kamu perlu bisa membacanya. Simbolnya banyak, tetapi enam ini cukup untuk menggambar:</p>
+<div class="scroll"><table>
+<tr><th>Simbol</th><th>Nama</th><th>Artinya</th></tr>
+<tr><td><svg width="44" height="30" viewBox="0 0 44 30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="22" cy="15" r="10"/></svg><svg width="44" height="30" viewBox="0 0 44 30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="22" cy="15" r="10" stroke-width="4"/></svg></td><td><b>Event</b></td><td>Kejadian. Garis tipis untuk mulai, garis tebal untuk selesai.</td></tr>
+<tr><td><svg width="44" height="30" viewBox="0 0 44 30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="4" width="40" height="22" rx="6"/></svg></td><td><b>Task</b></td><td>Satu langkah kerja</td></tr>
+<tr><td><svg width="44" height="30" viewBox="0 0 44 30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M22 2L35 15L22 28L9 15Z"/><path d="M18 11L26 19M26 11L18 19" stroke-width="2"/></svg></td><td><b>Gateway</b></td><td>Percabangan. Tanda X berarti hanya satu jalan yang dipilih.</td></tr>
+<tr><td><svg width="44" height="30" viewBox="0 0 44 30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="40" height="24"/><path d="M10 3V27"/></svg></td><td><b>Pool</b></td><td>Satu pihak dalam kerja sama, misalnya satu perusahaan</td></tr>
+<tr><td><svg width="44" height="30" viewBox="0 0 44 30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="40" height="24"/><path d="M10 3V27M10 15H42"/></svg></td><td><b>Lane</b></td><td>Pembagian di dalam pool, biasanya per peran</td></tr>
+<tr><td><svg width="44" height="30" viewBox="0 0 44 30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M7 15H34" stroke-dasharray="5 3"/><circle cx="4" cy="15" r="2.5"/><path d="M34 10L42 15L34 20Z"/></svg></td><td><b>Message flow</b></td><td>Pesan atau data antar-pool, dengan garis putus-putus</td></tr>
+</table></div>
+<p>Empat simbol berikut juga sering muncul di diagram perusahaan. Kamu cukup mengenalinya saat membaca:</p>
+<div class="scroll"><table>
+<tr><th>Simbol</th><th>Nama</th><th>Artinya</th></tr>
+<tr><td><svg width="44" height="30" viewBox="0 0 44 30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M22 2L35 15L22 28L9 15Z"/><path d="M22 9V21M16 15H28" stroke-width="2"/></svg></td><td><b>Parallel gateway</b></td><td>Semua jalan dikerjakan, boleh bersamaan. Jangan tertukar dengan tanda X.</td></tr>
+<tr><td><svg width="44" height="30" viewBox="0 0 44 30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="22" cy="15" r="12"/><circle cx="22" cy="15" r="9"/><path d="M22 9V15L26 17"/></svg></td><td><b>Timer event</b></td><td>Menunggu waktu tertentu, misalnya "pukul 09.00". Jika isinya amplop, yang ditunggu adalah pesan.</td></tr>
+<tr><td><svg width="44" height="30" viewBox="0 0 44 30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="40" height="24" rx="6"/><path d="M17 18H27V27M17 27V18M22 20V26M19 23H25"/></svg></td><td><b>Subprocess</b></td><td>Satu kotak yang isinya proses lain. Berguna untuk memecah peta yang terlalu panjang.</td></tr>
+<tr><td><svg width="44" height="30" viewBox="0 0 44 30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 2H25L32 9V28H12ZM25 2V9H32"/></svg></td><td><b>Data object</b></td><td>Dokumen atau data yang dipakai. Di BPMN bentuknya kertas dengan sudut terlipat.</td></tr>
+</table></div>
+<p>Ini tutup kas yang baru dalam BPMN. Beberapa langkah digabung agar simbolnya mudah dilihat:</p>
+<div class="scroll"><svg width="632" height="418" viewBox="0 0 632 418" role="img" aria-label="Diagram BPMN tutup kas. Pool Penyedia QRIS dan pool Rak Keliling dengan lane Kasir, Wulan, dan Yusuf. Langkahnya ada di bawah gambar." fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="1" width="630" height="40" fill="var(--card)"/><text x="316" y="26" font-size="14" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">Penyedia QRIS</text><rect x="1" y="86" width="630" height="330" fill="var(--card)"/><path d="M31 86V416M61 86V416M31 196H631M31 306H631"/><g transform="rotate(-90 16 251)"><text x="16" y="256" font-size="13.5" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">Rak Keliling</text></g><g transform="rotate(-90 46 141)"><text x="46" y="146" font-size="13.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">Kasir</text></g><g transform="rotate(-90 46 251)"><text x="46" y="256" font-size="13.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">Wulan</text></g><g transform="rotate(-90 46 361)"><text x="46" y="366" font-size="13.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">Yusuf</text></g><circle cx="92" cy="141" r="13" fill="var(--bg)"/><text x="92" y="172" font-size="12" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">Bazar</text><text x="92" y="186" font-size="12" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">tutup</text><rect x="130" y="113" width="126" height="56" rx="9" fill="var(--bg)"/><text x="193" y="138" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">1. Hitung uang</text><text x="193" y="154" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">dan nota</text><path d="M290 141L314 117L338 141L314 165Z" fill="var(--bg)"/><path d="M307 134L321 148M321 134L307 148" stroke-width="2.5"/><text x="314" y="107" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">2. Cocok?</text><rect x="251" y="223" width="126" height="56" rx="9" fill="var(--bg)"/><text x="314" y="248" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">3. Cari dan tulis</text><text x="314" y="264" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">selisihnya</text><rect x="420" y="223" width="126" height="56" rx="9" fill="var(--bg)"/><text x="483" y="248" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">4. Tanda tangani</text><text x="483" y="264" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">lembar</text><rect x="420" y="333" width="126" height="56" rx="9" fill="var(--bg)"/><text x="483" y="358" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">5. Cocokkan</text><text x="483" y="374" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">dan catat</text><circle cx="594" cy="361" r="13" fill="var(--bg)" stroke-width="4"/><text x="594" y="392" font-size="12" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">Kas</text><text x="594" y="406" font-size="12" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">tercatat</text><path d="M105 141L130 141"/><path d="M130 141L122 145L122 137Z" fill="currentColor" stroke="none"/><path d="M256 141L290 141"/><path d="M290 141L282 145L282 137Z" fill="currentColor" stroke="none"/><path d="M314 165L314 223"/><path d="M314 223L318 215L310 215Z" fill="currentColor" stroke="none"/><path d="M338 141L483 141L483 223"/><path d="M483 223L487 215L479 215Z" fill="currentColor" stroke="none"/><path d="M377 251L420 251"/><path d="M420 251L412 255L412 247Z" fill="currentColor" stroke="none"/><path d="M483 279L483 333"/><path d="M483 333L487 325L479 325Z" fill="currentColor" stroke="none"/><path d="M546 361L581 361"/><path d="M581 361L573 365L573 357Z" fill="currentColor" stroke="none"/><text x="322" y="187" font-size="13" font-weight="600" text-anchor="start" fill="var(--blue)" stroke="none">tidak</text><text x="348" y="134" font-size="13" font-weight="600" text-anchor="start" fill="var(--blue)" stroke="none">ya</text><path d="M594 45V300H530V325" stroke-dasharray="6 4"/><circle cx="594" cy="45" r="4" fill="var(--bg)"/><path d="M525 324L530 333L535 324Z" fill="var(--bg)"/><text x="586" y="66" font-size="13" font-weight="400" text-anchor="end" fill="currentColor" stroke="none">6. Data pembayaran</text></svg></div>
+<details class="ref"><summary>Langkahnya dalam kalimat</summary><p>Proses dimulai saat bazar tutup.</p><ol class="steps"><li><b>Kasir:</b> hitung uang dan nota.</li><li><b>Kasir:</b> cocok? <span>Ya: ke langkah 4. Tidak: ke langkah 3.</span></li><li><b>Wulan:</b> cari dan tulis selisihnya.</li><li><b>Wulan:</b> tanda tangani lembar.</li><li><b>Yusuf:</b> cocokkan dan catat. <span>Selesai: kas tercatat.</span></li><li><b>Penyedia QRIS ke Yusuf:</b> data pembayaran, dipakai di langkah 5.</li></ol></details>
+<p>Yang paling sering tertukar adalah dua jenis panahnya:</p>
+<ul>
+<li><b>Sequence flow</b>, garis penuh, menunjukkan urutan kerja. Ia boleh menyeberang lane, tetapi tidak boleh keluar dari pool.</li>
+<li><b>Message flow</b>, garis putus-putus, menghubungkan dua pool yang berbeda. Ia tidak dipakai di dalam satu pool.</li>
+</ul>
+<p>Alasannya, kamu bisa mengatur urutan kerja timmu, tetapi tidak bisa mengatur urutan kerja perusahaan lain. Kamu hanya mengirim atau menerima sesuatu dari mereka. Isi pool Penyedia QRIS juga sengaja tidak digambar, karena kalian tidak tahu dan tidak perlu tahu.</p>
+<p class="note"><b>Flowchart, swimlane, atau BPMN?</b> Flowchart untuk urutan satu orang. Swimlane untuk kerja beberapa orang di satu tim. BPMN jika perusahaanmu memang memakainya, atau prosesnya melibatkan pihak luar. Notasi UML dan langkah yang berjalan bersamaan dibahas di <a href="../index.html#p15">Activity diagram</a>.</p>
+
+<h3 id="k-periksa">Memeriksa peta: bersama orang yang mengerjakannya</h3>
+<p>Peta buatanmu adalah dugaan sampai pelakunya setuju. Mengirim gambar lalu bertanya "sudah benar?" hampir selalu dijawab "sudah". Cara yang lebih baik:</p>
+<ol>
+<li>Kumpulkan semua pelaku, minimal satu orang dari setiap jalur.</li>
+<li>Pakai satu kejadian nyata, misalnya amplop hari Jumat. Telusuri langkah demi langkah dengan angka aslinya.</li>
+<li>Minta setiap orang menceritakan langkah di jalurnya sendiri, bukan kamu yang membacakan.</li>
+<li>Di setiap perpindahan, tanya penerimanya: "Apa yang kamu terima, dan apakah itu cukup?"</li>
+<li>Ubah gambarnya saat itu juga, di depan mereka.</li>
+<li>Catat yang belum disepakati, beserta siapa yang akan memutuskannya.</li>
+</ol>
+<p>Saat amplop Jumat ditelusuri, kasir berkata, "Saya kira modal memang ikut dimasukkan." Tidak ada yang pernah memberitahunya. Kalimat itu tidak muncul di cerita Wulan maupun Yusuf.</p>
+
+<h3 id="k-salah">Kesalahan umum di diagram</h3>
+<div class="scroll"><table>
+<tr><th>Kesalahan</th><th>Akibatnya</th><th>Perbaikannya</th></tr>
+<tr><td>Keputusan hanya punya satu jalan keluar</td><td>Tidak ada yang tahu harus apa saat jawabannya "tidak"</td><td>Gambar semua jalan keluar dan beri nama</td></tr>
+<tr><td>Langkah tanpa panah keluar</td><td>Prosesnya menggantung</td><td>Sambungkan ke langkah berikutnya atau ke selesai</td></tr>
+<tr><td>Jalan kembali tanpa batas</td><td>Pekerjaan berputar sampai seseorang menyerah</td><td>Tulis kapan berhenti, dan apa yang dilakukan sesudahnya</td></tr>
+<tr><td>"Cek" tanpa menyebut apa dan dengan apa</td><td>Setiap orang mengecek hal yang berbeda</td><td>"Cocokkan uang dengan nota tunai"</td></tr>
+<tr><td>Langkah ditaruh di jalur atasannya</td><td>Pelaku sebenarnya tidak terlihat</td><td>Taruh di jalur orang yang mengerjakan</td></tr>
+<tr><td>Proses sekarang dicampur dengan keinginan</td><td>Masalahnya tampak sudah selesai</td><td>Buat dua peta dengan judul yang jelas</td></tr>
+<tr><td>Nama tombol atau layar masuk ke peta</td><td>Solusi terkunci sebelum masalahnya dipahami</td><td>Tulis pekerjaannya; layar dibahas di <a href="../index.html#p8">Wireframe</a></td></tr>
+</table></div>
+</section>
+
+<section id="dokumen"><h2>Dokumen: alur tutup kas</h2>
+<p>Inilah bagian pertama Berkas Proyek Rak Keliling yang berisi proses. <b>Berkas Proyek</b> adalah kumpulan dokumen analisis yang terus bertambah sampai akhir kursus. Langkah yang baru atau berubah diberi tanda <b>BARU</b>.</p>
+<h3 id="d-alur">P-01 Tutup kas, proses yang diinginkan</h3>
+<div class="scroll"><table>
+<tr><th>Pemicu</th><td>Bazar atau pameran tutup, dan pembeli terakhir sudah dilayani</td></tr>
+<tr><th>Hasil</th><td>Uang dan penjualan hari itu tercatat, dan setiap selisih punya keterangan</td></tr>
+<tr><th>Berlaku untuk</th><td>Satu meja kasir, satu hari</td></tr>
+<tr><th>Diperiksa bersama</th><td>Kasir, Wulan, dan Yusuf, Minggu siang, memakai amplop hari Jumat</td></tr>
+</table></div>
+<div class="scroll"><svg width="600" height="876" viewBox="0 0 600 876" role="img" aria-label="Diagram alur tutup kas yang diinginkan. Pelaku: Kasir, Wulan, Yusuf. Langkahnya ada di bawah gambar." fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="1" width="198" height="874" rx="6" fill="var(--tint)" stroke="var(--line)"/><text x="100" y="25" font-size="15" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">Kasir</text><rect x="201" y="1" width="198" height="874" rx="6" fill="var(--card)" stroke="var(--line)"/><text x="300" y="25" font-size="15" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">Wulan</text><rect x="401" y="1" width="198" height="874" rx="6" fill="var(--tint)" stroke="var(--line)"/><text x="500" y="25" font-size="15" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">Yusuf</text><rect x="55" y="62" width="90" height="32" rx="16" fill="var(--bg)"/><text x="100" y="83" font-size="13.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">Mulai</text><rect x="9" y="136" width="182" height="52" rx="0" fill="var(--bg)"/><text x="100" y="167" font-size="13.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">1. Hitung uang di laci</text><rect x="9" y="220" width="182" height="52" rx="0" fill="var(--bg)"/><text x="100" y="251" font-size="13.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">2. Sisihkan modal awal</text><rect x="9" y="304" width="182" height="52" rx="0" fill="var(--bg)"/><text x="100" y="327" font-size="13.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">3. Jumlahkan nota tunai</text><text x="100" y="343" font-size="13.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">dan nota QRIS terpisah</text><path d="M9 414L100 380L191 414L100 448Z" fill="var(--bg)"/><text x="100" y="411" font-size="13.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">4. Uang dan</text><text x="100" y="427" font-size="13.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">nota cocok?</text><rect x="209" y="388" width="182" height="52" rx="0" fill="var(--bg)"/><text x="300" y="411" font-size="13.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">5. Cari selisihnya</text><text x="300" y="427" font-size="13.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">bersama kasir</text><rect x="209" y="472" width="182" height="52" rx="0" fill="var(--bg)"/><text x="300" y="495" font-size="13.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">6. Tulis sisa selisih</text><text x="300" y="511" font-size="13.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">dan dugaannya di lembar</text><rect x="209" y="556" width="182" height="52" rx="0" fill="var(--bg)"/><text x="300" y="579" font-size="13.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">7. Tanda tangani lembar</text><text x="300" y="595" font-size="13.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">tutup kas</text><rect x="409" y="640" width="182" height="52" rx="0" fill="var(--bg)"/><text x="500" y="663" font-size="13.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">8. Cocokkan lembar,</text><text x="500" y="679" font-size="13.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">uang, dan data QRIS</text><rect x="409" y="724" width="182" height="52" rx="0" fill="var(--bg)"/><text x="500" y="747" font-size="13.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">9. Catat hasilnya di</text><text x="500" y="763" font-size="13.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">Excel</text><rect x="455" y="818" width="90" height="32" rx="16" fill="var(--bg)"/><text x="500" y="839" font-size="13.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">Selesai</text><path d="M100 94L100 136"/><path d="M100 136L104 128L96 128Z" fill="currentColor" stroke="none"/><path d="M100 188L100 220"/><path d="M100 220L104 212L96 212Z" fill="currentColor" stroke="none"/><path d="M100 272L100 304"/><path d="M100 304L104 296L96 296Z" fill="currentColor" stroke="none"/><path d="M100 356L100 380"/><path d="M100 380L104 372L96 372Z" fill="currentColor" stroke="none"/><path d="M191 414L209 414"/><path d="M209 414L201 418L201 410Z" fill="currentColor" stroke="none"/><text x="191" y="394" font-size="13" font-weight="600" text-anchor="end" fill="var(--blue)" stroke="none">tidak</text><path d="M100 448L100 582L209 582"/><path d="M209 582L201 586L201 578Z" fill="currentColor" stroke="none"/><text x="106" y="461" font-size="13" font-weight="600" text-anchor="start" fill="var(--blue)" stroke="none">ya</text><path d="M300 440L300 472"/><path d="M300 472L304 464L296 464Z" fill="currentColor" stroke="none"/><path d="M300 524L300 556"/><path d="M300 556L304 548L296 548Z" fill="currentColor" stroke="none"/><path d="M391 582L500 582L500 640"/><path d="M500 640L504 632L496 632Z" fill="currentColor" stroke="none"/><path d="M500 692L500 724"/><path d="M500 724L504 716L496 716Z" fill="currentColor" stroke="none"/><path d="M500 776L500 818"/><path d="M500 818L504 810L496 810Z" fill="currentColor" stroke="none"/><text x="191" y="216" font-size="11" font-weight="700" text-anchor="end" fill="var(--blue)" stroke="none">BARU</text><text x="191" y="300" font-size="11" font-weight="700" text-anchor="end" fill="var(--blue)" stroke="none">BARU</text><text x="9" y="388" font-size="11" font-weight="700" text-anchor="start" fill="var(--blue)" stroke="none">BARU</text><text x="391" y="384" font-size="11" font-weight="700" text-anchor="end" fill="var(--blue)" stroke="none">BARU</text><text x="391" y="468" font-size="11" font-weight="700" text-anchor="end" fill="var(--blue)" stroke="none">BARU</text><text x="391" y="552" font-size="11" font-weight="700" text-anchor="end" fill="var(--blue)" stroke="none">BARU</text><text x="591" y="636" font-size="11" font-weight="700" text-anchor="end" fill="var(--blue)" stroke="none">BARU</text></svg></div>
+<details class="ref"><summary>Langkahnya dalam kalimat</summary><ol class="steps"><li><b>Kasir:</b> Hitung uang di laci. <span></span></li><li><b>Kasir:</b> Sisihkan modal awal. <span></span></li><li><b>Kasir:</b> Jumlahkan nota tunai dan nota QRIS terpisah. <span></span></li><li><b>Kasir:</b> Uang dan nota cocok? <span>Ya: ke langkah 7. Tidak: ke langkah 5.</span></li><li><b>Wulan:</b> Cari selisihnya bersama kasir. <span></span></li><li><b>Wulan:</b> Tulis sisa selisih dan dugaannya di lembar. <span></span></li><li><b>Wulan:</b> Tanda tangani lembar tutup kas. <span></span></li><li><b>Yusuf:</b> Cocokkan lembar, uang, dan data QRIS. <span></span></li><li><b>Yusuf:</b> Catat hasilnya di Excel. <span>Selesai.</span></li></ol></details>
+<h3 id="d-serah">Yang diserahkan saat pindah tangan</h3>
+<div class="scroll"><table>
+<tr><th>No</th><th>Dari, ke</th><th>Yang diserahkan</th></tr>
+<tr><td>S1</td><td>Kasir ke Wulan</td><td>Uang tunai tanpa modal, nota tunai, nota QRIS, dan jumlah ketiganya</td></tr>
+<tr><td>S2</td><td>Wulan ke Yusuf</td><td>Semua dari S1, ditambah lembar yang ditandatangani, berisi sisa selisih dan dugaannya</td></tr>
+</table></div>
+<h3 id="d-tanya">Pertanyaan terbuka</h3>
+<div class="scroll"><table>
+<tr><th>No</th><th>Pertanyaan</th><th>Yang memutuskan</th></tr>
+<tr><td>T1</td><td>Jika Yusuf masih menemukan selisih di langkah 8, apa yang dilakukan?</td><td>Yusuf</td></tr>
+<tr><td>T2</td><td>Siapa yang menandatangani jika Wulan tidak ada?</td><td>Wulan</td></tr>
+<tr><td>T3</td><td>Bagaimana mencatat pembeli yang batal setelah notanya ditulis?</td><td>Wulan dan Yusuf</td></tr>
+</table></div>
+<div class="quote"><b>Yusuf <span>Keuangan</span></b>Selisih boleh ada. Yang tidak boleh ada adalah selisih yang baru saya ketahui besok pagi, tanpa satu kalimat pun.</div>
+</section>
+
+<section id="kuis"><h2>Kuis</h2>
+<script type="application/json">
+[
+["Ulangan pelajaran 4: Wulan berkata kasir mencocokkan uang dengan nota. Jumat malam kamu melihat kasir tidak melakukannya. Apa yang kamu catat?",["Cerita Wulan, karena ia kepala operasional","Keduanya: yang diceritakan dan yang dilihat, lalu perbedaannya ditanyakan","Hanya yang dilihat, dan cerita Wulan dihapus"],1,"Perbedaan antara cerita dan pengamatan adalah temuan. Wulan menceritakan aturannya, sedangkan kasir menjalankan kebiasaannya."],
+["Mengapa Wulan dan Yusuf menceritakan tutup kas secara berbeda?",["Batas akhir proses mereka berbeda","Salah satu menutupi kesalahan","Mereka membicarakan hari yang berbeda"],0,"Bagi Wulan proses selesai saat amplop ditandatangani. Bagi Yusuf prosesnya baru dimulai saat itu."],
+["Sebuah peta memuat keputusan \"Uang dan nota cocok?\" dengan satu panah keluar, yaitu \"ya\". Apa akibat yang paling mungkin?",["Diagramnya lebih mudah dibaca, tanpa akibat lain","Kasir akan selalu menemukan selisihnya","Saat tidak cocok, setiap orang bertindak menurut kebiasaannya sendiri"],2,"Jalan yang tidak digambar tetap terjadi di lapangan, hanya saja tanpa kesepakatan."],
+["Lihat peta tutup kas sekarang. Di mana kesalahan paling mudah lewat tanpa ketahuan?",["Langkah 4, karena amplop ditandatangani tanpa pencocokan","Langkah 1, karena uang dihitung dengan tangan","Langkah 8, karena dicatat di Excel"],0,"Tanda tangan memberi kesan sudah diperiksa, padahal belum ada yang membandingkan uang dengan nota."],
+["Mana nama langkah yang paling baik?",["Pengecekan kas","Cocokkan uang dengan nota tunai","Wulan dan kasir"],1,"Ada kata kerja, ada bendanya, dan jelas apa yang dibandingkan."],
+["Yusuf tetap memeriksa uang di langkah 8 pada alur baru. Haruskah langkah itu dihapus karena kerja ganda?",["Ya, semua pengulangan adalah pemborosan","Ya, karena Wulan sudah tanda tangan","Tidak, karena pemeriksaan oleh orang kedua adalah pengaman"],2,"Yang dihilangkan adalah menghitung dari nol tanpa keterangan. Pemeriksaan uang oleh orang kedua tetap berguna."],
+["Lihat Dokumen P-01. Malam ini Wulan sakit dan tidak datang. Apa langkah yang tepat bagi analis?",["Menetapkan sendiri bahwa kasir boleh menandatangani","Meminta jawaban T2 kepada Wulan, lalu memperbarui petanya","Membiarkannya, karena jarang terjadi"],1,"Pertanyaannya sudah dicatat bersama pemutusnya. Analis mengejar jawabannya, bukan memutuskan sendiri."],
+["Di BPMN, data pembayaran datang dari Penyedia QRIS ke Yusuf. Panah apa yang dipakai?",["Sequence flow, karena terjadi sebelum Yusuf mencocokkan","Message flow, karena keduanya berada di pool yang berbeda","Panah apa saja, asalkan diberi nama"],1,"Sequence flow tidak boleh keluar dari pool. Antar-pool hanya ada message flow."],
+["Alur baru menurunkan jumlah waktu kerja dari 65 menjadi 40 menit. Apa yang masih perlu disampaikan kepada Wulan?",["Kasir bekerja 6 menit lebih lama setiap malam","Tidak ada, karena totalnya turun","Yusuf bekerja lebih lama daripada sebelumnya"],0,"Jumlahnya turun karena Yusuf jauh lebih cepat. Kasir dan Wulan justru bertambah, dan Wulan yang mengatur kasir."],
+["Di peta tutup kas sekarang, langkah 7 kembali ke langkah 5. Apa yang kurang?",["Kapan perulangannya berhenti jika selisihnya tetap tidak terjelaskan","Nama kasir yang bertugas malam itu","Panah tambahan dari langkah 7 ke langkah 1"],0,"Tanpa batas, peta itu menyuruh Yusuf menghitung selamanya. Alur baru memberi jalan keluar: tulis sisa selisihnya, lalu lanjut."],
+["Sebuah laporan butuh 20 menit kerja, tetapi baru jadi dua hari kemudian. Apa yang diperiksa lebih dulu?",["Cara mengetik yang lebih cepat","Aplikasi baru untuk membuat laporannya","Di mana laporan itu menunggu, dan apa akibatnya"],2,"Hampir seluruh waktunya adalah menunggu, jadi mempercepat 20 menit itu hampir tidak terasa."],
+["Raka menawarkan untuk mengotomatiskan semua langkah sekarang. Apa yang ditanyakan lebih dulu?",["Apakah langkahnya masih diperlukan, atau bisa dihapus dan digabung","Berapa lama membuatnya","Bahasa pemrograman apa yang dipakai"],0,"Langkah yang tidak perlu tetap tidak perlu walaupun dikerjakan sistem. Otomatisasi dipilih terakhir."],
+["Kamu ingin memastikan peta sudah benar. Cara mana yang paling bisa dipercaya?",["Mengirim gambarnya ke grup dan menunggu keberatan","Meminta Tika memeriksa kerapian simbolnya","Menelusuri amplop hari Jumat bersama kasir, Wulan, dan Yusuf"],2,"Kejadian nyata memaksa setiap langkah dijelaskan, dan pelakunya bisa mengoreksi jalurnya sendiri."],
+["Mana yang terlalu rinci untuk peta tutup kas ini?",["Sisihkan modal awal","Ambil kalkulator dari tas","Cari selisihnya bersama kasir"],1,"Langkah itu tidak mengubah siapa memeriksa apa. Tempatnya di panduan kasir, jika memang perlu."]
+]
+</script>
+</section>
+
+<section id="sumber"><h2>Sumber dan lanjutan</h2>
+<p>Baca <a href="https://www.drawio.com/blog/swimlane-diagrams">draw.io, Flowcharts with swimlanes</a> untuk bentuk dan cara menggambarnya. Untuk BPMN: <a href="https://docs.camunda.io/docs/components/best-practices/modeling/naming-bpmn-elements/">Camunda, Naming BPMN elements</a> dan <a href="https://docs.camunda.io/docs/components/best-practices/modeling/creating-readable-process-models/">Creating readable process models</a>. Camunda menyarankan lane dipakai seperlunya saja, antara lain saat pembagian tanggung jawab memang menjadi fokusnya, seperti di kasus ini. Aturan resminya ada di <a href="https://www.omg.org/spec/BPMN/2.0.2/">spesifikasi BPMN 2.0.2</a>. Semuanya berbahasa Inggris.</p>
+<p>Ingin mencoba menggambar? <a href="https://demo.bpmn.io/">demo.bpmn.io</a> bisa dipakai langsung di browser.</p>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+<nav class="pager" aria-label="Pindah pelajaran">
+<a href="../index.html#p4"><span>Sebelumnya</span>4. Menggali kebutuhan</a>
+<a href="../index.html#p6"><span>Berikutnya</span>6. Batas sistem dan use case</a>
+</nav>
+</div>
+</article>
+</body>
+</html>

@@ -1,6 +1,6 @@
 # Materi Belajar Perusahaan
 
-Koleksi kursus bagi pemula tentang pekerjaan developer, system analyst, dan DevOps. Setiap kursus punya jalur dan cerita fiktifnya sendiri.
+Koleksi kursus bagi pemula tentang pekerjaan developer, system analyst, dan DevOps. Setiap kursus punya jalur dan cerita fiktifnya sendiri. Berkas ini memuat istilah yang berlaku di semua kursus; istilah milik satu kursus ada di berkasnya sendiri, lihat [GLOSSARY-MAP.md](GLOSSARY-MAP.md).
 
 ## Language
 
@@ -32,16 +32,12 @@ _Avoid_: Halaman rahasia, halaman tersembunyi
 Alat di setiap pelajaran yang menjalankan garis penunjuk di bawah kata, pengganti jari, dengan kecepatan yang dipilih murid.
 _Avoid_: Pacer, mode cepat, skimming
 
-**Sudut Dapur**:
-Toko online fiktif penjual perlengkapan rumah dan dapur yang menjadi latar kursus pertama.
-_Avoid_: Perusahaan X, klien, startup
-
 **Tokoh**:
-Orang fiktif tetap di Sudut Dapur yang mendampingi murid; murid sendiri disapa "kamu" dan bukan tokoh.
+Orang fiktif tetap dalam cerita sebuah kursus yang mendampingi murid; murid sendiri disapa "kamu" dan bukan tokoh.
 _Avoid_: Karakter, persona, aktor
 
 **Krisis**:
-Babak terakhir, saat ransomware mengunci server menjelang promo besar.
+Babak terakhir cerita utama sebuah kursus, saat satu masalah besar menguji hampir semua yang sudah dipelajari.
 _Avoid_: Bencana, insiden
 
 **Pelajaran**:
@@ -65,21 +61,9 @@ Halaman singkat berisi perintah, langkah, atau daftar periksa yang sudah diajark
 _Avoid_: Cheat sheet, rangkuman, catatan
 
 **Praktik**:
-Latihan langsung di komputer murid, satu kali per babak, yang boleh dilewati tanpa menghalangi pelajaran berikutnya.
+Latihan langsung di komputer murid, satu kali per babak di kursus yang memilikinya, yang boleh dilewati tanpa menghalangi pelajaran berikutnya.
 _Avoid_: Lab, tugas, proyek
-
-**Peran Utama**:
-Peran (Developer, System Analyst, atau DevOps) yang paling bertanggung jawab atas kasus dalam sebuah pelajaran; Pelajaran Dasar tidak memilikinya.
-_Avoid_: Label, kategori
 
 **Prasyarat**:
 Pelajaran sebelumnya yang langsung dibutuhkan dan perlu dibuka lagi saat murid bingung, bukan kunci yang menghalangi.
 _Avoid_: Syarat lulus, dependensi
-
-**Inti**:
-Status pelajaran yang akan ditulis karena sering dipakai di pekerjaan awal dan dibutuhkan oleh cerita, atau karena diminta pemilik kursus.
-_Avoid_: Wajib, core
-
-**Planned**:
-Status topik yang hanya tercatat dengan judul dan alasan, tanpa isi.
-_Avoid_: Opsional, backlog, segera hadir

@@ -66,6 +66,7 @@ main a{font-weight:600}
 
 /* Daftar kursus. Warna sampul tiap kursus memakai id-nya. */
 #sudut-dapur{--cover:#1f3fae}
+#rak-keliling{--cover:#17604a}
 main:has(.courses,.current-course){max-width:860px}
 .cover{display:flex;flex-direction:column;justify-content:space-between;aspect-ratio:3/4;padding:12px 10px 10px 20px;background:linear-gradient(90deg,rgb(0 0 0/.28) 0 10px,transparent 10px),var(--cover,#53617a);color:#fff;text-decoration:none;border-radius:3px 8px 8px 3px}
 .cover b{font-size:1.05rem;line-height:1.15;overflow-wrap:anywhere}
@@ -133,6 +134,15 @@ th,td{text-align:left;padding:8px 10px 8px 0;border-bottom:1px solid var(--line)
 .ref{border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:8px 0;font-size:.92rem}
 .ref summary{cursor:pointer;color:var(--blue)}
 .ref p{margin:6px 0 2px}
+
+/* Diagram: ukurannya tetap dan digeser di HP; versi kalimatnya ikut tercetak. */
+.scroll>svg{display:block;margin-bottom:1em}
+.steps{margin:0 0 1em;padding-left:1.9em}
+.steps li{padding:4px 0}
+.steps li::marker{font-weight:700;color:var(--blue)}
+.steps span{color:var(--soft)}
+td svg{display:block}
+.scroll:has(>svg)+.ref{margin-bottom:1em}
 
 /* Kuis */
 .q{margin:0 0 1.6em}
@@ -287,6 +297,8 @@ body{background:#fff}
 pre,.code-block pre{white-space:pre-wrap;padding-right:16px;background:none;color:var(--ink);border:1px solid var(--line)}
 h1,h2,h3,h4,tr:first-child{break-after:avoid}
 tr,li,pre,.q,.quote,.note{break-inside:avoid}
+.scroll>svg{max-width:100%;height:auto;max-height:235mm;break-inside:avoid}
+.scroll:has(>svg)+.ref::details-content{content-visibility:visible;block-size:auto}
 .sheet{font-size:9.5pt;line-height:1.35}
 .sheet article{max-width:none;padding:0}
 .sheet header{margin-bottom:0}

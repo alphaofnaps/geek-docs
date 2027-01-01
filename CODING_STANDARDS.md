@@ -1,6 +1,6 @@
 # Standar penulisan kode dan halaman
 
-Berlaku untuk semua isi `docs/` dan `tools/`. Susunan folder dan cara menambah halaman ada di [README.md](README.md); arti istilah ada di [GLOSSARY.md](GLOSSARY.md).
+Berlaku untuk semua isi `docs/` dan `tools/`. Susunan folder dan cara menambah halaman ada di [README.md](README.md); letak arti istilah ada di [GLOSSARY-MAP.md](GLOSSARY-MAP.md).
 
 Aturan bertanda **[otomatis]** dijaga `just check`. Aturan lain diperiksa saat review.
 
@@ -17,7 +17,7 @@ Aturan bertanda **[otomatis]** dijaga `just check`. Aturan lain diperiksa saat r
 - Nama fungsi, variabel, dan class memakai bahasa Inggris, misalnya `setupQuiz`, `check_links`, `.warning`.
 - Nama folder dan berkas juga bahasa Inggris, misalnya `lessons/` dan `tools/check.py`.
 - Yang terlihat Murid tetap bahasa Indonesia: teks, nama halaman seperti `01-perintah-linux.html`, dan `id` bagian yang muncul di alamat, misalnya `#sumber`.
-- Istilah di teks mengikuti GLOSSARY.md, termasuk daftar _Avoid_.
+- Istilah di teks mengikuti GLOSSARY.md dan glosarium kursusnya di `glossary/`, termasuk daftar _Avoid_.
 - Nama menjelaskan isinya. Satu huruf hanya untuk lingkup beberapa baris yang jelas artinya.
 - Nama berkas halaman diambil dari `tools/syllabus.json`, bukan dikarang. **[otomatis]**
 
@@ -40,10 +40,19 @@ Halaman baru disalin dari kerangka yang disebut di README, lalu diisi.
 - Bagian wajib, berurutan **[otomatis]**:
   - Pelajaran Dasar: Tujuan, Konsep, Coba sendiri, Kuis, Sumber dan lanjutan.
   - Pelajaran dengan Kasus: Kasus, Pilihan yang tersedia, Coba yang termurah dulu, Konsep, Kuis, Sumber dan lanjutan.
-- Bagian tambahan seperti Praktik boleh ada, asalkan urutan bagian wajib tetap.
+- Bagian tambahan seperti Praktik atau Dokumen boleh ada, asalkan urutan bagian wajib tetap. Dokumen ditaruh antara Konsep dan Kuis, dan langkah atau barisnya bernomor.
 - Selalu ada dua tautan pindah. Jika tidak ada pelajaran sebelum atau sesudahnya, tautkan daftar pelajaran. **[otomatis]**
 - Pelajaran Tak Terdaftar tidak bernomor, tidak punya tautan pindah, dan tidak ditautkan dari daftar atau cerita utama. Cara menambahkannya ada di README. **[otomatis]** kecuali soal tautan pindah.
 - Cerita utama tidak menautkan ke Cerita Tambahan. **[otomatis]**
+
+**Diagram**
+
+- SVG ditulis di dalam halaman, tanpa library, paling lebar 640 px, di dalam `<div class="scroll">`. Di HP ukurannya tetap dan hanya gambarnya yang bergeser.
+- Warna memakai `currentColor` dan variabel di `:root`. Arti tidak pernah hanya dibawa warna.
+- `role="img"` dan `aria-label` menyebut jenis, judul, pelaku, dan letak versi kalimatnya.
+- Tepat sesudahnya ada `<details class="ref">` berisi langkah, hubungan, atau pesan yang sama dalam `<ol class="steps">`. Nomornya sama dengan di gambar, agar bisa ditunjuk kuis.
+- Hanya memakai notasi yang sudah dijelaskan di halaman itu atau di pelajaran sebelumnya.
+- Ikon kecil di tabel simbol memakai `aria-hidden="true"`, karena namanya sudah tertulis di kolom sebelahnya.
 
 **Lembar Ringkasan**
 

@@ -1,6 +1,6 @@
 # Materi Belajar Perusahaan
 
-Koleksi kursus berbahasa Indonesia, masing-masing dengan jalur dan ceritanya sendiri: HTML, CSS, dan JavaScript biasa, tanpa langkah build. Istilahnya ada di [GLOSSARY.md](GLOSSARY.md).
+Koleksi kursus berbahasa Indonesia, masing-masing dengan jalur dan ceritanya sendiri: HTML, CSS, dan JavaScript biasa, tanpa langkah build. Letak istilah umum dan istilah tiap kursus ada di [GLOSSARY-MAP.md](GLOSSARY-MAP.md).
 
 ## Susunan folder
 
@@ -18,6 +18,8 @@ Koleksi kursus berbahasa Indonesia, masing-masing dengan jalur dan ceritanya sen
 | `docs/KURSUS/practice/NN-nama/` | Isi satu Praktik, beserta data latihannya |
 | `docs/KURSUS/practice/NN-nama.tar.gz` | Arsip yang diunduh Murid, dibuat dari folder itu dengan `just pack` |
 | `docs/lessons/`, `docs/sheets/` | Pengarah dari alamat lama Sudut Dapur ke `docs/sudut-dapur/`. Jangan dihapus, dan jangan ditambah untuk halaman baru. |
+| `GLOSSARY.md` | Istilah yang berlaku di semua kursus |
+| `glossary/KURSUS.md` | Istilah milik satu kursus, misalnya `glossary/sudut-dapur.md` |
 | `tools/syllabus.json` | Daftar kursus, lalu urutan, judul, Prasyarat, dan nama berkas setiap halamannya |
 | `tools/pack.py` | Pembuat arsip unduhan Praktik |
 | `tools/check.py` | Pemeriksa situs; ujinya di `tools/tests/` |
@@ -38,7 +40,8 @@ python3 -m unittest discover -s tools/tests # uji pemeriksanya
 1. Tambahkan kursusnya di `kursus` dalam `tools/syllabus.json`: `folder`, `judul`, `isi`, `untuk`, lalu `kelompok` dan `lembar`. Nomor pelajaran dan lembar mulai lagi dari 1.
 2. Buat `docs/KURSUS/index.html` dengan menyalin `docs/sudut-dapur/index.html`. Pelajaran yang belum ada diberi tanda "belum ditulis".
 3. Tambahkan kursusnya ke daftar di `docs/index.html`, dengan gambar sampul berupa garis SVG, lalu beri warna sampulnya di `docs/assets/site.css` lewat `id` kursus itu. Pencarian dan simpanan offline membacanya dari situ.
-4. Jalankan pemeriksa.
+4. Tulis istilah khusus kursusnya di `glossary/KURSUS.md`, lalu daftarkan di `GLOSSARY-MAP.md`.
+5. Jalankan pemeriksa.
 
 ## Menambah halaman
 
