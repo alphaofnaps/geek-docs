@@ -1,0 +1,423 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>6. Batas sistem dan use case: sepakati yang dibuat, dan yang tidak</title>
+<link rel="stylesheet" href="../../assets/site.css">
+<script src="../../assets/site.js"></script>
+</head>
+<body>
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Babak 1: Kasir satu pameran · Pelajaran 6</div>
+<h1>Batas sistem dan use case: sepakati yang dibuat, dan yang tidak</h1>
+<p class="meta">Prasyarat: <a href="04-menggali-kebutuhan.html">4. Menggali kebutuhan</a>, <a href="05-memetakan-proses.html">5. Memetakan proses</a></p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="kasus"><h2>Kasus</h2>
+<p>Tahun ke-1, Senin, sehari setelah bazar kecil selesai. Kurang dari tiga minggu lagi pameran kampus dibuka. Catatan kebutuhan dan peta tutup kas sudah disepakati, jadi sekarang aplikasinya bisa direncanakan. Namanya <b>POS</b> (<i>point of sale</i>), yaitu sistem yang dipakai kasir untuk mencatat penjualan.</p>
+<p>Kabar itu cepat menyebar. Sampai siang, daftar permintaan di mejamu sudah berisi sepuluh baris. Raka, developer yang akan membuatnya, ikut membaca.</p>
+<ul class="talk">
+<li><b>Pak Hendra</b><span>Scan, struk, laporan, sekalian hitungan titipan penerbit. Semuanya sebelum pameran, ya.</span></li>
+<li><b>Yusuf</b><span>Titipan sudah rapi di Excel saya. Yang saya perlukan judul yang lengkap, bukan singkatan.</span></li>
+<li><b>Raka</b><span>Kalau semuanya, 25 hari kerja. Yang saya punya 10.</span></li>
+<li><b>Pak Hendra</b><span>Lalu yang mana yang tidak jadi?</span></li>
+</ul>
+<p><b>Titipan</b> adalah buku milik penerbit yang dijualkan Rak Keliling. Yusuf mencatatnya per penerbit di Excel.</p>
+<p>Tanggal pameran tidak bisa mundur, jadi sebagian permintaan harus menunggu. Tugasmu bukan memilih sendiri. Kamu menyiapkan batas yang jelas: apa yang dikerjakan POS, apa yang tidak, dan bagaimana pekerjaan yang tidak masuk tetap selesai. Pak Hendra yang memutuskan.</p>
+</section>
+
+<section id="pilihan"><h2>Pilihan yang tersedia</h2>
+<p>Ada beberapa cara untuk menuliskan apa yang akan dibuat. Baris hijau adalah pilihan ideal untuk kasus ini.</p>
+<div class="scroll"><table>
+<tr><th>Pilihan</th><th>Alasan dipilih</th><th>Konsekuensi</th><th>Di kasus ini</th></tr>
+<tr><td><b>Daftar fitur</b></td><td>Paling cepat, dan mudah diberi perkiraan waktu</td><td>"Tutup kas" bisa dibayangkan berbeda oleh setiap orang. Siapa pemakainya tidak terlihat.</td><td>Dicoba pertama, untuk memilah permintaan</td></tr>
+<tr><td><b>Diagram use case saja</b></td><td>Semua pemakai dan tujuannya terlihat dalam satu gambar</td><td>Tidak menjelaskan langkahnya, atau apa yang terjadi saat gagal</td><td>Kurang untuk Raka, yang harus membuat langkahnya</td></tr>
+<tr class="ideal"><td><b>Diagram use case, ditambah uraian untuk yang penting</b></td><td>Gambarnya untuk menyepakati batas, uraiannya untuk merinci bagian yang berisiko</td><td>Kamu harus memilih mana yang penting, dan menjaga keduanya tetap cocok</td><td><b>Pilihan ideal</b>: enam use case, dua di antaranya menyangkut uang</td></tr>
+<tr><td><b>Uraian lengkap untuk semuanya</b></td><td>Tidak ada langkah yang harus ditebak</td><td>Lama ditulis, lama dibaca, dan banyak yang harus diubah saat ada koreksi</td><td>Terlalu berat. Melihat jumlah penjualan tidak butuh satu halaman uraian.</td></tr>
+</table></div>
+<p>Untuk memilih, tanyakan pada setiap bagian: jika langkahnya salah dipahami, apa akibatnya? Jika uang, data, atau antrean ikut terganggu, tulis uraiannya. Jika hanya perlu bertanya sebentar, satu kalimat cukup.</p>
+</section>
+
+<section id="coba"><h2>Coba yang termurah dulu</h2>
+<p>Cara paling ringan adalah selembar kertas dengan satu kotak besar. Senin siang kamu menulis setiap permintaan di kertas tempel, lalu bersama Raka menaruhnya di dalam atau di luar kotak. Waktunya dua puluh menit. Raka menambahkan perkiraan harinya:</p>
+<div class="scroll"><table>
+<tr><th>Permintaan</th><th>Dari</th><th>Hari kerja</th></tr>
+<tr><td>Cari judul, tampilkan harga, jumlahkan, catat</td><td>Kasir</td><td>3</td></tr>
+<tr><td>Batalkan penjualan yang salah catat</td><td>Kasir</td><td>1</td></tr>
+<tr><td>Tutup kas dengan selisih dan keterangannya</td><td>Wulan</td><td>2</td></tr>
+<tr><td>Tambah buku dan ubah harga</td><td>Wulan</td><td>1</td></tr>
+<tr><td>Daftar buku terjual, dengan judul lengkap</td><td>Yusuf</td><td>1</td></tr>
+<tr><td>Jumlah penjualan per hari</td><td>Pak Hendra</td><td>1</td></tr>
+<tr><td>Scan</td><td>Pak Hendra</td><td>3</td></tr>
+<tr><td>Cetak struk</td><td>Pak Hendra</td><td>2</td></tr>
+<tr><td>Data pembayaran QRIS masuk sendiri</td><td>Yusuf</td><td>5</td></tr>
+<tr><td>Hitungan titipan per penerbit</td><td>Pak Hendra</td><td>6</td></tr>
+<tr><td><b>Jumlah</b></td><td></td><td><b>25</b></td></tr>
+</table></div>
+<p>Enam baris pertama berjumlah 9 hari, jadi muat dalam 10 hari. Untuk perubahan kecil dengan satu pemakai, kertas ini sering sudah cukup.</p>
+<p>Di kasus ini belum. Saat kertas itu dibacakan, "tutup kas" ternyata berarti dua hal. Raka membayangkan satu halaman berisi jumlah penjualan. Wulan membayangkan kasir mengisi uang di laci, lalu selisihnya muncul. Keduanya setuju pada kata yang sama, bukan pada hal yang sama. Kertas itu juga belum menjelaskan siapa yang mengerjakan empat baris terakhir jika tidak masuk POS.</p>
+<p class="note"><b>Angka di halaman ini</b>: estimasi cerita, bukan hasil pengukuran. Perkiraan hari selalu dibuat oleh orang yang mengerjakannya, bukan oleh analis.</p>
+</section>
+
+<section id="konsep"><h2>Konsep: batas sistem dan use case</h2>
+<p><b>Batas sistem</b> adalah garis antara yang dikerjakan sistem dan yang dikerjakan orang atau sistem lain. <b>Use case</b> adalah satu tujuan yang dicapai seseorang dengan memakai sistem itu. Seperti warung makan: daftar menunya menyebut apa yang bisa kamu dapatkan di sana. Yang tidak ada di menu tidak dijanjikan, dan cara memasaknya tidak ditulis di menu.</p>
+
+<h3 id="k-cara">Cara melakukannya: dari permintaan sampai disepakati</h3>
+<ol>
+<li><b>Kumpulkan</b> semua permintaan, kebutuhan, dan langkah proses di satu daftar.</li>
+<li><b>Gambar diagram konteks</b>: sistemnya, orangnya, dan sistem lain di sekitarnya.</li>
+<li><b>Pilah</b> setiap baris: di dalam, ditunda, atau di luar. Tulis alasannya.</li>
+<li><b>Tulis akibat</b> dari setiap hal yang dikeluarkan, dan siapa yang mengerjakannya.</li>
+<li><b>Cari aktor dan tujuannya</b>, lalu gambar diagram use case.</li>
+<li><b>Uraikan</b> use case yang penting, termasuk saat gagal.</li>
+<li><b>Periksa bersama</b> pemakai dan developer, lalu minta keputusan pemiliknya.</li>
+</ol>
+<p>Mulailah dengan kertas atau papan tulis. Setelah stabil, rapikan diagramnya di draw.io, Lucidchart, Visual Paradigm, atau PlantUML. Uraiannya cukup di dokumen yang sudah dipakai tim, misalnya Google Docs atau Confluence.</p>
+
+<h3 id="k-batas">Batas sistem dan diagram konteks</h3>
+<p><b>Diagram konteks</b> menggambar sistemmu sebagai satu kotak, lalu siapa dan apa yang bertukar informasi dengannya. Isi kotaknya sengaja kosong. Yang penting adalah garis yang melewati tepinya: apa yang masuk, dan apa yang keluar.</p>
+<p>Di gambar ini, kotak dengan ujung bulat adalah orang, dan kotak bersudut adalah sistem. Panah menunjukkan arah informasi.</p>
+<div class="scroll"><svg width="632" height="422" viewBox="0 0 632 422" role="img" aria-label="Diagram konteks POS versi pertama. Orang: Kasir, Wulan, Pak Hendra, Yusuf. Sistem lain: Excel Yusuf dan Penyedia QRIS. Hubungannya ada di bawah gambar." fill="none" stroke="currentColor" stroke-width="1.5"><rect x="241" y="20" width="150" height="250" fill="var(--tint)" stroke="var(--blue)" stroke-width="2.5"/><text x="316" y="140" font-size="17" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">POS</text><text x="316" y="160" font-size="13.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">versi pertama</text><rect x="1" y="38" width="104" height="56" rx="28" fill="var(--card)"/><text x="53" y="71" font-size="14" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">Kasir</text><rect x="1" y="190" width="104" height="56" rx="28" fill="var(--card)"/><text x="53" y="223" font-size="14" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">Wulan</text><rect x="527" y="38" width="104" height="56" rx="28" fill="var(--card)"/><text x="579" y="71" font-size="14" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">Pak Hendra</text><rect x="527" y="190" width="104" height="56" rx="28" fill="var(--card)"/><text x="579" y="223" font-size="14" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">Yusuf</text><rect x="241" y="370" width="150" height="50" rx="0" fill="var(--card)"/><text x="316" y="400" font-size="14" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">Excel Yusuf</text><rect x="491" y="370" width="140" height="50" rx="0" fill="var(--card)"/><text x="561" y="400" font-size="14" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">Penyedia QRIS</text><path d="M105 55L241 55"/><path d="M241 55L233 59L233 51Z" fill="currentColor" stroke="none"/><text x="173" y="47" font-size="12.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">1. Judul, cara bayar</text><path d="M241 80L105 80"/><path d="M105 80L113 76L113 84Z" fill="currentColor" stroke="none"/><text x="173" y="97" font-size="12.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">2. Harga, selisih</text><path d="M105 218L241 218"/><path d="M241 218L233 222L233 214Z" fill="currentColor" stroke="none"/><text x="173" y="210" font-size="12.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">3. Harga, setuju</text><path d="M391 66L527 66"/><path d="M527 66L519 70L519 62Z" fill="currentColor" stroke="none"/><text x="459" y="58" font-size="12.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">4. Jumlah harian</text><path d="M391 205L527 205"/><path d="M527 205L519 209L519 201Z" fill="currentColor" stroke="none"/><text x="459" y="197" font-size="12.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">5. Hasil tutup kas</text><path d="M391 231L527 231"/><path d="M527 231L519 235L519 227Z" fill="currentColor" stroke="none"/><text x="459" y="248" font-size="12.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">6. Buku terjual</text><path d="M590 370L590 246"/><path d="M590 246L586 254L594 254Z" fill="currentColor" stroke="none"/><text x="582" y="352" font-size="12.5" font-weight="400" text-anchor="end" fill="currentColor" stroke="none">7. Data pembayaran</text><path d="M556 246L556 312L316 312L316 370"/><path d="M316 370L320 362L312 362Z" fill="currentColor" stroke="none"/><text x="436" y="304" font-size="12.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">8. Catatan kas dan titipan</text></svg></div>
+<details class="ref"><summary>Hubungannya dalam kalimat</summary><ol class="steps"><li><b>Kasir ke POS:</b> judul, jumlah buku, cara bayar, dan uang di laci saat tutup kas.</li><li><b>POS ke Kasir:</b> harga, jumlah yang harus dibayar, dan selisih saat tutup kas.</li><li><b>Wulan ke POS:</b> daftar buku dan harganya, keterangan selisih, dan persetujuan tutup kas.</li><li><b>POS ke Pak Hendra:</b> jumlah penjualan per hari.</li><li><b>POS ke Yusuf:</b> hasil tutup kas.</li><li><b>POS ke Yusuf:</b> daftar buku terjual, sebagai file.</li><li><b>Penyedia QRIS ke Yusuf:</b> data pembayaran, di luar POS.</li><li><b>Yusuf ke Excel Yusuf:</b> catatan kas dan titipan, di luar POS.</li></ol></details>
+<p>Cara membacanya: lihat kotak POS, lalu ikuti setiap panah. Nomor 1 sampai 6 menyentuh POS, jadi Raka harus membuat sesuatu untuk masing-masing. Nomor 7 dan 8 tidak menyentuh POS. Pekerjaan itu tetap ada, tetapi dilakukan Yusuf sendiri.</p>
+<p>Biasanya hanya orang dan sistem yang tersambung langsung yang digambar. Penyedia QRIS dan Excel Yusuf sengaja ikut digambar di sini, karena batas di sekitar pekerjaan Yusuf itulah yang sedang dibahas.</p>
+<p>Pembeli juga tidak digambar. Ia berbicara dengan kasir, bukan dengan POS.</p>
+<p>Uji batasnya dengan tiga pertanyaan:</p>
+<ul>
+<li><b>Dari mana datanya?</b> POS menampilkan harga, jadi harus ada yang mengisinya. Itulah panah nomor 3. Pertanyaan ini sering menemukan pekerjaan yang tidak diminta siapa pun.</li>
+<li><b>Siapa yang memakai hasilnya?</b> Informasi yang keluar tanpa penerima mungkin tidak perlu dibuat.</li>
+<li><b>Siapa yang bertanggung jawab jika salah?</b> Jumlah di POS tanggung jawab tim POS. Data pembayaran tanggung jawab Penyedia QRIS.</li>
+</ul>
+
+<h3 id="k-pilah">Di dalam, ditunda, atau di luar</h3>
+<p>"Tidak masuk" punya dua arti yang berbeda. Jika dicampur, orang akan menunggu sesuatu yang tidak pernah direncanakan.</p>
+<div class="scroll"><table>
+<tr><th>Tempat</th><th>Artinya</th><th>Contoh</th></tr>
+<tr><td><b>Di dalam</b></td><td>Dikerjakan di versi pertama</td><td>Tutup kas</td></tr>
+<tr><td><b>Ditunda</b></td><td>Cocok untuk sistem ini, tetapi tidak sekarang. Tulis kapan dibahas lagi.</td><td>Scan</td></tr>
+<tr><td><b>Di luar</b></td><td>Bukan pekerjaan sistem ini. Ada orang atau sistem lain yang mengerjakannya.</td><td>Hitungan titipan</td></tr>
+</table></div>
+<p>Untuk setiap permintaan, tanyakan berurutan:</p>
+<ol>
+<li><b>Kebutuhan mana yang dibantunya?</b> Tunjuk nomornya di C-01 atau P-01. Jika tidak ada, tanyakan lagi alasannya.</li>
+<li><b>Apa yang terjadi di pameran jika ini tidak ada?</b> Jika pekerjaan berhenti, ia masuk.</li>
+<li><b>Adakah cara lain yang cukup baik untuk sementara?</b> Jika ada, ia bisa ditunda atau tetap di luar.</li>
+<li><b>Apakah semuanya muat?</b> Jumlahkan perkiraan developer, dan sisakan ruang.</li>
+</ol>
+<p>Ini penerapannya untuk dua permintaan Pak Hendra.</p>
+<p><b>Scan: ditunda.</b> Yang harus dicapai adalah transaksi paling lama 2 menit, atau 120 detik (C-01 nomor 9). Bandingkan langkah kasir tanpa scan:</p>
+<div class="scroll"><table>
+<tr><th>Langkah kasir</th><th>Sekarang</th><th>POS tanpa scan, perkiraan</th></tr>
+<tr><td>Mencari harga</td><td>95 detik</td><td>25 detik, mengetik judul</td></tr>
+<tr><td>Menulis nota</td><td>60 detik</td><td>5 detik, memilih cara bayar</td></tr>
+<tr><td>Menghitung jumlah</td><td>20 detik</td><td>0, dihitung sistem</td></tr>
+<tr><td>Menerima pembayaran</td><td>45 detik</td><td>45 detik</td></tr>
+<tr><td>Membungkus buku</td><td>20 detik</td><td>20 detik</td></tr>
+<tr><td><b>Satu transaksi</b></td><td><b>240 detik</b></td><td><b>95 detik</b></td></tr>
+</table></div>
+<p>Targetnya diperkirakan tercapai tanpa scan. Angka 25 dan 5 detik masih dugaan, jadi kamu mencobanya bersama kasir, paling lambat seminggu sebelum pameran. Jika hasilnya lebih dari 120 detik, scan dibahas lagi.</p>
+<p><b>Hitungan titipan: di luar.</b> Cara yang sekarang sudah berjalan, dan Yusuf yang memintanya tetap begitu. Hitungan itu tidak memperpendek antrean, tidak dibutuhkan saat pameran buka, dan memakan 6 hari kerja. Yang kurang hanya judul yang lengkap, dan itu cukup dibantu dengan daftar buku terjual.</p>
+<p class="note">Pemilahan ini menjawab "masuk atau tidak". Cara menentukan urutan pengerjaan saat daftarnya lebih panjang dibahas di <a href="../index.html#p21">Prioritas dan perubahan kebutuhan</a>.</p>
+
+<h3 id="k-struk">Pertanyaan yang tersisa: siapa yang membutuhkan struk?</h3>
+<p>Di C-01, pertanyaan nomor 20 masih terbuka: siapa yang membutuhkan struk, dan untuk apa? Pak Hendra berjanji menjawabnya hari Senin. Kamu membawa satu bahan: kasir bercerita bahwa selama tiga hari bazar hanya dua pembeli yang meminta bukti. Keduanya guru yang uangnya akan diganti sekolah.</p>
+<ul class="talk">
+<li><b>Kamu</b><span>Siapa yang Bapak bayangkan memakai struknya?</span></li>
+<li><b>Pak Hendra</b><span>Saya hanya ikut minimarket. Kalau yang butuh guru itu, mereka tetap harus dapat bukti.</span></li>
+<li><b>Kamu</b><span>Kalau buktinya nota yang ditulis tangan, seperti sekarang?</span></li>
+<li><b>Pak Hendra</b><span>Cukup. Asal tidak ada yang ditolak.</span></li>
+</ul>
+<p>Sekarang jawabannya jelas: yang membutuhkan adalah <b>pembeli yang harus menunjukkan bukti belanja</b>. Yusuf tidak memerlukannya, karena penjualannya sudah tercatat di POS. Cetak struk ditunda, dan kasir menulis nota untuk pembeli yang meminta.</p>
+<p>Perhatikan bahwa kebutuhannya tetap dipenuhi. Yang ditunda hanya salah satu solusinya.</p>
+
+<h3 id="k-yusuf">Langkah 8 dan 9 milik Yusuf: manual, dibantu, atau otomatis?</h3>
+<p>Di <a href="05-memetakan-proses.html#k-sistem">Memetakan proses</a>, setiap langkah tutup kas diberi tanda, kecuali dua langkah terakhir. Pecah dulu masing-masing menjadi bagian kecil, karena satu langkah bisa memuat pekerjaan yang berbeda:</p>
+<div class="scroll"><table>
+<tr><th>Langkah P-01</th><th>Bagiannya</th><th>Versi pertama</th></tr>
+<tr><td rowspan="3"><b>8.</b> Cocokkan lembar, uang, dan data QRIS</td><td>Membaca hasil tutup kas</td><td>Dari POS, tidak perlu menjumlahkan lagi</td></tr>
+<tr><td>Menghitung uang</td><td>Manual. Uang harus dipegang.</td></tr>
+<tr><td>Melihat data pembayaran</td><td>Manual, di aplikasi Penyedia QRIS</td></tr>
+<tr><td rowspan="2"><b>9.</b> Catat hasilnya di Excel</td><td>Mendapat judul dan jumlah buku</td><td>Dari POS, berupa file yang bisa dibuka di Excel</td></tr>
+<tr><td>Menyimpannya di Excel</td><td>Manual</td></tr>
+</table></div>
+<p>Jadi tanda keduanya sama: <b>dibantu sistem</b>. POS menyiapkan angkanya, Yusuf yang memeriksa dan mencatat. Pemeriksaannya sendiri sengaja tidak diserahkan ke POS, karena ia adalah orang kedua yang memeriksa uang.</p>
+<p>Mengapa data QRIS tidak dibuat otomatis? Hitung untung ruginya. Minggu malam di bazar, kedua langkah ini memakan 10 menit untuk satu meja. Di pameran ada dua meja selama tiga hari, jadi sekitar 60 menit seluruhnya. Membuat sambungannya butuh 5 hari kerja. Untuk tiga hari pameran, itu belum sepadan.</p>
+<div class="quote"><b>Yusuf <span>Keuangan</span></b>Saya tidak keberatan membuka dua layar. Yang membuat saya lama itu menebak judul dan menjumlahkan nota.</div>
+
+<h3 id="k-akibat">Menuliskan akibat dari yang dikeluarkan</h3>
+<p>Mengeluarkan sesuatu dari sistem tidak menghapus pekerjaannya. Pekerjaan itu pindah ke seseorang. Untuk setiap hal yang ditunda atau di luar, tulis empat hal:</p>
+<div class="scroll"><table>
+<tr><th>Yang ditulis</th><th>Contoh: cetak struk</th></tr>
+<tr><td><b>Alasannya</b></td><td>Hanya dua pembeli bazar yang meminta bukti</td></tr>
+<tr><td><b>Gantinya, dan siapa yang mengerjakan</b></td><td>Kasir menulis nota untuk yang meminta</td></tr>
+<tr><td><b>Akibat yang diterima</b></td><td>Transaksi itu sekitar satu menit lebih lama</td></tr>
+<tr><td><b>Kapan dibahas lagi</b></td><td>Setelah pameran, dengan jumlah pembeli yang meminta nota</td></tr>
+</table></div>
+<p>Lalu datangi orang yang mendapat pekerjaannya, dan tanyakan apakah ia sanggup. Datangi juga peminta yang permintaannya tidak masuk. Kalimat yang jelas lebih baik daripada diam: "Scan belum masuk untuk pameran ini. Alasannya ini, dan kita bahas lagi setelah mencoba pencarian judul."</p>
+
+<h3 id="k-aktor">Aktor: manusia dan sistem lain</h3>
+<p><b>Aktor</b> adalah peran di luar sistem yang berhubungan langsung dengannya. Kata kuncinya peran, bukan orang. Saat Wulan menggantikan kasir yang sakit, di POS ia menjadi aktor Kasir.</p>
+<div class="scroll"><table>
+<tr><th>Jenis</th><th>Artinya</th><th>Contoh</th></tr>
+<tr><td><b>Aktor utama</b></td><td>Memulai karena punya tujuan</td><td>Kasir yang mencatat penjualan</td></tr>
+<tr><td><b>Aktor pendukung</b></td><td>Dibutuhkan sistem untuk menyelesaikan tujuan orang lain</td><td>Wulan, yang menyetujui tutup kas</td></tr>
+<tr><td><b>Sistem lain</b></td><td>Bertukar data langsung dengan sistem, tanpa orang di tengahnya</td><td>Penyedia QRIS, <b>jika</b> nanti datanya masuk sendiri ke POS</td></tr>
+</table></div>
+<p>Di versi pertama belum ada sistem lain yang menjadi aktor. Yusuf melihat data QRIS di aplikasi penyedianya, jadi Penyedia QRIS tidak berhubungan langsung dengan POS. Begitu sambungannya dibuat, ia menjadi aktor baru, dan Raka perlu tahu apa yang terjadi saat sistem itu tidak menjawab.</p>
+<p>Cara mencari aktor: siapa yang mengisi data, siapa yang membaca hasilnya, siapa yang menyiapkannya sebelum dipakai, dan sistem apa yang mengirim atau menerima datanya? Jangan lupakan yang jarang muncul, seperti orang yang memperbarui harga.</p>
+
+<h3 id="k-tujuan">Tujuan aktor: menemukan use case yang tepat</h3>
+<p>Untuk setiap aktor, tanyakan: "Kamu membuka POS untuk menyelesaikan apa?" Jawabannya menjadi nama use case, ditulis dengan kata kerja dan benda.</p>
+<div class="scroll"><table>
+<tr><th>Aktor</th><th>Tujuannya</th><th>Use case</th></tr>
+<tr><td>Kasir</td><td>Pembeli membayar jumlah yang benar</td><td>Jual buku</td></tr>
+<tr><td>Kasir</td><td>Salah catat tidak ikut terhitung</td><td>Batalkan penjualan</td></tr>
+<tr><td>Kasir, Wulan</td><td>Uang dan penjualan hari itu cocok, atau selisihnya dijelaskan</td><td>Tutup kas</td></tr>
+<tr><td>Wulan</td><td>Setiap buku di meja punya harga</td><td>Perbarui daftar buku</td></tr>
+<tr><td>Yusuf</td><td>Excel terisi tanpa menebak judul</td><td>Ambil daftar buku terjual</td></tr>
+<tr><td>Pak Hendra, Yusuf</td><td>Hasil kemarin diketahui sebelum buka</td><td>Lihat penjualan harian</td></tr>
+</table></div>
+<p>Ukuran yang paling sering salah adalah besarnya. Use case yang pas menghasilkan sesuatu yang berguna bagi aktornya dalam satu kali duduk:</p>
+<div class="scroll"><table>
+<tr><th>Ukuran</th><th>Contoh</th><th>Masalahnya</th></tr>
+<tr><td>Terlalu besar</td><td>"Kelola pameran"</td><td>Berlangsung berhari-hari, dan isinya banyak tujuan</td></tr>
+<tr><td><b>Pas</b></td><td>"Jual buku"</td><td>Setelah selesai, kasir bisa melayani pembeli berikutnya</td></tr>
+<tr><td>Terlalu kecil</td><td>"Tekan tombol Simpan"</td><td>Hanya satu gerakan. Tidak ada yang membuka POS hanya untuk itu.</td></tr>
+</table></div>
+
+<h3 id="k-diagram">Membaca diagram use case</h3>
+<p><b>Diagram use case</b> menunjukkan siapa bisa mencapai apa, dalam satu gambar. Simbolnya sedikit:</p>
+<div class="scroll"><table>
+<tr><th>Simbol</th><th>Nama</th><th>Artinya</th></tr>
+<tr><td><svg width="44" height="40" viewBox="0 0 44 40" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="22" cy="8" r="6"/><path d="M22 14V27M12 19H32M14 38L22 27L30 38"/></svg></td><td><b>Aktor</b></td><td>Peran di luar sistem. Sistem lain juga boleh digambar seperti ini.</td></tr>
+<tr><td><svg width="44" height="30" viewBox="0 0 44 30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><ellipse cx="22" cy="15" rx="20" ry="11"/></svg></td><td><b>Use case</b></td><td>Satu tujuan yang dicapai dengan sistem</td></tr>
+<tr><td><svg width="44" height="30" viewBox="0 0 44 30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="40" height="26"/></svg></td><td><b>Batas sistem</b></td><td>Yang di dalam kotak dikerjakan sistem ini</td></tr>
+<tr><td><svg width="44" height="30" viewBox="0 0 44 30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 15H42"/></svg></td><td><b>Hubungan</b></td><td>Aktor ini ikut dalam use case itu</td></tr>
+</table></div>
+<p>Diagram lengkapnya ada di bagian <a href="#d-diagram">Dokumen</a>. Saat membacanya, ingat bahwa gambar ini <b>tidak menunjukkan urutan</b>. Letak use case dari atas ke bawah tidak berarti apa pun, dan garisnya bukan arah data. Untuk urutan kerja, pakai peta proses.</p>
+<p>Lalu periksa tiga hal: aktor tanpa garis, use case yang tidak dipakai siapa pun, dan pekerjaan di peta proses yang belum punya tempat.</p>
+
+<h3 id="k-include">Include dan extend: cukup bisa membacanya</h3>
+<p>Di diagram buatan orang lain, kamu akan menemukan panah putus-putus di antara dua use case. Ada dua jenis:</p>
+<div class="scroll"><table>
+<tr><th></th><th>«include»</th><th>«extend»</th></tr>
+<tr><td><b>Artinya</b></td><td>Selalu ikut dijalankan</td><td>Hanya ikut pada keadaan tertentu</td></tr>
+<tr><td><b>Arah panah</b></td><td>Dari use case utama ke bagian yang dipakainya</td><td>Dari tambahannya ke use case utama</td></tr>
+<tr><td><b>Gunanya</b></td><td>Bagian yang sama dipakai beberapa use case, jadi ditulis sekali</td><td>Use case utama tetap lengkap tanpa tambahan itu</td></tr>
+</table></div>
+<p>Contohnya di POS, tanpa aktor supaya panahnya mudah dilihat:</p>
+<div class="scroll"><svg width="600" height="320" viewBox="0 0 600 320" role="img" aria-label="Contoh hubungan include dan extend di POS, di antara lima use case. Hubungannya ada di bawah gambar." fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="1" width="598" height="318" rx="6" fill="var(--tint)" stroke="var(--line)"/><text x="300" y="25" font-size="15" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">POS</text><ellipse cx="125" cy="75" rx="105" ry="26" fill="var(--bg)"/><text x="125" y="80" font-size="13.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">Jual buku</text><ellipse cx="125" cy="175" rx="105" ry="26" fill="var(--bg)"/><text x="125" y="180" font-size="13.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">Perbarui daftar buku</text><ellipse cx="475" cy="125" rx="105" ry="26" fill="var(--bg)"/><text x="475" y="130" font-size="13.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">Cari buku</text><ellipse cx="125" cy="275" rx="105" ry="26" fill="var(--bg)"/><text x="125" y="280" font-size="13.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">Tutup kas</text><ellipse cx="475" cy="275" rx="105" ry="26" fill="var(--bg)"/><text x="475" y="280" font-size="13.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">Jelaskan selisih</text><path d="M229 79L374 117" stroke-dasharray="6 4"/><path d="M366.4 110.5L374 117L364.2 118.9"/><path d="M229 171L374 133" stroke-dasharray="6 4"/><path d="M364.2 131.1L374 133L366.4 139.5"/><path d="M370 275L230 275" stroke-dasharray="6 4"/><path d="M239.0 279.3L230 275L239.0 270.7"/><text x="308" y="82" font-size="12.5" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">1. «include»</text><text x="308" y="175" font-size="12.5" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">2. «include»</text><text x="300" y="266" font-size="12.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">3. «extend»</text></svg></div>
+<details class="ref"><summary>Hubungannya dalam kalimat</summary><ol class="steps"><li><b>Jual buku</b> selalu menjalankan <b>Cari buku</b> (include).</li><li><b>Perbarui daftar buku</b> selalu menjalankan <b>Cari buku</b> (include), untuk memeriksa apakah judulnya sudah ada.</li><li><b>Jelaskan selisih</b> menambah <b>Tutup kas</b> (extend), hanya jika masih ada sisa selisih.</li></ol></details>
+<p>Cara mengingatnya: baca panah sebagai kalimat. "Jual buku <b>menyertakan</b> Cari buku." "Jelaskan selisih <b>menambah</b> Tutup kas." Jika uang dan penjualan cocok, Jelaskan selisih tidak pernah dijalankan, tetapi Tutup kas tetap selesai.</p>
+<p>Pakai keduanya seperlunya. Di dokumen kita keduanya tidak digambar, karena enam use case masih mudah dibaca, dan bagian itu sudah terlihat di uraiannya. Diagram dengan banyak panah putus-putus biasanya sedang dipakai sebagai peta proses.</p>
+
+<h3 id="k-uraian">Uraian use case: dari kondisi awal sampai kondisi akhir</h3>
+<p>Diagram menyebut "Tutup kas". <b>Uraian use case</b> menjelaskan apa yang terjadi di dalamnya, bergantian antara aktor dan sistem.</p>
+<div class="scroll"><table>
+<tr><th>Bagian</th><th>Pertanyaannya</th><th>Contoh dari Jual buku</th></tr>
+<tr><td><b>Kondisi awal</b></td><td>Apa yang harus sudah benar sebelum dimulai?</td><td>Meja itu belum tutup kas hari ini</td></tr>
+<tr><td><b>Alur utama</b></td><td>Apa langkahnya jika semuanya lancar?</td><td>Cari judul, pilih, bayar, catat</td></tr>
+<tr><td><b>Alur alternatif</b></td><td>Jalan lain mana yang masih wajar?</td><td>Pembeli mengurangi satu buku</td></tr>
+<tr><td><b>Alur gagal</b></td><td>Apa yang dilakukan jika tujuannya terhalang?</td><td>POS tidak bisa dibuka</td></tr>
+<tr><td><b>Kondisi akhir</b></td><td>Apa yang pasti benar sesudahnya, baik berhasil maupun gagal?</td><td>Penjualannya tercatat, atau tidak tercatat sama sekali</td></tr>
+</table></div>
+<p>Cara menulisnya:</p>
+<ol>
+<li><b>Tulis alur utama sampai selesai</b>, tanpa "jika". Jika lebih dari sekitar sepuluh langkah, mungkin ada dua tujuan di dalamnya. Ini patokan, bukan aturan baku.</li>
+<li><b>Mulai setiap kalimat dengan pelakunya</b>: "Kasir memilih...", "Sistem menampilkan...".</li>
+<li><b>Di setiap langkah, tanyakan "kalau tidak, bagaimana?"</b> Beri nomor langkahnya ditambah huruf, misalnya 1a dan 5a.</li>
+<li><b>Tutup setiap cabang</b>: kembali ke langkah berapa, atau selesai dengan keadaan apa?</li>
+</ol>
+<p>Bedakan kondisi awal dari langkah. "Daftar buku sudah terisi" adalah kondisi awal, karena terjadi sebelum kasir membuka POS. Jika kondisi awal tidak terpenuhi, alurnya tidak dimulai. Harus ada use case atau orang lain yang memenuhinya.</p>
+<p>Tulis <b>maksudnya</b>, bukan layarnya. "Kasir memilih cara bayar" tetap benar walaupun nanti berupa tombol, daftar, atau kartu. Bentuk layarnya dibahas di <a href="../index.html#p8">Wireframe</a>.</p>
+<p>Uraian tidak menggantikan P-01. Peta proses memuat semua pekerjaan, termasuk menghitung uang dengan tangan. Uraian use case hanya memuat bagian yang menyentuh sistem.</p>
+
+<h3 id="k-periksa">Memeriksa dan menyepakati batasnya</h3>
+<p>Selasa pagi kamu mengumpulkan Pak Hendra, Wulan, Yusuf, dan Raka selama 45 menit. Jangan membacakan diagram. Jalankan satu hari pameran dari buka sampai Yusuf selesai mencatat, lalu minta setiap orang menunjuk bagiannya:</p>
+<ol>
+<li><b>Jalankan hari yang lancar.</b> Setiap pekerjaan harus punya tempat: di POS, di kertas, atau di Excel.</li>
+<li><b>Jalankan satu kejadian buruk.</b> Kamu memilih "POS mati pukul empat sore".</li>
+<li><b>Bacakan yang tidak masuk</b>, beserta gantinya. Minta orang yang mengerjakannya menjawab sendiri.</li>
+<li><b>Minta keputusan</b>, lalu catat nama pemutus dan tanggalnya.</li>
+</ol>
+<p>Kejadian buruk itu langsung berguna. Wulan bertanya, "Kalau mati, kasir pakai apa?" Nota kertas dan daftar harga cetak pun tetap disiapkan di setiap meja. Nota itu dimasukkan ke POS sebelum tutup kas, supaya jumlah hari itu lengkap.</p>
+<div class="quote"><b>Raka <span>Developer</span></b>Sembilan hari, masih ada satu hari cadangan. Yang paling membantu saya justru daftar yang tidak dibuat. Jadi saya tidak diam-diam menyiapkan tempat untuk scan.</div>
+<p>Setelah disepakati, permintaan baru tetap boleh datang. Bedanya, sekarang pertanyaannya jelas: apa yang keluar jika ini masuk?</p>
+
+<h3 id="k-lanjut">Dipakai untuk apa sesudahnya</h3>
+<div class="scroll"><table>
+<tr><th>Hasil</th><th>Dipakai oleh</th><th>Untuk</th></tr>
+<tr><td>Batas dan daftar yang tidak masuk</td><td>Pak Hendra dan semua peminta</td><td>Mengetahui apa yang bisa diharapkan di pameran</td></tr>
+<tr><td>Uraian use case</td><td>Kamu, Wulan, dan Yusuf</td><td>Menemukan aturan yang belum ditulis, di <a href="../index.html#p7">Aturan bisnis</a></td></tr>
+<tr><td>Aktor dan alurnya</td><td>Kamu dan kasir</td><td>Menggambar layarnya di <a href="../index.html#p8">Wireframe</a></td></tr>
+<tr><td>Alur utama, alternatif, dan gagal</td><td>Raka dan penguji</td><td><a href="../index.html#p9">User story dan acceptance criteria</a>, lalu pengujiannya</td></tr>
+</table></div>
+
+<h3 id="k-salah">Kesalahan umum pada batas dan use case</h3>
+<div class="scroll"><table>
+<tr><th>Kesalahan</th><th>Akibatnya</th><th>Perbaikannya</th></tr>
+<tr><td>Use case berisi tombol atau layar, misalnya "Klik Simpan"</td><td>Diagram penuh, tujuannya hilang, dan layarnya terkunci terlalu awal</td><td>Tanyakan apa yang selesai setelah tombol itu ditekan</td></tr>
+<tr><td>Memakai diagram use case untuk urutan kerja</td><td>Pembaca salah mengira letaknya menunjukkan urutan</td><td>Pakai peta proses</td></tr>
+<tr><td>Aktor bernama "User"</td><td>Tidak terlihat siapa boleh melakukan apa</td><td>Pakai peran: Kasir, Keuangan</td></tr>
+<tr><td>Orang yang tidak menyentuh sistem dijadikan aktor</td><td>Ada yang mengira pembeli mendapat layarnya sendiri</td><td>Aktor hanya yang berhubungan langsung</td></tr>
+<tr><td>Hal yang tidak masuk tidak ditulis</td><td>Peminta baru tahu saat pameran buka</td><td>Tulis beserta alasan dan gantinya</td></tr>
+<tr><td>Hanya menulis alur yang lancar</td><td>Saat POS mati, setiap kasir bertindak sendiri-sendiri</td><td>Tanyakan "kalau tidak, bagaimana?" di setiap langkah</td></tr>
+</table></div>
+</section>
+
+<section id="dokumen"><h2>Dokumen: batas POS dan use case</h2>
+<p>Bagian baru Berkas Proyek ini memakai nomor dari <a href="04-menggali-kebutuhan.html#dokumen">C-01</a> dan <a href="05-memetakan-proses.html#dokumen">P-01</a>, supaya setiap isinya bisa dilacak ke asalnya. B-01 dan semua use case masih baru. Langkah P-01 yang berubah diberi tanda <b>BARU</b>.</p>
+<h3 id="d-batas">B-01 Batas POS versi pertama</h3>
+<div class="scroll"><table>
+<tr><th>Untuk</th><td>Pameran kampus: dua meja kasir, tiga hari</td></tr>
+<tr><th>Diputuskan oleh</th><td>Pak Hendra, Selasa, bersama Wulan, Yusuf, dan Raka</td></tr>
+<tr><th>Waktu membuat</th><td>10 hari kerja, terpakai 9</td></tr>
+<tr><th>Diagram konteks</th><td>Ada di <a href="#k-batas">Batas sistem dan diagram konteks</a></td></tr>
+</table></div>
+<h3 id="d-dalam">Di dalam</h3>
+<div class="scroll"><table>
+<tr><th>No</th><th>Yang dikerjakan POS</th><th>Asalnya</th><th>Hari</th></tr>
+<tr><td>1</td><td>Mencari judul, menampilkan harga, menjumlahkan, dan mencatat cara bayar</td><td>C-01 nomor 5 dan 7</td><td>3</td></tr>
+<tr><td>2</td><td>Membatalkan penjualan yang salah catat. Aturannya menunggu jawaban T3.</td><td>P-01, T3</td><td>1</td></tr>
+<tr><td>3</td><td>Tutup kas per meja: jumlah per cara bayar, selisih, keterangan, dan persetujuan</td><td>P-01 langkah 3, 4, 6, 7</td><td>2</td></tr>
+<tr><td>4</td><td>Menambah buku dan mengubah harga. Daftar awal 300 judul dimasukkan Raka satu kali.</td><td>C-01 nomor 5 dan 15</td><td>1</td></tr>
+<tr><td>5</td><td>Memberi daftar buku terjual per hari, dengan judul lengkap, sebagai file</td><td>P-01 langkah 9</td><td>1</td></tr>
+<tr><td>6</td><td>Menampilkan jumlah penjualan per hari dan hasil tutup kas</td><td>C-01 nomor 6 dan 8, P-01 langkah 8</td><td>1</td></tr>
+</table></div>
+<h3 id="d-tidak">Ditunda dan di luar</h3>
+<div class="scroll"><table>
+<tr><th>No</th><th>Hal dan alasannya</th><th>Gantinya, akibatnya, dan kapan dibahas lagi</th></tr>
+<tr><td>7</td><td><b>Scan, ditunda.</b> Target 2 menit diperkirakan tercapai dengan mencari judul.</td><td>Kasir mengetik judul. Perlu latihan singkat sebelum pameran. <b>Dibahas lagi:</b> jika percobaan bersama kasir lebih dari 2 menit.</td></tr>
+<tr><td>8</td><td><b>Cetak struk, ditunda.</b> Hanya dibutuhkan pembeli yang perlu bukti (menjawab C-01 nomor 20).</td><td>Kasir menulis nota untuk yang meminta, sekitar satu menit. <b>Dibahas lagi:</b> setelah pameran.</td></tr>
+<tr><td>9</td><td><b>Data QRIS masuk sendiri, ditunda.</b> Butuh 5 hari untuk menghemat sekitar 60 menit.</td><td>Yusuf membuka aplikasi Penyedia QRIS setiap pagi. <b>Dibahas lagi:</b> setelah pameran.</td></tr>
+<tr><td>10</td><td><b>Hitungan titipan per penerbit, di luar.</b> Sudah berjalan di Excel Yusuf, dan tidak dibutuhkan kasir.</td><td>Yusuf tetap menghitungnya di Excel, memakai daftar dari nomor 5. <b>Dibahas lagi:</b> jika Yusuf atau Pak Hendra memintanya.</td></tr>
+<tr><td>11</td><td><b>Menerima pembayaran QRIS, di luar.</b> Itu layanan Penyedia QRIS.</td><td>Kasir memastikan pembayarannya masuk di HP kasir, lalu memilih "QRIS" di POS. <b>Dibahas lagi:</b> bersama nomor 9.</td></tr>
+</table></div>
+<h3 id="d-langkah">P-01 Tutup kas: tanda yang sudah diputuskan</h3>
+<div class="scroll"><table>
+<tr><th>Langkah</th><th>Tanda</th><th>Di versi pertama</th></tr>
+<tr><td>1, 2, 5</td><td>Manual</td><td>Menghitung uang, menyisihkan modal, dan mencari selisih. Tetap.</td></tr>
+<tr><td>3</td><td>Otomatis</td><td>POS menjumlahkan tunai dan QRIS</td></tr>
+<tr><td>4, 6, 7</td><td>Dibantu sistem</td><td>POS menampilkan selisih, menyimpan keterangan, dan mencatat persetujuan Wulan. Catatan ini menggantikan lembar kertas. <b>BARU</b></td></tr>
+<tr><td>8, 9</td><td>Dibantu sistem</td><td>POS memberi hasil tutup kas dan daftar buku terjual. Yusuf mencocokkan dan mencatat. <b>BARU</b></td></tr>
+</table></div>
+<p>Serah terima S1 dan S2 ikut berubah. Uang tetap diserahkan langsung, sedangkan jumlah dan keterangannya dibaca di POS. Nota kertas ikut diserahkan hanya jika sempat dipakai. <b>BARU</b></p>
+<h3 id="d-diagram">Diagram use case POS versi pertama</h3>
+<div class="scroll"><svg width="632" height="458" viewBox="0 0 632 458" role="img" aria-label="Diagram use case POS versi pertama. Aktor: Kasir, Wulan, Yusuf, Pak Hendra. Enam use case dan aktornya ada di bawah gambar." fill="none" stroke="currentColor" stroke-width="1.5"><rect x="140" y="1" width="352" height="456" rx="6" fill="var(--tint)" stroke="var(--line)"/><text x="316" y="25" font-size="15" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">POS versi pertama</text><path d="M66 138L186 70"/><path d="M66 138L186 138"/><path d="M66 138L186 206"/><path d="M66 410L186 410"/><path d="M566 240L446 206"/><path d="M566 240L446 274"/><path d="M566 376L446 342"/><path d="M566 376L446 410"/><ellipse cx="316" cy="70" rx="130" ry="26" fill="var(--bg)"/><text x="316" y="75" font-size="13.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">UC-01 Jual buku</text><ellipse cx="316" cy="138" rx="130" ry="26" fill="var(--bg)"/><text x="316" y="143" font-size="13.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">UC-02 Batalkan penjualan</text><ellipse cx="316" cy="206" rx="130" ry="26" fill="var(--bg)"/><text x="316" y="211" font-size="13.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">UC-03 Tutup kas</text><ellipse cx="316" cy="274" rx="130" ry="26" fill="var(--bg)"/><text x="316" y="279" font-size="13.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">UC-04 Perbarui daftar buku</text><ellipse cx="316" cy="342" rx="130" ry="26" fill="var(--bg)"/><text x="316" y="347" font-size="13.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">UC-05 Ambil daftar buku terjual</text><ellipse cx="316" cy="410" rx="130" ry="26" fill="var(--bg)"/><text x="316" y="415" font-size="13.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">UC-06 Lihat penjualan harian</text><circle cx="46" cy="114" r="9"/><path d="M46 123V146M32 134H60M35 162L46 146L57 162"/><text x="46" y="180" font-size="14" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">Kasir</text><circle cx="46" cy="386" r="9"/><path d="M46 395V418M32 406H60M35 434L46 418L57 434"/><text x="46" y="452" font-size="14" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">Pak Hendra</text><circle cx="586" cy="216" r="9"/><path d="M586 225V248M572 236H600M575 264L586 248L597 264"/><text x="586" y="282" font-size="14" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">Wulan</text><circle cx="586" cy="352" r="9"/><path d="M586 361V384M572 372H600M575 400L586 384L597 400"/><text x="586" y="418" font-size="14" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">Yusuf</text></svg></div>
+<details class="ref"><summary>Use case dan aktornya dalam kalimat</summary><ol class="steps"><li><b>UC-01 Jual buku:</b> Kasir.</li><li><b>UC-02 Batalkan penjualan:</b> Kasir.</li><li><b>UC-03 Tutup kas:</b> Kasir dan Wulan.</li><li><b>UC-04 Perbarui daftar buku:</b> Wulan.</li><li><b>UC-05 Ambil daftar buku terjual:</b> Yusuf.</li><li><b>UC-06 Lihat penjualan harian:</b> Pak Hendra dan Yusuf.</li></ol></details>
+<h3 id="d-uc1">UC-01 Jual buku</h3>
+<div class="scroll"><table>
+<tr><th>Aktor</th><td>Kasir</td></tr>
+<tr><th>Tujuan</th><td>Pembeli membayar jumlah yang benar, dan penjualannya tercatat</td></tr>
+<tr><th>Kondisi awal</th><td>Daftar buku sudah berisi judul dan harga. Meja itu belum tutup kas hari ini.</td></tr>
+</table></div>
+<p><b>Alur utama</b></p>
+<ol>
+<li>Kasir mencari judul buku yang dibawa pembeli.</li>
+<li>Sistem menampilkan judul yang cocok beserta harganya.</li>
+<li>Kasir memilih buku dan jumlahnya. Langkah 1 sampai 3 diulang untuk setiap judul.</li>
+<li>Sistem menampilkan jumlah yang harus dibayar.</li>
+<li>Kasir menerima pembayaran, lalu memilih tunai atau QRIS.</li>
+<li>Sistem mencatat penjualan beserta jamnya, lalu memberi tahu kasir bahwa sudah tercatat.</li>
+</ol>
+<div class="scroll"><table>
+<tr><th>Cabang</th><th>Keadaan</th><th>Yang dilakukan</th></tr>
+<tr><td>2a</td><td>Alternatif: judul tidak ditemukan</td><td>Kasir memanggil Wulan, yang menambahkannya lewat UC-04. Kembali ke langkah 1. Asal harganya masih C-01 nomor 19.</td></tr>
+<tr><td>4a</td><td>Alternatif: pembeli mengurangi buku</td><td>Kasir menghapus buku itu. Kembali ke langkah 4.</td></tr>
+<tr><td>4b</td><td>Alternatif: pembeli tidak jadi membeli</td><td>Kasir mengosongkan daftar. Selesai, tidak ada yang tercatat.</td></tr>
+<tr><td>5a</td><td>Gagal: pembayaran QRIS tidak masuk</td><td>Kasir menawarkan tunai. Jika pembeli tidak bisa, lanjut ke 4b.</td></tr>
+<tr><td>6a</td><td>Alternatif: pembeli meminta bukti</td><td>Kasir menulis nota. Selesai.</td></tr>
+<tr><td>6b</td><td>Gagal: sistem tidak bisa mencatat</td><td>Sistem memberi tahu bahwa penjualan belum tercatat. Kasir menulis nota kertas.</td></tr>
+<tr><td>Semua</td><td>Gagal: POS tidak bisa dipakai</td><td>Kasir memakai daftar harga cetak dan nota kertas. Nota itu dimasukkan sebelum UC-03.</td></tr>
+</table></div>
+<div class="scroll"><table>
+<tr><th>Akhir jika berhasil</th><td>Judul, jumlah, harga, cara bayar, dan jamnya tercatat, dan ikut dihitung di penjualan hari itu</td></tr>
+<tr><th>Akhir jika gagal</th><td>Tidak ada penjualan yang tercatat setengah. Yang sudah dibayar punya nota kertas.</td></tr>
+</table></div>
+<h3 id="d-uc3">UC-03 Tutup kas</h3>
+<div class="scroll"><table>
+<tr><th>Aktor</th><td>Kasir, didukung Wulan</td></tr>
+<tr><th>Tujuan</th><td>Uang dan penjualan satu meja hari itu cocok, atau selisihnya punya keterangan</td></tr>
+<tr><th>Kondisi awal</th><td>Pembeli terakhir sudah dilayani. Semua nota kertas sudah dimasukkan. Uang sudah dihitung dan modal awal disisihkan (P-01 langkah 1 dan 2).</td></tr>
+</table></div>
+<p><b>Alur utama</b></p>
+<ol>
+<li>Kasir mengisi jumlah uang tunai tanpa modal awal.</li>
+<li>Sistem menampilkan jumlah penjualan tunai, jumlah QRIS, dan selisih uang tunainya.</li>
+<li>Wulan memeriksa hasilnya, lalu menyetujui.</li>
+<li>Sistem mencatat persetujuan beserta nama dan jamnya.</li>
+</ol>
+<div class="scroll"><table>
+<tr><th>Cabang</th><th>Keadaan</th><th>Yang dilakukan</th></tr>
+<tr><td>2a</td><td>Alternatif: ada selisih, dan sebabnya ditemukan</td><td>Kasir memperbaiki yang salah. Kembali ke langkah 1.</td></tr>
+<tr><td>2b</td><td>Alternatif: masih ada sisa selisih</td><td>Wulan menulis dugaannya. Lanjut ke langkah 3.</td></tr>
+<tr><td>3a</td><td>Alternatif: Wulan tidak ada</td><td>Belum diputuskan. Lihat T2 di P-01.</td></tr>
+<tr><td>Semua</td><td>Gagal: POS tidak bisa dipakai</td><td>Kasir dan Wulan memakai lembar kertas seperti di bazar. Isinya, beserta nota yang belum masuk, dimasukkan sebelum pameran buka besoknya.</td></tr>
+</table></div>
+<div class="scroll"><table>
+<tr><th>Akhir jika berhasil</th><td>Hasil tutup kas bisa dibaca Yusuf, dan setiap sisa selisih punya keterangan</td></tr>
+<tr><th>Akhir jika gagal</th><td>Di POS, meja itu tetap tertulis belum tutup kas. Lembar kertasnya ada pada Wulan.</td></tr>
+</table></div>
+<h3 id="d-ringkas">Use case lainnya</h3>
+<div class="scroll"><table>
+<tr><th>Use case</th><th>Uraian singkat</th></tr>
+<tr><td><b>UC-02</b> Batalkan penjualan</td><td>Kasir memilih penjualan yang salah catat, lalu membatalkannya. Dirinci setelah T3 dijawab.</td></tr>
+<tr><td><b>UC-04</b> Perbarui daftar buku</td><td>Wulan menambah judul atau mengubah harga. Kasir langsung melihat yang terbaru.</td></tr>
+<tr><td><b>UC-05</b> Ambil daftar buku terjual</td><td>Yusuf memilih tanggal, lalu mendapat file berisi judul dan jumlah yang terjual.</td></tr>
+<tr><td><b>UC-06</b> Lihat penjualan harian</td><td>Pak Hendra atau Yusuf memilih tanggal, lalu melihat jumlah penjualan dan hasil tutup kas tiap meja.</td></tr>
+</table></div>
+<div class="quote"><b>Pak Hendra <span>Pemilik</span></b>Scan dan struk tidak masuk, saya paham alasannya. Yang penting, pagi-pagi saya sudah tahu kemarin laku berapa.</div>
+<p>Beberapa lubang sengaja dibiarkan terlihat. T2, T3, dan asal harga di C-01 nomor 19 belum punya jawaban. Ketiganya bukan soal langkah, melainkan soal aturan. Siapa boleh melakukan apa, dan dengan syarat apa, dibahas di pelajaran berikutnya.</p>
+</section>
+
+<section id="kuis"><h2>Kuis</h2>
+<script type="application/json">
+[
+["Ulangan pelajaran 4: Pak Hendra meminta struk. Apa yang ditanyakan analis sebelum memasukkannya ke sistem?",["Printer merek apa yang dipakai?","Siapa yang membutuhkannya, dan untuk apa?","Apakah struknya perlu berwarna?"],1,"Struk adalah solusi. Setelah ditanya, kebutuhannya ternyata bukti belanja untuk sebagian pembeli, dan itu bisa dipenuhi dengan nota."],
+["Ulangan pelajaran 4: pencarian judul diperkirakan memakan 25 detik. Angka ini termasuk apa?",["Asumsi, jadi harus ditulis siapa atau apa yang memeriksanya","Batasan, karena sudah tertulis di tabel","Fakta, karena dihitung dengan teliti"],0,"Belum ada kasir yang mencobanya. Keputusan menunda scan bergantung pada angka ini, jadi perlu diperiksa sebelum pameran."],
+["Ulangan pelajaran 5: mengapa Yusuf tetap memeriksa uang di langkah 8, walaupun POS sudah menampilkan selisihnya?",["Karena POS tidak bisa menjumlahkan","Karena Wulan tidak teliti","Karena pemeriksaan oleh orang kedua adalah pengaman"],2,"Ini pemisahan tugas. Orang yang memegang uang sebaiknya bukan satu-satunya yang memeriksanya."],
+["Lihat diagram konteks. Apa arti panah nomor 7 yang tidak menyentuh POS?",["Diagramnya salah, karena semua panah harus menyentuh POS","Pekerjaan itu tetap ada, tetapi dilakukan di luar POS","Raka harus membuat sambungan ke Penyedia QRIS"],1,"Yusuf melihat data pembayaran langsung di aplikasi penyedianya. Tidak ada yang perlu dibuat Raka untuk panah itu."],
+["Kamu menggambar POS yang menampilkan harga, tetapi tidak ada panah masuk yang membawa harga. Apa yang kurang?",["Seseorang yang mengisi dan memperbarui daftar buku","Warna yang berbeda untuk harga","Panah dari POS ke pembeli"],0,"Setiap informasi yang keluar harus berasal dari suatu tempat. Dari pertanyaan inilah UC-04 muncul."],
+["Apa beda \"ditunda\" dan \"di luar\"?",["Tidak ada, keduanya sama-sama tidak dibuat","Ditunda berarti ditolak, sedangkan di luar berarti menunggu","Ditunda akan dibahas lagi untuk sistem ini, sedangkan di luar dikerjakan orang atau sistem lain"],2,"Jika dicampur, orang akan menunggu sesuatu yang tidak pernah direncanakan."],
+["Hitungan titipan ditaruh di luar POS. Alasan mana yang paling kuat?",["Yusuf lebih suka Excel daripada aplikasi","Cara sekarang sudah berjalan, tidak membantu antrean, dan butuh 6 hari dari 10 hari yang ada","Raka belum pernah membuat hitungan seperti itu"],1,"Alasannya menyebut kebutuhan, cara yang sudah ada, dan waktu. Selera saja bukan dasar untuk menentukan batas."],
+["Di catatan batas tertulis, \"Data QRIS tidak masuk versi pertama.\" Apa yang masih kurang?",["Nama aplikasi yang dipakai Penyedia QRIS","Cara membuat sambungannya nanti","Siapa yang mengerjakannya sementara, apa akibatnya, dan kapan dibahas lagi"],2,"Mengeluarkan sesuatu dari sistem tidak menghapus pekerjaannya. Pembaca perlu tahu pekerjaan itu pindah ke siapa."],
+["Seseorang mengusulkan agar data QRIS dibuat otomatis untuk pameran ini, karena \"menghemat waktu Yusuf\". Apa tanggapan terbaik?",["Bandingkan: sekitar 60 menit selama pameran dengan 5 hari kerja untuk membuatnya","Setuju, karena otomatis selalu lebih baik","Menolak, karena Yusuf tidak memintanya"],0,"Hematnya nyata, tetapi belum sepadan untuk tiga hari. Jika pamerannya jauh lebih sering, jawabannya bisa berubah."],
+["Wulan menggantikan kasir yang sakit dan melayani pembeli. Siapa aktornya di UC-01?",["Wulan, karena namanya Wulan","Kasir, karena itu peran yang sedang ia jalankan","Pembeli, karena ia yang membayar"],1,"Aktor adalah peran, bukan orang. Satu orang bisa memegang lebih dari satu peran."],
+["Mana yang paling tepat menjadi use case?",["Klik tombol Simpan","Kelola seluruh pameran","Batalkan penjualan"],2,"Satu tujuan yang selesai dalam satu kali duduk. Yang pertama hanya gerakan di layar, dan yang kedua memuat banyak tujuan."],
+["Di diagram use case, \"Tutup kas\" digambar di atas \"Jual buku\". Apa artinya?",["Tidak berarti apa pun, karena letak tidak menunjukkan urutan","Tutup kas dikerjakan lebih dulu","Tutup kas lebih penting"],0,"Diagram use case hanya menunjukkan siapa bisa mencapai apa. Urutan kerja dibaca di peta proses."],
+["Panah «extend» mengarah dari \"Jelaskan selisih\" ke \"Tutup kas\". Bagaimana membacanya?",["Tutup kas selalu menjalankan Jelaskan selisih","Jelaskan selisih hanya ikut pada keadaan tertentu, dan Tutup kas tetap lengkap tanpanya","Jelaskan selisih dikerjakan sesudah Tutup kas selesai"],1,"Jika selalu dijalankan, hubungannya include, dan panahnya berasal dari use case utama."],
+["Lihat UC-01. Uang sudah diterima, tetapi sistem memberi tahu bahwa penjualan belum tercatat. Apa yang dilakukan kasir?",["Membiarkannya, karena uangnya sudah ada di laci","Meminta pembeli membayar sekali lagi","Menulis nota kertas, lalu memasukkannya sebelum tutup kas"],2,"Cabang 6b menjawabnya. Tanpa nota, uang di laci akan lebih banyak daripada penjualan yang tercatat."],
+["Mana yang merupakan kondisi awal UC-03, bukan langkahnya?",["Uang sudah dihitung dan modal awal sudah disisihkan","Kasir mengisi jumlah uang tunai","Sistem menampilkan selisih"],0,"Itu dikerjakan dengan tangan sebelum kasir memakai POS. Dua yang lain adalah langkah 1 dan 2."],
+["Sebuah uraian memuat cabang: \"3a. Judul tidak ditemukan: kasir memanggil Wulan.\" Apa yang kurang?",["Nomor HP Wulan","Ke langkah mana kembali, atau bagaimana alurnya berakhir","Warna pesan kesalahannya"],1,"Setiap cabang harus ditutup. Di UC-01, setelah Wulan menambahkan bukunya, kasir kembali ke langkah 1."],
+["Langkah mana yang paling baik ditulis di uraian use case?",["Kasir menekan tombol hijau di kanan bawah","Data diproses","Kasir memilih cara bayar"],2,"Pelakunya jelas dan maksudnya tetap benar apa pun bentuk layarnya. \"Data diproses\" tidak menyebut siapa dan untuk apa."],
+["B-01 sudah disepakati. Dua hari kemudian ada permintaan baru yang butuh 3 hari kerja. Apa langkah analis?",["Menunjukkan bahwa sisa waktunya satu hari, lalu meminta Pak Hendra memutuskan apa yang keluar jika ini masuk","Memasukkannya diam-diam, karena permintaannya masuk akal","Menolaknya sendiri, karena batas tidak boleh berubah"],0,"Batas boleh berubah, tetapi lewat keputusan yang terlihat. Analis menyiapkan akibatnya, pemilik yang memutuskan."]
+]
+</script>
+</section>
+
+<section id="sumber"><h2>Sumber dan lanjutan</h2>
+<p>Semuanya berbahasa Inggris:</p>
+<ul>
+<li><a href="https://www.visual-paradigm.com/guide/use-case/what-is-use-case-specification/">Visual Paradigm, What is use case specification?</a> Mulai dari sini: bagian-bagian uraian, dengan contoh mengambil uang di ATM. Visual Paradigm menjual alat gambar, jadi ada promosi di halamannya.</li>
+<li><a href="https://www.visual-paradigm.com/guide/uml-unified-modeling-language/what-is-use-case-diagram/">Visual Paradigm, What is use case diagram?</a> Simbol dan contoh. Halaman ini juga menyarankan diagram yang ringkas.</li>
+<li><a href="https://c4model.com/diagrams/system-context">C4 model, System context diagram</a>. Siapa dan apa yang digambar di diagram konteks, dan untuk siapa.</li>
+<li><a href="https://www.uml-diagrams.org/use-case-include.html">uml-diagrams.org, Include</a> dan <a href="https://www.uml-diagrams.org/use-case-extend.html">Extend</a>. Arti dan arah panahnya, dengan istilah yang lebih teknis.</li>
+<li><a href="https://press.rebus.community/requirementsengineering/back-matter/appendix/">Rebus Community, Use case template</a>. Kerangka dokumen kebutuhan yang memuat uraian use case, jauh lebih lengkap daripada yang dipakai di sini.</li>
+</ul>
+<p>Empat hal yang ditulis untuk setiap hal yang dikeluarkan kami susun sendiri, karena belum menemukan satu sumber gratis yang membahasnya secara khusus.</p>
+<p>Berikutnya, langkahnya sudah jelas, tetapi beberapa syaratnya belum. Lanjut ke <a href="../index.html#p7">Aturan bisnis</a>.</p>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+<nav class="pager" aria-label="Pindah pelajaran">
+<a href="05-memetakan-proses.html"><span>Sebelumnya</span>5. Memetakan proses</a>
+<a href="../index.html#p7"><span>Berikutnya</span>7. Aturan bisnis</a>
+</nav>
+</div>
+</article>
+</body>
+</html>
