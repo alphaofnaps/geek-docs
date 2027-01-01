@@ -151,7 +151,8 @@
 <p>Yusuf bertanya, "Kalau penerbitnya diam saja, kapan saya boleh membayar?" Tidak ada orang yang menekan tombol, tetapi laporannya harus bergerak. Di sini pemicunya adalah waktu. UML menulisnya dengan kata <code>after</code>, diikuti lamanya.</p>
 <div class="scroll"><svg width="312" height="162" viewBox="0 0 312 162" role="img" aria-label="State diagram kecil dengan tiga jalan keluar dari status Terkirim. Penjelasannya ada di bawah gambar." fill="none" stroke="currentColor" stroke-width="1.5"><rect x="8" y="1" width="296" height="36" rx="12" fill="var(--bg)"/><text x="156.0" y="24.0" font-size="14" font-weight="600" text-anchor="middle" fill="currentColor" stroke="none">Terkirim</text><path d="M56 37L56 124"/><path d="M51 116L56 124L61 116"/><text x="63" y="62" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--blue)" stroke="none">1. sanggah</text><path d="M158 37L158 124"/><path d="M153 116L158 124L163 116"/><text x="165" y="62" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--blue)" stroke="none">2. setujui</text><path d="M280 37L280 124"/><path d="M275 116L280 124L285 116"/><text x="273" y="100" font-size="12.5" font-weight="600" text-anchor="end" fill="var(--blue)" stroke="none">3. after 14 hari</text><rect x="4" y="124" width="116" height="36" rx="12" fill="var(--bg)"/><text x="62.0" y="147.0" font-size="14" font-weight="600" text-anchor="middle" fill="currentColor" stroke="none">Disanggah</text><rect x="144" y="124" width="164" height="36" rx="12" fill="var(--bg)"/><text x="226.0" y="147.0" font-size="14" font-weight="600" text-anchor="middle" fill="currentColor" stroke="none">Disetujui</text></svg></div>
 <details class="ref"><summary>Perpindahannya dalam kalimat</summary><ol class="steps"><li>Dari Terkirim ke Disanggah saat penerbit menyanggah.</li><li>Dari Terkirim ke Disetujui saat penerbit menyetujui.</li><li>Dari Terkirim ke Disetujui setelah 14 hari tanpa jawaban.</li></ol></details>
-<p>Waktunya dihitung sejak laporan masuk ke status Terkirim. Siapa yang datang lebih dulu, ia yang dipakai. Jika penerbit menyetujui di hari ketiga, laporannya sudah meninggalkan Terkirim, jadi panah 3 tidak berlaku lagi.</p>
+<p>Waktunya dihitung sejak laporan masuk ke status Terkirim. UML menghitungnya tepat dari jam masuknya. Perjanjian menghitung hari penuh, jadi di ST-01 <code>after 14 hari</code> berarti setelah hari ke-14 berakhir.</p>
+<p>Siapa yang datang lebih dulu, ia yang dipakai. Jika penerbit menyetujui di hari ketiga, laporannya sudah meninggalkan Terkirim, jadi panah 3 tidak berlaku lagi.</p>
 <p>Tulis batasnya dengan contoh, supaya tidak ditafsirkan sendiri:</p>
 <div class="scroll"><table>
 <tr><th>Kejadian</th><th>Tanggal</th></tr>
@@ -297,7 +298,7 @@
 <tr><td>2</td><td>Terkirim, Disanggah</td><td>Sanggahan tertulis</td><td>Wakil penerbit</td><td>Hal yang disanggah dicatat</td></tr>
 <tr><td>3</td><td>Disanggah, Draf</td><td>Revisi</td><td>Yusuf</td><td>Nomor versi naik</td></tr>
 <tr><td>4</td><td>Terkirim, Disetujui</td><td>Persetujuan tertulis</td><td>Wakil penerbit</td><td>Isi dikunci</td></tr>
-<tr><td>5</td><td>Terkirim, Disetujui</td><td>14 hari sejak diterima</td><td>Sistem</td><td>Isi dikunci</td></tr>
+<tr><td>5</td><td>Terkirim, Disetujui</td><td>14 hari sejak diterima, yaitu setelah hari ke-14 berakhir</td><td>Sistem</td><td>Isi dikunci</td></tr>
 <tr><td>6</td><td>Disanggah, Disetujui</td><td>Persetujuan tertulis</td><td>Wakil penerbit</td><td>Isi dikunci</td></tr>
 <tr><td>7</td><td>Disetujui, Dibayar</td><td>Bayar. Paling lambat 7 hari.</td><td>Yusuf</td><td>Bukti transfer disimpan</td></tr>
 </table></div>
