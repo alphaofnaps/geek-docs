@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>11. Uji terima (UAT): layak dipakai atau belum</title>
+<link rel="stylesheet" href="../../assets/site.css">
+<script src="../../assets/site.js"></script>
+</head>
+<body>
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Babak 1: Kasir satu pameran · Pelajaran 11</div>
+<h1>Uji terima (UAT): layak dipakai atau belum</h1>
+<p class="meta">Prasyarat: <a href="09-user-story-dan-acceptance-criteria.html">9. User story dan acceptance criteria</a>, <a href="10-menulis-spesifikasi.html">10. Menulis spesifikasi</a></p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="kasus"><h2>Kasus</h2>
+<p>Tahun ke-1, Rabu siang, dua hari sebelum pameran kampus. Raka datang membawa kedua laptop kasir.</p>
+<ul class="talk">
+<li><b>Raka</b><span>POS-nya selesai. Semua sudah saya coba sendiri, dan jalan.</span></li>
+<li><b>Wulan</b><span>Kasir saya belum mencobanya. Sehari ada 150 transaksi, lalu tutup kas. Sempat tidak?</span></li>
+<li><b>Raka</b><span>Kalau ada yang salah, saya masih punya waktu besok.</span></li>
+<li><b>Wulan</b><span>Lusa sudah ada orang antre. Besok sore saya harus bisa bilang: dipakai, atau kembali ke nota kertas.</span></li>
+</ul>
+<p>Tanggal pameran tidak bisa mundur. Yang bisa diputuskan hanya apakah POS ikut dipakai. Wulan yang memutuskannya, karena kasirnya yang akan menanggung akibatnya.</p>
+<p>Tugasmu menyiapkan buktinya dalam waktu yang tersisa, yaitu Rabu sore dan hari Kamis. Apa yang dicoba, oleh siapa, dengan data apa, dan hasil seperti apa yang cukup untuk berkata "layak"?</p>
+</section>
+
+<section id="pilihan"><h2>Pilihan yang tersedia</h2>
+<p>Ada beberapa cara mencari tahu apakah sebuah sistem layak dipakai. Baris hijau adalah pilihan ideal untuk kasus ini.</p>
+<div class="scroll"><table>
+<tr><th>Pilihan</th><th>Alasan dipilih</th><th>Konsekuensi</th><th>Di kasus ini</th></tr>
+<tr><td><b>Demo oleh developer</b></td><td>Cepat, dan semua orang melihat hal yang sama</td><td>Developer tahu jalan yang aman, jadi yang terlihat hanya jalur lancar</td><td>Dipakai 15 menit untuk pengenalan, bukan sebagai bukti</td></tr>
+<tr><td><b>Mencoba bebas</b></td><td>Menemukan hal yang tidak terpikir saat menulis kriteria</td><td>Tidak ada yang tahu bagian mana yang belum dicoba</td><td>Dipakai sebentar, sebelum skenario</td></tr>
+<tr class="ideal"><td><b>Skenario dari alur kerja nyata, dijalankan kasir</b></td><td>Yang diuji sama dengan yang akan dikerjakan hari Jumat</td><td>Skenario dan datanya harus disiapkan lebih dulu</td><td><b>Pilihan ideal</b>: hasilnya menjawab pertanyaan Wulan, dan muat di waktu yang ada</td></tr>
+<tr><td><b>Semua kombinasi</b></td><td>Terdengar paling aman</td><td>Jumlahnya hampir tidak terbatas</td><td>300 judul, jumlah buku, cara bayar, dan keadaan meja tidak mungkin dicoba semuanya</td></tr>
+<tr><td><b>Langsung dipakai di pameran</b></td><td>Tidak butuh waktu persiapan</td><td>Kesalahannya ditemukan pembeli, dengan uang sungguhan</td><td>Kesalahan tutup kas baru terlihat Jumat malam</td></tr>
+</table></div>
+<p>Untuk memilih, tanyakan: siapa yang rugi jika kesalahannya baru ketahuan saat dipakai, dan masih adakah waktu untuk kembali? Makin besar kerugiannya, makin mirip ujinya dengan pekerjaan sungguhan.</p>
+</section>
+
+<section id="coba"><h2>Coba yang termurah dulu</h2>
+<p>Pukul 13.00 Raka menunjukkan POS selama 15 menit. Semuanya lancar. Lalu kedua kasir mencobanya bebas selama 15 menit, tanpa petunjuk. Seorang kasir mengetik "ekonomi" dan berhenti. Di layar ada dua hasil yang sama persis: "Pengantar Ekonomi untuk Mahas...".</p>
+<p>Ternyata itu Jilid 1 dan Jilid 2. Judulnya terpotong tepat sebelum pembedanya. Tidak satu pun dari 53 kriteria menyebut judul yang panjang.</p>
+<div class="scroll"><table>
+<tr><th></th><th>Yang didapat</th><th>Yang belum diketahui</th></tr>
+<tr><td><b>Demo, 15 menit</b></td><td>Semua orang mengenal layarnya</td><td>Apakah kasir bisa memakainya tanpa Raka</td></tr>
+<tr><td><b>Mencoba bebas, 15 menit</b></td><td>Satu kesalahan yang tidak ada di kriteria</td><td>Pembatalan, tutup kas, hari yang ramai, dan semua jalur gagal</td></tr>
+</table></div>
+<p>Untuk perubahan kecil, misalnya tulisan di satu tombol, setengah jam seperti ini sering cukup. Di kasus ini belum. Kasir tidak mencoba tutup kas, karena tidak ada yang memintanya. Wulan pun belum bisa menyebut apa yang sudah terbukti.</p>
+<p class="note"><b>Contoh di halaman ini</b>: waktu, uang, hasil uji, dan hasil pameran adalah estimasi cerita.</p>
+</section>
+
+<section id="konsep"><h2>Konsep: uji terima</h2>
+<p><b>Uji terima</b>, atau <i>User Acceptance Testing</i> (UAT), adalah percobaan oleh calon pemakai untuk memutuskan apakah sebuah sistem layak dipakai dalam pekerjaannya.</p>
+<p>Seperti mencoba mobil sebelum membelinya. Pabrik sudah memeriksa mesinnya. Kamu tetap mengendarainya di jalan yang biasa kamu lalui, dengan keluarga dan barang yang biasa kamu bawa. Pertanyaannya bukan "apakah mesinnya benar?", melainkan "bisakah saya memakainya besok?"</p>
+
+<h3 id="k-cara">Cara melakukannya: dari kriteria sampai keputusan</h3>
+<ol>
+<li><b>Sepakati siapa yang memutuskan</b>, dan hasil seperti apa yang cukup.</li>
+<li><b>Susun skenario</b> dari alur kerja dan acceptance criteria.</li>
+<li><b>Siapkan data uji</b> beserta hasil yang diharapkan.</li>
+<li><b>Siapkan tempat uji</b> yang terpisah dari data sungguhan.</li>
+<li><b>Jalankan bersama pemakainya.</b> Catat hasil nyatanya, jangan membantu.</li>
+<li><b>Laporkan setiap perbedaan</b>, lalu pisahkan bug dari permintaan baru.</li>
+<li><b>Tentukan keparahannya</b>, perbaiki yang menghalangi, lalu uji lagi.</li>
+<li><b>Minta keputusan</b>, dan catat syaratnya.</li>
+</ol>
+<p>Langkah 1 sampai 3 tidak perlu menunggu sistemnya jadi. Kamu mengerjakannya sejak SP-01 disetujui Kamis lalu, selagi Raka membuat layarnya. Jika baru dimulai Rabu siang, waktunya habis untuk menulis.</p>
+
+<h3 id="k-beda">Bedanya dengan pengujian developer dan QA</h3>
+<div class="scroll"><table>
+<tr><th></th><th>Developer</th><th>QA</th><th>Uji terima</th></tr>
+<tr><td><b>Pertanyaannya</b></td><td>Apakah bagian yang saya buat bekerja?</td><td>Di mana sistem ini gagal, dan sesuaikah dengan spesifikasinya?</td><td>Bisakah kami bekerja dengan ini?</td></tr>
+<tr><td><b>Dilakukan oleh</b></td><td>Pembuatnya</td><td>Penguji</td><td>Pemakai, atau wakilnya</td></tr>
+<tr><td><b>Kapan</b></td><td>Selama membuat</td><td>Setiap ada bagian yang selesai</td><td>Sebelum dipakai</td></tr>
+<tr><td><b>Contoh di POS</b></td><td>Label Rp30.500 menghasilkan Rp24.000</td><td>Tombol bayar ditekan dua kali, atau sambungan diputus saat mencatat</td><td>Kasir melayani 75 pembeli, lalu menutup kas</td></tr>
+<tr><td><b>Hasilnya</b></td><td>Perbaikan langsung</td><td>Laporan bug</td><td>Keputusan dipakai atau tidak</td></tr>
+</table></div>
+<p>Ketiganya saling melengkapi. Uji terima terlalu lambat dan mahal untuk mencari setiap salah hitung. Jika kasir terus-menerus menemukan kesalahan dasar, hentikan ujinya dan kembalikan sistemnya dulu.</p>
+<p>Rak Keliling belum punya QA. Raka sudah menguji hasilnya sendiri, tetapi belum ada orang lain yang mencobanya. Padahal itu syarat di <a href="09-user-story-dan-acceptance-criteria.html#k-siap">Definition of Done</a>. Karena itu skenario kita juga memuat batas dan kegagalan, yang di tim lebih besar sebagian besar diperiksa QA.</p>
+
+<h3 id="k-siapa">Siapa yang menguji dan siapa yang memutuskan</h3>
+<div class="scroll"><table>
+<tr><th>Siapa</th><th>Tugasnya</th><th>Yang bukan tugasnya</th></tr>
+<tr><td><b>Kedua kasir</b></td><td>Menjalankan penjualan, pembatalan, dan tutup kas</td><td>Mencari penyebab di dalam kode</td></tr>
+<tr><td><b>Wulan</b></td><td>Menjalankan bagiannya, lalu <b>memutuskan</b></td><td>Menilai sendiri bagian keuangan</td></tr>
+<tr><td><b>Yusuf dan Pak Hendra</b></td><td>Mencoba daftar buku terjual dan penjualan harian</td><td>Menjalankan meja kasir</td></tr>
+<tr><td><b>Raka</b></td><td>Menyiapkan tempat uji, lalu memperbaiki</td><td>Menuntun tangan kasir, atau menyatakan hasil buatannya sendiri layak</td></tr>
+<tr><td><b>Kamu</b></td><td>Menyiapkan skenario, mencatat, dan menjelaskan akibat setiap temuan</td><td>Memutuskan atas nama Wulan</td></tr>
+</table></div>
+<p>Pilih orang yang akan memakainya, bukan yang paling mahir komputer. Manajer yang mencoba mewakili kasir sering tidak menemukan hal yang membuat kasir berhenti.</p>
+
+<h3 id="k-skenario">Dari acceptance criteria ke skenario</h3>
+<p>Kriteria memeriksa satu hasil. <b>Skenario</b> menjalankan satu pekerjaan dari awal sampai selesai, dan memeriksa beberapa kriteria di sepanjang jalannya.</p>
+<div class="scroll"><table>
+<tr><th>Kriteria terpisah</th><th>Menjadi satu skenario</th></tr>
+<tr><td>US-05.1: penjualan QRIS Rp68.000 dibatalkan, dan layar menyebut Yusuf<br>US-05.2: jumlah QRIS berkurang, jumlah tunai tetap<br>US-06.1: uang yang cocok ditulis "Uang cocok"</td><td>Pembeli membayar Rp68.000 dengan QRIS, lalu batal. Kasir membatalkannya dan terus melayani pembeli lain. Malamnya, kasir menutup kas.</td></tr>
+</table></div>
+<p>Mengapa tidak mencentang 53 kriteria satu per satu? Karena setiap langkah meninggalkan akibat untuk langkah sesudahnya. Pembatalan yang terlihat benar pukul 14.20 bisa merusak hitungan saat tutup kas.</p>
+<p>Cara menyusunnya:</p>
+<ol>
+<li><b>Mulai dari pekerjaan orang</b>: menyiapkan meja, melayani, membatalkan, menutup kas, dan memeriksa besok paginya. Use case dan P-01 memberi urutannya.</li>
+<li><b>Tempelkan nomor kriteria</b> ke langkah yang memeriksanya.</li>
+<li><b>Periksa dari arah sebaliknya.</b> Kriteria yang belum tertempel perlu langkah baru, atau skenario pendek sendiri.</li>
+<li><b>Dahulukan yang paling berat akibatnya</b>, supaya masih ada waktu memperbaiki.</li>
+</ol>
+<p>Hasilnya delapan skenario untuk 53 kriteria. Petanya ada di <a href="#d-peta">Dokumen</a>.</p>
+
+<h3 id="k-langkah">Langkah, hasil yang diharapkan, dan hasil nyata</h3>
+<p>Setiap skenario memuat tujuan, pelaku, keadaan awal, data, dan langkahnya. Satu potongan dari skenario 4, dijalankan di Meja 1:</p>
+<div class="scroll"><table>
+<tr><th>Langkah</th><th>Yang diharapkan</th><th>Hasil nyata dan nilainya</th></tr>
+<tr><td>1. Catat satu buku berlabel Rp85.000, lalu tekan "QRIS masuk"</td><td>Tercatat Rp68.000, QRIS (US-03.2)</td><td>Sama. Lulus.</td></tr>
+<tr><td>2. Batalkan penjualan itu</td><td>Layar menyuruh memberi tahu Yusuf, dan tidak menyebut laci (US-05.1)</td><td>Sama. Lulus.</td></tr>
+<tr><td>3. Buka tutup kas, lalu lihat jumlahnya</td><td>QRIS berkurang Rp68.000, tunai tetap (US-05.2)</td><td>QRIS tetap, <b>tunai berkurang Rp68.000. Gagal.</b></td></tr>
+</table></div>
+<ul>
+<li><b>Tulis yang diharapkan sebelum mencoba.</b> Kalau sesudahnya, angka di layar mudah dianggap benar hanya karena terlihat rapi.</li>
+<li><b>Ambil angkanya dari aturan</b>, bukan dari POS. Menyalin angka dari POS berarti POS memeriksa dirinya sendiri.</li>
+<li><b>Tulis yang benar-benar terlihat</b>: "tunai berkurang Rp68.000", bukan "salah".</li>
+<li><b>Beri nilai yang jelas</b>: lulus, gagal, terhalang, atau belum dijalankan. "Belum dijalankan" bukan "lulus".</li>
+</ul>
+
+<h3 id="k-data">Data uji</h3>
+<p><b>Data uji</b> adalah isi yang sengaja disiapkan supaya keadaan tertentu terjadi. Jika kasir mengetik buku sesukanya, buku tanpa harga mungkin tidak pernah muncul.</p>
+<div class="scroll"><table>
+<tr><th>Data yang disiapkan</th><th>Gunanya</th></tr>
+<tr><td>Label Rp85.000, Rp62.000, dan Rp30.500</td><td>Tiga hasil pembulatan di BR-03: tetap, turun paling sedikit, turun paling banyak</td></tr>
+<tr><td>Satu buku tanpa harga label, dan dua judul panjang yang mirip</td><td>Keadaan yang jarang, tetapi nyata</td></tr>
+<tr><td>150 kartu belanja, berisi judul, jumlah buku, dan cara bayar</td><td>Satu hari penuh yang jumlah akhirnya sudah diketahui</td></tr>
+<tr><td>Uang latihan dan modal awal di setiap laci</td><td>Uangnya benar-benar dihitung saat tutup kas</td></tr>
+<tr><td>Tanggal uji: sehari sebelum pameran sampai sehari sesudahnya</td><td>BR-01, serta pembatalan dan pengganti dari hari lain</td></tr>
+</table></div>
+<p>Tiga pengaman untuk datanya:</p>
+<ul>
+<li><b>Tempatnya terpisah.</b> Raka menyiapkan salinan POS untuk uji, yang tanggalnya bisa diatur. Penjualan latihan tidak boleh ikut terhitung di pameran.</li>
+<li><b>Jangan memakai data pribadi sungguhan</b>, misalnya nama dan nomor HP pembeli. Jika data asli terpaksa dipakai, samarkan dulu.</li>
+<li><b>PIN latihan berbeda dari PIN sungguhan</b>, karena banyak orang berdiri di sekitar laptop.</li>
+</ul>
+
+<h3 id="k-jalur">Jalur normal, batas, dan gagal</h3>
+<p>Ketiga jalur dari <a href="09-user-story-dan-acceptance-criteria.html#k-jalur">pelajaran 9</a> sekarang dijalankan sungguhan. Yang gagal perlu dibuat terjadi dengan sengaja:</p>
+<div class="scroll"><table>
+<tr><th>Jalur</th><th>Contoh</th><th>Cara membuatnya terjadi</th></tr>
+<tr><td><b>Normal</b></td><td>Menjual tiga buku, tunai</td><td>Kartu belanja biasa</td></tr>
+<tr><td><b>Batas</b></td><td>Membatalkan tepat sebelum dan sesudah tutup kas disetujui</td><td>Penjualan yang sama dicoba dua kali, dengan Setujui di antaranya</td></tr>
+<tr><td><b>Gagal</b></td><td>POS tidak bisa mencatat</td><td>Raka memutus penyimpanannya, tanpa memberi tahu kasir kapan</td></tr>
+</table></div>
+<p>Di jalur gagal, perhatikan orangnya juga. Pesan di layar mungkin sesuai kriteria, tetapi apakah kasir benar-benar mengambil nota kertas? Di uji ini, keduanya melakukannya tanpa bertanya.</p>
+
+<h3 id="k-hari">Menguji satu hari kasir penuh</h3>
+<p>Skenario terpenting adalah hari itu sendiri. Dua kasir menjalankan 150 kartu, masing-masing 75, lalu menutup kas menurut <a href="05-memetakan-proses.html#d-alur">P-01</a>. Yusuf dan pengganti yang ditunjuk Wulan berperan sebagai pembeli. Kamu memegang jam. Tanpa waktu sepi di antaranya, satu hari pameran muat dalam sekitar 2 jam 15 menit.</p>
+<p>Uji ini menjawab dua hal yang masih terbuka di SP-01. Pertama, perkiraan <b>101 detik</b> dari sketsa. Di layar yang sudah jadi hasilnya begini:</p>
+<div class="scroll"><table>
+<tr><th>Rata-rata satu transaksi</th><th>Sketsa</th><th>Layar jadi</th></tr>
+<tr><td>Mencari dan memilih buku</td><td>27 detik</td><td>30 detik</td></tr>
+<tr><td>Mengatur jumlah buku</td><td>3 detik</td><td>3 detik</td></tr>
+<tr><td>Memilih cara bayar</td><td>6 detik</td><td>5 detik</td></tr>
+<tr><td>Menunggu tulisan "tercatat"</td><td>Belum dihitung</td><td>2 detik</td></tr>
+<tr><td>Membayar dan membungkus</td><td>65 detik</td><td>66 detik</td></tr>
+<tr><td><b>Jumlah, paling lama 120</b></td><td><b>101 detik</b></td><td><b>106 detik</b></td></tr>
+</table></div>
+<p>Lima detik lebih lama, tetapi masih 14 detik di bawah target. Dengan 106 detik, satu kasir melayani sekitar 34 pembeli per jam, dan dua kasir sekitar 68. Pihak kampus memperkirakan 40 saat ramai.</p>
+<p>Kedua, <b>T5</b>: sempatkah tutup kas sesudah 150 transaksi? "Sempat" harus punya arti sebelum jamnya berjalan. Wulan menetapkannya: kedua meja disetujui paling lama <b>30 menit</b> setelah pembeli terakhir.</p>
+<div class="scroll"><table>
+<tr><th>Tutup kas, Rabu sore</th><th>Meja 1</th><th>Meja 2</th></tr>
+<tr><td>Menghitung uang dan menyisihkan modal</td><td>12 menit</td><td>13 menit</td></tr>
+<tr><td>Mengisi uang dan melihat hasil</td><td>1 menit</td><td>1 menit</td></tr>
+<tr><td>Mencari selisih</td><td>Tidak ada</td><td>12 menit</td></tr>
+<tr><td>Wulan memeriksa dan menyetujui</td><td>3 menit</td><td>3 menit</td></tr>
+<tr><td><b>Selesai sesudah</b></td><td><b>16 menit</b></td><td><b>29 menit</b></td></tr>
+</table></div>
+<p>Sempat, termasuk dengan satu selisih yang harus dicari. Di meja yang cocok, kasir bekerja 13 menit. Di bazar dengan kertas, satu meja butuh 24 menit, karena notanya masih dijumlahkan dengan tangan.</p>
+<p>Selisih di Meja 2 itu sendiri aneh. Layar menulis "uang lebih Rp68.000", padahal uangnya sudah dihitung dua kali. Kasir lalu teringat satu pembatalan pukul 14.20: Rp68.000, dibayar QRIS. Saat dibatalkan, layarnya terlihat benar. Kesalahannya baru tampak ketika harinya dijalankan sampai akhir.</p>
+<div class="quote"><b>Wulan <span>Kepala operasional</span></b>Nah, ini yang saya takutkan. Kalau terjadi Jumat malam, kasir saya yang dikira salah hitung.</div>
+
+<h3 id="k-bug">Laporan bug yang bisa diulang</h3>
+<p><b>Bug</b> adalah perilaku sistem yang berbeda dari yang sudah disepakati. Laporannya harus membuat Raka bisa melihat kesalahan yang sama di laptopnya sendiri.</p>
+<div class="scroll"><table>
+<tr><th>Laporan yang kurang</th><th>Laporan yang bisa dipakai</th></tr>
+<tr><td>"Tutup kas error, selisihnya ngaco"</td><td>"Pembatalan QRIS mengurangi jumlah tunai, bukan jumlah QRIS"</td></tr>
+<tr><td>"Tadi sore di Meja 2"</td><td>Langkah 1, 2, 3, mulai dari keadaan awal yang sama</td></tr>
+<tr><td>"Angkanya salah"</td><td>Seharusnya tunai Rp3.060.000. Yang tampil Rp2.992.000.</td></tr>
+<tr><td>"Kayaknya database-nya"</td><td>Dugaan ditulis terpisah, atau tidak ditulis sama sekali</td></tr>
+</table></div>
+<p>Isi pokoknya: judul yang menyebut masalahnya, keadaan awal, langkah, yang diharapkan beserta nomornya, hasil nyata, seberapa sering terjadi, tempat dan versinya, serta gambar layar jika membantu. Satu laporan untuk satu masalah. Periksa gambarnya dulu, jangan sampai memuat PIN atau data orang.</p>
+<p>Sebelum mengirim, <b>ulangi langkahnya dari awal</b>. Kamu mencobanya di Meja 1, dan hasilnya sama. Jadi penyebabnya bukan laptop Meja 2 atau kasirnya. Jika tidak bisa diulang, tetap catat jam dan keadaannya, lalu tulis terus terang bahwa langkahnya belum ditemukan.</p>
+<p>Laporan lengkapnya ada di <a href="#d-bug">BUG-01</a>.</p>
+
+<h3 id="k-parah">Tingkat keparahan</h3>
+<p><b>Keparahan</b> (<i>severity</i>) menjawab seberapa besar akibatnya bagi pekerjaan. Bukan seberapa sulit memperbaikinya, dan bukan siapa yang paling kesal.</p>
+<div class="scroll"><table>
+<tr><th>Tingkat</th><th>Artinya</th><th>Contoh</th></tr>
+<tr><td><b>Kritis</b></td><td>Pekerjaan utama berhenti, atau uang dan catatan salah tanpa jalan lain yang aman</td><td>Pembatalan QRIS mengurangi jumlah tunai</td></tr>
+<tr><td><b>Tinggi</b></td><td>Pekerjaan utama terganggu atau mudah salah, tetapi ada jalan sementara</td><td>Judul terpotong, sehingga dua jilid terlihat sama</td></tr>
+<tr><td><b>Sedang</b></td><td>Satu bagian tidak bekerja, dan pekerjaan utama tetap jalan</td><td>"Hitung ulang" mengosongkan uang yang tadi diisi</td></tr>
+<tr><td><b>Rendah</b></td><td>Mengganggu, tanpa akibat bagi uang atau catatan</td><td>Salah ketik di sebuah pesan</td></tr>
+</table></div>
+<p>Contoh di baris Sedang dan Rendah hanya pembanding, tidak ditemukan di uji ini. Setiap perusahaan punya tingkatnya sendiri. Yang penting, artinya disepakati sebelum ada bug.</p>
+<p>Keparahan berbeda dari <b>prioritas</b>, yaitu urutan memperbaikinya. Biasanya sejalan, tetapi tidak selalu. Nama pameran yang salah eja di layar depan akibatnya ringan, tetapi bisa diperbaiki lebih dulu karena dilihat semua orang. Penguji menjelaskan akibatnya, dan pemilik pekerjaan menentukan urutannya.</p>
+
+<h3 id="k-baru">Bug atau permintaan baru?</h3>
+<p>Setiap hasil yang mengejutkan belum tentu bug. Bandingkan dulu dengan SP-01:</p>
+<div class="scroll"><table>
+<tr><th>Setelah dibandingkan</th><th>Jenisnya</th><th>Dari uji hari Rabu</th><th>Yang dilakukan</th></tr>
+<tr><td>Berbeda dari yang tertulis</td><td><b>Bug</b></td><td>US-05.2: jumlah tunai ikut berkurang</td><td>Laporkan, lalu tentukan keparahannya</td></tr>
+<tr><td>Tidak pernah disepakati</td><td><b>Permintaan baru</b></td><td>Kasir: "Bisa sekalian menghitung uang kembalian?"</td><td>Catat, dan jangan janjikan. Dibahas sesudah pameran.</td></tr>
+<tr><td>Dokumennya belum menjawab</td><td><b>Pertanyaan</b></td><td>Tidak ada di uji ini</td><td>Bawa kepada pemilik aturannya</td></tr>
+<tr><td>Sistemnya benar, skenarionya salah</td><td><b>Kesalahan uji</b></td><td>Kamu menulis harapan Rp49.600 untuk label Rp62.000. Menurut BR-03, Rp49.500.</td><td>Perbaiki skenarionya, lalu jalankan lagi</td></tr>
+</table></div>
+<p>Judul yang terpotong tidak disebut di kriteria mana pun. Tetap bug, karena UC-01 langkah 2 meminta sistem menampilkan judul yang cocok, dan kasir tidak bisa mengetahui judulnya.</p>
+<p>Membedakannya bukan untuk menolak kasir. Menghitung kembalian memang berguna. Tetapi fitur yang dibuat Kamis siang tidak sempat diuji, dan bisa merusak bagian yang sudah lulus. Cara menimbang permintaan seperti ini dibahas di <a href="../index.html#p21">Prioritas dan perubahan kebutuhan</a>.</p>
+<div class="quote"><b>Raka <span>Developer</span></b>Kembalian itu sejam, kelihatannya. Tapi sejam itu sama dengan BUG-02. Saya pilih yang membuat kasir salah buku.</div>
+
+<h3 id="k-putusan">Layak, layak bersyarat, atau tunda</h3>
+<p>Uji terima berakhir dengan keputusan. Sepakati artinya sebelum hasilnya terlihat, supaya patokannya tidak ikut bergeser karena semua orang ingin cepat selesai:</p>
+<div class="scroll"><table>
+<tr><th>Keputusan</th><th>Dipilih jika</th><th>Akibatnya hari Jumat</th></tr>
+<tr><td><b>Layak</b></td><td>Semua skenario lulus, dan ukurannya tercapai</td><td>POS dipakai</td></tr>
+<tr><td><b>Layak bersyarat</b></td><td>Tidak ada bug kritis atau tinggi. Setiap bug yang tersisa punya jalan sementara, penanggung jawab, dan batas waktu.</td><td>POS dipakai, dan syaratnya dijalankan</td></tr>
+<tr><td><b>Tunda</b></td><td>Masih ada bug kritis atau tinggi, atau pekerjaan utama belum selesai dicoba</td><td>Kasir memakai nota kertas dan daftar harga cetak</td></tr>
+</table></div>
+<p>Yang ditunda adalah POS, bukan pamerannya. Karena jalan kembali ke kertas sudah disiapkan di B-01, kata "tunda" bisa diucapkan tanpa menghentikan penjualan.</p>
+<p>Rabu sore jawabannya <b>tunda</b>, karena BUG-01 dan BUG-02. Keesokan harinya berjalan begini:</p>
+<div class="scroll"><table>
+<tr><th>Kamis</th><th>Kejadian</th></tr>
+<tr><td>08.30</td><td>Yusuf dan Pak Hendra menjalankan skenario 7 dengan penjualan latihan hari sebelumnya. Yusuf menemukan BUG-03: tanggal tanpa penjualan menghasilkan file kosong, tanpa pesan.</td></tr>
+<tr><td>Sampai 12.00</td><td>Raka memperbaiki BUG-01 (dua jam) dan BUG-02 (satu jam)</td></tr>
+<tr><td>13.00</td><td>Kedua perbaikan dicoba lagi, beserta pembatalan tunai, pencarian, dan tutup kas di dekatnya. Semuanya lulus.</td></tr>
+<tr><td>15.00</td><td>Wulan memutuskan: <b>layak bersyarat</b></td></tr>
+</table></div>
+<p>Mengapa BUG-03 tidak diperbaiki juga? Selama pameran, setiap tanggal pasti punya penjualan, jadi Yusuf tidak akan menemuinya. Mengubah kode beberapa jam sebelum buka lebih berisiko daripada satu file kosong. Cara memilih apa yang diuji lagi sesudah perbaikan dibahas di <a href="../index.html#p24">Perbaikan dan uji ulang</a>.</p>
+<p>"Layak bersyarat" bukan cara halus untuk berkata "ya". Syarat tanpa nama dan waktu hanya harapan. Jika sebuah syarat tidak terpenuhi sebelum buka, keputusannya kembali menjadi tunda.</p>
+
+<h3 id="k-setuju">Sign-off</h3>
+<p><b>Sign-off</b> adalah persetujuan tertulis bahwa sistem boleh dipakai. Artinya bukan "tidak ada bug", dan bukan memindahkan kesalahan kepada yang menandatangani. Ia menyatakan: "Saya sudah melihat buktinya, tahu apa yang tersisa, dan menerima untuk memakainya."</p>
+<p>Catat versi yang diuji, dokumen pembandingnya, hasilnya, bug yang tersisa, syaratnya, serta nama dan waktunya. Versi perlu disebut, karena perubahan sesudah sign-off belum diuji siapa pun. Persetujuan lewat email atau di tiket juga cukup, asalkan isinya sejelas itu.</p>
+<p>Alatnya bebas. Lembar bersama dengan kolom langkah, harapan, hasil, dan nilai cukup untuk tim kecil. Tim besar sering memakai alat khusus yang menghubungkan skenario, tiket bug, dan kriterianya.</p>
+
+<h3 id="k-batas">Yang tidak dapat ditemukan uji terima</h3>
+<div class="scroll"><table>
+<tr><th>Yang luput</th><th>Mengapa</th><th>Yang membantu</th></tr>
+<tr><td>Keamanan, misalnya cara PIN disimpan</td><td>Tidak terlihat dari layar</td><td>Pemeriksaan oleh developer atau ahli keamanan</td></tr>
+<tr><td>Beban yang jauh lebih besar</td><td>Hanya dua laptop yang dicoba</td><td>Uji beban. Ukurannya dibahas di <a href="../index.html#p18">Kebutuhan nonfungsional</a>.</td></tr>
+<tr><td>Kejadian langka</td><td>Tidak semua kombinasi bisa dicoba</td><td>Pengujian developer, dan pemantauan saat dipakai</td></tr>
+<tr><td>Perilaku pembeli sungguhan</td><td>Pembelinya berpura-pura, dan tahu sedang diuji</td><td>Mengukur lagi di hari pertama</td></tr>
+<tr><td>Kebutuhan yang tidak pernah ditanyakan</td><td>Skenario berasal dari dokumen yang sudah ada</td><td>Bertanya lagi sesudah dipakai, termasuk kepada orang di luar tim</td></tr>
+</table></div>
+<p>Jadi 53 kriteria yang dicoba membuktikan satu hal: seberapa cocok POS dengan SP-01. Apakah SP-01 memuat semua yang dibutuhkan orang, itu pertanyaan lain.</p>
+
+<h3 id="k-hasil">Sesudah pameran: apakah tujuannya tercapai?</h3>
+<p>POS dipakai Jumat sampai Minggu. Selama tiga hari ada 150 transaksi sehari, dan 675 buku terjual seharga Rp45,9 juta. Sekarang dua ukuran dari <a href="04-menggali-kebutuhan.html#d-ukuran">C-01</a> bisa diisi dengan hasil nyata:</p>
+<div class="scroll"><table>
+<tr><th>C-01</th><th>Dulu dan target</th><th>Hasil di pameran</th></tr>
+<tr><td>Nomor 9, rata-rata satu transaksi di jam ramai hari pertama</td><td>4 menit, menjadi paling lama 2 menit</td><td><b>112 detik</b>, dari 38 transaksi yang kamu ukur. Tercapai.</td></tr>
+<tr><td>Nomor 10, penjualan satu hari diketahui Pak Hendra</td><td>Besok siangnya, menjadi sebelum buka besoknya</td><td><b>Sebelum buka</b>, untuk hari Jumat dan Sabtu. Penjualan Minggu dibuka Senin pagi. Tercapai.</td></tr>
+</table></div>
+<p>Hasil 112 detik lebih lama daripada 106 detik saat uji, karena pembeli sungguhan bertanya dan berubah pikiran. Laporkan apa adanya, termasuk yang tidak dibuktikannya. Transaksinya lebih cepat, tetapi kamu tidak menghitung apakah masih ada pembeli yang pergi karena antrean.</p>
+
+<h3 id="k-marlina">Pertanyaan yang belum punya jawaban</h3>
+<p>Senin siang Bu Marlina datang. Ia mewakili salah satu dari delapan penerbit yang menitipkan buku. Catatannya sama dengan Excel Yusuf: 81 bukunya terjual. Lalu ia bertanya kepadamu.</p>
+<div class="quote"><b>Bu Marlina <span>Wakil penerbit</span></b>Bukunya cocok, 81. Uangnya yang mau saya tanyakan. Diskon 20% kemarin itu, siapa yang menanggung?</div>
+<p>Satu-satunya kesepakatan dengan penerbitnya adalah pesan singkat: "komisi 30% dari penjualan". <b>Komisi</b> adalah bagian Rak Keliling dari buku titipan yang terjual, dan sisanya hak penerbit. Kamu mencoba menghitungnya, dan menemukan dua cara:</p>
+<div class="scroll"><table>
+<tr><th></th><th>"Penjualan" = harga label</th><th>"Penjualan" = uang dari pembeli</th></tr>
+<tr><td>Nilai 81 buku</td><td>Rp6.885.000</td><td>Rp5.508.000</td></tr>
+<tr><td>Komisi 30%</td><td>Rp2.065.500</td><td>Rp1.652.400</td></tr>
+<tr><td><b>Hak penerbit, 70%</b></td><td><b>Rp4.819.500</b></td><td><b>Rp3.855.600</b></td></tr>
+<tr><td>Yang menanggung diskon</td><td>Rak Keliling</td><td>Bersama, menurut bagian masing-masing</td></tr>
+</table></div>
+<p>Selisihnya Rp963.900. Kedua hitungan benar menurut kalimat "komisi 30% dari penjualan", karena kalimat itu tidak menyebut penjualan yang mana.</p>
+<p>Bisakah POS menjawabnya? POS mencatat judul, jumlah, harga, cara bayar, dan jam setiap penjualan, seperti yang disepakati di <a href="06-batas-sistem-dan-use-case.html#d-uc1">UC-01</a>. Daftar bukunya memuat harga label. Itu cukup untuk menghitung kedua angka tadi, tetapi tidak untuk memilih salah satunya. Yang dibutuhkan adalah siapa yang menanggung diskonnya, dan apakah penerbit menyetujuinya. Data itu tidak ada di POS, di Excel Yusuf, atau di pesan singkat tadi. Penerbitnya memang belum pernah ditanya.</p>
+<p>Jadi jawabanmu kepada Bu Marlina adalah: "Saya belum bisa menjawabnya." Menyebut salah satu angka berarti memutuskan uang orang lain dengan tebakan. Pertanyaannya kamu catat sebagai <b>T6</b>, beserta kedua hitungannya.</p>
+
+<h3 id="k-lanjut">Dipakai untuk apa sesudahnya</h3>
+<div class="scroll"><table>
+<tr><th>Hasil</th><th>Dipakai oleh</th><th>Untuk</th></tr>
+<tr><td>Keputusan dan syaratnya</td><td>Wulan, Yusuf, dan Raka</td><td>Membuka pameran dengan tugas yang jelas</td></tr>
+<tr><td>Laporan bug</td><td>Raka</td><td>Memperbaiki, lalu membuktikan perbaikannya</td></tr>
+<tr><td>Skenario dan data uji</td><td>Penguji berikutnya</td><td>Dijalankan lagi setiap kali POS berubah</td></tr>
+<tr><td>Hasil C-01 nomor 9 dan 10</td><td>Pak Hendra</td><td>Menilai apakah POS mencapai tujuannya</td></tr>
+<tr><td>T6</td><td>Kamu</td><td>Menjadi awal <a href="../index.html#p12">Stakeholder dan kebutuhan yang bertentangan</a></td></tr>
+</table></div>
+
+<h3 id="k-salah">Kesalahan umum pada uji terima</h3>
+<div class="scroll"><table>
+<tr><th>Kesalahan</th><th>Akibatnya</th><th>Perbaikannya</th></tr>
+<tr><td>Developer duduk di samping kasir dan menunjuk tombolnya</td><td>Kebingungannya tidak pernah terlihat</td><td>Diam dan catat tempat kasir berhenti</td></tr>
+<tr><td>Hanya menjalankan hari yang lancar</td><td>Kegagalan pertama terjadi di depan pembeli</td><td>Masukkan batas dan kegagalan di skenario</td></tr>
+<tr><td>Berhenti di layar "berhasil"</td><td>Akibat di tutup kas tidak terperiksa</td><td>Jalankan sampai pekerjaannya selesai</td></tr>
+<tr><td>Uji dimulai di hari terakhir</td><td>Bug ditemukan, tetapi tidak sempat diperbaiki</td><td>Sisakan waktu untuk perbaikan dan uji lagi</td></tr>
+<tr><td>Permintaan baru dicatat sebagai bug</td><td>Waktu perbaikannya habis untuk fitur</td><td>Bandingkan dengan dokumen yang disetujui</td></tr>
+<tr><td>Arti "layak" dibahas sesudah ada bug</td><td>Patokannya mengikuti keinginan, bukan akibat</td><td>Sepakati sebelum uji dimulai</td></tr>
+</table></div>
+</section>
+
+<section id="dokumen"><h2>Dokumen: uji terima POS versi pertama</h2>
+<p>UT-01 adalah dokumen <b>BARU</b>. Huruf UT dari <i>uji terima</i>. Skenarionya bernomor 1 sampai 8, dan laporan bug memakai awalan BUG.</p>
+<h3 id="d-ut01">UT-01 Uji terima POS versi pertama</h3>
+<div class="scroll"><table>
+<tr><th>Yang diuji</th><td>POS versi pertama, di dua laptop meja kasir</td></tr>
+<tr><th>Dibandingkan dengan</th><td><a href="10-menulis-spesifikasi.html#d-sp01">SP-01 versi 1.0</a>, 53 kriteria di US-01 sampai US-10</td></tr>
+<tr><th>Waktu</th><td>Rabu 13.00 sampai Kamis 15.00, sebelum pameran kampus</td></tr>
+<tr><th>Penguji</th><td>Kedua kasir, Wulan, Yusuf, dan Pak Hendra</td></tr>
+<tr><th>Yang memutuskan</th><td>Wulan</td></tr>
+<tr><th>Tempat uji</th><td>Salinan POS yang terpisah, dengan tanggal yang bisa diatur</td></tr>
+<tr><th>Cukup jika</th><td>Tidak ada bug kritis atau tinggi, satu transaksi paling lama 120 detik, dan kedua meja selesai tutup kas dalam 30 menit</td></tr>
+</table></div>
+<h3 id="d-skenario">Skenario</h3>
+<div class="scroll"><table>
+<tr><th>No</th><th>Skenario</th><th>Pelaku</th><th>Kapan</th></tr>
+<tr><td>1</td><td><b>Menyiapkan hari.</b> Wulan mencatat pengganti, membuat PIN, menambah buku, dan mengisi harga.</td><td>Wulan</td><td>Rabu, sebelum skenario 5</td></tr>
+<tr><td>2</td><td><b>Menjual buku.</b> Mencari, mengatur jumlah, tunai dan QRIS, serta pembeli yang tidak jadi.</td><td>Kasir</td><td>Rabu, sesudah skenario 5</td></tr>
+<tr><td>3</td><td><b>Penjualan yang terhalang.</b> Judul tidak ada, buku tanpa harga, tombol ditekan dua kali, dan POS gagal menyimpan.</td><td>Kasir, Wulan</td><td>Rabu, sesudah skenario 5</td></tr>
+<tr><td>4</td><td><b>Membatalkan.</b> Tunai dan QRIS, sebelum dan sesudah tutup kas disetujui, dari hari lain, dan gagal mencatat.</td><td>Kasir</td><td>Rabu, sesudah skenario 5</td></tr>
+<tr><td>5</td><td><b>Satu hari kasir penuh.</b> 150 kartu belanja di dua meja, lalu tutup kas.</td><td>Kasir, Wulan</td><td>Rabu, paling awal</td></tr>
+<tr><td>6</td><td><b>Tutup kas yang tidak biasa.</b> Selisih, isian kosong, PIN orang lain, pengganti kemarin, dan tanpa penyetuju.</td><td>Kasir, Wulan, pengganti</td><td>Rabu, sesudah skenario 5</td></tr>
+<tr><td>7</td><td><b>Besok paginya.</b> Mengambil daftar buku terjual dan melihat penjualan harian, termasuk tanggal kosong dan gagal.</td><td>Yusuf, Pak Hendra</td><td>Kamis pagi</td></tr>
+<tr><td>8</td><td><b>Masa diskon.</b> Sehari sebelum sampai sehari sesudah pameran. Lalu persennya diubah menjadi 15%: label Rp85.000 menjadi Rp72.000.</td><td>Wulan, kasir</td><td>Rabu, sesudah skenario 5</td></tr>
+</table></div>
+<h3 id="d-peta">Kriteria di setiap skenario</h3>
+<p>Kriteria yang tersentuh beberapa skenario dihitung satu kali, di tempat hasilnya diperiksa.</p>
+<div class="scroll"><table>
+<tr><th>Skenario</th><th>Kriteria</th><th>Jumlah</th><th>Lulus, uji pertama</th></tr>
+<tr><td>1</td><td>US-07.4, US-08.1, US-08.2, US-08.4</td><td>4</td><td>4</td></tr>
+<tr><td>2</td><td>US-01.1 sampai US-01.3, US-02.1 sampai US-02.4, US-03.1 sampai US-03.3, US-03.5</td><td>11</td><td>11</td></tr>
+<tr><td>3</td><td>US-01.4, US-01.5, US-03.4, US-03.6, US-08.3</td><td>5</td><td>5</td></tr>
+<tr><td>4</td><td>US-04.1 sampai US-04.7, US-05.1 sampai US-05.3</td><td>10</td><td>9. US-05.2 gagal, BUG-01.</td></tr>
+<tr><td>5</td><td>US-06.1, US-06.3, US-07.1</td><td>3</td><td>3, di Meja 1</td></tr>
+<tr><td>6</td><td>US-06.2, US-06.4 sampai US-06.6, US-07.2, US-07.3, US-07.5 sampai US-07.8</td><td>10</td><td>10</td></tr>
+<tr><td>7</td><td>US-09.1 sampai US-09.4, US-10.1 sampai US-10.4</td><td>8</td><td>7. US-09.3 gagal, BUG-03.</td></tr>
+<tr><td>8</td><td>US-02.5, US-02.6</td><td>2</td><td>2</td></tr>
+<tr><td><b>Semua</b></td><td></td><td><b>53</b></td><td><b>51</b></td></tr>
+</table></div>
+<h3 id="d-hari">Skenario 5: satu hari kasir penuh</h3>
+<p>Keadaan awal: pengganti dan PIN sudah dicatat, setiap laci berisi modal awal, dan belum ada penjualan di tanggal uji.</p>
+<div class="scroll"><table>
+<tr><th>Langkah</th><th>Yang diharapkan</th><th>Hasil nyata</th></tr>
+<tr><td>1. Setiap kasir melayani 75 kartu belanja</td><td>Rata-rata paling lama 120 detik (C-01 nomor 9)</td><td>106 detik. Lulus.</td></tr>
+<tr><td>2. Di Meja 2, satu penjualan QRIS Rp68.000 dibatalkan pukul 14.20</td><td>Layar menyuruh memberi tahu Yusuf</td><td>Sama. Lulus.</td></tr>
+<tr><td>3. Kasir menghitung uang, menyisihkan modal, lalu mengisi uang tunai</td><td>Jumlah penjualan belum terlihat sebelum diisi (US-06.3)</td><td>Sama. Lulus.</td></tr>
+<tr><td>4. Lihat hasil Meja 1</td><td>"Uang cocok" (US-06.1)</td><td>Sama. Lulus.</td></tr>
+<tr><td>5. Lihat hasil Meja 2, dengan uang tunai Rp3.060.000</td><td>Tunai Rp3.060.000, QRIS Rp4.522.000, "Uang cocok"</td><td>Tunai Rp2.992.000, QRIS Rp4.590.000, "uang lebih Rp68.000". <b>Gagal, BUG-01.</b></td></tr>
+<tr><td>6. Wulan memeriksa dan menyetujui kedua meja</td><td>Nama dan jamnya tercatat (US-07.1), paling lama 30 menit setelah pembeli terakhir</td><td>Tercatat, selesai dalam 29 menit. Lulus.</td></tr>
+</table></div>
+<h3 id="d-bug">Laporan bug</h3>
+<div class="scroll"><table>
+<tr><th>Nomor</th><td>BUG-01</td></tr>
+<tr><th>Judul</th><td>Pembatalan QRIS mengurangi jumlah tunai, bukan jumlah QRIS</td></tr>
+<tr><th>Keparahan</th><td>Kritis. Setiap pembatalan QRIS membuat tutup kas salah, dan kasir tidak melihat tandanya saat membatalkan.</td></tr>
+<tr><th>Keadaan awal</th><td>Meja belum tutup kas hari itu</td></tr>
+<tr><th>Langkah</th><td>1. Catat satu buku berlabel Rp85.000 dengan "QRIS masuk".<br>2. Batalkan penjualan itu.<br>3. Buka tutup kas, isi uang tunai, lalu lihat hasil.</td></tr>
+<tr><th>Diharapkan</th><td>Jumlah QRIS berkurang Rp68.000, dan jumlah tunai tetap (US-05.2, BR-13)</td></tr>
+<tr><th>Hasil nyata</th><td>Jumlah tunai berkurang Rp68.000, dan jumlah QRIS tetap. Layar menulis "uang lebih Rp68.000".</td></tr>
+<tr><th>Seberapa sering</th><td>Selalu. Terjadi di kedua meja.</td></tr>
+<tr><th>Ditemukan</th><td>Rabu, skenario 5 langkah 5, oleh kasir Meja 2</td></tr>
+</table></div>
+<div class="scroll"><table>
+<tr><th>No</th><th>Masalah dan keparahannya</th><th>Keadaan hari Kamis</th></tr>
+<tr><td>BUG-01</td><td><b>Kritis.</b> Pembatalan QRIS mengurangi jumlah tunai</td><td>Diperbaiki, lulus uji lagi</td></tr>
+<tr><td>BUG-02</td><td><b>Tinggi.</b> Judul panjang terpotong, sehingga Jilid 1 dan Jilid 2 terlihat sama (UC-01 langkah 2)</td><td>Diperbaiki, lulus uji lagi</td></tr>
+<tr><td>BUG-03</td><td><b>Rendah.</b> Tanggal tanpa penjualan menghasilkan file kosong, tanpa pesan (US-09.3)</td><td>Tersisa. Raka memperbaikinya paling lambat Jumat sesudah pameran.</td></tr>
+</table></div>
+<p>Permintaan baru yang dicatat, tanpa janji: POS menghitung uang kembalian. Diminta kasir, dan dibahas sesudah pameran.</p>
+<h3 id="d-putusan">Keputusan dan sign-off</h3>
+<div class="scroll"><table>
+<tr><th>Keputusan</th><td><b>Layak bersyarat</b>, Kamis pukul 15.00</td></tr>
+<tr><th>Hasil akhir</th><td>52 dari 53 kriteria lulus. Yang tersisa US-09.3.</td></tr>
+<tr><th>Berlaku untuk</th><td>POS sesudah perbaikan BUG-01 dan BUG-02, di dua laptop yang diuji. Perubahan lain harus diuji dulu.</td></tr>
+<tr><th>Disetujui</th><td>Wulan, untuk dipakai kasir. Yusuf, untuk tutup kas dan daftar buku terjual.</td></tr>
+<tr><th>Diketahui</th><td>Pak Hendra dan Raka</td></tr>
+</table></div>
+<div class="scroll"><table>
+<tr><th>Syarat</th><th>Oleh</th><th>Paling lambat</th></tr>
+<tr><td>1. Penjualan latihan tidak ada di POS yang dipakai, dan PIN latihan sudah diganti</td><td>Raka, diperiksa Wulan</td><td>Kamis malam</td></tr>
+<tr><td>2. Nota kertas dan daftar harga cetak ada di setiap meja</td><td>Wulan</td><td>Jumat, sebelum buka</td></tr>
+<tr><td>3. Raka ada di tempat sejak buka sampai tutup kas pertama disetujui</td><td>Raka</td><td>Jumat</td></tr>
+<tr><td>4. Yusuf tahu bahwa file kosong berarti tidak ada penjualan di tanggal itu (BUG-03)</td><td>Kamu</td><td>Kamis sore</td></tr>
+</table></div>
+<h3 id="d-ubah">Yang berubah di dokumen lain</h3>
+<div class="scroll"><table>
+<tr><th>Dokumen</th><th>Perubahan, semuanya <b>BARU</b></th></tr>
+<tr><td>T5 di <a href="10-menulis-spesifikasi.html#d-tanya">SP-01 bagian 7</a></td><td>Dijawab Wulan: sempat. Kedua meja selesai dalam 29 menit sesudah 150 transaksi, termasuk mencari satu selisih. P-01 tidak berubah.</td></tr>
+<tr><td>101 detik di <a href="10-menulis-spesifikasi.html#d-asumsi">SP-01 bagian 6</a></td><td>Diukur di layar yang sudah jadi: 106 detik. Asumsinya ditutup.</td></tr>
+<tr><td>C-01 nomor 15</td><td>Ditutup. Yusuf memeriksanya Jumat lalu, dan ke-300 judul sudah punya harga.</td></tr>
+<tr><td>C-01 nomor 9</td><td>Hasil di pameran: 112 detik, dari 38 transaksi di jam ramai hari pertama. Target tercapai.</td></tr>
+<tr><td>C-01 nomor 10</td><td>Hasil di pameran: diketahui sebelum buka besoknya. Target tercapai.</td></tr>
+</table></div>
+<h3 id="d-tanya">Pertanyaan terbuka</h3>
+<div class="scroll"><table>
+<tr><th>No</th><th>Pertanyaan</th><th>Yang sudah diketahui</th></tr>
+<tr><td>T6, <b>BARU</b></td><td>Siapa yang menanggung diskon 20% untuk 81 buku titipan Bu Marlina?</td><td>Hak penerbitnya Rp4.819.500 jika Rak Keliling yang menanggung, atau Rp3.855.600 jika ditanggung bersama. Kesepakatannya hanya "komisi 30% dari penjualan". Yang memutuskan belum ditentukan.</td></tr>
+</table></div>
+</section>
+
+<section id="kuis"><h2>Kuis</h2>
+<script type="application/json">
+[
+["Ulangan pelajaran 9: kriteria mana yang bisa langsung dijalankan saat uji terima?",["Pembatalan QRIS dihitung dengan benar","Penjualan QRIS Rp68.000 dibatalkan: jumlah QRIS berkurang Rp68.000, jumlah tunai tetap","Kasir merasa pembatalannya mudah"],1,"Tindakan dan hasilnya terlihat, jadi dua orang akan memberi nilai yang sama."],
+["Ulangan pelajaran 9: Raka berkata sebuah story selesai, karena ia sudah mencobanya sendiri. Apa yang belum terpenuhi?",["Definition of Done: dicoba oleh orang selain Raka","INVEST: story-nya harus kecil","Tidak ada yang kurang"],0,"Definition of Done tim meminta percobaan oleh orang lain. Pembuatnya cenderung mengikuti jalan yang ia kenal."],
+["Ulangan pelajaran 10: saat uji terima, kasir bertanya mengapa tidak ada tombol cetak struk. Di mana jawabannya paling cepat ditemukan?",["Di chat minggu lalu","Di kode yang ditulis Raka","Di bagian lingkup SP-01, yang menunjuk B-01 nomor 8"],2,"Lingkup menyebut yang ditunda beserta gantinya. Jadi ini bukan bug."],
+["Ulangan pelajaran 10: mengapa UT-01 menyebut \"SP-01 versi 1.0\", bukan hanya \"spesifikasi\"?",["Supaya terlihat resmi","Supaya jelas isi mana yang menjadi pembandingnya","Karena versi lain harus dihapus"],1,"Jika isinya berubah sesudah itu, orang tetap tahu hasil uji ini dibandingkan dengan apa."],
+["Raka mengusulkan demo 15 menit sebagai pengganti uji terima. Apa kelemahan utamanya?",["Demo terlalu lama","Demo hanya boleh dilakukan QA","Yang terlihat hanya jalan yang dipilih Raka"],2,"Demo bagus untuk pengenalan. Wulan tetap belum tahu apakah kasirnya bisa memakai POS tanpa Raka."],
+["Siapa yang paling tepat menjalankan skenario penjualan?",["Kasir yang akan bertugas hari Jumat","Raka, karena paling paham","Kamu, supaya cepat selesai"],0,"Yang diuji adalah apakah mereka bisa bekerja dengannya. Orang lain tidak berhenti di tempat yang sama."],
+["Semua kriteria sudah dicentang satu per satu. Mengapa satu hari penuh tetap dijalankan?",["Supaya jumlah centangnya bertambah","Karena akibat sebuah langkah bisa baru terlihat di langkah lain","Karena kriteria tidak berguna"],1,"Pembatalan pukul 14.20 terlihat benar. Salahnya baru tampak di tutup kas."],
+["Kamu menulis kolom \"yang diharapkan\" dengan menyalin angka di layar POS. Apa masalahnya?",["POS memeriksa dirinya sendiri, jadi salah hitung ikut dianggap benar","Tidak ada, angkanya pasti rapi","Kolom itu seharusnya diisi Raka"],0,"Angkanya diambil dari aturan, sebelum sistemnya dicoba."],
+["Kolom \"hasil nyata\" berisi kata \"salah\". Apa yang lebih berguna?",["\"Salah besar\"","\"Perlu dicek\"","\"Jumlah tunai berkurang Rp68.000\""],2,"Tulis yang terlihat. Raka bisa membandingkannya tanpa bertanya lagi."],
+["Skenario 3 tidak sempat dijalankan. Bagaimana menulisnya di hasil uji?",["Lulus, karena skenario lain lulus","Belum dijalankan","Gagal"],1,"Yang belum dicoba tidak diketahui hasilnya. Wulan perlu melihatnya sebelum memutuskan."],
+["Uji dilakukan langsung di POS yang dipakai hari Jumat, tanpa salinan. Apa akibat yang paling mungkin?",["Penjualan latihan ikut terhitung di pameran","Kasir menjadi lebih cepat","Hasil ujinya tidak bisa dibaca"],0,"Karena itu tempat ujinya terpisah, dan syarat pertama sign-off memeriksanya lagi."],
+["Kamu ingin memeriksa bahwa diskon hanya berlaku selama pameran. Data uji mana yang paling tepat?",["Sepuluh buku berbeda di hari pertama","Satu buku di tengah pameran","Buku yang sama pada sehari sebelum, hari pertama, hari terakhir, dan sehari sesudah"],2,"Kesalahan sering berada tepat di batas. Mengulang hari yang sama tidak menyentuhnya."],
+["Lihat skenario 5 di Dokumen. Meja 2 menampilkan \"uang lebih Rp68.000\". Bukti mana yang paling menguatkan bahwa POS yang salah?",["Kasir Meja 2 lebih lambat","Langkah yang sama memberi hasil yang sama di Meja 1","Raka belum tidur"],1,"Hasil yang bisa diulang di meja lain menyingkirkan dugaan salah hitung dan laptop yang bermasalah."],
+["Mana judul laporan bug yang paling baik?",["Tutup kas error","Tolong perbaiki database pembatalan","Pembatalan QRIS mengurangi jumlah tunai, bukan jumlah QRIS"],2,"Masalahnya langsung terlihat, tanpa menebak penyebab atau cara memperbaikinya."],
+["Sebuah laporan berisi judul, hasil nyata, dan gambar layar. Raka tidak bisa melihat masalahnya di laptopnya. Apa yang paling mungkin hilang?",["Keadaan awal dan langkahnya","Nama lengkap pelapor","Warna layarnya"],0,"Tanpa langkah yang sama, Raka hanya bisa menebak. Sesudah memperbaiki pun ia tidak bisa membuktikannya."],
+["Bug membuat uang di tutup kas salah, dan Raka bisa memperbaikinya dalam sepuluh menit. Apa keparahannya?",["Rendah, karena mudah diperbaiki","Kritis, karena uang dan catatannya salah","Belum bisa ditentukan sebelum diperbaiki"],1,"Keparahan dinilai dari akibatnya bagi pekerjaan, bukan dari lamanya perbaikan."],
+["Kasir meminta POS menghitung uang kembalian. SP-01 tidak menyebutnya. Apa yang dilakukan hari Kamis?",["Mencatatnya sebagai bug kritis","Meminta Raka membuatnya diam-diam","Mencatatnya sebagai permintaan baru, tanpa menjanjikannya"],2,"Tidak ada kesepakatan yang dilanggar. Fitur mendadak juga bisa merusak bagian yang sudah lulus."],
+["Skenario mengharapkan Rp49.600 untuk label Rp62.000, tetapi POS menampilkan Rp49.500. Apa langkah pertama?",["Melaporkannya sebagai bug","Membandingkan keduanya dengan BR-03","Mengubah harga labelnya"],1,"BR-03 membulatkan ke bawah ke kelipatan Rp500, jadi POS yang benar. Yang diperbaiki adalah skenarionya."],
+["Rabu sore BUG-01 dan BUG-02 belum diperbaiki. Menurut patokan di halaman ini, apa keputusannya?",["Tunda. Jika tidak selesai, kasir memakai nota kertas.","Layak bersyarat, karena waktunya mendesak","Pameran dimundurkan"],0,"Bug kritis dan tinggi tidak boleh tersisa. Yang ditunda adalah POS, karena tanggal pameran tetap."],
+["\"Layak bersyarat: nanti data latihannya dibersihkan.\" Apa yang kurang dari syarat ini?",["Alasan teknisnya","Nama yang mengerjakan dan batas waktunya","Persetujuan semua kasir"],1,"Tanpa keduanya, tidak ada yang tahu apakah syaratnya sudah dipenuhi sebelum buka."],
+["Sesudah Wulan memberi sign-off, Raka mengganti satu bagian kecil di layar jual buku. Apa artinya?",["Sign-off tetap berlaku, karena perubahannya kecil","Sign-off tidak pernah berguna","Perubahan itu belum tercakup, jadi perlu diuji dan dikabarkan dulu"],2,"Sign-off berlaku untuk versi yang diuji."],
+["Lihat tabel C-01 sesudah pameran. Kalimat mana yang didukung buktinya?",["Satu transaksi di jam ramai hari pertama rata-rata 112 detik, di bawah target 120","Tidak ada lagi pembeli yang pergi karena antrean","POS tidak punya bug"],0,"Waktu transaksi diukur. Pembeli yang pergi tidak dihitung, dan BUG-03 masih ada."],
+["Semua kriteria lulus. Apa yang tetap belum terbukti?",["Bahwa POS sesuai dengan kriteria itu","Bahwa SP-01 sudah memuat semua kebutuhan orang","Bahwa skenarionya pernah dijalankan"],1,"Skenario berasal dari dokumen yang ada. Hal yang tidak pernah ditanyakan juga tidak ikut diuji."],
+["Bu Marlina bertanya siapa yang menanggung diskon. Mengapa data penjualan di POS tidak cukup untuk menjawabnya?",["Karena jumlah bukunya berbeda dari catatan Bu Marlina","Karena harga bukunya tidak dicatat","Karena kedua angka bisa dihitung, tetapi kesepakatan tentang penanggungnya tidak ada"],2,"Jumlah bukunya cocok, 81. Yang tidak ada adalah siapa yang menanggung diskon dan persetujuan penerbitnya."],
+["Apa tanggapan terbaik untuk pertanyaan Bu Marlina hari itu?",["Menyebut Rp3.855.600, karena itu uang yang benar-benar diterima","Mengatakan belum bisa dijawab, lalu mencatat pertanyaan dan kedua hitungannya","Menyebut angka di tengah supaya adil"],1,"Kedua hitungan cocok dengan kalimat \"komisi 30% dari penjualan\". Memilih salah satunya adalah keputusan, bukan hitungan."]
+]
+</script>
+</section>
+
+<section id="sumber"><h2>Sumber dan lanjutan</h2>
+<ul>
+<li><a href="https://learn.microsoft.com/en-us/dynamics365/guidance/implementation-guide/testing-strategy">Microsoft, Testing strategy</a> (bahasa Inggris). Mulai dari sini: jenis pengujian, dan arti sign-off. Ditulis untuk produk Microsoft, tetapi urutannya berlaku umum.</li>
+<li><a href="https://bugzilla.mozilla.org/page.cgi?id=bug-writing.html">Mozilla, Bug Writing Guidelines</a> (bahasa Inggris). Cara menulis judul, langkah, hasil yang diharapkan, dan hasil nyata, dengan contoh baik dan buruk.</li>
+<li><a href="https://learn.microsoft.com/id-id/azure/devops/boards/backlogs/manage-bugs?view=azure-devops">Microsoft, Mengelola bug</a> (bahasa Indonesia, hasil terjemahan). Bagian tentang tingkat keparahan dan prioritas. Alatnya tidak perlu dipasang.</li>
+<li><a href="https://istqb.org/wp-content/uploads/2024/11/ISTQB_CTFL_Syllabus_v4.0.1.pdf">ISTQB, Foundation Level Syllabus 4.0.1</a> (bahasa Inggris, PDF). Bagian 2.2 tentang tingkat pengujian dan 5.5 tentang laporan bug.</li>
+</ul>
+<p>Patokan layak, layak bersyarat, dan tunda, serta skenario satu hari kasir penuh, kami susun sendiri untuk cerita ini. Tingkat keparahannya juga kami sederhanakan.</p>
+<p>Babak 1 selesai. Kasirnya lebih cepat, dan penjualan diketahui sebelum buka. Yang tersisa adalah pertanyaan Bu Marlina, yang jawabannya menyangkut uang beberapa pihak. Lanjut ke <a href="../index.html#p12">Stakeholder dan kebutuhan yang bertentangan</a>.</p>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+<nav class="pager" aria-label="Pindah pelajaran">
+<a href="10-menulis-spesifikasi.html"><span>Sebelumnya</span>10. Menulis spesifikasi</a>
+<a href="../index.html#p12"><span>Berikutnya</span>12. Stakeholder dan kebutuhan yang bertentangan</a>
+</nav>
+</div>
+</article>
+</body>
+</html>
