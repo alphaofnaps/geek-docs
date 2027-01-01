@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Menyiapkan server · Lembar Ringkasan</title>
+<link rel="stylesheet" href="../../assets/site.css">
+<script src="../../assets/site.js"></script>
+</head>
+<body class="sheet">
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Lembar Ringkasan · Dari pelajaran <a href="../lessons/17-menyiapkan-server.html">17. Menyiapkan server</a></div>
+<h1>Menyiapkan server</h1>
+<p class="meta">Dipakai saat memasang dan mengamankan server baru, berurutan. Jalankan di server, kecuali yang diawali "Dari laptop" atau "Di komputer toko". Ganti nama dan alamatnya. Folder ops berisi file setelan dari Git. Klik judul bagian untuk membuka penjelasannya.</p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="sewa"><h2><span class="number">1.</span> <a href="../lessons/17-menyiapkan-server.html#k-sewa">Sewa server</a></h2>
+<ul class="checklist">
+<li>Pilih lokasi dekat pembeli, Ubuntu LTS, ukuran sesuai hitungan, backup harian, dan masuk dengan SSH key.</li>
+<li>Buka console darurat sekali. Itu jalan masukmu jika SSH terkunci.</li>
+<li>Lindungi akun penyedia: password khusus, verifikasi dua langkah, dan peringatan tagihan.</li>
+</ul>
+</section>
+
+<section id="user"><h2><span class="number">2.</span> <a href="../lessons/17-menyiapkan-server.html#k-user">Buat user tanpa root</a></h2>
+<table class="commands">
+<tr><td><code>adduser dimas</code></td><td>Sebagai root: buat pengguna. Passwordnya untuk sudo</td></tr>
+<tr><td><code>usermod -aG sudo dimas</code></td><td>Beri izin sudo<span class="warning"><b>Hati-hati:</b> Tanpa huruf a, keanggotaan kelompok lainnya dihapus.</span></td></tr>
+<tr><td><code>install -d -m 700 -o dimas -g dimas /home/dimas/.ssh</code></td><td>Buat folder key miliknya</td></tr>
+<tr><td><code>install -m 600 -o dimas -g dimas ~/.ssh/authorized_keys /home/dimas/.ssh/</code></td><td>Salin public key milik root</td></tr>
+<tr><td><code>ssh dimas@203.0.113.10</code></td><td>Dari laptop, di jendela baru: pastikan bisa masuk</td></tr>
+<tr><td><code>sudo whoami</code></td><td>Harus menjawab root. Setelah itu, bekerja sebagai dimas</td></tr>
+</table>
+</section>
+
+<section id="ssh"><h2><span class="number">3.</span> <a href="../lessons/17-menyiapkan-server.html#k-ssh">Kunci SSH</a></h2>
+<ul class="checklist">
+<li>Isi <code>sshd.conf</code>: <code>PermitRootLogin no</code>, <code>PasswordAuthentication no</code>, <code>KbdInteractiveAuthentication no</code>, dan <code>AllowUsers dimas admin-tunnel</code>.</li>
+</ul>
+<table class="commands">
+<tr><td><code>scp -r ops dimas@203.0.113.10:~/</code></td><td>Dari laptop: kirim file setelan</td></tr>
+<tr><td><code>sudo install -m 644 ops/sshd.conf /etc/ssh/sshd_config.d/00-toko.conf</code></td><td>Pasang setelan. Awalan 00 penting: nilai yang pertama dibaca yang berlaku</td></tr>
+<tr><td><code>sudo sshd -t &amp;&amp; sudo systemctl reload ssh</code></td><td>Periksa, lalu muat ulang<span class="warning"><b>Hati-hati:</b> Tutup jendela lama hanya setelah login baru berhasil.</span></td></tr>
+<tr><td><code>sudo sshd -T | grep -E '^(permitroot|passworda)'</code></td><td>Lihat setelan yang berlaku. Keduanya harus no</td></tr>
+</table>
+</section>
+
+<section id="firewall"><h2><span class="number">4.</span> <a href="../lessons/17-menyiapkan-server.html#k-firewall">Nyalakan firewall</a></h2>
+<table class="commands">
+<tr><td><code>sudo ufw default deny incoming</code></td><td>Tolak semua yang masuk, kecuali yang diizinkan</td></tr>
+<tr><td><code>sudo ufw allow OpenSSH</code></td><td>Izinkan SSH, sebelum firewall dinyalakan</td></tr>
+<tr><td><code>sudo ufw allow 80/tcp</code></td><td>Izinkan HTTP, untuk pengalihan dan sertifikat</td></tr>
+<tr><td><code>sudo ufw allow 443/tcp</code></td><td>Izinkan HTTPS</td></tr>
+<tr><td><code>sudo ufw enable</code></td><td>Nyalakan<span class="warning"><b>Hati-hati:</b> Jika SSH belum diizinkan, kamu terkunci di luar.</span></td></tr>
+<tr><td><code>sudo ufw status</code></td><td>Pastikan hanya OpenSSH, 80, dan 443 yang diizinkan</td></tr>
+</table>
+</section>
+
+<section id="pembaruan"><h2><span class="number">5.</span> <a href="../lessons/17-menyiapkan-server.html#k-update">Pasang pembaruan</a></h2>
+<table class="commands">
+<tr><td><code>sudo apt update &amp;&amp; sudo apt upgrade</code></td><td>Pasang semua pembaruan</td></tr>
+<tr><td><code>cat /etc/apt/apt.conf.d/20auto-upgrades</code></td><td>Periksa pembaruan otomatis. Kedua angkanya harus 1</td></tr>
+<tr><td><code>sudo install -m 644 ops/apt-upgrades.conf /etc/apt/apt.conf.d/52toko-upgrades</code></td><td>Reboot otomatis pukul 20:00 UTC (03:00 WIB), hanya jika diperlukan</td></tr>
+</table>
+</section>
+
+<section id="docker"><h2><span class="number">6.</span> <a href="../lessons/17-menyiapkan-server.html#k-docker">Pasang Docker</a></h2>
+<ul class="checklist">
+<li>Pasang Docker dari <a href="../lessons/17-menyiapkan-server.html#k-docker">repository resminya</a>, dan Caddy dari <a href="../lessons/17-menyiapkan-server.html#k-https">repository resminya</a>.</li>
+<li>Di <code>compose.yaml</code>, tulis port aplikasi <code>127.0.0.1:3000:3000</code>, database tanpa <code>ports</code>, dan <a href="../lessons/17-menyiapkan-server.html#k-nyala">restart: unless-stopped</a>.<span class="warning"><b>Hati-hati:</b> Port seperti 5432:5432 terbuka untuk seluruh internet, walaupun ufw melarangnya.</span></li>
+</ul>
+<table class="commands">
+<tr><td><code>sudo install -m 644 ops/docker-daemon.json /etc/docker/daemon.json</code></td><td><a href="../lessons/17-menyiapkan-server.html#k-disk">Batasi log</a> container, sebelum containernya dibuat</td></tr>
+<tr><td><code>sudo systemctl restart docker</code></td><td>Muat setelan log. Container yang berjalan ikut berhenti sebentar</td></tr>
+</table>
+</section>
+
+<section id="rahasia"><h2><span class="number">7.</span> <a href="../lessons/17-menyiapkan-server.html#k-rahasia">Siapkan folder dan rahasia</a></h2>
+<table class="commands">
+<tr><td><code>sudo install -d -m 750 -o dimas -g dimas /srv/toko</code></td><td>Buat folder toko</td></tr>
+<tr><td><code>cp ops/compose.yaml /srv/toko/</code></td><td>Salin compose.yaml, lalu masuk dengan <code>cd /srv/toko</code></td></tr>
+<tr><td><code>sudo install -d -o 1000 -g 1000 photos</code></td><td>Buat folder foto yang bisa ditulis aplikasi</td></tr>
+<tr><td><code>(umask 077; echo "DB_PASSWORD=$(openssl rand -hex 32)" &gt; .env)</code></td><td>Buat password acak, sekali saja<span class="warning"><b>Hati-hati:</b> Menimpa .env lama, tetapi password database tetap.</span></td></tr>
+</table>
+<ul class="checklist">
+<li>Simpan salinannya di pengelola password. Jangan masukkan ke Git, chat, atau tangkapan layar.</li>
+</ul>
+</section>
+
+<section id="domain"><h2><span class="number">8.</span> <a href="../lessons/17-menyiapkan-server.html#k-domain">Arahkan domain dan nyalakan HTTPS</a></h2>
+<ul class="checklist">
+<li>Buat record <code>A</code> ke alamat server. Nyalakan perpanjangan domain otomatis dan verifikasi dua langkah.</li>
+</ul>
+<table class="commands">
+<tr><td><code>dig +short toko.example.com</code></td><td>Pastikan jawabannya alamat server, sebelum Caddy dimuat</td></tr>
+<tr><td><code>sudo docker compose up -d</code></td><td>Di /srv/toko: nyalakan aplikasi dan database</td></tr>
+<tr><td><code>sudo cp ~/ops/Caddyfile /etc/caddy/</code></td><td>Pasang <a href="../lessons/17-menyiapkan-server.html#k-https">setelan Caddy</a></td></tr>
+<tr><td><code>sudo -u caddy caddy validate --config /etc/caddy/Caddyfile</code></td><td>Periksa setelannya, sebagai pengguna caddy</td></tr>
+<tr><td><code>sudo systemctl reload caddy</code></td><td>Muat setelan. Sertifikat diminta otomatis</td></tr>
+<tr><td><code>curl -i https://toko.example.com/</code></td><td>Dari laptop: harus menjawab 200</td></tr>
+</table>
+</section>
+
+<section id="admin"><h2><span class="number">9.</span> <a href="../lessons/17-menyiapkan-server.html#k-admin">Buka halaman admin lewat SSH tunnel</a></h2>
+<table class="commands">
+<tr><td><code>sudo adduser --disabled-password --gecos "" --shell /usr/sbin/nologin admin-tunnel</code></td><td>Buat akun tanpa password dan tanpa terminal</td></tr>
+<tr><td><code>ssh-keygen -t ed25519 -f ~/.ssh/toko_admin</code></td><td>Di komputer toko: buat key khusus, dengan passphrase</td></tr>
+</table>
+<ul class="checklist">
+<li>Pasang isi <code>toko_admin.pub</code> sebagai <code>authorized_keys</code> akun itu, dengan pemilik dan izin seperti di tahap 2.</li>
+<li>Di <code>sshd.conf</code>, batasi dengan <code>Match User admin-tunnel</code> dan <code>PermitOpen 127.0.0.1:3002</code>.</li>
+</ul>
+<table class="commands">
+<tr><td><code>ssh -i ~/.ssh/toko_admin -N -L 3002:127.0.0.1:3002 admin-tunnel@203.0.113.10</code></td><td>Di komputer toko: buka terowongan, lalu buka http://localhost:3002</td></tr>
+</table>
+</section>
+
+<section id="periksa"><h2><span class="number">10.</span> <a href="../lessons/17-menyiapkan-server.html#k-periksa">Uji sebelum dibuka</a></h2>
+<table class="commands">
+<tr><td><code>sudo reboot</code></td><td><a href="../lessons/17-menyiapkan-server.html#k-nyala">Nyalakan ulang server</a>, lalu masuk lagi</td></tr>
+<tr><td><code>sudo docker ps -a</code></td><td>Semua container harus Up tanpa dinyalakan dengan tangan</td></tr>
+<tr><td><code>ops/check-server.sh 203.0.113.10</code></td><td>Dari laptop: semua baris harus OK. Ulangi setiap ada perubahan</td></tr>
+</table>
+</section>
+
+<section id="rawat"><h2><span class="number">11.</span> <a href="../lessons/17-menyiapkan-server.html#k-disk">Rawat dan perbaiki</a></h2>
+<table class="commands">
+<tr><td><code>df -h /</code></td><td>Setiap Senin: lihat sisa disk. Tanda bahayanya 70%</td></tr>
+<tr><td><samp>Permission denied (publickey)</samp></td><td><a href="../lessons/17-menyiapkan-server.html#k-ssh">SSH menolak login</a>. Periksa nama, key, dan AllowUsers</td></tr>
+<tr><td><samp>HTTP/2 502</samp></td><td><a href="../lessons/17-menyiapkan-server.html#k-https">Aplikasi tidak menjawab Caddy</a>. Periksa containernya</td></tr>
+<tr><td><code>sudo journalctl -u caddy</code></td><td><a href="../lessons/17-menyiapkan-server.html#k-https">Sertifikat gagal</a>: perbaiki sebabnya sebelum mencoba lagi</td></tr>
+</table>
+<ul class="checklist">
+<li>Senin pertama setiap bulan, <a href="../lessons/17-menyiapkan-server.html#k-update">perbarui Docker dan Caddy</a> dengan <code>apt</code>. Keduanya tidak ikut pembaruan otomatis.</li>
+<li>Ubah setelan <a href="../lessons/17-menyiapkan-server.html#k-catatan">di Git dulu</a>, baru pasang ke server. Catat langkah dan cara memeriksa hasilnya.</li>
+<li>Laptop dicuri: hapus <a href="../lessons/17-menyiapkan-server.html#k-ssh">baris key-nya</a> dari <code>authorized_keys</code> hari itu juga.</li>
+</ul>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+</div>
+</article>
+</body>
+</html>

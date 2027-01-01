@@ -1,21 +1,24 @@
 # Materi Belajar Perusahaan
 
-Situs kursus berbahasa Indonesia: HTML, CSS, dan JavaScript biasa, tanpa langkah build. Istilahnya ada di [GLOSSARY.md](GLOSSARY.md).
+Koleksi kursus berbahasa Indonesia, masing-masing dengan jalur dan ceritanya sendiri: HTML, CSS, dan JavaScript biasa, tanpa langkah build. Istilahnya ada di [GLOSSARY.md](GLOSSARY.md).
 
 ## Susunan folder
 
 | Letak | Isi |
 |---|---|
 | `docs/` | Situs yang terbit. Namanya `docs` karena GitHub Pages hanya bisa menerbitkan folder akar atau `docs` langsung dari sebuah branch. |
-| `docs/index.html` | Daftar pelajaran dan Lembar Ringkasan |
+| `docs/index.html` | Daftar kursus |
+| `docs/KURSUS/` | Satu kursus, misalnya `docs/sudut-dapur/` |
+| `docs/KURSUS/index.html` | Daftar pelajaran dan Lembar Ringkasan kursus itu |
 | `docs/assets/` | Satu stylesheet dan satu skrip untuk semua halaman |
 | `docs/manifest.webmanifest` | Nama, ikon, dan pintasan saat situs dipasang sebagai aplikasi |
 | `docs/sw.js` | Penyimpan halaman untuk dibaca tanpa internet |
-| `docs/lessons/NN-nama.html` | Satu pelajaran, misalnya `29-cache.html` |
-| `docs/sheets/NN-nama.html` | Satu Lembar Ringkasan, misalnya `01-perintah-linux.html` |
-| `docs/practice/NN-nama/` | Isi satu Praktik, beserta data latihannya |
-| `docs/practice/NN-nama.tar.gz` | Arsip yang diunduh Murid, dibuat dari folder itu dengan `just pack` |
-| `tools/syllabus.json` | Urutan, judul, Prasyarat, dan nama berkas setiap halaman |
+| `docs/KURSUS/lessons/NN-nama.html` | Satu pelajaran, misalnya `29-cache.html` |
+| `docs/KURSUS/sheets/NN-nama.html` | Satu Lembar Ringkasan, misalnya `01-perintah-linux.html` |
+| `docs/KURSUS/practice/NN-nama/` | Isi satu Praktik, beserta data latihannya |
+| `docs/KURSUS/practice/NN-nama.tar.gz` | Arsip yang diunduh Murid, dibuat dari folder itu dengan `just pack` |
+| `docs/lessons/`, `docs/sheets/` | Pengarah dari alamat lama Sudut Dapur ke `docs/sudut-dapur/`. Jangan dihapus, dan jangan ditambah untuk halaman baru. |
+| `tools/syllabus.json` | Daftar kursus, lalu urutan, judul, Prasyarat, dan nama berkas setiap halamannya |
 | `tools/pack.py` | Pembuat arsip unduhan Praktik |
 | `tools/check.py` | Pemeriksa situs; ujinya di `tools/tests/` |
 
@@ -30,40 +33,47 @@ python3 tools/check.py                      # periksa seluruh situs
 python3 -m unittest discover -s tools/tests # uji pemeriksanya
 ```
 
+## Menambah kursus
+
+1. Tambahkan kursusnya di `kursus` dalam `tools/syllabus.json`: `folder`, `judul`, `isi`, `untuk`, lalu `kelompok` dan `lembar`. Nomor pelajaran dan lembar mulai lagi dari 1.
+2. Buat `docs/KURSUS/index.html` dengan menyalin `docs/sudut-dapur/index.html`. Pelajaran yang belum ada diberi tanda "belum ditulis".
+3. Tambahkan kursusnya ke daftar di `docs/index.html`. Pencarian dan simpanan offline membacanya dari situ.
+4. Jalankan pemeriksa.
+
 ## Menambah halaman
 
 1. Ambil nama berkasnya dari `tools/syllabus.json`.
-2. Salin kerangka: `docs/lessons/29-cache.html` untuk pelajaran dengan Kasus, `tools/tests/mini-site/lessons/01-terminal.html` untuk Pelajaran Dasar, atau `tools/tests/mini-site/sheets/01-perintah-linux.html` untuk Lembar Ringkasan.
-3. Di `docs/index.html`, ganti tanda "belum ditulis" dengan tautan.
+2. Salin kerangka: `docs/sudut-dapur/lessons/29-cache.html` untuk pelajaran dengan Kasus, `tools/tests/mini-site/sudut-dapur/lessons/01-terminal.html` untuk Pelajaran Dasar, atau `tools/tests/mini-site/sudut-dapur/sheets/01-perintah-linux.html` untuk Lembar Ringkasan.
+3. Di `index.html` kursusnya, ganti tanda "belum ditulis" dengan tautan.
 4. Jalankan pemeriksa. Rujukan lama ke baris daftar, seperti `../index.html#p16`, akan dilaporkan agar diarahkan ke halaman barunya.
 
 Halaman yang belum ditulis dirujuk ke barisnya di daftar: `#p16` untuk pelajaran 16, `#l1` untuk lembar 1.
 
 ### Pelajaran yang tidak tampil di daftar
 
-Pelajaran seperti `docs/lessons/speed-reading.html` hanya ditemukan lewat alamat atau pencarian. Isinya bukan rahasia.
+Pelajaran seperti `docs/sudut-dapur/lessons/speed-reading.html` hanya ditemukan lewat alamat atau pencarian. Isinya bukan rahasia.
 
-1. Catat di `tak_terdaftar` dalam `tools/syllabus.json`, tanpa nomor.
+1. Catat di `tak_terdaftar` milik kursusnya dalam `tools/syllabus.json`, tanpa nomor.
 2. Pakai kerangka pelajaran dengan Kasus, dengan `<body class="unlisted">` dan tanpa tautan pindah pelajaran. Kelas itu mencegah tautan "Lanjutkan" di daftar tertimpa.
-3. Tambahkan `<link rel="help" href="lessons/nama.html" title="Judul">` di `<head>` `docs/index.html`. Pencarian dan simpanan offline membacanya dari situ.
+3. Tambahkan `<link rel="help" href="lessons/nama.html" title="Judul">` di `<head>` `index.html` kursusnya. Pencarian dan simpanan offline membacanya dari situ.
 
 ## Menambah Praktik
 
-1. Taruh berkasnya di `docs/practice/NN-nama/`, lalu jalankan `just pack`. Ulangi setiap kali isinya berubah, dan commit folder beserta arsipnya.
+1. Taruh berkasnya di `docs/KURSUS/practice/NN-nama/`, lalu jalankan `just pack`. Ulangi setiap kali isinya berubah, dan commit folder beserta arsipnya.
 2. Tulis perintah unduh di halaman pelajarannya. Skrip bersama mengganti `ALAMAT-SITUS` dengan alamat situs yang sedang dibuka:
 
    ```html
-   <pre>mkdir NN-nama &amp;&amp; curl -fsSL <span class="site-address">ALAMAT-SITUS</span>/practice/NN-nama.tar.gz | tar xz &amp;&amp; cd NN-nama</pre>
-   <noscript><p class="note">JavaScript di browsermu mati, jadi ganti <code>ALAMAT-SITUS</code> dengan alamat halaman ini, dari <code>https://</code> sampai sebelum <code>/lessons/</code>.</p></noscript>
+   <pre>mkdir NN-nama &amp;&amp; curl -fsSL <span class="site-address">ALAMAT-SITUS</span>/KURSUS/practice/NN-nama.tar.gz | tar xz &amp;&amp; cd NN-nama</pre>
+   <noscript><p class="note">JavaScript di browsermu mati, jadi ganti <code>ALAMAT-SITUS</code> dengan alamat halaman ini, dari <code>https://</code> sampai sebelum <code>/KURSUS/</code>.</p></noscript>
    ```
 
-3. Coba Praktik dari hasil unduhan di folder lain, bukan di `docs/practice/`, agar berkas hasil latihan tidak ikut terbit.
+3. Coba Praktik dari hasil unduhan di folder lain, bukan di `docs/`, agar berkas hasil latihan tidak ikut terbit.
 
 ## Aplikasi dan simpanan offline
 
-Situs bisa dipasang lewat menu browser dengan nama Geek Docs. Pemasangan dilakukan dari daftar pelajaran, karena hanya `docs/index.html` yang menautkan manifest.
+Situs bisa dipasang lewat menu browser dengan nama Geek Docs. Pemasangan dilakukan dari daftar kursus, karena hanya `docs/index.html` yang menautkan manifest.
 
-- `docs/sw.js` menyimpan semua halaman yang ditautkan `docs/index.html`, termasuk yang hanya ada di `<head>`, jadi halaman baru ikut tersimpan tanpa daftar terpisah.
+- `docs/sw.js` menyimpan daftar pelajaran setiap kursus di `docs/index.html` dan semua halaman yang ditautkannya, termasuk yang hanya ada di `<head>`, jadi halaman baru ikut tersimpan tanpa daftar terpisah.
 - Versi internet selalu didahulukan. Simpanan dipakai jika internet mati atau lebih dari 3 detik tidak menjawab.
 - Semua simpanan diperiksa ulang paling sering sekali sehari, saat situs dibuka.
 - Pencarian membaca halaman yang tersimpan saat pertama dibuka, jadi tidak ada berkas indeks yang perlu dibuat. Isi kuis tidak ikut dicari.

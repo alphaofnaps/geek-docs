@@ -1,0 +1,628 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>21. Code review: membaca perubahan sebelum digabung</title>
+<link rel="stylesheet" href="../../assets/site.css">
+<script src="../../assets/site.js"></script>
+</head>
+<body>
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Babak 2: Toko ramai · Pelajaran 21 · Peran Utama: Developer</div>
+<h1>Code review: membaca perubahan sebelum digabung</h1>
+<p class="meta">Buka lagi bila perlu: <a href="02-git.html">2. Git</a>, <a href="14-red-green-refactor.html">14. Red-green-refactor</a></p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="kasus"><h2>Kasus</h2>
+<p>Tahun ke-3. Pesanan dari luar Jawa bertambah, dan harga katalog tidak lagi cukup untuk menutup ongkirnya. Bu Ratna memutuskan: pembeli di luar Jawa membayar ongkir menurut wilayah dan berat. Dimas meminta alat AI menulis kodenya. Semua test hijau, jadi ia membuka pull request dan menggabungkannya sendiri sepuluh menit kemudian.</p>
+<p>Keesokan harinya ada 96 pesanan ke luar Jawa. Di 61 di antaranya, ongkirnya Rp0.</p>
+<ul class="talk">
+<li><b>Bu Ratna</b><span>Kurir menagih Rp942 ribu untuk paket yang ongkirnya nol. Siapa yang menggratiskan?</span></li>
+<li><b>Dimas</b><span>AI yang menulis hitungannya. Test-nya hijau semua, jadi saya gabungkan.</span></li>
+<li><b>Sari</b><span>Aturannya sudah tertulis: paket ringan tetap dihitung 1 kg. Siapa yang mencocokkan kodenya dengan aturan itu?</span></li>
+<li><b>Bayu</b><span>Kalau besok kesalahannya di bagian pembayaran, siapa yang tahu lebih dulu? Kita, atau pembeli?</span></li>
+</ul>
+<p>Ini kode yang digabung, <code>src/orders/shipping.ts</code>:</p>
+<pre>const RATES: Record&lt;string, number&gt; = {
+  java: 0,
+  sumatra: 8_000,
+  bali: 8_000,
+  kalimantan: 18_000,
+  sulawesi: 18_000,
+  maluku: 30_000,
+  papua: 30_000,
+};
+
+export function calculateShipping(items: any[], region: string): number {
+  const grams = items.reduce(
+    (sum, item) =&gt; sum + (item.weightGrams || 0) * item.quantity,
+    0,
+  );
+  const kilos = Math.floor(grams / 1000);
+  return kilos * (RATES[region] ?? 0);
+}</pre>
+<p>Rapi, pendek, dan terlihat masuk akal. Coba cari kesalahannya sebelum membaca lanjutannya. Ada tiga jalan menuju Rp0 di sana.</p>
+<p>Aturan yang disetujui Bu Ratna, di spesifikasi versi 1.4:</p>
+<div class="scroll"><table>
+<tr><th>No</th><th>Aturan</th></tr>
+<tr><td>A20</td><td>Harga katalog sudah termasuk ongkir ke Jawa. Pesanan ke wilayah lain ditambah ongkir per kilogram: Sumatra dan Bali Rp8.000; Kalimantan dan Sulawesi Rp18.000; Nusa Tenggara, Maluku, dan Papua Rp30.000. Ongkir tidak ikut dihitung untuk syarat potongan harga.</td></tr>
+<tr><td>A21</td><td>Berat semua barang di satu pesanan dijumlahkan, lalu dibulatkan <b>ke atas</b> ke kilogram penuh. Paket 150 gram dihitung 1 kg.</td></tr>
+<tr><td>A22</td><td>Setiap produk yang dijual harus punya berat.</td></tr>
+</table></div>
+<p class="note"><b>Dari mana Rp942 ribu?</b> Ke-61 paket itu seharusnya masing-masing dihitung 1 kg: 24 paket × Rp8.000, 30 paket × Rp18.000, dan 7 paket × Rp30.000. Total pesanan yang sudah dibuat tidak boleh berubah (<a href="09-menulis-spesifikasi.html#k-aturan">aturan A3</a>), jadi toko yang menanggungnya. Tarif dan jumlah pesanan adalah angka cerita. Data latihan belum memuat pesanan dengan ongkir.</p>
+</section>
+
+<section id="pilihan"><h2>Pilihan yang tersedia</h2>
+<p>Pertanyaannya: siapa yang membaca sebuah perubahan sebelum sampai ke pembeli? Pilihannya diurutkan dari yang paling sedikit memakan waktu. Baris hijau adalah pilihan ideal untuk kasus ini.</p>
+<div class="scroll"><table>
+<tr><th>Pilihan</th><th>Alasan dipilih</th><th>Konsekuensi</th><th>Di kasus ini</th></tr>
+<tr><td><b>Langsung digabung</b></td><td>Paling cepat. Wajar untuk percobaan pribadi atau saat hanya ada satu developer.</td><td>Kesalahan pertama kali dilihat pembeli. Tidak ada orang kedua yang tahu isi kodenya.</td><td>Cara Dimas kemarin. Sepuluh menit dihemat, Rp942 ribu hilang dalam sehari.</td></tr>
+<tr><td><b>Review oleh AI saja</b></td><td>Selalu siap, cepat, dan sering menemukan kesalahan ketik atau kasus yang terlewat</td><td>Bisa yakin tentang hal yang salah, dan tidak tahu kesepakatan yang tidak ditulis. Tidak bisa dimintai tanggung jawab.</td><td>Berguna sebagai pembaca tambahan sebelum manusia. Keputusan Bu Ratna tetap harus dicocokkan orang.</td></tr>
+<tr class="ideal"><td><b>Pull request kecil, diperiksa satu orang lain, dibantu pemeriksaan otomatis</b></td><td>Mesin memeriksa yang pasti: tipe dan test. Orang memeriksa yang butuh pengertian: apakah ini memang yang diminta?</td><td>Menunggu orang lain, dan tim harus mau berhenti sejenak untuk membaca</td><td><b>Pilihan ideal</b>: sekitar 30 menit per pull request, tagihan server tidak naik</td></tr>
+<tr><td><b>Pair programming</b></td><td>Dua orang menulis bersama, jadi kodenya diperiksa saat dibuat. Paling baik untuk masalah sulit dan mengajari orang baru.</td><td>Memakai waktu dua orang sepanjang pekerjaan, dan melelahkan jika seharian. Orang ketiga tetap tidak tahu alasannya kalau tidak dicatat.</td><td>Dipakai sesekali, misalnya untuk kode checkout yang rumit</td></tr>
+<tr><td><b>Dua pemeriksa untuk semua perubahan</b></td><td>Dua pasang mata tambahan. Dipakai jika salah sedikit saja sangat mahal.</td><td>Antrean lebih panjang. Masing-masing mudah berpikir, "pasti yang satunya sudah membaca."</td><td>Dengan tiga developer, setiap perubahan menahan seluruh tim. Minta orang kedua hanya jika perlu.</td></tr>
+</table></div>
+<p>Cara memilihnya:</p>
+<ol>
+<li><b>Apa akibatnya kalau salah?</b> Uang, stok, dan data pembeli layak diperiksa lebih teliti daripada teks di halaman "Tentang kami".</li>
+<li><b>Bisakah mesin yang memeriksa?</b> Kalau bisa, jangan pakai waktu manusia untuk itu.</li>
+<li><b>Apakah pemeriksanya akan benar-benar membaca?</b> Satu orang yang membaca lebih baik daripada dua orang yang menekan "Approve".</li>
+</ol>
+<p class="note"><b>Code review</b>: orang selain penulis membaca sebuah perubahan sebelum digabung. <b>Penulis</b> (author) membuka pull request, <b>pemeriksa</b> (reviewer) membacanya. <b>30 menit</b> adalah estimasi cerita.</p>
+</section>
+
+<section id="coba"><h2>Coba yang termurah dulu</h2>
+<p>Cara termurah tidak membutuhkan orang lain: penulis membaca perubahannya sendiri. Dimas mencobanya pada pull request ongkir itu. Ia membuka tab <b>Files changed</b> di GitHub, lalu membaca dari atas seolah-olah kodenya buatan orang lain.</p>
+<p>Dalam lima belas menit ia menemukan dua hal: satu baris <code>console.log</code> yang lupa dihapus, dan belasan file yang ikut dirapikan AI tanpa diminta. Lalu ia mencoba dua pesanan yang teringat:</p>
+<div class="scroll"><table>
+<tr><th>Pesanan</th><th>Seharusnya</th><th>Hasil kode</th><th>Pendapat Dimas</th></tr>
+<tr><td>2 Panci 20 cm (2 kg), Kalimantan</td><td>Rp36.000</td><td>36000</td><td>Benar</td></tr>
+<tr><td>1 Rak bumbu (3 kg), Sumatra</td><td>Rp24.000</td><td>24000</td><td>Benar</td></tr>
+</table></div>
+<p>Keduanya memang benar, karena beratnya tepat kilogram penuh. <code>Math.floor</code> ia baca juga, tetapi tidak terasa salah. Dimas yang meminta AI "bulatkan beratnya", dan di kepalanya itu sudah berarti ke atas.</p>
+<p>Membaca sendiri selalu layak dilakukan. Cara ini gratis dan membuang kesalahan yang memalukan sebelum orang lain melihatnya. Tetapi penulis membaca <b>apa yang ia maksud</b>, bukan apa yang tertulis. Untuk itu dibutuhkan orang yang tidak ikut menulisnya.</p>
+
+<div class="quote"><b>Bu Ratna <span>Pemilik toko</span></b>Setengah jam orang lain untuk setiap perubahan? Kemarin saya membayar Rp942 ribu untuk sepuluh menit yang dihemat. Jalankan.</div>
+</section>
+
+<section id="konsep"><h2>Konsep: code review</h2>
+<p>Kita putar ulang. Anggap pull request ongkir itu, nomor 214, belum digabung, dan Dimas memintamu memeriksanya. Kamu akan membaca kodenya, menjalankannya, menulis komentar, lalu memutuskan.</p>
+<p>Setiap pull request menjawab pertanyaan yang sama:</p>
+<div class="scroll"><table>
+<tr><th>Pertanyaan</th><th>Dibahas di</th></tr>
+<tr><td>Untuk apa kita memeriksa?</td><td>Tujuan review</td></tr>
+<tr><td>Apa yang disiapkan penulis?</td><td>Pull request kecil, Deskripsi</td></tr>
+<tr><td>Apa yang dibaca lebih dulu?</td><td>Urutan memeriksa, sampai Kerapian</td></tr>
+<tr><td>Apakah kodenya benar-benar jalan?</td><td>Menjalankan kodenya</td></tr>
+<tr><td>Bagaimana menyampaikannya?</td><td>Menulis komentar, Wajib atau saran</td></tr>
+<tr><td>Bagaimana menjawabnya?</td><td>Menerima masukan</td></tr>
+<tr><td>Apa bedanya jika AI yang menulis?</td><td>Memeriksa kode AI, Tanggung jawab, Data rahasia</td></tr>
+<tr><td>Kapan boleh digabung?</td><td>Kapan boleh digabung?</td></tr>
+</table></div>
+
+<h3 id="k-tujuan">Tujuan review: kode yang lebih baik, bukan penulis yang lulus</h3>
+<p>Review punya tiga tujuan:</p>
+<ul>
+<li><b>Menemukan kesalahan selagi murah.</b> Mengganti <code>floor</code> di pull request butuh satu menit. Sesudah dirilis, ongkosnya Rp942 ribu ditambah menjelaskan ke Bu Ratna.</li>
+<li><b>Membagi pengetahuan.</b> Sesudah review, ada dua orang yang mengerti cara ongkir dihitung. Kalau Dimas sakit, toko tidak ikut berhenti.</li>
+<li><b>Menjaga kode tetap mudah diubah.</b> Kode ini akan dibaca lagi bulan depan oleh orang yang tidak ikut menulisnya. Kamu adalah pembaca pertamanya.</li>
+</ul>
+<p>Review <b>bukan</b> ujian untuk penulis, dan bukan tempat memamerkan pengetahuan. Ukurannya bukan "apakah kode ini sempurna?" melainkan "apakah toko lebih baik sesudah perubahan ini masuk?" Kode yang jelas memperbaiki keadaan boleh digabung, walaupun kamu sendiri akan menulisnya dengan cara lain.</p>
+<p>Batasnya juga ada. Pemeriksa tidak menjamin kodenya bebas bug. Karena itu review berjalan bersama test, rilis yang bisa dikembalikan, dan pemantauan.</p>
+
+<h3 id="k-kecil">Pull request kecil: satu perubahan yang utuh</h3>
+<p>Pull request 214 berisi 412 baris di 19 file. Kode yang menghitung dan memakai ongkir hanya 61 baris di empat file. Sisanya kolom berat, formulir wilayah, dan file lama yang ikut dirapikan. Tiga jalan menuju Rp0 bersembunyi di antara ratusan baris yang tidak berhubungan.</p>
+<p>Yang kecil lebih cepat dibaca, lebih teliti dibaca, lebih jarang bentrok saat digabung, dan lebih mudah dibatalkan. Pegangannya:</p>
+<ul>
+<li><b>Satu tujuan.</b> Kalau judulnya butuh kata "dan", mungkin itu dua pull request.</li>
+<li><b>Utuh.</b> Setelah digabung, toko tetap berjalan, walaupun fiturnya belum selesai. Test ikut di pull request yang sama.</li>
+<li><b>Sekitar 100 sampai 200 baris.</b> Google menyebut 100 baris biasanya wajar dan 1.000 baris biasanya terlalu besar. Tidak ada angka pasti: 300 baris daftar produk lebih ringan daripada 40 baris kode pembayaran.</li>
+<li><b>Merapikan dipisah dari mengubah.</b> Kalau dicampur, pembaca tidak tahu baris mana yang mengubah perilaku.</li>
+</ul>
+<p>Ini pecahannya:</p>
+<div class="scroll"><table>
+<tr><th>Nomor</th><th>Isi</th><th>Aman digabung karena</th></tr>
+<tr><td>218</td><td>Kolom berat. Gudang menimbang semua produk, lalu kolomnya diwajibkan.</td><td>Belum ada yang memakainya</td></tr>
+<tr><td>219</td><td>Pilihan wilayah di formulir dan API</td><td>Tercatat, tetapi belum memengaruhi harga</td></tr>
+<tr><td>220</td><td>Fungsi <code>calculateShipping</code> beserta test-nya, 54 baris</td><td>Belum dipanggil dari mana pun. Deskripsinya menyebut pemakainya, nomor 221.</td></tr>
+<tr><td>221</td><td>Ongkir ditambahkan ke total, dan ditampilkan sebelum pembeli memesan</td><td>Semua bagiannya sudah diperiksa</td></tr>
+</table></div>
+<p>File yang dirapikan AI? Dibuang dari perubahan ini. Kalau memang berguna, buat pull request sendiri yang isinya hanya merapikan.</p>
+<p>Cara memecah pekerjaan sudah kamu pelajari di <a href="20-memecah-dan-memprioritaskan-pekerjaan.html">pelajaran 20</a>. Bedanya, tiket dipecah menurut manfaat bagi pembeli, sedangkan pull request dipecah menurut apa yang bisa dimengerti dalam sekali duduk. Satu tiket boleh punya beberapa pull request.</p>
+<p class="note"><b>Terlanjur besar?</b> Sebagai pemeriksa, kamu boleh meminta dipecah sebelum membaca isinya. Itu bukan menolak kerja sama. Yang dikecualikan: file yang dihapus utuh dan file buatan alat seperti <code>package-lock.json</code>. Jumlah barisnya besar, tetapi tidak dibaca dengan cara yang sama.</p>
+
+<h3 id="k-deskripsi">Deskripsi: apa, mengapa, dan cara mencobanya</h3>
+<p>Deskripsi pull request 214 hanya satu baris: "tambah ongkir". Kamu tidak tahu aturan mana yang diikuti, dan apa yang sudah dicoba. Deskripsi yang baik membuat pemeriksa bisa mulai tanpa bertanya. Ini milik nomor 220:</p>
+<pre>Hitung ongkir per wilayah dan kg
+
+Mengapa
+Pembeli di luar Jawa mulai membayar ongkir.
+Spesifikasi 1.4, aturan A20 dan A21.
+
+Yang berubah
+- calculateShipping di shipping.ts
+- Belum dipanggil, dipakai di 221
+
+Cara mencoba
+npm run test:unit
+Contoh: 150 gram ke Bali = Rp8.000
+
+Yang perlu diperhatikan
+- Berat dijumlahkan dulu, baru
+  dibulatkan. Sesuai maksud A21?
+- Kerangka test dibantu AI. Angkanya
+  saya hitung sendiri dari A20.
+
+Tidak termasuk
+Menampilkan ongkir di checkout.</pre>
+<ul>
+<li><b>Judul</b> menyebut hasilnya, seperti <a href="02-git.html#k-pesan">pesan commit yang baik</a>. Orang mencarinya lagi setahun kemudian.</li>
+<li><b>Mengapa</b> adalah bagian terpenting. Kode menunjukkan apa yang terjadi, tetapi tidak menunjukkan alasannya.</li>
+<li><b>Cara mencoba</b> menghemat waktu pemeriksa. Kalau tampilannya berubah, sertakan gambar sebelum dan sesudah, tanpa data pembeli sungguhan.</li>
+<li><b>Yang perlu diperhatikan</b> menunjuk bagian yang kamu sendiri ragukan. Mengaku ragu lebih berguna daripada terlihat yakin.</li>
+</ul>
+<p>Sebelum meminta orang lain, baca sendiri perubahanmu sekali di tab <b>Files changed</b>. Kalau belum siap diperiksa, buka sebagai <b>draft</b>.</p>
+
+<h3 id="k-urutan">Urutan memeriksa: dari yang paling mahal jika salah</h3>
+<p>Membaca dari baris pertama sampai terakhir membuatmu lelah di urusan nama variabel, sebelum sampai ke uang. Pakai urutan ini:</p>
+<div class="scroll"><table>
+<tr><th>Urutan</th><th>Pertanyaan</th><th>Kalau salah</th></tr>
+<tr><td>0. Tujuan</td><td>Apakah perubahan ini memang diperlukan, dan ukurannya bisa dibaca?</td><td>Semua yang lain sia-sia</td></tr>
+<tr><td>1. Perilaku</td><td>Apakah hasilnya sesuai aturan, termasuk di kasus tepi?</td><td>Rugi uang, pesanan salah</td></tr>
+<tr><td>2. Data</td><td>Apa yang dibaca dan ditulis? Bagaimana jika kosong, ganda, atau gagal di tengah?</td><td>Data rusak, sulit diperbaiki</td></tr>
+<tr><td>3. Keamanan</td><td>Data mana yang datang dari luar? Apa yang bisa bocor?</td><td>Pembeli dan toko dirugikan</td></tr>
+<tr><td>4. Test</td><td>Apakah test-nya merah kalau kodenya rusak?</td><td>Kesalahan berikutnya lolos</td></tr>
+<tr><td>5. Kerapian</td><td>Apakah orang lain akan mengerti bulan depan?</td><td>Perubahan berikutnya lebih lambat</td></tr>
+</table></div>
+<p>Kalau di langkah 0 atau 1 sudah ada masalah besar, sampaikan dulu. Tidak ada gunanya memperbaiki nama variabel di kode yang akan ditulis ulang.</p>
+<p>Perubahan ditampilkan sebagai <a href="02-git.html#k-diff">diff</a>. Jangan hanya melihat baris yang berwarna. Buka juga fungsi di sekitarnya dan siapa yang memanggilnya. Kesalahan sering ada di baris yang <b>tidak</b> diubah, padahal seharusnya ikut berubah.</p>
+
+<h3 id="k-perilaku">Perilaku: cocokkan dengan aturan, bukan dengan kode</h3>
+<p>Mulai dari spesifikasi, bukan dari kode. Tulis contoh dan jawabannya dulu, lalu baca kodenya. Kalau kodenya dibaca lebih dulu, kamu mudah ikut percaya.</p>
+<p>Dari A20 dan A21 kamu menulis: 150 gram ke Bali Rp8.000. 1.200 gram ke Sumatra Rp16.000. 1 kg ke Nusa Tenggara Rp30.000. Lalu lihat baris ini:</p>
+<pre>  const kilos = Math.floor(grams / 1000);
+  return kilos * (RATES[region] ?? 0);</pre>
+<ul>
+<li><b><code>Math.floor</code> membulatkan ke bawah.</b> 150 gram menjadi 0 kg, dan ongkirnya Rp0. 1.200 gram menjadi 1 kg, jadi kurang Rp8.000. Ini jalan pertama.</li>
+<li><b><code>?? 0</code> menyembunyikan wilayah yang tidak ada di daftar.</b> Tabel <code>RATES</code> punya tujuh wilayah, spesifikasi punya delapan. Nusa Tenggara terlupa, dan setiap paket ke sana gratis. Ini jalan kedua.</li>
+</ul>
+<p>Setiap nilai cadangan layak dicurigai: <code>?? 0</code>, <code>|| 0</code>, <code>catch</code> yang kosong, atau <code>return []</code>. Tanyakan: <b>kalau ini terjadi, siapa yang tahu?</b> Untuk uang, berhenti dengan error lebih baik daripada diam-diam memakai nol.</p>
+<p>Kasus tepi yang hampir selalu layak ditanyakan: nol, satu, kosong, tepat di batas, terbesar, dan pilihan yang baru ditambahkan. Ini <a href="14-red-green-refactor.html#k-batas">nilai batas</a> dari pelajaran 14, kali ini dipakai untuk membaca.</p>
+
+<div class="quote"><b>Sari <span>System Analyst</span></b>Kalau aturannya sendiri membingungkan, jangan menebak di kode. Tulis pertanyaannya di pull request dan sebut saya. Bisa jadi spesifikasinya yang harus diperbaiki.</div>
+
+<h3 id="k-data">Data: apa yang dibaca, ditulis, dan bagaimana jika kosong?</h3>
+<p>Berikutnya, ikuti datanya. Ini potongan perubahan di <code>create-order.ts</code>:</p>
+<pre>   const lines = await priceItems(order);
+-  const total = calculateTotal(lines);
++  console.log("hitung ongkir", order);
++  const shipping = order.shippingFee
++    ?? calculateShipping(lines, order.region);
++  const total = calculateTotal(lines) + shipping;</pre>
+<p>Dari mana <code>lines</code> mendapat berat? Dari kolom baru <code>weight_grams</code>. Kamu membuka perubahan tabelnya: kolom itu boleh kosong, dan Set pisau dapur memang belum ditimbang. Lalu <code>item.weightGrams || 0</code> mengubah "belum tahu" menjadi "nol gram". Ini jalan ketiga menuju Rp0.</p>
+<p><b>Kosong berbeda dari nol.</b> Kosong berarti kita tidak tahu. Nol berarti kita tahu, dan jawabannya nol.</p>
+<p>Daftar pertanyaan untuk bagian ini:</p>
+<ul>
+<li>Bagaimana dengan data yang <b>sudah ada</b>? Pesanan lama tidak boleh ikut dihitung ulang.</li>
+<li>Kalau beberapa tabel ditulis, apakah semuanya berada dalam satu <a href="16-transaction-database.html">transaction</a>?</li>
+<li>Kalau dua orang melakukannya bersamaan, apa yang terjadi?</li>
+<li>Kalau kode ini dikembalikan ke versi lama, apakah datanya masih bisa dibaca? Mengubah tabel dengan aman dibahas di <a href="23-mengubah-struktur-tabel.html">pelajaran 23</a>.</li>
+<li>Adakah query di dalam perulangan? Seratus barang berarti seratus query.</li>
+</ul>
+
+<h3 id="k-keamanan">Keamanan: data dari luar dan data yang keluar</h3>
+<p>Dua pertanyaan sudah menemukan banyak masalah. Pertama, <b>data mana yang datang dari luar?</b> Ini perubahan di <code>order-request.ts</code>, tempat kiriman pembeli dibaca:</p>
+<pre>-  return { name, phone, address, region, items };
++  const shippingFee = body.shipping_fee as number;
++  return { name, phone, address, region, items, shippingFee };</pre>
+<p>Browser boleh mengirim ongkirnya sendiri, dan server memakainya. <code>as number</code> tidak memeriksa apa pun. Kata itu hanya menyuruh TypeScript percaya. Kami menjalankan aplikasinya dan mengirim pesanan 1 Spatula kayu, Rp25.000, dengan <code>"shipping_fee": -20000</code>:</p>
+<pre>{"id":1043,"status":"pending_payment","total":5000,...}</pre>
+<p>Spatula Rp25.000 terjual Rp5.000. Hal yang berhubungan dengan uang selalu dihitung server, seperti di <a href="12-merancang-api.html#k-validasi">pelajaran 12</a>.</p>
+<p>Kedua, <b>data apa yang bisa keluar?</b> Baris <code>console.log("hitung ongkir", order)</code> terlihat tidak berbahaya. Ini yang masuk ke log di uji kami:</p>
+<pre>hitung ongkir {
+  name: 'Tika',
+  phone: '000000000003',
+  address: 'Jalan Contoh 4, Kota Contoh',
+  region: 'bali',
+  ...</pre>
+<p>Nama, HP, dan alamat setiap pembeli tersimpan di log, dan bisa dibaca semua orang yang boleh membuka log. Hapus baris itu. Yang boleh masuk log sudah dibahas di <a href="25-log-metrik-dan-p99.html#k-rahasia">pelajaran 25</a>.</p>
+<p>Periksa juga apakah ada password atau token di dalam perubahan. Kalau ada, menghapusnya di commit berikutnya tidak cukup: <a href="02-git.html#k-rahasia">rahasianya harus diganti</a>. Celah lain, seperti SQL injection dan XSS, dibahas lengkap di <a href="36-keamanan-dasar-aplikasi.html">Keamanan dasar aplikasi</a>.</p>
+
+<div class="quote"><b>Bayu <span>DevOps</span></b>Log disalin ke tempat lain dan disimpan berminggu-minggu. Satu baris itu tidak hilang hanya karena kodenya dihapus besok.</div>
+
+<h3 id="k-test">Test: merahkah kalau kodenya rusak?</h3>
+<p>Jangan hanya melihat tanda hijau. Baca test-nya. Ini <code>shipping.test.ts</code> di pull request 214:</p>
+<pre>import assert from "node:assert/strict";
+import { test } from "node:test";
+import { calculateShipping } from "./shipping.ts";
+
+test("menghitung ongkir ke Kalimantan", () =&gt; {
+  const items = [{ weightGrams: 2_000, quantity: 1 }];
+
+  assert.ok(calculateShipping(items, "kalimantan") &gt;= 0);
+});
+
+test("ongkir ke Jawa nol", () =&gt; {
+  const items = [{ weightGrams: 2_000, quantity: 1 }];
+
+  assert.equal(calculateShipping(items, "java"), 0);
+});
+
+test("hasilnya selalu sama", () =&gt; {
+  const items = [{ weightGrams: 1_200, quantity: 3 }];
+  const expected = calculateShipping(items, "papua");
+
+  assert.equal(calculateShipping(items, "papua"), expected);
+});
+
+test.skip("paket ringan dihitung 1 kg", () =&gt; {
+  const items = [{ weightGrams: 150, quantity: 1 }];
+
+  assert.equal(calculateShipping(items, "bali"), 8_000);
+});</pre>
+<p>Empat test, dan tidak satu pun menjaga hitungan ongkir ke luar Jawa:</p>
+<div class="scroll"><table>
+<tr><th>Test</th><th>Masalahnya</th></tr>
+<tr><td>Ongkir ke Kalimantan</td><td><code>&gt;= 0</code> lulus untuk nol, sejuta, dan angka apa pun yang tidak negatif</td></tr>
+<tr><td>Ongkir ke Jawa nol</td><td>Benar, tetapi kode yang selalu memberi nol juga lulus</td></tr>
+<tr><td>Hasilnya selalu sama</td><td>Membandingkan kode dengan dirinya sendiri. Kalau salah, salahnya sama.</td></tr>
+<tr><td>Paket ringan</td><td>Satu-satunya yang memeriksa A21, tetapi <b>dilewati</b> dengan <code>test.skip</code></td></tr>
+</table></div>
+<p>Cara membuktikannya: rusak kodenya, lalu lihat apakah ada yang merah. Kami mengganti seluruh hitungan dengan <code>return 0;</code>:</p>
+<pre>✔ menghitung ongkir ke Kalimantan (0.996292ms)
+✔ ongkir ke Jawa nol (0.227959ms)
+✔ hasilnya selalu sama (0.102375ms)
+﹣ paket ringan dihitung 1 kg (0.060209ms) # SKIP
+ℹ tests 4
+ℹ pass 3
+ℹ fail 0
+ℹ skipped 1</pre>
+<p><b>Semua ongkir nol, dan tidak ada yang merah.</b> Itulah "test hijau semua" yang dilihat Dimas. Perhatikan juga baris <code>skipped 1</code>. Test yang dilewati tidak membuat hasilnya merah, jadi kamu harus mencarinya sendiri.</p>
+<p>Test pengganti di pull request 220 menulis angka jadi dari spesifikasi:</p>
+<pre>import assert from "node:assert/strict";
+import { describe, test } from "node:test";
+import { calculateShipping } from "./shipping.ts";
+
+describe("Ongkir", () =&gt; {
+  const cases = [
+    { name: "ke Jawa nol, sudah termasuk harga",
+      grams: 3_000, quantity: 2, region: "java", expected: 0 },
+    { name: "paket 150 gram dihitung 1 kg",
+      grams: 150, quantity: 1, region: "bali", expected: 8_000 },
+    { name: "tepat 1 kg",
+      grams: 1_000, quantity: 1, region: "sumatra", expected: 8_000 },
+    { name: "lewat 1 gram menjadi 2 kg",
+      grams: 1_001, quantity: 1, region: "sumatra", expected: 16_000 },
+    { name: "berat dijumlahkan dulu, baru dibulatkan",
+      grams: 600, quantity: 3, region: "kalimantan", expected: 36_000 },
+    { name: "Nusa Tenggara",
+      grams: 1_000, quantity: 1, region: "nusa_tenggara",
+      expected: 30_000 },
+  ] as const;
+
+  for (const { name, grams, quantity, region, expected } of cases) {
+    test(name, () =&gt; {
+      const lines = [{ weightGrams: grams, quantity }];
+      assert.equal(calculateShipping(lines, region), expected);
+    });
+  }
+});</pre>
+<p>Kami merusak kodenya lagi. Dengan <code>Math.floor</code>, 3 dari 6 test merah. Dengan <code>return 0;</code>, 5 dari 6 merah.</p>
+
+<h3 id="k-rapi">Kerapian: bisakah dimengerti bulan depan?</h3>
+<p>Kerapian ada di urutan terakhir, tetapi bukan tidak penting. Yang layak dibahas:</p>
+<ul>
+<li><b>Nama</b> yang menyesatkan, misalnya <code>total</code> yang ternyata belum termasuk ongkir.</li>
+<li><b>Rumit tanpa alasan</b>: pilihan pengaturan yang tidak dipakai siapa pun, atau lapisan untuk kebutuhan yang belum ada.</li>
+<li><b>Mengulang yang sudah ada.</b> Mungkin sudah ada fungsi yang sama di file lain.</li>
+<li><b>Komentar kode</b> yang menjelaskan alasan, bukan mengulang apa yang sudah terbaca.</li>
+</ul>
+<p>Spasi, tanda kutip, dan urutan impor <b>tidak</b> dibahas manusia. Serahkan ke alat perapi, supaya perhatianmu tersisa untuk uang dan data. Cara memasangnya otomatis ada di <a href="22-ci-cd.html">CI/CD</a>.</p>
+<p>Di 214 ada satu temuan yang tampak seperti urusan gaya: <code>items: any[]</code>. <code>any</code> mematikan pemeriksaan tipe. Kami menggantinya dengan tipe yang sebenarnya, <code>WeighedLine[]</code>, dan <code>npm run check</code> langsung menemukan masalah berat kosong:</p>
+<pre>src/orders/create-order.ts(21,26): error TS2345: ...
+    Types of property 'weightGrams' are incompatible.
+      Type 'number | null' is not assignable to type 'number'.</pre>
+<p>Begitu juga daftar tarifnya. Dengan <code>Record&lt;Region, number&gt;</code>, wilayah yang terlupa tidak bisa lolos:</p>
+<pre>src/orders/shipping.ts(6,7): error TS2741: Property
+  'nusa_tenggara' is missing in type ...</pre>
+<p>Ini hasil review yang paling berharga: bukan hanya memperbaiki satu kesalahan, melainkan membuat kesalahan sejenis ditemukan mesin. Ini <code>shipping.ts</code> yang akhirnya digabung:</p>
+<pre>import type { Region } from "./region.ts";
+
+export type WeighedLine = { weightGrams: number; quantity: number };
+
+// Aturan A20 dan A21 di spesifikasi: rupiah per kg
+const RATE_PER_KG: Record&lt;Region, number&gt; = {
+  java: 0, // sudah termasuk harga katalog
+  sumatra: 8_000,
+  bali: 8_000,
+  kalimantan: 18_000,
+  sulawesi: 18_000,
+  nusa_tenggara: 30_000,
+  maluku: 30_000,
+  papua: 30_000,
+};
+
+export function calculateShipping(
+  lines: WeighedLine[], region: Region,
+): number {
+  const grams = lines.reduce(
+    (sum, line) =&gt; sum + line.weightGrams * line.quantity,
+    0,
+  );
+  const kilos = Math.ceil(grams / 1000);
+  return kilos * RATE_PER_KG[region];
+}</pre>
+<p>Sekarang <code>region</code> wajib ada di setiap pesanan, juga yang dikirim mesin. Tambahkan <code>"region": "java"</code> ke pesanan uji di <code>ops/smoke-test.sh</code> dari <a href="18-rilis-dan-rollback.html#k-smoke">pelajaran 18</a>. Kalau tidak, staging menjawab 400 dan menolak setiap rilis.</p>
+
+<h3 id="k-jalankan">Menjalankan kodenya: jangan hanya membayangkan</h3>
+<p>Membaca menemukan sebagian. Menjalankan menemukan sisanya. Jalankan sendiri jika perubahan memengaruhi uang, data, atau tampilan, atau jika kamu tidak yakin.</p>
+<p>Ambil perubahannya ke laptopmu. GitHub menyediakan setiap pull request di alamat <code>pull/NOMOR/head</code>:</p>
+<pre>$ git fetch origin pull/214/head:pr-214
+$ git switch pr-214</pre>
+<p>Pastikan pekerjaanmu sendiri sudah di-commit sebelum berpindah. Kalau memakai GitHub CLI, <code>gh pr checkout 214</code> melakukan hal yang sama. Lihat ukurannya lewat <code>git diff main...pr-214 --stat</code>. Untuk bagian ongkirnya saja, hasil kami:</p>
+<pre> src/orders/create-order.ts  | 11 +++++++++--
+ src/orders/order-request.ts |  4 +++-
+ src/orders/shipping.test.ts | 28 ++++++++++++++++++++++++++++
+ src/orders/shipping.ts      | 18 ++++++++++++++++++
+ 4 files changed, 58 insertions(+), 3 deletions(-)</pre>
+<p>Tiga titik di <code>main...pr-214</code> berarti: hanya yang berubah di branch itu sejak berpisah dari <code>main</code>.</p>
+<p><b>Hati-hati.</b> Menjalankan branch berarti menjalankan kode orang di komputermu. Lihat dulu perubahan di <code>package.json</code>, karena <code>npm install</code> bisa ikut menjalankan skrip dari package yang dipasang. Pakai database latihan, bukan database toko.</p>
+<p>Lalu coba contoh yang kamu tulis dari spesifikasi. Kamu bisa mengikutinya. Buat folder baru, lalu simpan <code>shipping.ts</code> dari Kasus dan <code>shipping.test.ts</code> dari bagian <a href="#k-test">Test</a> di dalamnya:</p>
+<pre>cd ~
+mkdir latihan-review &amp;&amp; cd latihan-review
+pwd</pre>
+<p>Jika muncul "File exists", pakai nama lain, dan lanjutkan hanya jika <code>pwd</code> menampilkan folder yang baru. Tambahkan <code>try-shipping.ts</code>:</p>
+<pre>import { calculateShipping } from "./shipping.ts";
+
+const cases = [
+  ["1 spatula, Bali", 150, 1, "bali"],
+  ["1 wajan, Sumatra", 1_200, 1, "sumatra"],
+  ["2 panci, Kalimantan", 1_000, 2, "kalimantan"],
+  ["1 panci, Nusa Tenggara", 1_000, 1, "nusa_tenggara"],
+  ["1 set pisau (berat kosong), Papua", null, 1, "papua"],
+] as const;
+
+for (const [name, weightGrams, quantity, region] of cases) {
+  const fee = calculateShipping([{ weightGrams, quantity }], region);
+  console.log(name, fee);
+}</pre>
+<pre>docker run --rm -v "$PWD":/app -w /app \
+  node:24-alpine node try-shipping.ts</pre>
+<p>Hasilnya:</p>
+<pre>1 spatula, Bali 0
+1 wajan, Sumatra 8000
+2 panci, Kalimantan 36000
+1 panci, Nusa Tenggara 0
+1 set pisau (berat kosong), Papua 0</pre>
+<p>Lima contoh, satu yang benar. Yang benar persis contoh yang dicoba Dimas. Ganti <code>node try-shipping.ts</code> dengan <code>node --test</code> untuk menjalankan test-nya, lalu coba rusak hitungannya seperti tadi. Untuk selesai, hapus ketiga filenya dan foldernya:</p>
+<pre>rm shipping.ts shipping.test.ts try-shipping.ts
+cd .. &amp;&amp; rmdir latihan-review</pre>
+<p><code>rmdir</code> hanya menghapus folder kosong, jadi file lain tidak ikut terhapus.</p>
+
+<h3 id="k-komentar">Menulis komentar: jelas, sopan, dan tentang kodenya</h3>
+<p>Komentar yang baik menjawab tiga hal: <b>apa</b> masalahnya, <b>mengapa</b> itu masalah, dan <b>apa</b> langkah berikutnya. Bandingkan:</p>
+<div class="scroll"><table>
+<tr><th>Jangan</th><th>Lebih baik</th></tr>
+<tr><td>"Ini salah."</td><td>"150 gram ke Bali menghasilkan Rp0. A21 meminta pembulatan ke atas. Bisa pakai <code>Math.ceil</code>?"</td></tr>
+<tr><td>"Kamu tidak baca spesifikasi, ya?"</td><td>"Nusa Tenggara belum ada di daftar tarif. Menurut A20, tarifnya Rp30.000."</td></tr>
+<tr><td>"Kenapa pakai <code>any</code>?!"</td><td>"<code>any</code> membuat berat kosong tidak terdeteksi. Dengan <code>WeighedLine[]</code>, <code>npm run check</code> menemukannya."</td></tr>
+<tr><td>"Menurut saya kurang bagus."</td><td>"Saran: beri nama <code>shippingFee</code>, supaya jelas ini jumlah uang."</td></tr>
+</table></div>
+<ul>
+<li><b>Bicarakan kodenya, bukan orangnya.</b> "Kode ini membulatkan ke bawah", bukan "kamu salah membulatkan".</li>
+<li><b>Sertakan bukti</b>: contoh masukan, hasilnya, dan aturan yang dilanggar. Fakta lebih mudah diterima daripada pendapat.</li>
+<li><b>Bertanya jika tidak tahu</b>, dan tanyakan dengan jujur. "Apa yang terjadi kalau beratnya kosong?" sering membuat penulis menemukan sendiri masalahnya.</li>
+<li><b>Sebut yang baik.</b> "Tarif di satu tempat, jadi mudah diubah nanti." Orang belajar juga dari yang sudah benar.</li>
+<li><b>Satu masalah yang berulang cukup ditulis sekali</b>, lalu sebut tempat lainnya.</li>
+</ul>
+<p>Tulisan tidak membawa nada suara, jadi komentar pendek mudah terbaca marah. Baca ulang sebelum mengirim. Di GitHub, pilih <b>Start a review</b> agar semua komentarmu terkirim sekaligus. Penulis tidak menerima sepuluh pemberitahuan, dan kamu bisa menghapus komentar yang terjawab di baris berikutnya.</p>
+
+<h3 id="k-wajib">Wajib diubah atau hanya saran?</h3>
+<p>Penulis harus tahu mana yang menahan penggabungan. Tim memakai empat tanda di awal komentar:</p>
+<div class="scroll"><table>
+<tr><th>Tanda</th><th>Artinya</th><th>Boleh digabung tanpa itu?</th></tr>
+<tr><td><b>Wajib</b></td><td>Hasil salah, data rusak atau bocor, test tidak menjaga apa-apa, atau aturan tim dilanggar</td><td>Tidak</td></tr>
+<tr><td><b>Saran</b></td><td>Menurutmu lebih baik, tetapi yang sekarang juga benar</td><td>Ya. Penulis yang memutuskan.</td></tr>
+<tr><td><b>Pertanyaan</b></td><td>Kamu belum mengerti, atau aturannya belum jelas</td><td>Tidak sebelum dijawab</td></tr>
+<tr><td><b>Bagus</b></td><td>Hal yang layak ditiru</td><td>Ya</td></tr>
+</table></div>
+<p>Ini review-mu untuk pull request 214:</p>
+<ol>
+<li><b>Wajib:</b> 150 gram ke Bali menghasilkan Rp0. A21 meminta dibulatkan ke atas, jadi Rp8.000.</li>
+<li><b>Wajib:</b> Nusa Tenggara belum ada di tarif, dan <code>?? 0</code> membuatnya gratis tanpa error. Bisa pakai <code>Record&lt;Region, number&gt;</code>?</li>
+<li><b>Wajib:</b> berat yang kosong dihitung nol gram, padahal A22 mewajibkannya. Set pisau dapur belum ditimbang.</li>
+<li><b>Wajib:</b> ongkir diterima dari browser. Dengan <code>shipping_fee</code> -20000, spatula terjual Rp5.000.</li>
+<li><b>Wajib:</b> <code>console.log</code> menulis nama, HP, dan alamat pembeli ke log.</li>
+<li><b>Wajib:</b> semua test tetap hijau saat fungsinya diganti <code>return 0</code>, dan test paket ringan dilewati.</li>
+<li><b>Wajib:</b> file yang hanya dirapikan tolong dikeluarkan dari pull request ini.</li>
+<li><b>Pertanyaan:</b> ongkir hanya masuk ke total, tidak disimpan terpisah. Apakah keuangan perlu melihatnya?</li>
+<li><b>Saran:</b> ganti nama <code>shipping</code> menjadi <code>shippingFee</code>.</li>
+<li><b>Bagus:</b> semua tarif ada di satu tempat, jadi mudah diubah nanti.</li>
+</ol>
+<p>Di GitHub, review ditutup dengan salah satu dari tiga pilihan: <b>Comment</b> (masukan tanpa keputusan), <b>Approve</b> (siap digabung), atau <b>Request changes</b> (ada yang harus diperbaiki). Untuk 214, pilih <b>Request changes</b>. Kalau hanya tersisa saran, pilih <b>Approve</b> dan percayakan sisanya ke penulis.</p>
+<p><b>Request changes</b> hanya catatan sampai branch <code>main</code> dilindungi aturan yang mewajibkan review. Setelah aturan itu menyala, pull request tertahan sampai kamu sendiri menyetujuinya. Cara menyalakannya ada di <a href="22-ci-cd.html#k-lindungi">pelajaran 22</a>.</p>
+<p>Pertanyaan tentang keuangan tidak diselesaikan di sini. Jawabannya "ya", dan Sari membuat tiket sendiri untuk itu. Temuan yang benar tetapi di luar tujuan pull request menjadi tiket baru, bukan tambahan pekerjaan.</p>
+
+<h3 id="k-masukan">Menerima masukan: pahami dulu, lalu jawab</h3>
+<p>Sekarang dari kursi Dimas. Melihat tujuh "Wajib" sekaligus tidak menyenangkan. Komentar itu tentang kode, bukan tentang dirinya, dan setiap butirnya mencegah telepon dari Bu Ratna.</p>
+<ul>
+<li><b>Jawab setiap komentar.</b> "Diperbaiki di commit terbaru, ditambah test 1.001 gram" cukup. Tanpa jawaban, pemeriksa tidak tahu apakah kamu sudah membacanya.</li>
+<li><b>Kalau tidak mengerti, tanyakan.</b> Jangan mengubah kode hanya supaya komentarnya hilang.</li>
+<li><b>Kalau pemeriksa bingung, perbaiki kodenya</b>, bukan hanya menjawab di komentar. Pembaca berikutnya akan bingung di tempat yang sama, dan ia tidak membaca percakapan ini.</li>
+<li><b>Tidak setuju itu boleh, dengan alasan.</b> "Kalau dibulatkan per barang, tiga barang 600 gram menjadi 3 kg. A21 menjumlahkan dulu, jadi 2 kg. Apakah saya salah membaca?"</li>
+<li><b>Kirim perbaikan sebagai commit baru</b> selama review berlangsung, agar pemeriksa bisa melihat apa yang berubah sejak ia membaca.</li>
+</ul>
+<p>Kalau dua kali balasan belum selesai, bicaralah langsung sepuluh menit, lalu tulis hasilnya di pull request. Yang memutuskan: soal arti aturan, pemilik aturan lewat Sari. Soal gaya, aturan gaya tim. Kalau dua cara sama baiknya, pilihan penulis yang dipakai.</p>
+<p>Kalau sedang kesal, jangan langsung membalas. Berjalanlah sebentar. Komentar di pull request tersimpan bertahun-tahun.</p>
+
+<div class="quote"><b>Dimas <span>Developer</span></b>Tujuh butir itu semuanya benar. Yang paling mengganggu saya bukan salahnya, tetapi saya tidak bisa menjelaskan baris yang saya kirim sendiri.</div>
+
+<h3 id="k-ai">Memeriksa kode AI: yakin tidak berarti benar</h3>
+<p>Kode buatan AI diperiksa dengan urutan yang sama, tetapi kesalahannya punya pola sendiri. Kode manusia yang ragu biasanya terlihat ragu. Kode AI yang salah tetap rapi, bernama bagus, dan berkomentar meyakinkan. Kerapian tidak lagi menjadi tanda bahwa seseorang sudah memikirkannya.</p>
+<h4>Fungsi yang tidak ada</h4>
+<p>AI bisa menulis nama fungsi yang terdengar wajar, tetapi tidak pernah ada. Kami mengganti <code>Math.floor</code> dengan <code>Math.roundUp</code>. <code>npm run check</code> langsung menemukannya:</p>
+<pre>src/orders/shipping.ts(16,22): error TS2551: Property
+  'roundUp' does not exist on type 'Math'. Did you mean 'round'?</pre>
+<p>Tanpa pemeriksaan itu, Node.js tetap mau menyalakan programnya. Error <code>Math.roundUp is not a function</code> baru muncul saat ada pembeli yang memesan.</p>
+<p>Pemeriksaan tipe pun punya lubang. Kami menulis nama field yang tidak ada, <code>item.gramWeight || 0</code>. Karena <code>items</code> bertipe <code>any[]</code>, <code>npm run check</code> diam. Karena test-nya lemah, test juga tetap hijau. Semua ongkir menjadi nol.</p>
+<h4>Library yang tidak ada, atau yang berbahaya</h4>
+<p>Kalau <code>package.json</code> berubah, periksa setiap nama baru. AI bisa menyarankan package yang tidak ada. Kami mencoba satu nama yang terdengar masuk akal:</p>
+<pre>$ npm view ongkir-indonesia-js
+npm error code E404
+npm error 404 Not Found - GET https://registry.npmjs.org/ongkir-indonesia-js - Not found</pre>
+<p>Hasil 404 berarti saat itu tidak ada. <b>Kalau ada, belum tentu aman.</b> Orang jahat bisa mendaftarkan nama yang sering dikarang AI, lalu mengisinya dengan kode berbahaya. Ini disebut <b>slopsquatting</b>. Jadi jangan memasangnya hanya untuk mencoba. Lihat dulu:</p>
+<ul>
+<li>Apakah namanya persis sama dengan yang disebut di dokumentasi resminya? Satu huruf beda berarti package lain.</li>
+<li>Siapa pembuatnya, di mana kodenya, dan apakah masih dirawat? <code>npm view pg repository.url</code> menunjukkan alamat kodenya.</li>
+<li>Apa lisensinya, dan bolehkah dipakai toko?</li>
+<li>Apakah benar-benar perlu? Menghitung ongkir hanya butuh sepuluh baris.</li>
+</ul>
+<h4>Pola lain yang sering muncul</h4>
+<div class="scroll"><table>
+<tr><th>Pola</th><th>Contoh di 214</th><th>Cara menemukannya</th></tr>
+<tr><td>Kasus tepi diabaikan</td><td>Paket di bawah 1 kg</td><td>Tulis contoh dari spesifikasi sebelum membaca kode</td></tr>
+<tr><td>Masalah ditutup dengan nilai cadangan</td><td><code>?? 0</code> dan <code>|| 0</code></td><td>Cari <code>??</code>, <code>||</code>, dan <code>catch</code></td></tr>
+<tr><td>Test yang tidak menguji apa-apa</td><td><code>&gt;= 0</code>, atau membandingkan dengan diri sendiri</td><td>Rusak kodenya, lihat apakah ada yang merah</td></tr>
+<tr><td>Test gagal yang dihapus atau dilewati</td><td><code>test.skip</code></td><td>Cari <code>skip</code>, dan lihat baris yang dihapus di file test</td></tr>
+<tr><td>Mengerjakan yang tidak diminta</td><td>Belasan file ikut dirapikan</td><td>Bandingkan daftar file dengan tujuan di deskripsi</td></tr>
+<tr><td>Tidak tahu kebiasaan tim</td><td>Menerima ongkir dari browser, padahal harga selalu dihitung server</td><td>Bandingkan dengan kode serupa yang sudah ada</td></tr>
+</table></div>
+<p>AI juga bisa membantu sebagai pemeriksa tambahan. Beri aturan A20 dan A21, lalu minta ia mencari kasus yang belum diuji. Anggap jawabannya sebagai <b>dugaan</b>: jalankan setiap temuannya sebelum menulisnya sebagai komentar. "Tidak ada masalah" dari AI bukan persetujuan.</p>
+
+<h3 id="k-tanggung">Tanggung jawab: penulis adalah orang yang membuka pull request</h3>
+<p>"AI yang menulisnya" bukan jawaban. AI tidak menerima telepon dari Bu Ratna, dan tidak memperbaiki pesanan yang salah. <b>Siapa pun yang membuka pull request adalah penulisnya</b>, dari mana pun kodenya berasal: AI, internet, atau rekan lain.</p>
+<p>Sebelum meminta review, penulis harus bisa menjawab tiga pertanyaan:</p>
+<ol>
+<li>Bisakah saya menjelaskan setiap baris dengan kata-kata sendiri?</li>
+<li>Sudahkah saya menjalankannya, dengan contoh yang jawabannya saya hitung sendiri?</li>
+<li>Kalau ini rusak jam dua pagi, bisakah saya memperbaikinya?</li>
+</ol>
+<p>Kalau ada yang dijawab "tidak", belum waktunya meminta waktu orang lain. Mengirim kode yang belum kamu baca berarti memindahkan pekerjaanmu ke pemeriksa.</p>
+<p>Pemeriksa juga ikut bertanggung jawab. "Approve" berarti "saya sudah membaca, dan saya setuju ini masuk". Kalau kamu hanya membaca sebagian, katakan: "Saya memeriksa hitungannya, bukan tampilannya."</p>
+<p>Saat ada yang lolos, jangan mencari siapa yang salah. Tanyakan pemeriksaan apa yang seharusnya menangkapnya, lalu tambahkan. Dari Kasus ini, tim menambah test, tipe yang ketat, dan aturan gabung.</p>
+
+<h3 id="k-rahasia">Data rahasia: jangan dikirim ke AI</h3>
+<p>Apa yang kamu tempel ke alat AI terkirim ke komputer perusahaan lain. Isinya mungkin disimpan, dibaca orang di sana, atau dipakai melatih model, tergantung layanan dan pengaturannya. Setelah terkirim, kamu tidak bisa memastikan semuanya terhapus.</p>
+<div class="scroll"><table>
+<tr><th>Boleh</th><th>Ganti dulu</th><th>Jangan pernah</th></tr>
+<tr><td>Aturan yang tidak rahasia, pesan error tanpa data orang, struktur tabel yang memang boleh dibagikan</td><td>Contoh pesanan: pakai "Tika", <code>0000-0000-0003</code>, dan alamat karangan</td><td>Password, token, isi <code>.env</code>, dan private key</td></tr>
+<tr><td>Kode toko, <b>jika</b> perusahaan sudah menyetujui alatnya</td><td>Log: hapus nama, HP, alamat, email, dan token</td><td>Data pembeli, isi database, atau file backup</td></tr>
+</table></div>
+<ul>
+<li><b>Pakai alat dan akun yang disetujui perusahaan</b>, bukan akun pribadi. Bu Ratna dan Bayu yang memutuskan, setelah membaca syarat penyimpanan datanya.</li>
+<li><b>Alat yang bekerja di dalam folder proyek bisa membaca file sendiri</b>, termasuk <code>.env</code>. File itu tidak masuk Git, tetapi tetap ada di laptopmu. Atur agar alatnya tidak boleh membacanya, dan jangan simpan rahasia toko sungguhan di folder kerja.</li>
+<li><b>Tangkapan layar juga data.</b> Halaman admin memuat nama dan alamat.</li>
+</ul>
+<p><b>Terlanjur terkirim?</b> Ganti rahasianya saat itu juga, sama seperti <a href="02-git.html#k-rahasia">rahasia yang ter-commit</a>, lalu beri tahu Bayu. Untuk data pembeli, segera beri tahu Bu Ratna dan Bayu. Jangan menunggu sampai yakin ada akibatnya.</p>
+
+<h3 id="k-gabung">Kapan boleh digabung?</h3>
+<p>Tim menulis aturan gabung, supaya tidak dirundingkan ulang setiap kali:</p>
+<div class="scroll"><table>
+<tr><th>No</th><th>Aturan gabung</th></tr>
+<tr><td>1</td><td>Setiap perubahan ke <code>main</code> lewat pull request. Tidak ada push langsung.</td></tr>
+<tr><td>2</td><td>Satu pull request, satu tujuan, dengan target paling banyak 200 baris. Lebih dari itu, bicarakan dulu.</td></tr>
+<tr><td>3</td><td><code>npm run check</code> dan semua test lulus, tanpa test yang dilewati diam-diam.</td></tr>
+<tr><td>4</td><td>Disetujui satu orang selain penulis. AI tidak dihitung.</td></tr>
+<tr><td>5</td><td>Semua "Wajib" selesai, dan semua "Pertanyaan" terjawab.</td></tr>
+<tr><td>6</td><td>Kalau kodenya berubah sesudah disetujui, minta pemeriksa melihat lagi perubahannya.</td></tr>
+<tr><td>7</td><td>Penulis yang menggabungkan, lalu melihat hasilnya sesudah dirilis.</td></tr>
+<tr><td>8</td><td>Permintaan review dijawab paling lambat satu hari kerja.</td></tr>
+<tr><td>9</td><td>Rahasia dan data pembeli tidak masuk kode, log, komentar, atau alat AI.</td></tr>
+</table></div>
+<p>Aturan 8 sama pentingnya dengan yang lain. Kalau review lambat, orang mengumpulkan perubahan menjadi besar, dan yang besar makin lama diperiksa. Papan kerja di <a href="20-memecah-dan-memprioritaskan-pekerjaan.html">pelajaran 20</a> membatasi dua pekerjaan di kolom "Diperiksa". Kalau kolom itu penuh, membaca pekerjaan rekan didahulukan daripada memulai tiket baru. Kamu tidak perlu berhenti di tengah menulis kode. Cukup periksa saat jeda.</p>
+<p>Jangan menyetujui karena sungkan, karena penulisnya senior, atau karena sudah Jumat sore. Kalau kamu tidak mengerti bagian pembayaran, minta orang yang mengerti. Itu jauh lebih baik daripada "Approve" yang kosong. Sebaliknya, jangan menahan perubahan yang sudah benar demi selera.</p>
+<h4>Kalau production sedang rusak</h4>
+<p>Pulihkan dulu, biasanya dengan <a href="18-rilis-dan-rollback.html">mengembalikan versi sebelumnya</a>. Kalau harus memperbaiki kodenya, satu orang tetap membaca, tetapi hanya untuk dua hal: apakah ini memperbaiki gangguannya, dan apakah tidak merusak yang lain? Buat sekecil mungkin. Periksa ulang dengan lengkap sesudah toko pulih. "Harus rilis hari ini" bukan keadaan darurat.</p>
+<h4>Daftar periksa</h4>
+<p>Pakai ini saat memeriksa, dan juga sebelum meminta diperiksa:</p>
+<ul>
+<li><b>Tujuan</b>: satu tujuan, alasannya tertulis, dan tidak ada file yang tidak berhubungan.</li>
+<li><b>Perilaku</b>: dicocokkan dengan spesifikasi. Nol, kosong, batas, dan pilihan baru sudah dicoba.</li>
+<li><b>Data</b>: kosong tidak dianggap nol, data lama tetap benar, dan perubahan bisa dikembalikan.</li>
+<li><b>Keamanan</b>: uang dihitung server, isian dari luar diperiksa, dan tidak ada data pribadi atau rahasia di log dan kode.</li>
+<li><b>Test</b>: merah saat kodenya dirusak, dan tidak ada yang dilewati atau dihapus tanpa alasan.</li>
+<li><b>Kerapian</b>: nama jelas, tidak ada <code>any</code> atau sisa <code>console.log</code>.</li>
+<li><b>Kode AI</b>: setiap fungsi dan package memang ada, dan penulis bisa menjelaskan setiap baris.</li>
+<li><b>Dijalankan</b>: contoh yang jawabannya dihitung sendiri sudah dicoba.</li>
+</ul>
+
+<h3 id="k-hasil">Kembali ke Kasus: sebelum dan sesudah</h3>
+<p>Dimas menutup 214, dan mengerjakannya lagi sebagai empat pull request kecil. Kami menjalankan aplikasinya setelah nomor 221, dan memesan lewat <code>POST /orders</code>:</p>
+<div class="scroll"><table>
+<tr><th>Pesanan</th><th>214</th><th>221</th></tr>
+<tr><td>1 Spatula kayu, Bali</td><td>Rp25.000, ongkir Rp0</td><td>Rp33.000, ongkir Rp8.000</td></tr>
+<tr><td>Pesanan yang sama, browser mengirim ongkir -20000</td><td>Rp5.000</td><td>Rp33.000, kirimannya diabaikan</td></tr>
+<tr><td>1 Panci 20 cm, Nusa Tenggara</td><td>Rp120.000, ongkir Rp0</td><td>Rp150.000, ongkir Rp30.000</td></tr>
+<tr><td>1 Panci 20 cm, Jawa</td><td>Rp120.000</td><td>Rp120.000, sudah termasuk ongkir</td></tr>
+<tr><td>Data pembeli di log</td><td>Nama, HP, alamat</td><td>Tidak ada</td></tr>
+<tr><td>Test yang merah jika semua ongkir menjadi nol</td><td>0</td><td>5</td></tr>
+</table></div>
+<p class="note">Kolom 214 untuk Panci dihitung dari hasil <code>calculateShipping</code>, bukan dari pesanan sungguhan. Jawaban API kini juga memuat <code>shipping_fee</code>. Menambah field tidak merusak pemakai lama.</p>
+<p>Jawaban untuk tim: Sari bertanya siapa yang mencocokkan kode dengan aturan. Sekarang ada dua orang, penulis dan satu pemeriksa. Bayu bertanya siapa yang tahu lebih dulu. Untuk kesalahan seperti ini, kita. Bu Ratna membayar sekitar 30 menit per pull request, dan server tidak bertambah.</p>
+<p>Yang masih lemah: aturan 3 bergantung pada ingatan. Dimas harus ingat menjalankan test, dan kamu harus percaya bahwa ia melakukannya. Di <a href="22-ci-cd.html">CI/CD</a>, komputer yang menjalankannya untuk setiap pull request, dan <code>main</code> menolak yang belum disetujui.</p>
+<details class="ref"><summary>Rujukan bagian ini</summary><p class="note">Tujuan review, dan menyetujui kode yang jelas memperbaiki keadaan walau belum sempurna: <a href="https://google.github.io/eng-practices/review/reviewer/standard.html">Google, The Standard of Code Review</a>. Ukuran 100 dan 1.000 baris: <a href="https://google.github.io/eng-practices/review/developer/small-cls.html">Google, Small CLs</a>. Batas sekitar 200 baris, dan kebanyakan review dilakukan tepat satu orang: <a href="https://abseil.io/resources/swe-book/html/ch09.html">Software Engineering at Google, bab 9</a>. Isi deskripsi: <a href="https://google.github.io/eng-practices/review/developer/cl-descriptions.html">Writing good CL descriptions</a>. Tanda tingkat komentar: <a href="https://google.github.io/eng-practices/review/reviewer/comments.html">How to write code review comments</a>. Menjawab masukan: <a href="https://google.github.io/eng-practices/review/developer/handling-comments.html">How to handle reviewer comments</a>. Satu hari kerja: <a href="https://google.github.io/eng-practices/review/reviewer/speed.html">Speed of Code Reviews</a>. Keadaan darurat: <a href="https://google.github.io/eng-practices/review/emergencies.html">Emergencies</a>. Comment, Approve, dan Request changes: <a href="https://docs.github.com/en/pull-requests/reference/pull-request-reviews">GitHub, Pull request reviews</a>. Files changed, Start a review, dan kapan Request changes menahan penggabungan: <a href="https://docs.github.com/en/pull-requests/how-tos/review-pull-requests/reviewing-proposed-changes-in-a-pull-request">GitHub, Reviewing proposed changes</a>. Mengambil pull request ke laptop: <a href="https://docs.github.com/en/pull-requests/how-tos/review-pull-requests/checking-out-pull-requests-locally">GitHub, Checking out pull requests locally</a>. Fungsi dan package karangan, slopsquatting, dan test yang dilewati: <a href="https://docs.github.com/en/copilot/tutorials/review-ai-generated-code">GitHub, Review AI-generated code</a>. Data yang dikirim ke AI bisa terbuka: <a href="https://genai.owasp.org/llmrisk/llm022025-sensitive-information-disclosure/">OWASP, Sensitive Information Disclosure</a>. Melihat keterangan package: <a href="https://docs.npmjs.com/cli/v11/commands/npm-view">npm view</a>. Kelebihan dan beban pair programming: <a href="https://martinfowler.com/articles/on-pair-programming.html">On Pair Programming</a>.</p></details>
+</section>
+
+<section id="kuis"><h2>Kuis</h2>
+<script type="application/json">
+[
+["Mengapa test hijau tidak mencegah ongkir nol?",["Test-nya menerima angka yang salah","Test dijalankan di komputer yang salah","Node.js tidak bisa menguji uang"],0,"Test itu menerima angka apa pun yang tidak negatif, dan test yang penting dilewati."],
+["Tim punya tiga developer. Mengapa tidak memakai dua pemeriksa untuk semua perubahan?",["GitHub hanya mengizinkan satu pemeriksa","Dua pemeriksa pasti berbeda pendapat","Setiap perubahan menahan seluruh tim"],2,"Tiap pemeriksa juga mudah mengandalkan yang lain. Satu orang yang benar-benar membaca lebih baik. Orang kedua diminta jika perlu."],
+["Apa kelemahan review oleh AI saja?",["AI tidak bisa membaca kode TypeScript dan SQL","AI tidak tahu kesepakatan yang tidak ditulis","Hasilnya selalu lebih lambat dari manusia"],1,"AI berguna sebagai pembaca tambahan. Ia juga tidak bisa dimintai tanggung jawab, jadi persetujuan tetap dari orang."],
+["Kapan pair programming paling cocok?",["Untuk masalah sulit atau mengajari orang baru","Untuk mengganti satu kata di halaman","Untuk semua pekerjaan, setiap hari"],0,"Waktu dua orang terpakai sepanjang pekerjaan, jadi pakai saat hasilnya sepadan."],
+["Dimas membaca perubahannya sendiri dan tetap melewatkan Math.floor. Mengapa?",["Ia hanya membaca judul pull request-nya","Penulis membaca apa yang ia maksud","GitHub menyembunyikan baris itu"],1,"Yang ia maksud belum tentu yang tertulis. Membaca sendiri tetap berguna, tetapi orang lain tidak membawa anggapan yang sama."],
+["Apa tujuan code review?",["Menilai apakah penulisnya layak naik jabatan","Memastikan kodenya sempurna","Menemukan kesalahan selagi masih murah"],2,"Review juga membagi pengetahuan. Yang dinilai kodenya. Cukup jelas lebih baik daripada sebelumnya, tidak harus sempurna."],
+["Pull request berisi fitur ongkir dan 15 file yang hanya dirapikan. Apa yang sebaiknya diminta?",["Pisahkan yang dirapikan dari perubahan perilaku","Gabungkan saja, karena test-nya hijau","Tambahkan pemeriksa sampai semua file terbaca"],0,"Saat tercampur, pembaca sulit melihat baris mana yang mengubah hasil."],
+["Mengapa pull request 220 aman digabung walaupun fiturnya belum selesai?",["Karena isinya ditulis AI","Fungsinya sudah diuji dan belum dipanggil","Karena hanya dipakai untuk pesanan dari Jawa"],1,"Setiap potongan harus utuh: sesudah digabung, sistem tetap bekerja."],
+["Bagian deskripsi mana yang tidak bisa dibaca dari kodenya?",["Nama fungsi yang ditambahkan","Jumlah baris yang berubah","Alasan perubahan itu dibuat"],2,"Kode menunjukkan apa yang terjadi. Alasannya harus ditulis."],
+["Mana urutan memeriksa yang dianjurkan?",["Kerapian, test, keamanan, data, perilaku","Perilaku, data, keamanan, test, kerapian","Test, kerapian, perilaku, data, keamanan"],1,"Mulai dari yang paling mahal jika salah."],
+["Mengapa menulis contoh dari spesifikasi sebelum membaca kode?",["Agar tidak ikut percaya pada anggapan di kode","Agar jumlah komentar lebih banyak","Karena kode tidak boleh dibaca lebih dulu"],0,"Jawaban yang benar harus datang dari aturan, bukan dari kode yang sedang diperiksa."],
+["Mengapa \"?? 0\" di hitungan uang mencurigakan?",["Tanda itu ditolak pemeriksaan tipe TypeScript","Membuat hitungan lebih lambat","Wilayah yang terlupa menjadi gratis"],2,"Tidak ada error, jadi tidak ada yang tahu. Untuk uang, berhenti dengan error lebih baik daripada diam-diam memakai nol."],
+["Berat Set pisau dapur kosong di database. Apa artinya?",["Beratnya nol gram","Beratnya belum diketahui","Produknya sudah dihapus"],1,"Kosong berbeda dari nol. Karena itu berat diwajibkan sebelum ongkir dihitung."],
+["Server memakai shipping_fee yang dikirim browser. Apa akibatnya?",["Pembeli bisa menentukan ongkirnya sendiri","Halaman menjadi lebih lambat","Ongkir dihitung dua kali, di browser dan server"],0,"Di uji, ongkir negatif membuat spatula Rp25.000 terjual Rp5.000. Uang selalu dihitung server."],
+["Mengapa console.log(\"hitung ongkir\", order) harus dihapus?",["Log hanya boleh berisi angka","Perintah itu menggagalkan setiap pesanan","Data pembeli ikut tersimpan di log"],2,"Nama, HP, dan alamat ikut tercatat, padahal log dibaca banyak orang dan disimpan lama."],
+["Cara tercepat membuktikan bahwa test menjaga hitungan ongkir?",["Rusak hitungannya, lalu lihat hasil test","Pastikan semua test lulus dan tidak ada error","Jalankan test lima kali berturut-turut"],0,"Test yang menjaga hitungan akan merah. Di pull request 214, seluruh hitungan diganti return 0 dan tidak ada yang merah."],
+["Hasil test menampilkan \"fail 0\" dan \"skipped 1\". Apa langkahmu?",["Setujui, karena tidak ada yang gagal","Cari test yang dilewati dan alasannya","Jalankan ulang sampai angka skipped menjadi nol"],1,"Test yang dilewati tidak merah. Di Kasus, itulah test yang akan menemukan bug-nya."],
+["Apa untungnya mengganti any[] dengan WeighedLine[]?",["File menjadi lebih kecil","Kode berjalan lebih cepat saat menghitung","Pemeriksaan tipe menemukan berat kosong"],2,"any mematikan pemeriksaan. Tipe yang benar membuat mesin menemukan kesalahan sejenis."],
+["Siapa yang sebaiknya memeriksa spasi dan tanda kutip?",["Alat perapi otomatis","Pemeriksa yang paling teliti","Penulis, dengan mata"],0,"Perhatian manusia lebih berguna untuk perilaku, data, dan keamanan."],
+["Apa yang dilihat dulu sebelum menjalankan branch orang lain di laptopmu?",["Jumlah komentarnya","Perubahan di package.json","Warna tema editornya"],1,"npm install bisa menjalankan skrip dari package baru."],
+["Komentar mana yang paling menolong?",["\"Kamu tidak teliti, ya?\"","\"Menurut saya hitungan ini kurang bagus, tolong diperbaiki.\"","\"150 gram ke Bali jadi Rp0. A21 minta dibulatkan ke atas.\""],2,"Komentar itu menyebut contoh, hasil, dan aturannya, tanpa menilai orangnya."],
+["Kamu lebih suka nama variabel lain, tetapi yang sekarang juga jelas. Tanda apa yang dipakai?",["Saran","Wajib","Request changes"],0,"Penulis boleh memutuskan. Hal seperti ini tidak menahan penggabungan."],
+["Temuanmu benar, tetapi di luar tujuan pull request. Apa yang dilakukan?",["Minta dikerjakan sekarang juga","Buat tiket baru","Diamkan agar tidak mengganggu"],1,"Pull request tetap kecil, dan temuannya tidak hilang."],
+["Pemeriksa tidak mengerti satu bagian kodemu. Apa tanggapan pertama yang terbaik?",["Jelaskan panjang di komentar pull request","Minta pemeriksa lain","Perjelas kodenya"],2,"Pembaca berikutnya tidak akan membaca percakapan di pull request."],
+["Kamu tidak setuju dengan sebuah komentar. Apa yang dilakukan?",["Ubah saja supaya komentarnya cepat hilang","Jelaskan alasanmu dan minta tanggapan","Gabungkan, lalu jawab komentarnya belakangan"],1,"Tidak setuju itu boleh. Tanyakan juga apakah ada yang terlewat olehmu. Alasan dan aturanlah yang menentukan."],
+["AI menulis Math.roundUp, yang tidak ada. Apa yang paling cepat menemukannya?",["Pemeriksaan tipe dengan npm run check","Membaca deskripsi pull request-nya","Menunggu laporan pembeli"],0,"Node.js tetap menyala, dan error-nya baru muncul saat fungsi itu dipanggil."],
+["npm view menemukan package yang disarankan AI. Apa kesimpulannya?",["Aman dipasang, karena sudah terdaftar","Package itu pasti buatan AI","Belum tentu aman, periksa pembuat dan kodenya"],2,"Nama yang sering dikarang AI bisa didaftarkan orang jahat."],
+["Kode dari AI yang kamu kirim membuat pesanan salah. Siapa penulisnya?",["Perusahaan pembuat AI","Kamu, yang membuka pull request","Pemeriksa yang menyetujui"],1,"Asal kodenya tidak mengubah tanggung jawab. Pemeriksa ikut bertanggung jawab atas persetujuannya."],
+["Kamu ingin bantuan AI membaca log error. Apa yang dilakukan dulu?",["Hapus nama, HP, alamat, dan token dari log","Tempel seluruh log supaya lengkap","Pakai akun pribadi agar tidak tercatat"],0,"Yang terkirim tidak bisa dipastikan terhapus. Pakai juga alat yang disetujui perusahaan."],
+["Isi .env terlanjur ditempel ke alat AI. Apa langkah pertama?",["Hapus percakapannya, lalu lanjutkan","Tunggu apakah ada yang aneh","Ganti rahasianya, lalu beri tahu Bayu"],2,"Menghapus percakapan tidak membuktikan rahasianya hilang."],
+["Setelah disetujui, Dimas mengubah hitungan ongkir. Bolehkah langsung digabung?",["Boleh, persetujuannya sudah ada","Tidak, pemeriksa harus melihat perubahan barunya","Boleh, asal perubahannya di bawah 200 baris"],1,"Persetujuan berlaku untuk kode yang dibaca, bukan untuk kode sesudahnya."],
+["Hanya tersisa dua saran kecil, dan hasilnya sudah benar. Keputusan apa yang tepat?",["Approve","Request changes","Tutup pull request-nya"],0,"Kode yang jelas memperbaiki keadaan tidak perlu menunggu sempurna."],
+["Production rusak dan harus diperbaiki cepat. Bagaimana review-nya?",["Dilewati seluruhnya, karena toko harus segera pulih","Tetap lengkap selama satu hari kerja","Satu orang tetap membaca sebelum dirilis"],2,"Yang dipastikan dulu: gangguannya selesai, dan tidak ada yang lain ikut rusak. Pemeriksaan lengkap menyusul sesudah toko pulih."],
+["Ulangan pelajaran 2: Bagaimana mengirim perbaikan ke pull request yang sudah dibuka?",["Buka pull request baru untuk setiap perbaikan","Buat commit di branch yang sama, lalu git push","Kirim langsung ke main"],1,"Pull request mengikuti branch-nya, jadi ikut diperbarui."],
+["Ulangan pelajaran 2: Password ter-commit di pull request. Cukupkah menghapusnya di commit berikutnya?",["Tidak, password-nya harus diganti","Cukup, karena file terbarunya bersih","Cukup, asal belum digabung"],0,"Riwayat tetap menyimpan versi lama, jadi isinya masih bisa dibaca."],
+["Ulangan pelajaran 14: Dari mana angka yang diharapkan di sebuah test berasal?",["Dari hasil menjalankan kodenya","Dari perkiraan pemeriksa","Dari spesifikasi atau hitungan tangan"],2,"Kalau disalin dari kode, test dan kodenya salah bersama. Itu yang terjadi pada test \"hasilnya selalu sama\"."],
+["Ulangan pelajaran 14: Batasnya 1 kg. Contoh mana yang paling mungkin menemukan pembulatan yang salah?",["2.000 gram","1.001 gram","5.000 gram"],1,"Tepat sesudah batas, floor memberi 1 kg dan ceil memberi 2 kg."]
+]
+</script>
+</section>
+
+<section id="sumber"><h2>Sumber dan lanjutan</h2>
+<p>Mulai dari <a href="https://google.github.io/eng-practices/review/reviewer/looking-for.html">Google, What to look for in a code review</a>, daftar hal yang diperiksa beserta alasannya. Lanjutkan ke <a href="https://google.github.io/eng-practices/review/developer/small-cls.html">Small CLs</a> untuk cara memecah perubahan. "CL" di sana sama dengan pull request. Untuk kode AI, baca daftar periksa di <a href="https://docs.github.com/en/copilot/tutorials/review-ai-generated-code">GitHub, Review AI-generated code</a>. Halaman itu juga mempromosikan produk GitHub, jadi ambil daftarnya saja. Semuanya gratis dan berbahasa Inggris.</p>
+<p>Daftar periksa halaman ini diringkas di Lembar Ringkasan <a href="../sheets/11-periksa-sebelum-digabung.html">Periksa sebelum digabung</a>.</p>
+<p>Pelajaran berikutnya, <a href="22-ci-cd.html">CI/CD</a>, membuat komputer menjalankan pemeriksaan untuk setiap pull request, setelah beberapa developer saling merusak hasil kerja.</p>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+<nav class="pager" aria-label="Pindah pelajaran">
+<a href="20-memecah-dan-memprioritaskan-pekerjaan.html"><span>Sebelumnya</span>20. Memecah dan memprioritaskan pekerjaan</a>
+<a href="22-ci-cd.html"><span>Berikutnya</span>22. CI/CD</a>
+</nav>
+</div>
+</article>
+</body>
+</html>

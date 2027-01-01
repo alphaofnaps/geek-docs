@@ -1,6 +1,6 @@
 # Materi Belajar Perusahaan
 
-Kursus satu jalur bagi pemula tentang pekerjaan developer, system analyst, dan DevOps, diceritakan lewat satu toko online fiktif yang tumbuh dari toko kecil menjadi penjual nasional.
+Koleksi kursus bagi pemula tentang pekerjaan developer, system analyst, dan DevOps. Setiap kursus punya jalur dan cerita fiktifnya sendiri.
 
 ## Language
 
@@ -8,9 +8,13 @@ Kursus satu jalur bagi pemula tentang pekerjaan developer, system analyst, dan D
 Pemula dewasa atau mahasiswa yang belajar mandiri dari nol, dengan pemilik kursus sebagai pendamping.
 _Avoid_: User, peserta, siswa
 
+**Kursus**:
+Satu bahan belajar mandiri di dalam koleksi, dengan satu jalur dan satu cerita sendiri.
+_Avoid_: Buku, seri, kelas
+
 **Jalur**:
-Satu-satunya urutan pelajaran cerita utama yang ditempuh semua murid, apa pun peran yang mereka minati.
-_Avoid_: Track, kelas, kursus per peran
+Satu-satunya urutan pelajaran cerita utama di sebuah kursus, yang ditempuh semua murid kursus itu.
+_Avoid_: Track, kelas
 
 **Babak**:
 Satu tahap pertumbuhan perusahaan dalam cerita, yang mengelompokkan sejumlah pelajaran.
@@ -29,7 +33,7 @@ Alat di setiap pelajaran yang menjalankan garis penunjuk di bawah kata, penggant
 _Avoid_: Pacer, mode cepat, skimming
 
 **Sudut Dapur**:
-Toko online fiktif penjual perlengkapan rumah dan dapur yang menjadi latar seluruh cerita.
+Toko online fiktif penjual perlengkapan rumah dan dapur yang menjadi latar kursus pertama.
 _Avoid_: Perusahaan X, klien, startup
 
 **Tokoh**:

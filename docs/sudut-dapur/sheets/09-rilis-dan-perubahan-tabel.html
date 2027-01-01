@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rilis dan perubahan tabel · Lembar Ringkasan</title>
+<link rel="stylesheet" href="../../assets/site.css">
+<script src="../../assets/site.js"></script>
+</head>
+<body class="sheet">
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Lembar Ringkasan · Dari pelajaran <a href="../lessons/18-rilis-dan-rollback.html">18. Rilis dan rollback</a>, <a href="../lessons/22-ci-cd.html">22. CI/CD</a>, <a href="../lessons/23-mengubah-struktur-tabel.html">23. Mengubah struktur tabel</a></div>
+<h1>Rilis dan perubahan tabel</h1>
+<p class="meta">Dipakai sebelum rilis (tahap 1), saat rilis (2), sesudahnya (3-5), dan saat tabel berubah (6-8). Jalankan perintah di server, di folder <code>/srv/toko</code>, kecuali disebut lain. Ganti nomor versinya. Klik judul bagian untuk membuka penjelasannya.</p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="siap"><h2><span class="number">1.</span> <a href="../lessons/18-rilis-dan-rollback.html#k-daftar">Siapkan rilis</a></h2>
+<ul class="checklist">
+<li>Isinya sedikit, <code>main</code> hijau, dan versinya <a href="../lessons/22-ci-cd.html#k-staging">lulus staging</a>. Jika tabel berubah, kerjakan tahap 6-8 dulu.</li>
+<li>Nama baru di <code>.env.example</code> <a href="../lessons/18-rilis-dan-rollback.html#k-konfigurasi">sudah diisi</a> di <code>.env</code> staging dan production, sebelum digabung.</li>
+<li><a href="../lessons/18-rilis-dan-rollback.html#k-waktu">Waktunya tepat</a>: Selasa sampai Kamis pagi, bukan menjelang promo, dan kamu bisa menunggui satu jam.</li>
+<li><a href="../lessons/18-rilis-dan-rollback.html#k-kabar">Catatan rilis</a> menyebut perubahan, konfigurasi baru, perubahan tabel, dan versi tujuan mundur. Tim sudah dikabari.</li>
+<li>Dengan <a href="../lessons/27-load-balancer.html#k-susunan">dua server aplikasi</a>: rilis dan migrasi dari <code>app-1</code>, perintah <code>db</code> di <code>db-1</code>, dan alamat <code>127.0.0.1:3000</code> menjadi <code>10.0.0.10:3000</code>.</li>
+</ul>
+<table class="commands">
+<tr><td><code>tail -3 releases.log</code></td><td>Lihat versi yang berjalan dan versi sebelumnya</td></tr>
+<tr><td><code>sudo docker image ls toko-app</code></td><td>Pastikan image <a href="../lessons/18-rilis-dan-rollback.html#k-rawat">versi sebelumnya</a> masih ada<span class="warning"><b>Hati-hati:</b> <code>docker image prune -a</code> menghapus jalan mundurmu.</span></td></tr>
+</table>
+</section>
+
+<section id="rilis"><h2><span class="number">2.</span> <a href="../lessons/22-ci-cd.html#k-production">Rilis ke production</a></h2>
+<ul class="checklist">
+<li>Di GitHub, buka Actions, pilih Production, tekan "Run workflow", lalu isi versi yang lulus staging.</li>
+<li>Skrip di server <a href="../lessons/23-mengubah-struktur-tabel.html#k-pipeline">mengubah tabel dulu</a>, mengganti aplikasi, lalu menjalankan smoke test. Jika gagal, aplikasi kembali sendiri ke versi lama, tetapi tabelnya tidak.</li>
+</ul>
+<table class="commands">
+<tr><td><code>sudo ./release.sh 1.4.63</code></td><td><a href="../lessons/22-ci-cd.html#k-rollback">Jika GitHub mati</a>: rilis dari server. Image-nya harus sudah ada di sana</td></tr>
+</table>
+</section>
+
+<section id="periksa"><h2><span class="number">3.</span> <a href="../lessons/18-rilis-dan-rollback.html#k-smoke">Periksa sesudahnya</a></h2>
+<ul class="checklist">
+<li>Pesan satu barang lewat halaman toko dengan nama "Uji rilis", lalu minta pesanan itu dibatalkan di halaman admin.</li>
+<li>Setelah satu jam, lihat di halaman admin apakah pesanan baru tetap masuk. Kabari tim bahwa rilis selesai.</li>
+</ul>
+<table class="commands">
+<tr><td><code>sudo docker compose logs -f app</code></td><td><a href="../lessons/18-rilis-dan-rollback.html#k-waktu">Tunggui log</a> selama 15 menit pertama</td></tr>
+<tr><td><code>./smoke-test.sh http://127.0.0.1:3000</code></td><td>Periksa ulang tanpa membuat pesanan. Pesanan lengkap hanya dicoba di staging, dengan <code>--order</code></td></tr>
+</table>
+</section>
+
+<section id="putuskan"><h2><span class="number">4.</span> <a href="../lessons/18-rilis-dan-rollback.html#k-rollback">Putuskan: mundur atau maju</a></h2>
+<ul class="checklist">
+<li>Mundur sekarang jika pembeli tidak bisa memesan, total atau stok salah, atau data pembeli terlihat orang lain.</li>
+<li>Mundur jika error baru di log belum jelas dalam 10 menit. Salah ketik cukup diperbaiki di versi berikutnya.</li>
+<li><a href="../lessons/18-rilis-dan-rollback.html#k-maju">Perbaiki maju</a> jika versi lama tidak cocok lagi dengan tabelnya, atau mundur membuka lagi celah keamanan.</li>
+</ul>
+</section>
+
+<section id="mundur"><h2><span class="number">5.</span> <a href="../lessons/22-ci-cd.html#k-rollback">Rollback</a></h2>
+<table class="commands">
+<tr><td><code>sudo docker compose logs app &gt; ~/log-1.4.63.txt</code></td><td>Simpan log dulu. Log ikut hilang saat container diganti</td></tr>
+<tr><td><code>sudo ./release.sh 1.4.60</code></td><td>Jika GitHub mati: kembali ke versi sebelumnya dari server</td></tr>
+</table>
+<ul class="checklist">
+<li>Jalankan lagi workflow Production dengan nomor versi sebelumnya. <a href="../lessons/23-mengubah-struktur-tabel.html#k-pipeline">Tabel tidak ikut mundur</a>.</li>
+<li>Buat satu pesanan "Uji rilis". Laporan "berhasil" <a href="../lessons/23-mengubah-struktur-tabel.html#k-coba">belum membuktikan</a> bahwa orang bisa memesan.</li>
+<li>Cari <a href="../lessons/18-rilis-dan-rollback.html#k-rollback">pesanan yang telanjur tersimpan</a>, lalu batalkan yang ganda lewat halaman admin.<span class="warning"><b>Hati-hati:</b> Jangan menghapus barisnya di database.</span></li>
+<li>Batalkan kodenya dengan <code>git revert</code> lewat pull request. Jika tidak, rilis berikutnya merusak lagi.</li>
+<li>Biarkan <a href="../lessons/23-mengubah-struktur-tabel.html#k-maju">kolom yang baru ditambahkan</a>. Kabari tim: keadaan sekarang, dampaknya, dan yang masih dikerjakan.</li>
+</ul>
+</section>
+
+<section id="tulis"><h2><span class="number">6.</span> <a href="../lessons/23-mengubah-struktur-tabel.html#k-file">Tulis perubahan tabel</a></h2>
+<ul class="checklist">
+<li>Pastikan <a href="../lessons/23-mengubah-struktur-tabel.html#k-dua">versi yang sekarang berjalan</a> tetap bisa membaca dan menulis sesudahnya. Kolom yang boleh kosong dan tabel baru aman. Mengganti nama, menghapus, dan mewajibkan isi belum tentu.</li>
+<li>Buat <code>db/migrations/<wbr>NNNN_kata_kerja_objek.sql</code> dengan nomor terbesar. Satu perubahan per file. Jangan mengubah file yang sudah digabung, atau mengetik perubahannya langsung di database.</li>
+<li>Wajibkan isi kolom dalam <a href="../lessons/23-mengubah-struktur-tabel.html#k-notnull">tiga file</a>: <code>CHECK</code> dengan <code>NOT VALID</code>, lalu <code>VALIDATE CONSTRAINT</code>, lalu <code>SET NOT NULL</code>.</li>
+</ul>
+<table class="commands">
+<tr><td><code>ALTER TABLE orders ADD COLUMN shipping_region text;</code></td><td><a href="../lessons/23-mengubah-struktur-tabel.html#k-tambah">Tambah kolom</a>. Kosong berarti belum tahu</td></tr>
+<tr><td><code>CREATE INDEX CONCURRENTLY orders_created_at_idx ON orders (created_at);</code></td><td><a href="../lessons/23-mengubah-struktur-tabel.html#k-index">Index</a> tanpa menahan pesanan. Baris pertama filenya <code>-- no-transaction</code>, dan isinya satu perintah saja</td></tr>
+</table>
+</section>
+
+<section id="ganti"><h2><span class="number">7.</span> <a href="../lessons/23-mengubah-struktur-tabel.html#k-ganti">Ganti nama kolom dalam empat rilis</a></h2>
+<ul class="checklist">
+<li>Rilis A: tambah kolom baru. Kode menulis keduanya dan membaca yang lama. Buat juga tiket untuk menghapus yang lama.</li>
+<li><a href="../lessons/23-mengubah-struktur-tabel.html#k-salin">Salin isi lama</a> per 5.000 baris dengan skrip, sampai jumlah yang berbeda nol.</li>
+<li>Rilis B: wajibkan isi kolom baru. Kode membaca yang baru, tetapi tetap menulis keduanya.</li>
+<li>Rilis C: longgarkan yang lama dengan <code>DROP NOT NULL</code>. Kode hanya menulis yang baru. Mulai di sini, mundur hanya boleh satu langkah.</li>
+<li>Rilis D: <a href="../lessons/23-mengubah-struktur-tabel.html#k-hapus">hapus yang lama</a> setelah dua minggu, setelah pemakai lain seperti laporan ditanya, dan <a href="../lessons/23-mengubah-struktur-tabel.html#k-backup">backup</a> baru selesai.</li>
+</ul>
+<table class="commands">
+<tr><td><code>sudo docker compose exec db psql -U postgres -d toko</code></td><td>Masuk ke database untuk menjalankan <code>SELECT</code> di lembar ini. Keluar dengan <code>\q</code></td></tr>
+<tr><td><code>SELECT count(*) FROM orders WHERE shipping_region IS DISTINCT FROM region;</code></td><td>Hitung yang berbeda. Harus nol sebelum rilis B</td></tr>
+<tr><td><code>sudo /usr/local/sbin/backup-toko.sh</code></td><td>Backup tepat sebelum isi dihapus atau ditimpa</td></tr>
+<tr><td><code>ALTER TABLE orders DROP COLUMN region;</code></td><td>File migrasi rilis D, sendirian<span class="warning"><b>Hati-hati:</b> Isinya hanya bisa kembali dari backup.</span></td></tr>
+</table>
+</section>
+
+<section id="uji"><h2><span class="number">8.</span> <a href="../lessons/23-mengubah-struktur-tabel.html#k-coba">Uji perubahan tabel</a></h2>
+<ul class="checklist">
+<li>Di staging, setelah lulus: mundur satu versi dengan <code>release.sh</code>, buat pesanan, lalu maju lagi.</li>
+<li>Di server, pada jam sepi: <a href="../lessons/23-mengubah-struktur-tabel.html#k-coba">pulihkan backup</a> ke <code>toko_try</code> dan jalankan migrasi di sana. Kunci ketat lebih dari satu detik perlu dipecah.<span class="warning"><b>Hati-hati:</b> Isinya data pembeli. Jangan bawa ke staging atau laptop.</span></li>
+</ul>
+<table class="commands">
+<tr><td><code>./smoke-test.sh http://127.0.0.1:4000 --order</code></td><td>Di <code>/srv/toko-staging</code>, saat versi lama berjalan: pesanan lengkap harus OK</td></tr>
+<tr><td><code>APP_VERSION=1.4.72 MIGRATION_DATABASE=toko_try docker compose run --rm migrate</code></td><td>Sebagai root di <code>/srv/toko</code>: coba migrasi pada salinan, dan catat lamanya</td></tr>
+<tr><td><code>docker compose exec -T db dropdb -U postgres toko_try</code></td><td>Hapus salinannya<span class="warning"><b>Hati-hati:</b> Baca namanya dulu: <code>toko_try</code>, bukan <code>toko</code>.</span></td></tr>
+</table>
+</section>
+
+<section id="gagal"><h2><span class="number">9.</span> <a href="../lessons/23-mengubah-struktur-tabel.html#k-maju">Jika rilis atau migrasi gagal</a></h2>
+<table class="commands">
+<tr><td><samp>1.4.63 belum lulus staging</samp></td><td><a href="../lessons/22-ci-cd.html#k-staging">Rilis ke staging dulu</a>, atau periksa nomornya</td></tr>
+<tr><td><samp>required variable CHAT_URL is missing a value</samp></td><td>Isi <a href="../lessons/18-rilis-dan-rollback.html#k-konfigurasi">nama itu</a> di <code>.env</code>, lalu ulangi</td></tr>
+<tr><td><samp>TUNGGU ..., tabel sedang dipakai</samp></td><td><a href="../lessons/23-mengubah-struktur-tabel.html#k-kunci">Migrasi menunggu kunci</a>. Dicoba sampai lima kali</td></tr>
+<tr><td><code>SELECT pid, pg_blocking_pids(pid), left(query, 44) FROM pg_stat_activity WHERE wait_event_type = 'Lock';</code></td><td>Ulangi selagi migrasi menunggu, sampai terlihat siapa yang menahan. Sering kali <code>psql</code> yang lupa ditutup</td></tr>
+<tr><td><samp>migrasi 1.4.63 GAGAL, 1.4.60 tetap berjalan</samp></td><td>Toko aman. Baca sebabnya di atas baris itu, <a href="../lessons/23-mengubah-struktur-tabel.html#k-maju">perbaiki</a>, lalu rilis lagi</td></tr>
+<tr><td><samp>sudah dijalankan, tetapi isinya berubah</samp></td><td><a href="../lessons/23-mengubah-struktur-tabel.html#k-file">Kembalikan isi file itu</a>, dan tulis perubahannya di file baru</td></tr>
+<tr><td><code>SELECT indexrelid::regclass FROM pg_index WHERE NOT indisvalid;</code></td><td>Cari <a href="../lessons/23-mengubah-struktur-tabel.html#k-index">index yang gagal dibuat</a></td></tr>
+<tr><td><code>DROP INDEX CONCURRENTLY orders_created_at_idx;</code></td><td>Di <code>psql</code>: hapus index itu, bereskan sebabnya, lalu ulangi migrasi</td></tr>
+</table>
+<ul class="checklist">
+<li>Migrasi berhasil tetapi keliru: tulis file baru, bukan pembalik. Isi terhapus: <a href="../lessons/23-mengubah-struktur-tabel.html#k-backup">ambil dari backup</a>, kolom itu saja.</li>
+</ul>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+</div>
+</article>
+</body>
+</html>

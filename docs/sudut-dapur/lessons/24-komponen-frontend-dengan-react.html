@@ -1,0 +1,1415 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>24. Komponen frontend dengan React: satu keranjang, satu angka</title>
+<link rel="stylesheet" href="../../assets/site.css">
+<script src="../../assets/site.js"></script>
+</head>
+<body>
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Babak 2: Toko ramai · Pelajaran 24 · Peran Utama: Developer</div>
+<h1>Komponen frontend dengan React: satu keranjang, satu angka</h1>
+<p class="meta">Buka lagi bila perlu: <a href="13-halaman-web-interaktif.html">13. Halaman web interaktif</a></p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="kasus"><h2>Kasus</h2>
+<p>Tahun ke-3. Sejak pelajaran 13, toko sudah punya keranjang: katalog punya tombol "Tambah", dan bagian atas setiap halaman menampilkan jumlah barangnya. Wulan memasukkan 1 Panci 20 cm dan 2 Spatula kayu, lalu membuka checkout dan mengurangi spatula menjadi 1. Checkout menulis "2 barang". Bagian atas halaman tetap menulis "Keranjang (3)". Wulan ragu, tidak jadi menekan "Pesan", dan bertanya lewat chat.</p>
+<ul class="talk">
+<li><b>Sari</b><span>Hari ini ada 14 chat seperti itu. Pertanyaannya sama: "Saya bayar dua atau tiga?"</span></li>
+<li><b>Dimas</b><span>Ini bug keranjang ketiga bulan ini. Kita tulis ulang seluruh toko memakai React.</span></li>
+<li><b>Bu Ratna</b><span>Seluruh toko? Berapa biayanya?</span></li>
+<li><b>Bayu</b><span>Kalau skrip React gagal dimuat, apakah orang masih bisa memesan?</span></li>
+</ul>
+<p>Ini bagian penting dari kode lamanya. Cari baris yang hilang:</p>
+<pre>// catalog.ts: tombol "Tambah" ditekan
+saveCart(cart);
+badgeCount += 1;
+localStorage.setItem("cart-count", String(badgeCount));
+showBadge();      // Keranjang (3)
+
+// checkout.ts: jumlah barang diubah
+line.quantity = Number(select.value);
+saveCart(cart);
+showCheckout();   // 2 barang</pre>
+<p>Kode kedua lupa mengubah <code>badgeCount</code>. Namun, lupa itu hanya akibat. Penyebabnya: jumlah barang disimpan <b>dua kali</b>, di <code>cart</code> dan di <code>cart-count</code>.</p>
+<p class="note"><b>14 chat</b> dan jumlah bug per bulan adalah estimasi cerita.</p>
+</section>
+
+<section id="pilihan"><h2>Pilihan yang tersedia</h2>
+<p>Pertanyaannya: siapa yang menjaga semua tulisan di layar tetap cocok dengan isi keranjang? Ini pilihan yang biasa dipertimbangkan, dari yang paling sedikit biaya dan pekerjaannya. Baris hijau adalah pilihan ideal untuk kasus ini.</p>
+<div class="scroll"><table>
+<tr><th>Pilihan</th><th>Alasan dipilih</th><th>Konsekuensi</th><th>Di kasus ini</th></tr>
+<tr><td><b>Menyamakan angka dengan kode manual</b></td><td>Selesai dalam beberapa jam, tanpa library</td><td>Setiap kode yang mengubah keranjang harus ingat memperbarui semua tulisan</td><td>Dicoba pertama</td></tr>
+<tr><td><b>Memuat ulang halaman setiap kali keranjang berubah</b></td><td>Semua tulisan dibuat ulang dari data yang sama</td><td>Pembeli menunggu setelah setiap perubahan, dan posisi gulirnya bisa hilang</td><td>Dicoba juga. Terasa lambat di HP.</td></tr>
+<tr class="ideal"><td><b>React untuk bagian keranjang dan checkout saja</b></td><td>Tampilan selalu dihitung dari satu data. Katalog tetap HTML dari server.</td><td>Unduhan bertambah 71 KB, ada langkah build baru, dan tim harus belajar React</td><td><b>Pilihan ideal</b>: sekitar lima hari kerja, tagihan server tidak naik</td></tr>
+<tr><td><b>Seluruh toko sebagai aplikasi satu halaman</b></td><td>Pindah halaman terasa cepat, dan semua tampilan memakai satu cara</td><td>Katalog ikut bergantung pada skrip. Alamat halaman, tombol Back, dan mesin pencari harus diurus sendiri.</td><td>Menulis ulang yang tidak rusak, berminggu-minggu</td></tr>
+<tr><td><b>Framework lengkap seperti Next.js</b></td><td>Halaman dibuat React di server, lalu dilanjutkan di browser. Alamat dan pemecahan skrip sudah diurus.</td><td>Server toko harus disusun ulang mengikuti framework-nya, dan rilisnya berubah</td><td>Cocok untuk aplikasi baru, terlalu besar untuk kasus ini</td></tr>
+</table></div>
+<p>Untuk memilih, ajukan tiga pertanyaan:</p>
+<ol>
+<li>Berapa banyak bagian layar yang bergantung pada data yang sama? Satu atau dua bisa dijaga dengan tangan.</li>
+<li>Berapa banyak kejadian yang mengubah data itu? Kalikan keduanya untuk membayangkan berapa hal yang bisa terlupa.</li>
+<li>Bagian mana yang memang rusak? Ganti bagian itu saja.</li>
+</ol>
+<p>Di toko, isi keranjang menentukan tujuh hal: angka di atas halaman, jumlah di checkout, total, daftar barang, tulisan "kosong", pesan stok, dan tombol "Pesan". Yang mengubahnya lima: tambah, ubah jumlah, hapus, pesanan berhasil, dan tab lain.</p>
+<p class="note"><b>Lima hari</b> adalah estimasi cerita: dua hari belajar dan menyiapkan build, dua hari menulis komponen, satu hari untuk test dan rilis.</p>
+</section>
+
+<section id="coba"><h2>Coba yang termurah dulu</h2>
+<p>Kamu dan Dimas mencoba dua pilihan pertama. Perbaikan manual menghitung ulang angka setelah setiap perubahan di checkout:</p>
+<pre>function syncBadge() {
+  badgeCount = countItems(cart);
+  localStorage.setItem("cart-count", String(badgeCount));
+  showBadge();
+}</pre>
+<p><code>syncBadge()</code> dipanggil setelah jumlah diubah, barang dihapus, dan pesanan berhasil. Kami menguji lima kejadian di Chrome. Semuanya dimulai dari "Keranjang (3)":</p>
+<div class="scroll"><table>
+<tr><th>Kejadian</th><th>Kode lama</th><th>Manual</th><th>Muat ulang</th></tr>
+<tr><td>Spatula diubah dari 2 menjadi 1</td><td>Tetap 3</td><td>2, benar</td><td>2, benar</td></tr>
+<tr><td>Spatula dihapus</td><td>Tetap 3</td><td>1, benar</td><td>1, benar</td></tr>
+<tr><td>Pesanan berhasil</td><td>Tetap 3</td><td>0, benar</td><td>0, benar</td></tr>
+<tr><td>Diubah di tab lain</td><td>Tetap 3</td><td><b>Tetap 3</b></td><td><b>Tetap 3</b></td></tr>
+<tr><td>Diubah di checkout, lalu tombol Back ke katalog</td><td>Tetap 3</td><td><b>Tetap 3</b></td><td><b>Tetap 3</b></td></tr>
+</table></div>
+<p>Keluhan Wulan sudah selesai dalam sehari. Jika hanya itu masalahnya, tim boleh berhenti di sini. Namun, dua baris terakhir menyimpan masalah yang lebih buruk daripada angka yang salah.</p>
+<p>Kami menghapus spatula di checkout, menekan Back, lalu menambah wajan dari katalog. Di kode manual, <b>dua spatula yang sudah dihapus kembali masuk keranjang</b>. Saat Back ditekan, browser menampilkan lagi halaman lama dari memorinya. Variabel <code>cart</code> di halaman itu masih berisi spatula, lalu disimpan menimpa isi yang baru.</p>
+<p>Memuat ulang juga bukan jalan pintas. Pada jaringan lambat, setiap perubahan jumlah butuh 0,6 detik sampai layarnya siap lagi.</p>
+<div class="quote"><b>Sari <span>System Analyst</span></b>Angka yang salah membuat orang bertanya. Barang yang muncul lagi membuat orang membayar yang tidak dipesan. Yang kedua itu keluhan, lalu pengembalian dana.</div>
+<p>Kedua kejadian itu masih bisa diperbaiki tanpa React. Yang wajib adalah <b>satu sumber data dan satu fungsi yang menggambar ulang semuanya</b>. Itulah yang dilakukan React, dan ia melakukannya untuk setiap komponen baru tanpa perlu diingatkan. Dengan tujuh tampilan dan lima kejadian, bulan ini tim memilih berhenti mengandalkan ingatan.</p>
+<p class="note"><b>Angka di halaman ini</b>: diukur di satu laptop dengan Chrome. "Jaringan lambat" berarti jeda 560 milidetik, 1,4 Mbps, dan prosesor diperlambat 6 kali, sama seperti di pelajaran 13. Lima kali per percobaan, diambil nilai tengahnya. HP sungguhan akan berbeda.</p>
+</section>
+
+<section id="konsep"><h2>Konsep: komponen dan state di React</h2>
+<p><b>React</b> adalah library JavaScript untuk membuat tampilan. Pada kode lama, kamu memberi perintah: "ubah tulisan ini, lalu itu". Pada React, kamu menjelaskan <b>seperti apa layarnya untuk data tertentu</b>, lalu React yang mengubah halaman.</p>
+<p>Seluruh kode di bagian ini membentuk satu proyek kecil yang bisa kamu jalankan di bagian <a href="#k-jalan">Jalankan dan coba rusak</a>. File yang namanya disebut "ini <code>src/...</code>" ditulis lengkap. Potongan lain hanya contoh.</p>
+<div class="scroll"><table>
+<tr><th>File</th><th>Tugasnya</th></tr>
+<tr><td><code>cart.ts</code></td><td>Aturan dan penyimpanan keranjang, tanpa React</td></tr>
+<tr><td><code>cart-context.tsx</code></td><td>Satu keranjang untuk semua komponen</td></tr>
+<tr><td><code>cart-link.tsx</code>, <code>cart-row.tsx</code>, <code>checkout.tsx</code></td><td>Yang tampak di layar</td></tr>
+<tr><td><code>use-products.ts</code>, <code>use-draft.ts</code>, <code>use-catalog-buttons.ts</code></td><td>Hook buatan sendiri</td></tr>
+<tr><td><code>app.tsx</code>, <code>main.tsx</code></td><td>Memasang semuanya ke halaman</td></tr>
+</table></div>
+
+<h3 id="k-salinan">Masalah state yang disalin di banyak tempat</h3>
+<p><b>State</b> adalah data yang bisa berubah selama halaman dibuka dan memengaruhi tampilan. Isi keranjang adalah state. Begitu state yang sama punya dua salinan, ada dua kemungkinan: keduanya diubah bersama, atau salah satunya terlupa.</p>
+<p>React tidak otomatis mencegahnya. Ini kesalahan Kasus yang ditulis ulang dengan React:</p>
+<pre>function CartLink() {
+  const [count] = useState(3);          // salinan pertama
+  return &lt;a href="/checkout"&gt;Keranjang ({count})&lt;/a&gt;;
+}
+
+function Checkout() {
+  const [lines, setLines] = useState(savedLines); // salinan kedua
+  // ...
+}</pre>
+<p>Kami menjalankannya dan mengubah jumlah. Hasilnya tetap berbeda:</p>
+<pre>Keranjang (3)
+2 barang</pre>
+<p>Jadi React bukan perbaikannya. Perbaikannya adalah menyimpan state di <b>satu</b> tempat. React membuat hal itu mudah dilakukan dan mudah dijaga. Empat bagian berikutnya membangunnya selangkah demi selangkah.</p>
+
+<h3 id="k-komponen">Komponen, JSX, dan props</h3>
+<p><b>Komponen</b> adalah fungsi yang mengembalikan potongan tampilan. Namanya diawali huruf besar, dan dipakai seperti tag HTML:</p>
+<pre>function CartLink({ count }: { count: number }) {
+  return &lt;a href="/checkout"&gt;Keranjang ({count})&lt;/a&gt;;
+}
+
+&lt;CartLink count={3} /&gt;</pre>
+<p>Tulisan mirip HTML di dalam kode itu disebut <b>JSX</b>. Alat build mengubahnya menjadi pemanggilan fungsi JavaScript. File yang memuat JSX berakhiran <code>.tsx</code>. Bedanya dari HTML:</p>
+<div class="scroll"><table>
+<tr><th>Di JSX</th><th>Artinya</th></tr>
+<tr><td><code>{count}</code></td><td>Nilai JavaScript disisipkan di sini</td></tr>
+<tr><td><code>className</code>, <code>htmlFor</code></td><td>Pengganti <code>class</code> dan <code>for</code>, yang punya arti lain di JavaScript</td></tr>
+<tr><td><code>onClick={remove}</code></td><td>Fungsinya diserahkan, bukan dipanggil. <code>onClick={remove()}</code> langsung menjalankannya saat digambar.</td></tr>
+<tr><td><code>&lt;input /&gt;</code></td><td>Setiap tag harus ditutup</td></tr>
+<tr><td><code>&lt;&gt;...&lt;/&gt;</code></td><td>Membungkus beberapa elemen tanpa menambah tag, karena komponen mengembalikan satu hal</td></tr>
+<tr><td><code>{product &amp;&amp; &lt;p&gt;...&lt;/p&gt;}</code></td><td>Tampil hanya jika <code>product</code> ada. Hati-hati dengan angka: <code>{count &amp;&amp; ...}</code> menampilkan "0" saat kosong. Tulis <code>{count &gt; 0 &amp;&amp; ...}</code>.</td></tr>
+</table></div>
+<p>Teks yang disisipkan dengan <code>{name}</code> selalu tampil sebagai teks, jadi aturan aman dari <a href="13-halaman-web-interaktif.html#k-aman">pelajaran 13</a> sudah dijalankan React. Jalan pintas yang membatalkannya bernama <code>dangerouslySetInnerHTML</code>. Jangan memakainya untuk teks dari luar.</p>
+<h4>Props: masukan komponen</h4>
+<p><b>Props</b> adalah nilai yang diberikan induk kepada komponen, seperti <code>count</code> di atas. Data mengalir ke bawah, dari induk ke anak. Anak <b>tidak mengubah</b> props. Kalau perlu perubahan, anak memanggil fungsi yang juga diberikan lewat props.</p>
+<p>Ini <code>src/cart-row.tsx</code>, satu baris barang di checkout. Komponen ini tidak menyimpan apa pun. <code>onChange</code> hanya melaporkan jumlah yang diminta pembeli:</p>
+<pre>import { formatRupiah } from "./money.ts";
+import type { Product } from "./use-products.ts";
+
+const CHOICES = Array.from({ length: 20 }, (_, index) =&gt; index + 1);
+
+type Props = {
+  product: Product | null;
+  quantity: number;
+  field: string;
+  error?: string;
+  onChange: (quantity: number) =&gt; void;
+};
+
+export function CartRow(
+  { product, quantity, field, error, onChange }: Props,
+) {
+  const name = product?.name ?? "Barang ini tidak dijual lagi";
+  return (
+    &lt;li&gt;
+      &lt;strong&gt;{name}&lt;/strong&gt;
+      {product &amp;&amp; (
+        &lt;label&gt;
+          Jumlah {name}
+          {" "}
+          &lt;select
+            name={field}
+            value={quantity}
+            aria-invalid={error !== undefined}
+            aria-describedby={`${field}-error`}
+            onChange={(event) =&gt; onChange(Number(event.target.value))}
+          &gt;
+            {CHOICES.map((choice) =&gt; (
+              &lt;option key={choice}&gt;{choice}&lt;/option&gt;
+            ))}
+          &lt;/select&gt;
+          {" "}x {formatRupiah(product.price)}
+        &lt;/label&gt;
+      )}
+      &lt;p className="error" id={`${field}-error`}&gt;{error}&lt;/p&gt;
+      &lt;button type="button" onClick={() =&gt; onChange(0)}&gt;
+        Hapus {name}
+      &lt;/button&gt;
+    &lt;/li&gt;
+  );
+}</pre>
+<p>Pecahlah komponen menurut tugas, bukan menurut jumlah baris. <code>CartRow</code> dipisah karena muncul berulang. Fungsi kecil <code>src/money.ts</code> sama dengan yang di pelajaran 13:</p>
+<pre>export function formatRupiah(amount: number): string {
+  return "Rp" + amount.toLocaleString("id-ID");
+}</pre>
+
+<h3 id="k-state">State dan render ulang</h3>
+<p>Variabel biasa tidak cukup, karena React tidak tahu kapan isinya berubah. <code>useState</code> memberi komponen sebuah ingatan dan fungsi untuk mengubahnya:</p>
+<pre>const [sending, setSending] = useState(false);</pre>
+<p>Memanggil <code>setSending(true)</code> meminta React menjalankan fungsi komponen itu sekali lagi. Ini disebut <b>render ulang</b>. Urutannya:</p>
+<ol>
+<li>State diubah lewat fungsi <code>set...</code>.</li>
+<li>React memanggil komponen itu, lalu komponen di dalamnya, dan mendapat tampilan yang baru.</li>
+<li>React membandingkannya dengan tampilan sebelumnya.</li>
+<li>Hanya bagian yang berbeda yang diubah di halaman. Isian yang sedang diketik tidak dibuat ulang, tidak seperti <code>showForm</code> lama Dimas.</li>
+</ol>
+<p>Karena fungsinya bisa dipanggil berkali-kali, isinya harus <b>murni</b>: dengan data yang sama, hasilnya sama. Jangan mengirim permintaan atau menulis penyimpanan di tubuh komponen. Taruh di event, atau di <a href="#k-effect">effect</a>.</p>
+<h4>State adalah potret</h4>
+<p>Selama satu render, nilai state tidak berubah. Dua baris ini menambah satu, bukan dua:</p>
+<pre>setCount(count + 1); // count masih 0, jadi 1
+setCount(count + 1); // count masih 0, jadi 1
+
+setCount((count) =&gt; count + 1); // memakai nilai terbaru
+setCount((count) =&gt; count + 1); // hasilnya 2</pre>
+<p>Pakai bentuk fungsi setiap kali nilai baru bergantung pada nilai lama.</p>
+<h4>Buat nilai baru, jangan mengubah yang lama</h4>
+<p>React membandingkan apakah nilainya <b>objek yang sama</b>. Kalau kamu mengubah isi array lama, objeknya tetap sama, dan layar bisa tidak berubah:</p>
+<pre>lines[0].quantity = 1;    // salah: array yang sama
+setLines(lines);
+
+setLines(lines.map((line) =&gt; (     // benar: array baru
+  line.productId === 3 ? { ...line, quantity: 1 } : line)));</pre>
+<h4>Aturan hook</h4>
+<p>Fungsi yang diawali <code>use</code> disebut <b>hook</b>. Panggil hook hanya di komponen atau hook lain, dan selalu di tingkat teratas. Jangan memanggilnya di dalam <code>if</code>, perulangan, atau setelah <code>return</code>. React mengenali state dari <b>urutan</b> pemanggilannya, sehingga urutan itu harus sama di setiap render.</p>
+
+<h3 id="k-sumber">Satu sumber kebenaran, dan menaikkan state</h3>
+<p>Untuk setiap data, pilih satu tempat yang memilikinya. Tempat lain membaca dari sana. Ini disebut <b>satu sumber kebenaran</b> (single source of truth). Ada dua langkah untuk mencapainya.</p>
+<h4>Langkah 1: buang yang bisa dihitung</h4>
+<p>Jumlah barang bukan state. Ia bisa dihitung dari isi keranjang kapan saja, jadi tidak perlu disimpan dan tidak mungkin berbeda. Hal yang sama berlaku untuk total dan "apakah kosong".</p>
+<pre>const [count, setCount] = useState(3);  // salinan yang bisa salah
+const count = countItems(lines);        // selalu benar</pre>
+<h4>Langkah 2: naikkan state ke induk bersama</h4>
+<p>Jika dua komponen butuh state yang sama, pindahkan state itu ke induk terdekat yang memuat keduanya. Induk memberikannya kembali lewat props:</p>
+<pre>function Page() {
+  const [lines, setLines] = useState(loadCart);
+
+  return (
+    &lt;&gt;
+      &lt;CartLink count={countItems(lines)} /&gt;
+      &lt;Checkout lines={lines} onChange={setLines} /&gt;
+    &lt;/&gt;
+  );
+}</pre>
+<p>Langkah ini disebut <b>menaikkan state</b> (lifting state up). Saat <code>Checkout</code> memanggil <code>onChange</code>, <code>Page</code> dirender ulang, dan kedua anaknya menerima isi yang sama. Tidak ada kode yang bertugas "menyamakan".</p>
+<p>Perhatikan <code>useState(loadCart)</code>, tanpa tanda kurung. React memanggilnya sekali saat komponen pertama kali dipasang. <code>useState(loadCart())</code> membaca penyimpanan di setiap render, lalu membuang hasilnya.</p>
+<h4>Keranjang hidup lebih lama daripada halaman</h4>
+<p>State React hilang saat pindah dari katalog ke checkout, karena itu halaman yang berbeda. Pembeli toko juga belum tentu punya akun. Jadi keranjang disimpan di <code>localStorage</code>, dan state React adalah salinannya untuk digambar.</p>
+<p>Salinan? Ya, dan ini salinan yang dijaga dengan aturan: setiap perubahan <b>dimulai dari isi penyimpanan</b>, dan setiap perubahan dari luar dikabarkan. Yang disimpan hanya nomor barang dan jumlahnya. Nama, harga, dan stok selalu diminta ke server.</p>
+<p>Ini <code>src/cart.ts</code>. Isinya fungsi biasa, jadi bisa diuji dan dipakai tanpa React:</p>
+<pre>export type CartLine = { productId: number; quantity: number };
+
+const KEY = "cart";
+
+export function countItems(lines: CartLine[]): number {
+  return lines.reduce((sum, line) =&gt; sum + line.quantity, 0);
+}
+
+export function setQuantity(
+  lines: CartLine[], productId: number, quantity: number,
+): CartLine[] {
+  if (quantity &lt; 1) {
+    return lines.filter((line) =&gt; line.productId !== productId);
+  }
+  const changed = { productId, quantity: Math.min(quantity, 20) };
+  if (!lines.some((line) =&gt; line.productId === productId)) {
+    return [...lines, changed];
+  }
+  return lines.map((line) =&gt; (
+    line.productId === productId ? changed : line));
+}
+
+export function addOne(
+  lines: CartLine[], productId: number,
+): CartLine[] {
+  const line = lines.find((line) =&gt; line.productId === productId);
+  return setQuantity(lines, productId, (line?.quantity ?? 0) + 1);
+}
+
+function isLine(value: unknown): value is CartLine {
+  const line = value as CartLine | null;
+  return Number.isInteger(line?.productId)
+    &amp;&amp; Number.isInteger(line?.quantity) &amp;&amp; line!.quantity &gt; 0;
+}
+
+// Isi penyimpanan bisa rusak, ditolak browser, atau dari versi lama.
+export function loadCart(): CartLine[] {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(KEY) ?? "[]");
+    return Array.isArray(saved) ? saved.filter(isLine) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveCart(lines: CartLine[]): boolean {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(lines));
+    return true;
+  } catch (error) {
+    console.warn("Keranjang tidak bisa disimpan", error);
+    return false;
+  }
+}
+
+// Memanggil onChange saat keranjang diubah di luar halaman ini.
+export function watchCart(onChange: () =&gt; void): () =&gt; void {
+  const onStorage = (event: StorageEvent) =&gt; {
+    if (event.key === KEY) onChange();
+  };
+  const onPageShow = (event: PageTransitionEvent) =&gt; {
+    if (event.persisted) onChange(); // kembali lewat tombol Back
+  };
+  window.addEventListener("storage", onStorage);
+  window.addEventListener("pageshow", onPageShow);
+  return () =&gt; {
+    window.removeEventListener("storage", onStorage);
+    window.removeEventListener("pageshow", onPageShow);
+  };
+}</pre>
+<p><code>watchCart</code> menangani dua baris yang gagal di percobaan. Event <code>storage</code> muncul saat <b>tab lain</b> mengubah penyimpanan. Event <code>pageshow</code> dengan <code>persisted</code> muncul saat halaman dikembalikan dari memori lewat tombol Back.</p>
+<p>Kalau kelak keranjang harus sama di HP dan laptop, tempatnya pindah ke server, terikat pada akun pembeli. <code>loadCart</code> dan <code>saveCart</code> diganti dengan permintaan ke API. Aturannya tetap: satu pemilik.</p>
+
+<h3 id="k-daftar">Daftar dan <code>key</code></h3>
+<p>Daftar dibuat dengan <code>map</code>. Setiap elemennya butuh <code>key</code>, tanda pengenal yang membantu React mencocokkan baris lama dengan baris baru:</p>
+<pre>{lines.map((line) =&gt; (
+  &lt;CartRow key={line.productId} ... /&gt;
+))}</pre>
+<p>Tanpa <code>key</code>, Console memperingatkan: <code>Each child in a list should have a unique "key" prop.</code> Banyak orang menghilangkan peringatan itu dengan nomor urut, <code>key={index}</code>. Peringatannya hilang, bug-nya tidak.</p>
+<p>Kami membuat daftar dengan isian catatan di setiap baris, menulis "kado" di baris Panci, lalu menghapus Panci:</p>
+<div class="scroll"><table>
+<tr><th><code>key</code></th><th>Catatan di baris Spatula sesudahnya</th></tr>
+<tr><td><code>index</code></td><td>"kado", <b>catatan milik Panci pindah</b></td></tr>
+<tr><td><code>line.productId</code></td><td>Kosong, benar</td></tr>
+</table></div>
+<p>Dengan nomor urut, baris Spatula kini bernomor 0. React mengira itu baris Panci yang berganti nama, sehingga isiannya dipertahankan. Pakai ID dari data. Jangan memakai <code>Math.random()</code>: semua baris dibuat ulang di setiap render, dan isian yang sedang diketik hilang.</p>
+
+<h3 id="k-context">Context: tanpa mengoper lewat setiap lapisan</h3>
+<p>Props yang melewati lima komponen hanya untuk sampai ke yang keenam menyulitkan perubahan. <b>Context</b> membuat induk menyediakan nilai untuk semua komponen di bawahnya, sedalam apa pun.</p>
+<ol>
+<li><code>createContext</code> membuat salurannya.</li>
+<li><code>&lt;CartContext value={cart}&gt;</code> mengisi nilainya.</li>
+<li><code>useContext(CartContext)</code> membacanya, dan komponen pembaca dirender ulang saat nilainya berganti.</li>
+</ol>
+<p>Ini <code>src/cart-context.tsx</code>. State-nya tetap dinaikkan ke satu induk, yaitu <code>CartProvider</code>. Yang berubah hanya cara mengantarnya:</p>
+<pre>import { createContext, useContext, useEffect, useState } from "react";
+import type { ReactNode } from "react";
+import { countItems, loadCart, saveCart, watchCart } from "./cart.ts";
+import type { CartLine } from "./cart.ts";
+
+type Cart = {
+  lines: CartLine[];
+  count: number;
+  change: (update: (lines: CartLine[]) =&gt; CartLine[]) =&gt; boolean;
+};
+
+const CartContext = createContext&lt;Cart | null&gt;(null);
+
+export function CartProvider({ children }: { children: ReactNode }) {
+  const [lines, setLines] = useState(loadCart);
+
+  useEffect(() =&gt; watchCart(() =&gt; setLines(loadCart())), []);
+
+  // Mulai dari isi penyimpanan, bukan dari salinan yang mungkin basi.
+  const change: Cart["change"] = (update) =&gt; {
+    const next = update(loadCart());
+    setLines(next);
+    return saveCart(next);
+  };
+
+  const cart = { lines, count: countItems(lines), change };
+  return &lt;CartContext value={cart}&gt;{children}&lt;/CartContext&gt;;
+}
+
+export function useCart(): Cart {
+  const cart = useContext(CartContext);
+  if (!cart) throw new Error("useCart dipakai di luar CartProvider");
+  return cart;
+}</pre>
+<p>Baca <code>change</code> pelan-pelan. Ia mengambil isi penyimpanan saat ini, menghitung isi baru, menampilkannya, lalu menyimpannya. Karena tidak pernah memulai dari variabel lama, spatula yang sudah dihapus tidak bisa hidup lagi.</p>
+<p>Bagian atas halaman kini sangat pendek. Ini <code>src/cart-link.tsx</code>:</p>
+<pre>import { useCart } from "./cart-context.tsx";
+
+export function CartLink() {
+  const { count } = useCart();
+  return &lt;a href="/checkout"&gt;Keranjang ({count})&lt;/a&gt;;
+}</pre>
+<p>Context bukan pengganti props. Coba props dulu. Pakai context untuk hal yang dibutuhkan banyak bagian yang berjauhan: keranjang, pengguna yang sedang login, atau bahasa. Kalau semua hal ditaruh di sana, sulit mengetahui siapa mengubah apa, dan setiap perubahan merender semua pembacanya.</p>
+<p class="note"><b><code>&lt;CartContext value&gt;</code></b> berlaku sejak React 19. Di kode yang lebih lama kamu akan melihat <code>&lt;CartContext.Provider value&gt;</code>. Artinya sama.</p>
+
+<h3 id="k-hook">Hook buatan sendiri</h3>
+<p><code>useCart</code> di atas adalah <b>hook buatan sendiri</b>: fungsi berawalan <code>use</code> yang memakai hook lain. Gunanya memberi nama pada satu pekerjaan dan menyembunyikan caranya. <code>CartLink</code> tidak tahu ada <code>localStorage</code>.</p>
+<p>Contoh kedua, <code>src/use-draft.ts</code>, menjaga isian pembeli seperti di pelajaran 13:</p>
+<pre>import { useState } from "react";
+
+export type Contact = {
+  name: string; phone: string; address: string; region: string;
+};
+
+const KEY = "checkout-draft";
+const EMPTY: Contact = {
+  name: "", phone: "", address: "", region: "",
+};
+
+function loadDraft(): Contact {
+  try {
+    const saved: unknown = JSON.parse(
+      sessionStorage.getItem(KEY) ?? "null");
+    if (!Array.isArray(saved)) return EMPTY;
+    const [name, phone, address, region] = saved.map(String);
+    return {
+      name: name ?? "", phone: phone ?? "",
+      address: address ?? "", region: region ?? "",
+    };
+  } catch {
+    return EMPTY;
+  }
+}
+
+export function useDraft() {
+  const [contact, setContact] = useState(loadDraft);
+
+  function save(next: Contact) {
+    setContact(next);
+    try {
+      sessionStorage.setItem(KEY, JSON.stringify(
+        [next.name, next.phone, next.address, next.region]));
+    } catch (error) {
+      console.warn("Isian tidak bisa disimpan", error);
+    }
+  }
+  return [contact, save, () =&gt; save(EMPTY)] as const;
+}</pre>
+<p>Hal yang sering disalahpahami: hook berbagi <b>cara kerja</b>, bukan state. Dua komponen yang memanggil <code>useDraft</code> mendapat dua state terpisah. <code>useCart</code> memberi keranjang yang sama hanya karena isinya diambil dari satu context.</p>
+
+<h3 id="k-effect"><code>useEffect</code>, dan kapan tidak perlu</h3>
+<p><b>Effect</b> menyambungkan komponen dengan sesuatu di luar React: event browser, jaringan, atau elemen yang tidak dibuat React. Kode di dalamnya berjalan <b>setelah</b> tampilan dipasang.</p>
+<pre>useEffect(() =&gt; {
+  // sambungkan
+  return () =&gt; {
+    // putuskan
+  };
+}, [productId]); // ulangi hanya jika productId berubah</pre>
+<div class="scroll"><table>
+<tr><th>Bagian</th><th>Jika salah</th></tr>
+<tr><td>Fungsi pemutus (<b>cleanup</b>)</td><td>Pendengar menumpuk, dan satu klik diproses berkali-kali</td></tr>
+<tr><td>Daftar ketergantungan <code>[...]</code> kurang lengkap</td><td>Effect memakai nilai lama</td></tr>
+<tr><td>Daftar kosong <code>[]</code></td><td>Berjalan sekali saat dipasang. Benar hanya jika effect tidak membaca props atau state.</td></tr>
+<tr><td>Tanpa daftar sama sekali</td><td>Berjalan setelah <b>setiap</b> render</td></tr>
+</table></div>
+<p>Tombol "Tambah" di katalog dibuat server, bukan React. Mendengarkannya adalah pekerjaan effect. Ini <code>src/use-catalog-buttons.ts</code>:</p>
+<pre>import { useEffect } from "react";
+import { addOne } from "./cart.ts";
+import { useCart } from "./cart-context.tsx";
+
+// Tombol "Tambah" dibuat server. React hanya mendengarkannya.
+export function useCatalogButtons(): void {
+  const { change } = useCart();
+
+  useEffect(() =&gt; {
+    const catalog =
+      document.querySelector&lt;HTMLFormElement&gt;("#catalog");
+    if (!catalog) return;
+
+    const onSubmit = (event: SubmitEvent) =&gt; {
+      const button = event.submitter as HTMLButtonElement | null;
+      const productId = Number(button?.value);
+      if (productId &amp;&amp; change((lines) =&gt; addOne(lines, productId))) {
+        event.preventDefault(); // kalau gagal, browser membuka checkout
+      }
+    };
+    catalog.addEventListener("submit", onSubmit);
+    return () =&gt; catalog.removeEventListener("submit", onSubmit);
+  }, [change]);
+}</pre>
+<p><code>change</code> dibuat baru di setiap render, jadi pendengar ini dilepas dan dipasang lagi setiap keranjang berubah. Itu murah, dan cleanup menjaga jumlahnya tetap satu.</p>
+<p>Selama pengembangan, <code>StrictMode</code> sengaja memasang, melepas, lalu memasang lagi setiap effect. Itu bukan bug. Kalau tampilanmu rusak karenanya, cleanup-nya belum benar.</p>
+<h4>Kapan tidak perlu effect</h4>
+<p>Kebanyakan effect yang ditulis pemula bisa dihapus:</p>
+<div class="scroll"><table>
+<tr><th>Yang ingin dilakukan</th><th>Jangan</th><th>Lakukan</th></tr>
+<tr><td>Menghitung jumlah dari keranjang</td><td>Effect yang memanggil <code>setCount</code></td><td>Hitung langsung saat render</td></tr>
+<tr><td>Mengirim pesanan setelah tombol ditekan</td><td>Mengubah state <code>submitted</code>, lalu effect yang mengirim</td><td>Kirim di dalam <code>onSubmit</code></td></tr>
+<tr><td>Mengosongkan formulir saat barangnya berganti</td><td>Effect yang mengosongkan state</td><td>Beri <code>key</code> yang ikut berganti</td></tr>
+</table></div>
+<p>Baris pertama adalah masalah Kasus dalam bentuk baru. Kami mencobanya: setelah isi keranjang berubah dari satu menjadi dua baris, komponen dirender dua kali. Pada render pertama, angkanya masih yang lama. Tanpa effect, sekali render langsung benar.</p>
+<p>Patokannya: apa penyebabnya? Jika <b>pembeli melakukan sesuatu</b>, tulis di event. Jika <b>komponennya tampil</b> dan harus tersambung ke luar, tulis di effect.</p>
+
+<h3 id="k-data">Mengambil data: memuat dan gagal</h3>
+<p>Checkout butuh nama, harga, dan stok dari server. Empat keadaan dari <a href="13-halaman-web-interaktif.html#k-keadaan">pelajaran 13</a> tetap berlaku. Ini <code>src/use-products.ts</code>, yang memakai <code>GET /products/{id}</code> dari pelajaran 12:</p>
+<pre>import { useEffect, useState } from "react";
+
+export type Product = {
+  id: number; name: string; price: number; stock: number;
+};
+
+async function loadProduct(
+  id: number, signal: AbortSignal,
+): Promise&lt;[number, Product | null]&gt; {
+  const response = await fetch(`/products/${id}`, { signal });
+  if (response.status === 404) return [id, null]; // tidak dijual lagi
+  if (!response.ok) throw new Error(`Status ${response.status}`);
+  return [id, await response.json() as Product];
+}
+
+export function useProducts(ids: number[]) {
+  const [products, setProducts] =
+    useState(new Map&lt;number, Product | null&gt;());
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const key = ids.join(",");
+
+  useEffect(() =&gt; {
+    if (key === "") return;
+    const controller = new AbortController();
+    const { signal } = controller;
+
+    Promise.all(key.split(",").map((id) =&gt; (
+      loadProduct(Number(id), signal))))
+      .then((entries) =&gt; {
+        if (signal.aborted) return; // sudah ada permintaan lebih baru
+        setProducts(new Map(entries));
+        setFailed(false);
+      })
+      .catch((error: unknown) =&gt; {
+        if (signal.aborted) return;
+        console.error(error);
+        setFailed(true);
+      });
+    return () =&gt; controller.abort();
+  }, [key, attempt]);
+
+  const reload = () =&gt; {
+    setFailed(false);
+    setAttempt((attempt) =&gt; attempt + 1);
+  };
+  const incomplete = ids.some((id) =&gt; !products.has(id));
+  return {
+    products, reload,
+    failed: incomplete &amp;&amp; failed,
+    loading: incomplete &amp;&amp; !failed,
+  };
+}</pre>
+<ul>
+<li><b>Jawaban lama dibuang.</b> Saat isi keranjang berubah di tengah permintaan, cleanup membatalkannya. Tanpa itu, jawaban yang terlambat bisa menimpa yang baru.</li>
+<li><b><code>loading</code> bukan state.</b> Ia dihitung: ada barang yang datanya belum datang. Jadi tidak mungkin "memuat" dan "berhasil" sekaligus. Menghapus satu barang juga tidak membuat layar berkedip, karena data sisanya sudah ada.</li>
+<li><b>404 bukan kegagalan jaringan.</b> Barangnya sudah tidak dijual, dan menekan "Coba lagi" tidak akan menolong. Pembeli perlu diberi tahu dan bisa menghapusnya.</li>
+<li><b><code>key</code> berupa teks.</b> Ini mencegah kesalahan yang mahal, di bawah ini.</li>
+</ul>
+<h4>Bahaya: effect yang memanggil dirinya terus</h4>
+<p>Seandainya daftarnya ditulis <code>[ids, attempt]</code>, bukan <code>[key, attempt]</code>, layarnya tetap tampak benar. Namun, <code>ids</code> adalah array baru di setiap render. React menganggapnya berubah, mengambil data, menyimpan hasil, merender, lalu mengambil lagi. Kami menghitung permintaan dari <b>satu</b> checkout berisi dua barang selama tiga detik, dengan server di laptop yang sama:</p>
+<div class="scroll"><table>
+<tr><th>Ketergantungan</th><th>Permintaan ke server</th></tr>
+<tr><td><code>[ids, attempt]</code></td><td>5.322</td></tr>
+<tr><td><code>[key, attempt]</code></td><td>2</td></tr>
+</table></div>
+<p>Satu baris kode bisa membuat pembeli membebani tokonya sendiri. Setelah menulis effect yang mengambil data, <b>buka tab Network</b> dan pastikan permintaannya berhenti. Aturannya: di daftar ketergantungan, pakai angka atau teks, bukan array atau objek yang dibuat saat render.</p>
+<div class="quote"><b>Bayu <span>DevOps</span></b>Di grafik saya, itu tampak seperti serangan. Bedanya, penyerangnya pembeli kita sendiri, dan mereka tidak melakukan kesalahan apa pun.</div>
+<p>Hook ini mengirim satu permintaan per macam barang. Untuk keranjang berisi sedikit barang itu cukup. Jika keranjang makin panjang, tambahkan alamat yang mengembalikan beberapa barang sekaligus, seperti dibahas di <a href="12-merancang-api.html">Merancang API</a>.</p>
+
+<h3 id="k-jenis">Data server dibanding state tampilan</h3>
+<p>Tidak semua state sama. Sebelum menulis <code>useState</code>, tanyakan siapa pemiliknya:</p>
+<div class="scroll"><table>
+<tr><th>Jenis</th><th>Contoh di checkout</th><th>Pemilik</th><th>Cara memperlakukannya</th></tr>
+<tr><td><b>Data server</b></td><td>Harga, stok, nama barang</td><td>Database</td><td>Yang di layar hanya potret dan bisa basi. Ambil ulang, dan biarkan server memutuskan.</td></tr>
+<tr><td><b>State bersama</b></td><td>Isi keranjang</td><td><code>localStorage</code> lewat <code>CartProvider</code></td><td>Satu tempat, dibaca semua komponen</td></tr>
+<tr><td><b>State tampilan</b></td><td>Sedang mengirim, isi kolom nama</td><td>Komponennya sendiri</td><td><code>useState</code> di komponen terdekat</td></tr>
+<tr><td><b>Alamat halaman</b></td><td>Kategori yang disaring</td><td>URL</td><td>Baca dari alamat, agar bisa dibagikan</td></tr>
+</table></div>
+<p>Jangan menyalin harga ke keranjang. Bu Ratna bisa menaikkan harga wajan sementara keranjang Tika masih menyimpan harga lama. Karena itu total di checkout ditulis "perkiraan", dan jumlah transfer selalu diambil dari jawaban <code>POST /orders</code>. Perkiraan itu juga belum menghitung potongan harga dari <a href="14-red-green-refactor.html">pelajaran 14</a>, yang aturannya hanya ada di server.</p>
+<p>Setelah pesanan ditolak, checkout memanggil <code>reload</code>. Penolakan berarti data di layar mungkin sudah basi.</p>
+<p>Kalau banyak halaman mengambil data server, menulis hook seperti <code>useProducts</code> berulang-ulang menjadi melelahkan. Library seperti <a href="https://tanstack.com/query/latest/docs/framework/react/overview">TanStack Query</a> mengurus penyimpanan sementara, pengambilan ulang, dan permintaan ganda. Untuk satu checkout, hook tadi cukup.</p>
+
+<h3 id="k-form">Formulir</h3>
+<p>Isian formulir bisa dimiliki React atau browser:</p>
+<div class="scroll"><table>
+<tr><th></th><th>Terkendali (controlled)</th><th>Tidak terkendali (uncontrolled)</th></tr>
+<tr><td>Penulisan</td><td><code>value={name}</code> dan <code>onChange</code></td><td><code>defaultValue="..."</code></td></tr>
+<tr><td>Pemilik nilai</td><td>State React</td><td>Elemen di halaman</td></tr>
+<tr><td>Cara membaca</td><td>Dari state</td><td><code>new FormData(form)</code> saat dikirim</td></tr>
+<tr><td>Cocok jika</td><td>Tampilan ikut berubah selama mengetik, atau isian perlu disimpan</td><td>Nilainya baru dibutuhkan saat dikirim</td></tr>
+</table></div>
+<p>Isian dengan <code>value</code> tanpa <code>onChange</code> tidak bisa diketik, karena React selalu mengembalikan nilainya ke state. Itu kesalahan pertama yang ditemui hampir semua orang.</p>
+<p>Checkout memakai isian terkendali, karena drafnya disimpan. Mengirimnya dipisah ke <code>src/send-order.ts</code>. File ini tidak memuat React, hanya aturan pelajaran 13: 4xx berarti ditolak, sedangkan 5xx dan koneksi putus berarti <b>belum diketahui</b>.</p>
+<pre>import type { CartLine } from "./cart.ts";
+import type { Contact } from "./use-draft.ts";
+
+export type FieldError = { field: string; message: string };
+export type Result =
+  | { kind: "accepted"; id: number; total: number }
+  | { kind: "rejected"; message: string; fields: FieldError[] }
+  | { kind: "unknown" };
+
+export async function sendOrder(
+  contact: Contact, lines: CartLine[],
+): Promise&lt;Result&gt; {
+  if (!navigator.onLine) {
+    const message =
+      "HP-mu sedang tidak tersambung. Pesanan belum dikirim.";
+    return { kind: "rejected", message, fields: [] };
+  }
+  const timeout = new AbortController();
+  const timer = setTimeout(() =&gt; timeout.abort(), 15_000);
+  try {
+    const response = await fetch("/orders", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ...contact,
+        items: lines.map((line) =&gt; (
+          { product_id: line.productId, quantity: line.quantity })),
+      }),
+      signal: timeout.signal,
+    });
+    const answer = await response.json();
+    if (response.status === 201) {
+      return { kind: "accepted", id: answer.id, total: answer.total };
+    }
+    if (response.status &gt;= 500) return { kind: "unknown" };
+    return {
+      kind: "rejected",
+      message: answer.error, fields: answer.fields ?? [],
+    };
+  } catch (error) {
+    console.error(error);
+    return { kind: "unknown" };
+  } finally {
+    clearTimeout(timer);
+  }
+}</pre>
+<p>Tipe <code>Result</code> menggambarkan tiga hasil yang tidak mungkin terjadi bersamaan. Lebih aman daripada tiga state terpisah <code>success</code>, <code>error</code>, dan <code>unknown</code> yang bisa bernilai benar semuanya.</p>
+<p>Lalu <code>src/checkout.tsx</code>, yang menyatukan semuanya:</p>
+<pre>import { useState } from "react";
+import type { SubmitEvent } from "react";
+import { setQuantity } from "./cart.ts";
+import { useCart } from "./cart-context.tsx";
+import { CartRow } from "./cart-row.tsx";
+import { formatRupiah } from "./money.ts";
+import { sendOrder } from "./send-order.ts";
+import type { Result } from "./send-order.ts";
+import { useDraft } from "./use-draft.ts";
+import { useProducts } from "./use-products.ts";
+
+// Nilai yang dikenal server, seperti di pelajaran 21.
+const REGIONS = [
+  ["java", "Jawa"], ["sumatra", "Sumatra"], ["bali", "Bali"],
+  ["kalimantan", "Kalimantan"], ["sulawesi", "Sulawesi"],
+  ["nusa_tenggara", "Nusa Tenggara"], ["maluku", "Maluku"],
+  ["papua", "Papua"],
+];
+
+const UNKNOWN = "Kami belum tahu apakah pesananmu masuk. "
+  + "Tanya lewat chat, jangan memesan lagi dulu.";
+
+export function Checkout() {
+  const { lines, count, change } = useCart();
+  const { products, loading, failed, reload } =
+    useProducts(lines.map((line) =&gt; line.productId));
+  const [contact, setContact, clearContact] = useDraft();
+  const [sending, setSending] = useState(false);
+  const [result, setResult] = useState&lt;Result | null&gt;(null);
+
+  if (result?.kind === "accepted") {
+    return (
+      &lt;div role="status"&gt;
+        &lt;h2&gt;Pesanan {result.id} diterima&lt;/h2&gt;
+        &lt;p&gt;
+          Transfer {formatRupiah(result.total)} paling lambat 24 jam lagi.
+        &lt;/p&gt;
+      &lt;/div&gt;
+    );
+  }
+  if (lines.length === 0) {
+    return &lt;p&gt;Keranjangmu kosong. &lt;a href="/"&gt;Pilih barang&lt;/a&gt;&lt;/p&gt;;
+  }
+  if (loading) return &lt;p role="status"&gt;Memuat isi keranjang...&lt;/p&gt;;
+  if (failed) {
+    return (
+      &lt;div role="alert"&gt;
+        &lt;p&gt;Isi keranjang gagal dimuat. Periksa internetmu.&lt;/p&gt;
+        &lt;button type="button" onClick={reload}&gt;Coba lagi&lt;/button&gt;
+      &lt;/div&gt;
+    );
+  }
+
+  const total = lines.reduce((sum, line) =&gt; (
+    sum + line.quantity * (products.get(line.productId)?.price ?? 0)), 0);
+  const unavailable =
+    lines.some((line) =&gt; products.get(line.productId) === null);
+  const errors = result?.kind === "rejected" ? result.fields : [];
+  const errorOf = (field: string) =&gt;
+    errors.find((error) =&gt; error.field === field)?.message;
+
+  async function handleSubmit(event: SubmitEvent&lt;HTMLFormElement&gt;) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    setSending(true);
+    setResult(null);
+    const answer = await sendOrder(contact, lines);
+    setSending(false);
+    setResult(answer);
+    if (answer.kind === "accepted") {
+      change(() =&gt; []);
+      clearContact();
+    } else if (answer.kind === "rejected") {
+      const first = form.elements.namedItem(
+        answer.fields[0]?.field ?? "");
+      if (first instanceof HTMLElement) first.focus();
+      reload(); // stok atau harga mungkin sudah berubah
+    }
+  }
+
+  function changeQuantity(productId: number, quantity: number) {
+    change((lines) =&gt; setQuantity(lines, productId, quantity));
+    // Pesan lama menunjuk nomor baris yang mungkin sudah bergeser.
+    if (result?.kind === "rejected") setResult(null);
+  }
+
+  const input = (name: keyof typeof contact) =&gt; ({
+    name,
+    required: true,
+    value: contact[name],
+    "aria-invalid": errorOf(name) !== undefined,
+    "aria-describedby": `${name}-error`,
+    onChange: (event: { target: { value: string } }) =&gt;
+      setContact({ ...contact, [name]: event.target.value }),
+  });
+  const errorText = (name: string) =&gt; (
+    &lt;p className="error" id={`${name}-error`}&gt;{errorOf(name)}&lt;/p&gt;
+  );
+
+  return (
+    &lt;form onSubmit={handleSubmit}&gt;
+      &lt;ul className="cart"&gt;
+        {lines.map((line, index) =&gt; {
+          const field = `items[${index}].quantity`;
+          return (
+            &lt;CartRow
+              key={line.productId}
+              product={products.get(line.productId) ?? null}
+              quantity={line.quantity}
+              field={field}
+              error={errorOf(field)}
+              onChange={(quantity) =&gt;
+                changeQuantity(line.productId, quantity)}
+            /&gt;
+          );
+        })}
+      &lt;/ul&gt;
+      &lt;p&gt;{count} barang, perkiraan total {formatRupiah(total)}&lt;/p&gt;
+
+      &lt;label&gt;Nama penerima &lt;input {...input("name")} /&gt;&lt;/label&gt;
+      {errorText("name")}
+      &lt;label&gt;Nomor HP &lt;input {...input("phone")} type="tel" /&gt;&lt;/label&gt;
+      {errorText("phone")}
+      &lt;label&gt;Alamat &lt;textarea {...input("address")} /&gt;&lt;/label&gt;
+      {errorText("address")}
+      &lt;label&gt;
+        Wilayah tujuan
+        &lt;select {...input("region")}&gt;
+          &lt;option value=""&gt;Pilih wilayah&lt;/option&gt;
+          {REGIONS.map(([value, name]) =&gt; (
+            &lt;option key={value} value={value}&gt;{name}&lt;/option&gt;
+          ))}
+        &lt;/select&gt;
+      &lt;/label&gt;
+      {errorText("region")}
+      {contact.region !== "" &amp;&amp; contact.region !== "java" &amp;&amp;
+        &lt;p&gt;Total akhir ditambah ongkir menurut berat.&lt;/p&gt;}
+
+      &lt;div role="alert" className="error"&gt;
+        {result?.kind === "rejected" &amp;&amp; result.message}
+        {result?.kind === "unknown" &amp;&amp; UNKNOWN}
+      &lt;/div&gt;
+      &lt;button
+        disabled={sending || unavailable || result?.kind === "unknown"}
+      &gt;
+        {sending ? "Mengirim..." : "Pesan"}
+      &lt;/button&gt;
+    &lt;/form&gt;
+  );
+}</pre>
+<p>Bacalah dari atas:</p>
+<ol>
+<li><b>Semua hook dipanggil dulu</b>, sebelum <code>return</code> mana pun.</li>
+<li><b>Setiap keadaan punya tampilan sendiri</b>: berhasil, kosong, memuat, gagal, lalu formulirnya.</li>
+<li><b><code>count</code> dan <code>total</code> dihitung</b> dari <code>lines</code>. Bagian atas halaman membaca <code>count</code> yang sama.</li>
+<li><b>Pesan ditolak dihapus saat keranjang berubah.</b> Server menyebut <code>items[1].quantity</code>. Jika baris di atasnya dihapus, nomor itu menunjuk barang yang salah. Pesan "belum tahu" <b>tidak</b> dihapus, agar tombol "Pesan" tetap mati.</li>
+<li><b>Wilayah wajib dipilih</b>, karena ongkirnya berbeda sejak <a href="21-code-review.html">pelajaran 21</a>. Yang menghitung ongkir tetap server, dan total dari server itulah yang ditampilkan setelah pesanan diterima.</li>
+<li><b>Tombol mati selama mengirim.</b> Itu mengurangi pesanan ganda, bukan menjaminnya. Jaminannya di <a href="34-idempotency.html">Idempotency</a>.</li>
+</ol>
+<h4>Awas: <code>action</code> mengosongkan isian</h4>
+<p>React 19 juga menerima fungsi di <code>&lt;form action={submit}&gt;</code>. Ringkas, tetapi setelah fungsinya selesai tanpa melempar error, isian yang tidak terkendali <b>dikosongkan</b>. Mengembalikan pesan "Nomor HP salah" juga dihitung selesai. Kami mencobanya: nama yang sudah diketik hilang, persis keluhan Tika di pelajaran 13. Karena itu toko memakai <code>onSubmit</code>.</p>
+
+<h3 id="k-rusak">Saat komponen melempar error</h3>
+<p>Satu error saat render, misalnya membaca <code>name</code> dari data yang ternyata kosong, membuat React melepas <b>seluruh</b> tampilannya. Dalam uji kami, tautan "Keranjang (3)" ikut hilang karena komponen lain di sebelahnya error. Lebih baik kosong daripada menampilkan angka yang salah, tetapi pembeli perlu jalan keluar.</p>
+<p><b>Error boundary</b> menahan kerusakan di satu bagian dan menampilkan penggantinya. Ini satu-satunya komponen yang masih harus ditulis sebagai class, <code>src/error-boundary.tsx</code>:</p>
+<pre>import { Component } from "react";
+import type { ReactNode } from "react";
+
+type Props = { fallback: ReactNode; children: ReactNode };
+
+export class ErrorBoundary extends Component&lt;Props&gt; {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  render() {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
+}</pre>
+<p>Ia hanya menangkap error saat render. Error di dalam event atau <code>fetch</code> tetap harus kamu tangani, seperti di <code>sendOrder</code>.</p>
+
+<h3 id="k-pasang">Memasang React di halaman yang sudah ada</h3>
+<p>React tidak harus memiliki seluruh halaman. Server tetap mengirim HTML katalog, dan React mengisi dua tempat saja: <code>#cart-link</code> di bagian atas dan <code>#checkout</code>.</p>
+<p>Kedua tempat itu berjauhan di halaman, tetapi harus berbagi satu <code>CartProvider</code>. <code>createPortal</code> menggambar komponen di tempat lain, sementara komponennya tetap anak dari pohon yang sama. Ini <code>src/app.tsx</code>:</p>
+<pre>import { createPortal } from "react-dom";
+import { CartProvider } from "./cart-context.tsx";
+import { CartLink } from "./cart-link.tsx";
+import { Checkout } from "./checkout.tsx";
+import { ErrorBoundary } from "./error-boundary.tsx";
+import { useCatalogButtons } from "./use-catalog-buttons.ts";
+
+function CatalogButtons() {
+  useCatalogButtons();
+  return null;
+}
+
+const BROKEN = &lt;p&gt;Checkout sedang bermasalah. Pesan lewat chat toko.&lt;/p&gt;;
+
+export function App({ checkout }: { checkout: Element | null }) {
+  return (
+    &lt;CartProvider&gt;
+      &lt;CartLink /&gt;
+      &lt;CatalogButtons /&gt;
+      {checkout &amp;&amp; createPortal(
+        &lt;ErrorBoundary fallback={BROKEN}&gt;&lt;Checkout /&gt;&lt;/ErrorBoundary&gt;,
+        checkout,
+      )}
+    &lt;/CartProvider&gt;
+  );
+}</pre>
+<p>Dan <code>src/main.tsx</code>, yang dijalankan browser pertama kali:</p>
+<pre>import { StrictMode } from "react";
+import { createRoot } from "react-dom/client";
+import { App } from "./app.tsx";
+
+const cartLink = document.querySelector("#cart-link");
+const checkout = document.querySelector("#checkout");
+
+if (cartLink) {
+  checkout?.replaceChildren(); // buang isi cadangan dari server
+  createRoot(cartLink).render(
+    &lt;StrictMode&gt;&lt;App checkout={checkout} /&gt;&lt;/StrictMode&gt;,
+  );
+}</pre>
+<p>Isi asli kedua tempat itu adalah <b>cadangan</b>. Selama skrip belum jalan, pembeli melihat tautan "Keranjang" tanpa angka. Lebih baik tanpa angka daripada angka yang salah.</p>
+<h4>Di server toko</h4>
+<p>Kami memasangnya ke toko dari pelajaran 13. Yang berubah di kode server hanya sedikit. Kerangka di <code>src/pages/html.ts</code> mendapat skrip dan tempat keranjang:</p>
+<pre>&lt;script type="module" src="/assets/cart.js"&gt;&lt;/script&gt;
+...
+&lt;header class="site-header"&gt;
+&lt;a class="brand" href="/"&gt;Sudut Dapur&lt;/a&gt;
+&lt;span id="cart-link"&gt;&lt;a href="/checkout"&gt;Keranjang&lt;/a&gt;&lt;/span&gt;
+&lt;/header&gt;</pre>
+<p>Lalu <code>"cart.js": SCRIPT</code> ditambahkan ke daftar di <code>src/pages/assets.ts</code>. Di <code>checkout-view.ts</code>, isi halaman <code>/checkout</code> yang belum punya barang dibungkus <code>&lt;div id="checkout"&gt;</code>. Tombol katalognya berada di dalam formulir biasa:</p>
+<pre>&lt;form id="catalog" action="/checkout" method="get"&gt;
+  ...
+  &lt;button name="item" value="2"&gt;Tambah&lt;/button&gt;
+&lt;/form&gt;</pre>
+<p>Pertanyaan Bayu terjawab di sini. Tanpa skrip, tombol itu membuka <code>/checkout?item=2</code>, yaitu formulir HTML dari pelajaran 13, dan pesanan tetap bisa dikirim. Hal yang sama terjadi jika browser menolak penyimpanan, karena <code>change</code> mengembalikan <code>false</code>. Kami menguji keduanya di toko itu: formulirnya muncul dengan barang yang benar. Pembeli hanya kehilangan keranjang, bukan tokonya.</p>
+
+<h3 id="k-vite">Alat build seperti Vite</h3>
+<p>Browser tidak mengenal JSX, TypeScript, atau <code>import ... from "react"</code>. <b>Alat build</b> mengubah semuanya menjadi file yang dikenal browser. <b>Vite</b> adalah salah satu yang paling umum.</p>
+<div class="scroll"><table>
+<tr><th>Perintah</th><th>Yang terjadi</th></tr>
+<tr><td><code>vite</code></td><td>Server untuk mengembangkan. Perubahan kode langsung tampil tanpa memuat ulang, dan state sering tetap ada. Ini disebut <b>HMR</b>.</td></tr>
+<tr><td><code>vite build</code></td><td>Menggabungkan dan mengecilkan kode ke folder <code>dist</code>. Nama filenya memuat kode yang ikut berubah saat isinya berubah, jadi aman disimpan lama di cache.</td></tr>
+<tr><td><code>vite preview</code></td><td>Mencoba hasil build di laptop. Bukan server untuk production.</td></tr>
+</table></div>
+<p>Vite <b>tidak memeriksa tipe</b>. Kode dengan tipe yang salah tetap jadi. Karena itu skrip <code>build</code> menjalankan <code>tsc</code> lebih dulu.</p>
+<p>Ini <code>vite.config.ts</code> untuk latihan. <code>shopApi</code> adalah tiruan API toko, agar latihan ini tidak butuh database:</p>
+<pre>import react from "@vitejs/plugin-react";
+import { defineConfig } from "vitest/config";
+import { shopApi } from "./shop-api.ts";
+
+export default defineConfig({
+  plugins: [
+    react(),
+    {
+      name: "shop-api",
+      configureServer: (server) =&gt; { server.middlewares.use(shopApi); },
+      configurePreviewServer: (server) =&gt; {
+        server.middlewares.use(shopApi);
+      },
+    },
+  ],
+  server: { host: "0.0.0.0", port: 5173, strictPort: true },
+  preview: { host: "0.0.0.0", port: 5173, strictPort: true },
+  build: {
+    target: "es2020",
+    rolldownOptions: { input: ["index.html", "checkout.html"] },
+  },
+  test: { environment: "jsdom" },
+});</pre>
+<p><code>target</code> menjaga penulisan kode tetap dikenal browser lama, seperti di <a href="13-halaman-web-interaktif.html#k-sambung">pelajaran 13</a>. <code>host: "0.0.0.0"</code> dibutuhkan agar server di dalam container bisa dicapai. Di laptop tanpa Docker, hapus baris itu, karena ia membuka server ke semua orang di jaringanmu.</p>
+<p>Untuk toko, build-nya memakai satu nama tetap, <code>cart.js</code>, agar mudah ditulis di HTML server:</p>
+<pre>build: {
+  target: "es2020",
+  rolldownOptions: {
+    input: "src/main.tsx",
+    output: { entryFileNames: "cart.js" },
+  },
+},</pre>
+<p>Nama tetap berarti cache-nya harus pendek; toko memakai 60 detik. Untuk nama yang ikut berubah, server perlu membaca daftar nama buatan Vite. Caranya ada di <a href="https://vite.dev/guide/backend-integration">panduan Vite</a>.</p>
+<p>Bagaimana <code>cart.js</code> sampai ke image? Simpan kode React di folder <code>web/</code> di repository toko, dengan <code>package.json</code>, lockfile, dan pengaturan Vite sendiri. Lalu tambahkan satu tahap di <code>Dockerfile</code> dari <a href="22-ci-cd.html#k-library">pelajaran 22</a>, sebelum tahap terakhir:</p>
+<pre>FROM node:24-alpine AS cart
+WORKDIR /web
+COPY web/package.json web/package-lock.json ./
+RUN npm ci
+COPY web ./
+RUN npm run build</pre>
+<p>Tahap terakhir mengambil satu file, di bawah baris <code>COPY public ./public</code>:</p>
+<pre>COPY --from=cart /web/dist/cart.js ./public/cart.js</pre>
+<p>Tulis <code>web/node_modules</code> dan <code>web/dist</code> di <code>.dockerignore</code>, supaya hasil build di laptop tidak ikut masuk.</p>
+<p><b>Bahaya:</b> environment variable berawalan <code>VITE_</code> ikut ditulis ke file JavaScript, dan semua pengunjung bisa membacanya. Kami membangun dengan <code>VITE_PAYMENT_KEY=rahasia-contoh</code>, lalu menemukan tulisan <code>rahasia-contoh</code> di file hasilnya. Tidak ada rahasia yang aman di browser. Kunci penyedia pembayaran tetap di server, dan tanda login dibahas di <a href="35-login-dan-session.html">Login dan session</a>.</p>
+
+<h3 id="k-server">Render di server, secara singkat</h3>
+<p>Komponen React juga bisa dijalankan di server dan menghasilkan teks HTML:</p>
+<pre>renderToString(&lt;CartLink count={3} /&gt;)
+// &lt;a href="/checkout"&gt;Keranjang (&lt;!-- --&gt;3&lt;!-- --&gt;)&lt;/a&gt;</pre>
+<p>Browser menampilkan HTML itu segera. Setelah skripnya tiba, React memasang event ke HTML yang sudah ada. Langkah ini disebut <b>hydration</b>. Cara ini memberi isi awal yang cepat <b>dan</b> komponen yang sama di kedua sisi, sehingga tidak ada <code>productItem</code> yang ditulis dua kali.</p>
+<p>Syaratnya, hasil di server dan di browser harus sama. Server tidak punya <code>localStorage</code>, jadi ia tidak tahu isi keranjang. Kami meniru server yang menulis 0 dan browser yang menulis 3. React melaporkan <code>Hydration failed because the server rendered text didn't match the client</code>, lalu membuat ulang bagian itu.</p>
+<p>Menyusunnya sendiri cukup rumit. Itulah alasan framework seperti Next.js ada, dan dokumentasi React menyarankan framework untuk aplikasi yang <b>baru</b>. Toko sudah punya server yang mengirim HTML, jadi yang dibutuhkan hanya bagian interaktifnya.</p>
+
+<h3 id="k-test">Test komponen dari sudut pandang pengguna</h3>
+<p>Test yang baik memakai komponen seperti pembeli: mencari tulisan dan tombol, menekannya, lalu melihat layar. Alatnya <b>Vitest</b> untuk menjalankan test, dan <b>Testing Library</b> untuk mencari elemen. Halamannya ditiru oleh <code>jsdom</code>, tanpa browser sungguhan, sehingga cepat.</p>
+<p>Server toko memakai <code>node:test</code>. Node.js tidak mengenal JSX, jadi bagian React memakai Vitest, yang membaca pengaturan Vite. Ini <code>src/app.test.tsx</code>:</p>
+<pre>import { cleanup, render, screen } from "@testing-library/react";
+import { userEvent } from "@testing-library/user-event";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { App } from "./app.tsx";
+
+const PRODUCTS = [
+  { id: 2, name: "Panci 20 cm", price: 120000, stock: 5 },
+  { id: 3, name: "Spatula kayu", price: 25000, stock: 12 },
+];
+
+function openCheckout() {
+  localStorage.setItem("cart", JSON.stringify([
+    { productId: 2, quantity: 1 }, { productId: 3, quantity: 2 },
+  ]));
+  const checkout = document.body.appendChild(
+    document.createElement("div"));
+  render(&lt;App checkout={checkout} /&gt;);
+}
+
+beforeEach(() =&gt; {
+  vi.stubGlobal("fetch", async (url: string) =&gt; (
+    Response.json(PRODUCTS.find(({ id }) =&gt; url === `/products/${id}`))));
+});
+afterEach(() =&gt; {
+  cleanup();
+  document.body.replaceChildren();
+  localStorage.clear();
+  sessionStorage.clear();
+  vi.unstubAllGlobals();
+});
+
+test("mengubah jumlah: atas halaman dan checkout sama", async () =&gt; {
+  openCheckout();
+  const quantity = await screen.findByLabelText(/Jumlah Spatula kayu/);
+
+  await userEvent.selectOptions(quantity, "1");
+
+  screen.getByRole("link", { name: "Keranjang (2)" });
+  screen.getByText("2 barang, perkiraan total Rp145.000");
+});
+
+test("menghapus barang terakhir: keduanya kosong", async () =&gt; {
+  openCheckout();
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Hapus Panci 20 cm" }));
+  await userEvent.click(
+    screen.getByRole("button", { name: "Hapus Spatula kayu" }));
+
+  screen.getByRole("link", { name: "Keranjang (0)" });
+  screen.getByText(/Keranjangmu kosong/);
+});
+
+test("gagal memuat: bisa dicoba lagi", async () =&gt; {
+  const working = fetch;
+  vi.stubGlobal("fetch", async () =&gt; { throw new TypeError("putus"); });
+  vi.spyOn(console, "error").mockImplementation(() =&gt; {});
+  openCheckout();
+  const again = await screen.findByRole("button", { name: "Coba lagi" });
+
+  vi.stubGlobal("fetch", working);
+  await userEvent.click(again);
+
+  expect(await screen.findByLabelText(/Jumlah Panci/)).toBeTruthy();
+});</pre>
+<ul>
+<li><b>Yang diuji adalah <code>App</code></b>, bukan <code>CartLink</code> sendirian. Bug di Kasus ada <b>di antara</b> dua komponen. Test untuk masing-masing akan tetap hijau.</li>
+<li><b>Cari menurut peran dan label.</b> <code>getByRole("link", { name: "Keranjang (2)" })</code> gagal jika tulisan yang dilihat pembeli salah. Test tidak menyebut <code>useState</code> atau nama class.</li>
+<li><b><code>find...</code> menunggu, <code>get...</code> tidak.</b> Pakai <code>find...</code> untuk hal yang muncul setelah data datang.</li>
+<li><b>Hanya jaringan yang dipalsukan.</b> Keranjang, context, dan penyimpanannya asli.</li>
+</ul>
+<p>Kami mengembalikan bug Kasus dengan memberi <code>CartLink</code> state sendiri. Dua dari tiga test gagal, dan alasannya langsung terbaca:</p>
+<pre>Unable to find an accessible element with the role "link"
+and name "Keranjang (2)"</pre>
+<p><code>jsdom</code> tidak menggambar apa pun dan tidak punya tombol Back sungguhan. Alur penting tetap diuji di browser dengan Playwright, seperti di <a href="13-halaman-web-interaktif.html#k-test">pelajaran 13</a>.</p>
+
+<h3 id="k-lambat">Mengukur render lambat</h3>
+<p>Render ulang bukan masalah. Biasanya selesai jauh sebelum terasa. Yang jadi masalah adalah render yang <b>terasa lambat</b>, jadi ukurlah sebelum mengubah apa pun:</p>
+<ol>
+<li>Pasang <b>React Developer Tools</b> di browser. Buka tab <b>Profiler</b>, rekam, lakukan yang terasa lambat, lalu hentikan. Grafiknya menunjukkan komponen mana yang dirender dan berapa lama.</li>
+<li>Ulangi pada hasil <code>vite build</code> dengan tab <b>Performance</b> dan prosesor diperlambat. Mode pengembangan selalu lebih lambat daripada yang dipakai pembeli.</li>
+<li>Bandingkan dengan batas INP di <a href="13-halaman-web-interaktif.html#k-vitals">pelajaran 13</a>: 200 milidetik.</li>
+</ol>
+<p>Kami membuat halaman percobaan dengan tabel 5.000 produk, seluruh katalog toko, dan mengukur waktu dari tombol keyboard ditekan sampai layar berubah. Prosesor diperlambat 6 kali:</p>
+<div class="scroll"><table>
+<tr><th>Halaman</th><th>Nilai tengah</th><th>Keputusan</th></tr>
+<tr><td>Kolom catatan di atas tabel; setiap huruf merender ulang 5.000 baris</td><td>64 ms</td><td>Tidak terasa. Biarkan.</td></tr>
+<tr><td>Sama, tetapi state catatan dipindah ke komponennya sendiri</td><td>40 ms</td><td>Lebih baik, tetapi tidak dibutuhkan</td></tr>
+<tr><td>Kolom cari; menghapus huruf memunculkan ribuan baris lagi</td><td>416 ms</td><td><b>Terasa macet.</b> Perbaiki.</td></tr>
+<tr><td>Kolom cari, paling banyak 50 baris ditampilkan</td><td>24 ms</td><td>Selesai</td></tr>
+</table></div>
+<p>Hasilnya melawan dugaan umum. Menjalankan ulang 5.000 komponen cukup murah. Yang mahal adalah <b>membuat ribuan elemen di halaman</b>. Obatnya bukan trik React, melainkan menampilkan lebih sedikit.</p>
+<p>Kalau pengukuran menunjukkan render yang mahal, coba berurutan:</p>
+<ol>
+<li><b>Tampilkan lebih sedikit</b>: batasi baris, atau beri halaman.</li>
+<li><b>Turunkan state</b> ke komponen kecil yang membutuhkannya. Tabelnya tidak ikut dirender.</li>
+<li><b><code>memo(StockTable)</code></b>: komponen dilewati jika props-nya sama. Ini gagal diam-diam bila kamu memberi objek atau fungsi yang dibuat di setiap render. <code>useMemo</code> dan <code>useCallback</code> menjaga nilainya tetap sama.</li>
+</ol>
+<p>Jangan menaburkan <code>memo</code> di mana-mana. Kodenya jadi sulit dibaca, dan sering tidak mempercepat apa pun. <b>React Compiler</b>, tambahan resmi untuk langkah build, bisa melakukannya otomatis.</p>
+<h4>Ukuran unduhan juga lambat</h4>
+<p>Checkout dengan React mengunduh 71 KB JavaScript (225 KB sebelum gzip). Pada jaringan lambat, isi keranjang tampak setelah 1,3 detik, dibanding 0,7 detik di halaman lama yang harganya sudah ada di skripnya. Setelah itu, perubahan jumlah tampil dalam 18 milidetik, dibanding 0,6 detik bila halaman dimuat ulang. Itulah yang dibeli dengan 71 KB: lebih lambat sekali di awal, lebih cepat di setiap perubahan.</p>
+
+<h3 id="k-tidak-perlu">Kapan React tidak perlu</h3>
+<div class="scroll"><table>
+<tr><th>Bagian toko</th><th>React?</th><th>Alasannya</th></tr>
+<tr><td>Katalog dan halaman produk</td><td>Tidak</td><td>Isinya dibaca, jarang berubah selama dibuka, dan harus cepat tampak</td></tr>
+<tr><td>Lacak pesanan</td><td>Tidak</td><td>Satu formulir, satu jawaban. HTML dari server cukup.</td></tr>
+<tr><td>Tombol buka-tutup atau menu</td><td>Tidak</td><td><code>&lt;details&gt;</code> atau beberapa baris TypeScript</td></tr>
+<tr><td>Keranjang dan checkout</td><td><b>Ya</b></td><td>Tujuh tampilan bergantung pada satu data yang sering berubah</td></tr>
+</table></div>
+<p>React juga punya biaya yang tidak tampak di layar: library yang harus diperbarui, orang yang harus belajar, dan satu cara lagi untuk membuat halaman. Tulis di catatan keputusan <b>bagian mana</b> yang memakai React, agar tidak menyebar hanya karena sudah ada.</p>
+<div class="quote"><b>Bu Ratna <span>Pemilik toko</span></b>Jadi katalog tidak disentuh, dan tagihan server tetap. Kalau begitu, kerjakan yang keranjang.</div>
+
+<h3 id="k-jalan">Jalankan dan coba rusak</h3>
+<p>Yang dibutuhkan Docker, internet untuk memasang library, dan folder baru. Tidak bisa memakai Docker? Baca saja perintah dan hasilnya.</p>
+<h4>1. Siapkan folder</h4>
+<pre>cd ~
+mkdir latihan-react &amp;&amp; cd latihan-react &amp;&amp; mkdir src
+pwd</pre>
+<p>Lanjutkan hanya jika <code>pwd</code> menampilkan folder <code>latihan-react</code> yang baru. Jika muncul "File exists", pakai nama lain. Simpan file-file ini dengan <code>nano</code> atau editor yang kamu suka. Pertama <code>package.json</code>:</p>
+<pre>{
+  "name": "latihan-react",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "check": "tsc",
+    "test": "vitest run",
+    "build": "tsc &amp;&amp; vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/react": "16.3.3",
+    "@testing-library/user-event": "14.6.15",
+    "@types/node": "24.19.5",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.4.0",
+    "jsdom": "31.3.0",
+    "typescript": "7.1.2",
+    "vite": "8.4.6",
+    "vitest": "5.1.2"
+  }
+}</pre>
+<p><code>tsconfig.json</code>:</p>
+<pre>{
+  "compilerOptions": {
+    "target": "es2020",
+    "lib": ["es2020", "dom", "dom.iterable"],
+    "types": ["node", "vite/client"],
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "verbatimModuleSyntax": true,
+    "allowImportingTsExtensions": true,
+    "skipLibCheck": true,
+    "noEmit": true
+  },
+  "include": ["src", "shop-api.ts", "vite.config.ts"]
+}</pre>
+<p><code>index.html</code>, tiruan katalog dari server:</p>
+<pre>&lt;!doctype html&gt;
+&lt;html lang="id"&gt;
+&lt;head&gt;
+&lt;meta charset="utf-8"&gt;
+&lt;meta name="viewport" content="width=device-width, initial-scale=1"&gt;
+&lt;title&gt;Katalog - Sudut Dapur&lt;/title&gt;
+&lt;link rel="stylesheet" href="/src/shop.css"&gt;
+&lt;script type="module" src="/src/main.tsx"&gt;&lt;/script&gt;
+&lt;/head&gt;
+&lt;body&gt;
+&lt;header class="site-header"&gt;
+  &lt;a href="/"&gt;Sudut Dapur&lt;/a&gt;
+  &lt;span id="cart-link"&gt;&lt;a href="/checkout"&gt;Keranjang&lt;/a&gt;&lt;/span&gt;
+&lt;/header&gt;
+&lt;main&gt;
+&lt;h1&gt;Katalog&lt;/h1&gt;
+&lt;form id="catalog" action="/checkout"&gt;
+  &lt;p&gt;Wajan 28 cm, Rp85.000
+    &lt;button name="item" value="1"&gt;Tambah Wajan 28 cm&lt;/button&gt;&lt;/p&gt;
+  &lt;p&gt;Panci 20 cm, Rp120.000
+    &lt;button name="item" value="2"&gt;Tambah Panci 20 cm&lt;/button&gt;&lt;/p&gt;
+  &lt;p&gt;Spatula kayu, Rp25.000
+    &lt;button name="item" value="3"&gt;Tambah Spatula kayu&lt;/button&gt;&lt;/p&gt;
+  &lt;p&gt;Set pisau dapur, Rp150.000
+    &lt;button name="item" value="5"&gt;Tambah Set pisau dapur&lt;/button&gt;&lt;/p&gt;
+&lt;/form&gt;
+&lt;/main&gt;
+&lt;/body&gt;
+&lt;/html&gt;</pre>
+<p><code>checkout.html</code>:</p>
+<pre>&lt;!doctype html&gt;
+&lt;html lang="id"&gt;
+&lt;head&gt;
+&lt;meta charset="utf-8"&gt;
+&lt;meta name="viewport" content="width=device-width, initial-scale=1"&gt;
+&lt;title&gt;Checkout - Sudut Dapur&lt;/title&gt;
+&lt;link rel="stylesheet" href="/src/shop.css"&gt;
+&lt;script type="module" src="/src/main.tsx"&gt;&lt;/script&gt;
+&lt;/head&gt;
+&lt;body&gt;
+&lt;header class="site-header"&gt;
+  &lt;a href="/"&gt;Sudut Dapur&lt;/a&gt;
+  &lt;span id="cart-link"&gt;&lt;a href="/checkout"&gt;Keranjang&lt;/a&gt;&lt;/span&gt;
+&lt;/header&gt;
+&lt;main&gt;
+&lt;h1&gt;Checkout&lt;/h1&gt;
+&lt;div id="checkout"&gt;
+  &lt;p&gt;Keranjang belum bisa tampil. Pesan lewat chat toko.&lt;/p&gt;
+&lt;/div&gt;
+&lt;/main&gt;
+&lt;/body&gt;
+&lt;/html&gt;</pre>
+<p><code>shop-api.ts</code>, tiruan API toko. Bentuk jawabannya mengikuti pelajaran 12, dengan aturan yang jauh lebih sedikit dan tanpa potongan harga:</p>
+<pre>import type { IncomingMessage, ServerResponse } from "node:http";
+
+// Tiruan API toko dari pelajaran 12. Datanya hilang saat dimatikan.
+const products = [
+  { id: 1, name: "Wajan 28 cm", price: 85000, stock: 8 },
+  { id: 2, name: "Panci 20 cm", price: 120000, stock: 5 },
+  { id: 3, name: "Spatula kayu", price: 25000, stock: 12 },
+  { id: 4, name: "Rak bumbu", price: 95000, stock: 20 },
+  { id: 5, name: "Set pisau dapur", price: 150000, stock: 1 },
+];
+let nextOrderId = 1042;
+
+export async function shopApi(
+  request: IncomingMessage, response: ServerResponse, next: () =&gt; void,
+): Promise&lt;void&gt; {
+  const send = (status: number, body: unknown) =&gt; {
+    response.writeHead(status, { "Content-Type": "application/json" });
+    response.end(JSON.stringify(body));
+  };
+
+  const id = request.url?.match(/^\/products\/(\d+)$/)?.[1];
+  if (id) {
+    const product = products.find((item) =&gt; item.id === Number(id));
+    if (product) send(200, product);
+    else send(404, { error: "Produk tidak ditemukan", code: "not_found" });
+    return;
+  }
+  if (request.url !== "/orders" || request.method !== "POST") {
+    next(); // bukan alamat API: biarkan Vite yang menjawab
+    return;
+  }
+
+  let text = "";
+  for await (const chunk of request) text += chunk;
+  const order = JSON.parse(text) as {
+    phone: string; region: string;
+    items: { product_id: number; quantity: number }[];
+  };
+  if (!order.region) {
+    send(400, {
+      error: "Periksa lagi isianmu", code: "invalid_input",
+      fields: [{ field: "region", message: "Pilih wilayah tujuan" }],
+    });
+    return;
+  }
+  if (order.phone.replace(/\D/g, "").length &lt; 10) {
+    send(400, {
+      error: "Periksa lagi isianmu", code: "invalid_input",
+      fields: [{
+        field: "phone", message: "Nomor HP harus 10 sampai 13 angka",
+      }],
+    });
+    return;
+  }
+
+  let total = 0;
+  const short: { field: string; message: string }[] = [];
+  order.items.forEach((item, index) =&gt; {
+    const product = products.find(({ id }) =&gt; id === item.product_id);
+    if (!product || product.stock &lt; item.quantity) {
+      short.push({
+        field: `items[${index}].quantity`,
+        message: `Stok ${product?.name} tinggal ${product?.stock}`,
+      });
+    } else total += product.price * item.quantity;
+  });
+  if (short.length &gt; 0) {
+    send(409, {
+      error: "Stok tidak cukup", code: "out_of_stock", fields: short,
+    });
+    return;
+  }
+  for (const item of order.items) {
+    const product = products.find(({ id }) =&gt; id === item.product_id);
+    if (product) product.stock -= item.quantity;
+  }
+  send(201, { id: nextOrderId++, status: "pending_payment", total });
+}</pre>
+<p><code>src/shop.css</code>:</p>
+<pre>* { box-sizing: border-box; }
+body {
+  margin: 0;
+  color: #16243d;
+  font: 1rem/1.5 system-ui, sans-serif;
+}
+.site-header {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid #d5dce8;
+}
+main { max-width: 40rem; margin: 0 auto; padding: 1rem; }
+.cart { padding: 0; list-style: none; }
+.cart li { padding: 0.75rem 0; border-bottom: 1px solid #d5dce8; }
+label { display: block; margin: 0.75rem 0; }
+label input, label textarea { display: block; width: 100%; }
+input, textarea, select, button {
+  min-height: 2.75rem;
+  padding: 0.4rem 0.8rem;
+  font: inherit;
+}
+[aria-invalid="true"] { border: 2px solid #b3341f; }
+.error { color: #b3341f; }</pre>
+<p>Sisanya sudah ada di atas:</p>
+<div class="scroll"><table>
+<tr><th>File</th><th>Ada di</th></tr>
+<tr><td><code>src/cart-row.tsx</code>, <code>src/money.ts</code></td><td><a href="#k-komponen">Komponen, JSX, dan props</a></td></tr>
+<tr><td><code>src/cart.ts</code></td><td><a href="#k-sumber">Satu sumber kebenaran</a></td></tr>
+<tr><td><code>src/cart-context.tsx</code>, <code>src/cart-link.tsx</code></td><td><a href="#k-context">Context</a></td></tr>
+<tr><td><code>src/use-draft.ts</code></td><td><a href="#k-hook">Hook buatan sendiri</a></td></tr>
+<tr><td><code>src/use-catalog-buttons.ts</code></td><td><a href="#k-effect"><code>useEffect</code></a></td></tr>
+<tr><td><code>src/use-products.ts</code></td><td><a href="#k-data">Mengambil data</a></td></tr>
+<tr><td><code>src/send-order.ts</code>, <code>src/checkout.tsx</code></td><td><a href="#k-form">Formulir</a></td></tr>
+<tr><td><code>src/error-boundary.tsx</code></td><td><a href="#k-rusak">Saat komponen melempar error</a></td></tr>
+<tr><td><code>src/app.tsx</code>, <code>src/main.tsx</code></td><td><a href="#k-pasang">Memasang React</a></td></tr>
+<tr><td><code>vite.config.ts</code></td><td><a href="#k-vite">Alat build</a></td></tr>
+<tr><td><code>src/app.test.tsx</code></td><td><a href="#k-test">Test komponen</a></td></tr>
+</table></div>
+<h4>2. Pasang, periksa, dan uji</h4>
+<p>Masuk ke container dari folder itu:</p>
+<pre>docker run --rm -it --name latihan-react \
+  --user "$(id -u):$(id -g)" -e HOME=/tmp \
+  -p 127.0.0.1:5173:5173 \
+  -v "$PWD":/app -w /app node:24-alpine sh</pre>
+<p>Lalu, di dalamnya:</p>
+<pre>npm install
+npm run check
+npm test</pre>
+<p><code>npm run check</code> diam jika semua tipe benar. Akhir hasil <code>npm test</code>:</p>
+<pre> ✓ src/app.test.tsx (3 tests)
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)</pre>
+<h4>3. Ulangi kejadian Wulan</h4>
+<pre>npm run dev</pre>
+<ol>
+<li>Buka <code>http://localhost:5173</code>. Tekan "Tambah Panci 20 cm" sekali dan "Tambah Spatula kayu" dua kali. Bagian atas menulis "Keranjang (3)".</li>
+<li>Tekan "Keranjang (3)", lalu ubah jumlah spatula menjadi 1.</li>
+</ol>
+<pre>Keranjang (2)
+2 barang, perkiraan total Rp145.000</pre>
+<h4>4. Coba tab lain dan tombol Back</h4>
+<ol>
+<li>Buka katalog di tab kedua, lalu ubah jumlah di tab checkout. Angka di tab katalog ikut berubah.</li>
+<li>Hapus Spatula di checkout, tekan Back, lalu tambah Wajan. Keranjang berisi 2 barang, dan spatula tidak kembali.</li>
+</ol>
+<h4>5. Buat pesanan ditolak</h4>
+<ol>
+<li>Isi keranjang dengan 2 Set pisau dapur. Stoknya hanya 1.</li>
+<li>Isi nama <code>Wulan</code>, nomor HP <code>0000-0000-0001</code>, alamat <code>Jalan Contoh 4, Kota Contoh</code>, dan wilayah Jawa, lalu tekan "Pesan". Tiruan API di latihan ini tidak menghitung ongkir. Di bawah barangnya muncul "Stok Set pisau dapur tinggal 1", dan isianmu tetap ada.</li>
+<li>Ubah jumlahnya menjadi 1, lalu tekan "Pesan" lagi. Keranjang menjadi 0, dan nomor pesanannya tampil.</li>
+</ol>
+<h4>6. Kembalikan bug-nya</h4>
+<p>Buka terminal kedua di folder yang sama. Ganti isi <code>src/cart-link.tsx</code> dengan ini:</p>
+<pre>import { useState } from "react";
+import { countItems, loadCart } from "./cart.ts";
+
+export function CartLink() {
+  const [count] = useState(() =&gt; countItems(loadCart()));
+  return &lt;a href="/checkout"&gt;Keranjang ({count})&lt;/a&gt;;
+}</pre>
+<p>Ulangi langkah 3: angkanya tertinggal di 3. Hentikan <code>npm run dev</code> dengan Ctrl+C, jalankan <code>npm test</code>, dan lihat dua test gagal. Kembalikan filenya setelah itu.</p>
+<h4>7. Bangun untuk pembeli</h4>
+<pre>npm run build</pre>
+<pre>dist/checkout.html               0.60 kB │ gzip:  0.36 kB
+dist/index.html                  0.94 kB │ gzip:  0.46 kB
+dist/assets/main-B5elxzfc.css    0.66 kB │ gzip:  0.41 kB
+dist/assets/main-CDm3j-q6.js   225.75 kB │ gzip: 71.25 kB</pre>
+<p>Coba hasilnya dengan <code>npm run preview</code>, di alamat yang sama.</p>
+<h4>8. Bersihkan</h4>
+<p>Tekan Ctrl+C, lalu ketik <code>exit</code>. Container-nya terhapus sendiri karena <code>--rm</code>. Foldernya boleh disimpan. Isi keranjang latihan tersimpan di browser untuk <code>localhost:5173</code>, dan bisa dihapus lewat DevTools, tab Application, Local storage.</p>
+<h4>Kalau hasilmu berbeda</h4>
+<ul>
+<li><b>"port is already allocated"</b>: ada program lain di port 5173. Ganti angka <b>pertama</b> saja, misalnya <code>127.0.0.1:5174:5173</code>, lalu buka port 5174.</li>
+<li><b>"Cannot find module" atau "Failed to resolve import"</b>: periksa nama file. Tanda hubung dan akhiran <code>.ts</code> atau <code>.tsx</code> harus sama persis.</li>
+<li><b>Bagian atas tetap "Keranjang" tanpa angka</b>: skripnya gagal. Baca Console, lalu tab Network.</li>
+<li><b>"Isi keranjang gagal dimuat"</b>: buka alamat <code>/products/2</code> di server latihan. Jika bukan JSON, periksa <code>shop-api.ts</code> dan <code>vite.config.ts</code>.</li>
+<li><b>Perubahan kode tidak tampil</b>: muat ulang halaman. Jika masih sama, hentikan dan jalankan lagi <code>npm run dev</code>.</li>
+</ul>
+
+<h3 id="k-hasil">Kembali ke Kasus: sebelum dan sesudah</h3>
+<div class="scroll"><table>
+<tr><th>Kejadian, dimulai dari 3 barang</th><th>Sebelum</th><th>Sesudah</th></tr>
+<tr><td>Jumlah spatula menjadi 1</td><td>Atas 3, checkout 2</td><td>Keduanya 2</td></tr>
+<tr><td>Spatula dihapus</td><td>Atas 3, checkout 1</td><td>Keduanya 1</td></tr>
+<tr><td>Pesanan berhasil</td><td>Atas 3</td><td>Atas 0</td></tr>
+<tr><td>Diubah di tab lain</td><td>Tertinggal</td><td>Ikut berubah</td></tr>
+<tr><td>Kembali dengan tombol Back</td><td>Tertinggal, dan barang yang dihapus bisa muncul lagi</td><td>Benar</td></tr>
+<tr><td>Skrip gagal dimuat</td><td>Tidak diuji</td><td>Bisa memesan satu macam barang lewat formulir HTML</td></tr>
+<tr><td>Unduhan JavaScript di checkout</td><td>Beberapa KB</td><td>71 KB</td></tr>
+<tr><td>Tagihan server per bulan</td><td>Rp1,8 juta</td><td>Rp1,8 juta</td></tr>
+</table></div>
+<p>React tidak menyelesaikan semua baris sendirian. Dua baris tentang tab dan Back benar karena ada <code>watchCart</code>. Yang diberikan React: kejadian baru cukup mengubah satu data, dan semua tampilan ikut.</p>
+<h4>Sebelum merilis komponen baru</h4>
+<ol>
+<li>Setiap data punya satu pemilik, dan yang bisa dihitung tidak disimpan.</li>
+<li>Setiap daftar memakai ID dari data sebagai <code>key</code>.</li>
+<li>Setiap effect tersambung ke sesuatu di luar React dan punya cleanup.</li>
+<li>Tab Network diam setelah halaman selesai dimuat.</li>
+<li>Keadaan memuat, kosong, gagal, dan ditolak sudah dicoba.</li>
+<li>Halaman masih berguna tanpa skrip.</li>
+<li>Tidak ada rahasia berawalan <code>VITE_</code>.</li>
+<li>Test menekan tombol dan membaca layar seperti pembeli.</li>
+</ol>
+<details class="ref"><summary>Rujukan bagian ini</summary><p class="note">State sesedikit mungkin dan nilai yang dihitung: <a href="https://react.dev/learn/choosing-the-state-structure">React, Choosing the State Structure</a>. State sebagai potret: <a href="https://react.dev/learn/state-as-a-snapshot">React, State as a Snapshot</a>. Daftar dan <code>key</code>: <a href="https://react.dev/learn/rendering-lists">React, Rendering Lists</a>. Aturan hook: <a href="https://react.dev/reference/rules/rules-of-hooks">React, Rules of Hooks</a>. Context: <a href="https://react.dev/learn/passing-data-deeply-with-context">React, Passing Data Deeply with Context</a>. Hook buatan sendiri: <a href="https://react.dev/learn/reusing-logic-with-custom-hooks">React, Reusing Logic with Custom Hooks</a>. Effect dan cleanup: <a href="https://react.dev/learn/synchronizing-with-effects">React, Synchronizing with Effects</a>. Isian yang dikosongkan setelah <code>action</code>: <a href="https://react.dev/reference/react-dom/components/form">React, form</a>. Error boundary: <a href="https://react.dev/reference/react/Component">React, Component</a>. React di sebagian halaman: <a href="https://react.dev/learn/add-react-to-an-existing-project">React, Add React to an Existing Project</a>. Portal: <a href="https://react.dev/reference/react-dom/createPortal">React, createPortal</a>. Hydration: <a href="https://react.dev/reference/react-dom/client/hydrateRoot">React, hydrateRoot</a>. Framework untuk aplikasi baru: <a href="https://react.dev/learn/creating-a-react-app">React, Creating a React App</a>. <code>memo</code>: <a href="https://react.dev/reference/react/memo">React, memo</a>. Profiler: <a href="https://react.dev/learn/react-developer-tools">React Developer Tools</a>. Compiler: <a href="https://react.dev/learn/react-compiler/introduction">React Compiler</a>. Vite tidak memeriksa tipe: <a href="https://vite.dev/guide/features">Vite, Features</a>. Awalan <code>VITE_</code>: <a href="https://vite.dev/guide/env-and-mode">Vite, Env Variables and Modes</a>. Mencari elemen seperti pengguna: <a href="https://testing-library.com/docs/queries/about/">Testing Library, About Queries</a>. Menjalankan test: <a href="https://vitest.dev/guide/">Vitest</a>. Halaman yang dikembalikan dari memori: <a href="https://web.dev/articles/bfcache">web.dev, Back/forward cache</a>. Kabar dari tab lain: <a href="https://developer.mozilla.org/en-US/docs/Web/API/Window/storage_event">MDN, storage event</a>. Menyimpan keranjang di <code>localStorage</code>, satu permintaan per barang, dan batas 50 baris adalah keputusan kami untuk toko ini. Diuji dengan React 19.3, Vite 8.4, dan Vitest 5.1.</p></details>
+</section>
+
+<section id="kuis"><h2>Kuis</h2>
+<script type="application/json">
+[
+["Apa penyebab angka di atas halaman berbeda dari checkout?",["Server menghitung stok dengan salah","Jumlah barang disimpan di dua tempat","Browser Wulan menyimpan halaman lama"],1,"cart dan cart-count menyimpan hal yang sama. Begitu satu diubah sendirian, keduanya berbeda."],
+["Mengapa perbaikan manual belum cukup?",["Perubahan dari tab lain dan tombol Back tetap tidak terbaca","Angkanya salah setelah jumlah diubah di checkout","Ia mengunduh terlalu banyak JavaScript"],0,"Tiga kejadian di checkout sudah benar, tetapi dua kejadian dari luar halaman itu tetap tertinggal."],
+["Di kode manual, mengapa spatula yang dihapus bisa kembali ke keranjang?",["Server mengirim ulang pesanan terakhir","localStorage menyimpan riwayat semua perubahan","Halaman lama dari memori memakai isi yang basi"],2,"Setelah Back, browser menampilkan halaman lama. Variabel cart di sana masih berisi spatula, lalu menimpa isi penyimpanan yang baru."],
+["Apa kerugian memuat ulang halaman setiap kali jumlah berubah?",["Pembeli menunggu setelah setiap perubahan","Jumlah di checkout tetap salah","Pesanan terkirim lagi setiap halaman dimuat"],0,"Angkanya benar, tetapi pada jaringan lambat setiap perubahan butuh sekitar 0,6 detik."],
+["Mengapa hanya keranjang dan checkout yang memakai React?",["React tidak bisa menampilkan daftar produk dari server","Katalog harus dibuat dengan framework lain","Hanya di sana satu data dipakai banyak tampilan"],2,"Isi keranjang sering berubah dan menentukan banyak tampilan. Katalog tidak rusak dan sudah cepat dari server. Menulis ulang yang tidak rusak hanya menambah biaya."],
+["Dua komponen React masing-masing punya useState untuk jumlah barang. Apa akibatnya?",["React menyamakannya secara otomatis","Angkanya tetap bisa berbeda","Kode tidak bisa dijalankan"],1,"React tidak tahu bahwa dua state itu seharusnya sama. State harus disimpan di satu tempat."],
+["Apa itu props?",["Ingatan milik komponen itu sendiri","Pengaturan untuk alat build","Nilai yang diberikan induk kepada komponen"],2,"Props mengalir dari induk ke anak, dan anak tidak mengubahnya."],
+["CartRow ingin jumlah barang diubah. Apa yang dilakukannya?",["Mengubah nilai props quantity","Memanggil fungsi onChange dari props","Menulis langsung ke bagian atas halaman"],1,"Anak melaporkan permintaan. Pemilik state yang mengubah datanya."],
+["Apa yang salah pada onClick={remove()}?",["remove langsung dijalankan saat komponen digambar","Nama event-nya harus huruf kecil semua","Tombol tidak boleh menerima fungsi"],0,"Tanda kurung memanggil fungsi saat itu juga. Yang perlu diserahkan adalah fungsinya."],
+["Keranjang kosong, tetapi layar menampilkan angka 0 yang aneh. Kode mana penyebabnya?",["{count > 0 && <p>Ada barang</p>}","{lines.map(showLine)}","{count && <p>Ada barang</p>}"],2,"Angka 0 tidak dianggap benar, tetapi tetap ditampilkan oleh React. Bandingkan dengan > 0."],
+["Apa yang terjadi setelah fungsi set dari useState dipanggil dengan nilai baru?",["Fungsi komponennya dijalankan lagi","Seluruh halaman dimuat ulang dari server","Semua isian dikosongkan lalu dibuat lagi"],0,"Itulah render ulang. Hanya bagian yang berbeda yang diubah di halaman, jadi isian yang sedang diketik tidak dibuat ulang."],
+["count bernilai 0. Setelah setCount(count + 1) dipanggil dua kali dalam satu event, berapa hasilnya?",["2","1","0"],1,"count tetap 0 selama render itu, jadi keduanya meminta nilai 1. Pakai bentuk fungsi untuk menambah dua kali."],
+["Mengapa lines[0].quantity = 1 lalu setLines(lines) bisa tidak mengubah layar?",["Angka tidak boleh disimpan di state","Array-nya masih objek yang sama","setLines hanya menerima teks"],1,"React membandingkan objeknya. Buat array baru, misalnya dengan map."],
+["Di mana hook boleh dipanggil?",["Di tingkat teratas komponen atau hook lain","Di dalam if, asalkan syaratnya jarang berubah","Di file mana saja, termasuk di server API"],0,"React mengenali state dari urutan pemanggilan, sehingga urutannya harus sama di setiap render."],
+["Mana yang sebaiknya TIDAK menjadi state?",["Isi keranjang, karena sering berubah","Tanda sedang mengirim, karena hanya sebentar","Total harga, karena bisa dihitung dari keranjang"],2,"Nilai yang bisa dihitung tidak perlu disimpan, sehingga tidak mungkin berbeda dari sumbernya."],
+["Apa arti menaikkan state?",["Memindahkannya ke induk bersama","Menyimpannya di database","Menyalinnya ke setiap komponen anak"],0,"Induk terdekat yang memuat semua pemakainya memegang satu state, lalu memberikannya kembali lewat props."],
+["Mengapa change memulai dari loadCart(), bukan dari variabel lines?",["loadCart lebih cepat daripada membaca variabel","React melarang membaca state di dalam fungsi","Penyimpanan mungkin sudah diubah di tab lain"],2,"Halaman lain juga bisa mengubahnya. Dengan memulai dari penyimpanan, perubahan baru tidak menimpa isi yang lebih baru dengan salinan yang basi."],
+["Apa yang disimpan keranjang di localStorage?",["Nama, harga, dan stok barang","Nomor barang dan jumlahnya","Alamat dan nomor HP pembeli"],1,"Harga dan stok milik server dan bisa berubah, jadi selalu diminta lagi."],
+["Mengapa key={index} berbahaya pada daftar yang barisnya bisa dihapus?",["Daftar menjadi terurut terbalik","Server menolak nomor yang dimulai dari 0","Isian baris yang dihapus bisa menempel di baris lain"],2,"Setelah penghapusan, baris berikutnya mendapat nomor lama, dan React mengira itu baris yang sama."],
+["Kapan context pantas dipakai?",["Setiap kali komponen menerima lebih dari satu props","Saat banyak bagian berjauhan butuh data yang sama","Saat data harus dirahasiakan dari pembeli"],1,"Coba props dulu. Context berguna untuk hal seperti keranjang atau pengguna yang sedang login."],
+["Dua komponen memanggil useDraft. Apa yang mereka bagi?",["Cara kerjanya, bukan state-nya","Satu state yang selalu sama","Satu elemen isian di halaman"],0,"Hook buatan sendiri membuat state baru di setiap pemanggil. useCart sama karena membaca satu context."],
+["Mana yang pantas ditulis di useEffect?",["Menghitung jumlah barang dari keranjang","Mengirim pesanan setelah tombol ditekan","Mendengarkan event dari tombol yang dibuat server"],2,"Effect menyambungkan komponen ke hal di luar React. Hitungan ditulis saat render, dan aksi pembeli di event."],
+["Apa tugas fungsi yang dikembalikan effect?",["Memutus sambungan yang dibuat effect","Mengirim hasil effect ke server","Menampilkan pesan saat effect gagal"],0,"Fungsi itu berjalan sebelum effect diulang dan saat komponen dilepas. Tanpa cleanup, pendengar menumpuk dan satu klik bisa diproses berkali-kali."],
+["Checkout mengirim ribuan permintaan dalam tiga detik. Apa penyebab yang paling mungkin?",["Pembeli menekan tombol terlalu cepat","Ketergantungan effect berupa array baru","Gambar produknya terlalu besar"],1,"Setiap hasil memicu render, render membuat array baru, dan effect berjalan lagi. Pakai teks atau angka."],
+["Barang di keranjang dijawab 404. Apa yang sebaiknya tampil?",["Isi keranjang gagal dimuat, dengan tombol Coba lagi","Barang tidak dijual lagi, dengan tombol Hapus","Barang seperti biasa, dengan harga Rp0"],1,"Mencoba lagi tidak menolong, karena barangnya memang tidak ada. Pembeli perlu bisa menghapusnya."],
+["Mengapa jumlah transfer diambil dari jawaban POST /orders?",["Harga dan potongan dihitung server","Browser tidak bisa mengalikan angka besar","React membulatkan semua angka"],0,"Server pemilik harga dan potongan, sedangkan layar bisa basi. Total di checkout hanya perkiraan."],
+["Isian punya value={name} tanpa onChange. Apa yang terjadi?",["Isian dikirim dua kali","Isian menjadi milik browser","Isian tidak bisa diketik"],2,"React mengembalikan nilainya ke state setiap kali. onChange harus memperbarui state itu."],
+["Formulir React 19 memakai action dan mengembalikan pesan salah. Apa risikonya?",["Isian yang tidak terkendali dikosongkan","Tombolnya hilang dari halaman","Pesanannya tersimpan walaupun isinya salah"],0,"Mengembalikan pesan dihitung sebagai selesai, sehingga formulirnya direset."],
+["Apa gunanya error boundary di sekitar checkout?",["Error jaringan otomatis dicoba lagi","Kode yang salah tidak bisa dirilis","Bagian React lainnya tetap tampil"],2,"Tanpa boundary, satu error saat render melepas seluruh tampilan React."],
+["Skrip React gagal dimuat. Mengapa pembeli toko masih bisa memesan?",["Vite mengirim pesanan dari server","Tombol Tambah membuka checkout HTML","React menyimpan salinan dirinya di keranjang"],1,"Tombol itu adalah tombol formulir biasa. Tanpa skrip, browser membuka /checkout?item=2, formulir dari pelajaran 13."],
+["Mengapa skrip build menjalankan tsc sebelum vite build?",["Vite hanya berjalan di Linux","tsc mengecilkan ukuran file","Vite tidak memeriksa tipe"],2,"Vite hanya membuang tipenya, jadi kode dengan tipe yang salah tetap jadi."],
+["Kunci pembayaran ditaruh di VITE_PAYMENT_KEY. Apa akibatnya?",["Kuncinya hanya terbaca oleh server","Semua pengunjung bisa membacanya di file JavaScript","Build gagal karena namanya terlalu panjang"],1,"Variabel berawalan VITE_ yang dipakai kode ditulis ke hasil build. Rahasia harus tetap di server."],
+["Apa itu hydration?",["React memasang event ke HTML yang dibuat server","Browser menghapus HTML lama dari memori","Server mengirim ulang data yang hilang"],0,"Hasil di server dan browser harus sama. Kalau berbeda, React membuat ulang bagian itu."],
+["Mengapa test merender App, bukan CartLink sendirian?",["CartLink tidak bisa dirender sendirian","App lebih cepat dijalankan","Bug-nya ada di antara dua komponen"],2,"Masing-masing komponen bisa benar sendiri, tetapi tidak cocok satu sama lain."],
+["Halaman terasa macet saat kolom cari dihapus isinya. Apa langkah pertama?",["Mengukur waktu dan jumlah baris yang tampil","Memasang memo di semua komponen yang dirender","Mengganti React dengan library lain"],0,"Dalam uji kami, membatasi menjadi 50 baris menurunkan 416 ms menjadi 24 ms, tanpa memo."],
+["Bagian mana yang tidak perlu React?",["Keranjang dengan jumlah yang bisa diubah","Lacak pesanan: satu formulir dan satu jawaban","Checkout dengan total yang ikut berubah"],1,"HTML dari server cukup untuk halaman yang jarang berubah selama dibuka."],
+["Ulangan pelajaran 13: POST /orders terputus di tengah jalan. Apa yang harus dilakukan halaman?",["Mengirim ulang pesanan secara otomatis","Mengatakan belum tahu, dan mematikan tombol Pesan","Mengatakan pesanan gagal"],1,"Pesanannya mungkin sudah tersimpan. Menekan lagi bisa membuat pesanan kedua."],
+["Ulangan pelajaran 13: Apa empat keadaan yang harus dirancang saat mengambil data?",["Memuat, kosong, gagal, berhasil","Dibuat, diubah, dihapus, dibaca","Terkirim, tertunda, terbaca, terhapus"],0,"Pemula biasanya hanya membuat keadaan berhasil."],
+["Ulangan pelajaran 13: Mengapa HTML dari server biasanya tampak lebih cepat daripada halaman yang dibuat skrip?",["Server memakai font yang lebih kecil","Browser melewati CSS untuk HTML dari server","Isinya tiba tanpa menunggu skrip dan data"],2,"Halaman yang dibuat skrip menunggu HTML, lalu skrip, lalu data."]
+]
+</script>
+</section>
+
+<section id="sumber"><h2>Sumber dan lanjutan</h2>
+<p>Mulai dari <a href="https://react.dev/learn/thinking-in-react">React, Thinking in React</a>, yang juga tersedia <a href="https://id.react.dev/learn/thinking-in-react">dalam bahasa Indonesia</a>. Halaman itu memecah satu tampilan menjadi komponen dan memilih state-nya. Lalu <a href="https://react.dev/learn/sharing-state-between-components">Sharing State Between Components</a> (<a href="https://id.react.dev/learn/sharing-state-between-components">bahasa Indonesia</a>), yang membahas masalah yang sama dengan Kasus ini. Sebelum menulis effect pertamamu, baca <a href="https://react.dev/learn/you-might-not-need-an-effect">You Might Not Need an Effect</a>, dalam bahasa Inggris.</p>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+<nav class="pager" aria-label="Pindah pelajaran">
+<a href="23-mengubah-struktur-tabel.html"><span>Sebelumnya</span>23. Mengubah struktur tabel</a>
+<a href="25-log-metrik-dan-p99.html"><span>Berikutnya</span>25. Log, metrik, dan p99</a>
+</nav>
+</div>
+</article>
+</body>
+</html>

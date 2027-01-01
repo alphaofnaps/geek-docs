@@ -1,0 +1,1101 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>61. Kubernetes: tulis keadaannya, cluster yang menjaganya</title>
+<link rel="stylesheet" href="../../assets/site.css">
+<script src="../../assets/site.js"></script>
+</head>
+<body>
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Cerita Tambahan · Pelajaran 61 · Peran Utama: DevOps</div>
+<h1>Kubernetes: tulis keadaannya, cluster yang menjaganya</h1>
+<p class="meta">Buka lagi bila perlu: <a href="05-docker-dasar.html">5. Docker dasar</a>, <a href="27-load-balancer.html">27. Load balancer</a>, <a href="49-infrastructure-as-code.html">49. Infrastructure as Code</a></p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="kasus"><h2>Kasus</h2>
+<p>Tahun ke-7. Toko dan Gudang sudah dirilis terpisah, dan gudang kedua bekerja 24 jam. Bayu kini menjaga <b>empat belas layanan di tujuh server</b>: dua server aplikasi, dua server database, dua server Gudang, dan <code>pantau-1</code>. Tidak semuanya buatan tim: selain <code>toko-app</code>, <code>toko-gudang</code>, dan program latarnya, ada Caddy, Redis, RabbitMQ, dan pemantauan. Masing-masing dijalankan dengan Docker Compose, di server yang dulu dipilih Bayu dengan tangan.</p>
+<p>Sabtu, 02.10, server <code>gudang-1</code> mati karena mesinnya rusak. Tiga layanan ikut mati. Satu salinan <code>toko-gudang</code> masih hidup di <code>gudang-2</code>, tetapi <code>gudang-worker</code>, yang menyusun daftar ambil, hanya ada satu. Dua belas orang giliran malam berhenti bekerja.</p>
+<p>Bayu bangun, mengingat-ingat server mana yang masih longgar, memasang ketiganya di sana, lalu mengubah alamat di Caddyfile. Pukul 03.25 gudang bekerja lagi, <b>75 menit kemudian</b>. Ini ketiga kalinya dalam tiga bulan sebuah layanan dipindahkan dengan tangan.</p>
+<ul class="talk">
+<li><b>Dimas</b><span>Pasang Kubernetes. Semua perusahaan besar memakainya, dan layanannya pindah sendiri.</span></li>
+<li><b>Sari</b><span>Yang ingin kita hilangkan apa? Servernya yang rusak, atau orang yang harus bangun?</span></li>
+<li><b>Bayu</b><span>Kalau yang mati justru Kubernetes-nya, bagaimana? Sekarang saya setidaknya tahu apa yang harus diperbaiki.</span></li>
+<li><b>Bu Ratna</b><span>Berapa biayanya, dan apakah tagihan server jadi turun?</span></li>
+</ul>
+<p>Tugasmu: mencoba Kubernetes di cluster latihan bersama Bayu, lalu membantu memutuskan apakah toko membutuhkannya. Belum ada yang dipasang untuk toko sungguhan.</p>
+<p class="note"><b>Layanan</b> di halaman ini berarti satu program yang harus terus hidup, bukan satu modul di dalam aplikasi. Jam, jumlah orang, biaya kerja, dan jumlah kejadian adalah estimasi cerita. Hasil perintah disalin dari uji kami, kecuali yang ditandai berasal dari dokumentasi.</p>
+</section>
+
+<section id="pilihan"><h2>Pilihan yang tersedia</h2>
+<p>Semua pilihan ini menjawab pertanyaan yang sama: siapa yang memilih server untuk sebuah layanan, dan siapa yang memindahkannya saat server itu mati? Urutannya kira-kira dari yang paling sedikit menambah biaya dan pekerjaan. Baris hijau adalah pilihan ideal untuk kasus ini.</p>
+<div class="scroll"><table>
+<tr><th>Pilihan</th><th>Alasan dipilih</th><th>Konsekuensi</th><th>Di kasus ini</th></tr>
+<tr><td><b>Docker Compose di tiap server</b></td><td>Sudah berjalan, dan semua orang memahaminya</td><td>Compose hanya mengenal satu server. Penempatan, pemindahan, dan alamatnya diurus orang.</td><td>Dicoba pertama, dengan daftar penempatan yang rapi</td></tr>
+<tr><td><b>Platform container terkelola</b></td><td>Kamu menyerahkan image, dan penyedia menjalankannya. Tidak ada node yang dirawat.</td><td>Bentuk layanannya mengikuti aturan penyedia. Program latar, jaringan dalam, dan pindah penyedia perlu diperiksa lebih dulu.</td><td>Paling masuk akal untuk tim kecil. Di sini ditolak tipis: ada program latar yang selalu hidup, dan dua tim yang butuh batas akses.</td></tr>
+<tr><td><b>Nomad atau Docker Swarm</b></td><td>Memindahkan container antarserver, dengan bagian yang lebih sedikit</td><td>Cluster-nya tetap kamu rawat sendiri. Orang, contoh, dan layanan pendukungnya jauh lebih sedikit.</td><td>Cukup secara teknis, tetapi Bayu tetap menjaga cluster itu sendirian</td></tr>
+<tr class="ideal"><td><b>Kubernetes terkelola</b></td><td>Penyedia menjaga otak cluster. Kamu menjaga layananmu dan kapan versinya naik.</td><td>Istilah dan alat baru untuk semua orang. Tagihan naik. Database tetap di luar.</td><td><b>Pilihan ideal</b>, dimulai dari layanan Gudang</td></tr>
+<tr><td><b>Kubernetes yang dipasang sendiri</b></td><td>Bisa di server mana pun, termasuk milik sendiri, dan semuanya bisa diatur</td><td>Kamu juga menjaga otak cluster: cadangannya, sertifikatnya, dan pembaruannya</td><td>Terlalu berat untuk satu DevOps. Cocok untuk belajar.</td></tr>
+</table></div>
+<p>Untuk memilih, ajukan empat pertanyaan:</p>
+<ol>
+<li>Berapa kali dalam tiga bulan terakhir seseorang memindahkan layanan dengan tangan?</li>
+<li>Berapa layanan yang boleh dipindahkan begitu saja, karena tidak menyimpan data sendiri?</li>
+<li>Kalau hanya ada satu orang yang mengerti alatnya, apa yang terjadi saat ia cuti?</li>
+<li>Bagian mana yang bisa dibayar supaya dijaga orang lain?</li>
+</ol>
+<p class="note"><b>Terkelola</b> (managed): penyedia cloud yang memasang, memantau, dan memperbaikinya. <b>Node</b>: satu server di dalam cluster. <b>Orchestrator</b>: program yang memilih server untuk setiap container dan menjaganya tetap hidup, seperti Kubernetes, Nomad, dan Swarm.</p>
+</section>
+
+<section id="coba"><h2>Coba yang termurah dulu</h2>
+<p>Malam itu, sebagian besar dari 75 menit habis untuk hal yang bisa disiapkan siang hari. Jadi sebelum memasang apa pun, Bayu merapikan yang sudah ada.</p>
+<h3 id="c-daftar">Daftar penempatan: siapa di mana</h3>
+<p>Dua file di <code>ops/</code>. Yang pertama mencatat setiap salinan layanan, server, dan memori yang disediakan untuknya. Yang kedua mencatat memori tiap server yang boleh dipakai layanan.</p>
+<pre># placement.txt: layanan server memori_mb
+caddy app-1 256
+toko-app app-1 1024
+toko-app app-2 1024
+toko-worker app-1 512
+toko-worker app-2 512
+toko-heartbeat app-2 128
+toko-email app-1 256
+redis app-1 1024
+rabbitmq app-1 1024
+toko-gudang gudang-1 512
+toko-gudang gudang-2 512
+gudang-worker gudang-1 512
+penghubung-gudang gudang-2 256
+penghubung-keuangan gudang-1 256</pre>
+<pre># servers.txt: server memori_mb_untuk_layanan
+app-1 7168
+app-2 7168
+gudang-1 3072
+gudang-2 3072</pre>
+<p>Database dan pemantauan tidak ikut, karena servernya memang khusus. Yang lain kini bisa dihitung, bukan diingat.</p>
+<h3 id="c-skrip">Skrip pencari tempat</h3>
+<p><code>ops/find-room.sh</code> menerima nama server yang mati. Untuk tiap layanan di sana, skrip mencari server yang paling longgar dan <b>belum</b> menjalankan layanan yang sama:</p>
+<pre>#!/usr/bin/env bash
+# find-room.sh SERVER_MATI: ke mana layanannya pindah?
+set -euo pipefail
+cd "$(dirname "$0")"
+awk -v dead="$1" '
+  /^#/ { next }
+  FNR == NR { if ($1 != dead) room[$1] = $2; next }
+  $2 == dead { lost[++n] = $1; need[$1] = $3; next }
+  { room[$2] -= $3; runs[$1, $2] = 1 }
+  END {
+    for (i = 1; i &lt;= n; i++) {
+      name = lost[i]; best = ""
+      for (server in room)
+        if (!((name, server) in runs) &amp;&amp;
+            room[server] &gt;= need[name] &amp;&amp;
+            (best == "" || room[server] &gt; room[best]))
+          best = server
+      if (best == "") {
+        print name, "-&gt; TIDAK MUAT"; bad = 1; continue
+      }
+      room[best] -= need[name]
+      print name, "-&gt;", best, "(sisa " room[best] " MB)"
+    }
+    exit bad
+  }' servers.txt placement.txt</pre>
+<pre>$ ./find-room.sh gudang-1
+toko-gudang -&gt; app-2 (sisa 4992 MB)
+gudang-worker -&gt; app-2 (sisa 4480 MB)
+penghubung-keuangan -&gt; app-2 (sisa 4224 MB)</pre>
+<p>Pertanyaan tersulit pukul dua pagi kini terjawab dalam satu detik. Dalam latihan Kamis siang, Dimas memindahkan ketiga layanan itu dalam 25 menit, tanpa bertanya kepada Bayu.</p>
+<h3 id="c-sisa">Yang masih tersisa</h3>
+<p>Latihan itu juga menunjukkan apa yang tidak bisa diperbaiki oleh daftar:</p>
+<ul>
+<li><b>Tidak ada yang menjalankannya.</b> Alarm berbunyi, lalu seseorang harus bangun, membuka laptop, dan mengetik.</li>
+<li><b>Daftar bisa berbohong.</b> Skrip percaya pada file, bukan pada keadaan server. Satu orang lupa mencatat, dan jawabannya salah.</li>
+<li><b>Alamatnya ikut pindah.</b> Caddyfile harus diubah setiap kali <code>toko-gudang</code> berganti server.</li>
+<li><b>Server asalnya kembali kosong.</b> Setelah <code>gudang-1</code> diganti, semuanya dipindahkan balik dengan tangan.</li>
+</ul>
+<p>Apakah ini cukup? Untuk satu kejadian setahun, <b>ya</b>, dan pelajaran ini boleh berhenti di sini. Untuk tiga kejadian dalam tiga bulan, dengan gudang yang bekerja sepanjang malam, belum. Yang dibutuhkan adalah skrip tadi yang tidak pernah tidur, melihat keadaan sebenarnya, dan mengurus alamatnya. Itulah inti Kubernetes.</p>
+<p class="note"><b>Angka 25 menit</b>: estimasi cerita. Keluaran skrip berasal dari uji kami di Ubuntu 26.04.</p>
+</section>
+
+<section id="konsep"><h2>Konsep: Kubernetes</h2>
+<p>Semua contoh memakai layanan <code>toko-gudang</code>, yang menjawab <a href="56-grpc.html">berapa paket dan beratnya</a> untuk checkout. Aplikasi yang kami uji adalah tiruan kecilnya: alamatnya sama, tetapi tanpa database, dan sengaja butuh lima detik sebelum siap.</p>
+
+<h3 id="k-masalah">Yang diselesaikan, dan yang tidak</h3>
+<p>Di <a href="49-infrastructure-as-code.html#k-deklaratif">pelajaran 49</a> kamu menulis keadaan yang diinginkan, lalu menjalankan <code>tofu apply</code>. Setelah itu OpenTofu berhenti. Kalau servernya mati semenit kemudian, tidak ada yang tahu sampai seseorang menjalankan <code>plan</code> lagi.</p>
+<p><b>Kubernetes</b> memakai gagasan yang sama untuk container, tetapi <b>tidak pernah berhenti membandingkan</b>. Kamu menulis "dua salinan <code>toko-gudang</code> versi 2.4.0". Cluster terus melihat keadaan sebenarnya. Tinggal satu? Ia membuat satu lagi, di server mana pun yang muat.</p>
+<div class="scroll"><table>
+<tr><th>Diurus Kubernetes</th><th>Tetap urusanmu</th></tr>
+<tr><td>Memilih server untuk setiap container</td><td>Membuat image yang benar, seperti di <a href="05-docker-dasar.html#k-dockerfile">pelajaran 5</a></td></tr>
+<tr><td>Mengganti container yang mati atau macet</td><td>Aplikasi yang boleh mati kapan saja tanpa kehilangan data</td></tr>
+<tr><td>Memberi satu alamat tetap untuk banyak salinan</td><td>Batas waktu dan percobaan ulang di pemanggil</td></tr>
+<tr><td>Rilis bertahap, dan kembali ke versi lama</td><td>Memastikan versi barunya benar</td></tr>
+<tr><td>Menambah salinan saat sibuk</td><td>Database yang sanggup melayani salinan tambahan itu</td></tr>
+</table></div>
+<p>Dokumentasinya sendiri menegaskan: Kubernetes tidak membangun aplikasimu, dan tidak menentukan cara mencatat log, memantau, atau memberi alarm. Bug tetap bug. Tiga salinan dari aplikasi yang salah hitung menghasilkan jawaban salah dari tiga tempat.</p>
+
+<h3 id="k-cluster">Cluster, node, dan control plane</h3>
+<p><b>Cluster</b> adalah sekelompok server yang bekerja sebagai satu tempat menjalankan container. Isinya dua jenis:</p>
+<pre>            control plane  (otak)
+   API server · etcd · scheduler · controller
+        ▲                        ▲
+        │ "apa tugas saya?"      │
+   ┌────┴─────┐            ┌─────┴────┐
+   │  node-1  │            │  node-2  │   node kerja
+   │ kubelet  │            │ kubelet  │
+   │ [Pod]    │            │ [Pod]    │
+   └──────────┘            └──────────┘</pre>
+<div class="scroll"><table>
+<tr><th>Bagian</th><th>Tugasnya</th><th>Padanannya malam itu</th></tr>
+<tr><td><b>API server</b></td><td>Satu-satunya pintu. Semua perintah dan semua bagian lain berbicara lewat sini.</td><td>Grup chat tim</td></tr>
+<tr><td><b>etcd</b></td><td>Database berisi keadaan yang diinginkan dan keadaan terakhir</td><td><code>placement.txt</code></td></tr>
+<tr><td><b>Scheduler</b></td><td>Memilih node untuk container baru</td><td><code>find-room.sh</code></td></tr>
+<tr><td><b>Controller</b></td><td>Membandingkan keinginan dan kenyataan, lalu membetulkannya, terus-menerus</td><td>Bayu yang terbangun</td></tr>
+<tr><td><b>kubelet</b></td><td>Program di setiap node yang menyalakan dan memeriksa container</td><td>Docker Compose di tiap server</td></tr>
+</table></div>
+<p>Cluster latihan kami punya satu control plane dan dua node kerja:</p>
+<pre>$ kubectl get nodes
+NAME        STATUS   ROLES           AGE   VERSION
+control-1   Ready    control-plane   43s   v1.37.4+k3s1
+node-1      Ready    &lt;none&gt;          36s   v1.37.4+k3s1
+node-2      Ready    &lt;none&gt;          33s   v1.37.4+k3s1</pre>
+<p>Sekarang pertanyaan Bayu: kalau Kubernetes-nya yang mati? Jika control plane mati, <b>container yang sudah berjalan tetap berjalan</b>, dan pembeli masih dilayani. Kami mematikan <code>control-1</code>: semenit kemudian Service <code>toko-gudang</code> masih menjawab, sedangkan <code>kubectl</code> tidak bisa tersambung. Yang berhenti adalah penjagaannya: tidak ada rilis, tidak ada pengganti untuk yang mati. Jika etcd hilang tanpa cadangan, cluster lupa segalanya. Karena itu menjaga control plane adalah bagian tersulit, dan bagian itulah yang dibayar di Kubernetes terkelola.</p>
+<p class="note"><b>k3s</b>: Kubernetes dalam satu program kecil, cocok untuk latihan. Cluster kami memakai k3s di dalam container Docker. k3s bawaannya menyimpan keadaan di SQLite, bukan etcd. <b>Taint</b>: tanda di node yang menolak container biasa. Kami memasangnya di <code>control-1</code>, supaya layanan hanya berjalan di <code>node-1</code> dan <code>node-2</code>.</p>
+
+<h3 id="k-kubectl">kubectl: berbicara dengan cluster</h3>
+<p><code>kubectl</code> adalah program di laptopmu yang mengirim permintaan ke API server. Alamat cluster dan kuncinya ada di <b>kubeconfig</b>, biasanya <code>~/.kube/config</code>. File itu setara kunci server: izin 600, tidak masuk Git, tidak dikirim lewat chat.</p>
+<div class="scroll"><table>
+<tr><th>Perintah</th><th>Gunanya</th></tr>
+<tr><td><code>kubectl get pods</code></td><td>Daftar ringkas. Tambahkan <code>-o wide</code> untuk melihat node-nya, <code>-A</code> untuk semua namespace.</td></tr>
+<tr><td><code>kubectl describe pod NAMA</code></td><td>Rincian satu benda, dengan catatan kejadian di bagian bawah</td></tr>
+<tr><td><code>kubectl logs NAMA</code></td><td>Log container, sama seperti <code>docker logs</code></td></tr>
+<tr><td><code>kubectl apply -f FILE</code></td><td>Kirim keadaan yang diinginkan. File atau satu folder.</td></tr>
+<tr><td><code>kubectl diff -f FILE</code></td><td>Lihat apa yang akan berubah, tanpa mengubahnya. Seperti <code>tofu plan</code>.</td></tr>
+<tr><td><code>kubectl explain deployment.spec</code></td><td>Penjelasan setiap isian, langsung dari cluster</td></tr>
+</table></div>
+<p>Satu kubeconfig bisa memuat beberapa cluster. Masing-masing disebut <b>context</b>, dan semua perintah pergi ke context yang sedang aktif:</p>
+<pre>$ kubectl config get-contexts
+CURRENT   NAME      CLUSTER   AUTHINFO   NAMESPACE
+*         latihan   latihan   latihan
+
+$ kubectl config use-context latihan
+Switched to context "latihan".</pre>
+<p><b>Hati-hati:</b> perintah yang sama persis bisa mengenai cluster latihan atau cluster toko, tergantung tanda bintang itu. Untuk perintah yang menghapus, tulis tujuannya: <code>kubectl --context latihan delete ...</code>. Lebih aman lagi, kubeconfig sehari-hari untuk toko hanya boleh membaca.</p>
+
+<h3 id="k-namespace">Namespace: ruangan di dalam cluster</h3>
+<p><b>Namespace</b> memisahkan benda di satu cluster ke dalam ruangan bernama. Nama hanya perlu unik di dalam ruangannya, dan hak akses serta jatah memori bisa diberikan per ruangan. Toko merencanakan satu namespace per tim: <code>gudang</code> untuk Tim Gudang, <code>toko</code> untuk layanan Toko, dan <code>gateway</code> untuk pintu masuk yang dijaga Bayu.</p>
+<pre># namespace.yaml
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: gudang</pre>
+<p>Supaya tidak menulis <code>-n gudang</code> terus-menerus, jadikan bawaan:</p>
+<pre>$ kubectl config set-context --current --namespace=gudang
+Context "latihan" modified.</pre>
+<p>Dua hal yang sering disalahpahami. Pertama, <b>namespace bukan dinding jaringan</b>. Di cluster kami, container dari namespace lain bebas memanggil <code>toko-gudang</code> sampai ada aturan yang melarangnya; caranya di <a href="#k-akses">Hak akses</a>. Kedua, <code>kubectl delete namespace gudang</code> menghapus <b>semua isinya</b>, termasuk Secret dan permintaan penyimpanan, tanpa bertanya. Staging toko sebaiknya di cluster lain, bukan hanya di namespace lain.</p>
+
+<h3 id="k-manifest">Manifest: keadaan yang ditulis</h3>
+<p><b>Manifest</b> adalah file YAML yang menggambarkan satu benda di cluster. Benda itu disebut <b>object</b>. Semua object memakai empat bagian yang sama:</p>
+<pre>apiVersion: apps/v1     # kelompok dan versi aturannya
+kind: Deployment        # jenis bendanya
+metadata:               # nama, namespace, label
+  name: toko-gudang
+  namespace: gudang
+spec:                   # keadaan yang diinginkan
+  ...</pre>
+<p>Cluster menambahkan bagian kelima, <code>status</code>, yaitu keadaan sebenarnya. Tugas controller adalah membuat <code>status</code> mengikuti <code>spec</code>. Manifest Gudang disimpan di repository, di samping kodenya, dan masuk lewat pull request seperti kode lain:</p>
+<pre>services/warehouse/k8s/
+  namespace.yaml
+  config.yaml
+  deployment.yaml
+  service.yaml
+  route.yaml</pre>
+<p>Tidak ada manifest untuk Secret di daftar itu. Alasannya ada di <a href="#k-config">ConfigMap dan Secret</a>.</p>
+<p>Ini <code>deployment.yaml</code> yang utuh. Belum perlu dipahami sekaligus: setiap bagian dijelaskan di bagian yang disebut komentarnya.</p>
+<pre>apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: toko-gudang
+  namespace: gudang
+spec:
+  replicas: 2                  # Pod dan Deployment
+  selector:
+    matchLabels:
+      app: toko-gudang
+  strategy:                    # Rilis dan rollback
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        app: toko-gudang       # Service
+    spec:
+      terminationGracePeriodSeconds: 30
+      imagePullSecrets:        # kunci registry tertutup
+        - name: ghcr
+      containers:
+        - name: app
+          image: ghcr.io/sudut-dapur/toko-gudang:2.4.0
+          ports:
+            - containerPort: 3000
+          env:                 # ConfigMap dan Secret
+            - name: WRAPPING_GRAMS
+              valueFrom:
+                configMapKeyRef:
+                  name: toko-gudang
+                  key: WRAPPING_GRAMS
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: toko-gudang
+                  key: DATABASE_URL
+          resources:           # Batas CPU dan memori
+            requests:
+              cpu: 100m
+              memory: 96Mi
+            limits:
+              memory: 192Mi
+          startupProbe:        # Probe
+            httpGet: { path: /health, port: 3000 }
+            periodSeconds: 1
+            failureThreshold: 30
+          readinessProbe:
+            httpGet: { path: /ready, port: 3000 }
+            periodSeconds: 2
+          livenessProbe:
+            httpGet: { path: /health, port: 3000 }
+            periodSeconds: 10
+            failureThreshold: 3
+          lifecycle:           # Rilis dan rollback
+            preStop:
+              sleep: { seconds: 5 }
+          securityContext:     # Hak akses
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false</pre>
+<p>Salah ketik di YAML mudah terjadi, jadi minta cluster memeriksanya tanpa menyimpan. Kami menulis <code>replica</code>, tanpa huruf s:</p>
+<pre>$ kubectl apply --dry-run=server -f deployment.yaml
+The request is invalid: ...
+strict decoding error: unknown field "spec.replica"</pre>
+<p>Tiga aturan kerja yang membuat manifest tetap bisa dipercaya:</p>
+<ul>
+<li><b>Ubah filenya, bukan cluster-nya.</b> <code>kubectl edit</code> dan <code>kubectl scale</code> berguna saat darurat, tetapi <code>apply</code> berikutnya mengembalikan isian yang tertulis di file.</li>
+<li><b>Jalankan <code>kubectl diff</code> sebelum <code>apply</code>.</b> Exit code 1 berarti ada selisih, 0 berarti sama.</li>
+<li><b>Menghapus file tidak menghapus benda.</b> <code>apply</code> hanya mengurus yang dikirim kepadanya. Benda yang filenya dibuang harus dihapus sendiri dengan <code>kubectl delete</code>. Ini berbeda dari OpenTofu, yang punya <a href="49-infrastructure-as-code.html#k-state">state</a>.</li>
+</ul>
+
+<h3 id="k-pod">Pod dan Deployment</h3>
+<p><b>Pod</b> adalah satuan terkecil yang dijalankan Kubernetes: satu atau beberapa container yang selalu berada di node yang sama dan berbagi satu alamat jaringan. Hampir selalu isinya satu container. Pod tidak pernah diperbaiki atau dipindahkan. Pod yang rusak <b>dibuang, lalu dibuat yang baru</b>, dengan nama dan alamat baru.</p>
+<p>Kamu jarang membuat Pod sendiri. Kamu menulis <b>Deployment</b>: "jalankan dua Pod seperti ini". Deployment membuat <b>ReplicaSet</b>, yaitu penghitung untuk satu versi, dan ReplicaSet membuat Pod-nya.</p>
+<pre>$ kubectl apply -f services/warehouse/k8s/
+$ kubectl get deployment,replicaset,pod
+NAME                          READY   UP-TO-DATE   AVAILABLE
+deployment.apps/toko-gudang   2/2     2            2
+
+NAME                                     DESIRED   CURRENT   READY
+replicaset.apps/toko-gudang-57b754bf54   2         2         2
+
+NAME                               READY   STATUS    RESTARTS
+pod/toko-gudang-57b754bf54-55wcc   1/1     Running   0
+pod/toko-gudang-57b754bf54-zxlkb   1/1     Running   0</pre>
+<p>Sekarang kita hapus satu Pod, dan melihat lagi satu detik kemudian:</p>
+<pre>$ kubectl delete pod toko-gudang-57b754bf54-55wcc --wait=false
+$ kubectl get pods
+NAME                           READY   STATUS        AGE
+toko-gudang-57b754bf54-55wcc   1/1     Terminating   33s
+toko-gudang-57b754bf54-dsj4l   0/1     Running       1s
+toko-gudang-57b754bf54-zxlkb   1/1     Running       33s</pre>
+<p>Penggantinya sudah ada sebelum yang lama selesai berhenti. Sepuluh detik kemudian keduanya siap. Tidak ada yang mengetik apa pun: keinginannya dua, kenyataannya satu, jadi dibuat satu.</p>
+<p>Karena itu <b>jangan menjalankan layanan sebagai Pod tanpa Deployment</b>. Kami mencobanya: ketika node-nya mati, Pod telanjang hilang begitu saja, dan tidak ada yang membuat gantinya.</p>
+<p>Tidak semua pekerjaan cocok dengan Deployment. Jenis lain yang akan kamu temui:</p>
+<div class="scroll"><table>
+<tr><th>Jenis</th><th>Untuk apa</th><th>Contoh di toko</th></tr>
+<tr><td><b>Deployment</b></td><td>Program yang terus hidup dan salinannya bisa ditukar</td><td><code>toko-gudang</code>, <code>toko-worker</code></td></tr>
+<tr><td><b>Job</b> dan <b>CronJob</b></td><td>Tugas yang selesai, sekali atau terjadwal</td><td>Migrasi tabel, laporan tiap malam</td></tr>
+<tr><td><b>DaemonSet</b></td><td>Satu Pod di setiap node</td><td>Pengumpul log</td></tr>
+<tr><td><b>StatefulSet</b></td><td>Salinan dengan nama tetap dan penyimpanan sendiri</td><td>Database, jika memang harus di dalam cluster</td></tr>
+</table></div>
+<p>Satu peringatan untuk program yang <b>tidak boleh berjalan ganda</b>. Dengan <code>replicas: 1</code> pun, rilis biasa menyalakan yang baru sebelum mematikan yang lama, jadi sebentar ada dua. Pilih <code>strategy: { type: Recreate }</code>, yang mematikan dulu, atau lebih baik buat programnya tahan berjalan ganda seperti <a href="27-load-balancer.html#k-jadwal">tugas terjadwal di pelajaran 27</a>.</p>
+
+<h3 id="k-service">Service: alamat tetap untuk Pod yang berganti</h3>
+<p>Setiap Pod punya alamat IP sendiri, dan alamat itu hilang bersama Pod-nya. Pemanggil butuh alamat yang tidak berubah. Itulah <b>Service</b>:</p>
+<pre># service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: toko-gudang
+  namespace: gudang
+spec:
+  selector:
+    app: toko-gudang
+  ports:
+    - port: 80
+      targetPort: 3000</pre>
+<p>Service tidak menyebut nama Pod. Ia mencari semua Pod dengan <b>label</b> <code>app: toko-gudang</code> yang <b>siap</b>, lalu membagi sambungan ke sana. Daftar alamatnya bisa dilihat, dan berubah sendiri saat Pod berganti:</p>
+<pre>$ kubectl get service,endpointslice
+NAME                  TYPE        CLUSTER-IP     PORT(S)
+service/toko-gudang   ClusterIP   10.43.63.153   80/TCP
+
+NAME                      ADDRESSTYPE   PORTS   ENDPOINTS
+.../toko-gudang-j99dr     IPv4          3000    10.42.2.3,10.42.1.8</pre>
+<p>Di dalam cluster, namanya menjadi alamat. Dari namespace yang sama cukup <code>http://toko-gudang</code>. Dari namespace lain, tambahkan ruangannya: <code>http://toko-gudang.gudang</code>. Gagasannya sama dengan <a href="05-docker-dasar.html">nama service di Docker Compose</a>, tetapi berlaku di semua node.</p>
+<div class="scroll"><table>
+<tr><th>Jenis Service</th><th>Bisa dicapai dari</th><th>Dipakai untuk</th></tr>
+<tr><td><code>ClusterIP</code> (bawaan)</td><td>Dalam cluster saja</td><td>Hampir semua layanan</td></tr>
+<tr><td><code>NodePort</code></td><td>Port yang sama di setiap node</td><td>Dasar bagi load balancer. Jarang dipakai langsung.</td></tr>
+<tr><td><code>LoadBalancer</code></td><td>Alamat dari penyedia cloud</td><td>Pintu masuk. Setiap Service jenis ini biasanya satu load balancer yang <b>ditagih</b>.</td></tr>
+</table></div>
+<p>Satu batas penting: pembagiannya per <b>sambungan</b>, bukan per permintaan. Pemanggil yang memakai satu sambungan lama terus-menerus akan mengirim semuanya ke satu Pod. Ini paling terasa pada <a href="56-grpc.html#k-beban">gRPC</a>.</p>
+
+<h3 id="k-gateway">Gateway: pintu dari luar cluster</h3>
+<p>Selama masa percobaan, aplikasi toko masih berjalan di <code>app-1</code>, di luar cluster. Ia tidak bisa memakai nama <code>toko-gudang.gudang</code>. Dibutuhkan satu pintu yang menerima permintaan HTTP dari luar, melihat nama dan alamatnya, lalu meneruskannya ke Service yang tepat. Tugasnya sama dengan <a href="27-load-balancer.html">Caddy di pelajaran 27</a>, tetapi aturannya ditulis sebagai object.</p>
+<p>Aturan itu dibagi dua, mengikuti siapa yang mengurusnya. <b>Gateway</b> adalah pintunya, milik Bayu:</p>
+<pre># gateway.yaml
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: dalam
+  namespace: gateway
+spec:
+  gatewayClassName: traefik
+  listeners:
+    - name: http
+      protocol: HTTP
+      port: 80
+      allowedRoutes:
+        namespaces:
+          from: All</pre>
+<p><b>HTTPRoute</b> adalah papan penunjuk arahnya, milik tim yang punya layanan:</p>
+<pre># route.yaml
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: toko-gudang
+  namespace: gudang
+spec:
+  parentRefs:
+    - name: dalam
+      namespace: gateway
+  hostnames:
+    - gudang.internal.example.com
+  rules:
+    - matches:
+        - path: { type: PathPrefix, value: /internal }
+      backendRefs:
+        - name: toko-gudang
+          port: 80</pre>
+<p>Kami memanggilnya dari luar cluster empat kali dengan <code>ask.json</code>, berisi dua wajan dan satu rak bumbu. Dua jawaban pertama:</p>
+<pre>$ curl -s -H "Host: gudang.internal.example.com" \
+    http://control-1/internal/packages -d @ask.json
+{"packages":[{"warehouse":"utama","weight_grams":3800}],
+ "version":"2.4.0","pod":"toko-gudang-57b754bf54-55wcc"}
+{"packages":[{"warehouse":"utama","weight_grams":3800}],
+ "version":"2.4.0","pod":"toko-gudang-57b754bf54-zxlkb"}</pre>
+<p>Pod yang menjawab berganti-ganti. Alamat <code>/health</code> dijawab 404, karena route hanya membuka <code>/internal</code>.</p>
+<p>Object saja tidak meneruskan apa pun. Harus ada program yang membacanya, disebut <b>controller</b>, dan namanya tertulis di <code>gatewayClassName</code>. Cluster kami memakai Traefik. Tanpa controller, Gateway dan HTTPRoute tersimpan rapi, tetapi tidak ada yang mendengarkan. Pintu ini juga harus tetap di jaringan pribadi, karena <code>/internal</code> bukan untuk pembeli.</p>
+<p>Untuk pintu yang menghadap internet, tambahkan listener <code>protocol: HTTPS</code> di port 443 yang menunjuk Secret berisi sertifikat. Pembaruan sertifikatnya biasa dikerjakan <a href="https://cert-manager.io/docs/">cert-manager</a>. Kami tidak menjalankan bagian ini.</p>
+<h4>Ingress, yang masih banyak kamu temui</h4>
+<p>Sebelum Gateway ada <b>Ingress</b>, satu object yang memuat pintu dan arahnya sekaligus:</p>
+<pre>apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: toko-gudang
+  namespace: gudang
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: gudang-lama.internal.example.com
+      http:
+        paths:
+          - path: /internal
+            pathType: Prefix
+            backend:
+              service:
+                name: toko-gudang
+                port:
+                  number: 80</pre>
+<p>Ini juga berjalan di cluster kami. Bedakan dua kabar yang sering tercampur:</p>
+<ul>
+<li><b>Ingress dibekukan, bukan dihapus.</b> Tidak ada fitur baru, dan proyek Kubernetes menyarankan Gateway. Ingress yang sudah ada tetap berjalan.</li>
+<li><b>Ingress NGINX dipensiunkan.</b> Itu salah satu controller-nya, yang sangat populer. Sejak Maret 2026 tidak ada perbaikan lagi, termasuk untuk lubang keamanan. Yang sudah terpasang tetap berjalan, dan justru itu bahayanya.</li>
+</ul>
+<p>Jadi saat menemukan Ingress di tempat kerja, pertanyaan pertamamu: controller apa yang membacanya?</p>
+
+<h3 id="k-config">ConfigMap dan Secret</h3>
+<p>Image yang sama harus bisa berjalan di staging dan production, jadi setelannya di luar image. <b>ConfigMap</b> menyimpan setelan yang boleh dibaca siapa saja di tim:</p>
+<pre># config.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: toko-gudang
+  namespace: gudang
+data:
+  WRAPPING_GRAMS: "300"</pre>
+<p>Semua nilainya harus teks. Tanpa tanda kutip, <code>300</code> dibaca sebagai angka dan ditolak. Di Deployment, <code>configMapKeyRef</code> mengubahnya menjadi environment variable, seperti isi <code>.env</code> di Compose.</p>
+<p><b>Mengubah ConfigMap tidak mengubah Pod yang berjalan.</b> Environment variable hanya dibaca saat container menyala. Kami mengganti 300 menjadi 350:</p>
+<pre>$ kubectl apply -f config.yaml
+configmap/toko-gudang configured
+  ... jawaban: "weight_grams":3800      masih yang lama
+$ kubectl rollout restart deployment/toko-gudang
+  ... jawaban: "weight_grams":3850</pre>
+<p>Ini jebakan yang diam: Git, cluster, dan aplikasi menampilkan dua angka berbeda, tanpa satu pun pesan gagal. Selalu ikuti perubahan ConfigMap dengan <code>rollout restart</code>.</p>
+<h4>Secret</h4>
+<p><b>Secret</b> bentuknya mirip, untuk password dan kunci. Isinya dibuat dari file yang diambil dari pengelola password, bukan dari Git:</p>
+<pre>$ kubectl create secret generic toko-gudang -n gudang \
+    --from-env-file=gudang.env
+secret/toko-gudang created
+$ rm gudang.env</pre>
+<p>Namanya menjanjikan lebih dari kenyataannya. <code>describe</code> hanya menampilkan ukurannya, tetapi siapa pun yang boleh membaca Secret bisa melakukan ini:</p>
+<pre>$ kubectl get secret toko-gudang \
+    -o jsonpath='{.data.DATABASE_URL}' | base64 -d
+postgres://toko_gudang:contoh-bukan-asli@10.0.0.12:5432/...</pre>
+<p><b>base64 bukan enkripsi.</b> Itu hanya cara menulis ulang yang bisa dibalik siapa saja. Di dalam penyimpanan cluster pun, secara bawaan isinya tidak dienkripsi. Kami mencari password itu langsung di file database cluster latihan, dan menemukannya dalam teks biasa. Karena itu:</p>
+<ul>
+<li>jangan memasukkan manifest Secret ke Git, walaupun isinya terlihat acak;</li>
+<li>batasi siapa yang boleh membaca Secret, dan ingat celahnya di <a href="#k-akses">Hak akses</a>;</li>
+<li>nyalakan enkripsi penyimpanan jika cluster dipasang sendiri. Pada cluster terkelola, cari di dokumentasi penyedia apakah sudah menyala;</li>
+<li>jika rahasianya banyak, simpan di layanan khusus dan biarkan sebuah controller menyalinnya ke cluster.</li>
+</ul>
+<p>Secret jenis lain dibutuhkan untuk mengambil image dari registry tertutup. Namanya <code>ghcr</code> di Deployment tadi, dibuat dengan <code>kubectl create secret docker-registry</code>, memakai token yang hanya boleh membaca.</p>
+<div class="quote"><b>Sari <span>System Analyst</span></b>Jadi mengubah berat pembungkus sekarang butuh pull request dan mulai ulang layanan. Kalau gudang mau mengubahnya tiap minggu, itu bukan setelan. Itu data, dan tempatnya di database.</div>
+
+<h3 id="k-probe">Probe: hidup, siap, dan sudah menyala</h3>
+<p>Proses yang berjalan belum tentu bisa melayani. Kubelet bertanya secara berkala lewat <b>probe</b>. Ada tiga, dan akibatnya berbeda:</p>
+<div class="scroll"><table>
+<tr><th>Probe</th><th>Pertanyaannya</th><th>Jika gagal</th><th>Di Gudang</th></tr>
+<tr><td><b>readiness</b></td><td>Boleh menerima permintaan sekarang?</td><td>Pod dikeluarkan dari Service, <b>tidak</b> dimatikan. Masuk lagi setelah berhasil.</td><td><code>/ready</code>, tiap 2 detik</td></tr>
+<tr><td><b>liveness</b></td><td>Masih bisa diselamatkan?</td><td>Container <b>dimatikan dan dinyalakan ulang</b></td><td><code>/health</code>, tiap 10 detik, tiga kali gagal</td></tr>
+<tr><td><b>startup</b></td><td>Sudah selesai menyala?</td><td>Dua probe lain menunggu. Jika tak kunjung selesai, dinyalakan ulang.</td><td><code>/health</code>, tiap detik, paling lama 30</td></tr>
+</table></div>
+<p><code>/ready</code> dan bedanya dengan <code>/health</code> sudah kamu kenal dari <a href="27-load-balancer.html#k-health">pelajaran 27</a>. Yang baru adalah liveness, dan ini probe yang paling sering merusak.</p>
+<p>Bayangkan liveness memeriksa database. Database lambat selama semenit. Semua Pod gagal menjawab, lalu <b>semuanya</b> dinyalakan ulang bersamaan. Database yang sedang kesulitan menerima serbuan koneksi baru. Gangguan kecil menjadi mati total, dan yang melakukannya adalah penjagamu sendiri. Aturannya:</p>
+<ul>
+<li>liveness hanya memeriksa <b>proses itu sendiri</b>, tidak pernah database atau layanan lain;</li>
+<li>beri kelonggaran: beberapa kali gagal, bukan sekali;</li>
+<li>jika ragu, pasang readiness saja. Proses yang mati tetap dinyalakan ulang tanpa liveness.</li>
+</ul>
+<p>Liveness yang salah juga <b>bisa lolos rilis</b>. Kami menulis alamat yang tidak ada: rilisnya jalan terus karena Pod sempat siap, lalu setiap Pod dinyalakan ulang tiga kali dalam 45 detik. Tandanya adalah kolom <code>RESTARTS</code> yang terus naik.</p>
+<p>Di aplikasi tiruan kami, <code>/health</code> tidak menyentuh database. Aplikasi toko di pelajaran 27 menyentuhnya, jadi di Kubernetes alamat itu <b>tidak boleh</b> dipakai untuk liveness apa adanya.</p>
+
+<h3 id="k-batas">Batas CPU dan memori</h3>
+<p>Dua angka yang sering tertukar, padahal pembacanya berbeda:</p>
+<div class="scroll"><table>
+<tr><th></th><th>Request</th><th>Limit</th></tr>
+<tr><td>Artinya</td><td>Yang disediakan untukmu</td><td>Yang paling banyak boleh dipakai</td></tr>
+<tr><td>Dibaca oleh</td><td>Scheduler, saat memilih node</td><td>Node, saat container berjalan</td></tr>
+<tr><td>CPU berlebih</td><td>Boleh, jika node sedang longgar</td><td>Diperlambat</td></tr>
+<tr><td>Memori berlebih</td><td>Boleh, sampai batas atau node penuh</td><td><b>Dimatikan</b>, dengan alasan <code>OOMKilled</code></td></tr>
+</table></div>
+<p><code>100m</code> berarti seperseribu dikali seratus, yaitu sepersepuluh CPU. <code>96Mi</code> kira-kira 96 MB.</p>
+<p>Scheduler menjumlahkan <b>request</b>, bukan pemakaian. Node yang menganggur pun menolak Pod jika jatahnya sudah habis dijanjikan. Kami meminta 4 GB di node yang hanya punya 2,7 GB:</p>
+<pre>$ kubectl get pods
+NAME                           READY   STATUS    AGE
+toko-gudang-68c876f54c-qvfgw   0/1     Pending   5s
+$ kubectl describe pod toko-gudang-68c876f54c-qvfgw
+Warning  FailedScheduling  0/3 nodes are available:
+  1 node(s) had untolerated taint(s), 2 Insufficient memory.</pre>
+<p>Sebaliknya, tanpa request sama sekali, scheduler menganggap Pod itu tidak butuh apa-apa. Puluhan Pod bisa menumpuk di satu node, lalu saling membunuh saat sibuk.</p>
+<p>Cara memilih angkanya: ukur dulu dengan <code>kubectl top pods</code> pada hari biasa dan saat ramai. Isi request memori sedikit di atas pemakaian biasa, dan limit memori di atas puncaknya. Untuk CPU, isi request, dan pikirkan dulu sebelum memasang limit. Limit CPU memperlambat aplikasi walaupun node-nya sedang menganggur, jadi kami tidak memasangnya.</p>
+<p>Jumlah request juga harus menyisakan ruang untuk satu node yang mati, sama seperti aturan <a href="27-load-balancer.html#k-sisa">N-1 di pelajaran 27</a>. Layanan di <code>placement.txt</code> yang bisa pindah menjanjikan 5.504 MB. Di tiga node, dua yang tersisa harus sanggup menampung semuanya.</p>
+
+<h3 id="k-rilis">Rolling update dan rollback</h3>
+<p>Merilis berarti mengubah satu baris, yaitu tag image di <code>deployment.yaml</code>, lalu <code>apply</code>. Deployment membuat ReplicaSet kedua, menyalakan Pod baru, menunggunya <b>siap</b>, baru menghentikan yang lama, satu demi satu. Ini <a href="27-load-balancer.html#k-rilis">rilis bergantian dari pelajaran 27</a>, tanpa skrip.</p>
+<pre>$ kubectl apply -f deployment.yaml
+$ kubectl rollout status deployment/toko-gudang --timeout=90s
+deployment "toko-gudang" successfully rolled out</pre>
+<p><code>maxUnavailable: 0</code> berarti jumlah yang siap tidak boleh berkurang. <code>maxSurge: 1</code> berarti boleh ada satu Pod tambahan selama rilis. Node harus punya ruang untuk tambahan itu.</p>
+<p>Apakah benar tidak ada yang gagal? Kami mengirim 50 permintaan per detik selama 30 detik dan merilis di tengahnya, dua kali untuk tiap susunan:</p>
+<div class="scroll"><table>
+<tr><th>Susunan</th><th>Lama rilis</th><th>Gagal, dari 1.501</th></tr>
+<tr><td>Tanpa startup dan readiness probe, tanpa <code>preStop</code></td><td>1 detik</td><td>62 dan 62</td></tr>
+<tr><td>Dengan probe, tanpa <code>preStop</code></td><td>12-14 detik</td><td>70 dan 70</td></tr>
+<tr><td>Dengan probe dan <code>preStop</code> 5 detik</td><td>14 detik</td><td><b>0 dan 0</b></td></tr>
+</table></div>
+<p>Baris kedua mengejutkan: probe saja tidak cukup. Saat Pod lama dihentikan, dua hal terjadi <b>bersamaan</b>. Aplikasi menerima <code>SIGTERM</code> dan menutup pintunya, sedangkan pintu masuk baru sebentar kemudian mendapat kabar bahwa alamat itu tidak berlaku. Di jeda itu, permintaan masih dikirim ke pintu yang tertutup.</p>
+<p><code>preStop</code> menyuruh Kubernetes menunggu lima detik <b>sebelum</b> mengirim <code>SIGTERM</code>. Aplikasi masih melayani selama kabarnya menyebar. Kode toko punya jeda yang sama, <code>DRAIN_MS</code>, dari <a href="27-load-balancer.html#k-henti">pelajaran 27</a>. Pakai salah satu, dan pastikan jumlah waktunya di bawah <code>terminationGracePeriodSeconds</code>. Setelah batas itu, container dimatikan paksa.</p>
+<h4>Rilis yang rusak berhenti sendiri</h4>
+<p>Kami merilis tag yang tidak pernah ada:</p>
+<pre>$ kubectl get pods
+NAME                           READY   STATUS             AGE
+toko-gudang-57b754bf54-jbjf8   1/1     Running            39s
+toko-gudang-57b754bf54-qqv9k   1/1     Running            46s
+toko-gudang-58d9f58df9-8ktgp   0/1     ImagePullBackOff   25s</pre>
+<p>Dua Pod lama tetap melayani, karena yang baru tidak pernah siap. Tetapi <b>rilisnya tidak mundur sendiri</b>, hanya macet. Pipeline harus menunggu <code>rollout status</code> dengan <code>--timeout</code>. Jika waktunya habis, perintah itu keluar dengan kode 1, dan pipeline menjadi merah.</p>
+<h4>Kembali ke versi lama</h4>
+<pre>$ kubectl rollout history deployment/toko-gudang
+REVISION  CHANGE-CAUSE
+1         &lt;none&gt;
+2         &lt;none&gt;
+$ kubectl rollout undo deployment/toko-gudang
+deployment.apps/toko-gudang rolled back</pre>
+<p>Versi lama kembali dalam hitungan detik, karena ReplicaSet-nya masih disimpan. Tetapi file di Git masih menyebut versi yang rusak:</p>
+<pre>$ kubectl diff -f deployment.yaml | grep image:
+-        image: ghcr.io/sudut-dapur/toko-gudang:2.4.0
++        image: ghcr.io/sudut-dapur/toko-gudang:2.4.1</pre>
+<p><code>apply</code> berikutnya, oleh siapa pun, memasang kembali versi yang rusak. Jadi <code>undo</code> adalah tombol darurat. Segera setelahnya, <code>git revert</code> dan <code>apply</code>, supaya Git dan cluster kembali sama. <code>undo</code> juga hanya mengembalikan isi Deployment. ConfigMap, Secret, dan <a href="23-mengubah-struktur-tabel.html">struktur tabel</a> tidak ikut mundur.</p>
+<div class="quote"><b>Dimas <span>Developer</span></b>Jadi aturannya sama seperti dulu: tag tidak pernah ditimpa, dan tidak ada <code>latest</code>. Kalau tag-nya sama, cluster tidak melihat ada yang berubah.</div>
+
+<h3 id="k-otomatis">Menambah Pod otomatis</h3>
+<p><b>HorizontalPodAutoscaler</b>, disingkat HPA, mengubah jumlah Pod mengikuti pemakaian:</p>
+<pre># autoscaler.yaml
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: toko-gudang
+  namespace: gudang
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: toko-gudang
+  minReplicas: 2
+  maxReplicas: 6
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70</pre>
+<p>Tujuh puluh persen itu <b>dari request CPU</b>, bukan dari CPU node. Tanpa request, HPA tidak bisa menghitung. Kami mengirim 200 permintaan per detik:</p>
+<pre>detik   pemakaian   Pod
+    0    1%/70%      2
+   30  113%/70%      2
+   50  111%/70%      4
+   80   59%/70%      4
+  140   52%/70%      4</pre>
+<p>Hitungannya: 2 Pod dikali 113 dibagi 70 sama dengan 3,2, dibulatkan ke atas menjadi 4. Tidak ada permintaan yang gagal dari 30.001. Beban turun lebih lambat diikuti: bawaannya HPA menunggu lima menit sebelum mengurangi Pod, supaya jumlahnya tidak naik turun terus.</p>
+<p>Empat batas yang perlu diketahui sebelum mengandalkannya:</p>
+<ul>
+<li><b>Ada jedanya.</b> Di uji ini Pod baru diminta sekitar 40 detik setelah beban datang. Untuk promo yang jamnya sudah diketahui, naikkan <code>minReplicas</code> sebelumnya.</li>
+<li><b>Hapus <code>replicas</code> dari Deployment.</b> Kalau tidak, setiap <code>apply</code> mengembalikannya. Di uji kami, <code>apply</code> saat ramai menurunkan 4 Pod menjadi 2 seketika. Menghapus baris itu pertama kali juga sempat menurunkan jumlahnya menjadi 1, jadi lakukan saat sepi.</li>
+<li><b>Database ikut menerima akibatnya.</b> Enam Pod dengan pool 10 berarti 60 koneksi. Hitung dengan <a href="27-load-balancer.html#k-koneksi">jumlah koneksi di pelajaran 27</a>.</li>
+<li><b>HPA menambah Pod, bukan node.</b> Kalau semua node penuh, Pod baru menunggu sebagai <code>Pending</code>. Menambah node adalah pekerjaan fitur lain dari penyedia, dan itu menambah tagihan. Pasang batas atas untuk keduanya.</li>
+</ul>
+
+<h3 id="k-node">Saat satu node mati, atau perlu dirawat</h3>
+<p>Ini kejadian Sabtu dini hari. Kami mematikan <code>node-1</code> dengan paksa sambil mengirim 20 permintaan per detik, lalu tidak menyentuh apa pun:</p>
+<div class="scroll"><table>
+<tr><th>Yang terjadi</th><th>Bawaan</th><th>Dengan <code>tolerationSeconds: 30</code></th></tr>
+<tr><td>Node ditandai <code>NotReady</code></td><td>detik ke-41</td><td>detik ke-45</td></tr>
+<tr><td>Pod pengganti dibuat di <code>node-2</code></td><td><b>detik ke-341</b></td><td>detik ke-76</td></tr>
+<tr><td>Pengganti siap melayani</td><td>detik ke-348</td><td><b>detik ke-83</b></td></tr>
+<tr><td>Permintaan gagal</td><td>430 dari 7.701</td><td>467 dari 2.400</td></tr>
+</table></div>
+<p>Baca tabel ini dengan tenang, karena janji "pindah sendiri" sering dilebih-lebihkan:</p>
+<ul>
+<li><b>Selama sekitar 45 detik pertama, kira-kira separuh permintaan gagal.</b> Cluster belum tahu node-nya mati, jadi Service masih mengirim ke sana. Ini sama di kedua kolom. Yang melindungi pembeli adalah <a href="33-timeout-dan-retry.html">timeout dan percobaan ulang</a> serta jawaban cadangan di pemanggil.</li>
+<li><b>Bawaannya, Pod baru dipindahkan setelah lima menit lagi.</b> Kubernetes berharap node itu kembali. Untuk layanan yang boleh dipindahkan cepat, kami memendekkannya.</li>
+<li><b>Dua salinan di dua node menyelamatkan toko, bukan perpindahannya.</b> Setelah detik ke-45, satu Pod yang tersisa melayani semuanya. Untuk <code>gudang-worker</code> yang hanya satu, 83 detik itu adalah lama matinya. Bandingkan dengan 75 menit.</li>
+</ul>
+<p>Pemendeknya ditulis di <code>spec</code> milik Pod:</p>
+<pre>      tolerations:
+        - key: node.kubernetes.io/unreachable
+          operator: Exists
+          effect: NoExecute
+          tolerationSeconds: 30
+        - key: node.kubernetes.io/not-ready
+          operator: Exists
+          effect: NoExecute
+          tolerationSeconds: 30</pre>
+<p>Setelah <code>node-1</code> hidup lagi, <b>Pod tidak kembali ke sana</b>. Keduanya tetap di <code>node-2</code>, dan toko sekarang bergantung pada satu node tanpa ada yang menyadarinya. Periksa dengan <code>kubectl get pods -o wide</code>, lalu sebarkan lagi dengan <code>kubectl rollout restart</code>, dan periksa sekali lagi.</p>
+<h4>Mengosongkan node dengan sengaja</h4>
+<p>Node juga perlu diperbarui. <code>kubectl drain</code> melarang Pod baru di sana, lalu memindahkan yang ada dengan sopan. Supaya tidak semuanya diusir sekaligus, pasang <b>PodDisruptionBudget</b>:</p>
+<pre># pdb.yaml
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: toko-gudang
+  namespace: gudang
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: toko-gudang</pre>
+<pre>$ kubectl drain node-1 --ignore-daemonsets \
+    --delete-emptydir-data
+node/node-1 cordoned
+evicting pod gudang/toko-gudang-57b754bf54-7lgr4
+node/node-1 drained
+$ kubectl uncordon node-1      # setelah selesai dirawat</pre>
+<p>Dengan 50 permintaan per detik selama <code>drain</code>, tidak ada satu pun dari 2.001 yang gagal. Lalu kami mencoba mengosongkan <code>node-2</code> juga, sebelum pengganti sempat punya tempat:</p>
+<pre>error when evicting pods/"toko-gudang-57b754bf54-8rlgf"
+(will retry after 5s): Cannot evict pod as it would
+violate the pod's disruption budget.</pre>
+<p>Itu penolakan yang benar. Tetapi hati-hati dengan <code>minAvailable: 1</code> pada layanan yang salinannya hanya satu: node-nya tidak akan pernah bisa dikosongkan, dan pembaruan cluster ikut macet. Anggaran ini juga hanya berlaku untuk pengosongan yang disengaja. Mesin yang rusak tidak meminta izin.</p>
+
+<h3 id="k-simpan">Penyimpanan, dan mengapa database di luar</h3>
+<p>File di dalam container hilang bersama Pod-nya. Untuk data yang harus bertahan, Pod meminta disk lewat <b>PersistentVolumeClaim</b> (PVC). Cluster lalu mencarikan atau membuat disknya, yang disebut <b>PersistentVolume</b> (PV):</p>
+<pre>apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: catatan
+  namespace: gudang
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi</pre>
+<p>Pod menyebut nama klaim itu di bagian <code>volumes</code>. Kami menulis satu file, menghapus Pod-nya, dan membuatnya lagi. Isinya masih ada. Lalu tiga hal yang perlu dilihat:</p>
+<pre>$ kubectl get pvc,pv
+NAME        STATUS   CAPACITY   ACCESS MODES   STORAGECLASS
+catatan     Bound    1Gi        RWO            local-path
+
+NAME          CAPACITY   ACCESS MODES   RECLAIM POLICY
+pvc-eb5d...   1Gi        RWO            Delete</pre>
+<ul>
+<li><b><code>RWO</code></b>, ReadWriteOnce: disk hanya terpasang di satu node pada satu waktu. Dua Pod di dua node tidak bisa berbagi. Untuk foto, tetap pakai <a href="28-menyimpan-file.html">object storage</a>.</li>
+<li><b><code>Delete</code></b>: menghapus PVC menghapus <b>disknya juga, beserta datanya</b>. Karena itu menghapus namespace bisa menghapus data. Pilihan amannya <code>Retain</code>.</li>
+<li><b><code>local-path</code></b>, StorageClass cluster latihan: disknya folder di satu node. Kalau node itu mati, datanya ikut tidak terjangkau.</li>
+</ul>
+<p>Pada cluster terkelola, StorageClass-nya biasanya disk jaringan yang bisa dipindahkan antar-node. <a href="https://docs.digitalocean.com/products/kubernetes/how-to/add-volumes/">Dokumentasi DigitalOcean</a>, misalnya, menyebut <code>do-block-storage</code> sebagai bawaan, juga dengan aturan <code>Delete</code>, dan menyediakan <code>do-block-storage-retain</code> untuk disk yang harus tetap ada. Disk <a href="https://docs.digitalocean.com/products/volumes/details/pricing/">seharga $0,10 per GiB per bulan</a> itu terus ditagih selama masih ada. Kami tidak menjalankan bagian ini.</p>
+<p>Lalu mengapa <code>db-1</code> tetap di luar? Database <b>bisa</b> berjalan di Kubernetes, dan perusahaan besar melakukannya. Tetapi hal yang membuat Kubernetes nyaman untuk aplikasi justru berlawanan dengan database:</p>
+<div class="scroll"><table>
+<tr><th></th><th>Aplikasi</th><th>PostgreSQL</th></tr>
+<tr><td>Salinannya</td><td>Bisa ditukar</td><td>Satu primary, sisanya mengikuti. Tertukar berarti <a href="45-replica.html#k-dua-primary">split-brain</a>.</td></tr>
+<tr><td>Dimatikan mendadak</td><td>Tidak apa-apa</td><td>Koneksi putus, dan pemulihannya butuh waktu</td></tr>
+<tr><td>Menambah salinan</td><td>Menambah kemampuan</td><td>Tidak mempercepat penulisan</td></tr>
+<tr><td>Dipindah ke node lain</td><td>Cukup beberapa detik</td><td>Disknya harus dilepas dan dipasang lagi</td></tr>
+</table></div>
+<p>Toko sudah punya backup, replica, dan langkah failover yang terlatih untuk <code>db-1</code>. Memindahkannya berarti mengulang semua itu demi masalah yang tidak dimiliki database. Aturan yang sama berlaku untuk RabbitMQ dan Redis di toko: keduanya tetap di server biasa. Pod cukup diberi alamat pribadinya, <code>10.0.0.12</code>, lewat <code>DATABASE_URL</code>.</p>
+
+<h3 id="k-akses">Hak akses</h3>
+<p>Siapa pun yang bisa memakai kubeconfig penuh menguasai seluruh toko, seperti <a href="49-infrastructure-as-code.html">akun <code>provision</code></a>. Kubernetes membatasinya dengan <b>RBAC</b>: <b>Role</b> berisi daftar yang boleh dilakukan di satu namespace, dan <b>RoleBinding</b> memberikannya kepada orang, kelompok, atau program. Program memakai akun bernama <b>ServiceAccount</b>.</p>
+<pre># access.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: pipeline
+  namespace: gudang
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: rilis
+  namespace: gudang
+rules:
+  - apiGroups: [apps]
+    resources: [deployments]
+    verbs: [get, list, watch, create, patch]
+  - apiGroups: [apps]
+    resources: [replicasets]
+    verbs: [get, list, watch]
+  - apiGroups: [""]
+    resources: [pods, pods/log, events]
+    verbs: [get, list, watch]
+  - apiGroups: [""]
+    resources: [configmaps, services]
+    verbs: [get, list, create, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: rilis
+  namespace: gudang
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: rilis
+subjects:
+  - kind: ServiceAccount
+    name: pipeline
+    namespace: gudang
+  - kind: Group
+    name: tim-gudang
+    apiGroup: rbac.authorization.k8s.io</pre>
+<p>RBAC hanya bisa <b>memberi</b>. Yang tidak disebut otomatis ditolak. Kami masuk sebagai <code>pipeline</code>. Merilis versi baru berhasil, sedangkan ini tidak:</p>
+<pre>$ kubectl get secret toko-gudang
+Error from server (Forbidden): secrets "toko-gudang" is
+forbidden: User "system:serviceaccount:gudang:pipeline"
+cannot get resource "secrets" ... in the namespace "gudang"</pre>
+<p>Untuk memeriksa hak orang lain tanpa meminjam akunnya:</p>
+<pre>$ kubectl auth can-i create deployments -n gudang \
+    --as=sari --as-group=tim-gudang
+yes
+$ kubectl auth can-i create deployments -n kube-system \
+    --as=sari --as-group=tim-gudang
+no</pre>
+<p><b>Celah yang mudah terlewat: hak membuat Deployment sama dengan hak membaca Secret.</b> Dengan akun <code>pipeline</code> yang tadi ditolak, kami membuat Deployment kecil yang memasang Secret itu sebagai environment variable, lalu mencetaknya ke log. Password-nya terbaca. Jadi jangan menaruh dua layanan dengan tingkat rahasia berbeda di namespace yang sama, dan perlakukan akun pipeline sebagai pemegang rahasia.</p>
+<p>Tiga kebiasaan lain yang murah:</p>
+<ul>
+<li><b>Jangan membagikan <code>cluster-admin</code>.</b> Simpan satu untuk keadaan darurat, di pengelola password.</li>
+<li><b>Token pipeline berumur pendek.</b> <code>kubectl create token pipeline --duration=15m</code> membuat token yang mati sendiri.</li>
+<li><b>Container tidak berjalan sebagai root.</b> Itu gunanya <code>runAsNonRoot</code> dan <code>allowPrivilegeEscalation: false</code> di Deployment.</li>
+</ul>
+<h4>Jaringan antar-Pod</h4>
+<p>RBAC mengatur siapa yang boleh memerintah cluster, bukan siapa yang boleh memanggil layanan. Bawaannya, semua Pod bisa memanggil semua Pod. <b>NetworkPolicy</b> menutupnya. Aturan ini hanya mengizinkan namespace tempat Traefik berjalan:</p>
+<pre># network.yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: toko-gudang
+  namespace: gudang
+spec:
+  podSelector:
+    matchLabels:
+      app: toko-gudang
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - port: 3000</pre>
+<p>Setelah dipasang, panggilan dari namespace <code>coba</code> dijawab <code>Connection refused</code>, sedangkan lewat Gateway tetap berhasil. Kata <code>Ingress</code> di sini berarti "lalu lintas masuk", bukan object Ingress tadi. NetworkPolicy juga butuh jaringan cluster yang mendukungnya. Jika tidak, aturannya tersimpan tanpa akibat, jadi selalu uji dari Pod yang seharusnya ditolak.</p>
+
+<h3 id="k-cari">Mencari masalah Pod</h3>
+<p>Kolom <code>STATUS</code> hampir selalu menunjuk ke langkah berikutnya. Semua keadaan di tabel ini kami buat dengan sengaja:</p>
+<div class="scroll"><table>
+<tr><th>Yang terlihat</th><th>Artinya</th><th>Lihat di mana</th><th>Penyebab di uji kami</th></tr>
+<tr><td><code>Pending</code></td><td>Belum mendapat node</td><td><code>describe pod</code>, bagian Events</td><td>Request memori 4 GB: <code>Insufficient memory</code></td></tr>
+<tr><td><code>ImagePullBackOff</code></td><td>Image tidak bisa diambil</td><td><code>describe pod</code></td><td>Tag 2.4.9 tidak ada: <code>not found</code>. Penyebab lain: kunci registry salah.</td></tr>
+<tr><td><code>CreateContainerConfigError</code></td><td>Setelan yang disebut tidak ada</td><td><code>describe pod</code></td><td><code>couldn't find key WRAPING_GRAMS in ConfigMap</code></td></tr>
+<tr><td><code>CrashLoopBackOff</code>, exit code 1</td><td>Aplikasi menyala, lalu keluar, berulang</td><td><code>logs --previous</code></td><td><code>DATABASE_URL dan WRAPPING_GRAMS wajib diisi</code></td></tr>
+<tr><td><code>CrashLoopBackOff</code>, exit code 137</td><td>Dimatikan dari luar</td><td><code>describe pod</code>, bagian Last State</td><td><code>OOMKilled</code>: limit memori 16 MB terlalu kecil</td></tr>
+<tr><td><code>Running</code>, tetapi <code>0/1</code></td><td>Hidup, tetapi tidak siap</td><td><code>describe pod</code>, lalu <code>logs</code></td><td>Alamat probe salah: <code>statuscode: 404</code></td></tr>
+<tr><td>Semua <code>1/1</code>, tetapi pemanggil mendapat 503</td><td>Pod sehat, jalannya putus</td><td><code>get endpointslices</code></td><td>Label di Service salah ketik, jadi <code>ENDPOINTS</code> kosong</td></tr>
+</table></div>
+<p><code>CrashLoopBackOff</code> bukan penyebab, hanya pemberitahuan bahwa Kubernetes menunggu makin lama sebelum mencoba lagi. Karena container-nya sudah diganti, log yang menjelaskan matinya ada di container <b>sebelumnya</b>:</p>
+<pre>$ kubectl logs toko-gudang-6847d64546-hsn5m --previous
+DATABASE_URL dan WRAPPING_GRAMS wajib diisi</pre>
+<p>Kerjakan selalu dengan urutan yang sama, dari luar ke dalam:</p>
+<ol>
+<li><code>kubectl get pods -o wide</code>: status apa, dan apakah semuanya di satu node?</li>
+<li><code>kubectl describe pod NAMA</code>: baca Events dari bawah.</li>
+<li><code>kubectl logs NAMA</code>, atau dengan <code>--previous</code> jika container-nya sudah diganti.</li>
+<li><code>kubectl get endpointslices</code>: apakah Service menemukan Pod-nya?</li>
+<li><code>kubectl port-forward service/toko-gudang 8080:80</code>: panggil dari laptop, melewati pintu masuk. Kalau ini berhasil, periksa Gateway.</li>
+<li><code>kubectl rollout history</code>: apa yang terakhir berubah? Jika baru dirilis, mundur dulu, cari penyebabnya kemudian.</li>
+</ol>
+<p>Image yang ramping tidak punya <code>curl</code>. Daripada menambahkannya ke image production, tempelkan container bantuan sementara ke Pod yang sama:</p>
+<pre>$ kubectl debug -it NAMA_POD --image=alpine:3 \
+    --target=app --profile=general -- sh
+/ # wget -qO- http://localhost:3000/ready
+{"ready":true}</pre>
+<p>Catatan kejadian di Events hanya disimpan sebentar, dan log hilang bersama Pod-nya. Untuk kejadian semalam, kamu butuh <a href="25-log-metrik-dan-p99.html">log dan metrik</a> yang dikirim ke luar cluster. Kubernetes tidak memasangkannya untukmu.</p>
+
+<h3 id="k-helm">Helm secara singkat</h3>
+<p>Empat layanan Gudang akan punya manifest yang hampir sama, hanya nama dan versinya berbeda. <b>Helm</b> adalah pengelola paket untuk Kubernetes. Paketnya disebut <b>chart</b>: kumpulan manifest dengan bagian kosong, ditambah file <code>values.yaml</code> yang mengisinya. Potongan dari chart kecil kami:</p>
+<pre>    spec:
+      containers:
+        - name: app
+          image: ghcr.io/sudut-dapur/{{ .Values.name }}:{{ required "tag wajib diisi" .Values.tag }}</pre>
+<p>Versi 2.4.0 sudah terpasang sebagai revisi 1. Perintah yang sama, dengan versi baru, memperbaruinya:</p>
+<pre>$ helm upgrade --install gudang ./chart -n coba-helm \
+    --set name=toko-gudang --set tag=2.4.1
+$ helm history gudang -n coba-helm
+REVISION  STATUS      CHART               DESCRIPTION
+1         superseded  layanan-toko-0.1.0  Install complete
+2         deployed    layanan-toko-0.1.0  Upgrade complete
+$ helm rollback gudang 1 -n coba-helm
+Rollback was a success! Happy Helming!</pre>
+<p>Berbeda dari <code>kubectl apply</code>, Helm mengingat apa saja yang dipasangnya, jadi <code>helm uninstall</code> membuang semuanya. Kamu paling sering menemuinya saat memasang program orang lain, seperti Traefik atau Prometheus. Sebelum memasang chart dari internet, baca hasilnya dengan <code>helm template</code>. Isinya bisa membuat Role dan Secret di cluster-mu.</p>
+<p>Untuk layanan sendiri, mulailah dari manifest biasa. Kurung kurawal di dalam YAML sulit dibaca dan sulit diperiksa. Alat lain, Kustomize, sudah ada di dalam <code>kubectl apply -k</code>, dan menambal manifest tanpa kurung kurawal.</p>
+
+<h3 id="k-terkelola">Kubernetes terkelola: siapa mengerjakan apa</h3>
+<p>Bagian ini <b>tidak kami jalankan</b>, karena butuh akun cloud. Isinya dari dokumentasi resmi DigitalOcean, penyedia yang dipakai sebagai contoh di pelajaran 49, dibaca 26 Desember 2026. Penyedia lain punya pembagian yang mirip, dengan angka dan nama berbeda.</p>
+<div class="scroll"><table>
+<tr><th>Pekerjaan</th><th>Penyedia</th><th>Kamu</th></tr>
+<tr><td>Control plane</td><td>Menjalankan dan menjaganya. Tanpa pilihan <a href="https://docs.digitalocean.com/products/kubernetes/how-to/enable-high-availability/">high availability</a>, setiap bagiannya hanya satu.</td><td>Memutuskan apakah membayarnya. Sejak versi 1.36, pilihan ini <a href="https://docs.digitalocean.com/products/kubernetes/details/limits/">menyala sendiri</a> jika kodemu tidak menyebutnya. Setelah menyala, tidak bisa dimatikan lagi.</td></tr>
+<tr><td>Versi kecil, misalnya 1.37.3 ke 1.37.4</td><td><a href="https://docs.digitalocean.com/products/kubernetes/how-to/upgrade-cluster/">Otomatis</a>, dalam jendela perawatan empat jam, jika kamu menyalakannya</td><td>Memilih jamnya</td></tr>
+<tr><td>Versi minor, misalnya 1.36 ke 1.37</td><td>Menyediakannya, dan <a href="https://docs.digitalocean.com/products/kubernetes/details/supported-releases/">memaksanya</a> 30 hari setelah versi lama tidak didukung</td><td>Menguji di cluster lain, lalu menaikkannya sendiri sebelum dipaksa</td></tr>
+<tr><td>Node</td><td>Mengosongkan dan menggantinya saat pembaruan. Mengganti yang rusak secara <a href="https://docs.digitalocean.com/products/kubernetes/how-to/configure-automatic-node-remediation/">otomatis</a> masih berupa pratinjau.</td><td>Menulis aturan penggantian itu jika ingin memakainya. Menyediakan cadangan, probe, dan PodDisruptionBudget agar layanan selamat</td></tr>
+<tr><td>Pintu masuk</td><td>Membuat <a href="https://docs.digitalocean.com/products/kubernetes/how-to/configure-load-balancers/">load balancer</a> untuk setiap Service <code>LoadBalancer</code></td><td>Memberi tanda <code>INTERNAL</code> jika hanya untuk jaringan pribadi. Jenisnya tidak bisa ditukar setelah dibuat.</td></tr>
+<tr><td>Layanan, hak akses, data, tagihan</td><td>-</td><td>Semuanya tetap milikmu</td></tr>
+</table></div>
+<p>Proyek Kubernetes hanya merawat tiga versi minor terbaru, masing-masing sekitar satu tahun. Jadi <b>menaikkan versi adalah pekerjaan rutin</b>, bukan proyek sekali. Baca catatan versinya, karena <code>apiVersion</code> lama kadang dihapus.</p>
+<p><b>Letaknya menentukan.</b> <code>sgp1</code> di kode berikut hanya karena penyedia contoh ini tidak punya region di Indonesia. Cluster sungguhan harus berada di region dan jaringan pribadi yang sama dengan <code>db-1</code>. Kalau tidak, setiap query menyeberang laut, dan data pelanggan ikut keluar dari Indonesia.</p>
+<p>Cluster-nya sendiri dibuat lewat kode, dengan alur dari <a href="49-infrastructure-as-code.html#k-modul">pelajaran 49</a>. Modul baru di samping <code>modules/shop</code>, <code>infra/modules/cluster/main.tf</code>:</p>
+<pre>data "digitalocean_kubernetes_versions" "shop" {
+  version_prefix = "1.37."
+}
+
+resource "digitalocean_kubernetes_cluster" "shop" {
+  name     = "toko"
+  region   = "sgp1"
+  vpc_uuid = var.vpc_id
+  # Pod dan Service: jangan sama dengan jaringan lain
+  cluster_subnet = "10.100.0.0/16"
+  service_subnet = "10.101.0.0/19"
+  version        = data.digitalocean_kubernetes_versions.shop.latest_version
+  ha             = true
+  auto_upgrade   = true
+
+  maintenance_policy {
+    day        = "tuesday"
+    start_time = "20:00" # UTC, Rabu 03.00 WIB
+  }
+
+  node_pool {
+    name       = "umum"
+    size       = "s-4vcpu-8gb"
+    node_count = 3
+  }
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}</pre>
+<p><code>tofu validate</code> dengan provider 2.115 menerimanya. Tidak ada <code>plan</code> atau <code>apply</code> yang kami jalankan. Batasnya: OpenTofu membuat cluster, dan <code>kubectl apply</code> mengisi cluster. Jangan mencampur keduanya dalam satu folder, karena mengganti cluster lalu ikut menyeret semua isinya. Pintu masuknya juga berganti nama: di sana <code>gatewayClassName</code> adalah <a href="https://docs.digitalocean.com/products/kubernetes/how-to/use-gateway-api/"><code>cilium</code></a>, bukan <code>traefik</code>. Gateway itu hanya ada di cluster dengan jaringan <a href="https://docs.digitalocean.com/products/kubernetes/how-to/create-clusters/">VPC-native</a>. Lewat kode, jaringan ini baru dipakai jika <code>cluster_subnet</code> dan <code>service_subnet</code> ditulis, dan cluster yang sudah jadi tidak bisa diubah.</p>
+
+<h3 id="k-biaya">Biaya dan beban operasi</h3>
+<p>Jawaban untuk Bu Ratna, dengan harga daftar DigitalOcean dan kurs Rp18.442 dari pelajaran 49:</p>
+<div class="scroll"><table>
+<tr><th>Per bulan</th><th>Harga daftar</th><th>Rupiah</th></tr>
+<tr><td>Control plane</td><td>$0</td><td>Rp0</td></tr>
+<tr><td>High availability untuk control plane</td><td>$40</td><td>Rp738 ribu</td></tr>
+<tr><td>Tiga node 4 vCPU/8 GB, $48 per node</td><td>$144</td><td>Rp2,66 juta</td></tr>
+<tr><td>Satu load balancer jaringan</td><td>$15</td><td>Rp277 ribu</td></tr>
+<tr><td><b>Cluster</b></td><td><b>$199</b></td><td><b>Rp3,67 juta</b></td></tr>
+<tr><td><code>gudang-1</code> dan <code>gudang-2</code> dikembalikan</td><td></td><td>- Rp1,2 juta</td></tr>
+<tr><td><b>Tambahan setelah Gudang pindah</b></td><td></td><td><b>sekitar Rp2,5 juta</b></td></tr>
+</table></div>
+<p>Jadi <b>tagihannya naik, tidak turun</b>. Selama masa pindah malah lebih tinggi lagi, karena server lama dan cluster berjalan bersama. Penghematan baru mungkin ketika layanan Toko ikut pindah dan <code>app-2</code> bisa dikembalikan. Itu pun belum menutup selisihnya.</p>
+<p>Biaya yang lebih besar adalah waktu orang:</p>
+<ul>
+<li><b>Belajar dan memindahkan Gudang:</b> enam minggu, Bayu dan satu developer Tim Gudang.</li>
+<li><b>Rutin:</b> dua hari kerja per bulan, untuk menaikkan versi, menyesuaikan request, dan membersihkan yang tidak dipakai.</li>
+<li><b>Risiko satu orang:</b> kalau hanya Bayu yang mengerti, masalah 02.10 tidak hilang, hanya berganti nama. Dua orang harus bisa menjalankan <a href="#k-cari">urutan mencari masalah</a> sebelum layanan pertama pindah.</li>
+</ul>
+<p>Yang dibeli dengan itu: satu node mati tanpa seorang pun bangun, dua tim yang merilis tanpa akses ke server, dan satu cara yang sama untuk semua layanan. Bagi gudang yang bekerja semalaman, Bu Ratna menganggapnya sepadan. Bagi toko di tahun ke-3, jelas tidak.</p>
+<p class="note"><b>Asal angka</b>: control plane dan high availability dari <a href="https://docs.digitalocean.com/products/kubernetes/details/pricing/">halaman harga Kubernetes</a>, load balancer dari <a href="https://docs.digitalocean.com/products/networking/load-balancers/details/pricing/">halaman harganya</a>, harga server dari <a href="https://www.digitalocean.com/pricing/droplets">daftar harga Droplet</a>, sama seperti di pelajaran 49, server Gudang dari <a href="44-pemisahan-layanan.html">pelajaran 44</a>. Pajak dan lalu lintas data tidak dihitung. Lama kerja adalah estimasi cerita.</p>
+
+<h3 id="k-kapan">Kapan tidak perlu</h3>
+<p>Kebanyakan toko online tidak membutuhkan Kubernetes. Usul Dimas benar kali ini, tetapi alasannya, "semua perusahaan besar memakainya", tetap salah.</p>
+<div class="scroll"><table>
+<tr><th>Keadaannya</th><th>Yang cukup</th></tr>
+<tr><td>Satu aplikasi dan satu database</td><td>Satu server dengan Docker Compose</td></tr>
+<tr><td>Satu aplikasi yang tidak boleh mati</td><td><a href="27-load-balancer.html">Dua server dan load balancer</a></td></tr>
+<tr><td>Beberapa layanan, tanpa orang yang menjaga server</td><td>Platform container terkelola</td></tr>
+<tr><td>Layanan jarang berpindah, dan ada yang bangun jika perlu</td><td>Compose dengan daftar penempatan</td></tr>
+<tr><td>Masalahnya query lambat, atau aplikasi yang sering salah</td><td>Perbaiki itu. Kubernetes hanya menyalakan ulang kesalahannya.</td></tr>
+<tr><td>Belasan layanan, lebih dari satu tim, dan pemindahan berulang di luar jam kerja</td><td><b>Pertimbangkan Kubernetes terkelola</b></td></tr>
+</table></div>
+<p>Tanda bahwa kamu belum siap, walaupun jumlah layanannya banyak: image masih dibangun dengan tangan, aplikasi masih menyimpan file di disknya sendiri, atau belum ada log dan metrik terpusat. Kubernetes membuang dan membuat ulang container setiap saat. Aplikasi yang belum tahan terhadap itu akan lebih sering rusak, bukan lebih jarang.</p>
+
+<h3 id="k-pindah">Memindahkan sedikit demi sedikit</h3>
+<p>Seperti <a href="44-pemisahan-layanan.html">memisah layanan</a>, memindahkannya juga dilakukan satu per satu, dan selalu bisa mundur:</p>
+<ol>
+<li><b>Cluster percobaan, dengan data karangan.</b> Dua orang berlatih merilis, mundur, dan mematikan node.</li>
+<li><b>Layanan tanpa pemanggil dulu.</b> <code>penghubung-keuangan</code> hanya membaca antrean RabbitMQ. Kalau gagal, pesannya menunggu, dan yang lama dinyalakan lagi.</li>
+<li><b>Sebagian kecil lalu lintas.</b> Caddy mengirim sebagian panggilan <code>toko-gudang</code> ke alamat Gateway, sisanya ke server lama. Mundur berarti mengubah satu baris Caddyfile.</li>
+<li><b>Tunggu dua minggu dan satu gangguan sungguhan</b> sebelum <code>gudang-1</code> dan <code>gudang-2</code> dikembalikan.</li>
+<li><b>Putuskan lagi untuk layanan Toko</b>, dengan angka dari Gudang. Boleh berhenti di sini.</li>
+</ol>
+<p>Selama dua susunan berjalan bersama, jumlahkan koneksi databasenya, dan pastikan program terjadwal tidak hidup di dua tempat.</p>
+
+<h3 id="k-latihan">Coba di laptop: matikan satu node</h3>
+<p>Bagian ini boleh dilewati. Kamu butuh Docker dari <a href="05-docker-dasar.html">pelajaran 5</a>, sekitar 1 GB memori, dan beberapa menit untuk mengunduh image pertama kali. <code>kubectl</code> tidak perlu dipasang, karena sudah ada di dalam container.</p>
+<p><b>Hati-hati:</b> node latihan memakai <code>privileged: true</code>, yang memberinya kuasa hampir setara root di mesin Docker. Jangan memakai setelan ini untuk image lain, dan hapus cluster-nya setelah selesai.</p>
+<pre>mkdir latihan-kubernetes &amp;&amp; cd latihan-kubernetes &amp;&amp; mkdir manifests</pre>
+<p>Kalau <code>mkdir</code> menjawab <code>File exists</code>, pilih nama folder lain. Simpan ini sebagai <code>compose.yaml</code>:</p>
+<pre>name: latihan-kubernetes
+
+x-node: &amp;node
+  image: rancher/k3s:v1.37.4-k3s1
+  privileged: true
+  tmpfs: [/run, /var/run]
+  mem_limit: 1500m
+  cpus: 2
+  environment:
+    K3S_TOKEN: hanya-untuk-latihan
+    K3S_URL: https://control-1:6443
+
+services:
+  control-1:
+    &lt;&lt;: *node
+    hostname: control-1
+    environment:
+      K3S_TOKEN: hanya-untuk-latihan
+    command: &gt;-
+      server --disable traefik --disable metrics-server
+      --node-taint node-role.kubernetes.io/control-plane=true:NoSchedule
+    volumes: ["./manifests:/manifests:ro"]
+  node-1:
+    &lt;&lt;: *node
+    hostname: node-1
+    command: agent
+  node-2:
+    &lt;&lt;: *node
+    hostname: node-2
+    command: agent</pre>
+<p>Simpan ini sebagai <code>manifests/katalog.yaml</code>. Tiga object boleh berada di satu file, dipisah <code>---</code>:</p>
+<pre>apiVersion: v1
+kind: Namespace
+metadata:
+  name: latihan
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: katalog
+  namespace: latihan
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: katalog
+  template:
+    metadata:
+      labels:
+        app: katalog
+    spec:
+      tolerations:
+        - key: node.kubernetes.io/unreachable
+          operator: Exists
+          effect: NoExecute
+          tolerationSeconds: 30
+      containers:
+        - name: web
+          image: nginx:1.30-alpine
+          ports:
+            - containerPort: 80
+          resources:
+            requests: { cpu: 50m, memory: 32Mi }
+            limits: { memory: 64Mi }
+          readinessProbe:
+            httpGet: { path: /, port: 80 }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: katalog
+  namespace: latihan
+spec:
+  selector:
+    app: katalog
+  ports:
+    - port: 80</pre>
+<p>Nyalakan, lalu tunggu sampai ketiga node <code>Ready</code>:</p>
+<pre>docker compose up -d
+docker compose exec control-1 kubectl get nodes</pre>
+<p>Hasilnya, setelah kira-kira satu menit:</p>
+<pre>NAME        STATUS   ROLES           AGE   VERSION
+control-1   Ready    control-plane   88s   v1.37.4+k3s1
+node-1      Ready    &lt;none&gt;          79s   v1.37.4+k3s1
+node-2      Ready    &lt;none&gt;          79s   v1.37.4+k3s1</pre>
+<p>Kirim keadaan yang diinginkan, dan tunggu sampai terpenuhi:</p>
+<pre>docker compose exec control-1 kubectl apply -f /manifests/katalog.yaml
+docker compose exec control-1 kubectl rollout status deployment/katalog -n latihan
+docker compose exec control-1 kubectl get pods -n latihan -o wide</pre>
+<p>Hasil perintah terakhir, dengan kolom yang dipotong:</p>
+<pre>NAME                      READY   STATUS    NODE
+katalog-f754b5b76-g8pst   1/1     Running   node-1
+katalog-f754b5b76-kwwcr   1/1     Running   node-2</pre>
+<p>Sekarang matikan satu "server", dan jangan menyentuh apa pun selama satu setengah menit:</p>
+<pre>docker compose kill node-1
+sleep 90
+docker compose exec control-1 kubectl get pods -n latihan -o wide</pre>
+<p>Hasilnya: penggantinya sudah berjalan di <code>node-2</code>. Di uji kami, itu terjadi pada detik ke-83.</p>
+<pre>NAME                      READY   STATUS        NODE
+katalog-f754b5b76-kwwcr   1/1     Running       node-2
+katalog-f754b5b76-v26fd   1/1     Running       node-2
+katalog-f754b5b76-wcjsd   1/1     Terminating   node-1</pre>
+<p>Nyalakan lagi, lalu rilis versi yang tidak ada:</p>
+<pre>docker compose start node-1
+docker compose exec control-1 kubectl set image deployment/katalog web=nginx:0.0.0 -n latihan
+sleep 30
+docker compose exec control-1 kubectl get pods -n latihan
+docker compose exec control-1 kubectl rollout undo deployment/katalog -n latihan</pre>
+<p>Dua Pod lama tetap <code>1/1</code>, dan satu Pod baru gagal mengambil image. <code>undo</code> membuangnya. Setelah selesai, hapus cluster-nya beserta isinya:</p>
+<pre>docker compose down -v</pre>
+<p><b>Kalau hasilmu berbeda:</b></p>
+<ul>
+<li><b>Node belum muncul.</b> Tunggu satu menit lagi, lalu baca <code>docker compose logs control-1</code>.</li>
+<li><b>Pod lama di <code>ContainerCreating</code>.</b> Image sedang diunduh oleh tiap node. Di uji kami, pertama kali butuh hampir tiga menit.</li>
+<li><b>Pod lama masih <code>Running</code> di <code>node-1</code>.</b> Cluster belum tahu. Ulangi perintah terakhir setelah 30 detik.</li>
+<li><b>Cluster tidak mau hidup setelah laptop dinyalakan ulang.</b> Alamat container-nya bisa berubah. Jalankan <code>docker compose down -v</code>, lalu mulai lagi.</li>
+<li><b>Container berhenti sendiri.</b> Biasanya memori Docker kurang. Tutup container lain, atau tambah jatah memori Docker.</li>
+</ul>
+
+<h3 id="k-hasil">Kembali ke Kasus</h3>
+<div class="scroll"><table>
+<tr><th></th><th>Compose dan ingatan Bayu</th><th>Compose dengan daftar</th><th>Kubernetes terkelola</th></tr>
+<tr><td>Satu server mati malam hari</td><td>75 menit, satu orang bangun</td><td>25 menit, satu orang bangun</td><td>Sekitar satu setengah menit, tanpa orang (di cluster latihan)</td></tr>
+<tr><td>Memilih tempat</td><td>Dari ingatan</td><td>Dari file yang bisa salah</td><td>Dari keadaan sebenarnya</td></tr>
+<tr><td>Alamat layanan</td><td>Diubah di Caddyfile</td><td>Diubah di Caddyfile</td><td>Tetap, lewat Service</td></tr>
+<tr><td>Tim merilis</td><td>Lewat SSH ke server</td><td>Lewat SSH ke server</td><td>Lewat hak akses di namespace-nya</td></tr>
+<tr><td>Tagihan tambahan</td><td>Rp0</td><td>Rp0</td><td>Sekitar Rp2,5 juta per bulan</td></tr>
+</table></div>
+<p>Pertanyaan Sari menentukan jawabannya: yang ingin dihilangkan adalah orang yang harus bangun, bukan server yang rusak. Pertanyaan Bayu dijawab di <a href="#k-cluster">Cluster</a>: kalau control plane mati, layanan tetap berjalan, dan menjaga control plane itulah yang dibeli dari penyedia. Bu Ratna mendapat angka yang jujur, yaitu tagihannya naik.</p>
+<p><b>Keputusannya:</b> daftar penempatan dipakai mulai hari ini. Percobaan Kubernetes terkelola disetujui <b>hanya untuk Gudang</b>, dimulai kuartal depan, dengan database, Redis, dan RabbitMQ tetap di luar. Setelah itu tim memutuskan lagi. Sampai sekarang belum ada layanan toko yang berjalan di Kubernetes, dan pengalamanmu masih sebatas cluster latihan.</p>
+<details class="ref"><summary>Rujukan bagian ini</summary>
+<p class="note">Yang dikerjakan dan tidak dikerjakan Kubernetes: <a href="https://kubernetes.io/docs/concepts/overview/">Overview</a>. Bagian-bagiannya: <a href="https://kubernetes.io/docs/concepts/architecture/">Cluster Architecture</a>. Perintah: <a href="https://kubernetes.io/docs/reference/kubectl/quick-reference/">kubectl Quick Reference</a>. Ruangan: <a href="https://kubernetes.io/docs/concepts/overview/working-with-objects/namespaces/">Namespaces</a>.</p>
+<p class="note"><a href="https://kubernetes.io/docs/concepts/workloads/pods/">Pods</a>, <a href="https://kubernetes.io/docs/concepts/workloads/controllers/deployment/">Deployments</a>, <a href="https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/">StatefulSets</a>, dan cara Pod dihentikan di <a href="https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/">Pod Lifecycle</a>.</p>
+<p class="note"><a href="https://kubernetes.io/docs/concepts/services-networking/service/">Service</a>, <a href="https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/">DNS</a>, <a href="https://kubernetes.io/docs/concepts/services-networking/gateway/">Gateway API</a>, <a href="https://kubernetes.io/docs/concepts/services-networking/ingress/">Ingress yang dibekukan</a>, <a href="https://kubernetes.io/blog/2025/11/11/ingress-nginx-retirement/">pensiunnya Ingress NGINX</a>, dan <a href="https://kubernetes.io/docs/concepts/services-networking/network-policies/">Network Policies</a>.</p>
+<p class="note"><a href="https://kubernetes.io/docs/concepts/configuration/configmap/">ConfigMaps</a>, <a href="https://kubernetes.io/docs/concepts/configuration/secret/">Secrets</a> dan cara <a href="https://kubernetes.io/docs/tasks/administer-cluster/encrypt-data/">mengenkripsinya</a>, <a href="https://kubernetes.io/docs/tasks/configure-pod-container/pull-image-private-registry/">image dari registry tertutup</a>.</p>
+<p class="note"><a href="https://kubernetes.io/docs/concepts/workloads/pods/probes/">Probe</a>, <a href="https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/">request dan limit</a>, <a href="https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/">HPA dan jeda lima menitnya</a>, <a href="https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/">toleration dan bawaan 300 detik</a>, <a href="https://kubernetes.io/docs/tasks/administer-cluster/safely-drain-node/">mengosongkan node</a>, <a href="https://kubernetes.io/docs/tasks/run-application/configure-pdb/">PodDisruptionBudget</a>.</p>
+<p class="note"><a href="https://kubernetes.io/docs/concepts/storage/persistent-volumes/">Persistent Volumes</a>, <a href="https://kubernetes.io/docs/reference/access-authn-authz/rbac/">RBAC</a>, <a href="https://kubernetes.io/docs/concepts/security/rbac-good-practices/">kebiasaan baik RBAC</a>, <a href="https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/">mencari masalah Pod</a>, <a href="https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/">container bantuan</a>, <a href="https://helm.sh/docs/intro/using_helm/">Helm</a>, dan <a href="https://kubernetes.io/releases/">versi yang masih dirawat</a>.</p>
+<p class="note">Pilihan lain: <a href="https://docs.cloud.google.com/run/docs/overview/what-is-cloud-run">Cloud Run</a> sebagai contoh platform container terkelola, <a href="https://docs.docker.com/engine/swarm/">Docker Swarm mode</a>, <a href="https://github.com/hashicorp/nomad">Nomad</a>, dan <a href="https://docs.k3s.io/">k3s</a>. Sertifikat otomatis: <a href="https://cert-manager.io/docs/">cert-manager</a>. Resource cluster di OpenTofu: <a href="https://github.com/digitalocean/terraform-provider-digitalocean/blob/main/docs/resources/kubernetes_cluster.md">digitalocean_kubernetes_cluster</a>. Menambah node otomatis: <a href="https://docs.digitalocean.com/products/kubernetes/how-to/autoscale/">Cluster Autoscaler</a>.</p>
+<p class="note"><b>Yang diuji</b>: Kubernetes 1.37.4 (k3s), Traefik bawaannya, Helm 4.3, k6 2.4.0, dan OpenTofu 1.13.13, semuanya di container pada satu laptop. Tiap node kerja diberi 2 CPU dan 2,7 GB untuk dijatahkan. Setiap node yang mati diuji satu kali per susunan, jadi detiknya kira-kira. Nama dan spasi di hasil perintah dirapikan, dan sebagian kolom serta baris dipotong.</p>
+<p class="note"><b>Yang tidak diuji</b>: apa pun yang butuh akun cloud, yaitu cluster terkelola, load balancer dan disk penyedia, serta pembaruan versi. HTTPS di Gateway, cert-manager, dan pengiriman lalu lintas dari Caddy ke cluster juga hanya dijelaskan.</p>
+</details>
+</section>
+
+<section id="kuis"><h2>Kuis</h2>
+<script type="application/json">
+[
+["Apa beda utama Kubernetes dan tofu apply?", ["Kubernetes hanya berjalan saat perintahnya diketik", "Kubernetes terus membandingkan dan membetulkan keadaan", "Kubernetes menulis keadaan sebagai langkah, bukan hasil"], 1, "OpenTofu berhenti setelah apply. Controller di cluster tidak pernah berhenti membandingkan."],
+["Mengapa Kasus ini belum selesai dengan daftar penempatan dan find-room.sh?", ["Masih harus ada orang yang menjalankannya", "Skripnya tidak bisa menghitung sisa memori", "Docker Compose tidak bisa dijalankan di dua server"], 0, "Skrip menjawab pertanyaannya, tetapi seseorang tetap harus bangun pukul dua pagi."],
+["Aplikasi salah menghitung ongkir. Apa yang dilakukan Kubernetes dengan tiga salinan?", ["Memilih jawaban yang paling sering muncul", "Mengganti salinan yang salah hitung", "Memberi jawaban salah dari tiga tempat"], 2, "Kubernetes menjaga container tetap hidup. Ia tidak tahu apakah jawabannya benar."],
+["Control plane mati selama sepuluh menit. Apa akibatnya bagi pembeli?", ["Layanan tetap berjalan, penjagaannya berhenti", "Semua Pod ikut berhenti sampai control plane kembali", "Pesanan ditolak karena etcd tidak bisa ditulis"], 0, "Container di node tetap hidup. Yang tidak bisa dilakukan adalah merilis atau mengganti yang mati."],
+["Bagian mana yang memilih node untuk Pod baru?", ["Kubelet", "etcd", "Scheduler"], 2, "Scheduler melihat request dan sisa ruang. Kubelet menjalankan Pod di node yang sudah dipilih."],
+["Apa yang diperiksa sebelum mengetik kubectl delete?", ["Versi kubectl di laptop", "Context yang sedang aktif", "Jumlah node di cluster"], 1, "Perintah yang sama bisa mengenai cluster latihan atau cluster toko."],
+["Apa akibat kubectl delete namespace gudang?", ["Hanya namanya yang hilang, isinya pindah", "Ditolak selama masih ada Pod berjalan", "Semua benda di dalamnya terhapus"], 2, "Deployment, Secret, dan PVC ikut terhapus, tanpa pertanyaan."],
+["Kamu menghapus service.yaml dari Git, lalu menjalankan kubectl apply pada foldernya. Apa yang terjadi pada Service itu?", ["Ikut terhapus", "Tetap ada di cluster", "Ditandai sebagai drift"], 1, "apply hanya mengurus file yang dikirim. Yang dibuang harus dihapus sendiri."],
+["Perintah mana yang menampilkan perubahan tanpa menjalankannya?", ["kubectl diff -f deployment.yaml", "kubectl get deployment -o wide", "kubectl rollout restart deployment"], 0, "diff membandingkan file dengan isi cluster, mirip tofu plan."],
+["Satu Pod milik Deployment dihapus dengan tangan. Apa yang terjadi?", ["Pod yang sama dinyalakan lagi di node lain", "Pod baru dibuat, dengan nama dan alamat baru", "Jumlah replicas di Deployment berkurang satu"], 1, "Pod tidak diperbaiki. ReplicaSet membuat yang baru supaya jumlahnya kembali."],
+["Mengapa layanan tidak dijalankan sebagai Pod tanpa Deployment?", ["Tidak ada yang menggantinya saat node-nya mati", "Pod tanpa Deployment tidak bisa membaca Secret", "Pod tanpa Deployment tidak punya alamat IP"], 0, "Di uji kami, Pod telanjang hilang bersama node-nya."],
+["Program tidak boleh berjalan ganda, dan replicas-nya 1. Apa yang perlu diingat saat merilis?", ["Kubernetes menolak merilis jika replicas hanya satu", "Pod lama selalu berhenti dulu, jadi tidak perlu apa-apa", "Rilis biasa sebentar menjalankan dua, pilih Recreate"], 2, "Bawaannya yang baru dinyalakan sebelum yang lama dihentikan."],
+["Bagaimana Service tahu Pod mana yang menerima permintaan?", ["Dari label yang cocok, dan hanya Pod yang siap", "Dari nama Pod yang ditulis di manifest Service", "Dari urutan Pod yang paling lama berjalan"], 0, "Karena memakai label, daftarnya berubah sendiri saat Pod berganti."],
+["Aplikasi di namespace toko memanggil layanan Gudang. Alamat mana yang benar?", ["http://gudang/toko-gudang", "http://10.42.1.8:3000", "http://toko-gudang.gudang"], 2, "Nama Service, titik, namespace. Alamat Pod berubah setiap Pod diganti."],
+["Siapa yang menulis HTTPRoute dalam pembagian di halaman ini?", ["Penyedia cloud", "Tim pemilik layanan", "Pembuat controller"], 1, "Gateway milik penjaga cluster, sedangkan arah ke layanan ditulis timnya."],
+["Gateway dan HTTPRoute sudah ada, tetapi tidak ada yang menjawab. Apa kemungkinan pertama?", ["Namespace-nya belum dimulai ulang", "Ingress dengan nama yang sama belum dibuat", "Tidak ada controller yang membacanya"], 2, "Object hanya aturan. Harus ada program untuk gatewayClassName itu, misalnya Traefik."],
+["Apa arti kabar bahwa Ingress dibekukan?", ["Sudah dihapus dari Kubernetes terbaru", "Tetap berjalan, tetapi tidak dikembangkan lagi", "Tidak lagi mendapat perbaikan keamanan"], 1, "Yang berhenti dirawat adalah Ingress NGINX, salah satu controller-nya."],
+["ConfigMap diubah dan apply berhasil, tetapi aplikasi memakai nilai lama. Mengapa?", ["Nilainya hanya dibaca saat container menyala", "ConfigMap butuh lima menit untuk menyebar", "Nilainya harus ditulis dalam base64"], 0, "Environment variable tidak berubah di container yang sedang berjalan. Jalankan kubectl rollout restart supaya Pod baru membaca nilai baru."],
+["Mengapa manifest Secret tidak boleh masuk Git?", ["Git menolak file yang berisi base64", "base64 bisa dibaca siapa saja", "Secret akan kedaluwarsa di Git"], 1, "base64 hanya cara menulis, bukan enkripsi."],
+["Pod sedang memuat data dan belum bisa melayani. Probe mana yang mengeluarkannya dari Service tanpa mematikannya?", ["Readiness", "Liveness", "Startup"], 0, "Liveness yang gagal menyalakan ulang container. Readiness hanya menahan permintaan."],
+["Apa bahaya liveness probe yang memeriksa database?", ["Pod menjadi siap sebelum database siap", "Database menganggap probe sebagai serangan", "Semua Pod dinyalakan ulang bersamaan"], 2, "Saat database lambat, semua Pod gagal menjawab. Gangguan kecil berubah menjadi mati total, ditambah serbuan koneksi baru."],
+["Node menganggur, tetapi Pod baru Pending dengan Insufficient memory. Mengapa?", ["Scheduler menghitung request, bukan pemakaian", "Node yang menganggur sedang tidur", "Limit memori Pod lebih kecil dari request"], 0, "Jatah node sudah habis dijanjikan kepada Pod lain, walaupun belum dipakai."],
+["Apa yang terjadi saat container melewati limit memorinya?", ["Diperlambat sampai memorinya turun", "Dipindahkan ke node yang lebih besar", "Dimatikan, dengan alasan OOMKilled"], 2, "CPU bisa diperlambat. Memori tidak, jadi container-nya dimatikan."],
+["Mengapa rilis dengan readiness probe saja masih gagal sebagian di uji kami?", ["Pod baru menerima permintaan sebelum siap melayani", "Pod lama berhenti saat masih dikirimi permintaan", "Kedua versi memakai port yang sama di satu node"], 1, "Pintu masuk terlambat mendapat kabar. preStop memberi jeda supaya alamat lama dihapus dulu, baru aplikasinya berhenti."],
+["Rilis memakai tag yang tidak ada. Apa yang terjadi?", ["Kubernetes langsung kembali ke versi lama", "Semua Pod lama dihentikan lebih dulu", "Pod lama tetap melayani, dan rilisnya macet"], 2, "Rilis tidak mundur sendiri. Pipeline harus memberi --timeout pada rollout status."],
+["Setelah kubectl rollout undo, apa yang masih harus dilakukan?", ["kubectl delete pada ReplicaSet yang lama", "git revert, supaya file di Git ikut kembali", "rollout restart, supaya undo-nya berlaku"], 1, "Tanpa itu, apply berikutnya memasang lagi versi yang rusak."],
+["HPA memakai target CPU 70%. Tujuh puluh persen dari apa?", ["Request CPU milik Pod", "Seluruh CPU di node", "Limit CPU milik Pod"], 0, "Karena itu HPA tidak bisa menghitung jika request tidak diisi."],
+["HPA menambah menjadi 4 Pod, lalu apply mengembalikannya menjadi 2. Apa penyebabnya?", ["maxReplicas di HPA terlalu kecil", "Baris replicas masih ada di Deployment", "Node tidak punya ruang untuk 4 Pod"], 1, "Hapus baris itu, supaya jumlahnya hanya diatur HPA."],
+["Satu node mati. Apa yang melindungi pembeli selama cluster belum menyadarinya?", ["Timeout dan percobaan ulang di pemanggil", "PodDisruptionBudget pada layanan", "Liveness probe pada Pod di node itu"], 0, "Di uji kami, sekitar 45 detik pertama kira-kira separuh permintaan gagal."],
+["Kapan PodDisruptionBudget berlaku?", ["Saat mesin node tiba-tiba rusak", "Saat container kehabisan memori", "Saat node dikosongkan dengan sengaja"], 2, "Pengosongan meminta izin dulu. Kerusakan tidak."],
+["PVC dengan aturan Delete dihapus. Apa yang terjadi pada datanya?", ["Disk dan datanya ikut terhapus", "Datanya pindah ke etcd", "Disknya disimpan 30 hari"], 0, "Untuk data yang harus selamat, pakai aturan Retain, dan tetap punya backup."],
+["Apa alasan database toko tetap di luar cluster?", ["PostgreSQL tidak bisa berjalan di dalam container", "Pod tidak bisa menghubungi alamat di luar cluster", "Salinan database tidak bisa saling ditukar"], 2, "Salinan aplikasi bisa. Database boleh di dalam, tetapi primary, disk, dan failover-nya butuh perhatian khusus."],
+["Akun pipeline tidak boleh membaca Secret, tetapi boleh membuat Deployment. Apakah Secret aman darinya?", ["Ya, karena RBAC menolak semua yang tidak disebut", "Tidak, Deployment-nya bisa mencetak Secret", "Ya, selama token-nya berumur pendek"], 1, "Hak membuat Pod di sebuah namespace sama dengan hak memakai semua Secret di sana."],
+["Status Pod CrashLoopBackOff dengan exit code 1. Perintah mana yang paling cepat menjelaskan?", ["kubectl get nodes -o wide", "kubectl rollout undo NAMA", "kubectl logs NAMA --previous"], 2, "Penyebabnya ada di log container yang sudah mati, bukan yang sedang menunggu."],
+["Semua Pod 1/1, tetapi pemanggil mendapat 503. Apa yang diperiksa?", ["Apakah limit memori Pod terlalu kecil", "Apakah endpointslices berisi alamat Pod", "Apakah image-nya bisa diunduh"], 1, "Label yang salah ketik membuat Service tidak menemukan satu Pod pun."],
+["Kapan Helm paling berguna bagi pemula?", ["Saat memasang program buatan orang lain", "Saat hanya ada satu layanan dengan satu manifest", "Saat ingin memeriksa log dari banyak Pod"], 0, "Program seperti Traefik sudah punya chart. Untuk layanan sendiri, mulai dari manifest biasa."],
+["Apa yang tetap menjadi tugasmu di Kubernetes terkelola?", ["Mencadangkan etcd setiap malam", "Menaikkan versi minor tepat waktu", "Memperbaiki API server yang mati"], 1, "Penyedia menjaga control plane. Kapan versi minor naik, dan apakah layananmu siap, tetap urusanmu."],
+["Toko punya satu aplikasi dan satu database. Apa saran yang tepat?", ["Satu server dengan Docker Compose", "Kubernetes terkelola dengan tiga node", "Kubernetes yang dipasang sendiri"], 0, "Tidak ada penempatan yang perlu diatur, jadi Kubernetes hanya menambah pekerjaan."],
+["Layanan mana yang sebaiknya dipindahkan pertama?", ["Checkout, karena paling penting", "Database, karena paling sulit", "Pembaca antrean tanpa pemanggil"], 2, "Ia boleh berhenti sebentar. Kalau gagal, pesannya menunggu di antrean dan tidak ada pembeli yang melihatnya."],
+["Ulangan pelajaran 5: container dihapus lalu dibuat lagi. Apa yang terjadi pada file di dalamnya yang tidak berada di volume?", ["Hilang", "Tetap ada", "Pindah ke image"], 0, "Aturan yang sama berlaku untuk Pod. Data yang harus bertahan butuh volume."],
+["Ulangan pelajaran 27: dua aplikasi masing-masing 70% sibuk, lalu satu mati. Apa yang terjadi?", ["Yang tersisa tetap 70% karena dibagi", "Load balancer menolak semua permintaan", "Yang tersisa diminta mengerjakan 140%"], 2, "Beban puncak harus muat di yang tersisa. Node di cluster mengikuti aturan yang sama."],
+["Ulangan pelajaran 49: plan menulis \"forces replacement\" pada cluster atau server. Apa artinya?", ["Hanya namanya yang disesuaikan", "Yang lama dihapus, lalu dibuat baru", "Perubahannya ditolak penyedia"], 1, "Baca plan sebelum apply. prevent_destroy menahan penghapusan yang tidak disengaja."]
+]
+</script>
+</section>
+
+<section id="sumber"><h2>Sumber dan lanjutan</h2>
+<p>Mulai dari <a href="https://kubernetes.io/docs/tutorials/kubernetes-basics/">Learn Kubernetes Basics</a>, tutorial resmi yang menjalankan satu aplikasi dari awal sampai pembaruan. Lalu baca <a href="https://kubernetes.io/docs/concepts/overview/">Overview</a>, terutama bagian tentang apa yang <b>bukan</b> tugas Kubernetes, dan <a href="https://kubernetes.io/blog/2025/11/25/configuration-good-practices/">Configuration Good Practices</a> sebelum menulis manifest sendiri. Semuanya gratis dan berbahasa Inggris. Versi bahasa Indonesianya tertinggal jauh, jadi pakai versi Inggris.</p>
+<p>Lembar Ringkasan: <a href="../sheets/13-perintah-kubernetes.html">Perintah Kubernetes</a>, untuk menjalankan <code>kubectl</code>, merilis, dan mencari masalah Pod.</p>
+<p>Satu node mati kini bukan masalah besar. Kalau seluruh pusat datanya yang mati, cluster ini ikut mati. Itu bahan <a href="62-multi-region.html">Multi-region</a>.</p>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+<nav class="pager" aria-label="Pindah pelajaran">
+<a href="60-event-sourcing-dan-cqrs.html"><span>Sebelumnya</span>60. Event sourcing dan CQRS</a>
+<a href="62-multi-region.html"><span>Berikutnya</span>62. Multi-region</a>
+</nav>
+</div>
+</article>
+</body>
+</html>

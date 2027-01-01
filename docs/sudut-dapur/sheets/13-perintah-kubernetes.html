@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Perintah Kubernetes · Lembar Ringkasan</title>
+<link rel="stylesheet" href="../../assets/site.css">
+<script src="../../assets/site.js"></script>
+</head>
+<body class="sheet">
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Lembar Ringkasan · Dari pelajaran <a href="../lessons/61-kubernetes.html">61. Kubernetes</a></div>
+<h1>Perintah Kubernetes</h1>
+<p class="meta">Dipakai saat menjalankan <code>kubectl</code>, merilis, dan mencari masalah Pod. Ganti nama, versi, dan namespace di contoh dengan milikmu; NAMA adalah nama Pod. Klik judul bagian untuk membuka penjelasannya.</p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="konteks"><h2><a href="../lessons/61-kubernetes.html#k-kubectl">Memilih cluster</a></h2>
+<table class="commands">
+<tr><td><code>kubectl config get-contexts</code></td><td>Lihat daftar cluster; tanda * adalah yang menerima perintahmu</td></tr>
+<tr><td><code>kubectl config use-context latihan</code></td><td>Pindah ke cluster lain<span class="warning"><b>Hati-hati:</b> Perintah yang sama bisa mengenai cluster toko. Periksa tanda * sebelum mengubah apa pun.</span></td></tr>
+<tr><td><code>kubectl config set-context --current --namespace=gudang</code></td><td><a href="../lessons/61-kubernetes.html#k-namespace">Jadikan namespace bawaan</a>, supaya -n gudang tidak perlu ditulis lagi</td></tr>
+</table>
+</section>
+
+<section id="lihat"><h2><a href="../lessons/61-kubernetes.html#k-kubectl">Melihat isi cluster</a></h2>
+<table class="commands">
+<tr><td><code>kubectl get nodes</code></td><td><a href="../lessons/61-kubernetes.html#k-cluster">Lihat semua node</a>; STATUS harus Ready</td></tr>
+<tr><td><code>kubectl get pods -A</code></td><td>Lihat Pod di semua namespace</td></tr>
+<tr><td><code>kubectl get deployment,replicaset,pod</code></td><td><a href="../lessons/61-kubernetes.html#k-pod">Lihat Deployment</a> beserta ReplicaSet dan Pod-nya</td></tr>
+<tr><td><code>kubectl get pvc,pv</code></td><td><a href="../lessons/61-kubernetes.html#k-simpan">Lihat penyimpanan</a>; RECLAIM POLICY Delete berarti data hilang bersama PVC</td></tr>
+<tr><td><code>kubectl top pods</code></td><td><a href="../lessons/61-kubernetes.html#k-batas">Lihat pemakaian</a> CPU dan memori, untuk memilih request dan limit</td></tr>
+<tr><td><code>kubectl explain deployment.spec</code></td><td>Baca penjelasan setiap isian manifest</td></tr>
+</table>
+</section>
+
+<section id="manifest"><h2><a href="../lessons/61-kubernetes.html#k-manifest">Mengubah lewat manifest</a></h2>
+<table class="commands">
+<tr><td><code>kubectl apply --dry-run=server -f deployment.yaml</code></td><td>Minta cluster memeriksa file tanpa menyimpannya</td></tr>
+<tr><td><code>kubectl diff -f deployment.yaml</code></td><td>Lihat yang akan berubah; exit code 1 berarti ada selisih</td></tr>
+<tr><td><code>kubectl apply -f services/warehouse/k8s/</code></td><td>Kirim satu file atau satu folder<span class="warning"><b>Hati-hati:</b> Jika memakai <a href="../lessons/61-kubernetes.html#k-otomatis">HPA</a>, hapus replicas dari file. Jumlah Pod bisa turun saat ramai.</span></td></tr>
+<tr><td><code>kubectl --context latihan delete namespace gudang</code></td><td><a href="../lessons/61-kubernetes.html#k-namespace">Hapus namespace</a> di cluster yang disebut<span class="warning"><b>Hati-hati:</b> Semua isinya ikut terhapus tanpa bertanya, termasuk Secret dan data di PVC beraturan Delete.</span></td></tr>
+</table>
+</section>
+
+<section id="rilis"><h2><a href="../lessons/61-kubernetes.html#k-rilis">Merilis dan mundur</a></h2>
+<table class="commands">
+<tr><td><code>kubectl rollout status deployment/toko-gudang --timeout=90s</code></td><td>Tunggu rilis selesai; exit code 1 jika waktunya habis</td></tr>
+<tr><td><code>kubectl rollout history deployment/toko-gudang</code></td><td>Lihat daftar rilis</td></tr>
+<tr><td><code>kubectl rollout undo deployment/toko-gudang</code></td><td>Kembali ke rilis sebelumnya<span class="warning"><b>Hati-hati:</b> Segera git revert lalu apply. Jika tidak, apply berikutnya memasang lagi versi yang rusak.</span></td></tr>
+<tr><td><code>kubectl rollout restart deployment/toko-gudang</code></td><td>Ganti semua Pod, misalnya setelah <a href="../lessons/61-kubernetes.html#k-config">ConfigMap berubah</a></td></tr>
+</table>
+</section>
+
+<section id="secret"><h2><a href="../lessons/61-kubernetes.html#k-config">Secret</a></h2>
+<table class="commands">
+<tr><td><code>kubectl create secret generic toko-gudang --from-env-file=gudang.env</code></td><td>Buat Secret dari file<span class="warning"><b>Hati-hati:</b> Hapus gudang.env sesudahnya, dan jangan pernah memasukkannya ke Git.</span></td></tr>
+<tr><td><code>kubectl get secret toko-gudang -o jsonpath='{.data.DATABASE_URL}' | base64 -d</code></td><td>Baca satu isi Secret<span class="warning"><b>Hati-hati:</b> Password tampil di layar. base64 bukan enkripsi.</span></td></tr>
+</table>
+</section>
+
+<section id="masalah"><h2><a href="../lessons/61-kubernetes.html#k-cari">Mencari masalah Pod, berurutan</a></h2>
+<table class="commands">
+<tr><td><code>kubectl get pods -o wide</code></td><td>1. Lihat status, dan apakah semua Pod di satu node</td></tr>
+<tr><td><code>kubectl describe pod NAMA</code></td><td>2. Baca Events dari bawah</td></tr>
+<tr><td><code>kubectl logs NAMA</code></td><td>3. Baca log container</td></tr>
+<tr><td><code>kubectl logs NAMA --previous</code></td><td>3. Baca log container sebelumnya, jika sudah dinyalakan ulang</td></tr>
+<tr><td><code>kubectl get endpointslices</code></td><td>4. Periksa apakah Service menemukan Pod-nya</td></tr>
+<tr><td><code>kubectl port-forward service/toko-gudang 8080:80</code></td><td>5. Buka localhost:8080 tanpa lewat Gateway; jika berhasil, periksa Gateway</td></tr>
+<tr><td><code>kubectl rollout history deployment/toko-gudang</code></td><td>6. Baru dirilis? Mundur dulu, cari penyebabnya kemudian</td></tr>
+<tr><td><code>kubectl debug -it NAMA --image=alpine:3 --target=app --profile=general -- sh</code></td><td>Tempelkan container bantuan jika image tidak punya alat; app adalah nama container-nya</td></tr>
+</table>
+</section>
+
+<section id="status"><h2><a href="../lessons/61-kubernetes.html#k-cari">Arti status Pod</a></h2>
+<table class="commands">
+<tr><td><samp>Pending</samp></td><td>Belum mendapat node; sering karena request terlalu besar</td></tr>
+<tr><td><samp>ImagePullBackOff</samp></td><td>Tag image tidak ada, atau kunci registry salah</td></tr>
+<tr><td><samp>CreateContainerConfigError</samp></td><td>ConfigMap, Secret, atau key yang disebut tidak ada</td></tr>
+<tr><td><samp>CrashLoopBackOff</samp></td><td>Aplikasi berulang kali mati; baca logs --previous</td></tr>
+<tr><td><samp>OOMKilled</samp></td><td>Memori melewati limit; exit code 137 di Last State</td></tr>
+<tr><td><samp>Running 0/1</samp></td><td>Hidup tetapi belum siap; periksa <a href="../lessons/61-kubernetes.html#k-probe">readiness probe</a></td></tr>
+<tr><td><samp>503</samp></td><td>Jika semua Pod 1/1, periksa ENDPOINTS; label di Service mungkin salah</td></tr>
+</table>
+</section>
+
+<section id="node"><h2><a href="../lessons/61-kubernetes.html#k-node">Merawat node</a></h2>
+<table class="commands">
+<tr><td><code>kubectl drain node-1 --ignore-daemonsets --delete-emptydir-data</code></td><td>Pindahkan semua Pod dari node<span class="warning"><b>Hati-hati:</b> Data sementara (emptyDir) hilang. Layanan dengan satu Pod ikut berhenti sebentar.</span></td></tr>
+<tr><td><code>kubectl uncordon node-1</code></td><td>Izinkan node dipakai lagi; Pod lama tidak kembali sendiri, jadi sebarkan dengan rollout restart</td></tr>
+</table>
+</section>
+
+<section id="akses"><h2><a href="../lessons/61-kubernetes.html#k-akses">Hak akses</a></h2>
+<table class="commands">
+<tr><td><code>kubectl auth can-i create deployments -n gudang --as=sari --as-group=tim-gudang</code></td><td>Periksa hak orang lain; jawabannya yes atau no</td></tr>
+<tr><td><code>kubectl create token pipeline --duration=15m</code></td><td>Buat token yang mati sendiri setelah 15 menit<span class="warning"><b>Hati-hati:</b> Siapa pun yang memegangnya punya hak pipeline. Jangan tampilkan di log.</span></td></tr>
+</table>
+</section>
+
+<section id="helm"><h2><a href="../lessons/61-kubernetes.html#k-helm">Helm</a></h2>
+<table class="commands">
+<tr><td><code>helm template gudang ./chart --set name=toko-gudang --set tag=2.4.1</code></td><td>Baca hasil chart sebelum memasangnya</td></tr>
+<tr><td><code>helm upgrade --install gudang ./chart -n coba-helm --set name=toko-gudang --set tag=2.4.1</code></td><td>Pasang, atau perbarui jika sudah ada</td></tr>
+<tr><td><code>helm history gudang -n coba-helm</code></td><td>Lihat daftar revisi</td></tr>
+<tr><td><code>helm rollback gudang 1 -n coba-helm</code></td><td>Kembali ke revisi 1</td></tr>
+<tr><td><code>helm uninstall gudang -n coba-helm</code></td><td>Hapus semua yang dipasang chart<span class="warning"><b>Hati-hati:</b> Layanannya langsung berhenti.</span></td></tr>
+</table>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+</div>
+</article>
+</body>
+</html>

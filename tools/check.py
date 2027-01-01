@@ -157,8 +157,10 @@ UNWRITTEN = 'belum ditulis'
 
 class SyllabusItem:
     """Satu pelajaran atau satu Lembar Ringkasan di silabus."""
-    def __init__(self, data, group, page_type):
-        self.no, self.title, self.file = data.get('no'), data['judul'], data['berkas']
+    def __init__(self, data, group, page_type, folder):
+        self.no, self.title = data.get('no'), data['judul']
+        self.path = data['berkas']  # di dalam folder kursus
+        self.file = f'{folder}/{self.path}'
         self.group, self.kind, self.page_type = group['judul'], group['jenis'], page_type
         self.is_extra = self.kind == 'tambahan'
         self.row = ('p' if page_type == 'pelajaran' else 'l') + str(self.no)
@@ -169,22 +171,24 @@ class SyllabusItem:
         self.titles = {self.title, self.title.replace(' (mengulang alur)', '')}
 
 
-class Syllabus:
-    def __init__(self, path):
-        data = json.loads(path.read_text(encoding='utf-8'))
-        self.groups = [(group['judul'], [SyllabusItem(d, group, page_type) for d in group[page_type]])
+class Course:
+    """Satu kursus di silabus, dengan folder dan daftar pelajarannya sendiri."""
+    def __init__(self, data):
+        self.folder, self.title, self.summary, self.audience = data['folder'], data['judul'], data['isi'], data['untuk']
+        self.home = f'{self.folder}/index.html'
+        self.groups = [(group['judul'], [SyllabusItem(d, group, page_type, self.folder) for d in group[page_type]])
                        for key, page_type in (('kelompok', 'pelajaran'), ('lembar', 'lembar')) for group in data[key]]
         self.items = [item for _, items in self.groups for item in items]
         self.lessons = {item.no: item for item in self.items if item.page_type == 'pelajaran'}
         # Pelajaran tanpa nomor, yang tidak tampil di daftar dan hanya ditemukan lewat alamat atau pencarian.
         group = data.get('tak_terdaftar', {'pelajaran': []})
-        self.unlisted = [SyllabusItem(d, group, 'pelajaran') for d in group['pelajaran']]
+        self.unlisted = [SyllabusItem(d, group, 'pelajaran', self.folder) for d in group['pelajaran']]
         self.by_file = {item.file: item for item in self.items + self.unlisted}
         self.by_row = {item.row: item for item in self.items}
 
     def find_target(self, target):
         """Butir yang dituju sebuah tautan, lewat halamannya atau barisnya di daftar."""
-        if target and target.file == 'index.html':
+        if target and target.file == self.home:
             return self.by_row.get(target.anchor)
         return target and self.by_file.get(target.file)
 
@@ -193,6 +197,11 @@ class Syllabus:
         for name, page in site.pages.items():
             if name in self.by_file:
                 yield name, page, self.by_file[name]
+
+
+class Syllabus:
+    def __init__(self, path):
+        self.courses = [Course(data) for data in json.loads(path.read_text(encoding='utf-8'))['kursus']]
 
 
 # --- Aturan ---------------------------------------------------------------
@@ -259,11 +268,63 @@ def check_url(site, name, href):
             site.report(name, f'anchor tidak ada: {href}')
 
 
-def check_lesson_list(site, syllabus):
+def check_course_list(site, syllabus):
+    """Halaman depan menampilkan semua kursus menurut urutan silabus, dengan jumlah pelajaran yang benar."""
+    report = partial(site.report, 'index.html')
+    if 'index.html' not in site.pages:
+        return report('daftar kursus tidak ada')
+    courses = next((ul for ul in site.pages['index.html'].find_all('ul') if ul.attributes.get('class') == 'courses'), Element('ul'))
+    rows = list(courses.find_all('li'))
+    if [li.attributes.get('id') for li in rows] != [course.folder for course in syllabus.courses]:
+        return report(f'id dan urutan kursus harus: {", ".join(course.folder for course in syllabus.courses)}')
+    for li, course in zip(rows, syllabus.courses):
+        links = list(zip([a.text() for a in li.find_all('a')], link_targets(site, 'index.html', li)))
+        if links != [(course.title, Target(course.home))]:
+            report(f'{course.folder}: harus menautkan "{course.title}" ke {course.home}')
+        expected = [course.summary, f'Untuk {course.audience} · {len(course.lessons)} pelajaran']
+        if [p.text() for p in li.find_all('p')] != expected:
+            report(f'{course.folder}: keterangan harus "{expected[0]}" lalu "{expected[1]}"')
+
+
+def check_page_names(site, syllabus):
+    """Setiap halaman dikenal: daftar kursus, halaman sebuah kursus, isi Praktik, atau pengarah di alamat lama."""
+    known = {'index.html'}.union(*({course.home, *course.by_file} for course in syllabus.courses))
+    for name in site.pages:
+        if name not in known and not is_moved(name) and not re.match('[^/]+/practice/', name):
+            site.report(name, 'nama berkas tidak ada di silabus')
+
+
+FIRST_COURSE = 'sudut-dapur'  # pemilik semua alamat lama, sebelum ada beberapa kursus
+
+
+def is_moved(name):
+    """Halaman di alamat lama, yang isinya hanya mengarahkan ke alamat baru."""
+    return name.startswith(('lessons/', 'sheets/'))
+
+
+def check_moved_pages(site, syllabus):
+    """Alamat lama mengarah ke halaman yang sama di folder kursusnya, dengan atau tanpa JavaScript."""
+    for name, page in site.pages.items():
+        if not is_moved(name):
+            continue
+        new, address = Target(f'{FIRST_COURSE}/{name}'), f'../{FIRST_COURSE}/{name}'
+        canonical = [e.attributes.get('href') for e in page.find_all('link') if e.attributes.get('rel') == 'canonical']
+        refresh = [e.attributes.get('content') for e in page.find_all('meta') if e.attributes.get('http-equiv') == 'refresh']
+        if new.file not in site.files or canonical != [address] or refresh != [f'0; url={address}'] or link_targets(site, name) != [new]:
+            site.report(name, f'harus mengarahkan ke {new.file} lewat canonical, refresh, dan tautan')
+        if [site.resolve_link(name, e.attributes.get('src', '')) for e in page.find_all('script')] != [Target('assets/moved.js')]:
+            site.report(name, 'harus memuat assets/moved.js saja')
+
+
+def check_lesson_list(site, course):
     """Isi dan urutan daftar pelajaran sesuai silabus, dan tanda "belum ditulis" sesuai kenyataan."""
-    name = 'index.html'
+    name = course.home
     if name not in site.pages:
         return site.report(name, 'daftar pelajaran tidak ada')
+    if (site.pages[name].find('h1') or Element('h1')).text() != course.title:
+        site.report(name, f'h1 harus "{course.title}"')
+    if Target('index.html') not in link_targets(site, name):
+        site.report(name, 'tidak ada tautan ke daftar kursus')
     shown, title = {}, ''
     for e in site.pages[name].find_all('h2', 'ol'):
         if e.tag == 'h2':
@@ -271,10 +332,10 @@ def check_lesson_list(site, syllabus):
         else:
             rows = [li for li in e.find_all('li') if li.attributes.get('id')]
             shown[title] = (int(e.attributes.get('start', 1)), rows)
-    expected = [k for k, _ in syllabus.groups]
+    expected = [k for k, _ in course.groups]
     if list(shown) != expected:
         site.report(name, f'kelompok atau urutannya berbeda dari silabus: {", ".join(shown)}')
-    for title, items in syllabus.groups:
+    for title, items in course.groups:
         first_number, rows = shown.get(title, (0, []))
         if [li.attributes['id'] for li in rows] != [item.row for item in items]:
             site.report(name, f'{title}: urutan atau jumlah baris berbeda dari silabus')
@@ -282,11 +343,11 @@ def check_lesson_list(site, syllabus):
         if first_number != items[0].no:
             site.report(name, f'{title}: nomor yang tampil mulai dari {first_number}, seharusnya {items[0].no}')
         for li, item in zip(rows, items):
-            check_row(site, li, item)
+            check_row(site, course, li, item)
 
 
-def check_row(site, li, item):
-    report = partial(site.report, 'index.html')
+def check_row(site, course, li, item):
+    report = partial(site.report, course.home)
     description = ' '.join(d.text() for d in li.find_all('div'))
     title = li.text()[:len(li.text()) - len(description)].strip()
     marked = title.endswith(UNWRITTEN)
@@ -297,24 +358,21 @@ def check_row(site, li, item):
         report(f'{item.row}: keterangan "{description}", di silabus "{item.description}"')
     if item.file in site.files:
         if marked:
-            report(f'{item.row}: "{UNWRITTEN}" padahal {item.file} sudah ada')
-        elif [site.resolve_link('index.html', a.attributes.get('href', '')) for a in li.find_all('a')] != [Target(item.file)]:
-            report(f'{item.row}: harus menautkan {item.file}')
+            report(f'{item.row}: "{UNWRITTEN}" padahal {item.path} sudah ada')
+        elif [site.resolve_link(course.home, a.attributes.get('href', '')) for a in li.find_all('a')] != [Target(item.file)]:
+            report(f'{item.row}: harus menautkan {item.path}')
     elif not marked:
-        report(f'{item.row}: tanda "{UNWRITTEN}" hilang padahal {item.file} tidak ada')
+        report(f'{item.row}: tanda "{UNWRITTEN}" hilang padahal {item.path} tidak ada')
 
 
-def check_syllabus(site, syllabus):
-    """Nama berkas, nomor, judul, Prasyarat, dan tautan sebelumnya/berikutnya sesuai silabus."""
-    for name in site.pages:
-        if name not in syllabus.by_file and name != 'index.html' and not name.startswith('practice/'):
-            site.report(name, 'nama berkas tidak ada di silabus')
-    for name, page, item in syllabus.pages(site):
+def check_syllabus(site, course):
+    """Nomor, judul, Prasyarat, dan tautan sebelumnya/berikutnya sesuai silabus."""
+    for name, page, item in course.pages(site):
         report = partial(site.report, name)
         header = page.find('header') or Element('header')
         h1 = (page.find('h1') or Element('h1')).text()
         page_title = (page.find('title') or Element('title')).text()
-        sources = [syllabus.lessons[n] for n in item.references]
+        sources = [course.lessons[n] for n in item.references]
         if item.page_type == 'pelajaran':
             if not any(h1 == n or h1.startswith(n + ':') for n in item.titles):
                 report(f'h1 "{h1}" harus "{item.title}", boleh diikuti titik dua dan penjelasan')
@@ -324,86 +382,86 @@ def check_syllabus(site, syllabus):
             label = item.group + (f' · Pelajaran {item.no}' if item.no else '') + (f' · Peran Utama: {item.role}' if item.role else '')
             if label not in [e.text() for e in header.find_all()]:
                 report(f'di atas judul harus tertulis "{label}"')
-            check_references(site, name, header, sources, 'Prasyarat')
+            check_references(site, course, name, header, sources, 'Prasyarat')
             if item.no:
-                check_pager(site, syllabus, name, page, item)
+                check_pager(site, course, name, page, item)
         else:
             if h1 != item.title:
                 report(f'h1 "{h1}" harus "{item.title}"')
             if page_title != f'{item.title} · Lembar Ringkasan':
                 report(f'title "{page_title}" harus "{item.title} · Lembar Ringkasan"')
-            check_references(site, name, header, sources, 'pelajaran asal')
+            check_references(site, course, name, header, sources, 'pelajaran asal')
             for lesson in sources:
                 if lesson.file in site.pages and Target(name) not in link_targets(site, lesson.file):
-                    site.report(lesson.file, f'belum menautkan {name}, lembar yang merangkumnya')
+                    site.report(lesson.file, f'belum menautkan {item.path}, lembar yang merangkumnya')
 
 
-def check_unlisted_lessons(site, syllabus):
+def check_unlisted_lessons(site, course):
     """Pelajaran tak terdaftar tidak tampil di daftar, tetapi dikenali pencarian, simpanan offline, dan tautan "Lanjutkan"."""
-    unlisted = {item.file: item for item in syllabus.unlisted}
-    for name, page, item in syllabus.pages(site):
+    unlisted = {item.file: item for item in course.unlisted}
+    for name, page, item in course.pages(site):
         marked = 'unlisted' in (page.find('body') or Element('body')).attributes.get('class', '').split()
         if marked != (name in unlisted):
             site.report(name, f'<body class="unlisted"> {"hanya untuk" if marked else "wajib di"} pelajaran yang tidak tampil di daftar')
-    if 'index.html' not in site.pages:
+    if course.home not in site.pages:
         return
-    announced = {site.resolve_link('index.html', e.attributes.get('href', '')): e.attributes.get('title')
-                 for e in site.pages['index.html'].find_all('link') if e.attributes.get('rel') == 'help'}
-    for item in syllabus.unlisted:
+    announced = {site.resolve_link(course.home, e.attributes.get('href', '')): e.attributes.get('title')
+                 for e in site.pages[course.home].find_all('link') if e.attributes.get('rel') == 'help'}
+    for item in course.unlisted:
         if item.file in site.files and announced.get(Target(item.file)) != item.title:
-            site.report('index.html', f'di <head> harus ada <link rel="help" href="{item.file}" title="{item.title}">')
-        if item.file in {target.file for target in link_targets(site, 'index.html') if target}:
-            site.report('index.html', f'{item.file} tidak boleh tampil di daftar')
+            site.report(course.home, f'di <head> harus ada <link rel="help" href="{item.path}" title="{item.title}">')
+        if item.file in {target.file for target in link_targets(site, course.home) if target}:
+            site.report(course.home, f'{item.file} tidak boleh tampil di daftar')
 
 
 def link_targets(site, name, element=None):
     return [site.resolve_link(name, a.attributes.get('href', '')) for a in (element or site.pages[name]).find_all('a')]
 
 
-def location_of(site, item):
+def location_of(site, course, item):
     """Tujuan yang benar untuk menautkan sebuah butir: halamannya, atau barisnya jika belum ditulis."""
-    return Target(item.file) if item.file in site.files else Target('index.html', item.row)
+    return Target(item.file) if item.file in site.files else Target(course.home, item.row)
 
 
-def check_references(site, name, header, items, label):
+def check_references(site, course, name, header, items, label):
     found = list(zip(link_targets(site, name, header), [a.text() for a in header.find_all('a')]))
     matches = len(found) == len(items) and all(
-        target == location_of(site, item) and text in {f'{item.no}. {n}' for n in item.titles} for (target, text), item in zip(found, items))
+        target == location_of(site, course, item) and text in {f'{item.no}. {n}' for n in item.titles} for (target, text), item in zip(found, items))
     if not matches:
         expected = ', '.join(f'{item.no}. {item.title}' for item in items) or 'tidak ada'
         site.report(name, f'{label} di bawah judul harus: {expected}, masing-masing dengan tautannya')
 
 
-def check_pager(site, syllabus, name, page, item):
+def check_pager(site, course, name, page, item):
     nav = next((n for n in page.find_all('nav') if n.attributes.get('aria-label') == 'Pindah pelajaran'), Element('nav'))
     links = {a.text(): t for a, t in zip(nav.find_all('a'), link_targets(site, name, nav))}
     for direction, no in (('Sebelumnya', item.no - 1), ('Berikutnya', item.no + 1)):
-        neighbour = syllabus.lessons.get(no)
+        neighbour = course.lessons.get(no)
         if neighbour and neighbour.is_extra and not item.is_extra:
             neighbour = None  # cerita utama tamat tanpa menyebut Cerita Tambahan
         if neighbour:
-            if not any(links.get(f'{direction}{neighbour.no}. {n}') == location_of(site, neighbour) for n in neighbour.titles):
+            if not any(links.get(f'{direction}{neighbour.no}. {n}') == location_of(site, course, neighbour) for n in neighbour.titles):
                 site.report(name, f'{direction} harus menautkan "{neighbour.no}. {neighbour.title}"')
-        elif len(links) != 2 or Target('index.html') not in links.values():
+        elif len(links) != 2 or Target(course.home) not in links.values():
             site.report(name, f'{direction} tidak ada, jadi harus menautkan daftar pelajaran')
 
 
-def check_stale_references(site, syllabus):
+def check_stale_references(site, course):
     """Rujukan ke baris di daftar diarahkan ke halamannya begitu halaman itu ada."""
     for name in site.pages:
         for target in link_targets(site, name):
-            item = syllabus.find_target(target)
-            if item and target.file == 'index.html' and item.file in site.files:
-                site.report(name, f'rujukan ke index.html#{item.row} sudah basi, arahkan ke {item.file}')
+            item = course.find_target(target)
+            if item and target.file == course.home and item.file in site.files:
+                site.report(name, f'rujukan ke index.html#{item.row} sudah basi, arahkan ke {item.path}')
 
 
-def check_extra_stories(site, syllabus):
+def check_extra_stories(site, course):
     """Cerita utama tidak menautkan ke Cerita Tambahan."""
-    for name, _, source in syllabus.pages(site):
+    for name, _, source in course.pages(site):
         if source.is_extra:
             continue
         for target in link_targets(site, name):
-            item = syllabus.find_target(target)
+            item = course.find_target(target)
             if item and item.is_extra:
                 site.report(name, f'cerita utama menautkan ke Cerita Tambahan: {item.no}. {item.title}')
 
@@ -417,9 +475,9 @@ def section_title(section):
     return (section.find('h2') or Element('h2')).text().split(':')[0]
 
 
-def check_sections(site, syllabus):
+def check_sections(site, course):
     """Bagian wajib ada, berurutan, berisi, dan bisa dibuka dari daftar isi."""
-    for name, page, item in syllabus.pages(site):
+    for name, page, item in course.pages(site):
         report = partial(site.report, name)
         sections = list(page.find_all('section'))
         titles = [section_title(section) for section in sections]
@@ -449,9 +507,9 @@ def check_sections(site, syllabus):
                     report(f'"{title if e is section else e.text()}" butuh id agar bisa dibuka dari daftar isi')
 
 
-def check_quiz(site, syllabus):
+def check_quiz(site, course):
     """Soal terbaca, bisa dijawab, dan tiap Prasyarat punya soal ulangan."""
-    for name, page, item in syllabus.pages(site):
+    for name, page, item in course.pages(site):
         if item.page_type != 'pelajaran':
             continue
         report = partial(site.report, name)
@@ -527,15 +585,15 @@ PRACTICE_NAME = re.compile(r'\d\d-[a-z0-9]+(?:-[a-z0-9]+)*')
 
 def check_practice(site, syllabus):
     """Setiap folder Praktik punya arsip unduhan yang sama isinya dan hanya menulis ke foldernya sendiri."""
-    parts = [name.split('/') for name in site.files if name.startswith('practice/')]
-    folders = {p[1] for p in parts if len(p) > 2}
+    folders = {match[1] for match in (re.match(r'([^/]+/practice/[^/]+)/', name) for name in site.files) if match}
     for folder in sorted(folders):
-        if not PRACTICE_NAME.fullmatch(folder):
-            site.report(f'practice/{folder}', 'nama folder Praktik harus berbentuk NN-nama, huruf kecil tanpa spasi')
-        if f'practice/{folder}.tar.gz' not in site.files:
-            site.report(f'practice/{folder}.tar.gz', 'arsip unduhan belum ada; jalankan just pack')
+        if not PRACTICE_NAME.fullmatch(folder.split('/')[-1]):
+            site.report(folder, 'nama folder Praktik harus berbentuk NN-nama, huruf kecil tanpa spasi')
+        if f'{folder}.tar.gz' not in site.files:
+            site.report(f'{folder}.tar.gz', 'arsip unduhan belum ada; jalankan just pack')
     for name in practice_archives(site):
-        folder = name[len('practice/'):-len('.tar.gz')]
+        folder = name[:-len('.tar.gz')]
+        folder_name = folder.split('/')[-1]
         try:
             members = open_archive(site.fetch(name))
         except ValueError as e:
@@ -543,41 +601,44 @@ def check_practice(site, syllabus):
             continue
         for member, _ in members:
             path = member.name.split('/')
-            if path[0] != folder or '..' in path or not (member.isreg() or member.isdir()):
-                site.report(name, f'isi arsip tidak aman: {member.name}; hanya berkas biasa di dalam {folder}/ yang boleh')
+            if path[0] != folder_name or '..' in path or not (member.isreg() or member.isdir()):
+                site.report(name, f'isi arsip tidak aman: {member.name}; hanya berkas biasa di dalam {folder_name}/ yang boleh')
         if folder not in folders:
-            site.report(name, f'foldernya tidak ada: practice/{folder}/')
-        elif archive_files(members) != folder_files(site.folder / 'practice' / folder):
+            site.report(name, f'foldernya tidak ada: {folder}/')
+        elif archive_files(members) != folder_files(site.folder / folder):
             site.report(name, 'isi arsip berbeda dari foldernya; jalankan just pack')
 
 
 def check_download_commands(site, syllabus):
     """Perintah unduh menolak folder yang sudah ada, memakai alamat situs yang sebenarnya, dan arsipnya ada."""
     for name, page in site.pages.items():
+        practice = name.split('/')[0] + '/practice'
         for block in page.find_all('pre', 'code'):
             for line in block.raw_text().splitlines():
                 archive = re.search(r'/practice/([^/\s]+)\.tar\.gz', line)
                 if not archive:
                     continue
                 folder = archive[1]
-                expected = f'mkdir {folder} && curl -fsSL ALAMAT-SITUS/practice/{folder}.tar.gz | tar xz && cd {folder}'
+                expected = f'mkdir {folder} && curl -fsSL ALAMAT-SITUS/{practice}/{folder}.tar.gz | tar xz && cd {folder}'
                 addresses = [e.text() for e in block.find_all('span') if e.attributes.get('class') == 'site-address']
                 if line.strip() != expected or 'ALAMAT-SITUS' not in addresses:
                     site.report(name, f'perintah unduh harus "{expected}", dengan '
                                       '<span class="site-address">ALAMAT-SITUS</span>')
-                if f'practice/{folder}.tar.gz' not in site.files:
-                    site.report(name, f'perintah mengunduh berkas yang tidak ada: practice/{folder}.tar.gz')
+                if f'{practice}/{folder}.tar.gz' not in site.files:
+                    site.report(name, f'perintah mengunduh berkas yang tidak ada: {practice}/{folder}.tar.gz')
                 if not any('ALAMAT-SITUS' in e.text() for e in page.find_all('noscript')):
                     site.report(name, 'tulis di <noscript> bahwa ALAMAT-SITUS harus diganti dengan alamat situs ini')
 
 
 def practice_archives(site):
-    return sorted(name for name in site.files if re.fullmatch(r'practice/[^/]+\.tar\.gz', name))
+    return sorted(name for name in site.files if re.fullmatch(r'[^/]+/practice/[^/]+\.tar\.gz', name))
 
 
 def check_shared_assets(site, syllabus):
     """Tampilan dan perilaku datang dari satu stylesheet dan satu skrip."""
     for name, page in site.pages.items():
+        if is_moved(name):
+            continue  # aturannya sendiri ada di check_moved_pages
         loaded = {site.resolve_link(name, e.attributes.get('href') or e.attributes.get('src') or '')
                   for e in page.find_all('link', 'script')}
         for asset in ('assets/site.css', 'assets/site.js'):
@@ -614,12 +675,12 @@ def check_unique_ids(site, syllabus):
             site.report(name, f'id kembar: {i}')
 
 
-def check_navigation(site, syllabus):
+def check_navigation(site, course):
     """Pelajaran dan lembar menautkan daftar pelajaran, dan punya elemen yang dicari skrip bersama."""
     for name, page in site.pages.items():
-        if name not in syllabus.by_file:
+        if name not in course.by_file:
             continue
-        if Target('index.html') not in link_targets(site, name):
+        if Target(course.home) not in link_targets(site, name):
             site.report(name, 'tidak ada tautan ke daftar pelajaran')
         ids = page_ids(page)
         for i in ('tema', 'daftar', 'isi', 'toc'):
@@ -675,10 +736,10 @@ def page_ids(page):
     return [e.attributes['id'] for e in page.find_all() if e.attributes.get('id')]
 
 
-RULES = [check_links, check_lesson_list, check_syllabus, check_unlisted_lessons, check_stale_references, check_extra_stories,
-          check_sections, check_quiz, check_contacts, check_practice, check_download_commands,
-          check_shared_assets, check_inline_code, check_external_assets, check_unique_ids, check_navigation,
-          check_app]
+SITE_RULES = [check_links, check_course_list, check_page_names, check_moved_pages, check_contacts, check_practice,
+              check_download_commands, check_shared_assets, check_inline_code, check_external_assets, check_unique_ids, check_app]
+COURSE_RULES = [check_lesson_list, check_syllabus, check_unlisted_lessons, check_stale_references, check_extra_stories,
+                check_sections, check_quiz, check_navigation]
 
 
 def main():
@@ -689,8 +750,11 @@ def main():
     syllabus = Syllabus(arguments.syllabus)
     site = Site(arguments.site.resolve())
     try:
-        for rule in RULES:
+        for rule in SITE_RULES:
             rule(site, syllabus)
+        for course in syllabus.courses:
+            for rule in COURSE_RULES:
+                rule(site, course)
     finally:
         site.server.shutdown()
     for name, message in site.errors:

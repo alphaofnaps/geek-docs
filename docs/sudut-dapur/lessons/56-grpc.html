@@ -1,0 +1,767 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>56. gRPC: kontrak yang diperiksa sebelum rilis</title>
+<link rel="stylesheet" href="../../assets/site.css">
+<script src="../../assets/site.js"></script>
+</head>
+<body>
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Cerita Tambahan · Pelajaran 56 · Peran Utama: Developer</div>
+<h1>gRPC: kontrak yang diperiksa sebelum rilis</h1>
+<p class="meta">Buka lagi bila perlu: <a href="12-merancang-api.html">12. Merancang API</a>, <a href="44-pemisahan-layanan.html">44. Pemisahan layanan</a></p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="kasus"><h2>Kasus</h2>
+<p>Tahun ke-7. Gudang kedua sudah dibuka dan bekerja 24 jam. Itu pemicu P2 di <a href="44-pemisahan-layanan.html#k-tunda">catatan keputusan pelajaran 44</a>, jadi Gudang kini menjadi layanan sendiri, <code>toko-gudang</code>, dengan jadwal rilis sendiri.</p>
+<p>Dua gudang juga membawa satu hubungan baru. Dulu, berat pesanan cukup dijumlahkan dari Katalog. Sekarang isi satu pesanan bisa berada di dua gudang, lalu dikirim sebagai dua paket. Kurir menagih setiap paket. Ongkir pembeli tidak ikut berubah: menurut <a href="21-code-review.html">aturan A21</a>, berat satu pesanan dijumlahkan dan dibulatkan sekali. Selisihnya ditanggung toko.</p>
+<p>Bu Ratna meminta dua hal. Pembeli melihat "dikirim dalam dua paket" <b>sebelum</b> memesan, dan perkiraan tagihan kurir tersimpan di setiap pesanan, di kolom <code>courier_cost</code>. Berapa paketnya dan berapa beratnya setelah dibungkus hanya diketahui Gudang. Maka tiga minggu lalu checkout mulai bertanya langsung ke Gudang:</p>
+<pre>POST /internal/packages
+{"items":[{"product_id":1,"quantity":2},
+          {"product_id":4,"quantity":1}]}
+
+{"packages":[
+  {"warehouse":"utama","weight_grams":2500,"items":[...]},
+  {"warehouse":"kedua","weight_grams":2200,"items":[...]}]}</pre>
+<p>Rencana pelajaran 44 berkata: <a href="44-pemisahan-layanan.html#k-cara">Toko tidak boleh menunggu Gudang</a>. Aturan itu dilanggar dengan sadar, karena event tidak bisa menjawab pertanyaan yang jawabannya dibutuhkan saat itu juga. Yang terlupa adalah pengamannya. Bentuk jawabannya disepakati lewat chat, tanpa test kontrak dan tanpa jawaban cadangan.</p>
+<p>Rabu, 09.05, Tim Gudang merilis dukungan timbangan baru yang mencatat kilogram. Di jawaban, <code>weight_grams: 2500</code> menjadi <code>weight_kg: 2.5</code>. Semua test Gudang hijau. Di Toko, perkiraan tagihannya menjadi <code>NaN</code>. Kolomnya bertipe <code>integer</code>, jadi setiap pesanan ditolak, padahal harga pembeli sama sekali tidak bergantung padanya:</p>
+<pre>ERROR:  invalid input syntax for type integer: "NaN"</pre>
+<p>Pukul 09.21 Gudang di-rollback. Sekitar 110 percobaan checkout gagal.</p>
+<ul class="talk">
+<li><b>Dimas</b><span>Ini karena kita pakai JSON. Ganti ke gRPC, supaya bentuk datanya dipaksa.</span></li>
+<li><b>Sari</b><span>Tim Gudang tidak tahu ada yang membaca angka itu. Apakah gRPC akan memberi tahu mereka?</span></li>
+<li><b>Bayu</b><span>Kalau Gudang mati, bukan berubah, checkout tetap ikut mati. Dan bagaimana saya membagi beban dan membaca log-nya nanti?</span></li>
+<li><b>Bu Ratna</b><span>Berapa biayanya, untuk satu nama yang berubah?</span></li>
+</ul>
+<p class="note">Jam, jumlah pesanan, dan hari kerja di halaman ini adalah estimasi cerita. Hasil perintah disalin dari uji kami.</p>
+</section>
+
+<section id="pilihan"><h2>Pilihan yang tersedia</h2>
+<p>Kelima pilihan ini menjawab satu pertanyaan: bagaimana dua layanan menjaga kesepakatan tentang bentuk data? Urutannya kira-kira dari yang paling sedikit menambah pekerjaan. Baris hijau adalah pilihan ideal untuk kasus ini.</p>
+<div class="scroll"><table>
+<tr><th>Pilihan</th><th>Alasan dipilih</th><th>Konsekuensi</th><th>Di kasus ini</th></tr>
+<tr><td><b>Kesepakatan lisan</b> atau chat</td><td>Tidak ada yang perlu dibuat</td><td>Hanya diingat orang yang ikut bicara. Tidak ada yang menolak saat dilanggar.</td><td>Ini yang baru saja gagal</td></tr>
+<tr><td><b>Library tipe bersama</b></td><td>Satu file TypeScript dipakai dua layanan, jadi editor langsung mengeluh</td><td>Tipe hilang saat program berjalan. Kalau Gudang dirilis lebih dulu, Toko masih memakai tipe lama. Semua layanan harus TypeScript.</td><td>Menolong saat menulis kode, tetapi tidak menjaga rilis yang terpisah</td></tr>
+<tr class="ideal"><td><b>REST dengan OpenAPI dan pemeriksaan kontrak di CI</b></td><td>Cara memanggil tidak berubah. Perubahan yang merusak ditolak sebelum digabung.</td><td>File kontrak ditulis tangan, jadi harus dicocokkan dengan kode lewat test</td><td><b>Pilihan ideal</b>: menutup penyebabnya, dengan alat yang sudah dikenal tim</td></tr>
+<tr><td><b>Event lewat RabbitMQ</b></td><td>Checkout tidak bertanya sama sekali. Gudang mengabarkan isi rak, Toko menyimpan salinannya.</td><td>Toko harus meniru aturan membagi paket, dan salinannya bisa tertinggal. Bentuk event juga kontrak yang bisa rusak.</td><td>Tidak cocok: jawabannya dibutuhkan sekarang. Tetap dipakai untuk kabar pesanan.</td></tr>
+<tr><td><b>gRPC</b></td><td>Kontrak ditulis dulu, dan kode kedua pihak dibuat darinya. Mendukung aliran data dua arah.</td><td>Alat, cara debugging, dan cara membagi beban yang baru untuk semua orang</td><td>Belum perlu untuk satu panggilan. Syaratnya ada di akhir.</td></tr>
+</table></div>
+<p>Untuk memilih, ajukan tiga pertanyaan:</p>
+<ol>
+<li><b>Apa yang seharusnya menghentikan perubahan itu?</b> Kalau jawabannya "seseorang ingat", belum ada pengaman.</li>
+<li><b>Kalau pengamannya lolos, apa yang dilihat pembeli?</b> Kontrak mengurangi kemungkinan rusak. Jawaban cadangan mengurangi akibatnya. Kamu butuh keduanya.</li>
+<li><b>Berapa pasang layanan yang saling memanggil, dan dalam berapa bahasa?</b> Satu pasang dan satu bahasa jarang membenarkan alat baru.</li>
+</ol>
+</section>
+
+<section id="coba"><h2>Coba yang termurah dulu</h2>
+<p>Urutannya: pulihkan toko, buat checkout tahan, lalu cegah kejadian yang sama. Tidak satu pun langkah ini mengganti cara kedua layanan berbicara.</p>
+<h3 id="c-mundur">Mundurkan pihak yang berubah</h3>
+<p>Gudang punya tombol rollback sendiri, jadi 16 menit itu sebagian besar habis untuk mencari penyebab, bukan memperbaikinya. Jangan memperbaiki Toko agar membaca <code>weight_kg</code> di tengah gangguan. Itu rilis kedua yang terburu-buru, dan Gudang yang di-rollback akan merusaknya lagi.</p>
+<h3 id="c-cadangan">Jawaban cadangan: checkout boleh bertanya, tidak boleh bergantung</h3>
+<p>Toko punya data untuk menebak dengan wajar: berat barang di Katalog, dari <a href="21-code-review.html">pelajaran 21</a>. Sari menanyakannya ke Bu Ratna, dan aturannya menjadi: kalau Gudang tidak memberi jawaban yang masuk akal dalam setengah detik, anggap semua barang masuk satu paket. Perkiraan tagihannya bisa terlalu rendah, tetapi pesanan tetap diterima dengan harga yang sama.</p>
+<p>Ini <code>src/ordering/packages.ts</code>:</p>
+<pre>import type { WeighedLine } from "./shipping.ts";
+
+export type OrderLine = WeighedLine &amp; { productId: number };
+
+// Untuk perkiraan tagihan kurir, cukup berat setiap paket.
+export async function packageWeights(lines: OrderLine[]) {
+  try {
+    return { grams: await askWarehouse(lines), estimated: false };
+  } catch (error) {
+    console.error(JSON.stringify({
+      event: "packages_fallback", reason: String(error) }));
+    return { grams: [estimateGrams(lines)], estimated: true };
+  }
+}
+
+async function askWarehouse(lines: OrderLine[]) {
+  const response = await fetch(
+    `${process.env.WAREHOUSE_URL}/internal/packages`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ items: lines.map((line) =&gt; ({
+        product_id: line.productId, quantity: line.quantity })) }),
+      signal: AbortSignal.timeout(500),
+    });
+  if (!response.ok) throw new Error(`Gudang: ${response.status}`);
+  return readWeights(await response.json());
+}
+
+// Jawaban dari luar diperiksa, sama seperti kiriman pembeli.
+function readWeights(body: any): number[] {
+  const weights = body?.packages?.map((item: any) =&gt; item?.weight_grams);
+  const valid = Array.isArray(weights) &amp;&amp; weights.length &gt; 0
+    &amp;&amp; weights.every((grams) =&gt; Number.isInteger(grams) &amp;&amp; grams &gt; 0);
+  if (!valid) throw new Error("bentuk jawaban Gudang berubah");
+  return weights;
+}
+
+// Dari berat di Katalog, dianggap satu paket dengan satu kardus.
+function estimateGrams(lines: OrderLine[]) {
+  return 300 + lines.reduce(
+    (sum, line) =&gt; sum + line.weightGrams * line.quantity, 0);
+}
+
+// Kurir membulatkan setiap paket. Ongkir pembeli tidak memakai ini.
+export function courierCost(grams: number[], ratePerKg: number) {
+  return grams.reduce((sum, weight) =&gt;
+    sum + Math.ceil(weight / 1000) * ratePerKg, 0);
+}</pre>
+<p>Kami mencobanya dengan pesanan dua Wajan 28 cm dan satu Rak bumbu ke Sulawesi, Rp18.000 per kg. Di Katalog beratnya 4.100 gram, jadi pembeli membayar 5 kg, Rp90.000, dalam keadaan apa pun:</p>
+<div class="scroll"><table>
+<tr><th>Keadaan Gudang</th><th>Berat yang dipakai</th><th>Perkiraan tagihan kurir</th><th>Lama</th></tr>
+<tr><td>Normal</td><td>2.500 g dan 2.200 g</td><td>Rp108.000</td><td>41 ms</td></tr>
+<tr><td>Bentuk jawaban berubah</td><td>4.400 g, perkiraan</td><td>Rp90.000</td><td>39 ms</td></tr>
+<tr><td>Mati</td><td>4.400 g, perkiraan</td><td>Rp90.000</td><td>32 ms</td></tr>
+<tr><td>Beku, tidak menjawab</td><td>4.400 g, perkiraan</td><td>Rp90.000</td><td>507 ms</td></tr>
+</table></div>
+<p>Pada keadaan normal, dua paket itu ditagih 3 kg masing-masing, dan toko menanggung Rp18.000. Tiga hal yang perlu diperhatikan:</p>
+<ul>
+<li><b>Jawaban layanan lain diperiksa</b>, seperti kiriman dari browser. "Internal" tidak berarti "tidak pernah berubah".</li>
+<li><b>Jangan menulis <code>weight_grams ?? 0</code>.</b> Berat nol berarti tagihan kurir tercatat Rp0, dan kerugiannya baru terlihat saat tagihan asli datang.</li>
+<li><b>Cadangan harus terlihat.</b> Tanda <code>estimated</code> disimpan bersama pesanan, dan alert berbunyi kalau lebih dari 1% checkout memakainya selama lima menit. Tanpa itu, kerusakannya bisa bersembunyi berminggu-minggu.</li>
+</ul>
+<p class="note"><b>Disederhanakan</b>: contoh ini belum mengirim kunci layanan. Di toko, setiap panggilan ke <code>/internal/</code> membawa header <code>Authorization</code>.</p>
+<p>Ini mengembalikan maksud aturan pelajaran 44: Gudang yang mati tidak menghentikan penjualan. Batas waktu dan pilihan cadangan yang jujur dibahas lengkap di <a href="33-timeout-dan-retry.html#k-cadangan">pelajaran 33</a>.</p>
+<h3 id="c-openapi">Tulis kontraknya, lalu biarkan mesin membandingkan</h3>
+<p>Kesepakatan di chat dipindahkan ke file <a href="12-merancang-api.html#k-openapi">OpenAPI</a>, <code>docs/warehouse.yaml</code>. Bagian yang menyangkut kasus ini:</p>
+<pre>components:
+  schemas:
+    Package:
+      type: object
+      required: [warehouse, weight_grams, items]
+      properties:
+        warehouse: { type: string }
+        weight_grams:
+          type: integer
+          description: Berat setelah dibungkus, dalam gram
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Item" }</pre>
+<p>Sebuah file saja tidak menghentikan siapa pun. Alat bernama <b>oasdiff</b> membandingkan versi di <code>main</code> dengan versi di pull request, lalu gagal jika ada perubahan yang merusak:</p>
+<pre>$ git show origin/main:docs/warehouse.yaml &gt; old.yaml
+$ cp docs/warehouse.yaml new.yaml
+$ docker run --rm -v "$PWD":/work:ro -w /work \
+    tufin/oasdiff:v1.46.0 breaking --fail-on ERR old.yaml new.yaml
+1 changes: 1 error, 0 warning, 0 info
+error	[response-required-property-removed] at old.yaml
+	in API POST /internal/packages
+		removed the required property `packages/items/weight_grams`
+		from the response with the `200` status</pre>
+<p>Exit code-nya 1, jadi pull request merah. Menambah field <code>fragile</code> lolos dengan exit code 0, karena pembaca lama mengabaikannya.</p>
+<h4>Dua lubang yang tersisa</h4>
+<p><b>Dokumen bisa berbohong.</b> oasdiff hanya membaca file. Kalau kodenya diubah dan filenya lupa diubah, semuanya hijau. <b>Arti bisa berubah tanpa bentuknya berubah.</b> Kami mengganti keterangan "dalam gram" menjadi "dalam kilogram" dan menyisakan nama serta tipenya. oasdiff menjawab <code>No breaking changes to report</code>.</p>
+<p>Keduanya ditutup test kontrak dari <a href="44-pemisahan-layanan.html#k-kontrak">pelajaran 44</a>. Toko sebagai pemakai menulis satu contoh berisi angka sungguhan, <code>contracts/toko-packages.json</code>:</p>
+<pre>{
+  "consumer": "toko",
+  "request": {
+    "method": "POST",
+    "path": "/internal/packages",
+    "body": { "items": [{ "product_id": 1, "quantity": 2 }] }
+  },
+  "response": {
+    "status": 200,
+    "body": { "packages": [{ "weight_grams": 2500 }] }
+  }
+}</pre>
+<p>CI Gudang menjalankannya terhadap aplikasinya sendiri. Terhadap rilis Rabu pagi, hasilnya:</p>
+<pre>✖ toko-packages.json masih dipenuhi
+  +       weight_kg: 2.5
+  -       weight_grams: 2500</pre>
+<p>Contoh berisi angka 2500 juga menangkap jawaban 2,5 dengan nama field lama. Syaratnya, pesanan contohnya tetap: barang dan beratnya harus data test, bukan isi rak hari ini.</p>
+<h3 id="c-ci">Cara yang benar untuk mengubahnya</h3>
+<p>Tim Gudang tetap boleh memakai kilogram. Caranya sudah kamu kenal dari <a href="12-merancang-api.html#k-berubah">pelajaran 12</a>: kirim <code>weight_grams</code> dan <code>weight_kg</code> bersama, pindahkan Toko, lalu hapus yang lama. Atau lebih murah lagi: ubah kilogram menjadi gram di dalam layanan Gudang, dan jangan ubah kontraknya sama sekali. Satuan timbangan adalah urusan Gudang.</p>
+<p><b>Apakah ini cukup?</b> Ya. Cadangan, file kontrak, dan dua pemeriksaan di CI selesai dalam tiga hari kerja satu developer, tanpa server baru. Kasusnya tertutup di sini. Sisa halaman ini menjawab usul Dimas: apa sebenarnya gRPC, apa yang akan ia tangkap, dan apa yang ikut dibeli bersamanya. Kamu akan menemuinya di banyak perusahaan.</p>
+</section>
+
+<section id="konsep"><h2>Konsep: gRPC</h2>
+<p><b>gRPC</b> adalah cara memanggil fungsi di layanan lain lewat jaringan. RPC singkatan dari <i>remote procedure call</i>, panggilan fungsi jarak jauh. Di REST kamu memikirkan benda dan method: <code>POST /internal/packages</code>. Di gRPC kamu memikirkan fungsi: <code>PlanPackages(items)</code>.</p>
+<div class="scroll"><table>
+<tr><th></th><th>REST dengan JSON</th><th>gRPC</th></tr>
+<tr><td>Kontrak</td><td>OpenAPI, boleh tidak ada</td><td>File <code>.proto</code>, wajib ada</td></tr>
+<tr><td>Isi pesan</td><td>Teks, bisa dibaca mata</td><td>Biner, bernama Protocol Buffers</td></tr>
+<tr><td>Jaringan</td><td>HTTP/1.1 atau HTTP/2</td><td>HTTP/2</td></tr>
+<tr><td>Kode pemanggil</td><td>Ditulis sendiri, atau dibuat alat</td><td>Dibuat alat dari kontrak</td></tr>
+<tr><td>Hasil gagal</td><td>Status HTTP: 404, 503</td><td>Status gRPC: <code>NOT_FOUND</code>, <code>UNAVAILABLE</code></td></tr>
+<tr><td>Browser dan <code>curl</code></td><td>Langsung bisa</td><td>Butuh perantara atau alat lain</td></tr>
+</table></div>
+<p>Kami membangun panggilan yang sama dengan gRPC, di samping versi REST-nya. Toko tidak merilisnya; kode ini untuk mengetahui harganya.</p>
+
+<h3 id="k-proto">File <code>.proto</code>: kontrak yang ditulis lebih dulu</h3>
+<p>Kontrak ditulis dalam bahasa kecil yang tidak terikat pada TypeScript, Java, atau Go. Ini <code>proto/warehouse/v1/package.proto</code>:</p>
+<pre>syntax = "proto3";
+
+package warehouse.v1;
+
+service PackageService {
+  // Membagi isi pesanan menjadi paket.
+  // Tidak menyimpan apa pun, jadi aman diulang.
+  rpc PlanPackages(PlanPackagesRequest) returns (PlanPackagesResponse);
+}
+
+message PlanPackagesRequest {
+  repeated Item items = 1;
+}
+
+message PlanPackagesResponse {
+  repeated Package packages = 1;
+}
+
+message Item {
+  int32 product_id = 1;
+  int32 quantity = 2;
+}
+
+message Package {
+  // Gudang yang mengirim.
+  string warehouse = 1;
+  // Berat setelah dibungkus, dalam gram.
+  optional int32 weight_grams = 2;
+  repeated Item items = 3;
+}</pre>
+<div class="scroll"><table>
+<tr><th>Tulisan</th><th>Artinya</th></tr>
+<tr><td><code>package warehouse.v1</code></td><td>Nama lengkapnya <code>warehouse.v1.PackageService</code>. Versi 2 kelak bisa hidup di sampingnya.</td></tr>
+<tr><td><code>service</code> dan <code>rpc</code></td><td>Kumpulan fungsi yang bisa dipanggil, dengan satu pesan masuk dan satu pesan keluar</td></tr>
+<tr><td><code>message</code></td><td>Bentuk data, seperti <code>type</code> di TypeScript</td></tr>
+<tr><td><code>repeated</code></td><td>Daftar. Daftar kosong dan "tidak dikirim" tidak bisa dibedakan.</td></tr>
+<tr><td><code>optional</code></td><td>Penerima bisa tahu apakah nilainya dikirim</td></tr>
+<tr><td><code>= 1</code>, <code>= 2</code></td><td>Nomor field, <b>bukan</b> nilai bawaan</td></tr>
+</table></div>
+<p><code>optional</code> di sini bukan basa-basi. Pada <code>proto3</code>, angka biasa yang tidak dikirim dibaca sebagai 0. Untuk berat paket, nol berarti tagihan kurir tercatat Rp0. Dengan <code>optional</code>, hasilnya <code>undefined</code>, dan kode bisa menolaknya. Panduan resmi menganjurkan <code>optional</code> untuk tipe dasar.</p>
+<p>Tipe yang sering dipakai: <code>int32</code>, <code>int64</code>, <code>bool</code>, <code>string</code>, <code>bytes</code>, <code>double</code>, dan <code>enum</code>. Untuk uang, pakai bilangan bulat rupiah, bukan <code>double</code>.</p>
+
+<h3 id="k-kode">Membuat kode dari kontrak</h3>
+<p>Kamu tidak menulis <code>fetch</code>, alamat, atau <code>JSON.parse</code>. Sebuah alat membaca <code>.proto</code> lalu membuat tipe, pengubah ke biner, dan kerangka server serta client. Kami memakai <b>buf</b> untuk mengatur dan <b>ts-proto</b> untuk menghasilkan TypeScript:</p>
+<pre>$ npm install @grpc/grpc-js@1.14.7 @bufbuild/protobuf
+$ npm install --save-dev @bufbuild/buf@1.76.0 ts-proto@2.25.7</pre>
+<p><code>buf.yaml</code> menyebut letak kontrak dan aturan pemeriksaannya:</p>
+<pre>version: v2
+modules:
+  - path: proto
+lint:
+  use:
+    - STANDARD
+breaking:
+  use:
+    - FILE</pre><p><code>buf.gen.yaml</code> menyebut kode apa yang dibuat:</p>
+<pre>version: v2
+plugins:
+  - local: protoc-gen-ts_proto
+    out: generated
+    opt:
+      - outputServices=grpc-js
+      - importSuffix=.ts
+      - esModuleInterop=true
+      - enumsAsLiterals=true</pre>
+<pre>$ npx buf lint
+$ npx buf generate</pre>
+<p>Keduanya diam jika berhasil. <code>generated/warehouse/v1/package.ts</code> berisi 460 baris, dan yang terasa berguna adalah ini:</p>
+<pre>export interface Package {
+  /** Gudang yang mengirim. */
+  warehouse: string;
+  /** Berat setelah dibungkus, dalam gram. */
+  weightGrams?: number | undefined;
+  items: Item[];
+}</pre>
+<p><code>weight_grams</code> menjadi <code>weightGrams</code>, mengikuti kebiasaan TypeScript. Baris <code>enumsAsLiterals=true</code> diperlukan karena Node.js yang menjalankan TypeScript langsung tidak menerima kata kunci <code>enum</code>. File hasil ini tidak pernah diubah dengan tangan.</p>
+<h4>Server di layanan Gudang</h4>
+<p>Aturan membagi paket tetap di fungsi biasa, <code>planPackages</code> di <code>plan.ts</code>, yang juga dipakai versi REST. Fungsi itu melempar <code>UnknownItemError</code> untuk barang tak dikenal dan <code>NotOnShelfError</code> untuk rak kosong. Server gRPC hanya menerjemahkan masuk dan keluar:</p>
+<pre>import { type handleUnaryCall, Server, ServerCredentials, status }
+  from "@grpc/grpc-js";
+import {
+  PackageServiceService, type PackageServiceServer,
+  type PlanPackagesRequest, type PlanPackagesResponse,
+} from "../../../generated/warehouse/v1/package.ts";
+import { requireCaller } from "./access.ts";
+import { NotOnShelfError, planPackages, UnknownItemError }
+  from "./plan.ts";
+
+const answerPlanPackages:
+  handleUnaryCall&lt;PlanPackagesRequest, PlanPackagesResponse&gt; =
+  (call, callback) =&gt; {
+    try {
+      requireCaller(call.metadata);
+      const { items } = call.request;
+      if (items.length === 0 || items.some((item) =&gt; item.quantity &lt; 1)) {
+        throw { code: status.INVALID_ARGUMENT,
+          details: "Isi pesanan kosong atau jumlahnya salah" };
+      }
+      callback(null, { packages: planPackages(items) });
+    } catch (error) {
+      callback(toStatus(error));
+    }
+  };
+
+function toStatus(error: any) {
+  if (typeof error?.code === "number") return error;
+  if (error instanceof UnknownItemError) {
+    return { code: status.NOT_FOUND, details: error.message };
+  }
+  if (error instanceof NotOnShelfError) {
+    return { code: status.FAILED_PRECONDITION, details: error.message };
+  }
+  console.error(error);
+  return { code: status.INTERNAL, details: "Terjadi gangguan" };
+}
+
+const service: PackageServiceServer = {
+  planPackages: answerPlanPackages,
+};
+const server = new Server();
+server.addService(PackageServiceService, service);
+server.bindAsync("0.0.0.0:50051", ServerCredentials.createInsecure(),
+  (error) =&gt; {
+    if (error) throw error;
+    console.log("gudang siap di 50051");
+  });
+process.on("SIGTERM", () =&gt; {
+  // Terima yang sedang berjalan sampai selesai, tolak yang baru.
+  server.tryShutdown(() =&gt; process.exit(0));
+});</pre>
+<p>Isi yang dibuat alat hanya memastikan <b>bentuk</b>. Jumlah 0 tetap harus kamu tolak sendiri.</p>
+<p>Siapa yang memanggil juga harus diperiksa. Di gRPC, padanan header bernama <b>metadata</b>. Ini <code>access.ts</code>:</p>
+<pre>import { type Metadata, status } from "@grpc/grpc-js";
+
+// Melempar status jika kunci layanannya salah.
+export function requireCaller(metadata: Metadata) {
+  const [key] = metadata.get("authorization");
+  if (key !== `Bearer ${process.env.SHOP_KEY}`) {
+    throw { code: status.UNAUTHENTICATED, details: "Kunci layanan salah" };
+  }
+}</pre>
+<h4>Client di Toko</h4>
+<pre>import { credentials, Metadata } from "@grpc/grpc-js";
+import {
+  type Item, PackageServiceClient, type PlanPackagesResponse,
+} from "../../generated/warehouse/v1/package.ts";
+
+// Satu client untuk seluruh aplikasi, bukan satu per panggilan.
+const client = new PackageServiceClient(
+  process.env.WAREHOUSE_GRPC ?? "localhost:50051",
+  credentials.createInsecure());
+
+export function planPackages(items: Item[]) {
+  const metadata = new Metadata();
+  metadata.set("authorization", `Bearer ${process.env.SHOP_KEY}`);
+  return new Promise&lt;PlanPackagesResponse&gt;((resolve, reject) =&gt; {
+    client.planPackages(
+      { items }, metadata, { deadline: Date.now() + 500 },
+      (error, response) =&gt; error ? reject(error) : resolve(response));
+  });
+}
+
+export async function askWarehouse(items: Item[]) {
+  const { packages } = await planPackages(items);
+  const weights = packages.map((item) =&gt; item.weightGrams ?? 0);
+  if (weights.length === 0 || weights.some((grams) =&gt; grams &lt;= 0)) {
+    throw new Error("Gudang tidak mengirim berat paket");
+  }
+  return weights;
+}</pre>
+<p><code>askWarehouse</code> ini bisa menggantikan versi <code>fetch</code> di <code>packages.ts</code>, dan jawaban cadangannya tetap berlaku. Perhatikan pemeriksaan di bagian akhir: gRPC tidak menghapus kebutuhannya.</p>
+<pre>{"packages":[
+  {"warehouse":"utama","weightGrams":2500,
+   "items":[{"productId":1,"quantity":2}]},
+  {"warehouse":"kedua","weightGrams":2200,
+   "items":[{"productId":4,"quantity":1}]}]}</pre>
+<p class="note"><b><code>createInsecure</code></b>: tanpa enkripsi. Ini hanya boleh di jaringan pribadi antarserver, seperti sambungan ke PostgreSQL di <a href="27-load-balancer.html#k-susunan">pelajaran 27</a>. Lewat internet, pakai <code>createSsl</code> dengan TLS, karena kunci layanan ikut terkirim di setiap panggilan.</p>
+
+<h3 id="k-nomor">Protocol Buffers: yang dikirim adalah nomor, bukan nama</h3>
+<p><b>Protocol Buffers</b>, sering disingkat protobuf, mengubah pesan menjadi deretan byte. Ini paket pertama tadi, dalam 16 byte:</p>
+<pre>0a 05 75 74 61 6d 61   10 c4 13   1a 04 08 01 10 02</pre>
+<div class="scroll"><table>
+<tr><th>Byte</th><th>Dibaca sebagai</th></tr>
+<tr><td><code>0a 05</code></td><td>Field <b>1</b>, berupa isi sepanjang 5 byte</td></tr>
+<tr><td><code>75 74 61 6d 61</code></td><td><code>utama</code></td></tr>
+<tr><td><code>10</code></td><td>Field <b>2</b>, berupa bilangan bulat</td></tr>
+<tr><td><code>c4 13</code></td><td>2500</td></tr>
+<tr><td><code>1a 04</code></td><td>Field <b>3</b>, berupa isi sepanjang 4 byte: satu <code>Item</code></td></tr>
+<tr><td><code>08 01 10 02</code></td><td>Di dalamnya, field 1 = 1 dan field 2 = 2</td></tr>
+</table></div>
+<p>Kata <code>weight_grams</code> tidak ada di sana. Yang ada hanya angka 2 dan jenisnya. Tanpa file <code>.proto</code>, penerima tidak tahu bahwa 2500 itu berat, apalagi gram. Dari sini lahir semua aturan perubahan di bagian berikutnya.</p>
+<p>Seluruh jawaban dua paket menjadi 36 byte, sedangkan JSON-nya 178 byte. Apakah itu membuatnya lebih cepat? Dalam uji kami, satu panggilan bernilai tengah 0,20-0,23 ms dengan gRPC dan 0,17-0,20 ms dengan REST. Untuk pesan sekecil ini, "gRPC lebih cepat" tidak terbukti. Ukuran baru terasa pada pesan besar atau lalu lintas yang sangat ramai, dan itu pun harus diukur.</p>
+<p class="note"><b>Asal angka</b>: satu laptop, Node.js 24, kedua layanan di mesin yang sama, tiga putaran berisi 2.000 panggilan berurutan.</p>
+
+<h3 id="k-aman">Perubahan yang aman dan yang merusak</h3>
+<p>Kami menulis pesan dengan kontrak baru, lalu membacanya dengan kode yang dibuat dari kontrak lama. Itulah yang terjadi saat Gudang dirilis lebih dulu daripada Toko:</p>
+<div class="scroll"><table>
+<tr><th>Perubahan oleh Gudang</th><th>Toko lama membaca berat</th><th>Putusan</th></tr>
+<tr><td>Menambah <code>bool fragile = 4</code></td><td>2500</td><td>Aman. Nomor yang tak dikenal dilewati.</td></tr>
+<tr><td>Mengganti nama: <code>weight = 2</code></td><td>2500</td><td>Byte-nya sama persis. Toko yang berjalan tidak rusak, tetapi kodenya harus disesuaikan saat dibuat ulang.</td></tr>
+<tr><td>Mengubah tipe: <code>double weight_grams = 2</code></td><td>tidak ada</td><td>Merusak</td></tr>
+<tr><td>Menghapus nomor 2, menambah <code>double weight_kg = 4</code></td><td>tidak ada</td><td>Merusak</td></tr>
+<tr><td>Memakai ulang nomor: <code>int32 shelf_number = 2</code>, isinya rak 7</td><td><b>7</b></td><td>Paling berbahaya: tanpa error, dan salah</td></tr>
+<tr><td>Nama dan tipe tetap, isinya menjadi kilogram</td><td>angka yang salah</td><td>Merusak, dan tidak terlihat alat mana pun</td></tr>
+</table></div>
+<p>"Tidak ada" berarti <code>undefined</code>, karena kita menulis <code>optional</code>. Tanpa kata itu, kami mendapat <b>0</b>, yaitu paket tanpa berat.</p>
+<p>Jadi jawaban untuk Dimas mulai terlihat. Gudang mengubah gram menjadi kilogram, dari bilangan bulat menjadi pecahan. <b>gRPC sendiri tidak menghentikannya.</b> Pesannya tetap terkirim, dan beratnya hilang di sisi Toko.</p>
+<h4>Aturan nomor field</h4>
+<ul>
+<li><b>Jangan pernah mengubah atau memakai ulang nomor.</b> Nomor adalah identitas field untuk selamanya.</li>
+<li><b>Field yang dihapus dicadangkan</b>, supaya tidak ada yang memakainya lagi dua tahun kemudian:
+<pre>message Package {
+  reserved 2;
+  reserved "weight_grams";
+  string warehouse = 1;
+  repeated Item items = 3;
+  optional double weight_kg = 4;
+}</pre>
+<code>reserved</code> mencegah nomor dipakai ulang. Ia <b>tidak</b> menolong pembaca lama, jadi hapus hanya setelah semua pemakai pindah.</li>
+<li><b>Nomor 1 sampai 15 untuk yang selalu dikirim</b>, karena penandanya hanya satu byte.</li>
+<li><b>Nilai pertama <code>enum</code> adalah 0 dan berarti "tidak diisi"</b>, misalnya <code>PICKING_STATUS_UNSPECIFIED = 0</code>. Kode juga harus siap menerima nilai baru yang belum dikenalnya.</li>
+<li><b>Perubahan besar mendapat versi baru</b>: <code>warehouse.v2</code> di samping <code>warehouse.v1</code>, sampai pemakai terakhir pindah.</li>
+</ul>
+
+<h3 id="k-jenis">Empat jenis panggilan</h3>
+<p>Karena HTTP/2 bisa mengirim banyak potongan dalam satu permintaan, sebuah <code>rpc</code> tidak harus satu tanya satu jawab. Kata <code>stream</code> menandai sisi yang mengirim berkali-kali. Ini isi <code>picking.proto</code>, tanpa bentuk pesannya:</p>
+<pre>service PickingService {
+  // Satu permintaan, banyak jawaban.
+  rpc WatchOrder(WatchOrderRequest)
+    returns (stream WatchOrderResponse);
+  // Banyak kiriman, satu jawaban.
+  rpc UploadCounts(stream UploadCountsRequest)
+    returns (UploadCountsResponse);
+  // Kedua pihak mengirim kapan saja.
+  rpc CheckScans(stream CheckScansRequest)
+    returns (stream CheckScansResponse);
+}
+
+message WatchOrderRequest {
+  optional int64 order_id = 1;
+}</pre>
+<div class="scroll"><table>
+<tr><th>Jenis</th><th>Bentuk</th><th>Contoh di Gudang</th></tr>
+<tr><td><b>Unary</b></td><td>Satu tanya, satu jawab</td><td><code>PlanPackages</code>. Sebagian besar panggilan cukup dengan ini.</td></tr>
+<tr><td><b>Server streaming</b></td><td>Satu tanya, banyak jawab</td><td>Mengikuti status satu pesanan: dibuka, diambil, diserahkan</td></tr>
+<tr><td><b>Client streaming</b></td><td>Banyak kiriman, satu jawab</td><td>Tablet mengirim 500 hasil hitung rak, lalu menerima "500 tersimpan"</td></tr>
+<tr><td><b>Dua arah</b> (bidirectional)</td><td>Keduanya mengirim kapan saja</td><td>Setiap barang yang dipindai langsung dijawab benar atau salah</td></tr>
+</table></div>
+<p>Di server, yang datang berkali-kali dibaca seperti daftar, dan jawaban berkali-kali dikirim dengan <code>call.write</code>:</p>
+<pre>const uploadCounts:
+  handleClientStreamingCall&lt;UploadCountsRequest, UploadCountsResponse&gt; =
+  async (call, callback) =&gt; {
+    let saved = 0;
+    for await (const count of call) {
+      if (count.onHand &gt;= 0) saved += 1; // simpan ke database
+    }
+    callback(null, { saved });
+  };
+
+const checkScans:
+  handleBidiStreamingCall&lt;CheckScansRequest, CheckScansResponse&gt; =
+  (call) =&gt; {
+    call.on("data", ({ barcode }: CheckScansRequest) =&gt; {
+      call.write({ barcode, belongs: barcode !== "0004" });
+    });
+    call.on("end", () =&gt; call.end());
+  };</pre>
+<p>Hasil uji kami dari client, berurutan untuk tiga jenis yang memakai <code>stream</code>:</p>
+<pre>status 1 PICKING_STATUS_OPEN
+status 2 PICKING_STATUS_PICKED
+status 3 PICKING_STATUS_HANDED_OVER
+null { saved: 500 }
+0001 benar
+0004 bukan pesanan ini
+0001 benar</pre>
+<p>Satu jebakan yang kami alami: versi pertama <code>checkScans</code> juga memakai <code>for await</code>. Di Node.js, perulangan itu menutup alirannya begitu selesai membaca, sehingga jawaban terakhir kadang hilang dan client menunggu terus. Untuk panggilan dua arah, pakai <code>data</code> dan <code>end</code> seperti di atas.</p>
+<p>Aliran yang lama terbuka membawa pekerjaan sendiri: harus disambung ulang setelah putus, terputus saat rilis, dan yang terlewat harus dikejar. Mulailah dengan unary. Tambahkan <code>stream</code> hanya kalau datanya memang datang sedikit demi sedikit.</p>
+
+<h3 id="k-http2">HTTP/2: banyak panggilan di satu koneksi</h3>
+<p>Di HTTP/1.1, satu koneksi mengerjakan satu permintaan pada satu waktu. Sepuluh panggilan bersamaan membutuhkan sepuluh koneksi, atau mengantre. <b>HTTP/2</b> memotong pesan menjadi bagian kecil bernomor, sehingga banyak panggilan berjalan bersamaan di <b>satu</b> koneksi. Setiap panggilan disebut <i>stream</i>.</p>
+<p>gRPC bergantung pada tiga kemampuannya:</p>
+<ul>
+<li><b>Berbagi koneksi.</b> Karena itu client dibuat sekali untuk seluruh aplikasi, bukan per panggilan.</li>
+<li><b>Kedua pihak bisa mengirim bersamaan.</b> Ini dasar panggilan dua arah.</li>
+<li><b>Trailer</b>, yaitu header yang dikirim <b>setelah</b> isi. Status gRPC ada di sana, karena server baru tahu hasilnya setelah selesai mengirim.</li>
+</ul>
+<p>REST juga bisa memakai HTTP/2, jadi ini bukan kelebihan gRPC saja. Akibat koneksi yang sedikit dan berumur panjang muncul lagi saat membagi beban.</p>
+
+<h3 id="k-deadline">Deadline: batas waktu yang ikut dikirim</h3>
+<p><b>Deadline</b> adalah saat ketika pemanggil berhenti menunggu. Bawaannya tidak ada batas, jadi panggilan tanpa deadline bisa menunggu selamanya. Memilih angkanya sama seperti <a href="33-timeout-dan-retry.html#k-timeout">timeout di pelajaran 33</a>. Bedanya, deadline ikut dikirim, sehingga server tahu kapan jawabannya tidak lagi berguna.</p>
+<p>Kami membuat Gudang bekerja 800 ms untuk panggilan berbatas 500 ms:</p>
+<pre>pemanggil: DEADLINE_EXCEEDED ... 501 ms
+  server: selesai, dibatalkan = true</pre>
+<p>Server <b>tetap bekerja sampai selesai</b>. gRPC hanya menandai panggilannya batal. Kodemu yang harus berhenti, misalnya dengan memeriksa <code>call.cancelled</code> sebelum query berikutnya. Untuk panggilan yang mengubah data, <code>DEADLINE_EXCEEDED</code> berarti "tidak diketahui", bukan "gagal".</p>
+<p>Kalau Gudang memanggil layanan lain lagi, sisa waktunya perlu diteruskan. Di Node.js, itu terjadi hanya jika diminta dengan <code>{ parent: call }</code>:</p>
+<div class="scroll"><table>
+<tr><th>Layanan kedua (uji kami)</th><th>Sisa waktu yang dilihatnya</th><th>Tahu pemanggil pertama sudah pergi?</th></tr>
+<tr><td>Dipanggil tanpa <code>parent</code></td><td>Tak terbatas</td><td>Tidak. Ia bekerja sampai selesai.</td></tr>
+<tr><td>Dipanggil dengan <code>parent</code></td><td>380 ms</td><td>Ya, panggilannya ditandai batal</td></tr>
+</table></div>
+
+<h3 id="k-status">Status error: daftar kode milik gRPC</h3>
+<p>gRPC punya 17 status sendiri. Yang paling sering kamu temui:</p>
+<div class="scroll"><table>
+<tr><th>Status</th><th>Nomor</th><th>Artinya</th><th>Mirip dengan</th></tr>
+<tr><td><code>OK</code></td><td>0</td><td>Berhasil</td><td>200</td></tr>
+<tr><td><code>INVALID_ARGUMENT</code></td><td>3</td><td>Isi permintaan salah, kapan pun dikirim</td><td>400</td></tr>
+<tr><td><code>DEADLINE_EXCEEDED</code></td><td>4</td><td>Waktunya habis, hasilnya mungkin tidak diketahui</td><td>504</td></tr>
+<tr><td><code>NOT_FOUND</code></td><td>5</td><td>Yang diminta tidak ada</td><td>404</td></tr>
+<tr><td><code>PERMISSION_DENIED</code></td><td>7</td><td>Dikenal, tetapi tidak boleh</td><td>403</td></tr>
+<tr><td><code>FAILED_PRECONDITION</code></td><td>9</td><td>Permintaannya benar, keadaannya belum memungkinkan</td><td>409</td></tr>
+<tr><td><code>UNIMPLEMENTED</code></td><td>12</td><td>Fungsi itu tidak ada di server ini, misalnya server masih versi lama</td><td>501</td></tr>
+<tr><td><code>INTERNAL</code></td><td>13</td><td>Kesalahan di server</td><td>500</td></tr>
+<tr><td><code>UNAVAILABLE</code></td><td>14</td><td>Server tidak bisa dihubungi atau sedang berhenti</td><td>503</td></tr>
+<tr><td><code>UNAUTHENTICATED</code></td><td>16</td><td>Pemanggil tidak dikenal</td><td>401</td></tr>
+</table></div>
+<p>Hasil uji kami dari client:</p>
+<pre>3 INVALID_ARGUMENT Isi pesanan kosong atau jumlahnya salah
+5 NOT_FOUND Barang 9 tidak dikenal
+9 FAILED_PRECONDITION Barang 1 tidak ada di rak
+16 UNAUTHENTICATED Kunci layanan salah
+14 UNAVAILABLE No connection established. Last error: ...</pre>
+<p>Kode program memeriksa <code>error.code</code>, bukan kalimat di <code>error.details</code>. Sama seperti <code>code</code> di <a href="12-merancang-api.html#k-error">format error pelajaran 12</a>. Error yang tak terduga diubah menjadi <code>INTERNAL</code> dengan kalimat umum, dan rinciannya hanya masuk log.</p>
+<p>Mana yang boleh diulang? <code>UNAVAILABLE</code> untuk panggilan yang tidak mengubah data, seperti <code>PlanPackages</code>. <code>INVALID_ARGUMENT</code> tidak akan pernah berhasil diulang. Aturan jeda dan batasnya tetap dari <a href="33-timeout-dan-retry.html#k-ulang">pelajaran 33</a>.</p>
+<h4>Status HTTP-nya tetap 200</h4>
+<p>Beginilah jawaban untuk barang yang tidak dikenal, dilihat dari luar:</p>
+<pre>HTTP/2 200
+grpc-status: 5
+grpc-message: Barang%209%20tidak%20dikenal
+content-type: application/grpc+proto</pre>
+<div class="quote"><b>Bayu <span>DevOps</span></b>Grafik error saya menghitung 5xx dari server depan. Dengan gRPC, semuanya akan tampak hijau. Yang harus dihitung adalah <code>grpc-status</code>, per nama fungsi.</div>
+
+<h3 id="k-beban">Load balancing: satu koneksi panjang, satu server sibuk</h3>
+<p>Bayu ingin dua server Gudang, seperti dua aplikasi di <a href="27-load-balancer.html">pelajaran 27</a>. Load balancer yang hanya membagi <b>koneksi</b> tidak menolong: client gRPC membuka satu koneksi, lalu mengirim semua panggilan ke sana. Kami menjalankan dua server dengan satu nama DNS dan mengirim 300 panggilan:</p>
+<div class="scroll"><table>
+<tr><th>Cara (uji kami)</th><th>Server 1</th><th>Server 2</th></tr>
+<tr><td>Bawaan, <code>pick_first</code>: pakai alamat pertama yang tersambung</td><td>300</td><td>0</td></tr>
+<tr><td>Dibagi client, <code>round_robin</code></td><td>151</td><td>149</td></tr>
+<tr><td>Dibagi Caddy, yang membaca setiap panggilan</td><td>150</td><td>150</td></tr>
+</table></div>
+<p>Dua jalan keluarnya:</p>
+<p><b>Client yang membagi.</b> DNS memberi semua alamat, dan client membuka koneksi ke setiap server. Tidak ada perantara, tetapi setiap pemanggil harus diatur:</p>
+<pre>const client = new PackageServiceClient(
+  "dns:///gudang:50051",
+  credentials.createInsecure(),
+  { "grpc.service_config": JSON.stringify({
+      loadBalancingConfig: [{ round_robin: {} }] }) });</pre>
+<p><b>Perantara yang mengerti HTTP/2.</b> Load balancer ini membagi per panggilan, bukan per koneksi. Di Caddy, <code>h2c</code> berarti HTTP/2 tanpa enkripsi:</p>
+<pre>{
+	servers {
+		protocols h1 h2c
+	}
+}
+http://:8080 {
+	reverse_proxy h2c://gudang-1:50051 h2c://gudang-2:50051 {
+		lb_policy round_robin
+	}
+}</pre>
+<h4>Server ketiga yang tidak kebagian</h4>
+<p>Dengan <code>round_robin</code>, kami menambah server ketiga saat client sedang berjalan. Selama 45 detik pengamatan, server itu tidak menerima satu panggilan pun. Client sudah punya koneksi yang sehat, jadi tidak ada alasan untuk melihat DNS lagi. Penawarnya: server menutup koneksi yang terlalu tua dengan rapi, supaya client menyambung ulang:</p>
+<pre>const server = new Server({
+  "grpc.max_connection_age_ms": 300_000,
+  "grpc.max_connection_age_grace_ms": 5_000,
+});</pre>
+<p>Dengan umur 10 detik di uji kami, server ketiga mendapat sepertiga panggilan sekitar setengah menit setelah menyala, dan tidak ada panggilan yang gagal. Di production, beberapa menit sudah cukup.</p>
+
+<h3 id="k-browser">Browser tidak bisa memanggil gRPC langsung</h3>
+<p>Halaman checkout tidak bisa memanggil <code>PlanPackages</code> dengan <code>fetch</code>. JavaScript di browser tidak bisa memaksa HTTP/2 dan tidak bisa mengatur potongan pesannya, padahal gRPC membutuhkannya. Pilihannya:</p>
+<ul>
+<li><b>REST di pintu depan, gRPC di dalam.</b> Browser dan aplikasi HP tetap memanggil API Toko, dan Toko yang memanggil Gudang. Ini yang paling umum dan paling sederhana.</li>
+<li><b>gRPC-Web</b>: bentuk khusus yang bisa dikirim browser. Perlu penerjemah di depan server, misalnya Envoy, dan tidak mendukung panggilan dua arah.</li>
+<li><b>Gateway</b>: alat yang membuat alamat REST dari <code>.proto</code>, untuk pemakai yang hanya mengerti JSON.</li>
+</ul>
+<p>Hal yang sama berlaku untuk mitra di luar perusahaan. Meminta sistem kurir memakai gRPC berarti meminta mereka memasang alat baru.</p>
+
+<h3 id="k-debug">Debugging: saat isinya tidak bisa dibaca mata</h3>
+<p>Kebiasaan lama berhenti bekerja. <code>curl</code> biasa ke port gRPC hanya menjawab <code>Received HTTP/0.9 when not allowed</code>, dan isi pesannya biner. Yang menggantikannya:</p>
+<p><b>grpcurl</b> adalah <code>curl</code> untuk gRPC. Beri file <code>.proto</code>-nya, lalu tulis JSON. Kami menyimpan kuncinya di environment variable <code>SHOP_KEY</code>. <code>localhost</code> di container tidak sama dengan laptopmu; di macOS dan Windows pakai <code>host.docker.internal</code>, atau pasang <code>grpcurl</code> langsung:</p>
+<pre>$ grpcurl -plaintext -import-path proto \
+    -proto warehouse/v1/package.proto \
+    -H "authorization: Bearer $SHOP_KEY" \
+    -d '{"items":[{"product_id":9,"quantity":1}]}' \
+    localhost:50051 warehouse.v1.PackageService/PlanPackages
+ERROR:
+  Code: NotFound
+  Message: Barang 9 tidak dikenal</pre>
+<p>Salah mengetik nama field langsung ditolak: <code>message type warehouse.v1.Item has no known field named quantiti</code>. JSON biasa akan diam saja.</p>
+<ul>
+<li><b>Reflection</b>: server menceritakan kontraknya sendiri, sehingga <code>grpcurl</code> tidak butuh file <code>.proto</code>. Coba dulu librarynya. Dalam uji kami, <code>@grpc/reflection</code> 1.0.4 gagal menceritakan layanan health check, sedangkan cara dengan file <code>.proto</code> berhasil. Kalau dipakai, nyalakan di staging. Di production, pertimbangkan siapa yang bisa mencapainya.</li>
+<li><b>Log library</b>: <code>GRPC_VERBOSITY=DEBUG GRPC_TRACE=channel,subchannel</code> menampilkan alamat yang dicoba dan status koneksi. Pakai sebentar saja, karena sangat ramai.</li>
+<li><b>Health check</b>: gRPC punya bentuk bakunya, <code>grpc.health.v1.Health/Check</code>, yang menjawab <code>SERVING</code>. Ini pengganti alamat <code>/ready</code>.</li>
+<li><b>Log milik sendiri</b>: catat nama fungsi, status gRPC, lama, dan <code>trace_id</code>. Jangan mencatat seluruh pesan, karena bisa memuat data pribadi.</li>
+</ul>
+<p>Untuk mengikuti satu pesanan melewati Toko dan Gudang, titipkan <code>traceparent</code> di metadata, sama seperti di header HTTP pada <a href="44-pemisahan-layanan.html#k-trace">pelajaran 44</a>.</p>
+
+<h3 id="k-ci">Memeriksa kontrak di CI</h3>
+<p>Inilah pengaman yang sebenarnya, dan padanan oasdiff untuk <code>.proto</code>. Perintahnya membandingkan kontrak di pull request dengan <code>main</code>:</p>
+<pre>$ npx buf breaking --against '.git#branch=main'
+proto/warehouse/v1/package.proto:28:3:Field "2" with name "weight_kg"
+  on message "Package" changed option "json_name" ...
+proto/warehouse/v1/package.proto:28:12:Field "2" with name "weight_kg"
+  on message "Package" changed type from "int32" to "double".
+proto/warehouse/v1/package.proto:28:19:Field "2" on message "Package"
+  changed name from "weight_grams" to "weight_kg".
+$ echo $?
+100</pre>
+<p>Perubahan Rabu pagi akan ditolak di sini. Tetapi seberapa ketat pemeriksaannya bergantung pada aturan yang dipilih. Kami mencoba perubahan yang sama dengan tiga tingkat:</p>
+<div class="scroll"><table>
+<tr><th>Perubahan</th><th><code>FILE</code></th><th><code>WIRE_JSON</code></th><th><code>WIRE</code></th></tr>
+<tr><td>Menambah field</td><td>lulus</td><td>lulus</td><td>lulus</td></tr>
+<tr><td>Mengganti nama</td><td>ditolak</td><td>ditolak</td><td>lulus</td></tr>
+<tr><td>Mengubah tipe</td><td>ditolak</td><td>ditolak</td><td>ditolak</td></tr>
+<tr><td>Memakai ulang nomor untuk arti lain, tipe sama</td><td>ditolak</td><td>ditolak</td><td><b>lulus</b></td></tr>
+<tr><td>Menghapus dengan <code>reserved</code></td><td>ditolak</td><td><b>lulus</b></td><td><b>lulus</b></td></tr>
+<tr><td>Mengubah gram menjadi kilogram di keterangan saja</td><td><b>lulus</b></td><td><b>lulus</b></td><td><b>lulus</b></td></tr>
+</table></div>
+<p><code>FILE</code> paling ketat dan menjadi bawaan. Pakai itu. "Lulus" di tingkat yang longgar tidak berarti pemakai lama selamat: menghapus dengan <code>reserved</code> tetap membuat Toko kehilangan berat paket. Baris terakhir tidak ditangkap siapa pun, jadi contoh berisi angka dari pemakai masih dibutuhkan.</p>
+<p>Kode hasil juga harus sejalan dengan kontraknya. Kami menyimpannya di Git, lalu CI membuat ulang dan memastikan tidak ada yang berbeda:</p>
+<pre>$ npx buf lint
+$ npx buf breaking --against '.git#branch=main'
+$ npx buf generate
+$ git diff --exit-code -- generated</pre>
+<p>Kalau <code>.proto</code> diubah dan kodenya lupa dibuat ulang, baris terakhir gagal. Di pipeline, langkah <code>checkout</code> perlu <code>fetch-depth: 0</code> dan pembandingnya <code>'.git#branch=origin/main'</code>, karena bawaannya hanya mengambil satu commit. Setelah itu <code>tsc</code> menunjukkan semua kode yang masih memakai nama lama:</p>
+<pre>src/ordering/packages-grpc.ts(23,47): error TS2339: Property
+'weightGrams' does not exist on type 'Package'.</pre>
+<p>Itu hanya mungkin karena kedua layanan berada di satu repo. Kalau repo-nya terpisah, Toko baru tahu saat mengambil kontrak yang baru.</p>
+<div class="quote"><b>Sari <span>System Analyst</span></b>Jadi yang menghentikan Rabu pagi bukan gRPC, tetapi pemeriksaan yang berjalan sebelum digabung. Dan itu bisa kita punya minggu ini juga, tanpa mengganti apa pun.</div>
+
+<h3 id="k-kapan">Kapan REST cukup, dan kapan gRPC layak?</h3>
+<div class="scroll"><table>
+<tr><th>REST cukup jika</th><th>gRPC mulai layak jika</th></tr>
+<tr><td>Pemakainya browser, aplikasi HP, atau mitra luar</td><td>Pemakainya hanya layanan milik sendiri</td></tr>
+<tr><td>Hanya beberapa pasang layanan yang saling memanggil</td><td>Belasan layanan saling memanggil, dengan banyak pemilik</td></tr>
+<tr><td>Semua layanan memakai satu bahasa</td><td>Beberapa bahasa, dan client-nya terus ditulis ulang dengan tangan</td></tr>
+<tr><td>Satu tanya, satu jawab</td><td>Butuh aliran data dua arah antarlayanan</td></tr>
+<tr><td>Ukuran pesan bukan masalah yang terukur</td><td>Pesan besar atau sangat sering, dan pengukuran menunjukkan JSON menjadi beban</td></tr>
+</table></div>
+<p>Yang ikut dibeli: alat pembuat kode, grpcurl, pembagian beban per panggilan, grafik menurut <code>grpc-status</code>, dan waktu belajar setiap orang yang menjaganya. Kalau gRPC dipilih, REST biasanya tetap ada di pintu depan, jadi tim merawat keduanya.</p>
+
+<h3 id="k-latihan">Coba sendiri: rusakkan sebuah kontrak</h3>
+<p>Bagian ini boleh dilewati. Kamu akan mengubah kontrak dengan dua cara, lalu membaca pesan baru memakai kontrak lama. Kamu hanya membutuhkan Docker dan internet, tanpa menulis program.</p>
+<pre>mkdir latihan-kontrak &amp;&amp; cd latihan-kontrak
+mkdir -p lama/warehouse/v1</pre>
+<p>Kalau muncul <code>File exists</code>, foldernya sudah ada dan tidak ada yang berubah. Pakai nama lain. Setelah berhasil, buat <code>lama/warehouse/v1/package.proto</code>:</p>
+<pre>syntax = "proto3";
+
+package warehouse.v1;
+
+message Package {
+  string warehouse = 1;
+  optional int32 weight_grams = 2;
+}</pre>
+<p>Salin menjadi versi baru, lalu bandingkan:</p>
+<pre>cp -r lama baru
+docker run --rm -v "$PWD":/work:ro -w /work \
+  bufbuild/buf:1.76.0 breaking baru --against lama</pre>
+<p>Belum ada yang berubah, jadi setelah image terunduh tidak ada hasil apa pun.</p>
+<p><b>Percobaan 1: ganti nama.</b> Di file yang ada di folder <code>baru</code>, ubah <code>weight_grams</code> menjadi <code>weight_gross</code>. Buat <code>pesan.json</code>:</p>
+<pre>{"warehouse":"utama","weightGross":2500}</pre>
+<p>Tulis pesannya dengan kontrak baru, lalu baca dengan kontrak lama. Tanda <code>&gt;</code> menyimpan hasil pertama ke <code>pesan.binpb</code>:</p>
+<pre>docker run --rm -v "$PWD":/work:ro -w /work \
+  bufbuild/buf:1.76.0 convert baru --type warehouse.v1.Package \
+  --from pesan.json --to -#format=binpb &gt; pesan.binpb
+docker run --rm -v "$PWD":/work:ro -w /work \
+  bufbuild/buf:1.76.0 convert lama --type warehouse.v1.Package \
+  --from pesan.binpb --to -#format=json</pre>
+<p>Hasilnya:</p>
+<pre>{"warehouse":"utama","weightGrams":2500}</pre>
+<p>Pembaca lama tidak terganggu, karena nomornya sama.</p>
+<p><b>Percobaan 2: ganti tipe.</b> Di folder <code>baru</code>, ubah barisnya menjadi <code>optional double weight_kg = 2;</code> dan isi <code>pesan.json</code> menjadi:</p>
+<pre>{"warehouse":"utama","weightKg":2.5}</pre>
+<p>Jalankan lagi dua perintah <code>convert</code> tadi. Hasilnya:</p>
+<pre>{"warehouse":"utama"}</pre>
+<p>Beratnya hilang tanpa error. Sekarang tanyakan ke pemeriksa, dengan perintah <code>breaking</code> yang sama seperti di awal:</p>
+<pre>baru/warehouse/v1/package.proto:7:3:Field "2" with name "weight_kg" on message "Package" changed option "json_name" from "weightGrams" to "weightKg".
+baru/warehouse/v1/package.proto:7:12:Field "2" with name "weight_kg" on message "Package" changed type from "int32" to "double".
+baru/warehouse/v1/package.proto:7:19:Field "2" on message "Package" changed name from "weight_grams" to "weight_kg".</pre>
+<p>Itulah yang seharusnya dilihat Tim Gudang sebelum menggabungkan perubahannya.</p>
+<p><b>Kalau hasilmu berbeda:</b></p>
+<ul>
+<li><b>Pesan tentang field yang tidak dikenal:</b> nama di <code>pesan.json</code> tidak cocok dengan kontrak baru. <code>weight_kg</code> ditulis <code>weightKg</code>.</li>
+<li><b>Percobaan 2 masih menampilkan berat:</b> filenya belum disimpan, atau yang kamu ubah ada di folder <code>lama</code>.</li>
+<li><b>Tidak ada hasil sama sekali dari <code>breaking</code>:</b> kedua folder masih sama.</li>
+</ul>
+<p>Selesai mencoba, keluar dengan <code>cd ..</code>, lalu hapus dengan <code>rm -r latihan-kontrak</code>. Pastikan namanya benar, karena isinya tidak bisa dikembalikan.</p>
+
+<h3 id="k-hasil">Kembali ke Kasus</h3>
+<div class="scroll"><table>
+<tr><th>Kalau Rabu pagi terulang</th><th>Yang terjadi sekarang</th></tr>
+<tr><td>Field diganti nama atau tipenya</td><td>oasdiff menolak pull request Gudang</td></tr>
+<tr><td>Kode diubah, file kontrak lupa diubah</td><td>Test <code>toko-packages.json</code> merah di CI Gudang</td></tr>
+<tr><td>Satuannya berubah, namanya tetap</td><td>Test yang sama merah, karena contohnya berisi 2500</td></tr>
+<tr><td>Semuanya lolos, atau Gudang mati</td><td>Tagihan kurir diperkirakan, ongkir pembeli tetap, penjualan jalan terus, alert berbunyi</td></tr>
+</table></div>
+<ul>
+<li><b>Untuk Dimas:</b> gRPC akan menolong hanya karena pemeriksaan kontraknya. Tanpa itu, berat paket tetap hilang. Kita mengambil pemeriksaannya dulu, di atas REST yang sudah ada.</li>
+<li><b>Untuk Sari:</b> Tim Gudang sekarang diberi tahu oleh pull request mereka sendiri, beserta nama pemakainya di berkas contoh.</li>
+<li><b>Untuk Bayu:</b> Gudang yang mati tidak lagi menghentikan checkout. Pembagian beban dan grafiknya tidak perlu diganti.</li>
+<li><b>Untuk Bu Ratna:</b> tiga hari kerja satu developer, server tetap. gRPC diperkirakan tiga minggu untuk dua developer, dan belum ada masalah yang hanya bisa ia selesaikan.</li>
+</ul>
+<p>Catatan keputusannya ditinjau lagi jika lebih dari lima pasang layanan saling memanggil, atau ada layanan yang ditulis dengan bahasa lain. Aturan pelajaran 44 kini berbunyi: <b>checkout boleh bertanya ke Gudang, tetapi harus bisa selesai tanpa jawabannya.</b></p>
+<h4>Daftar periksa sebelum satu layanan memanggil layanan lain</h4>
+<ul>
+<li>Kontraknya ada di file, bukan di chat.</li>
+<li>CI menolak perubahan yang merusak, dan satu contoh berisi angka diuji di pihak pemberi.</li>
+<li>Jawaban diperiksa sebelum dipakai, dan nilai kosong tidak diam-diam menjadi nol.</li>
+<li>Ada batas waktu, dan ada keputusan tertulis tentang apa yang terjadi setelahnya.</li>
+<li>Pemakaian jawaban cadangan dihitung dan punya alert.</li>
+<li>Nomor field di <code>.proto</code> tidak pernah diubah atau dipakai ulang.</li>
+</ul>
+<details class="ref"><summary>Rujukan bagian ini</summary><p class="note">Pengertian dan empat jenis panggilan: <a href="https://grpc.io/docs/what-is-grpc/core-concepts/">gRPC, Core concepts</a>. Nomor field, <code>reserved</code>, dan perubahan yang aman: <a href="https://protobuf.dev/programming-guides/proto3/">Protocol Buffers, Language Guide</a>. Mengapa <code>optional</code>: <a href="https://protobuf.dev/programming-guides/field_presence/">Field Presence</a>. Batas waktu dan penerusannya: <a href="https://grpc.io/docs/guides/deadlines/">Deadlines</a>. Daftar status: <a href="https://grpc.io/docs/guides/status-codes/">Status codes</a>. Membagi beban di client atau perantara: <a href="https://grpc.io/blog/grpc-load-balancing/">gRPC Load Balancing</a>, tulisan tahun 2017. Browser: <a href="https://grpc.io/blog/state-of-grpc-web/">The state of gRPC in the browser</a>. <a href="https://grpc.io/docs/guides/health-checking/">Health checking</a> dan <a href="https://grpc.io/docs/guides/reflection/">Reflection</a>. Tingkat pemeriksaan: <a href="https://buf.build/docs/breaking/rules/">Buf, Rules and categories</a>. Alat: <a href="https://github.com/stephenh/ts-proto">ts-proto</a>, <a href="https://github.com/fullstorydev/grpcurl">grpcurl</a>, <a href="https://github.com/oasdiff/oasdiff">oasdiff</a>, dan <a href="https://caddyserver.com/docs/caddyfile/directives/reverse_proxy">Caddy, reverse_proxy</a>. Hasil uji dan putusan untuk toko adalah susunan kami, bukan kutipan sumber.</p></details>
+</section>
+
+<section id="kuis"><h2>Kuis</h2>
+<script type="application/json">
+[
+["Mengapa checkout sekarang bertanya langsung ke Gudang, padahal pelajaran 44 melarangnya?", ["Event RabbitMQ terlalu mahal untuk dua gudang", "Jumlah dan berat paket hanya diketahui Gudang", "Gudang lebih cepat menjawab daripada database Toko"], 1, "Pembeli harus melihat jumlah paketnya sebelum memesan, jadi jawabannya dibutuhkan saat itu juga. Yang salah bukan bertanya, tetapi bertanya tanpa pengaman."],
+["Semua test Gudang hijau, tetapi checkout rusak. Mengapa?", ["Tidak ada test yang mewakili kebutuhan Toko", "Test Gudang dijalankan di jam yang salah", "Toko belum dirilis ulang hari itu"], 0, "Gudang tidak tahu ada yang membaca weight_grams. Contoh dari pemakai membuatnya terlihat."],
+["Apa langkah pertama saat rilis Gudang merusak checkout?", ["Mengubah Toko agar membaca nama baru", "Memindahkan panggilan itu ke gRPC", "Mengembalikan Gudang ke versi sebelumnya"], 2, "Rollback mengembalikan keadaan yang sudah dikenal. Perbaikan dikerjakan setelah toko pulih."],
+["Apa bahaya menulis weight_grams ?? 0?", ["Kodenya tidak lolos pemeriksaan tipe", "Tagihan kurir tercatat Rp0 tanpa error", "Gudang menerima permintaan dua kali"], 1, "Nilai yang hilang berubah menjadi angka yang terlihat sah. Lebih baik ditolak, lalu memakai perkiraan."],
+["Mengapa pemakaian berat perkiraan perlu dihitung dan diberi alert?", ["Karena perkiraan menaikkan harga bagi pembeli", "Karena log wajib berisi semua berat paket", "Karena kerusakannya mudah tidak terlihat"], 2, "Toko tetap berjualan, jadi cadangan yang diam menyembunyikan masalah, dan selisihnya terus ditanggung toko."],
+["Apa kelemahan library tipe bersama untuk dua layanan yang dirilis terpisah?", ["Tipe hanya diperiksa saat kode dibuat", "TypeScript tidak bisa memakai library", "Library selalu lebih lambat daripada JSON"], 0, "Saat berjalan, dua versi berbeda tidak diperiksa lagi. Gudang versi baru dan Toko versi lama tetap bisa bertemu di production."],
+["Apa yang TIDAK bisa diketahui oasdiff?", ["Field wajib dihapus dari file kontrak", "Kode server sudah berbeda dari file kontraknya", "Alamat dihapus dari file kontrak"], 1, "Alat itu hanya membandingkan dua dokumen. Test terhadap server menutup lubangnya."],
+["Nama field tetap weight_grams, tetapi isinya menjadi kilogram. Pengaman mana yang menangkapnya?", ["Contoh dari pemakai yang berisi angka 2500", "oasdiff di pull request", "buf breaking dengan aturan FILE, karena paling ketat"], 0, "Bentuknya tidak berubah, hanya artinya. Hanya contoh berisi nilai yang bisa melihatnya."],
+["Pada optional int32 weight_grams = 2, apa arti angka 2?", ["Nilai yang dipakai jika pengirim tidak mengisi beratnya", "Panjang datanya dalam byte", "Nomor field yang dikirim sebagai pengganti nama"], 2, "Penerima mengenali field dari nomor itu, jadi nomornya tidak boleh berubah."],
+["Apa gunanya optional pada berat paket?", ["Pesannya menjadi lebih kecil", "Penerima bisa membedakan tidak dikirim dari nol", "Server mengisi berat dari Katalog jika tidak dikirim"], 1, "Tanpa optional, berat yang hilang dibaca 0, seolah-olah paketnya tidak ditagih kurir."],
+["File hasil buf generate tidak cocok dengan kebutuhanmu. Apa yang dilakukan?", ["Mengubah .proto atau pengaturannya, lalu membuat ulang", "Memperbaiki file hasilnya dengan tangan, lalu menyimpannya di Git", "Menyalin file itu ke nama lain"], 0, "Perubahan tangan hilang pada pembuatan berikutnya, dan CI akan melaporkan perbedaannya."],
+["Kode yang dibuat dari .proto menjamin apa?", ["Jumlah barang selalu lebih dari nol", "Pemanggilnya sudah dikenal", "Bentuk pesannya sesuai kontrak"], 2, "Aturan usaha dan kunci layanan tetap harus kamu periksa sendiri."],
+["Gudang mengganti nama field tanpa mengubah nomor dan tipenya. Apa yang dialami Toko lama yang sedang berjalan?", ["Nilainya menjadi nol, karena namanya tidak dikenal", "Tidak ada, karena byte yang dikirim sama", "Panggilannya ditolak server"], 1, "Nama tidak ikut dikirim. Kode Toko baru perlu disesuaikan saat dibuat ulang."],
+["Mengapa memakai ulang nomor field paling berbahaya?", ["Nilainya terbaca sah dengan arti berbeda", "Server langsung berhenti saat pesan itu datang", "Ukuran pesannya berlipat"], 0, "Di uji kami, nomor rak 7 terbaca sebagai berat 7 gram, tanpa error."],
+["Apa yang dilakukan reserved 2?", ["Menyimpan isi field lama untuk pembaca lama", "Mempercepat pembacaan nomor 2", "Mencegah nomor 2 dipakai lagi untuk arti lain"], 2, "Pembaca lama tetap kehilangan datanya, jadi hapus hanya setelah semua pindah."],
+["Ukuran jawaban turun dari 178 menjadi 36 byte. Apa hasilnya pada kecepatan di uji kami?", ["Lima kali lebih cepat, sebanding dengan ukurannya", "Hampir sama, bahkan REST sedikit lebih cepat", "gRPC jauh lebih lambat"], 1, "Untuk pesan kecil, ukuran bukan bagian terbesar dari waktunya. Ukur dulu sebelum menjadikannya alasan."],
+["Tablet mengirim 500 hasil hitung rak dan menunggu satu ringkasan. Jenis panggilan apa ini?", ["Client streaming", "Server streaming", "Unary"], 0, "Banyak kiriman dari client, satu jawaban dari server."],
+["Mengapa client gRPC dibuat sekali untuk seluruh aplikasi?", ["Kuncinya hanya bisa dibaca sekali", "Server menolak client kedua dari aplikasi yang sama", "Satu koneksi bisa membawa banyak panggilan"], 2, "HTTP/2 menjalankan panggilan itu bersamaan. Membuat client per panggilan membuang waktu untuk menyambung dan menghilangkan manfaat HTTP/2."],
+["Panggilan gRPC tanpa deadline ke server yang beku akan...", ["gagal setelah 500 ms", "bisa menunggu terus", "diulang otomatis ke server lain"], 1, "Bawaannya tidak ada batas. Tulis deadline di setiap panggilan."],
+["Pemanggil menerima DEADLINE_EXCEEDED. Apa yang terjadi di server?", ["Pekerjaannya bisa tetap berjalan", "Pekerjaannya pasti langsung dibatalkan", "Permintaannya pasti belum sampai"], 0, "gRPC hanya menandai batal, dan kodenya sendiri yang harus berhenti. Periksa call.cancelled sebelum pekerjaan berikutnya."],
+["Gudang memanggil layanan lain di Node.js. Bagaimana agar sisa waktunya diteruskan?", ["Tidak perlu apa-apa, selalu otomatis", "Menambah server kedua", "Memberi pilihan parent: call"], 2, "Tanpa itu, layanan kedua melihat waktu tak terbatas di uji kami."],
+["Jumlah barang di permintaan bernilai 0. Status mana yang tepat?", ["FAILED_PRECONDITION", "INVALID_ARGUMENT", "NOT_FOUND"], 1, "Permintaannya sendiri salah, jadi mengulangnya tidak menolong."],
+["Mengapa grafik error menurut status HTTP menyesatkan untuk gRPC?", ["Kegagalan tetap dikirim dengan status HTTP 200", "Server depan tidak bisa membaca jawaban HTTP/2", "Semua kegagalan menjadi 500"], 0, "Hasil sebenarnya ada di grpc-status. Hitung dari sana, per nama fungsi."],
+["Dua server Gudang menyala, tetapi satu tetap menganggur. Apa penyebab yang paling mungkin?", ["Server kedua menunggu deadline dari server pertama", "Deadline-nya terlalu panjang", "Client memakai satu koneksi untuk semua panggilan"], 2, "Bagi per panggilan, lewat round_robin di client atau perantara yang mengerti HTTP/2."],
+["Server ketiga ditambahkan, tetapi client round_robin tidak memakainya. Apa penawarnya?", ["Menghapus nama server lama dari DNS", "Server menutup koneksi yang terlalu tua", "Memperpanjang deadline di setiap panggilan"], 1, "Client lalu menyambung ulang dan melihat DNS lagi. Selama koneksi lama sehat, client tidak punya alasan mencari alamat baru."],
+["Bagaimana halaman checkout di browser sebaiknya mendapat data dari layanan gRPC?", ["Lewat API Toko, yang lalu memanggil gRPC", "Dengan fetch langsung ke port gRPC milik Gudang", "Dengan mengirim file .proto ke browser"], 0, "Browser tidak bisa mengatur HTTP/2 sedetail yang dibutuhkan gRPC."],
+["Alat apa yang menggantikan curl untuk mencoba satu fungsi gRPC?", ["oasdiff", "ts-proto", "grpcurl"], 2, "grpcurl menerima JSON dan mengubahnya memakai kontrak."],
+["Mengapa buf breaking sebaiknya memakai aturan FILE?", ["Paling cepat dijalankan", "Paling ketat di antara ketiganya", "Satu-satunya yang memeriksa satuan"], 1, "FILE juga menolak nomor yang dipakai ulang dan field yang dihapus. WIRE meluluskan nomor yang dipakai ulang dengan tipe yang sama."],
+["CI menjalankan buf generate lalu git diff --exit-code. Apa yang dijaga?", ["Kode hasil di Git sejalan dengan .proto", "Tidak ada orang lain yang mengubah kontrak", "Server siap menerima panggilan"], 0, "Kontrak yang diubah tanpa membuat ulang kodenya langsung ketahuan."],
+["Keadaan mana yang paling mendukung gRPC?", ["Mitra luar dan aplikasi HP ingin membaca status pesanan", "Satu pasang layanan dengan satu panggilan", "Belasan layanan sendiri dalam beberapa bahasa"], 2, "Biaya alat barunya terbagi. Kebutuhan aliran data dua arah menambah alasannya, karena kemampuan itu memang dipakai."],
+["Ulangan pelajaran 12: perubahan mana yang merusak pemakai API?", ["Menambah field baru di jawaban", "Mengubah tipe angka menjadi teks", "Menambah alamat baru"], 1, "Pemakai lama mengharapkan tipe yang sama. Tambahan yang tidak dikenal cukup diabaikan."],
+["Ulangan pelajaran 12: alat pemeriksa berkata openapi.yaml valid. Apa yang belum terbukti?", ["Server benar-benar menjawab seperti yang ditulis", "File itu mengikuti aturan penulisan OpenAPI", "Rujukan $ref-nya ada"], 0, "Valid hanya berarti filenya ditulis dengan benar."],
+["Ulangan pelajaran 44: siapa yang menulis berkas contoh di consumer-driven contract?", ["Tim yang memberi jawaban", "Orang yang menjaga server", "Tim yang memakai jawabannya"], 2, "Pemakai menulis yang ia butuhkan, dan pemberi mengujinya di CI."],
+["Ulangan pelajaran 44: kapan event lebih tepat daripada panggilan langsung?", ["Saat jawabannya dibutuhkan sebelum layar tampil", "Saat pekerjaan bisa lanjut tanpa jawaban", "Saat pemanggil perlu tahu hasilnya sekarang"], 1, "Pesanan sudah dibayar cukup dikabarkan. Pertanyaan yang ditunggu orang butuh panggilan langsung."]
+]
+</script>
+</section>
+
+<section id="sumber"><h2>Sumber dan lanjutan</h2>
+<p>Mulai dari <a href="https://grpc.io/docs/what-is-grpc/introduction/">gRPC, Introduction</a> dan <a href="https://grpc.io/docs/what-is-grpc/core-concepts/">Core concepts</a>, dua halaman resmi yang runtut. Lalu baca bagian "Updating A Message Type" di <a href="https://protobuf.dev/programming-guides/proto3/">Protocol Buffers, Language Guide</a>. Untuk pilihan yang diambil toko, <a href="https://www.oasdiff.com/">oasdiff</a> menjelaskan pemeriksaan OpenAPI, dan <a href="https://docs.pact.io/">Pact</a> menjelaskan test kontrak dari sisi pemakai dalam bentuk yang lebih lengkap. Semuanya berbahasa Inggris.</p>
+<p>Lembar Ringkasan: <a href="../sheets/14-menghubungkan-aplikasi-lain.html">Menghubungkan aplikasi lain</a>, untuk memeriksa perubahan kontrak dan batas waktu.</p>
+<p>Pelajaran berikutnya kembali ke dalam database Toko: tiap kategori barang punya spesifikasi berbeda, dan tabel produk mulai penuh kolom kosong.</p>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+<nav class="pager" aria-label="Pindah pelajaran">
+<a href="55-graphql.html"><span>Sebelumnya</span>55. GraphQL</a>
+<a href="57-nosql.html"><span>Berikutnya</span>57. NoSQL</a>
+</nav>
+</div>
+</article>
+</body>
+</html>

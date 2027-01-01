@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>29. Cache: menyimpan jawaban yang sering ditanya</title>
+<link rel="stylesheet" href="../../assets/site.css">
+<script src="../../assets/site.js"></script>
+</head>
+<body>
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Babak 2: Toko ramai · Pelajaran 29 · Peran Utama: Developer</div>
+<h1>Cache: menyimpan jawaban yang sering ditanya</h1>
+<p class="meta">Buka lagi bila perlu: <a href="16-transaction-database.html">16. Transaction database</a>, <a href="25-log-metrik-dan-p99.html">25. Log, metrik, dan p99</a>, <a href="26-index.html">26. Index</a></p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="kasus"><h2>Kasus</h2>
+<p>Tahun ke-3, hari promo. Halaman katalog menampilkan kotak "Terlaris 30 hari". Biasanya kotak itu diminta 20 kali per detik. Hari ini 40 kali per detik, dan p99-nya naik dari 52 ms menjadi 12,9 detik.</p>
+<ul class="talk">
+<li><b>Sari</b><span>Pelanggan menutup halaman sebelum produknya muncul.</span></li>
+<li><b>Dimas</b><span>Pasang Redis sekarang. Semua data katalog kita simpan di sana, termasuk stok.</span></li>
+<li><b>Bu Ratna</b><span>Berapa biayanya?</span></li>
+<li><b>Bayu</b><span>Kalau Redis mati, bagaimana?</span></li>
+</ul>
+<p>Kotak itu dihitung ulang dari pesanan 30 hari terakhir setiap kali halaman dibuka:</p>
+<pre>SELECT p.id, p.name, p.price,
+       sum(oi.quantity)::int AS sold
+FROM orders o
+JOIN order_items oi ON oi.order_id = o.id
+JOIN products p     ON p.id = oi.product_id
+WHERE o.created_at &gt;= timestamptz '2030-12-01'
+                      - interval '30 days'
+  AND o.status &lt;&gt; 'cancelled'
+GROUP BY p.id
+ORDER BY sold DESC, p.id
+LIMIT 10;</pre>
+<p class="note"><b>p99</b>: 99% request selesai dalam waktu ini atau lebih cepat. Sisanya, 1%, lebih lambat.</p>
+</section>
+
+<section id="pilihan"><h2>Pilihan yang tersedia</h2>
+<p>Ini pilihan yang biasa diambil tim saat satu query berat melambat, diurutkan kira-kira dari yang paling sedikit menambah biaya dan pekerjaan. Baris hijau adalah pilihan ideal untuk kasus ini.</p>
+<div class="scroll"><table>
+<tr><th>Pilihan</th><th>Alasan dipilih</th><th>Konsekuensi</th><th>Di kasus ini</th></tr>
+<tr><td><b>Sembunyikan fiturnya</b></td><td>Beban hilang seketika, tanpa biaya</td><td>Pelanggan kehilangan fitur yang membantu penjualan</td><td>Langkah darurat saat promo</td></tr>
+<tr><td><b>Tambah index</b></td><td>Tidak menambah sistem atau tagihan bulanan</td><td>Penulisan sedikit lebih berat. Tidak banyak menolong jika query menjumlahkan banyak baris.</td><td>Dicoba pertama</td></tr>
+<tr><td><b>Cache HTTP di browser atau CDN</b></td><td>Sebagian permintaan tidak sampai ke server</td><td>Salinan di browser sulit ditarik kembali. Tidak cocok untuk halaman berisi data pribadi.</td><td>Cocok untuk gambar dan halaman umum</td></tr>
+<tr><td><b>Cache di memori aplikasi</b></td><td>Sangat cepat, tanpa sistem baru</td><td>Hilang saat rilis, dan tiap aplikasi punya salinan sendiri</td><td>Cukup jika aplikasinya satu</td></tr>
+<tr><td><b>Materialized view</b></td><td>Hasil query disimpan di PostgreSQL, tanpa sistem baru</td><td>Harus dijadwalkan untuk diperbarui. Pembacaan tetap membebani database.</td><td>Bisa dipakai</td></tr>
+<tr><td><b>Tabel ringkasan</b></td><td>Jumlah terjual per hari sudah siap dibaca</td><td>Kode harus menjaga ringkasan tetap cocok, termasuk saat pesanan dibatalkan</td><td>Bisa dipakai, tetapi kodenya lebih banyak</td></tr>
+<tr class="ideal"><td><b>Cache di Redis</b></td><td>Sangat cepat, dan satu salinan dipakai semua aplikasi</td><td>Satu sistem lagi yang harus dijaga, dan data bisa basi</td><td><b>Pilihan ideal</b>, setelah index terbukti tidak cukup</td></tr>
+<tr><td><b>Server lebih besar</b></td><td>Cepat dilakukan tanpa mengubah kode</td><td>Tagihan naik setiap bulan, dan hitungan yang sama tetap diulang</td><td>Tidak mengatasi penyebabnya</td></tr>
+<tr><td><b>Replica database</b></td><td>Pembacaan berat dipindah dari database utama</td><td>Biaya server kedua, dan datanya bisa tertinggal sebentar</td><td>Terlalu besar untuk satu query. Dibahas di <a href="45-replica.html">pelajaran 45</a>.</td></tr>
+</table></div>
+<p>Beberapa pilihan bisa digabung. Untuk memilih, ajukan tiga pertanyaan:</p>
+<ol>
+<li>Apakah query-nya masih bisa diperbaiki? Jika ya, mulai dari index.</li>
+<li>Apakah banyak orang meminta jawaban yang sama, dan bolehkah jawabannya sedikit basi? Jika ya, simpan hasilnya.</li>
+<li>Apakah servernya memang sudah penuh oleh pekerjaan yang perlu? Jika ya, barulah tambah server.</li>
+</ol>
+</section>
+
+<section id="coba"><h2>Coba yang termurah dulu</h2>
+<pre>CREATE INDEX orders_created_at_idx
+ON orders (created_at);</pre>
+<div class="scroll"><table>
+<tr><th>Percobaan</th><th>p99, 20/detik</th><th>p99, 40/detik</th></tr>
+<tr><td>Tanpa index</td><td>52 ms</td><td>12,9 detik</td></tr>
+<tr><td>Dengan index</td><td>39 ms</td><td>8,0 detik, belum cukup</td></tr>
+</table></div>
+<p>Di <a href="26-index.html">pelajaran 26</a>, index menyelesaikan masalah karena query hanya mencari sedikit baris. Di sini index cepat menemukan 14.681 pesanan. Namun, database masih membaca 500.000 baris isi pesanan dan menjumlahkannya. Pekerjaan itu diulang untuk setiap pengunjung, padahal jawabannya hampir sama.</p>
+<p>Jadi pertanyaannya berubah. Bukan "bagaimana menghitung lebih cepat?", melainkan "mengapa dihitung ulang terus?"</p>
+<div class="quote"><b>Sari <span>System Analyst</span></b>Saya tanya Bu Ratna: daftar terlaris yang terlambat satu menit tidak merugikan siapa pun. Itu keputusan bisnis, bukan keputusan teknis.</div>
+<p class="note"><b>Angka di halaman ini</b>: diukur di satu laptop dengan data latihan, 15 detik per uji. Angka di komputermu akan berbeda.</p>
+</section>
+
+<section id="konsep"><h2>Konsep: cache</h2>
+<p>Cache adalah salinan jawaban yang disimpan di tempat yang cepat dibaca. Bayangkan pelayan toko yang mencatat daftar terlaris di papan, alih-alih membongkar nota setiap ada yang bertanya.</p>
+<p>Setiap kali memasang cache, kamu menjawab delapan pertanyaan:</p>
+<div class="scroll"><table>
+<tr><th>Pertanyaan</th><th>Dibahas di</th></tr>
+<tr><td>Siapa yang mengisi salinan?</td><td>Pola membaca</td></tr>
+<tr><td>Apa nama salinannya?</td><td>Nama key</td></tr>
+<tr><td>Apa yang terjadi saat data ditulis?</td><td>Pola menulis dan invalidation</td></tr>
+<tr><td>Berapa lama salinan berlaku?</td><td>TTL</td></tr>
+<tr><td>Apa yang dibuang saat memori penuh?</td><td>Eviction</td></tr>
+<tr><td>Apa yang terjadi saat cache kosong?</td><td>Tiga gangguan</td></tr>
+<tr><td>Apa yang terjadi saat Redis mati?</td><td>Saat Redis mati</td></tr>
+<tr><td>Data mana yang tidak boleh basi?</td><td>Stok saat checkout</td></tr>
+</table></div>
+
+<h3 id="k-baca">Pola membaca: siapa yang mengisi?</h3>
+<h4>Cache-aside: aplikasi yang mengisi</h4>
+<p>Pada pola ini, Redis tidak tahu apa-apa tentang PostgreSQL. Aplikasi yang membaca dan mengisi keduanya:</p>
+<ol>
+<li>Cari jawabannya di cache.</li>
+<li>Jika ada, pakai. Ini disebut <b>hit</b>.</li>
+<li>Jika tidak ada (<b>miss</b>), baca dari database, simpan di cache, lalu pakai.</li>
+</ol>
+<pre>async function readBestSellers() {
+  const cached = await redis.get('terlaris');
+  if (cached) return cached;                // hit
+
+  const result = await loadFromDatabase(); // miss
+  await redis.set('terlaris', result, { EX: 60 });
+  return result;
+}</pre>
+<p>Hanya data yang pernah diminta yang masuk cache. Sebagai gantinya, pembaca pertama tetap menunggu database.</p>
+<p>Cache hanya berguna jika hit jauh lebih sering daripada miss. Daftar terlaris cocok karena semua pengunjung meminta jawaban yang sama. Riwayat pesanan satu pelanggan kurang cocok karena jarang dibaca ulang.</p>
+<p class="note"><b>Redis</b>: penyimpan data di memori yang bisa dipakai bersama oleh beberapa aplikasi.</p>
+
+
+<h4>Read-through: cache yang mengisi</h4>
+<p>Aplikasi hanya berbicara dengan cache. Saat miss, lapisan cache sendiri yang membaca database dan menyimpan hasilnya. Kode aplikasi lebih sederhana, tetapi lapisan cache harus mendukungnya. Jika lapisan itu mati, aplikasi tidak bisa membaca sama sekali.</p>
+<p>Perintah <code>GET</code> biasa di Redis tidak melakukan ini. Pola ini biasanya datang dari library atau produk cache khusus.</p>
+
+<h4>Refresh-ahead: diisi ulang sebelum habis</h4>
+<p>Jika salinan dibaca saat TTL-nya hampir habis, aplikasi langsung menjawab dengan salinan itu, lalu memperbaruinya di belakang layar.</p>
+<pre>const cached = await redis.get('terlaris');
+if (!cached) return fillOnce();
+
+if (await redis.ttl('terlaris') &lt; 10) {
+  fillOnce().catch(console.error); // tidak ditunggu
+}
+return cached;</pre>
+<p><code>fillOnce</code> memastikan hanya satu request yang menghitung; kodenya ada di bagian "Tiga gangguan". Tanpa itu, dalam uji kami 100 request yang datang bersamaan memicu 100 hitungan.</p>
+<p>Pengunjung tidak ikut menunggu. Kerugiannya, database bekerja untuk salinan yang mungkin tidak dibaca lagi. Cocok untuk sedikit data yang selalu ramai, seperti daftar terlaris.</p>
+
+<h3 id="k-key">Nama key: salinan milik siapa?</h3>
+<p>Key adalah nama salinan di cache. Key harus memuat semua hal yang membuat jawabannya berbeda:</p>
+<div class="scroll"><table>
+<tr><th>Yang disimpan</th><th>Key</th></tr>
+<tr><td>Satu produk</td><td><code>produk:1</code></td></tr>
+<tr><td>Kategori, halaman 2, urut termurah</td><td><code>kategori:alat-masak:termurah:2</code></td></tr>
+<tr><td>Ringkasan akun satu pelanggan</td><td><code>akun:4821</code></td></tr>
+</table></div>
+<p>Jika ada yang tertinggal, pembaca mendapat jawaban yang salah. Yang paling berbahaya adalah data pribadi. Dengan key <code>akun</code> saja, data pelanggan pertama akan tampil ke pelanggan berikutnya.</p>
+<p>Ambil ID pelanggan dari sesi login, bukan dari alamat halaman yang bisa diganti pengunjung. Kalau halaman pribadi jarang dibaca ulang, lebih aman tidak menyimpannya sama sekali.</p>
+<h4>Versi: saat bentuk data berubah</h4>
+<p>Rilis baru mengubah kolom <code>price</code> menjadi <code>harga</code>, tetapi cache masih berisi salinan lama. Aplikasi baru lalu membaca harga yang kosong. Beri nomor versi pada key:</p>
+<pre>const key = `v2:produk:${id}`; // sebelumnya v1</pre>
+<p>Aplikasi lama tetap memakai <code>v1</code>, aplikasi baru mulai dari <code>v2</code>. Salinan <code>v1</code> hilang sendiri saat TTL habis. Rollback pun aman.</p>
+
+<h3 id="k-tulis">Pola menulis: apa yang terjadi saat data berubah?</h3>
+<div class="scroll"><table>
+<tr><th>Pola</th><th>Urutannya</th><th>Kelebihan</th><th>Risiko</th></tr>
+<tr><td><b>Write-around</b></td><td>Tulis ke database saja. Cache terisi saat ada yang membaca.</td><td>Cache tidak dipenuhi data yang tidak dibaca</td><td>Salinan lama tetap basi jika tidak dihapus</td></tr>
+<tr><td><b>Write-through</b></td><td>Tulis ke database dan cache, lalu jawab.</td><td>Pembaca pertama langsung mendapat hit</td><td>Setiap penulisan lebih lama; banyak yang disimpan tetapi tidak dibaca</td></tr>
+<tr><td><b>Write-behind</b> (write-back)</td><td>Tulis ke cache, lalu jawab. Database menyusul.</td><td>Penulisan cepat, dan banyak perubahan bisa digabung</td><td>Data hilang jika cache mati sebelum tersimpan</td></tr>
+</table></div>
+<p>Contoh write-through: harga baru ditulis ke database, lalu salinannya langsung diganti.</p>
+<pre>await pool.query(
+  'UPDATE products SET price = $1 WHERE id = $2',
+  [price, id]);
+await redis.set(`produk:${id}`,
+  await loadFromDatabase(id), { EX: 300 });</pre>
+<p>Contoh write-behind: menghitung berapa kali produk dilihat. Setiap kunjungan hanya menambah angka di Redis, lalu tugas terjadwal menyimpannya ke database.</p>
+<pre>// setiap kunjungan
+await redis.hIncrBy('dilihat', String(id), 1);</pre>
+<p>Dalam uji kami, 500 kunjungan menjadi satu <code>UPDATE</code>. Namun, kunjungan yang belum disimpan hilang saat isi Redis dihapus. Kehilangan beberapa hitungan kunjungan masih wajar. Kehilangan pesanan tidak, jadi <b>jangan pakai write-behind untuk pesanan, pembayaran, atau stok</b>.</p>
+<p>Hitungan yang belum disimpan juga bukan cache, karena tidak ada salinan aslinya. Simpan di Redis terpisah dengan policy <code>noeviction</code>. Di Redis khusus cache, hitungan itu bisa terbuang saat memori penuh.</p>
+<p>Pilihan awal yang aman untuk kebanyakan aplikasi adalah cache-aside, write-around, dan invalidation. Kombinasi inilah yang dipakai Sudut Dapur.</p>
+
+<h3 id="k-ttl">TTL: salinan punya masa berlaku</h3>
+<p>TTL (time to live) adalah umur salinan. <code>EX: 60</code> membuat Redis menghapusnya setelah 60 detik. Pembaca berikutnya mendapat miss, lalu mengisi ulang.</p>
+<p>Pada 40 request per detik, tanpa cache database menghitung daftar terlaris 144.000 kali per jam. Dengan TTL, jumlahnya menjadi:</p>
+<div class="scroll"><table>
+<tr><th>TTL</th><th>Hitungan per jam, paling banyak</th><th>Salinan bisa basi sampai</th></tr>
+<tr><td>1 detik</td><td>3.600</td><td>sekitar 1 detik</td></tr>
+<tr><td>60 detik</td><td>60</td><td>sekitar 1 menit</td></tr>
+<tr><td>1 jam</td><td>1</td><td>sekitar 1 jam</td></tr>
+</table></div>
+<p>TTL satu detik saja sudah memangkas hampir semua pekerjaan. Jadi jangan mulai dari "berapa lama yang paling cepat?", tetapi dari "berapa lama data ini boleh basi?"</p>
+<p class="note"><b>Anggapan tabel</b>: setiap kali cache kosong, hanya satu request yang menghitung. Caranya ada di bagian "Tiga gangguan".</p>
+<h4>Jitter: jangan habis bersamaan</h4>
+<p>Jika 5.000 halaman produk diisi serentak dengan TTL 300 detik, semuanya habis pada detik yang sama. Tambahkan sedikit angka acak, yang disebut <b>jitter</b>:</p>
+<pre>// 300 detik menjadi 270 sampai 330 detik
+const ttl = Math.round(300 * (0.9 + Math.random() * 0.2));</pre>
+<p>Dalam uji kami, jumlah terbanyak yang habis pada detik yang sama turun dari 5.000 menjadi 108.</p>
+
+<h3 id="k-inval">Invalidation: hapus saat data berubah</h3>
+<p>Halaman produk juga disimpan di cache. Bu Ratna menaikkan harga Wajan 28 cm dari Rp85.000 ke Rp90.000, tetapi halaman masih menampilkan harga lama sampai TTL habis.</p>
+<p>Invalidation berarti menghapus salinan begitu data aslinya berubah:</p>
+<pre>async function changePrice(id, price) {
+  await pool.query(
+    'UPDATE products SET price = $1 WHERE id = $2',
+    [price, id]);                    // 1. database
+  await redis.del(`produk:${id}`);   // 2. cache
+}</pre>
+<p>Urutannya penting. Jika cache dihapus lebih dulu, pembaca lain bisa menyela:</p>
+<div class="scroll"><table>
+<tr><th>Urutan yang salah</th><th>Cache</th><th>Database</th></tr>
+<tr><td>Aplikasi menghapus cache</td><td>kosong</td><td>85.000</td></tr>
+<tr><td>Hendra membuka halaman, cache terisi lagi</td><td>85.000</td><td>85.000</td></tr>
+<tr><td>Aplikasi mengubah database</td><td>85.000, basi</td><td>90.000</td></tr>
+</table></div>
+<p>Urutan yang benar pun masih punya celah kecil. Pembaca yang lambat bisa mengambil harga lama sebelum perubahan, lalu menyimpannya setelah cache dihapus. Penghapusan juga bisa gagal, misalnya karena jaringan putus.</p>
+<p>Karena itu, <b>tetap pasang TTL walaupun sudah memakai invalidation</b>. TTL membatasi berapa lama kesalahan itu bertahan.</p>
+<div class="scroll"><table>
+<tr><th>Data</th><th>Cara</th><th>Alasan</th></tr>
+<tr><td>Daftar terlaris</td><td>TTL saja</td><td>Berubah setiap ada pesanan. Jika dihapus terus, cache hampir selalu kosong.</td></tr>
+<tr><td>Halaman produk</td><td>Invalidation dan TTL</td><td>Jarang berubah, dan kita tahu kapan berubahnya.</td></tr>
+</table></div>
+<div class="quote"><b>Sari <span>System Analyst</span></b>Catat siapa saja yang bisa mengubah harga. Kalau ada yang mengubahnya langsung di database, tidak ada yang menghapus cache.</div>
+<h4>Hapus setelah commit</h4>
+<p>Jika perubahan memakai transaction, hapus cache <b>setelah</b> <code>COMMIT</code>. Sebelum commit, pembaca lain masih melihat harga lama dan bisa menyimpannya lagi. Dalam uji kami, menghapus cache di dalam transaction menyisakan harga Rp85.000, sedangkan menghapusnya setelah commit menghasilkan Rp90.000.</p>
+<h4>Satu perubahan, beberapa key</h4>
+<p>Harga Wajan 28 cm tampil di halaman produk dan di daftar kategori. Hapus semua salinan yang memuatnya:</p>
+<pre>await redis.del([
+  `produk:${id}`,
+  `kategori:${category}`,
+]);</pre>
+<p>Kalau kombinasinya terlalu banyak, misalnya semua filter dan halaman, jangan mengejar satu per satu. Pakai TTL pendek untuk daftar, dan invalidation untuk halaman produk.</p>
+
+<h3 id="k-evict">Eviction: saat memori penuh</h3>
+<p>TTL menghapus salinan karena <b>waktunya habis</b>. Eviction membuang salinan karena <b>memorinya habis</b>, walaupun TTL-nya masih panjang.</p>
+<p>Bawaan Redis pada server 64-bit tidak membatasi memori. Untuk cache, tentukan batas dan aturan membuangnya:</p>
+<pre>maxmemory 256mb
+maxmemory-policy allkeys-lru</pre>
+<p>Nama policy terdiri dari dua bagian. Bagian depan menentukan <b>key mana yang boleh dibuang</b>: <code>allkeys</code> berarti semua, <code>volatile</code> berarti hanya yang punya TTL. Bagian belakang menentukan <b>mana yang dibuang lebih dulu</b>.</p>
+<div class="scroll"><table>
+<tr><th>Policy</th><th>Yang dibuang</th><th>Cocok untuk</th></tr>
+<tr><td><code>noeviction</code></td><td>Tidak ada. Penulisan baru ditolak, pembacaan tetap jalan.</td><td>Data yang tidak boleh hilang, misalnya antrean. Ini bawaan Redis.</td></tr>
+<tr><td><code>allkeys-lru</code></td><td>Yang paling lama tidak dipakai</td><td><b>Pilihan awal untuk cache</b></td></tr>
+<tr><td><code>allkeys-lfu</code></td><td>Yang paling jarang dipakai</td><td>Ada data yang selalu populer, dan sesekali banyak data lain dibaca sekali saja</td></tr>
+<tr><td><code>allkeys-lrm</code></td><td>Yang paling lama tidak diubah, walaupun sering dibaca</td><td>Data yang makin lama tidak diubah makin tidak berguna. Mulai Redis 8.6.</td></tr>
+<tr><td><code>allkeys-random</code></td><td>Acak</td><td>Semua data dibaca kira-kira sama sering</td></tr>
+<tr><td><code>volatile-lru</code></td><td>Yang paling lama tidak dipakai, hanya ber-TTL</td><td>Satu Redis berisi cache dan data tetap</td></tr>
+<tr><td><code>volatile-lfu</code></td><td>Yang paling jarang dipakai, hanya ber-TTL</td><td>Sama, dengan data yang selalu populer</td></tr>
+<tr><td><code>volatile-lrm</code></td><td>Yang paling lama tidak diubah, hanya ber-TTL</td><td>Sama, untuk data yang usang jika lama tidak diubah. Mulai Redis 8.6.</td></tr>
+<tr><td><code>volatile-random</code></td><td>Acak, hanya ber-TTL</td><td>Sama, dan semua cache dibaca kira-kira sama sering</td></tr>
+<tr><td><code>volatile-ttl</code></td><td>Yang sisa TTL-nya paling pendek</td><td>Kamu sengaja memberi TTL pendek pada data yang kurang penting</td></tr>
+</table></div>
+<p class="note"><b>Singkatan</b>: LRU, least recently used. LFU, least frequently used. LRM, least recently modified. Redis memilih dari beberapa key acak, jadi hasilnya mendekati aturan itu, tidak selalu persis.</p>
+<h4>LRU, LFU, dan LRM pada data yang sama</h4>
+<p>Kami membaca satu key populer 2.000 kali, memenuhi memori, lalu melihat apakah key itu selamat. Setiap uji diulang tiga kali.</p>
+<div class="scroll"><table>
+<tr><th>Keadaan key populer</th><th>LRU</th><th>LFU</th><th>LRM</th></tr>
+<tr><td>Sudah lama tidak dibaca, dan key lain baru saja dibaca</td><td>0 dari 3</td><td>3 dari 3</td><td>0 dari 3</td></tr>
+<tr><td>Baru saja dibaca, tetapi lama tidak diubah</td><td>3 dari 3</td><td>3 dari 3</td><td>1 dari 3</td></tr>
+</table></div>
+<h4>Jebakan <code>volatile</code></h4>
+<p>Policy <code>volatile</code> hanya boleh membuang key yang punya TTL. Setelah semuanya habis dibuang, Redis menolak penulisan baru, sama seperti <code>noeviction</code>. Kalau cache bercampur dengan data tetap, dua Redis terpisah biasanya lebih aman.</p>
+<div class="quote"><b>Bayu <span>DevOps</span></b>Untuk Redis yang isinya hanya cache, saya pakai <code>allkeys-lru</code>. Hitungan kunjungan dan antrean tidak boleh ada di sana. Kalau banyak key terbuang dan hit rate turun, baru saya tambah memori atau ganti policy.</div>
+
+<h3 id="k-gangguan">Tiga gangguan saat cache kosong</h3>
+<div class="scroll"><table>
+<tr><th>Gangguan</th><th>Penyebab</th><th>Perbaikan</th></tr>
+<tr><td><b>Cache stampede</b></td><td>Satu key ramai habis, lalu banyak request menghitung bersamaan</td><td>Satu yang menghitung, atau refresh-ahead</td></tr>
+<tr><td><b>Cache avalanche</b></td><td>Banyak key habis bersamaan, atau Redis mati</td><td>Jitter, dan rencana saat Redis mati</td></tr>
+<tr><td><b>Cache penetration</b></td><td>Data yang diminta memang tidak ada, jadi selalu miss</td><td>Simpan jawaban "tidak ada"</td></tr>
+</table></div>
+<h4>Cache stampede</h4>
+<p>Dengan kode cache-aside di atas, p99 pada 280 request per detik masih 346 ms. Saat cache kosong, 47 request datang bersamaan dan semuanya menghitung sendiri. Perbaikannya: satu request menghitung, yang lain menunggu hasilnya.</p>
+<pre>let filling = null;
+
+function fillOnce() {
+  filling ??= computeAndStore()
+    .finally(() =&gt; { filling = null; });
+  return filling;
+}</pre>
+<p>Query berat turun dari 47 kali menjadi sekali, dan p99 menjadi 5 ms. Kode ini berlaku per aplikasi: dua aplikasi berarti paling banyak dua hitungan. Itu cukup untuk Sudut Dapur.</p>
+<p>Jika aplikasinya puluhan, pakai kunci bersama di Redis. Hanya satu request yang berhasil membuat kunci ini:</p>
+<pre>const locked = await redis.set(
+  'kunci:terlaris', token, { NX: true, EX: 10 });</pre>
+<p><code>NX</code> berarti "hanya jika belum ada". <code>EX</code> melepas kunci jika pemegangnya mati. <code>token</code> adalah nilai acak, agar tiap request hanya melepas kuncinya sendiri. Request lain menunggu sebentar, lalu membaca cache lagi. Jika kunci ini terbuang karena memori penuh, akibatnya hanya hitungan ganda.</p>
+<h4>Cache penetration</h4>
+<p>Seseorang membuka produk nomor 999999 yang tidak ada, berulang kali. Tidak ada yang bisa disimpan, jadi semua permintaan sampai ke database. Simpan juga jawaban "tidak ada", dengan TTL pendek:</p>
+<pre>if (cached === 'TIDAK ADA') return null;
+// ...
+if (!result) {
+  await redis.set(key, 'TIDAK ADA', { EX: 30 });
+}</pre>
+<p>Dalam uji kami, 100 permintaan hanya membaca database sekali. Cara ini tidak menolong jika nomornya selalu berganti. Untuk itu, tolak nomor yang bentuknya salah dan batasi jumlah permintaan. Pada data yang sangat besar, ada Bloom filter, yaitu catatan ringkas untuk mengenali data yang pasti tidak ada.</p>
+
+<h3 id="k-mati">Saat Redis mati</h3>
+<p>Cache seharusnya mempercepat aplikasi, bukan membuatnya ikut mati. Dengan pengaturan bawaan library Redis untuk Node.js, dalam uji kami setiap permintaan menunggu 5 detik sebelum gagal. Atur agar gagal dengan cepat:</p>
+<pre>const redis = createClient({
+  url: process.env.REDIS_URL,
+  disableOfflineQueue: true, // jangan antre saat putus
+});
+redis.on('error', console.error); // wajib ada</pre>
+<p>Lalu beri batas waktu, dan sediakan jawaban cadangan:</p>
+<pre>const timeLimit = (ms) =&gt; new Promise((_, reject) =&gt;
+  setTimeout(() =&gt; reject(new Error('terlalu lama')), ms));
+
+async function bestSellersBox() {
+  try {
+    return await Promise.race([
+      readBestSellers(), timeLimit(200)]);
+  } catch {
+    return null; // kotak disembunyikan
+  }
+}</pre>
+<div class="scroll"><table>
+<tr><th>Keadaan</th><th>Hasil uji</th></tr>
+<tr><td>Redis macet</td><td>Kotak disembunyikan setelah 203 ms</td></tr>
+<tr><td>Redis mati</td><td>Kotak disembunyikan setelah 1 ms</td></tr>
+<tr><td>Redis hidup lagi</td><td>Tersambung sendiri, kotak muncul lagi</td></tr>
+</table></div>
+<p>Jawaban cadangan tergantung datanya. Halaman produk boleh langsung membaca database, karena query-nya ringan. Kotak "Terlaris" lebih baik disembunyikan. Jika semua pengunjung dikirim ke query berat, database ikut mati.</p>
+<div class="quote"><b>Bayu <span>DevOps</span></b>Coba matikan Redis di server uji sebelum promo. Lebih baik kita tahu akibatnya sekarang.</div>
+
+<h3 id="k-stok">Yang tidak boleh basi: stok saat checkout</h3>
+<p>Dimas ingin stok ikut disimpan di cache. Inilah yang terjadi saat Wajan 28 cm tinggal satu:</p>
+<div class="scroll"><table>
+<tr><th>Kejadian</th><th>Stok di cache</th><th>Stok di database</th></tr>
+<tr><td>Sebelum ada pembeli</td><td>1</td><td>1</td></tr>
+<tr><td>Hendra membeli</td><td>1, sudah basi</td><td>0</td></tr>
+<tr><td>Tika checkout</td><td>1, "masih ada"</td><td>0, tolak</td></tr>
+</table></div>
+<p>Invalidation tidak cukup di sini, karena celah kecil tadi bisa menjual barang yang sudah habis. Checkout harus memeriksa dan mengurangi stok langsung di database, dalam satu perintah:</p>
+<pre>UPDATE stock SET quantity = quantity - 1
+WHERE product_id = 1 AND quantity &gt;= 1;</pre>
+<p>Jika hasilnya 0 baris berubah, stok habis dan checkout dibatalkan. Harga saat checkout juga dibaca dari database, agar tagihan tidak memakai harga lama.</p>
+
+<h3 id="k-tempat">Di mana cache disimpan?</h3>
+<p>Redis bukan satu-satunya tempat, dan bukan selalu yang pertama dicoba.</p>
+<div class="scroll"><table>
+<tr><th>Tempat</th><th>Cocok untuk</th><th>Perlu diingat</th></tr>
+<tr><td>Browser dan CDN</td><td>Gambar, CSS, halaman yang sama untuk semua orang</td><td>Diatur lewat header <code>Cache-Control</code>. Salinan di browser sulit ditarik kembali.</td></tr>
+<tr><td>Memori aplikasi</td><td>Aplikasi yang hanya berjalan satu. p99 7 ms pada 280/detik.</td><td>Hilang saat aplikasi dirilis ulang</td></tr>
+<tr><td>Redis</td><td>Beberapa aplikasi yang membaca salinan yang sama. p99 5 ms pada 280/detik.</td><td>Satu sistem lagi yang harus dijaga</td></tr>
+<tr><td>Materialized view di PostgreSQL</td><td>Hasil query berat, tanpa sistem baru. p99 5 ms pada 280/detik.</td><td>Harus dijadwalkan untuk diperbarui; angka ini diukur tanpa pembaruan</td></tr>
+</table></div>
+<p>Untuk header HTTP, contoh ini mengizinkan salinan dipakai 60 detik, lalu 30 detik lagi sambil diperbarui di belakang layar:</p>
+<pre>Cache-Control: public, max-age=60, stale-while-revalidate=30</pre>
+<p>Jangan pakai <code>public</code> untuk halaman berisi data pribadi. Untuk halaman akun atau pesanan, pakai <code>no-store</code> agar tidak disimpan.</p>
+<h3 id="k-redis">Haruskah memakai Redis?</h3>
+<p>Belum tentu. Variabel di dalam aplikasi pun bisa menjadi cache.</p>
+<div class="scroll"><table>
+<tr><th>Tempat menyimpan</th><th>p99, 280/detik</th><th>Kapan cocok</th></tr>
+<tr><td>Memori aplikasi</td><td>7 ms</td><td>Aplikasi hanya berjalan satu. Isinya hilang saat aplikasi dirilis ulang.</td></tr>
+<tr><td>Redis</td><td>5 ms, dengan satu pengisi</td><td>Beberapa aplikasi harus membaca salinan yang sama.</td></tr>
+</table></div>
+<p>Untuk promo ini Bayu menjalankan dua aplikasi. Dengan memori masing-masing, daftar terlaris bisa berubah-ubah setiap halaman dimuat ulang, dan invalidation di satu aplikasi tidak menghapus salinan di aplikasi lain. Itulah alasan tim memilih Redis. Kalau aplikasinya masih satu, memori sudah cukup.</p>
+<p>Jawaban untuk Bu Ratna: Redis dipasang di server yang sudah ada, jadi tagihan tidak naik selama memorinya cukup. Biayanya adalah satu sistem lagi yang harus dijaga.</p>
+<p>Pertanyaan Bayu, "Kalau Redis mati, bagaimana?", sudah dijawab di bagian "Saat Redis mati".</p>
+
+<h3 id="k-aman">Keamanan Redis</h3>
+<p>Siapa pun yang bisa masuk ke Redis bisa membaca dan mengubah isinya. Empat aturan dasar:</p>
+<ol>
+<li><b>Jangan buka ke internet.</b> Hanya aplikasi yang boleh terhubung.</li>
+<li><b>Pakai password.</b> Untuk hak yang berbeda per aplikasi, Redis menyarankan ACL.</li>
+<li><b>Simpan sesedikit mungkin data pribadi.</b> Password, OTP, dan data kartu tidak pernah masuk cache.</li>
+<li><b>Ikut hapus salinannya</b> saat data pelanggan dihapus dari database.</li>
+</ol>
+<p>Contoh di Docker Compose. Redis berjalan di <code>app-1</code>, sedangkan aplikasi kedua ada di <code>app-2</code> (<a href="27-load-balancer.html#k-susunan">pelajaran 27</a>). Karena itu portnya dibuka, tetapi hanya di alamat jaringan pribadi. Tambahkan ke <code>ops/compose.app-1.yaml</code>:</p>
+<pre>services:
+  redis:
+    image: redis:8
+    command: &gt;
+      redis-server
+      --requirepass ${REDIS_PASSWORD}
+      --maxmemory 256mb
+      --maxmemory-policy allkeys-lru
+    restart: unless-stopped
+    ports:
+      - "10.0.0.10:6379:6379"</pre>
+<p><b>Alamat di depan port itu wajib.</b> Tulisan <code>"6379:6379"</code> membuka Redis ke seluruh internet, dan <a href="17-menyiapkan-server.html#k-docker">Docker melewati ufw</a>. Lalu beri tahu aplikasi alamatnya, di <code>environment</code> milik service <code>app</code> dalam <code>ops/compose.yaml</code>:</p>
+<pre>      REDIS_URL: "redis://:${REDIS_PASSWORD:?}@${REDIS_HOST:?}:6379"</pre>
+<p>Isi <code>REDIS_PASSWORD</code> dan <code>REDIS_HOST=10.0.0.10</code> di <code>.env</code> kedua server. Buat passwordnya dengan <code>openssl rand -hex 32</code>, karena tanda <code>/</code> atau <code>+</code> merusak alamat. Di staging, tambahkan service yang sama tanpa <code>ports</code>, dan isi <code>REDIS_HOST=redis</code>. Setelah dipasang, periksa dari laptop bahwa <code>nmap -Pn -p 6379 203.0.113.10</code> tidak menjawab <code>open</code>.</p>
+<p>Password dikirim tanpa enkripsi. Di jaringan pribadi antara dua server sendiri, itu masih diterima. Jika Redis dan aplikasi terhubung lewat jaringan lain, aktifkan TLS.</p>
+
+<h3 id="k-pantau">Memantau: apakah cache menolong?</h3>
+<p>Perintah <code>INFO stats</code> di Redis menampilkan angka-angka ini:</p>
+<div class="scroll"><table>
+<tr><th>Angka</th><th>Artinya</th></tr>
+<tr><td><code>keyspace_hits</code>, <code>keyspace_misses</code></td><td>Berapa kali key ditemukan dan tidak ditemukan</td></tr>
+<tr><td><code>evicted_keys</code></td><td>Key yang dibuang karena memori penuh. Jika terus naik, memori kurang atau policy tidak cocok.</td></tr>
+<tr><td><code>expired_keys</code></td><td>Key yang habis karena TTL. Jika tinggi dan hit rate rendah, TTL mungkin terlalu pendek.</td></tr>
+</table></div>
+<pre>hit rate = hits / (hits + misses) x 100%</pre>
+<p>Misalnya 950 hit dan 50 miss berarti hit rate 95%. Tidak ada angka yang benar untuk semua aplikasi. Lihat juga p99 dan beban database: jika keduanya tidak membaik, cache itu tidak menolong dan sebaiknya dilepas.</p>
+<details class="ref"><summary>Rujukan bagian ini</summary><p class="note">Cache-aside dan cache stampede: <a href="https://redis.io/docs/latest/develop/use-cases/cache-aside/">Redis, Cache-aside</a>. Urutan invalidation dan cara memilih TTL: <a href="https://learn.microsoft.com/en-us/azure/architecture/patterns/cache-aside">Microsoft, Cache-Aside pattern</a>. Read-through, write-behind, dan refresh-ahead: <a href="https://docs.oracle.com/en/middleware/standalone/coherence/14.1.1.0/develop-applications/caching-data-sources.html">Oracle Coherence, Caching Data Sources</a>. Write-around: <a href="https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DAX.consistency.html#DAX.consistency.strategies-for-writes.write-around">AWS DynamoDB Accelerator, Strategies for writes</a>. Write-through: <a href="https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Strategies.html">AWS ElastiCache, Caching strategies</a>. Eviction dan pemantauan: <a href="https://redis.io/docs/latest/develop/reference/eviction/">Redis, Key eviction</a>. Jitter: <a href="https://redis.io/en/blog/how-to-tame-the-thundering-herd-problem/">Redis, How to tame the thundering herd problem</a>. Cache penetration: <a href="https://blog.bytebytego.com/p/cache-miss-attack">ByteByteGo, Cache miss attack</a>. Keamanan: <a href="https://redis.io/docs/latest/operate/oss_and_stack/management/security/">Redis security</a>. Header HTTP: <a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Cache-Control">MDN, Cache-Control</a>. Angka uji dan celah pada urutan invalidation: hasil uji materi ini.</p></details>
+</section>
+
+<section id="kuis"><h2>Kuis</h2>
+<script type="application/json">
+[
+["Pada cache-aside, siapa yang mengisi cache saat terjadi miss?",["Database, setiap kali datanya berubah","Aplikasi, setelah membaca database","Redis, dengan membaca database sendiri"],1,"Pada cache-aside, Redis tidak tahu apa-apa tentang database."],
+["Data mana yang paling cocok disimpan di cache?",["Daftar terlaris yang diminta semua pengunjung","Riwayat pesanan yang dibuka pelanggan setahun sekali","Laporan yang dihitung satu kali lalu dicetak"],0,"Cache berguna jika satu jawaban dibaca berulang kali."],
+["Apa ciri read-through?",["Aplikasi membaca database lebih dulu","Salinan diperbarui sebelum TTL habis","Lapisan cache membaca database sendiri"],2,"Aplikasi hanya berbicara dengan cache."],
+["Kapan refresh-ahead cocok dipakai?",["Untuk banyak data yang jarang dibaca","Untuk sedikit data yang selalu ramai","Untuk data yang tidak boleh basi"],1,"Data yang selalu ramai hampir pasti dibaca lagi, jadi pembaruan di belakang layar tidak sia-sia."],
+["Data mana yang masih wajar ditulis dengan write-behind?",["Pembayaran pelanggan","Stok barang di gudang","Jumlah kunjungan produk"],2,"Write-behind bisa kehilangan data yang belum tersimpan. Beberapa kunjungan yang hilang tidak merugikan."],
+["Apa risiko write-around jika salinan lama tidak dihapus?",["Pembaca mendapat data basi","Penulisan ke database gagal","Memori Redis langsung penuh"],0,"Write-around hanya mengubah database, jadi salinan lama tetap ada sampai dihapus atau TTL habis."],
+["Apa kerugian write-through?",["Data hilang jika cache mati","Setiap penulisan lebih lama","Pembaca pertama selalu miss"],1,"Setiap perubahan harus ditulis ke dua tempat sebelum dijawab."],
+["Pertanyaan mana yang dijawab lebih dulu saat memilih TTL?",["Berapa besar memori server?","Berapa banyak kolom di tabel?","Berapa lama data boleh basi?"],2,"TTL adalah batas lamanya data boleh basi."],
+["Ribuan halaman produk diisi serentak dengan TTL yang sama. Apa gunanya jitter?",["Membuat waktu habisnya tersebar","Membuat semua salinan lebih kecil","Membuat salinan tidak pernah habis"],0,"Tanpa jitter, semuanya habis bersamaan dan database diserbu."],
+["Harga produk diubah, dan halamannya ada di cache. Urutan mana yang benar?",["Hapus cache, lalu ubah database","Hapus cache, lalu tunggu TTL habis","Ubah database, lalu hapus cache"],2,"Jika cache dihapus lebih dulu, pembaca lain bisa mengisinya lagi dengan harga lama."],
+["Mengapa TTL tetap dipasang walaupun sudah ada invalidation?",["Penghapusan cache bisa gagal atau tersalip","Redis menolak key yang tidak punya TTL","Invalidation hanya bekerja setelah TTL habis"],0,"TTL membatasi berapa lama kesalahan itu bertahan."],
+["Apa beda TTL habis dan eviction?",["TTL karena memori, eviction karena waktu","TTL karena waktu, eviction karena memori","Keduanya terjadi karena memori penuh"],1,"Eviction bisa membuang salinan yang TTL-nya masih panjang."],
+["Redis hanya berisi cache, dan kamu belum tahu pola bacanya. Policy mana yang dicoba lebih dulu?",["noeviction","volatile-ttl","allkeys-lru"],2,"allkeys-lru adalah pilihan awal yang baik jika belum ada alasan memilih yang lain."],
+["Produk populer terbuang setiap kali ada proses yang membaca seluruh katalog sekali. Policy mana yang melindunginya?",["allkeys-lru","allkeys-lfu","allkeys-random"],1,"LFU melihat seberapa sering key dipakai, bukan hanya kapan terakhir dipakai."],
+["Memori penuh, policy-nya volatile-lru, dan tidak ada key yang punya TTL. Apa yang terjadi?",["Penulisan baru ditolak","Key terlama tetap dibuang","Semua key langsung dihapus"],0,"Policy volatile hanya boleh membuang key yang punya TTL."],
+["Satu key ramai habis, lalu puluhan request menghitung hal yang sama. Apa perbaikannya?",["Simpan jawaban \"tidak ada\"","Satu yang menghitung, yang lain menunggu","Pakai policy noeviction"],1,"Ini cache stampede. Database cukup mengerjakan satu query berat."],
+["Banyak permintaan untuk satu produk yang tidak ada selalu sampai ke database. Apa perbaikannya?",["Tambah jitter pada semua TTL","Perpanjang TTL produk lain","Simpan jawaban \"tidak ada\" sebentar"],2,"Ini cache penetration. Tanpa jawaban yang disimpan, setiap permintaan menjadi miss."],
+["Aplikasi berjalan di dua tempat, dan salinannya harus sama. Di mana cache disimpan?",["Di Redis yang dipakai bersama","Di memori tiap aplikasi","Di browser tiap pengunjung"],0,"Invalidation di satu aplikasi tidak menghapus salinan di memori aplikasi lain."],
+["Header mana yang cocok untuk halaman detail pesanan pelanggan?",["Cache-Control: public, max-age=60","Cache-Control: no-store","Cache-Control: public, max-age=600"],1,"Halaman itu berisi data pribadi, jadi tidak boleh disimpan."],
+["Redis mencatat 900 hit dan 100 miss. Berapa hit rate-nya?",["10%","80%","90%"],2,"900 / (900 + 100) x 100% = 90%."],
+["Halaman akun disimpan dengan key \"akun\" untuk semua pelanggan. Apa akibatnya?",["Halaman akun selalu mendapat miss","Data satu pelanggan tampil ke pelanggan lain","Redis menolak menyimpan key itu"],1,"Key harus memuat semua hal yang membedakan jawaban, termasuk ID pelanggan."],
+["Rilis baru mengubah bentuk data di cache. Apa cara yang aman?",["Memakai nomor versi baru pada key","Memperpanjang TTL semua salinan","Mengganti policy menjadi noeviction"],0,"Aplikasi lama dan baru membaca key yang berbeda, jadi rollback pun aman."],
+["Harga diubah di dalam transaction. Kapan cache dihapus?",["Sebelum transaction dimulai","Di dalam transaction, setelah UPDATE","Setelah transaction di-commit"],2,"Sebelum commit, pembaca lain masih melihat harga lama dan bisa menyimpannya lagi."],
+["Apa yang perlu dijaga pada refresh-ahead saat ramai?",["Semua request ikut memperbarui","Hanya satu request yang memperbarui","Semua request menunggu pembaruan"],1,"Tanpa penjagaan itu, setiap request memicu hitungan sendiri."],
+["Redis mati saat promo. Apa yang sebaiknya terjadi pada kotak \"Terlaris\"?",["Kotak disembunyikan untuk sementara","Setiap pengunjung menjalankan query berat","Halaman menunggu sampai Redis hidup"],0,"Halaman tetap terbuka, dan database tidak diserbu."],
+["Di mana hitungan kunjungan yang belum disimpan ke database sebaiknya berada?",["Di Redis cache dengan allkeys-lru","Di Redis cache dengan allkeys-random","Di Redis terpisah dengan noeviction"],2,"Hitungan itu tidak punya salinan asli, jadi tidak boleh terbuang."],
+["Mana pengaturan Redis yang aman?",["Terbuka ke internet, dengan password","Hanya terhubung ke aplikasi, dengan password","Terbuka ke internet, dengan TTL pendek"],1,"Password melengkapi pembatasan jaringan, bukan menggantikannya."],
+["Ulangan pelajaran 16: dua orang membeli wajan terakhir. Apa yang mencegahnya terjual ganda?",["Stok dibaca dari cache, lalu dikurangi","Stok diperiksa dan dikurangi dalam satu UPDATE","Stok diperiksa di browser sebelum membayar"],1,"Database hanya mengurangi stok jika jumlahnya masih cukup."],
+["Ulangan pelajaran 25: p99 katalog 8 detik. Apa artinya?",["1% request lebih lambat dari 8 detik","99% request lebih lambat dari 8 detik","Rata-rata request selesai dalam 8 detik"],0,"99% request selesai dalam 8 detik atau lebih cepat."],
+["Ulangan pelajaran 26: kapan index paling menolong?",["Saat query menjumlahkan hampir seluruh tabel","Saat query menulis banyak baris ke tabel","Saat query mencari sedikit baris dari tabel besar"],2,"Index melompat langsung ke baris yang dicari. Index tidak mengurangi pekerjaan menjumlahkan."]
+]
+</script>
+</section>
+
+<section id="sumber"><h2>Sumber dan lanjutan</h2>
+<p>Baca <a href="https://redis.io/docs/latest/develop/use-cases/cache-aside/">Redis, Cache-aside</a>. Untuk lebih dalam: <a href="https://aws.amazon.com/builders-library/caching-challenges-and-strategies/">AWS, Caching challenges and strategies</a>. Keduanya berbahasa Inggris.</p>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+<nav class="pager" aria-label="Pindah pelajaran">
+<a href="28-menyimpan-file.html"><span>Sebelumnya</span>28. Menyimpan file</a>
+<a href="30-load-testing.html"><span>Berikutnya</span>30. Load testing</a>
+</nav>
+</div>
+</article>
+</body>
+</html>

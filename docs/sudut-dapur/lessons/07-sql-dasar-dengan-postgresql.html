@@ -1,0 +1,1255 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>7. SQL dasar dengan PostgreSQL: bertanya kepada data</title>
+<link rel="stylesheet" href="../../assets/site.css">
+<script src="../../assets/site.js"></script>
+</head>
+<body>
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Pelajaran Dasar · Pelajaran 7</div>
+<h1>SQL dasar dengan PostgreSQL: bertanya kepada data</h1>
+<p class="meta">Buka lagi bila perlu: <a href="05-docker-dasar.html">5. Docker dasar</a></p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="tujuan"><h2>Tujuan</h2>
+<p>Toko online menyimpan produk, stok, pembeli, dan pesanan di database. Aplikasi membacanya setiap kali halaman dibuka. Kamu juga akan membacanya sendiri, misalnya saat ada yang bertanya "berapa pesanan kemarin?" atau "mengapa total pesanan ini salah?". Bahasa untuk bertanya dan mengubah datanya bernama <b>SQL</b>.</p>
+<p>Setelah pelajaran ini, kamu bisa:</p>
+<ul>
+<li>menjalankan PostgreSQL di laptop dan mengisinya dengan data latihan;</li>
+<li>mencari, mengurutkan, dan membatasi data;</li>
+<li>membuat tabel, lalu menambah, mengubah, dan menghapus baris dengan aman;</li>
+<li>menggabungkan beberapa tabel dan menghitung ringkasannya;</li>
+<li>mengenali hitungan yang salah walaupun query-nya tidak error;</li>
+<li>menghitung per hari menurut waktu Indonesia;</li>
+<li>menjalankan query dari TypeScript.</li>
+</ul>
+<p>Data latihan yang kamu unduh di sini adalah data toko yang dipakai di pelajaran-pelajaran berikutnya.</p>
+</section>
+
+<section id="konsep"><h2>Konsep: SQL</h2>
+<p>Bagian ini cukup dibaca dulu. Di <a href="#coba">Coba sendiri</a> kamu menyalakan database yang sama dan mengetik perintahnya. Semua hasil disalin dari PostgreSQL 17 dengan data latihan toko kecil. Semua orang dan pesanannya karangan.</p>
+<p>Di blok contoh, perintah SQL berakhir dengan titik koma, dan hasilnya ada di bawahnya. Tanda <code>$</code> tetap berarti perintah di terminal.</p>
+
+<h3 id="k-tabel">Tabel, baris, dan kolom</h3>
+<p><b>Database</b> adalah kumpulan data yang tersusun rapi. <b>PostgreSQL</b> adalah program yang menjaganya: menerima perintah, memeriksa aturannya, lalu menyimpan hasilnya ke disk. Datanya berada di <b>tabel</b>:</p>
+<pre>SELECT * FROM products ORDER BY id LIMIT 5;
+
+ id |      slug       |      name       |  category   | price  
+----+-----------------+-----------------+-------------+--------
+  1 | wajan-28-cm     | Wajan 28 cm     | Alat masak  |  85000
+  2 | panci-20-cm     | Panci 20 cm     | Alat masak  | 120000
+  3 | spatula-kayu    | Spatula kayu    | Alat masak  |  25000
+  4 | rak-bumbu       | Rak bumbu       | Penyimpanan |  95000
+  5 | set-pisau-dapur | Set pisau dapur | Pisau       | 150000
+(5 rows)</pre>
+<ul>
+<li><b>Baris</b> (row) adalah satu benda atau kejadian. Baris pertama adalah satu produk, Wajan 28 cm.</li>
+<li><b>Kolom</b> (column) adalah satu jenis keterangan. Semua baris punya kolom yang sama, dan isinya sejenis. Kolom <code>price</code> selalu angka.</li>
+<li><b>Query</b> adalah perintah yang kamu kirim ke database.</li>
+</ul>
+<p>Bentuknya mirip spreadsheet, tetapi ada tiga bedanya. Database menolak isi yang melanggar aturan, misalnya huruf di kolom harga. Banyak orang dan aplikasi bisa memakainya bersamaan. Baris juga <b>tidak punya urutan tetap</b>, jadi urutan harus kamu minta.</p>
+<p>Data toko dibagi menjadi enam tabel, agar satu keterangan cukup disimpan di satu tempat:</p>
+<div class="scroll"><table>
+<tr><th>Tabel</th><th>Satu baris berarti</th><th>Kolom</th></tr>
+<tr><td><code>products</code></td><td>Satu produk</td><td>id, slug, name, category, price</td></tr>
+<tr><td><code>stock</code></td><td>Stok satu produk</td><td>product_id, quantity</td></tr>
+<tr><td><code>customers</code></td><td>Satu pembeli</td><td>id, name, email, phone, address, created_at</td></tr>
+<tr><td><code>orders</code></td><td>Satu pesanan</td><td>id, customer_id, status, discount, total, created_at</td></tr>
+<tr><td><code>order_items</code></td><td>Satu jenis barang di dalam satu pesanan</td><td>order_id, product_id, quantity, unit_price</td></tr>
+<tr><td><code>payments</code></td><td>Satu pembayaran</td><td>id, order_id, method, status, amount, provider_ref, created_at</td></tr>
+</table></div>
+<p>Kalimat "satu baris berarti" adalah hal pertama yang perlu kamu tahu tentang sebuah tabel. Banyak hitungan salah karena orang mengira satu baris <code>order_items</code> adalah satu pesanan. Alasan data dibagi seperti ini dibahas di <a href="11-merancang-tabel.html">Merancang tabel</a>.</p>
+<p class="note"><b>Slug</b>: nama yang aman dipakai di alamat halaman, misalnya <code>wajan-28-cm</code>. <b>Rupiah</b>: semua uang di data ini adalah bilangan bulat rupiah, jadi 85000 berarti Rp85.000.</p>
+
+<h3 id="k-psql"><code>psql</code>: berbicara dengan database</h3>
+<p>PostgreSQL adalah server. Kamu menghubunginya lewat program lain yang disebut <b>client</b>. Client bawaannya bernama <code>psql</code> dan berjalan di terminal. Di latihan nanti, PostgreSQL berjalan di container <code>db</code>, jadi <code>psql</code> dijalankan di dalamnya:</p>
+<pre>$ docker compose exec db psql -U postgres -d toko
+psql (17.12 (Debian 17.12-1.pgdg13+1))
+Type "help" for help.
+
+toko=#</pre>
+<p><code>-U</code> adalah nama user database, dan <code>-d</code> nama database yang dibuka. Satu server PostgreSQL bisa memuat banyak database. Data latihan ada di <code>toko</code>.</p>
+<p>Prompt <code>toko=#</code> berarti kamu sudah masuk. Tanda <code>#</code> berarti user-mu adalah superuser, yang boleh melakukan apa saja. User biasa mendapat <code>toko=&gt;</code>.</p>
+<h4>Titik koma mengakhiri perintah</h4>
+<p>Perintah SQL boleh ditulis di beberapa baris. <code>psql</code> baru menjalankannya setelah menemukan titik koma:</p>
+<pre>toko=# SELECT name
+toko-# FROM products
+toko-# WHERE id = 1;
+    name     
+-------------
+ Wajan 28 cm
+(1 row)</pre>
+<p>Prompt memberi tahu apa yang ditunggunya:</p>
+<div class="scroll"><table>
+<tr><th>Prompt</th><th>Artinya</th><th>Yang kamu lakukan</th></tr>
+<tr><td><code>toko=#</code></td><td>Siap menerima perintah baru</td><td>Ketik perintah</td></tr>
+<tr><td><code>toko-#</code></td><td>Perintahmu belum selesai</td><td>Lanjutkan, atau ketik <code>;</code></td></tr>
+<tr><td><code>toko'#</code></td><td>Tanda kutip belum ditutup</td><td>Ketik <code>'</code>, atau batalkan</td></tr>
+<tr><td><code>toko(#</code></td><td>Tanda kurung belum ditutup</td><td>Ketik <code>)</code>, atau batalkan</td></tr>
+</table></div>
+<p>Tekan Ctrl+C untuk membatalkan yang sedang kamu ketik, atau menghentikan query yang terlalu lama. Kalau perintahmu "tidak terjadi apa-apa", biasanya titik komanya terlupa.</p>
+<h4>Perintah milik <code>psql</code></h4>
+<p>Perintah yang diawali garis miring terbalik dijalankan <code>psql</code> sendiri. Itu bukan SQL, jadi tidak memakai titik koma dan tidak bisa dipakai dari aplikasi.</p>
+<div class="scroll"><table>
+<tr><th>Perintah</th><th>Gunanya</th></tr>
+<tr><td><code>\l</code></td><td>Daftar database</td></tr>
+<tr><td><code>\dt</code></td><td>Daftar tabel</td></tr>
+<tr><td><code>\d orders</code></td><td>Kolom dan aturan satu tabel</td></tr>
+<tr><td><code>\x</code></td><td>Tampilkan satu kolom per baris. Berguna untuk tabel yang lebar. Ketik lagi untuk kembali.</td></tr>
+<tr><td><code>\timing</code></td><td>Tampilkan lama setiap query</td></tr>
+<tr><td><code>\pset null '(null)'</code></td><td>Tampilkan nilai kosong dengan jelas</td></tr>
+<tr><td><code>\pset pager off</code></td><td>Tampilkan hasil panjang sekaligus, tanpa layar gulir</td></tr>
+<tr><td><code>\h DELETE</code></td><td>Bantuan untuk satu perintah SQL</td></tr>
+<tr><td><code>\?</code></td><td>Daftar semua perintah <code>psql</code></td></tr>
+<tr><td><code>\q</code></td><td>Keluar</td></tr>
+</table></div>
+<p>Hasil yang panjang dibuka di layar gulir. Tekan spasi untuk lanjut, dan <code>q</code> untuk kembali ke prompt.</p>
+<p><code>\d</code> adalah cara tercepat mengenal tabel yang belum pernah kamu lihat:</p>
+<pre>toko=# \d orders
+                          Table "public.orders"
+   Column    |           Type           | Collation | Nullable | Default 
+-------------+--------------------------+-----------+----------+---------
+ id          | bigint                   |           | not null | 
+ customer_id | integer                  |           | not null | 
+ status      | text                     |           | not null | 
+ discount    | integer                  |           | not null | 0
+ total       | integer                  |           | not null | 
+ created_at  | timestamp with time zone |           | not null | 
+Indexes:
+    "orders_pkey" PRIMARY KEY, btree (id)
+Foreign-key constraints:
+    "orders_customer_id_fkey" FOREIGN KEY (customer_id) REFERENCES customers(id)
+Referenced by:
+    TABLE "order_items" CONSTRAINT "order_items_order_id_fkey" FOREIGN KEY (order_id) REFERENCES orders(id)
+    TABLE "payments" CONSTRAINT "payments_order_id_fkey" FOREIGN KEY (order_id) REFERENCES orders(id)</pre>
+<p>Arti tipe dan aturannya dijelaskan di bagian berikutnya. Kata <code>public</code> adalah nama <b>schema</b>, yaitu kelompok tabel di dalam database. Semua tabel di kursus ini memakai schema bawaan itu.</p>
+<h4>Satu perintah dari terminal, atau satu file</h4>
+<pre>$ docker compose exec db psql -U postgres -d toko \
+  -c 'SELECT count(*) FROM orders'
+ count 
+-------
+  7000
+(1 row)</pre>
+<p><code>-c</code> menjalankan satu perintah lalu keluar. Untuk menjalankan file SQL, alirkan isinya dengan <code>&lt;</code>:</p>
+<pre>$ docker compose exec -T db psql -U postgres -d toko \
+  -v small=1 &lt; sample-data.sql</pre>
+<p>Begitulah data latihan dimuat. Tanda <code>&lt;</code> adalah kebalikan <code>&gt;</code>: isi file menjadi masukan bagi perintah. <code>-T</code> memberi tahu Compose bahwa masukannya bukan dari keyboard. <code>-v small=1</code> mengisi variable bernama <code>small</code>, yang dibaca skrip itu untuk memilih ukuran toko.</p>
+<p><b>File SQL bisa berisi perintah apa saja, termasuk menghapus tabel.</b> Skrip latihan ini memang menghapus enam tabelnya lalu membuat ulang. Baca dulu isi file, dan pastikan database tujuannya benar. Jangan pernah menjalankan skrip ini di database sungguhan.</p>
+
+<h3 id="k-tipe">Tipe data: apa yang boleh diisi</h3>
+<p>Setiap kolom punya <b>tipe</b>. PostgreSQL menolak isi yang tidak sesuai, sehingga kesalahan ketahuan saat disimpan, bukan berbulan-bulan kemudian.</p>
+<div class="scroll"><table>
+<tr><th>Tipe</th><th>Isinya</th><th>Dipakai untuk</th></tr>
+<tr><td><code>integer</code></td><td>Bilangan bulat, sampai sekitar 2,1 miliar</td><td>Jumlah barang, harga rupiah</td></tr>
+<tr><td><code>bigint</code></td><td>Bilangan bulat yang jauh lebih besar</td><td>ID tabel yang terus tumbuh</td></tr>
+<tr><td><code>numeric(10,2)</code></td><td>Desimal yang tepat, di sini dua angka di belakang koma</td><td>Uang bersen, persentase</td></tr>
+<tr><td><code>double precision</code></td><td>Desimal perkiraan</td><td>Hasil pengukuran. <b>Bukan uang.</b></td></tr>
+<tr><td><code>text</code></td><td>Teks dengan panjang bebas</td><td>Nama, alamat</td></tr>
+<tr><td><code>varchar(100)</code></td><td>Teks, paling banyak 100 karakter</td><td>Teks yang memang harus dibatasi</td></tr>
+<tr><td><code>boolean</code></td><td><code>true</code> atau <code>false</code></td><td>Ya atau tidak</td></tr>
+<tr><td><code>date</code></td><td>Tanggal saja</td><td>Tanggal lahir, hari libur</td></tr>
+<tr><td><code>timestamptz</code></td><td>Satu saat yang pasti, sama di semua zona waktu</td><td>Kapan pesanan dibuat</td></tr>
+<tr><td><code>uuid</code></td><td>ID acak yang panjang</td><td>ID yang tidak boleh mudah ditebak</td></tr>
+<tr><td><code>jsonb</code></td><td>Data JSON</td><td>Data yang bentuknya berubah-ubah</td></tr>
+</table></div>
+<p>Alasan <code>double precision</code> tidak dipakai untuk uang terlihat di sini:</p>
+<pre>SELECT 0.1::double precision + 0.2::double precision AS perkiraan,
+       0.1 + 0.2 AS tepat;
+
+      perkiraan      | tepat 
+---------------------+-------
+ 0.30000000000000004 |   0.3
+(1 row)</pre>
+<p>Tanda <code>::</code> mengubah tipe sebuah nilai (<b>cast</b>). <code>AS</code> memberi nama kolom hasil.</p>
+<p>Satu jebakan lagi: <b>bilangan bulat dibagi bilangan bulat menghasilkan bilangan bulat</b>. Sisanya dibuang tanpa peringatan:</p>
+<pre>SELECT 7 / 2 AS bulat, 7 / 2.0 AS desimal;
+
+ bulat |      desimal       
+-------+--------------------
+     3 | 3.5000000000000000
+(1 row)</pre>
+<p>Tulis salah satunya sebagai desimal, atau pakai <code>7::numeric / 2</code>.</p>
+<p>Teks dan tanggal ditulis di dalam <b>tanda kutip tunggal</b>: <code>'Pisau'</code>. Tanda kutip di dalam teks ditulis dua kali: <code>'Jum''at'</code>. Tanda kutip ganda punya arti lain, yaitu nama tabel atau kolom:</p>
+<pre>SELECT id, name FROM products WHERE name = "Wajan 28 cm";
+
+ERROR:  column "Wajan 28 cm" does not exist
+LINE 1: SELECT id, name FROM products WHERE name = "Wajan 28 cm";
+                                                   ^</pre>
+<p>Tipe mana yang tepat untuk uang, waktu, dan status dibahas lebih dalam di <a href="11-merancang-tabel.html">Merancang tabel</a>.</p>
+
+<h3 id="k-select"><code>SELECT</code>: mengambil data</h3>
+<pre>SELECT name, price
+FROM products
+WHERE category = 'Pisau'
+ORDER BY price DESC, id
+LIMIT 3;
+
+     name     | price  
+--------------+--------
+ Produk 00017 | 229000
+ Produk 00057 | 213000
+ Produk 00117 | 213000
+(3 rows)</pre>
+<div class="scroll"><table>
+<tr><th>Bagian</th><th>Pertanyaan yang dijawab</th></tr>
+<tr><td><code>SELECT name, price</code></td><td>Kolom mana yang ditampilkan?</td></tr>
+<tr><td><code>FROM products</code></td><td>Dari tabel mana?</td></tr>
+<tr><td><code>WHERE category = 'Pisau'</code></td><td>Baris mana yang diambil?</td></tr>
+<tr><td><code>ORDER BY price DESC, id</code></td><td>Diurutkan menurut apa?</td></tr>
+<tr><td><code>LIMIT 3</code></td><td>Paling banyak berapa baris?</td></tr>
+</table></div>
+<p>Urutan bagian itu tetap. Huruf besar pada <code>SELECT</code> hanya kebiasaan agar mudah dibaca. Isi teks lain ceritanya: <code>'Pisau'</code> dan <code>'pisau'</code> berbeda.</p>
+<p><code>SELECT *</code> mengambil semua kolom. Itu praktis saat melihat-lihat. Di kode aplikasi, sebutkan kolomnya. Kolom yang ditambahkan nanti, misalnya data pribadi, tidak ikut terkirim tanpa sengaja.</p>
+<p>Kolom hasil boleh dihitung:</p>
+<pre>SELECT name, price, price * 2 AS harga_dua
+FROM products
+WHERE id &lt;= 3
+ORDER BY id;
+
+     name     | price  | harga_dua 
+--------------+--------+-----------
+ Wajan 28 cm  |  85000 |    170000
+ Panci 20 cm  | 120000 |    240000
+ Spatula kayu |  25000 |     50000
+(3 rows)</pre>
+<p>Awas koma yang terlupa. <code>SELECT name price</code> tidak error. PostgreSQL menganggap <code>price</code> sebagai nama baru untuk kolom <code>name</code>, dan kamu mendapat satu kolom bernama <code>price</code> yang berisi nama produk.</p>
+
+<h4><code>WHERE</code>: menyaring baris</h4>
+<div class="scroll"><table>
+<tr><th>Syarat</th><th>Artinya</th></tr>
+<tr><td><code>price &gt;= 100000</code></td><td>Perbandingan: <code>=</code>, <code>&lt;&gt;</code> (tidak sama), <code>&lt;</code>, <code>&gt;</code>, <code>&lt;=</code>, <code>&gt;=</code></td></tr>
+<tr><td><code>price BETWEEN 80000 AND 120000</code></td><td>Di antara keduanya, <b>termasuk kedua ujungnya</b></td></tr>
+<tr><td><code>category IN ('Pisau', 'Kebersihan')</code></td><td>Salah satu dari daftar</td></tr>
+<tr><td><code>name LIKE 'Wajan%'</code></td><td>Diawali "Wajan". <code>%</code> berarti teks apa pun, <code>_</code> berarti satu karakter.</td></tr>
+<tr><td><code>name ILIKE '%wajan%'</code></td><td>Memuat "wajan", huruf besar dan kecil dianggap sama</td></tr>
+<tr><td><code>NOT</code>, <code>AND</code>, <code>OR</code></td><td>Menggabungkan syarat</td></tr>
+</table></div>
+<p>Kesamaan di SQL ditulis dengan <b>satu</b> tanda <code>=</code>, bukan dua atau tiga seperti di TypeScript. <code>LIKE</code> membedakan huruf besar dan kecil, jadi <code>LIKE 'wajan%'</code> tidak menemukan apa pun di data ini.</p>
+<p><b><code>AND</code> dikerjakan sebelum <code>OR</code>.</b> Misalkan kamu mencari pisau dan alat penyimpanan yang harganya di bawah Rp16.000:</p>
+<pre>SELECT count(*) FROM products
+WHERE category = 'Pisau'
+   OR category = 'Penyimpanan' AND price &lt; 16000;
+
+ count 
+-------
+    26
+(1 row)</pre>
+<p>Hasilnya memuat pisau seharga Rp229.000, karena batas harga hanya berlaku untuk Penyimpanan. Dengan tanda kurung, artinya menjadi yang kamu maksud:</p>
+<pre>SELECT count(*) FROM products
+WHERE (category = 'Pisau' OR category = 'Penyimpanan')
+  AND price &lt; 16000;
+
+ count 
+-------
+     7
+(1 row)</pre>
+<p>Pakai kurung setiap kali <code>AND</code> dan <code>OR</code> bercampur.</p>
+
+<h4><code>ORDER BY</code> dan <code>LIMIT</code></h4>
+<p>Tanpa <code>DESC</code>, urutannya dari kecil ke besar (<code>ASC</code>). Dua produk di contoh pertama sama-sama Rp213.000. Kolom kedua, <code>id</code>, memastikan urutan keduanya selalu sama.</p>
+<p><b>Tanpa <code>ORDER BY</code>, urutan baris tidak dijamin.</b> Ini query yang sama, sebelum dan sesudah harga Wajan 28 cm diubah:</p>
+<pre>SELECT name, price FROM products LIMIT 3;
+
+     name     | price  
+--------------+--------
+ Wajan 28 cm  |  85000
+ Panci 20 cm  | 120000
+ Spatula kayu |  25000
+(3 rows)</pre>
+<pre>UPDATE products SET price = 90000 WHERE id = 1;
+SELECT name, price FROM products LIMIT 3;
+
+UPDATE 1
+     name     | price  
+--------------+--------
+ Panci 20 cm  | 120000
+ Spatula kayu |  25000
+ Rak bumbu    |  95000
+(3 rows)</pre>
+<p>Wajannya tidak hilang, hanya tidak lagi terbaca lebih dulu. Karena itu, <code>LIMIT</code> hampir selalu ditulis bersama <code>ORDER BY</code>. "Tiga produk" tanpa urutan berarti tiga produk yang mana saja.</p>
+<p><code>LIMIT 20 OFFSET 40</code> melewati 40 baris, lalu mengambil 20. Itulah cara paling sederhana membuat halaman ketiga dari sebuah daftar. Batasnya dibahas di <a href="26-index.html">Index</a>.</p>
+<h4><code>DISTINCT</code>: tanpa pengulangan</h4>
+<pre>SELECT DISTINCT category FROM products ORDER BY category;
+
+    category     
+-----------------
+ Alat masak
+ Kebersihan
+ Penyimpanan
+ Peralatan makan
+ Pisau
+(5 rows)</pre>
+<p>Kalau kamu tergoda menambahkan <code>DISTINCT</code> agar baris ganda hilang, cari dulu mengapa barisnya ganda. Sering kali penyebabnya adalah <a href="#k-bengkak">join yang menggandakan baris</a>.</p>
+
+<h3 id="k-null"><code>NULL</code>: belum diketahui</h3>
+<p><code>NULL</code> berarti nilainya tidak ada atau tidak diketahui. Itu berbeda dari 0 dan dari teks kosong <code>''</code>. Di data latihan, pembayaran di tempat (COD) tidak punya nomor referensi dari penyedia pembayaran, jadi <code>provider_ref</code>-nya <code>NULL</code>. Di awal cerita nanti, toko hanya menerima transfer. Data latihan sudah memuat cara bayar yang ditambahkan kemudian.</p>
+<p>Membandingkan sesuatu dengan <code>NULL</code> selalu menghasilkan <code>NULL</code>, bukan benar atau salah. <code>WHERE</code> hanya meloloskan yang benar. Akibatnya:</p>
+<pre>SELECT count(*) FROM payments WHERE provider_ref = NULL;
+
+ count 
+-------
+     0
+(1 row)
+
+SELECT count(*) FROM payments WHERE provider_ref IS NULL;
+
+ count 
+-------
+  1405
+(1 row)</pre>
+<p>Query pertama tidak error, tetapi hasilnya salah. Selalu pakai <code>IS NULL</code> dan <code>IS NOT NULL</code>.</p>
+<p>Jebakan yang lebih halus adalah <code>&lt;&gt;</code>. Ada 7.000 pembayaran, dan satu di antaranya bernomor <code>PAY-00000001</code>. Berapa yang lain?</p>
+<pre>SELECT count(*) FROM payments
+WHERE provider_ref &lt;&gt; 'PAY-00000001';
+
+ count 
+-------
+  5594
+(1 row)</pre>
+<p>Bukan 6.999, karena 1.405 baris yang <code>NULL</code> ikut tersaring. Jika baris itu juga kamu butuhkan, pakai <code>provider_ref IS DISTINCT FROM 'PAY-00000001'</code>, yang menganggap <code>NULL</code> sebagai nilai biasa.</p>
+<p>Hal lain yang perlu diingat:</p>
+<ul>
+<li>Hitungan yang memuat <code>NULL</code> hasilnya <code>NULL</code>: <code>5 + NULL</code> tidak diketahui.</li>
+<li><code>coalesce(comment, '(tanpa komentar)')</code> mengambil nilai pertama yang bukan <code>NULL</code>. Cocok untuk memberi nilai pengganti.</li>
+<li><code>NOT IN</code> dengan daftar yang memuat <code>NULL</code> tidak pernah meloloskan baris apa pun.</li>
+</ul>
+
+<h3 id="k-create"><code>CREATE TABLE</code>: membuat tabel</h3>
+<p>Misalkan toko ingin menyimpan ulasan produk. Tabel ini hanya contoh di pelajaran ini:</p>
+<pre>CREATE TABLE reviews (
+  id         integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  product_id integer NOT NULL REFERENCES products,
+  rating     integer NOT NULL,
+  comment    text,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE</pre>
+<p>Setiap baris berisi nama kolom, tipenya, lalu aturannya. Aturan di database disebut <b>constraint</b>.</p>
+<div class="scroll"><table>
+<tr><th>Aturan</th><th>Artinya</th></tr>
+<tr><td><code>GENERATED ALWAYS AS IDENTITY</code></td><td>PostgreSQL mengisi nomornya sendiri: 1, 2, 3, dan seterusnya</td></tr>
+<tr><td><code>PRIMARY KEY</code></td><td>Tanda pengenal baris</td></tr>
+<tr><td><code>NOT NULL</code></td><td>Wajib diisi</td></tr>
+<tr><td><code>REFERENCES products</code></td><td>Harus menunjuk produk yang ada</td></tr>
+<tr><td><code>DEFAULT now()</code></td><td>Diisi waktu saat ini jika tidak disebutkan</td></tr>
+</table></div>
+<p>Kolom <code>comment</code> tidak punya aturan, jadi boleh <code>NULL</code>: pembeli boleh memberi nilai tanpa komentar. Di kode lama kamu mungkin menemukan <code>serial</code>. Fungsinya mirip <code>IDENTITY</code>.</p>
+<p>Nama tabel dan kolom memakai huruf kecil dan garis bawah. PostgreSQL mengubah nama tanpa tanda kutip menjadi huruf kecil, sehingga <code>productId</code> akan tersimpan sebagai <code>productid</code>.</p>
+<p><code>DROP TABLE reviews;</code> menghapus tabel <b>beserta seluruh isinya</b>, tanpa bertanya. Mengubah tabel yang sudah berisi data dibahas di <a href="23-mengubah-struktur-tabel.html">Mengubah struktur tabel</a>.</p>
+
+<h3 id="k-kunci">Primary key dan foreign key</h3>
+<p><b>Primary key</b> adalah kolom yang mengenali satu baris dengan pasti. Nilainya tidak boleh kembar dan tidak boleh <code>NULL</code>. Nama tidak cocok untuk ini, karena dua pembeli bisa bernama sama.</p>
+<pre>INSERT INTO products
+VALUES (1, 'wajan-baru', 'Wajan baru', 'Alat masak', 90000);
+
+ERROR:  duplicate key value violates unique constraint "products_pkey"
+DETAIL:  Key (id)=(1) already exists.</pre>
+<p>Primary key boleh terdiri dari dua kolom. Di <code>order_items</code>, kuncinya adalah <code>(order_id, product_id)</code>. Satu pesanan boleh berisi banyak produk, tetapi satu produk hanya muncul satu kali di pesanan yang sama. Membeli dua buah dicatat di <code>quantity</code>.</p>
+<p><b>Foreign key</b> adalah kolom yang menunjuk baris di tabel lain. <code>orders.customer_id</code> menunjuk <code>customers.id</code>. PostgreSQL menjaga agar yang ditunjuk selalu ada, dari dua arah:</p>
+<pre>INSERT INTO reviews (product_id, rating) VALUES (999, 5);
+
+ERROR:  insert or update on table "reviews" violates foreign key constraint "reviews_product_id_fkey"
+DETAIL:  Key (product_id)=(999) is not present in table "products".</pre>
+<pre>DELETE FROM products WHERE id = 1;
+
+ERROR:  update or delete on table "products" violates foreign key constraint "stock_product_id_fkey" on table "stock"
+DETAIL:  Key (id)=(1) is still referenced from table "stock".</pre>
+<p>Yang pertama menolak ulasan untuk produk yang tidak ada. Yang kedua menolak penghapusan produk yang masih dipakai. Tanpa aturan ini, pesanan lama bisa menunjuk produk yang sudah hilang.</p>
+<p>Pesan error menyebut nama aturannya. Bacalah "DETAIL", karena di situ tertulis nilai yang bermasalah. Memilih kunci dan aturan penghapusan dibahas di <a href="11-merancang-tabel.html">Merancang tabel</a>.</p>
+
+<h3 id="k-ubah"><code>INSERT</code>, <code>UPDATE</code>, <code>DELETE</code>: mengubah isi</h3>
+<h4>Menambah baris</h4>
+<pre>INSERT INTO reviews (product_id, rating, comment)
+VALUES (1, 5, 'Panasnya rata'),
+       (1, 4, NULL),
+       (2, 3, 'Tutupnya longgar')
+RETURNING id, product_id;
+
+ id | product_id 
+----+------------
+  2 |          1
+  3 |          1
+  4 |          2
+(3 rows)
+
+INSERT 0 3</pre>
+<p>Sebutkan nama kolomnya, agar perintahmu tetap benar walaupun nanti ada kolom baru. <code>RETURNING</code> menampilkan baris yang baru disimpan, termasuk ID buatan PostgreSQL. Aplikasi memakainya untuk memberi tahu pembeli nomor pesanannya.</p>
+<p>ID di sini mulai dari 2, karena nomor 1 terpakai oleh ulasan yang ditolak di bagian sebelumnya. Itu wajar. ID hanya pengenal, jadi jangan dipakai untuk menghitung jumlah baris.</p>
+<h4>Mengubah dan menghapus baris</h4>
+<pre>UPDATE products SET price = 90000 WHERE id = 1;
+
+UPDATE 1
+
+DELETE FROM reviews WHERE id = 4;
+
+DELETE 1</pre>
+<p><b>Angka di hasilnya adalah jumlah baris yang berubah. Selalu baca angka itu.</b> <code>UPDATE 0</code> bukan error. Artinya tidak ada baris yang cocok, mungkin karena ID-nya salah:</p>
+<pre>UPDATE products SET price = 90000 WHERE id = 99999;
+
+UPDATE 0</pre>
+<p>Nilai baru boleh dihitung dari nilai lama, misalnya <code>SET price = price + 5000</code>. Beberapa kolom dipisahkan koma: <code>SET name = 'Wajan 28 cm anti lengket', price = 95000</code>.</p>
+
+<h3 id="k-bahaya">Bahaya: lupa <code>WHERE</code></h3>
+<p>Tanpa <code>WHERE</code>, perintahnya berlaku untuk <b>semua baris</b>. PostgreSQL tidak bertanya dulu, karena bisa saja itu yang kamu maksud:</p>
+<pre>UPDATE products SET price = 90000;
+
+UPDATE 120
+
+SELECT id, name, price FROM products ORDER BY id LIMIT 4;
+
+ id |     name     | price 
+----+--------------+-------
+  1 | Wajan 28 cm  | 90000
+  2 | Panci 20 cm  | 90000
+  3 | Spatula kayu | 90000
+  4 | Rak bumbu    | 90000
+(4 rows)</pre>
+<p>Semua 120 produk sekarang seharga Rp90.000. Harga lamanya tertimpa, dan tidak ada tombol "undo". Di <code>psql</code>, setiap perintah langsung tersimpan begitu selesai. <code>DELETE FROM reviews;</code> sama berbahayanya: seluruh isi tabel hilang.</p>
+<p>Kebiasaan yang mencegahnya:</p>
+<ol>
+<li><b>Tulis sebagai <code>SELECT</code> dulu.</b> Jalankan <code>SELECT id, name, price FROM products WHERE id = 1;</code> dan pastikan barisnya benar.</li>
+<li><b>Ganti awalannya, jangan ketik ulang <code>WHERE</code>-nya.</b> Panggil perintah tadi dengan panah atas, lalu ubah bagian depannya.</li>
+<li><b>Cocokkan jumlahnya.</b> Kalau <code>SELECT</code> menemukan 1 baris, hasilnya harus <code>UPDATE 1</code>.</li>
+<li><b>Pastikan databasenya.</b> Prompt menampilkan nama database, dan <code>\conninfo</code> menampilkan servernya.</li>
+</ol>
+<p>Pengaman yang lebih kuat adalah <b>transaction</b>. Perubahan baru tersimpan setelah kamu menyetujuinya, dan bisa dibatalkan sebelum itu. Itu dibahas di <a href="16-transaction-database.html">Transaction database</a>. Kalau sudah telanjur, satu-satunya jalan adalah <a href="19-backup-database.html">backup</a>.</p>
+<p>Foreign key membantu menahan penghapusan yang salah, tetapi jangan mengandalkannya. Kata <code>CASCADE</code>, yang disarankan di sebagian pesan error, justru ikut menghapus yang masih terhubung. Jangan menambahkannya hanya agar error-nya hilang.</p>
+<p>Contoh-contoh berikutnya memakai data yang sudah dipulihkan. Caranya kamu coba di <a href="#c-rusak">langkah 7</a>.</p>
+
+<h3 id="k-join"><code>JOIN</code>: menggabungkan tabel</h3>
+<p>Tabel <code>orders</code> hanya menyimpan <code>customer_id</code>, bukan nama pembelinya. Namanya ada di <code>customers</code>. <code>JOIN</code> memasangkan baris dari kedua tabel:</p>
+<pre>SELECT o.id, c.name, o.total
+FROM orders o
+JOIN customers c ON c.id = o.customer_id
+WHERE c.id &lt;= 3
+ORDER BY o.id DESC
+LIMIT 4;
+
+  id  | name  | total  
+------+-------+--------
+ 6708 | Tika  | 551000
+ 6592 | Wulan | 127000
+ 6591 | Tika  | 229000
+ 4421 | Wulan |  35000
+(4 rows)</pre>
+<p><code>o</code> dan <code>c</code> adalah nama pendek untuk tabelnya. Bagian <code>ON</code> menyebut syarat pasangannya, dan hampir selalu berupa foreign key sama dengan primary key. Bacanya: "untuk setiap pesanan, cari pembeli yang ID-nya sama dengan <code>customer_id</code>".</p>
+<p>Nama pendek itu perlu karena kedua tabel punya kolom <code>id</code>. Tanpa menyebut tabelnya, PostgreSQL menjawab <code>column reference "id" is ambiguous</code>.</p>
+<p>Join boleh berantai. Isi pesanan 6708:</p>
+<pre>SELECT p.name, i.quantity, i.unit_price,
+       i.quantity * i.unit_price AS subtotal
+FROM order_items i
+JOIN products p ON p.id = i.product_id
+WHERE i.order_id = 6708
+ORDER BY p.id;
+
+     name     | quantity | unit_price | subtotal 
+--------------+----------+------------+----------
+ Produk 00015 |        1 |     115000 |   115000
+ Produk 00091 |        2 |     179000 |   358000
+ Produk 00093 |        1 |      78000 |    78000
+(3 rows)</pre>
+<p>Jumlah ketiga subtotal adalah Rp551.000, sama dengan <code>orders.total</code>.</p>
+
+<h4>Lupa syarat <code>ON</code></h4>
+<p>Tabel juga bisa digabung dengan koma: <code>FROM orders, customers</code>. Bentuk lama ini tidak mewajibkan syarat pasangan. Kalau terlupa, setiap pesanan dipasangkan dengan setiap pembeli: 7.000 × 2.400 = 16,8 juta baris. Pakai <code>JOIN ... ON</code>, yang menolak dijalankan tanpa syarat.</p>
+
+<h4><code>INNER JOIN</code> dan <code>LEFT JOIN</code></h4>
+<p><code>JOIN</code> saja berarti <code>INNER JOIN</code>: hanya baris yang <b>punya pasangan</b> yang muncul. Lihat pembeli 5 sampai 8:</p>
+<pre>SELECT c.id, c.name, count(o.id) AS pesanan
+FROM customers c
+JOIN orders o ON o.customer_id = c.id
+WHERE c.id BETWEEN 5 AND 8
+GROUP BY c.id
+ORDER BY c.id;
+
+ id |      name       | pesanan 
+----+-----------------+---------
+  5 | Pelanggan 00005 |       6
+  6 | Pelanggan 00006 |       7
+  8 | Pelanggan 00008 |       2
+(3 rows)</pre>
+<p>Pembeli 7 belum pernah memesan, jadi hilang dari daftar. <code>LEFT JOIN</code> mempertahankan <b>semua baris dari tabel kiri</b>, yaitu yang disebut lebih dulu. Jika tidak ada pasangan, kolom dari tabel kanan berisi <code>NULL</code>:</p>
+<pre>SELECT c.id, c.name, count(o.id) AS pesanan
+FROM customers c
+LEFT JOIN orders o ON o.customer_id = c.id
+WHERE c.id BETWEEN 5 AND 8
+GROUP BY c.id
+ORDER BY c.id;
+
+ id |      name       | pesanan 
+----+-----------------+---------
+  5 | Pelanggan 00005 |       6
+  6 | Pelanggan 00006 |       7
+  7 | Pelanggan 00007 |       0
+  8 | Pelanggan 00008 |       2
+(4 rows)</pre>
+<p><code>count</code> dan <code>GROUP BY</code> dijelaskan sebentar lagi. Yang penting di sini: pilih jenis join dari pertanyaannya. "Pesanan beserta nama pembelinya" cukup dengan <code>INNER JOIN</code>. "Semua pembeli, termasuk yang belum memesan" butuh <code>LEFT JOIN</code>.</p>
+<p><code>LEFT JOIN</code> juga menjawab pertanyaan "mana yang tidak punya?":</p>
+<pre>SELECT count(*) AS belum_memesan
+FROM customers c
+LEFT JOIN orders o ON o.customer_id = c.id
+WHERE o.id IS NULL;
+
+ belum_memesan 
+---------------
+           137
+(1 row)</pre>
+<p><b>Jebakan: syarat di <code>WHERE</code> bisa membatalkan <code>LEFT JOIN</code>.</b> Kalau kamu menambahkan <code>AND o.status &lt;&gt; 'cancelled'</code> di <code>WHERE</code>, pembeli 7 hilang lagi, karena statusnya <code>NULL</code>. Syarat untuk tabel kanan ditulis di <code>ON</code>:</p>
+<pre>LEFT JOIN orders o ON o.customer_id = c.id
+                  AND o.status &lt;&gt; 'cancelled'</pre>
+<p>Ada juga <code>RIGHT JOIN</code> dan <code>FULL JOIN</code>. Keduanya jarang dipakai. <code>RIGHT JOIN</code> bisa selalu ditulis sebagai <code>LEFT JOIN</code> dengan urutan tabel dibalik.</p>
+
+<h3 id="k-agregat">Agregat, <code>GROUP BY</code>, dan <code>HAVING</code></h3>
+<p>Fungsi <b>agregat</b> meringkas banyak baris menjadi satu nilai:</p>
+<pre>SELECT count(*) AS produk, min(price), max(price),
+       sum(price), round(avg(price)) AS rata_rata
+FROM products;
+
+ produk |  min  |  max   |   sum   | rata_rata 
+--------+-------+--------+---------+-----------
+    120 | 15000 | 245000 | 9200000 |     76667
+(1 row)</pre>
+<p>Kelima fungsi ini melewati <code>NULL</code>, kecuali dalam bentuk <code>count(*)</code>. Jadi ada tiga cara menghitung, dengan tiga arti:</p>
+<div class="scroll"><table>
+<tr><th>Bentuk</th><th>Yang dihitung</th></tr>
+<tr><td><code>count(*)</code></td><td>Semua baris</td></tr>
+<tr><td><code>count(provider_ref)</code></td><td>Baris yang kolomnya tidak <code>NULL</code></td></tr>
+<tr><td><code>count(DISTINCT customer_id)</code></td><td>Banyaknya nilai yang berbeda</td></tr>
+</table></div>
+<p>Itulah alasan contoh <code>LEFT JOIN</code> tadi memakai <code>count(o.id)</code>. Dengan <code>count(*)</code>, pembeli 7 mendapat angka 1, karena barisnya tetap ada walaupun pesanannya kosong.</p>
+<p>Jika tidak ada baris sama sekali, <code>count</code> memberi 0, tetapi <code>sum</code> dan <code>avg</code> memberi <code>NULL</code>. Pakai <code>coalesce(sum(total), 0)</code> jika yang kamu butuhkan nol.</p>
+
+<h4><code>GROUP BY</code>: satu ringkasan per kelompok</h4>
+<pre>SELECT status, count(*) AS pesanan, sum(total) AS nilai
+FROM orders
+GROUP BY status
+ORDER BY pesanan DESC;
+
+  status   | pesanan |   nilai    
+-----------+---------+------------
+ completed |    6583 | 1121981000
+ cancelled |     287 |   48229000
+ shipped   |      92 |   13108000
+ paid      |      38 |    6554000
+(4 rows)</pre>
+<p>Baris dengan status yang sama dikumpulkan, lalu agregat dihitung untuk setiap kumpulan. Empat status, jadi empat baris hasil.</p>
+<p>Setiap kolom di <code>SELECT</code> harus ada di <code>GROUP BY</code> atau berada di dalam agregat. Kalau tidak, PostgreSQL tidak tahu nilai mana yang harus ditampilkan:</p>
+<pre>SELECT category, name, count(*) FROM products GROUP BY category;
+
+ERROR:  column "products.name" must appear in the GROUP BY clause or be used in an aggregate function
+LINE 1: SELECT category, name, count(*) FROM products GROUP BY categ...
+                         ^</pre>
+<p>Satu pengecualian: jika kamu mengelompokkan menurut primary key, kolom lain dari tabel itu boleh ikut. Karena itu <code>GROUP BY c.id</code> tadi cukup untuk menampilkan <code>c.name</code>.</p>
+
+<h4><code>HAVING</code>: menyaring kelompok</h4>
+<p><code>WHERE</code> menyaring baris <b>sebelum</b> dikelompokkan. <code>HAVING</code> menyaring hasil <b>sesudahnya</b>. Pembeli dengan sepuluh pesanan atau lebih, tidak termasuk yang batal:</p>
+<pre>SELECT customer_id, count(*) AS pesanan
+FROM orders
+WHERE status &lt;&gt; 'cancelled'
+GROUP BY customer_id
+HAVING count(*) &gt;= 10;
+
+ customer_id | pesanan 
+-------------+---------
+         289 |      10
+(1 row)</pre>
+<p>Menulis <code>count(*)</code> di <code>WHERE</code> ditolak dengan pesan <code>aggregate functions are not allowed in WHERE</code>. Alasannya terlihat dari urutan pengerjaannya, yang berbeda dari urutan penulisan:</p>
+<pre>FROM dan JOIN -&gt; WHERE -&gt; GROUP BY -&gt; HAVING
+              -&gt; SELECT -&gt; ORDER BY -&gt; LIMIT</pre>
+<p>Urutan ini juga menjelaskan mengapa nama dari <code>AS</code> bisa dipakai di <code>ORDER BY</code>, tetapi tidak di <code>WHERE</code>: saat <code>WHERE</code> dikerjakan, nama itu belum ada.</p>
+
+<h3 id="k-bengkak">Hitungan yang membengkak setelah join</h3>
+<p>Ini kesalahan paling berbahaya di pelajaran ini, karena tidak ada pesan error. Berapa pesanan yang tidak batal, dan berapa omzetnya?</p>
+<pre>SELECT count(*) AS pesanan, sum(total) AS omzet
+FROM orders
+WHERE status &lt;&gt; 'cancelled';
+
+ pesanan |   omzet    
+---------+------------
+    6713 | 1141643000
+(1 row)</pre>
+<p>Lalu seseorang menggabungkannya dengan <code>order_items</code>, karena ingin menambahkan data barang:</p>
+<pre>SELECT count(*) AS pesanan, sum(o.total) AS omzet
+FROM orders o
+JOIN order_items i ON i.order_id = o.id
+WHERE o.status &lt;&gt; 'cancelled';
+
+ pesanan |   omzet    
+---------+------------
+   13323 | 2655653000
+(1 row)</pre>
+<p>Omzetnya naik dari Rp1,14 miliar menjadi Rp2,66 miliar. Penyebabnya terlihat jika hasil join ditampilkan sebelum dihitung:</p>
+<pre>SELECT o.id, o.total, i.product_id, i.quantity
+FROM orders o
+JOIN order_items i ON i.order_id = o.id
+WHERE o.id IN (6591, 6708)
+ORDER BY o.id, i.product_id;
+
+  id  | total  | product_id | quantity 
+------+--------+------------+----------
+ 6591 | 229000 |         58 |        1
+ 6591 | 229000 |        104 |        1
+ 6708 | 551000 |         15 |        1
+ 6708 | 551000 |         91 |        2
+ 6708 | 551000 |         93 |        1
+(5 rows)</pre>
+<p>Dua pesanan menjadi lima baris, dan <code>total</code> diulang di setiap barisnya. Setelah join, satu baris bukan lagi satu pesanan, melainkan satu jenis barang di dalam pesanan. <code>count(*)</code> menghitung barisnya, dan <code>sum(o.total)</code> menjumlahkan yang berulang.</p>
+<p>Tiga cara memperbaikinya:</p>
+<div class="scroll"><table>
+<tr><th>Cara</th><th>Kapan dipakai</th></tr>
+<tr><td>Jangan join</td><td>Tabel itu ternyata tidak dibutuhkan untuk jawabannya</td></tr>
+<tr><td><code>count(DISTINCT o.id)</code> dan <code>sum(i.quantity * i.unit_price)</code></td><td>Kamu butuh keduanya sekaligus. Jumlahkan kolom milik tabel yang barisnya tidak berulang.</td></tr>
+<tr><td>Ringkas dulu, baru join</td><td>Cara paling umum. Contohnya di bagian <a href="#k-subquery">Subquery dan <code>WITH</code></a>.</td></tr>
+</table></div>
+<p><code>sum(DISTINCT o.total)</code> <b>bukan</b> perbaikan. Dua pesanan berbeda yang kebetulan bernilai sama akan dihitung satu kali.</p>
+<p>Kebiasaan yang menyelamatkan: sebelum memakai agregat, tanyakan "satu baris hasil join ini berarti apa?". Setelahnya, bandingkan dengan hitungan sederhana dari satu tabel.</p>
+
+<h3 id="k-subquery">Subquery dan <code>WITH</code></h3>
+<p><b>Subquery</b> adalah query di dalam query. Produk yang harganya di atas rata-rata:</p>
+<pre>SELECT count(*) FROM products
+WHERE price &gt; (SELECT avg(price) FROM products);
+
+ count 
+-------
+    43
+(1 row)</pre>
+<p>Subquery juga bisa menjadi daftar untuk <code>IN</code>, atau pemeriksaan "apakah ada?" dengan <code>EXISTS</code>:</p>
+<pre>SELECT count(*) FROM customers c
+WHERE NOT EXISTS (
+  SELECT 1 FROM orders o WHERE o.customer_id = c.id
+);
+
+ count 
+-------
+   137
+(1 row)</pre>
+<p>Hasilnya sama dengan <code>LEFT JOIN ... IS NULL</code> tadi. Untuk pertanyaan "yang tidak punya", pilih <code>NOT EXISTS</code>, bukan <code>NOT IN</code>. <code>NOT IN</code> memberi hasil kosong jika subquery-nya memuat satu saja <code>NULL</code>.</p>
+<h4><code>WITH</code>: memberi nama pada langkah</h4>
+<p>Subquery yang bersarang cepat sulit dibaca. <code>WITH</code> menaruhnya di depan dan memberinya nama. Sebutan lainnya <b>CTE</b> (common table expression). Ini perbaikan "ringkas dulu, baru join":</p>
+<pre>WITH item_count AS (
+  SELECT order_id, count(*) AS jenis
+  FROM order_items
+  GROUP BY order_id
+)
+SELECT count(*) AS pesanan, sum(o.total) AS omzet,
+       round(avg(n.jenis), 2) AS jenis_barang
+FROM orders o
+JOIN item_count n ON n.order_id = o.id
+WHERE o.status &lt;&gt; 'cancelled';
+
+ pesanan |   omzet    | jenis_barang 
+---------+------------+--------------
+    6713 | 1141643000 |         1.98
+(1 row)</pre>
+<p>Langkah pertama menghasilkan <b>tepat satu baris per pesanan</b>, sehingga join-nya tidak menggandakan apa pun. Omzetnya kembali benar, dan kamu mendapat rata-rata jenis barang per pesanan.</p>
+<p>Beberapa langkah dipisahkan koma, dan langkah kedua boleh memakai yang pertama. Saat mencari kesalahan, jalankan isi satu langkah saja dan periksa hasilnya.</p>
+
+<h3 id="k-waktu">Tanggal dan zona waktu</h3>
+<p><code>timestamptz</code> menyimpan satu saat yang pasti. PostgreSQL menyimpannya dalam UTC, lalu menampilkannya menurut zona waktu koneksimu. Pesanan yang sama, dilihat dari dua zona:</p>
+<pre>SELECT id, created_at FROM orders WHERE id = 7000;
+
+  id  |          created_at           
+------+-------------------------------
+ 7000 | 2030-11-30 15:42:45.491829+00
+(1 row)
+
+SET timezone = 'Asia/Jakarta';
+
+SET
+
+SELECT id, created_at FROM orders WHERE id = 7000;
+
+  id  |          created_at           
+------+-------------------------------
+ 7000 | 2030-11-30 22:42:45.491829+07
+(1 row)</pre>
+<p>Datanya tidak berubah, hanya cara menampilkannya. <code>+07</code> berarti tujuh jam di depan UTC. <code>SET</code> hanya berlaku untuk koneksi ini, dan kembali ke bawaan server saat kamu keluar. Di container PostgreSQL, bawaannya UTC.</p>
+<div class="scroll"><table>
+<tr><th>Zona</th><th>Nama di PostgreSQL</th><th>Selisih dari UTC</th></tr>
+<tr><td>WIB</td><td><code>Asia/Jakarta</code></td><td>+7 jam</td></tr>
+<tr><td>WITA</td><td><code>Asia/Makassar</code></td><td>+8 jam</td></tr>
+<tr><td>WIT</td><td><code>Asia/Jayapura</code></td><td>+9 jam</td></tr>
+</table></div>
+<p class="note"><b>UTC</b>: patokan waktu dunia, tanpa zona. Tipe <code>timestamp</code> tanpa "tz" tidak mencatat zona, jadi "pukul 09.00" bisa berarti tiga saat yang berbeda di Indonesia. Untuk mencatat kejadian, pakai <code>timestamptz</code>.</p>
+
+<h4>"Hari" bergantung pada zona waktu</h4>
+<p>Berapa pesanan per hari, untuk tiga hari terakhir di data? Ini hasilnya saat koneksi memakai WIB:</p>
+<pre>SELECT created_at::date AS hari, count(*) AS pesanan
+FROM orders
+WHERE created_at &gt;= '2030-11-28' AND created_at &lt; '2030-12-01'
+GROUP BY hari
+ORDER BY hari;
+
+    hari    | pesanan 
+------------+---------
+ 2030-11-28 |      18
+ 2030-11-29 |      18
+ 2030-11-30 |      20
+(3 rows)</pre>
+<p>Query yang sama, saat koneksi memakai UTC:</p>
+<pre>    hari    | pesanan 
+------------+---------
+ 2030-11-28 |      17
+ 2030-11-29 |      20
+ 2030-11-30 |      13
+(3 rows)</pre>
+<p>Pesanan pukul 01.21 WIB terjadi pukul 18.21 UTC di hari sebelumnya, jadi masuk ke hari yang salah. Laporan seperti ini terlihat wajar, dan baru dicurigai saat dicocokkan dengan catatan toko.</p>
+<p>Agar tidak bergantung pada pengaturan koneksi, sebutkan zonanya di query:</p>
+<pre>SELECT (created_at AT TIME ZONE 'Asia/Jakarta')::date AS hari,
+       count(*) AS pesanan
+FROM orders
+WHERE created_at &gt;= '2030-11-28 00:00+07'
+  AND created_at &lt;  '2030-12-01 00:00+07'
+GROUP BY hari
+ORDER BY hari;</pre>
+<p>Hasilnya 18, 18, dan 20 dari koneksi mana pun. Bentuk inilah yang dipakai di aplikasi.</p>
+
+<h4>Rentang waktu: awal termasuk, akhir tidak</h4>
+<p>Pesanan sepanjang November, dalam WIB:</p>
+<pre>SELECT count(*) FROM orders
+WHERE created_at BETWEEN '2030-11-01' AND '2030-11-30';
+
+ count 
+-------
+   586
+(1 row)
+
+SELECT count(*) FROM orders
+WHERE created_at &gt;= '2030-11-01' AND created_at &lt; '2030-12-01';
+
+ count 
+-------
+   606
+(1 row)</pre>
+<p>Query pertama kehilangan 20 pesanan. Tanggal tanpa jam berarti pukul 00.00, jadi <code>BETWEEN</code> berhenti di awal tanggal 30. Untuk waktu, selalu pakai <code>&gt;=</code> awal dan <code>&lt;</code> awal periode berikutnya.</p>
+
+<h4>Yang sering dipakai</h4>
+<div class="scroll"><table>
+<tr><th>Bentuk</th><th>Gunanya</th></tr>
+<tr><td><code>now()</code></td><td>Saat ini</td></tr>
+<tr><td><code>now() - interval '30 days'</code></td><td>30 hari yang lalu</td></tr>
+<tr><td><code>date_trunc('month', created_at)</code></td><td>Awal bulannya. Berguna untuk mengelompokkan per bulan. Zonanya mengikuti koneksi.</td></tr>
+<tr><td><code>extract(hour FROM created_at)</code></td><td>Jamnya saja, juga mengikuti koneksi</td></tr>
+<tr><td><code>to_char(created_at, 'DD-MM-YYYY HH24:MI')</code></td><td>Teks untuk ditampilkan</td></tr>
+</table></div>
+<p>"Hari ini" di data latihan adalah <b>1 Desember 2030</b>, agar hasilmu selalu sama dengan halaman ini. Jadi, tulis <code>timestamptz '2030-12-01'</code> di tempat yang biasanya memakai <code>now()</code>.</p>
+
+<h3 id="k-typescript">Menjalankan query dari TypeScript</h3>
+<p>Aplikasi memakai SQL yang sama. Library <code>pg</code> yang mengirimnya ke PostgreSQL. Ini <code>find-products.ts</code>, yang akan kamu jalankan nanti. Dasar bahasanya ada di <a href="06-typescript-dasar.html">TypeScript dasar</a>.</p>
+<pre>import pg from "pg";
+
+type Product = { id: number; name: string; price: number };
+
+const pool = new pg.Pool({
+  connectionString: process.env.DATABASE_URL,
+});
+
+async function findProducts(category: string, maxPrice: number) {
+  const result = await pool.query&lt;Product&gt;(
+    `SELECT id, name, price
+     FROM products
+     WHERE category = $1 AND price &lt;= $2
+     ORDER BY price, id
+     LIMIT 5`,
+    [category, maxPrice],
+  );
+  return result.rows;
+}
+
+const category = process.argv[2] ?? "Pisau";
+const maxPrice = Number(process.argv[3] ?? 50000);
+
+try {
+  const products = await findProducts(category, maxPrice);
+  console.log(`${products.length} produk ditemukan`);
+  for (const product of products) {
+    console.log(`${product.id}. ${product.name}: Rp${product.price}`);
+  }
+} finally {
+  await pool.end();
+}</pre>
+<div class="scroll"><table>
+<tr><th>Bagian</th><th>Gunanya</th></tr>
+<tr><td><code>new pg.Pool</code></td><td>Kumpulan koneksi yang dipakai bergantian. Buat <b>satu</b> untuk seluruh aplikasi, bukan satu per query.</td></tr>
+<tr><td><code>DATABASE_URL</code></td><td>Alamat, user, dan password database, diberikan dari luar kode. Lihat <a href="05-docker-dasar.html#k-env">environment variable</a>.</td></tr>
+<tr><td><code>await pool.query(...)</code></td><td>Mengirim query dan menunggu jawabannya</td></tr>
+<tr><td><code>$1</code>, <code>$2</code></td><td>Tempat untuk nilai, atau <b>parameter</b>. Nomor 1 adalah isi pertama di array.</td></tr>
+<tr><td><code>result.rows</code></td><td>Array berisi satu object per baris</td></tr>
+<tr><td><code>pool.end()</code></td><td>Menutup koneksi. Perlu di skrip yang selesai. Server yang terus hidup tidak memanggilnya sampai dimatikan.</td></tr>
+</table></div>
+<p><code>&lt;Product&gt;</code> hanya memberi tahu TypeScript bentuk yang <b>kamu harapkan</b>. Isinya tidak diperiksa saat program berjalan.</p>
+
+<h4>Nilai selalu lewat parameter</h4>
+<p>Menempelkan nilai langsung ke teks SQL terlihat lebih mudah:</p>
+<pre>// Jangan ditiru
+pool.query(`SELECT id FROM customers WHERE name = '${name}'`);</pre>
+<p>Untuk nama <code>Tika</code> itu berhasil. Untuk nama yang memuat tanda kutip, misalnya <code>Pelanggan's</code>, kutipnya menutup teks terlalu cepat:</p>
+<pre>syntax error at or near "s"</pre>
+<p>Artinya isi dari pembeli ikut dibaca sebagai SQL. Hari ini hasilnya error. Besok, orang yang berniat jahat bisa mengetik perintah yang membaca atau menghapus data. Serangan itu bernama <b>SQL injection</b> dan dibahas di <a href="36-keamanan-dasar-aplikasi.html">Keamanan dasar aplikasi</a>.</p>
+<p>Dengan parameter, teks SQL dan nilainya dikirim terpisah. PostgreSQL tidak pernah membaca nilai itu sebagai perintah:</p>
+<pre>pool.query("SELECT id FROM customers WHERE name = $1", [name]);</pre>
+<p>Aturan pakainya:</p>
+<ul>
+<li><b>Tanpa tanda kutip di sekitar <code>$1</code>.</b> <code>'$1'</code> adalah teks biasa, bukan parameter, dan query-nya gagal.</li>
+<li><b>Untuk <code>LIKE</code>, tanda <code>%</code> ikut di nilainya:</b> <code>[`%${word}%`]</code>.</li>
+<li><b>Untuk daftar, pakai <code>= ANY($1)</code></b> dengan array: <code>WHERE id = ANY($1)</code> dan <code>[[1, 3]]</code>.</li>
+<li><b>Parameter hanya untuk nilai</b>, bukan nama tabel, nama kolom, atau <code>DESC</code>. <code>ORDER BY $1</code> dengan <code>"price"</code> tidak error, tetapi hasilnya juga tidak diurutkan menurut harga, karena <code>"price"</code> dianggap teks biasa. Pilih nama kolom dari daftar tetap di kodemu.</li>
+</ul>
+
+<h4>Tipe yang kamu terima</h4>
+<p>Baris pesanan 7000, seperti yang diterima TypeScript:</p>
+<pre>{
+  id: '7000',
+  customer_id: 1014,
+  total: 176000,
+  created_at: 2030-11-30T15:42:45.491Z
+}</pre>
+<div class="scroll"><table>
+<tr><th>PostgreSQL</th><th>TypeScript</th><th>Yang perlu diingat</th></tr>
+<tr><td><code>integer</code></td><td><code>number</code></td><td></td></tr>
+<tr><td><code>bigint</code>, juga hasil <code>count(*)</code></td><td><code>string</code></td><td><code>number</code> tidak bisa menyimpan semua nilainya dengan tepat</td></tr>
+<tr><td><code>numeric</code>, juga hasil <code>avg</code></td><td><code>string</code></td><td>Alasan yang sama</td></tr>
+<tr><td><code>text</code></td><td><code>string</code></td><td></td></tr>
+<tr><td><code>timestamptz</code></td><td><code>Date</code></td><td>Zona ditentukan saat ditampilkan</td></tr>
+<tr><td><code>NULL</code></td><td><code>null</code></td><td></td></tr>
+</table></div>
+<p>Teks yang disangka angka menghasilkan kesalahan yang aneh. <code>count(*)</code> dari 7.000 pesanan ditambah 1 menjadi <code>"70001"</code>, karena teks disambung. Jika kamu yakin jumlahnya kecil, ubah di SQL: <code>count(*)::integer</code>. Kolom <code>date</code> menjadi <code>Date</code> pada pukul 00.00 waktu komputer itu, sehingga tanggalnya bisa bergeser. Ambil sebagai teks dengan <code>::text</code>.</p>
+
+<h4>Mengubah data, dan menangani yang gagal</h4>
+<p>Fungsi dari <code>change-price.ts</code>:</p>
+<pre>async function changePrice(id: number, price: number) {
+  const result = await pool.query&lt;Product&gt;(
+    `UPDATE products SET price = $1
+     WHERE id = $2
+     RETURNING id, name, price`,
+    [price, id],
+  );
+  return result.rows[0];
+}</pre>
+<p>Jika ID-nya tidak ada, tidak ada error. <code>rows[0]</code> adalah <code>undefined</code>, dan <code>result.rowCount</code> adalah 0. Kodemu yang harus memeriksanya, sama seperti kamu membaca <code>UPDATE 0</code>.</p>
+<p>Jika sebuah aturan dilanggar, <code>query</code> melempar error dengan <code>code</code> yang tetap. Periksa <code>code</code>, bukan kalimatnya:</p>
+<div class="scroll"><table>
+<tr><th><code>code</code></th><th>Artinya</th></tr>
+<tr><td><code>23505</code></td><td>Nilai kembar di kolom yang harus unik</td></tr>
+<tr><td><code>23503</code></td><td>Foreign key dilanggar</td></tr>
+<tr><td><code>23502</code></td><td>Kolom wajib tidak diisi</td></tr>
+<tr><td><code>22P02</code></td><td>Isi tidak cocok dengan tipenya, misalnya teks untuk angka</td></tr>
+</table></div>
+<p>Jangan menampilkan pesan asli dari database kepada pembeli. Isinya menyebut nama tabel dan kolommu. Catat di log, lalu tampilkan kalimat yang bisa dipahami.</p>
+<p>Satu hal lagi untuk nanti: latihan ini memakai user <code>postgres</code> yang boleh melakukan apa saja. Aplikasi sungguhan memakai user sendiri dengan izin secukupnya, sehingga bug di aplikasi tidak bisa menghapus seluruh database.</p>
+
+<h3 id="k-error">Membaca pesan error</h3>
+<p>Pesan PostgreSQL biasanya menunjuk tempatnya dengan <code>^</code>, dan kadang memberi <code>HINT</code>:</p>
+<pre>SELECT nama FROM products;
+
+ERROR:  column "nama" does not exist
+LINE 1: SELECT nama FROM products;
+               ^
+HINT:  Perhaps you meant to reference the column "products.name".</pre>
+<div class="scroll"><table>
+<tr><th>Pesan</th><th>Penyebab umum</th></tr>
+<tr><td><code>syntax error at or near "..."</code></td><td>Salah ketik, koma kurang, atau titik koma terlupa di perintah sebelumnya. Lihat juga kata tepat sebelum yang disebut.</td></tr>
+<tr><td><code>relation "product" does not exist</code></td><td>Nama tabel salah, atau kamu berada di database lain. Periksa dengan <code>\dt</code>.</td></tr>
+<tr><td><code>column "..." does not exist</code></td><td>Nama kolom salah, atau teks ditulis dengan kutip ganda</td></tr>
+<tr><td><code>column reference "id" is ambiguous</code></td><td>Dua tabel punya kolom itu. Tambahkan nama pendek tabelnya.</td></tr>
+<tr><td><code>null value in column "rating" ... violates not-null constraint</code></td><td>Kolom wajib tidak diisi</td></tr>
+<tr><td><code>invalid input syntax for type integer</code></td><td>Teks dimasukkan ke kolom angka</td></tr>
+<tr><td><code>operator does not exist: text + integer</code></td><td>Dua tipe yang tidak bisa dihitung bersama</td></tr>
+<tr><td><code>password authentication failed for user</code></td><td>Password atau nama user salah</td></tr>
+</table></div>
+
+<details class="ref"><summary>Rujukan bagian ini</summary><p class="note">SQL dari awal: <a href="https://www.postgresql.org/docs/17/tutorial-sql.html">PostgreSQL, The SQL Language</a>. Client: <a href="https://www.postgresql.org/docs/17/app-psql.html">psql</a>. Tipe: <a href="https://www.postgresql.org/docs/17/datatype.html">Data Types</a> dan <a href="https://www.postgresql.org/docs/17/datatype-numeric.html">Numeric Types</a>. Tanda kutip dan nama: <a href="https://www.postgresql.org/docs/17/sql-syntax-lexical.html">Lexical Structure</a>. Urutan baris: <a href="https://www.postgresql.org/docs/17/queries-order.html">Sorting Rows</a>. Teks: <a href="https://www.postgresql.org/docs/17/functions-matching.html">Pattern Matching</a>. <code>NULL</code>: <a href="https://www.postgresql.org/docs/17/functions-comparison.html">Comparison Functions</a> dan <a href="https://www.postgresql.org/docs/17/functions-subquery.html">Subquery Expressions</a>. Aturan tabel: <a href="https://www.postgresql.org/docs/17/ddl-constraints.html">Constraints</a> dan <a href="https://www.postgresql.org/docs/17/ddl-identity-columns.html">Identity Columns</a>. Mengubah data: <a href="https://www.postgresql.org/docs/17/dml-update.html">Updating Data</a> dan <a href="https://www.postgresql.org/docs/17/dml-returning.html">Returning Data</a>. Join: <a href="https://www.postgresql.org/docs/17/tutorial-join.html">Joins Between Tables</a>. Agregat: <a href="https://www.postgresql.org/docs/17/functions-aggregate.html">Aggregate Functions</a>. Urutan pengerjaan: <a href="https://www.postgresql.org/docs/17/sql-select.html">SELECT</a>. <code>WITH</code>: <a href="https://www.postgresql.org/docs/17/queries-with.html">Common Table Expressions</a>. Waktu: <a href="https://www.postgresql.org/docs/17/datatype-datetime.html">Date/Time Types</a> dan <a href="https://www.postgresql.org/docs/17/functions-datetime.html">Date/Time Functions</a>. Kode error: <a href="https://www.postgresql.org/docs/17/errcodes-appendix.html">PostgreSQL Error Codes</a>. TypeScript: node-postgres, <a href="https://node-postgres.com/features/queries">Queries</a>, <a href="https://node-postgres.com/features/types">Data Types</a>, dan <a href="https://node-postgres.com/apis/pool">Pool</a>; <a href="https://nodejs.org/docs/latest-v24.x/api/typescript.html">Node.js, TypeScript</a>. Semua hasil: uji materi ini di satu laptop, PostgreSQL 17.12 dan <code>pg</code> 8.23.1.</p></details>
+</section>
+
+<section id="coba"><h2>Coba sendiri</h2>
+<p>Kamu akan mengunduh satu folder berisi data latihan dan pengaturan Docker, lalu bertanya, merusak, dan memulihkan data di dalamnya. Docker harus sudah terpasang dari <a href="05-docker-dasar.html">pelajaran 5</a>. Kamu butuh internet untuk unduhan pertama dan ruang kosong sekitar 1,5 GB. Tidak bisa menjalankan Docker? Baca saja perintah dan hasilnya. Kuis bisa dijawab tanpa menjalankannya.</p>
+
+<h3 id="c-unduh">1. Unduh folder latihan</h3>
+<pre>cd ~</pre>
+<pre>mkdir 07-sql-dasar-dengan-postgresql &amp;&amp; curl -fsSL <span class="site-address">ALAMAT-SITUS</span>/sudut-dapur/practice/07-sql-dasar-dengan-postgresql.tar.gz | tar xz &amp;&amp; cd 07-sql-dasar-dengan-postgresql</pre>
+<noscript><p class="note">JavaScript di browsermu mati, jadi ganti <code>ALAMAT-SITUS</code> dengan alamat halaman ini, dari <code>https://</code> sampai sebelum <code>/sudut-dapur/</code>.</p></noscript>
+<p>Periksa isinya:</p>
+<pre>ls</pre>
+<pre>Dockerfile
+compose.yaml
+sample-data.sql
+package.json
+src</pre>
+<p>Pengaturan databasenya ada di <code>compose.yaml</code>:</p>
+<pre>name: latihan-sql
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_PASSWORD: latihan   # hanya untuk latihan
+      POSTGRES_DB: toko
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "toko"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  app:
+    build: .
+    profiles: ["app"]              # hanya dijalankan saat dipanggil
+    environment:
+      DATABASE_URL: postgres://postgres:latihan@db:5432/toko
+    volumes:
+      - ./src:/app/src:ro
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  db-data:</pre>
+<p>Bentuknya sudah kamu kenal dari <a href="05-docker-dasar.html#k-compose">Docker Compose</a>. Tiga hal yang baru:</p>
+<ul>
+<li><code>POSTGRES_DB</code> membuat database bernama <code>toko</code> saat pertama kali menyala.</li>
+<li><code>profiles</code> membuat service <code>app</code> tidak ikut menyala. Kamu memanggilnya sendiri di langkah 10.</li>
+<li>Password ditulis langsung karena hanya untuk data karangan, dan tidak ada <code>ports</code> sehingga database hanya bisa dihubungi dari dalam Docker. Untuk proyek sungguhan, password tetap disimpan di <code>.env</code>.</li>
+</ul>
+
+<h3 id="c-muat">2. Nyalakan database dan muat data</h3>
+<pre>docker compose up -d --wait
+docker compose exec -T db psql -U postgres -d toko -v small=1 &lt; sample-data.sql</pre>
+<p>Skrip menampilkan satu baris untuk setiap perintah. Bagian akhirnya:</p>
+<pre>INSERT 0 2400
+INSERT 0 7000
+INSERT 0 13880
+INSERT 0 7000
+COMMIT
+VACUUM</pre>
+<p>Itu 2.400 pembeli, 7.000 pesanan, 13.880 isi pesanan, dan 7.000 pembayaran. <b>Perintah kedua adalah tombol ulangmu.</b> Setiap kali datanya rusak, jalankan lagi dan semuanya kembali seperti semula.</p>
+
+<h3 id="c-masuk">3. Masuk dan lihat-lihat</h3>
+<pre>docker compose exec db psql -U postgres -d toko</pre>
+<p>Prompt berubah menjadi <code>toko=#</code>. Mulai dari sini sampai langkah 9, ketik semuanya di <code>psql</code>. Dua baris pertama membuat hasilnya mudah dibaca:</p>
+<pre>\pset pager off
+\pset null '(null)'
+\dt
+\d products</pre>
+<p>Hasil <code>\dt</code>:</p>
+<pre>            List of relations
+ Schema |    Name     | Type  |  Owner   
+--------+-------------+-------+----------
+ public | customers   | table | postgres
+ public | order_items | table | postgres
+ public | orders      | table | postgres
+ public | payments    | table | postgres
+ public | products    | table | postgres
+ public | stock       | table | postgres
+(6 rows)</pre>
+<p>Sebelum lanjut, cocokkan hasil <code>\d products</code> dengan tabel di <a href="#k-tabel">Tabel, baris, dan kolom</a>. Kolom mana yang menjadi primary key?</p>
+
+<h3 id="c-cari">4. Cari produk</h3>
+<p>Coba tulis sendiri dulu. Produk apa saja yang harganya Rp230.000 atau lebih, dari yang termahal?</p>
+<pre>SELECT id, name, price
+FROM products
+WHERE price &gt;= 230000
+ORDER BY price DESC;</pre>
+<pre> id  |     name     | price  
+-----+--------------+--------
+  74 | Produk 00074 | 245000
+  96 | Produk 00096 | 242000
+  30 | Produk 00030 | 234000
+ 116 | Produk 00116 | 233000
+  78 | Produk 00078 | 230000
+(5 rows)</pre>
+<p>Lalu, produk mana yang stoknya kurang dari 5? Stok ada di tabel lain, jadi kamu butuh join:</p>
+<pre>SELECT p.name, s.quantity
+FROM products p
+JOIN stock s ON s.product_id = p.id
+WHERE s.quantity &lt; 5
+ORDER BY s.quantity;</pre>
+<pre>     name     | quantity 
+--------------+----------
+ Produk 00111 |        0
+ Produk 00014 |        2
+(2 rows)</pre>
+
+<h3 id="c-tabel">5. Buat tabel dan langgar aturannya</h3>
+<pre>CREATE TABLE reviews (
+  id         integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  product_id integer NOT NULL REFERENCES products,
+  rating     integer NOT NULL,
+  comment    text,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+INSERT INTO reviews (product_id, rating, comment)
+VALUES (1, 5, 'Panasnya rata'), (1, 4, NULL), (2, 3, '');
+SELECT id, product_id, rating, comment FROM reviews ORDER BY id;</pre>
+<pre>CREATE TABLE
+INSERT 0 3
+ id | product_id | rating |    comment    
+----+------------+--------+---------------
+  1 |          1 |      5 | Panasnya rata
+  2 |          1 |      4 | (null)
+  3 |          2 |      3 | 
+(3 rows)</pre>
+<p>Baris 2 berisi <code>NULL</code>, sedangkan baris 3 berisi teks kosong. Tanpa <code>\pset null</code>, keduanya terlihat sama. Sekarang tiga perintah yang harus ditolak:</p>
+<pre>INSERT INTO reviews (product_id, rating) VALUES (999, 5);
+INSERT INTO reviews (product_id) VALUES (1);
+INSERT INTO reviews (product_id, rating) VALUES (1, 'bagus');</pre>
+<pre>ERROR:  insert or update on table "reviews" violates foreign key constraint "reviews_product_id_fkey"
+DETAIL:  Key (product_id)=(999) is not present in table "products".
+ERROR:  null value in column "rating" of relation "reviews" violates not-null constraint
+DETAIL:  Failing row contains (5, 1, null, null, 2026-12-26 07:47:26.377613+00).
+ERROR:  invalid input syntax for type integer: "bagus"
+LINE 1: ...NSERT INTO reviews (product_id, rating) VALUES (1, 'bagus');
+                                                              ^</pre>
+<p>Waktu di baris keempat mengikuti jam komputermu. Tidak ada satu pun yang tersimpan. Yang <b>tidak</b> ditolak: nilai 100 bintang. Aturan untuk itu, <code>CHECK</code>, dibahas di <a href="11-merancang-tabel.html">Merancang tabel</a>.</p>
+
+<h3 id="c-ubah">6. Ubah harga dengan aman</h3>
+<p>Lihat dulu barisnya, ubah dengan <code>WHERE</code> yang sama, lalu cocokkan jumlahnya:</p>
+<pre>SELECT id, name, price FROM products WHERE id = 1;
+UPDATE products SET price = 90000 WHERE id = 1 RETURNING id, name, price;</pre>
+<pre> id |    name     | price 
+----+-------------+-------
+  1 | Wajan 28 cm | 85000
+(1 row)
+
+ id |    name     | price 
+----+-------------+-------
+  1 | Wajan 28 cm | 90000
+(1 row)
+
+UPDATE 1</pre>
+
+<h3 id="c-rusak">7. Lupa <code>WHERE</code>, lalu pulihkan</h3>
+<p>Ini aman karena datanya karangan. Pastikan prompt-mu <code>toko=#</code> di latihan ini, bukan database lain:</p>
+<pre>UPDATE products SET price = 90000;
+SELECT count(*), min(price), max(price) FROM products;</pre>
+<pre>UPDATE 120
+ count |  min  |  max  
+-------+-------+-------
+   120 | 90000 | 90000
+(1 row)</pre>
+<p>Semua harga sama. Sekarang tekan tombol ulang. Hapus dulu tabel <code>reviews</code>, karena foreign key-nya membuat <code>products</code> tidak bisa dibuat ulang:</p>
+<pre>DROP TABLE reviews;
+\q</pre>
+<p>Kembali di terminal:</p>
+<pre>docker compose exec -T db psql -q -U postgres -d toko -v small=1 &lt; sample-data.sql
+docker compose exec db psql -U postgres -d toko</pre>
+<p><code>-q</code> membuat skrip berjalan tanpa menampilkan setiap langkah. Setelah masuk lagi:</p>
+<pre>\pset pager off
+SELECT count(*), min(price), max(price) FROM products;</pre>
+<pre>Pager usage is off.
+ count |  min  |  max   
+-------+-------+--------
+   120 | 15000 | 245000
+(1 row)</pre>
+<p>Di latihan, data bisa dibuat ulang dari skrip. Di toko sungguhan tidak ada skrip seperti itu, hanya backup.</p>
+
+<h3 id="c-laporan">8. Buat laporan</h3>
+<p>Lima produk terlaris, tidak termasuk pesanan yang batal. Kamu butuh tiga tabel:</p>
+<pre>SELECT p.id, p.name, sum(i.quantity) AS terjual
+FROM order_items i
+JOIN orders o ON o.id = i.order_id
+JOIN products p ON p.id = i.product_id
+WHERE o.status &lt;&gt; 'cancelled'
+GROUP BY p.id
+ORDER BY terjual DESC
+LIMIT 5;</pre>
+<pre> id |      name       | terjual 
+----+-----------------+---------
+  1 | Wajan 28 cm     |     577
+  2 | Panci 20 cm     |     380
+  3 | Spatula kayu    |     334
+  5 | Set pisau dapur |     264
+  4 | Rak bumbu       |     256
+(5 rows)</pre>
+<p>Apakah hitungan ini membengkak? Tidak, karena yang dijumlahkan adalah <code>quantity</code> milik <code>order_items</code>, dan setiap barisnya hanya muncul satu kali. Sekarang omzet per kategori. Agar tidak membengkak, jumlahkan harga per barang, bukan <code>o.total</code>:</p>
+<pre>SELECT p.category, sum(i.quantity * i.unit_price) AS omzet
+FROM order_items i
+JOIN orders o ON o.id = i.order_id
+JOIN products p ON p.id = i.product_id
+WHERE o.status &lt;&gt; 'cancelled'
+GROUP BY p.category
+ORDER BY omzet DESC;
+SELECT sum(total) FROM orders WHERE status &lt;&gt; 'cancelled';</pre>
+<pre>    category     |   omzet   
+-----------------+-----------
+ Alat masak      | 277359000
+ Penyimpanan     | 223527000
+ Pisau           | 220939000
+ Kebersihan      | 212344000
+ Peralatan makan | 207474000
+(5 rows)
+
+    sum     
+------------
+ 1141643000
+(1 row)</pre>
+<p>Query kedua adalah pemeriksaannya. Jumlah kelima kategori tepat Rp1.141.643.000. Ganti <code>i.quantity * i.unit_price</code> dengan <code>o.total</code> dan lihat angkanya membengkak.</p>
+
+<h3 id="c-waktu">9. Lihat zona waktu mengubah laporan</h3>
+<pre>SELECT created_at::date AS hari, count(*) AS pesanan
+FROM orders
+WHERE created_at &gt;= '2030-11-28' AND created_at &lt; '2030-12-01'
+GROUP BY hari ORDER BY hari;
+SET timezone = 'Asia/Jakarta';
+SELECT created_at::date AS hari, count(*) AS pesanan
+FROM orders
+WHERE created_at &gt;= '2030-11-28' AND created_at &lt; '2030-12-01'
+GROUP BY hari ORDER BY hari;
+\q</pre>
+<pre>    hari    | pesanan 
+------------+---------
+ 2030-11-28 |      17
+ 2030-11-29 |      20
+ 2030-11-30 |      13
+(3 rows)
+
+SET
+    hari    | pesanan 
+------------+---------
+ 2030-11-28 |      18
+ 2030-11-29 |      18
+ 2030-11-30 |      20
+(3 rows)</pre>
+<p>Hasil pertama memakai UTC, bawaan container. Yang sesuai dengan hari di toko adalah yang kedua.</p>
+
+<h3 id="c-typescript">10. Jalankan query dari TypeScript</h3>
+<p>Kamu sudah kembali di terminal. Service <code>app</code> memakai Node.js 24 dan library <code>pg</code>. Node.js 24 bisa menjalankan file <code>.ts</code> langsung. <code>Dockerfile</code>-nya:</p>
+<pre>FROM node:24-alpine
+WORKDIR /app
+COPY package.json ./
+RUN npm install --omit=dev
+USER node
+CMD ["node", "src/find-products.ts"]</pre>
+<p>Folder <code>src</code> dipasang sebagai <a href="05-docker-dasar.html#k-volume">bind mount</a>, jadi perubahan di kodemu langsung terpakai. Baris <code>CMD</code> hanya berlaku jika kamu tidak menyebut perintah lain. Perintah pertama membangun image-nya:</p>
+<pre>docker compose build app
+docker compose run --rm app node src/find-products.ts Pisau 20000
+docker compose run --rm app node src/find-products.ts "Alat masak" 20000</pre>
+<p><code>docker compose run --rm</code> membuat container untuk satu perintah, lalu menghapusnya. Baris yang diawali "Container" berasal dari Compose. Hasil programmu:</p>
+<pre>5 produk ditemukan
+47. Produk 00047: Rp15000
+52. Produk 00052: Rp15000
+62. Produk 00062: Rp15000
+97. Produk 00097: Rp15000
+107. Produk 00107: Rp15000
+5 produk ditemukan
+10. Produk 00010: Rp15000
+20. Produk 00020: Rp15000
+70. Produk 00070: Rp15000
+75. Produk 00075: Rp15000
+105. Produk 00105: Rp15000</pre>
+<p>Query-nya sama, hanya parameternya berbeda. Coba juga nilai yang memuat tanda kutip, lalu ubah sebuah harga:</p>
+<pre>docker compose run --rm app node src/find-products.ts "Alat dapur's" 20000
+docker compose run --rm app node src/change-price.ts 1 90000
+docker compose run --rm app node src/change-price.ts 9999 90000
+docker compose run --rm app node src/change-price.ts 1 mahal</pre>
+<pre>0 produk ditemukan
+Harga Wajan 28 cm sekarang Rp90000
+Produk 9999 tidak ditemukan
+Gagal: Tulis ID produk dan harga baru, misalnya: 1 90000</pre>
+<p>Tanda kutipnya tidak merusak apa pun. ID yang salah dan harga yang bukan angka mendapat jawaban yang jelas.</p>
+<p>Sebagai latihan terakhir, buka <code>src/find-products.ts</code> dengan <code>nano</code>. Ganti <code>ORDER BY price, id</code> menjadi <code>ORDER BY price DESC, id</code>, simpan, lalu jalankan lagi dengan <code>Pisau 100000</code>:</p>
+<pre>docker compose run --rm app node src/find-products.ts Pisau 100000</pre>
+<pre>5 produk ditemukan
+87. Produk 00087: Rp76000
+37. Produk 00037: Rp75000
+112. Produk 00112: Rp62000
+102. Produk 00102: Rp59000
+92. Produk 00092: Rp54000</pre>
+
+<h3 id="c-ramai">11. Muat toko yang lebih ramai (boleh dilewati)</h3>
+<p>Skrip yang sama bisa membuat data toko beberapa tahun kemudian. Hilangkan <code>-v small=1</code>:</p>
+<pre>docker compose exec -T db psql -q -U postgres -d toko &lt; sample-data.sql
+docker compose exec db psql -U postgres -d toko -c 'SELECT count(*) FROM orders'</pre>
+<pre> count  
+--------
+ 250000
+(1 row)</pre>
+<p>Di laptop kami ini selesai dalam sekitar 8 detik dan memakai 113 MB. Toko kecil hanya 11 MB. Beberapa pelajaran berikutnya memakai toko ramai, karena sebagian masalah baru terasa saat datanya banyak. Untuk kembali, jalankan lagi dengan <code>-v small=1</code>.</p>
+
+<h3 id="c-hapus">12. Bersihkan, atau simpan</h3>
+<p>Boleh menyimpan folder ini untuk mencoba query dari pelajaran lain. Matikan saja database-nya, dan datanya tetap ada di volume:</p>
+<pre>docker compose stop</pre>
+<p>Nyalakan lagi kapan pun dengan <code>docker compose up -d --wait</code>. Kalau sudah tidak dibutuhkan, hapus container, volume, dan image buatan latihan ini. Pastikan dulu kamu berada di folder latihan:</p>
+<pre>pwd</pre>
+<p>Lanjutkan hanya jika hasilnya berakhir dengan <code>07-sql-dasar-dengan-postgresql</code>:</p>
+<pre>docker compose --profile app down -v --rmi local
+cd ..
+rm -r 07-sql-dasar-dengan-postgresql</pre>
+<p>Image <code>postgres:17</code> dan <code>node:24-alpine</code> tidak ikut terhapus, karena dipakai lagi nanti.</p>
+
+<h3 id="c-beda">Kalau hasilmu berbeda</h3>
+<ul>
+<li><b><code>mkdir: 07-sql-dasar-dengan-postgresql: File exists</code></b> (di sebagian Linux: <code>cannot create directory ... File exists</code>): folder itu sudah ada, jadi tidak ada yang diunduh atau diubah. Ganti nama yang lama dengan <code>mv 07-sql-dasar-dengan-postgresql 07-sql-dasar-dengan-postgresql-lama</code>, lalu ulangi.</li>
+<li><b>Unduhan gagal atau terputus</b>: foldernya telanjur dibuat, tetapi kosong atau tidak lengkap. Jalankan <code>cd ~</code>, ganti namanya seperti di atas, lalu ulangi.</li>
+<li><b>"no configuration file provided"</b>: terminalmu tidak berada di folder latihan.</li>
+<li><b><code>cannot drop desired object(s) because other objects depend on them</code></b> saat memuat data: tabel <code>reviews</code> masih ada. Tidak ada data yang berubah. Jalankan <code>DROP TABLE reviews;</code> di <code>psql</code>, lalu muat lagi.</li>
+<li><b>"cannot attach stdin to a TTY-enabled container"</b> (di versi lain: "the input device is not a TTY"): kamu mengalirkan file dengan <code>&lt;</code> tanpa <code>-T</code>.</li>
+<li><b>Tidak ada yang terjadi setelah menekan Enter</b>: lihat prompt-nya. Jika <code>toko-#</code>, ketik <code>;</code>. Jika <code>toko'#</code>, tekan Ctrl+C dan ulangi.</li>
+<li><b>Layar berhenti dan hanya menampilkan <code>:</code></b>: itu layar gulir. Tekan <code>q</code>, lalu jalankan <code>\pset pager off</code>.</li>
+<li><b>Jumlahnya berbeda jauh</b>: mungkin kamu memuat toko ramai. Periksa dengan <code>SELECT count(*) FROM orders;</code>. Toko kecil punya 7.000 pesanan.</li>
+<li><b>Semua sudah kacau</b>: mulai lagi dari nol dengan <code>docker compose down -v</code>, lalu ulangi dari langkah 2. Volume database latihan ini terhapus.</li>
+</ul>
+</section>
+
+<section id="kuis"><h2>Kuis</h2>
+<script type="application/json">
+[
+["Di data latihan, satu baris order_items berarti apa?",["Satu pesanan lengkap dengan semua barangnya","Satu jenis barang di satu pesanan","Satu produk di katalog"],1,"Pesanan dengan tiga jenis barang punya tiga baris. Salah mengartikan baris membuat hitungan salah."],
+["Prompt psql berubah menjadi toko-# setelah kamu menekan Enter. Apa artinya?",["Kamu berpindah database","Query sedang dikerjakan","Perintahmu belum selesai"],2,"psql menunggu titik koma. Lanjutkan perintahnya, atau batalkan dengan Ctrl+C."],
+["Kamu ingin tahu kolom dan aturan tabel orders. Perintah mana yang tepat?",["\\d orders","\\l orders","\\x orders"],0,"\\d menampilkan kolom, tipe, primary key, dan foreign key. \\l untuk daftar database, \\x untuk tampilan memanjang."],
+["Apa yang terjadi jika skrip data latihan dijalankan di database sungguhan?",["Datanya digabung dengan data lama","Tabel bernama sama dihapus lalu diganti","Skripnya selalu menolak berjalan"],1,"Skrip itu menghapus keenam tabelnya sebelum membuat ulang. Selalu periksa database tujuan sebelum menjalankan file SQL."],
+["Tipe mana yang tepat untuk harga dalam rupiah tanpa sen?",["double precision","text","integer"],2,"double precision hanya perkiraan, sehingga 0.1 + 0.2 tidak tepat 0.3. Rupiah bulat cocok dengan integer."],
+["Apa hasil SELECT 7 / 2 di PostgreSQL?",["3","3.5","4"],0,"Bilangan bulat dibagi bilangan bulat menghasilkan bilangan bulat, dan sisanya dibuang. Pakai 7 / 2.0 untuk 3.5."],
+["Query dengan WHERE name = \"Wajan 28 cm\" gagal: column does not exist. Apa perbaikannya?",["Menghapus spasi di nama produk","Memakai tanda kutip tunggal","Menambah kolom baru di tabel"],1,"Kutip ganda berarti nama kolom atau tabel. Isi teks ditulis dengan kutip tunggal."],
+["WHERE category = 'Pisau' OR category = 'Penyimpanan' AND price < 16000. Mengapa pisau mahal ikut muncul?",["OR hanya memeriksa baris pertama","Harga dibandingkan sebagai teks","AND dikerjakan sebelum OR"],2,"Batas harga hanya menempel pada Penyimpanan. Tambahkan tanda kurung di sekitar bagian OR."],
+["SELECT name FROM products LIMIT 3 memberi hasil berbeda dari kemarin. Mengapa?",["Tidak ada ORDER BY, jadi urutannya tidak dijamin","LIMIT mengambil baris secara acak","Tabelnya rusak dan harus dimuat ulang"],0,"Urutan baris bisa berubah, misalnya setelah UPDATE. Tulis ORDER BY setiap kali urutan penting."],
+["Bagaimana mencari pembayaran yang tidak punya provider_ref?",["WHERE provider_ref = NULL","WHERE provider_ref IS NULL","WHERE provider_ref = ''"],1,"Perbandingan dengan NULL menghasilkan NULL, sehingga tidak ada baris yang lolos. NULL juga berbeda dari teks kosong."],
+["Dari 7.000 pembayaran, WHERE provider_ref <> 'PAY-00000001' hanya menemukan 5.594. Ke mana sisanya?",["Dihapus karena nilainya kembar","Tidak tampil karena LIMIT bawaan","Tersaring karena nilainya NULL"],2,"NULL dibandingkan dengan apa pun hasilnya NULL. Pakai IS DISTINCT FROM jika baris itu juga dibutuhkan."],
+["Apa tugas primary key?",["Mengenali satu baris dengan pasti","Mengurutkan isi tabel","Menunjuk baris yang terkait di tabel lain"],0,"Nilainya tidak boleh kembar dan tidak boleh NULL. Yang menunjuk baris di tabel lain adalah foreign key."],
+["DELETE FROM products WHERE id = 1 ditolak: still referenced from table \"stock\". Apa artinya?",["Kamu tidak punya izin menghapus","Baris lain masih menunjuk produk itu","Produk itu sudah dihapus orang lain"],1,"Foreign key mencegah data yang menunjuk ke baris yang sudah hilang."],
+["Kolom comment dibuat tanpa NOT NULL. Apa akibatnya?",["Isinya otomatis teks kosong","Kolomnya tidak bisa diisi","Kolomnya boleh berisi NULL"],2,"Kolom boleh kosong kecuali kamu mewajibkannya."],
+["Aplikasi butuh ID pesanan yang baru disimpan. Apa yang ditambahkan pada INSERT?",["RETURNING id","ORDER BY id","LIMIT 1"],0,"RETURNING mengembalikan nilai dari baris yang baru disimpan, termasuk ID buatan PostgreSQL."],
+["Kamu menjalankan UPDATE products SET price = 90000 dan hasilnya UPDATE 120. Apa yang terjadi?",["Produk dengan ID 120 berubah","Semua 120 produk berubah harganya","Harga 120 produk gagal diubah"],1,"Tanpa WHERE, semua baris berubah. Angka di hasil adalah jumlah baris."],
+["Apa langkah paling aman sebelum UPDATE atau DELETE?",["Menjalankannya dua kali","Menghapus foreign key agar perintahnya tidak ditolak","Menjalankan SELECT dengan WHERE yang sama"],2,"Kamu melihat dulu baris yang akan terkena, lalu mencocokkan jumlahnya."],
+["Hasilnya UPDATE 0. Apa artinya?",["Tidak ada baris yang cocok","Perintahnya salah tulis","Harganya menjadi nol"],0,"Ini bukan error, jadi mudah terlewat. Periksa ID atau syaratnya."],
+["Kamu butuh daftar semua pembeli, termasuk yang belum pernah memesan. Join mana yang tepat?",["INNER JOIN dari orders","LEFT JOIN dari customers","JOIN tanpa syarat ON"],1,"LEFT JOIN mempertahankan semua baris tabel kiri. INNER JOIN membuang yang tidak punya pasangan."],
+["Setelah LEFT JOIN orders, WHERE o.status <> 'cancelled' menghilangkan pembeli tanpa pesanan. Apa perbaikannya?",["Mengganti <> dengan !=","Menambahkan DISTINCT","Memindahkan syarat itu ke ON"],2,"Status pembeli tanpa pesanan adalah NULL, sehingga WHERE membuangnya."],
+["Pada LEFT JOIN, mengapa jumlah pesanan dihitung dengan count(o.id), bukan count(*)?",["count(*) menghitung 1 untuk yang belum memesan","count(*) tidak boleh dipakai setelah join","count(o.id) menghitung pesanan batal dua kali"],0,"Baris pembeli tetap ada walaupun pesanannya kosong. count(o.id) melewati NULL, jadi hasilnya 0."],
+["Kamu ingin kategori yang punya lebih dari 10 produk. Di mana syarat itu ditulis?",["Di WHERE","Di HAVING","Di LIMIT"],1,"WHERE bekerja sebelum pengelompokan. Jumlah per kelompok baru ada sesudahnya."],
+["Omzet dari orders naik lebih dari dua kali lipat setelah join ke order_items. Mengapa?",["Harga di order_items lebih baru daripada di orders","Pesanan batal ikut dihitung","Total pesanan diulang di setiap barisnya"],2,"Pesanan dengan tiga jenis barang muncul tiga kali, sehingga totalnya dijumlahkan tiga kali."],
+["Bagaimana menggabungkan orders dan order_items tanpa membuat omzet membengkak?",["Ringkas order_items per pesanan, lalu join","Pakai sum(DISTINCT total) setelah join","Tambahkan ORDER BY sebelum menjumlahkan"],0,"Hasil ringkasan punya tepat satu baris per pesanan. sum(DISTINCT) salah jika dua pesanan bernilai sama."],
+["Apa gunanya WITH?",["Mengunci tabel selama query berjalan","Memberi nama pada hasil sebuah langkah","Menyimpan hasilnya sebagai tabel tetap"],1,"Query panjang menjadi langkah bernama yang bisa diperiksa satu per satu."],
+["Pesanan pukul 01.21 WIB tercatat di laporan hari sebelumnya. Apa penyebab yang paling mungkin?",["Jam laptop pembeli salah","Pesanannya tersimpan dua kali","Harinya dihitung menurut UTC"],2,"01.21 WIB adalah 18.21 UTC di hari sebelumnya. Sebutkan zonanya dengan AT TIME ZONE."],
+["Cara mana yang mengambil semua pesanan bulan November?",[">= '2030-11-01' AND < '2030-12-01'","BETWEEN '2030-11-01' AND '2030-11-30'","> '2030-11-01' AND < '2030-11-30'"],0,"Tanggal tanpa jam berarti pukul 00.00, sehingga BETWEEN kehilangan hampir seluruh tanggal 30."],
+["Bagaimana nilai dari pembeli dimasukkan ke query di TypeScript?",["Disambung ke teks SQL dengan ${name}","Lewat $1 dan array berisi nilainya","Ditulis di antara kutip sebagai '$1'"],1,"Nilai dikirim terpisah dari teks SQL, jadi tidak pernah dibaca sebagai perintah. '$1' di dalam kutip hanyalah teks."],
+["Di TypeScript, hasil count(*) ditambah 1 menjadi \"70001\". Mengapa?",["PostgreSQL menghitung dengan bilangan desimal","Pool menjalankan query-nya dua kali","count(*) diterima sebagai teks"],2,"count menghasilkan bigint, dan pg memberikannya sebagai string. Ubah di SQL dengan count(*)::integer."],
+["ORDER BY $1 dengan nilai \"price\" tidak mengurutkan menurut harga. Mengapa?",["Parameter hanya untuk nilai, bukan nama kolom","Nama kolom harus ditulis dengan huruf besar","ORDER BY tidak bisa dipakai dari TypeScript"],0,"Teks \"price\" sama untuk semua baris, jadi tidak mengubah urutan. Pilih nama kolom dari daftar tetap di kodemu."],
+["Kode ingin tahu apakah INSERT gagal karena nilai kembar. Apa yang diperiksa?",["Kalimat pesan error-nya","Nilai code, yaitu 23505","Jumlah baris di tabelnya"],1,"Kode error tetap sama, sedangkan kalimatnya bisa berubah."],
+["Ulangan pelajaran 5: Data PostgreSQL harus bertahan saat container diganti. Apa yang dibutuhkan?",["Port yang dibuka dengan -p","Image dengan tag latest","Volume untuk folder datanya"],2,"File di dalam container hilang bersama container-nya. Volume berada di luar container."],
+["Ulangan pelajaran 5: Aplikasi dan database berjalan di Compose, dan service database bernama db. Alamat mana yang dipakai aplikasi?",["db:5432","localhost:5432","0.0.0.0:5432"],0,"Nama service menjadi nama host. localhost di dalam container berarti container itu sendiri."],
+["Ulangan pelajaran 5: Perintah mana yang ikut menghapus data database latihan?",["docker compose stop","docker compose down -v","docker compose down"],1,"-v menghapus volume. Tanpa itu, data masih ada saat database dinyalakan lagi."]
+]
+</script>
+</section>
+
+<section id="sumber"><h2>Sumber dan lanjutan</h2>
+<p>Ulangi dasarnya dengan <a href="https://sqlbolt.com/">SQLBolt</a>, pelajaran pendek yang langsung dikerjakan di browser. Setelah itu, latih join dan agregat di <a href="https://pgexercises.com/">PostgreSQL Exercises</a>. Untuk penjelasan resmi, baca <a href="https://www.postgresql.org/docs/17/tutorial.html">tutorial PostgreSQL</a>, lalu <a href="https://wiki.postgresql.org/wiki/Don%27t_Do_This">Don't Do This</a>, daftar kebiasaan yang sebaiknya dihindari. Semuanya gratis dan berbahasa Inggris.</p>
+<p>Ringkasan untuk dibuka sambil bekerja: <a href="../sheets/05-sql-dan-psql.html">Lembar Ringkasan SQL dan psql</a>.</p>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+<nav class="pager" aria-label="Pindah pelajaran">
+<a href="06-typescript-dasar.html"><span>Sebelumnya</span>6. TypeScript dasar</a>
+<a href="08-menggali-kebutuhan.html"><span>Berikutnya</span>8. Menggali kebutuhan</a>
+</nav>
+</div>
+</article>
+</body>
+</html>

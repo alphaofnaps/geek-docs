@@ -1,0 +1,1414 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>13. Halaman web interaktif: formulir yang tidak melupakan isian</title>
+<link rel="stylesheet" href="../../assets/site.css">
+<script src="../../assets/site.js"></script>
+</head>
+<body>
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Babak 1: Toko kecil · Pelajaran 13 · Peran Utama: Developer</div>
+<h1>Halaman web interaktif: formulir yang tidak melupakan isian</h1>
+<p class="meta">Buka lagi bila perlu: <a href="04-html-dan-css-dasar.html">4. HTML dan CSS dasar</a>, <a href="06-typescript-dasar.html">6. TypeScript dasar</a>, <a href="12-merancang-api.html">12. Merancang API</a></p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="kasus"><h2>Kasus</h2>
+<p>Website belum dirilis. Bu Ratna meminta dua pelanggan mencoba memesan dari HP masing-masing. Tika mengisi nama, nomor HP, dan alamat, lalu menekan "Pesan". Layar menulis "Pesanan gagal.", dan semua isiannya kosong lagi. Tika mengulang tiga kali, lalu menyerah dan memesan lewat chat. Di HP lama Hendra, halamannya putih sejak awal.</p>
+<ul class="talk">
+<li><b>Bu Ratna</b><span>Tika salah apa? Layarnya tidak bilang.</span></li>
+<li><b>Dimas</b><span>Nomor HP-nya kurang empat angka. Server sebenarnya menjelaskan itu, tetapi halaman saya tidak menampilkannya.</span></li>
+<li><b>Bu Ratna</b><span>Lalu Hendra? Pembeli kita banyak yang HP-nya lama.</span></li>
+<li><b>Dimas</b><span>Belum tahu. Kita tulis ulang saja memakai React, biar modern.</span></li>
+</ul>
+<p>Ini bagian penting dari halaman Dimas. HTML-nya hanya berisi <code>&lt;div id="app"&gt;&lt;/div&gt;</code>, dan sisanya dibuat oleh skrip:</p>
+<pre>async function showForm(message = "") {
+  const response = await fetch("/products");
+  const { data } = await response.json();
+  const options = data.toSorted((a, b) =&gt; a.price - b.price)
+    .map((item) =&gt; `&lt;option value="${item.id}"&gt;...`);
+  app.innerHTML = `&lt;p&gt;${message}&lt;/p&gt;&lt;form&gt;...`;
+  // ...
+}
+
+// setelah tombol Pesan ditekan
+await showForm(response.ok
+  ? "Pesanan berhasil." : "Pesanan gagal.");</pre>
+<p>Ada dua penyebab yang terpisah. Setiap kali gagal, <code>showForm</code> membuat formulir <b>baru yang kosong</b>. Lalu <code>toSorted</code> belum dikenal browser lama. Skrip berhenti di baris itu, dan tidak ada HTML lain yang bisa ditampilkan.</p>
+</section>
+
+<section id="pilihan"><h2>Pilihan yang tersedia</h2>
+<p>Pertanyaannya: bagian mana yang dikerjakan server, dan bagian mana yang dikerjakan browser? Ini pilihan yang biasa dipertimbangkan, dari yang paling sedikit biaya dan pekerjaannya. Baris hijau adalah pilihan ideal untuk kasus ini.</p>
+<div class="scroll"><table>
+<tr><th>Pilihan</th><th>Alasan dipilih</th><th>Konsekuensi</th><th>Di kasus ini</th></tr>
+<tr><td><b>Formulir HTML biasa tanpa JavaScript</b></td><td>Berjalan di hampir semua browser. Isian dan pesan error diatur di satu tempat, yaitu server.</td><td>Setiap kiriman memuat ulang halaman. Tombol bisa ditekan dua kali selagi menunggu.</td><td>Dicoba pertama</td></tr>
+<tr class="ideal"><td><b>HTML dari server ditambah sedikit TypeScript</b></td><td>Dasarnya tetap berjalan tanpa skrip. Skrip hanya menambah kenyamanan dan mencegah tekan dua kali.</td><td>Sebagian tampilan ditulis dua kali: di server dan di browser</td><td><b>Pilihan ideal</b>: sekitar dua hari kerja, tagihan server tidak naik</td></tr>
+<tr><td><b>Aplikasi satu halaman dengan React</b></td><td>Tampilan rumit yang sering berubah lebih mudah dijaga</td><td>HP mengunduh dan menjalankan lebih banyak skrip. Jika skripnya gagal, halamannya kosong lagi.</td><td>Belum perlu untuk satu formulir. Dibahas di <a href="24-komponen-frontend-dengan-react.html">pelajaran 24</a>.</td></tr>
+<tr><td><b>Aplikasi HP</b></td><td>Bisa memakai kamera dan notifikasi, dan ikonnya ada di layar utama</td><td>Aplikasi terpisah untuk dibuat, diperiksa toko aplikasi, dan diperbarui. Pembeli harus memasangnya dulu.</td><td>Terlalu mahal untuk 20 pesanan per hari</td></tr>
+</table></div>
+<p>Untuk memilih, ajukan tiga pertanyaan:</p>
+<ol>
+<li>Apa yang masih bisa dilakukan pembeli jika skripnya tidak berjalan?</li>
+<li>Seberapa sering tampilan berubah tanpa pindah halaman? Formulir berubah sesekali. Papan gambar berubah setiap detik.</li>
+<li>Siapa yang akan merawatnya? Toko punya satu developer.</li>
+</ol>
+<p>React dan HTML dari server bukan musuh. React juga bisa dijalankan di server, dan bisa dipakai hanya di satu bagian halaman. Yang dibandingkan di tabel adalah halaman yang <b>seluruhnya</b> dibuat di browser.</p>
+<p class="note"><b>Dua hari</b> adalah estimasi cerita: satu hari untuk formulir HTML, satu hari untuk TypeScript dan test-nya.</p>
+</section>
+
+<section id="coba"><h2>Coba yang termurah dulu</h2>
+<p>Dimas membuang halaman lamanya. Server sekarang mengirim HTML yang sudah berisi formulir. Jika kiriman ditolak, server mengirim formulir yang sama, dengan isian Tika dan pesan di dekat isian yang salah. Belum ada JavaScript sama sekali.</p>
+<p>Kami mencoba keduanya di Chrome dengan layar selebar HP:</p>
+<div class="scroll"><table>
+<tr><th>Percobaan</th><th>Halaman lama</th><th>Formulir HTML biasa</th></tr>
+<tr><td>Nomor HP kurang empat angka</td><td>"Pesanan gagal.", semua isian kosong</td><td>Isian tetap, pesan muncul di bawah nomor HP</td></tr>
+<tr><td>Browser yang tidak mengenal <code>toSorted</code></td><td>Halaman putih</td><td>Berjalan biasa</td></tr>
+<tr><td>JavaScript dimatikan</td><td>Halaman putih</td><td>Berjalan biasa</td></tr>
+<tr><td>Tombol ditekan dua kali, jaringan lambat</td><td>Tidak diuji</td><td><b>Dua pesanan tersimpan</b></td></tr>
+</table></div>
+<p>Kedua masalah di Kasus sudah selesai, tanpa satu baris JavaScript. Namun, baris terakhir baru ketahuan: selagi menunggu, tidak ada tanda apa pun di tombol, dan pembeli wajar menekannya lagi. Ada dua kekurangan lain:</p>
+<ul>
+<li>Jika koneksi putus, pembeli mendapat halaman error milik browser. Tidak ada kalimat dari toko tentang nasib pesanannya.</li>
+<li>Menyaring katalog memuat ulang halaman, sehingga barang yang sudah dicentang hilang.</li>
+</ul>
+<p>Karena itu Dimas menambahkan sedikit TypeScript <b>di atas</b> formulir yang sudah jalan, bukan menggantikannya. Kecepatan bukan alasannya. Pada jaringan lambat, pesan error muncul setelah 0,7 detik tanpa skrip dan 0,6 detik dengan skrip.</p>
+<div class="quote"><b>Bu Ratna <span>Pemilik toko</span></b>Jadi yang murah sudah membereskan Tika dan Hendra. Sehari lagi untuk mencegah pesanan dobel? Boleh.</div>
+<p class="note"><b>Angka di halaman ini</b>: diukur di satu laptop dengan Chrome, layar 390px, jaringan dan prosesor diperlambat seperti HP sederhana di jaringan 4G yang lambat (jeda 560 milidetik, 1,4 Mbps, prosesor 6 kali lebih lambat). Lima kali per halaman, diambil nilai tengahnya. HP sungguhan akan berbeda.</p>
+</section>
+
+<section id="konsep"><h2>Konsep: halaman web interaktif</h2>
+<p>Bagian ini membuat halaman katalog dan checkout toko versi pertama. Kodenya meneruskan folder dan API dari <a href="12-merancang-api.html#k-curl">pelajaran 12</a>. Setiap file baru ditulis lengkap, lalu kamu menjalankannya di bagian <a href="#k-jalan">Jalankan dan coba rusak</a>.</p>
+<div class="scroll"><table>
+<tr><th>Alamat baru</th><th>Isinya</th></tr>
+<tr><td><code>GET /</code></td><td>Katalog. Pembeli mencentang barang.</td></tr>
+<tr><td><code>GET /checkout?item=2&amp;item=3</code></td><td>Formulir pesanan untuk barang nomor 2 dan 3</td></tr>
+<tr><td><code>POST /checkout</code></td><td>Menerima formulir saat skrip tidak berjalan, lalu menjawab dengan HTML</td></tr>
+<tr><td><code>GET /assets/...</code></td><td>File CSS dan JavaScript</td></tr>
+</table></div>
+<p>Alamat JSON dari pelajaran 12 tidak berubah. Skrip di browser memakai <code>GET /products</code> dan <code>POST /orders</code>.</p>
+
+<h3 id="k-browser">Cara browser membangun halaman</h3>
+<p>Server mengirim teks. Browser mengubahnya menjadi gambar di layar lewat beberapa langkah:</p>
+<ol>
+<li><b>Membaca HTML</b> dari atas ke bawah, lalu membuat pohon elemen di memori. Pohon ini disebut <b>DOM</b>.</li>
+<li><b>Membaca CSS</b>. Isi halaman biasanya tidak digambar dulu sampai CSS-nya siap, agar pembeli tidak melihat halaman polos yang tiba-tiba berubah.</li>
+<li><b>Layout</b>: menghitung letak dan ukuran setiap elemen.</li>
+<li><b>Paint</b>: menggambarnya.</li>
+<li><b>Menjalankan skrip</b>, yang boleh mengubah DOM. Jika berubah, layout dan paint diulang untuk bagian yang terpengaruh.</li>
+</ol>
+<p>HTML digambar sedikit demi sedikit, bahkan sebelum seluruhnya tiba. Karena itu isi yang sudah ada di HTML bisa muncul lebih awal daripada isi yang dibuat skrip.</p>
+<h4>Letak dan jenis skrip</h4>
+<p>Skrip biasa di <code>&lt;head&gt;</code> menghentikan pembacaan HTML sampai skripnya diunduh dan dijalankan. Atributnya mengubah itu:</p>
+<div class="scroll"><table>
+<tr><th>Penulisan</th><th>Kapan dijalankan</th></tr>
+<tr><td><code>&lt;script src="..."&gt;</code></td><td>Segera, sambil menahan pembacaan HTML</td></tr>
+<tr><td><code>&lt;script async src="..."&gt;</code></td><td>Begitu selesai diunduh; urutannya tidak pasti</td></tr>
+<tr><td><code>&lt;script defer src="..."&gt;</code></td><td>Setelah seluruh HTML dibaca, sesuai urutan</td></tr>
+<tr><td><code>&lt;script type="module" src="..."&gt;</code></td><td>Sama seperti <code>defer</code>, dan boleh memakai <code>import</code></td></tr>
+</table></div>
+<p>Toko memakai <code>type="module"</code>. Saat skrip berjalan, semua elemen sudah ada. Browser yang sangat lama dan tidak mengenal module melewatinya, dan pembeli memakai formulir HTML biasa.</p>
+<p>Halaman kosong putih hampir selalu berarti skrip yang seharusnya mengisi halaman gagal. Buka DevTools, tab <b>Console</b>. Pada halaman lama Dimas, isinya:</p>
+<pre>data.toSorted is not a function</pre>
+
+<h3 id="k-server">Dibuat di server atau di browser?</h3>
+<p>Seseorang harus mengubah data produk menjadi HTML. Itu bisa dilakukan server sebelum mengirim, atau browser sesudah menerima data.</p>
+<div class="scroll"><table>
+<tr><th></th><th>Di server</th><th>Di browser</th></tr>
+<tr><td>Yang dikirim pertama</td><td>HTML yang sudah berisi</td><td>HTML kosong dan skrip</td></tr>
+<tr><td>Perjalanan sebelum isi tampak</td><td>HTML, CSS</td><td>HTML, skrip, lalu data</td></tr>
+<tr><td>Jika skrip gagal</td><td>Isi dan formulir tetap ada</td><td>Tidak ada apa-apa</td></tr>
+<tr><td>Mengubah sedikit tampilan</td><td>Memuat ulang halaman</td><td>Hanya bagian itu yang berubah</td></tr>
+<tr><td>Cocok untuk</td><td>Katalog, artikel, formulir</td><td>Papan gambar, peta, penyunting dokumen</td></tr>
+</table></div>
+<p>Kami mengukur kapan isi terbesar di layar muncul, pada formulir yang isinya mirip:</p>
+<div class="scroll"><table>
+<tr><th>Halaman</th><th>Isi utama tampak</th><th>Data yang diunduh</th></tr>
+<tr><td>Formulir dari server</td><td>1,3 detik</td><td>4 KB</td></tr>
+<tr><td>Halaman lama Dimas, dibuat skrip kecil</td><td>1,8 detik</td><td>2 KB</td></tr>
+<tr><td>Halaman kecil yang seluruhnya dibuat React</td><td>2,4 detik</td><td>71 KB</td></tr>
+</table></div>
+<p>Halaman Dimas mengunduh paling sedikit, tetapi tetap lebih lambat daripada HTML dari server. Yang mahal di HP adalah <b>perjalanan bolak-balik</b>: HTML, lalu skrip, lalu data, dan masing-masing menunggu yang sebelumnya.</p>
+<h4>Kerangka halaman</h4>
+<p>Server membuat HTML dengan template string dari pelajaran 6. Ini <code>src/pages/html.ts</code>, dipakai semua halaman:</p>
+<pre>const ENTITIES: Record&lt;string, string&gt; = {
+  "&amp;": "&amp;amp;", "&lt;": "&amp;lt;", "&gt;": "&amp;gt;", '"': "&amp;quot;", "'": "&amp;#39;",
+};
+
+export function escapeHtml(value: string | number): string {
+  return String(value).replace(/[&amp;&lt;&gt;"']/g, (char) =&gt; ENTITIES[char]!);
+}
+
+type Page = { title: string; body: string; script?: string };
+
+export function layout({ title, body, script }: Page): string {
+  return `&lt;!doctype html&gt;
+&lt;html lang="id"&gt;
+&lt;head&gt;
+&lt;meta charset="utf-8"&gt;
+&lt;meta name="viewport" content="width=device-width, initial-scale=1"&gt;
+&lt;title&gt;${escapeHtml(title)} - Sudut Dapur&lt;/title&gt;
+&lt;link rel="stylesheet" href="/assets/shop.css"&gt;
+${script ? `&lt;script type="module" src="${script}"&gt;&lt;/script&gt;` : ""}
+&lt;/head&gt;
+&lt;body&gt;
+&lt;header class="site-header"&gt;&lt;a class="brand" href="/"&gt;Sudut Dapur&lt;/a&gt;&lt;/header&gt;
+&lt;main&gt;
+${body}
+&lt;/main&gt;
+&lt;/body&gt;
+&lt;/html&gt;
+`;
+}</pre>
+<p><code>escapeHtml</code> adalah fungsi terpenting di file itu. Bagian berikutnya menjelaskan alasannya.</p>
+
+<h3 id="k-aman">Menampilkan teks pengguna dengan aman</h3>
+<p>Seseorang bisa mengisi kolom nama dengan ini:</p>
+<pre>Tika &lt;img src=x onerror="..."&gt;</pre>
+<p>Jika teks itu dimasukkan begitu saja ke HTML, browser menganggapnya gambar. Gambarnya gagal dimuat, lalu kode di <code>onerror</code> <b>dijalankan</b>. Bayangkan kode itu berjalan di layar Bu Ratna saat halaman admin menampilkan daftar pesanan. Serangan ini disebut XSS.</p>
+<p>Aturannya satu: <b>teks dari luar ditampilkan sebagai teks, tidak pernah sebagai HTML.</b></p>
+<div class="scroll"><table>
+<tr><th>Tempat</th><th>Aman</th><th>Berbahaya</th></tr>
+<tr><td>Template di server</td><td><code>&lt;p&gt;${escapeHtml(name)}&lt;/p&gt;</code></td><td><code>&lt;p&gt;${name}&lt;/p&gt;</code></td></tr>
+<tr><td>Skrip di browser</td><td><code>element.textContent = name</code></td><td><code>element.innerHTML = name</code></td></tr>
+</table></div>
+<p>Kami memasukkan teks tadi ke sebuah halaman dengan dua cara. Dengan <code>textContent</code>, seluruh tulisannya tampil apa adanya dan tidak ada yang dijalankan. Dengan <code>innerHTML</code>, kodenya berjalan.</p>
+<p><code>escapeHtml</code> mengganti <code>&lt;</code> menjadi <code>&amp;lt;</code> dan seterusnya. Tanda kutip ikut diganti, karena teksnya juga dipakai di dalam <code>value="..."</code>. Tanpa itu, nama yang memuat tanda kutip bisa keluar dari atributnya. Fungsi ini cukup untuk isi elemen dan atribut yang diapit kutip. Jangan memakainya untuk menaruh teks pengguna di dalam <code>&lt;script&gt;</code> atau di <code>href</code>. Serangan dan pertahanan lainnya dibahas di <a href="36-keamanan-dasar-aplikasi.html">Keamanan dasar aplikasi</a>.</p>
+<p>Jangan membersihkan teksnya saat menyimpan. Simpan apa yang diketik pembeli, lalu amankan <b>saat menampilkan</b>. Nama seperti <code>D'Angelo</code> tetap utuh di database, dan tetap benar jika kelak dicetak di label kertas.</p>
+
+<h3 id="k-form">Formulir: validasi, pesan di dekat isian, dan isian yang tetap</h3>
+<p>Isian diperiksa di tiga tempat, dan masing-masing punya tugas:</p>
+<div class="scroll"><table>
+<tr><th>Tempat</th><th>Tugas</th><th>Contoh</th></tr>
+<tr><td>Atribut HTML</td><td>Memberi tahu sebelum dikirim, tanpa skrip</td><td><code>required</code>, <code>min="1"</code>, <code>minlength="10"</code></td></tr>
+<tr><td>Server</td><td><b>Penentu.</b> Tidak bisa dilewati.</td><td><code>parseNewOrder</code> dari pelajaran 12</td></tr>
+<tr><td>Skrip</td><td>Menampilkan jawaban server tanpa pindah halaman</td><td><code>showErrors</code> di bagian <a href="#k-kirim">Mengirim formulir</a></td></tr>
+</table></div>
+<p>Skrip toko tidak menyalin aturan server. Kalau aturan nomor HP ditulis di dua tempat, suatu hari salah satunya lupa diubah.</p>
+<h4>Pesan yang menolong</h4>
+<ul>
+<li><b>Letaknya di dekat isian yang salah.</b> Satu kotak di atas halaman tidak terlihat saat pembeli sedang mengisi alamat di bawah.</li>
+<li><b>Menyebut cara memperbaiki.</b> "Nomor HP harus 10 sampai 13 angka", bukan "tidak valid".</li>
+<li><b>Tidak hanya memakai warna.</b> Orang yang sulit membedakan merah tetap membaca kalimatnya.</li>
+<li><b>Muncul setelah selesai mengisi</b>, bukan saat huruf pertama diketik. Belum selesai bukan berarti salah.</li>
+</ul>
+<h4>Nama isian sama dengan nama di API</h4>
+<p>Pelajaran 12 menjanjikan bahwa <code>fields</code> memakai nama yang sama dengan kiriman, misalnya <code>phone</code> atau <code>items[0].quantity</code>. Formulir memakai nama itu juga untuk <code>name</code> dan <code>id</code>. Jadi pesan dari server langsung menemukan isiannya, tanpa tabel penerjemah.</p>
+<p>Ini <code>src/pages/checkout-view.ts</code>. Tugasnya hanya mengubah data menjadi HTML:</p>
+<pre>import { formatRupiah } from "../browser/money.ts";
+import type { FieldError } from "../http.ts";
+import { escapeHtml, layout } from "./html.ts";
+
+export type CheckoutItem = {
+  id: number; name: string; price: number; quantity: string;
+};
+export type CheckoutForm = {
+  name: string; phone: string; address: string; items: CheckoutItem[];
+  message: string; errors: FieldError[];
+};
+
+const EMPTY = `&lt;h1&gt;Pesan&lt;/h1&gt;
+&lt;p&gt;Belum ada barang yang dipilih.&lt;/p&gt;
+&lt;p&gt;&lt;a href="/"&gt;Pilih barang di katalog&lt;/a&gt;&lt;/p&gt;`;
+
+export function checkoutPage(form: CheckoutForm): string {
+  const { items, message, errors } = form;
+  if (items.length === 0) return layout({ title: "Pesan", body: EMPTY });
+
+  // Atribut dan tempat pesan yang sama untuk setiap isian.
+  const attributes = (id: string) =&gt; {
+    let text = `id="${id}" name="${id}" required
+    aria-describedby="${id}-error"`;
+    if (errors.some((error) =&gt; error.field === id)) {
+      text += ' aria-invalid="true"';
+    }
+    if (errors[0]?.field === id) text += " autofocus";
+    return text;
+  };
+  const errorText = (id: string) =&gt; {
+    const error = errors.find((item) =&gt; item.field === id);
+    return `&lt;p class="error" id="${id}-error"&gt;${
+      escapeHtml(error?.message ?? "")}&lt;/p&gt;`;
+  };
+
+  const rows = items.map((item, index) =&gt; {
+    const path = `items[${index}]`;
+    const id = `${path}.quantity`;
+    return `&lt;div class="field"&gt;
+  &lt;input type="hidden" name="${path}.product_id" value="${item.id}"&gt;
+  &lt;label for="${id}"&gt;Jumlah ${escapeHtml(item.name)} (${
+    formatRupiah(item.price)} per buah)&lt;/label&gt;
+  &lt;input ${attributes(id)} type="number" min="1" max="20"
+    value="${escapeHtml(item.quantity)}" data-price="${item.price}"&gt;
+  ${errorText(id)}
+&lt;/div&gt;`;
+  });
+
+  return layout({
+    title: message ? "Perlu diperbaiki: Pesan" : "Pesan",
+    script: "/assets/js/checkout.js",
+    body: `&lt;h1&gt;Pesan&lt;/h1&gt;
+&lt;p&gt;&lt;a href="/"&gt;Ubah pilihan barang&lt;/a&gt;&lt;/p&gt;
+&lt;form id="checkout-form" action="/checkout" method="post"&gt;
+&lt;div id="form-message" class="message" role="alert" tabindex="-1"&gt;${
+  escapeHtml(message)}&lt;/div&gt;
+${rows.join("\n")}
+&lt;p id="total" role="status"&gt;&lt;/p&gt;
+&lt;div class="field"&gt;
+  &lt;label for="name"&gt;Nama penerima&lt;/label&gt;
+  &lt;input ${attributes("name")} autocomplete="name"
+    maxlength="100" value="${escapeHtml(form.name)}"&gt;
+  ${errorText("name")}
+&lt;/div&gt;
+&lt;div class="field"&gt;
+  &lt;label for="phone"&gt;Nomor HP&lt;/label&gt;
+  &lt;input ${attributes("phone")} type="tel" autocomplete="tel"
+    value="${escapeHtml(form.phone)}"&gt;
+  ${errorText("phone")}
+&lt;/div&gt;
+&lt;div class="field"&gt;
+  &lt;label for="address"&gt;Alamat lengkap&lt;/label&gt;
+  &lt;textarea ${attributes("address")} rows="3"
+    autocomplete="street-address" minlength="10" maxlength="300"&gt;${
+    escapeHtml(form.address)}&lt;/textarea&gt;
+  ${errorText("address")}
+&lt;/div&gt;
+&lt;button id="submit" type="submit"&gt;Pesan&lt;/button&gt;
+&lt;/form&gt;`,
+  });
+}
+
+export function thanksPage(order: { id: number; total: number }): string {
+  return layout({
+    title: "Pesanan diterima",
+    body: `&lt;h1&gt;Pesanan ${order.id} diterima&lt;/h1&gt;
+&lt;p&gt;Transfer ${formatRupiah(order.total)} paling lambat 24 jam lagi.&lt;/p&gt;`,
+  });
+}</pre>
+<p>Perhatikan empat hal:</p>
+<ul>
+<li><b>Atribut <code>value</code></b> yang diisi dari <code>form.name</code> adalah alasan isian tidak hilang. Halaman yang ditolak dibuat dari kiriman pembeli. Isi <code>&lt;textarea&gt;</code> ditulis di antara tag-nya, bukan di <code>value</code>.</li>
+<li><b>Tempat pesan selalu ada</b>, walaupun kosong. Server dan skrip mengisi tempat yang sama.</li>
+<li><b><code>autofocus</code></b> pada isian pertama yang salah membuat browser langsung membawa pembeli ke sana, juga tanpa skrip.</li>
+<li><b><code>data-price</code></b> menitipkan harga untuk skrip. Pembeli bisa mengubahnya lewat DevTools, tetapi itu hanya mengubah tulisan perkiraan di layarnya. Server menghitung sendiri. Perkiraan ini juga belum mengenal potongan harga, yang baru ditambahkan di server di <a href="14-red-green-refactor.html">pelajaran 14</a>.</li>
+</ul>
+<p>Lalu <code>src/pages/checkout.ts</code>, yang menerima permintaannya:</p>
+<pre>import type { IncomingMessage, ServerResponse } from "node:http";
+import { getProduct } from "../catalog/products.ts";
+import { ApiError, readForm, sendHtml } from "../http.ts";
+import type { FieldError } from "../http.ts";
+import { createOrder } from "../orders/create-order.ts";
+import { parseNewOrder } from "../orders/order-request.ts";
+import { checkoutPage, thanksPage } from "./checkout-view.ts";
+import type { CheckoutItem } from "./checkout-view.ts";
+
+type FormItem = { product_id: number; quantity: string };
+
+export async function showCheckout(
+  response: ServerResponse, url: URL,
+): Promise&lt;void&gt; {
+  const ids = new Set(url.searchParams.getAll("item"));
+  const items = [...ids].map((id) =&gt; (
+    { product_id: Number(id), quantity: "1" }));
+  sendHtml(response, 200, checkoutPage({
+    name: "", phone: "", address: "",
+    items: await addProducts(items), message: "", errors: [],
+  }));
+}
+
+export async function submitCheckout(
+  request: IncomingMessage, response: ServerResponse,
+): Promise&lt;void&gt; {
+  const form = await readForm(request);
+  const text = (name: string) =&gt; form.get(name) ?? "";
+  const items: FormItem[] = [];
+  while (form.has(`items[${items.length}].product_id`)) {
+    const path = `items[${items.length}]`;
+    items.push({
+      product_id: Number(text(`${path}.product_id`)),
+      quantity: text(`${path}.quantity`),
+    });
+  }
+  const contact = {
+    name: text("name"), phone: text("phone"), address: text("address"),
+  };
+
+  try {
+    const order = parseNewOrder({
+      ...contact,
+      items: items.map((item) =&gt; (
+        { ...item, quantity: Number(item.quantity) })),
+    });
+    sendHtml(response, 201,
+      thanksPage(await createOrder(order, "website")));
+  } catch (error) {
+    if (!(error instanceof ApiError)) throw error;
+    sendHtml(response, error.status, checkoutPage({
+      ...contact, items: await addProducts(items),
+      message: error.message, errors: error.fields,
+    }));
+  }
+}
+
+// Nama dan harga selalu dibaca dari database, bukan dari formulir.
+async function addProducts(items: FormItem[]): Promise&lt;CheckoutItem[]&gt; {
+  const rows: CheckoutItem[] = [];
+  for (const { product_id: id, quantity } of items.slice(0, 20)) {
+    if (!Number.isInteger(id) || id &lt; 1 || id &gt; 999_999_999) continue;
+    const { name, price } = await getProduct(id);
+    rows.push({ id, name, price, quantity });
+  }
+  return rows;
+}</pre>
+<p><code>submitCheckout</code> memakai <code>parseNewOrder</code> dan <code>createOrder</code> yang sama dengan API. Aturannya hanya satu, dan pintunya dua. Status code-nya pun tetap jujur: 201 untuk pesanan tersimpan, 400 dan 409 untuk yang ditolak, walaupun isinya HTML.</p>
+<p>Jika halaman "Pesanan diterima" dimuat ulang, browser bertanya apakah formulirnya mau dikirim lagi. Kalau pembeli setuju, pesanannya menjadi dua. Pencegahannya di server dibahas di <a href="34-idempotency.html">Idempotency</a>.</p>
+
+<h3 id="k-gagal">Tetap berguna saat JavaScript gagal</h3>
+<p>Jarang ada pembeli yang sengaja mematikan JavaScript. Yang sering terjadi, skripnya tidak sampai atau tidak jalan:</p>
+<ul>
+<li>sinyal putus setelah HTML tiba, sebelum skripnya selesai diunduh;</li>
+<li>browser lama tidak mengenal satu fungsi, seperti di HP Hendra;</li>
+<li>rilis terbaru membawa bug, dan satu error menghentikan sisa skrip;</li>
+<li>pemblokir iklan atau jaringan kantor menahan filenya.</li>
+</ul>
+<p>HTML lebih tahan. Tag yang tidak dikenal dilewati, dan sisanya tetap tampil. Karena itu susunannya berlapis, yang disebut <b>progressive enhancement</b>:</p>
+<ol>
+<li><b>HTML</b>: semua tugas penting bisa diselesaikan. Katalog bisa dibaca, pesanan bisa dikirim.</li>
+<li><b>CSS</b>: membuatnya nyaman dilihat.</li>
+<li><b>TypeScript</b>: menambah kenyamanan, dan hanya mengambil alih saat sudah siap.</li>
+</ol>
+<p>Dua hal di kode kita menjaga lapisan itu. Pertama, setiap formulir punya <code>action</code> dan <code>method</code> yang sungguh bekerja. Kedua, tulisan yang hanya benar dengan skrip tidak dibuat server. Tempat <code>#total</code> dibiarkan kosong, karena tanpa skrip angkanya tidak akan mengikuti perubahan jumlah. Lebih baik tidak ada daripada salah.</p>
+<h4>Halaman error juga HTML</h4>
+<p>Tanpa skrip, jawaban JSON akan tampil mentah di layar pembeli. File <code>src/pages/error.ts</code> membuat versi HTML-nya:</p>
+<pre>import type { IncomingMessage, ServerResponse } from "node:http";
+import { ApiError, logError, sendHtml } from "../http.ts";
+import { escapeHtml, layout } from "./html.ts";
+
+export function sendErrorPage(
+  request: IncomingMessage, response: ServerResponse, error: unknown,
+): void {
+  const known = error instanceof ApiError;
+  let text = "Toko sedang bermasalah. Coba buka lagi nanti.";
+  if (known) text = error.message;
+  else if (request.method === "POST") {
+    text = "Kami belum tahu apakah pesananmu masuk. Tanya lewat chat.";
+  }
+  const code = known ? "" : `&lt;p&gt;Kode: ${logError(error)}&lt;/p&gt;`;
+  sendHtml(response, known ? error.status : 500, layout({
+    title: "Ada masalah",
+    body: `&lt;h1&gt;Ada masalah&lt;/h1&gt;
+&lt;p&gt;${escapeHtml(text)}&lt;/p&gt;
+${code}
+&lt;p&gt;&lt;a href="/"&gt;Kembali ke katalog&lt;/a&gt;&lt;/p&gt;`,
+  }));
+}</pre>
+<p>Pesan untuk <code>POST</code> yang gagal dengan 500 mengikuti aturan pelajaran 12: jangan bilang berhasil, jangan bilang gagal. Kami mematikan database, lalu mengirim formulir tanpa skrip. Hasilnya:</p>
+<pre>Ada masalah
+Kami belum tahu apakah pesananmu masuk. Tanya lewat chat.
+Kode: 2519dc34-f034-4f1c-86c1-62dded76974d
+Kembali ke katalog</pre>
+
+<h3 id="k-dom">DOM: halaman sebagai pohon elemen</h3>
+<p><b>DOM</b> (Document Object Model) adalah pohon elemen yang dibuat browser dari HTML. Skrip tidak mengubah file HTML di server. Skrip mengubah pohon ini, dan layar mengikutinya. Setelah halaman dimuat ulang, perubahannya hilang.</p>
+<p>Coba di halaman checkout toko. Buka DevTools, tab Console, lalu ketik satu per satu:</p>
+<pre>document.querySelector("h1").textContent
+document.querySelector("h1").textContent = "Pesan sekarang"
+document.querySelector("#phone").value = "0000-0000-0003"
+document.querySelector("#phone").focus()</pre>
+<div class="scroll"><table>
+<tr><th>Yang ingin dilakukan</th><th>Caranya</th></tr>
+<tr><td>Mencari satu elemen</td><td><code>document.querySelector("#phone")</code>. Isinya selector CSS. Hasilnya <code>null</code> jika tidak ada.</td></tr>
+<tr><td>Mencari semua yang cocok</td><td><code>document.querySelectorAll(".error")</code></td></tr>
+<tr><td>Mencari dengan <code>id</code> apa adanya</td><td><code>document.getElementById("items[0].quantity")</code>. Di selector CSS, tanda <code>[</code> punya arti lain.</td></tr>
+<tr><td>Membaca atau mengganti teks</td><td><code>element.textContent</code></td></tr>
+<tr><td>Membaca atau mengisi isian</td><td><code>input.value</code>, selalu berupa teks</td></tr>
+<tr><td>Mengubah atribut</td><td><code>setAttribute</code>, <code>removeAttribute</code></td></tr>
+<tr><td>Membuat dan memasang elemen</td><td><code>document.createElement("li")</code>, lalu <code>list.append(item)</code></td></tr>
+<tr><td>Menghapus</td><td><code>element.remove()</code></td></tr>
+</table></div>
+<p>TypeScript memaksamu menangani <code>null</code>. Itu berguna: kalau elemennya tidak ada di halaman, skrip berhenti dengan tenang, bukan dengan error.</p>
+<pre>const form =
+  document.querySelector&lt;HTMLFormElement&gt;("#checkout-form");
+if (form) {
+  // pasang perilakunya
+}</pre>
+<p><code>&lt;HTMLFormElement&gt;</code> memberi tahu TypeScript jenis elemennya, tetapi tidak memeriksanya. Pastikan <code>#checkout-form</code> memang sebuah <code>&lt;form&gt;</code>.</p>
+
+<h3 id="k-event">Event: menunggu sesuatu terjadi</h3>
+<p>Browser mengabari skrip lewat <b>event</b>: tombol ditekan, huruf diketik, formulir dikirim. Skrip mendaftarkan fungsi yang dipanggil saat itu terjadi:</p>
+<pre>form.addEventListener("input", () =&gt; {
+  showTotal(form);
+});</pre>
+<div class="scroll"><table>
+<tr><th>Event</th><th>Terjadi saat</th></tr>
+<tr><td><code>click</code></td><td>Elemen ditekan. Untuk <code>&lt;button&gt;</code>, termasuk lewat keyboard.</td></tr>
+<tr><td><code>input</code></td><td>Isian berubah, setiap huruf</td></tr>
+<tr><td><code>change</code></td><td>Isian selesai diubah, misalnya setelah pindah ke isian lain</td></tr>
+<tr><td><code>submit</code></td><td>Formulir dikirim, lewat tombol atau Enter</td></tr>
+</table></div>
+<ul>
+<li><b>Event naik ke atas.</b> Huruf yang diketik di <code>#phone</code> memicu event di isian itu, lalu di <code>&lt;form&gt;</code> yang memuatnya. Karena itu satu pendengar di formulir cukup untuk semua isian. Ini disebut <b>bubbling</b>.</li>
+<li><b>Dengarkan <code>submit</code> di formulir, bukan <code>click</code> di tombol.</b> Pembeli yang menekan Enter juga mengirim formulir, tanpa menyentuh tombol.</li>
+<li><b><code>event.preventDefault()</code></b> membatalkan tindakan bawaan browser. Untuk <code>submit</code>, artinya halaman tidak dikirim dan tidak dimuat ulang. Mulai saat itu, skripmu yang bertanggung jawab.</li>
+<li><b><code>submit</code> baru terjadi setelah pemeriksaan bawaan lulus.</b> Jika isian <code>required</code> kosong, browser menahannya lebih dulu.</li>
+</ul>
+
+<h3 id="k-fetch">Mengambil data dengan <code>fetch</code></h3>
+<p><code>fetch</code> mengirim request tanpa meninggalkan halaman. Kamu sudah memakainya di terminal di <a href="12-merancang-api.html#k-pemakai">pelajaran 12</a>. Di browser aturannya sama: ia hanya melempar error jika jaringannya gagal, jadi status harus kamu periksa sendiri.</p>
+<pre>const response = await fetch("/products?category=pisau");
+if (!response.ok) throw new Error(`Status ${response.status}`);
+const body = await response.json();</pre>
+<p>Alamat yang diawali <code>/</code> menuju server yang sama dengan halamannya. Untuk server lain, berlaku <a href="03-cara-kerja-web.html#k-cors">CORS</a>.</p>
+
+<h3 id="k-keadaan">Empat keadaan: memuat, kosong, gagal, berhasil</h3>
+<p>Setiap kali halaman mengambil data, ada empat kemungkinan. Pemula biasanya hanya membuat yang keempat:</p>
+<div class="scroll"><table>
+<tr><th>Keadaan</th><th>Jika dilupakan</th><th>Yang ditampilkan toko</th></tr>
+<tr><td><b>Memuat</b></td><td>Pembeli mengira tombolnya rusak</td><td>"Memuat produk..."</td></tr>
+<tr><td><b>Kosong</b></td><td>Daftar kosong tanpa kata-kata tampak seperti error</td><td>"Belum ada produk di kategori ini."</td></tr>
+<tr><td><b>Gagal</b></td><td>"Memuat..." selamanya</td><td>"Produk gagal dimuat. Periksa internetmu, lalu tekan Tampilkan lagi."</td></tr>
+<tr><td><b>Berhasil</b></td><td></td><td>Produknya, dan jumlahnya</td></tr>
+</table></div>
+<p>Saat gagal, daftar lama tidak dihapus. Data lama yang masih berguna lebih baik daripada layar kosong.</p>
+<p>Halaman katalognya dibuat server di <code>src/pages/catalog.ts</code>. Dengan <code>limit=100</code>, 120 produk toko terjangkau lewat kategorinya:</p>
+<pre>import type { ServerResponse } from "node:http";
+import { formatRupiah } from "../browser/money.ts";
+import { listProducts } from "../catalog/products.ts";
+import { sendHtml } from "../http.ts";
+import { escapeHtml, layout } from "./html.ts";
+
+const CATEGORIES = [
+  "Alat masak", "Penyimpanan", "Pisau", "Peralatan makan", "Kebersihan",
+];
+
+type Product = Awaited&lt;ReturnType&lt;typeof listProducts&gt;&gt;["data"][number];
+
+export async function showCatalog(
+  response: ServerResponse, url: URL,
+): Promise&lt;void&gt; {
+  const category = url.searchParams.get("category") ?? "";
+  const query = new URLSearchParams({ limit: "100" });
+  if (category) query.set("category", category);
+  const { data } = await listProducts(query);
+
+  const options = CATEGORIES.map((name) =&gt; {
+    const selected = name === category ? " selected" : "";
+    return `&lt;option${selected}&gt;${escapeHtml(name)}&lt;/option&gt;`;
+  });
+  sendHtml(response, 200, layout({
+    title: "Katalog",
+    script: "/assets/js/catalog.js",
+    body: `&lt;h1&gt;Katalog&lt;/h1&gt;
+&lt;form id="filter" action="/" method="get"&gt;
+  &lt;label for="category"&gt;Kategori&lt;/label&gt;
+  &lt;select id="category" name="category"&gt;
+    &lt;option value=""&gt;Semua&lt;/option&gt;
+    ${options.join("\n    ")}
+  &lt;/select&gt;
+  &lt;button type="submit"&gt;Tampilkan&lt;/button&gt;
+&lt;/form&gt;
+&lt;form action="/checkout" method="get"&gt;
+  &lt;p id="list-status" role="status"&gt;${
+    data.length &gt; 0 ? "" : "Belum ada produk di kategori ini."}&lt;/p&gt;
+  &lt;ul id="product-list" class="product-list"&gt;
+${data.map(productItem).join("\n")}
+  &lt;/ul&gt;
+  &lt;button type="submit"&gt;Isi data pengiriman&lt;/button&gt;
+&lt;/form&gt;`,
+  }));
+}
+
+function productItem({ id, name, price, stock }: Product): string {
+  return `    &lt;li class="product"&gt;&lt;label&gt;
+      &lt;input type="checkbox" name="item" value="${id}"${
+        stock &gt; 0 ? "" : " disabled"}&gt;
+      &lt;span&gt;${escapeHtml(name)}&lt;/span&gt;&lt;/label&gt;
+      &lt;span class="price"&gt;${formatRupiah(price)}&lt;/span&gt;
+      &lt;span class="stock"&gt;${
+        stock &gt; 0 ? `Stok ${stock}` : "Habis"}&lt;/span&gt;&lt;/li&gt;`;
+}</pre>
+<p>Formulir pertama menyaring dengan <code>GET</code>, jadi tanpa skrip pun hasilnya punya alamat sendiri: <code>/?category=Pisau</code>. Formulir kedua mengirim nomor barang yang dicentang ke halaman checkout.</p>
+<p>Di browser, <code>src/browser/catalog.ts</code> mengambil alih penyaringan:</p>
+<pre>import { formatRupiah } from "./money.ts";
+
+type Product = {
+  id: number; name: string; price: number; stock: number;
+};
+
+const filter = document.querySelector&lt;HTMLFormElement&gt;("#filter");
+const list = document.querySelector&lt;HTMLElement&gt;("#product-list");
+const status = document.querySelector&lt;HTMLElement&gt;("#list-status");
+
+if (filter &amp;&amp; list &amp;&amp; status) {
+  let latest = 0;
+
+  filter.addEventListener("submit", async (event) =&gt; {
+    const category = String(new FormData(filter).get("category") ?? "");
+    const query = category
+      ? `category=${encodeURIComponent(category)}` : "";
+    event.preventDefault();
+
+    const turn = ++latest;
+    status.textContent = "Memuat produk...";                 // memuat
+    try {
+      const response = await fetch(`/products?limit=100&amp;${query}`);
+      if (!response.ok) throw new Error(`Status ${response.status}`);
+      const body = await response.json() as { data: Product[] };
+      if (turn !== latest) return; // sudah ada permintaan lebih baru
+
+      showProducts(list, body.data);
+      status.textContent = body.data.length &gt; 0
+        ? `${body.data.length} produk ditemukan.`            // berhasil
+        : "Belum ada produk di kategori ini.";               // kosong
+      history.replaceState(null, "", query ? `/?${query}` : "/");
+    } catch (error) {
+      if (turn !== latest) return;
+      console.error(error);
+      status.textContent =                                   // gagal
+        "Produk gagal dimuat. Periksa internetmu, "
+        + "lalu tekan Tampilkan lagi.";
+    }
+  });
+}
+
+function showProducts(list: HTMLElement, products: Product[]): void {
+  // Barang yang sudah dicentang tetap di daftar.
+  const kept = new Set&lt;string&gt;();
+  for (const item of [...list.children]) {
+    const chosen = item.querySelector&lt;HTMLInputElement&gt;("input:checked");
+    if (chosen) kept.add(chosen.value);
+    else item.remove();
+  }
+  for (const product of products) {
+    if (!kept.has(String(product.id))) list.append(productItem(product));
+  }
+}
+
+function productItem(product: Product): HTMLLIElement {
+  const box = document.createElement("input");
+  box.type = "checkbox";
+  box.name = "item";
+  box.value = String(product.id);
+  box.disabled = product.stock &lt; 1;
+
+  const label = document.createElement("label");
+  label.append(box, " ", span("", product.name));
+
+  const item = document.createElement("li");
+  item.className = "product";
+  item.append(
+    label, " ",
+    span("price", formatRupiah(product.price)), " ",
+    span("stock", product.stock &gt; 0 ? `Stok ${product.stock}` : "Habis"),
+  );
+  return item;
+}
+
+function span(className: string, text: string): HTMLSpanElement {
+  const element = document.createElement("span");
+  element.className = className;
+  element.textContent = text;
+  return element;
+}</pre>
+<ul>
+<li><b>Jawaban bisa tiba terbalik.</b> Pembeli memilih "Pisau", lalu cepat-cepat "Penyimpanan". Jika jawaban "Pisau" datang belakangan, layar menampilkan daftar yang salah. <code>turn</code> dan <code>latest</code> membuang jawaban yang sudah usang.</li>
+<li><b><code>history.replaceState</code></b> menyamakan alamat dengan yang tampil. Memuat ulang atau membagikan alamatnya memberi hasil yang sama.</li>
+<li><b><code>productItem</code> ditulis dua kali</b>, di server dan di sini. Itulah harga dari pilihan ini. Kalau tampilan yang disalin makin banyak, pertimbangkan <a href="24-komponen-frontend-dengan-react.html">React</a>.</li>
+</ul>
+<p>Kedua sisi memakai satu fungsi kecil, <code>src/browser/money.ts</code>. File ini tidak menyentuh halaman, sehingga server boleh ikut memakainya:</p>
+<pre>export function formatRupiah(amount: number): string {
+  return "Rp" + amount.toLocaleString("id-ID");
+}</pre>
+
+<h3 id="k-kirim">Mengirim formulir, dan tombol saat permintaan berjalan</h3>
+<p>Ini <code>src/browser/checkout.ts</code>, lapisan TypeScript di atas formulir checkout:</p>
+<pre>import { formatRupiah } from "./money.ts";
+
+type FieldError = { field: string; message: string };
+type OrderItem = { product_id: number; quantity: number };
+type Answer = {
+  id: number;
+  total: number;
+  error: string;
+  request_id?: string;
+  fields?: FieldError[];
+};
+
+const DRAFT = "checkout-draft";
+const CONTACT = ["name", "phone", "address"];
+const UNKNOWN =
+  "Kami belum tahu apakah pesananmu masuk. Tanya lewat chat, "
+  + "jangan memesan lagi dulu.";
+
+const form = document.querySelector&lt;HTMLFormElement&gt;("#checkout-form");
+if (form) {
+  restoreDraft(form);
+  showTotal(form);
+  form.addEventListener("input", () =&gt; {
+    showTotal(form);
+    saveDraft(form);
+  });
+  form.addEventListener("submit", (event) =&gt; {
+    const order = readOrder(form); // gagal di sini: browser yang mengirim
+    event.preventDefault();
+    void send(form, order);
+  });
+}
+
+function control(form: HTMLFormElement, name: string) {
+  return form.elements.namedItem(name) as HTMLInputElement | null;
+}
+
+function readOrder(form: HTMLFormElement) {
+  const data = new FormData(form);
+  const items: OrderItem[] = [];
+  while (data.has(`items[${items.length}].product_id`)) {
+    const path = `items[${items.length}]`;
+    items.push({
+      product_id: Number(data.get(`${path}.product_id`)),
+      quantity: Number(data.get(`${path}.quantity`)),
+    });
+  }
+  return {
+    name: data.get("name"),
+    phone: data.get("phone"),
+    address: data.get("address"),
+    items,
+  };
+}
+
+async function send(form: HTMLFormElement, order: unknown) {
+  const button = form.querySelector&lt;HTMLButtonElement&gt;("#submit")!;
+  showErrors(form, "", []);
+  if (!navigator.onLine) {
+    showErrors(form,
+      "HP-mu sedang tidak tersambung. Pesanan belum dikirim.", []);
+    return;
+  }
+  button.disabled = true;
+  button.textContent = "Mengirim...";
+  const timeout = new AbortController();
+  const timer = setTimeout(() =&gt; timeout.abort(), 15_000);
+  let code = "";
+  try {
+    const response = await fetch("/orders", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(order),
+      signal: timeout.signal,
+    });
+    const answer = await response.json() as Answer;
+    if (response.status === 201) {
+      showThanks(form, answer);
+      return;
+    }
+    if (response.status &gt;= 500) {
+      code = ` Kode: ${answer.request_id}`;
+      throw new Error(`Status ${response.status}`);
+    }
+    showErrors(form, answer.error, answer.fields ?? []);
+    button.disabled = false;
+    button.textContent = "Pesan";
+  } catch (error) {
+    console.error(error);
+    showErrors(form, UNKNOWN + code, []);
+    button.textContent = "Tanya lewat chat dulu"; // tetap mati
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function showErrors(
+  form: HTMLFormElement, message: string, fields: FieldError[],
+): void {
+  const box = form.querySelector&lt;HTMLElement&gt;("#form-message")!;
+  box.textContent = message;
+  for (const old of form.querySelectorAll("[aria-invalid]")) {
+    old.removeAttribute("aria-invalid");
+  }
+  for (const old of form.querySelectorAll(".error")) {
+    old.textContent = "";
+  }
+
+  let first: HTMLElement = box;
+  for (const { field, message } of fields) {
+    const input = control(form, field);
+    const place = document.getElementById(`${field}-error`);
+    if (!input || !place) {
+      box.append(`. ${message}`); // tidak punya isian sendiri
+      continue;
+    }
+    input.setAttribute("aria-invalid", "true");
+    place.textContent = message;
+    if (first === box) first = input;
+  }
+  if (message) first.focus();
+}
+
+function showThanks(form: HTMLFormElement, answer: Answer): void {
+  const title = document.createElement("h1");
+  title.textContent = `Pesanan ${answer.id} diterima`;
+  title.tabIndex = -1;
+  const text = document.createElement("p");
+  text.textContent = `Transfer ${formatRupiah(answer.total)} `
+    + "paling lambat 24 jam lagi.";
+
+  form.closest("main")!.replaceChildren(title, text);
+  document.title = `${title.textContent} - Sudut Dapur`;
+  title.focus();
+  useStorage(() =&gt; sessionStorage.removeItem(DRAFT));
+}
+
+function showTotal(form: HTMLFormElement): void {
+  let total = 0;
+  for (const input of
+    form.querySelectorAll&lt;HTMLInputElement&gt;("[data-price]")) {
+    total += Number(input.dataset.price) * Number(input.value);
+  }
+  form.querySelector("#total")!.textContent =
+    `Perkiraan total ${formatRupiah(total)}`;
+}
+
+function saveDraft(form: HTMLFormElement): void {
+  const draft = CONTACT.map((name) =&gt; control(form, name)?.value ?? "");
+  useStorage(() =&gt; {
+    sessionStorage.setItem(DRAFT, JSON.stringify(draft));
+  });
+}
+
+function restoreDraft(form: HTMLFormElement): void {
+  useStorage(() =&gt; {
+    const draft: unknown =
+      JSON.parse(sessionStorage.getItem(DRAFT) ?? "[]");
+    if (!Array.isArray(draft)) return;
+    CONTACT.forEach((name, index) =&gt; {
+      const input = control(form, name);
+      const saved: unknown = draft[index];
+      if (input &amp;&amp; input.value === "" &amp;&amp; typeof saved === "string") {
+        input.value = saved;
+      }
+    });
+  });
+}
+
+// Browser boleh menolak penyimpanan. Formulir harus tetap jalan.
+function useStorage(action: () =&gt; void): void {
+  try {
+    action();
+  } catch (error) {
+    console.warn("Penyimpanan browser tidak bisa dipakai", error);
+  }
+}</pre>
+<p>Bacalah <code>send</code> sebagai rangkaian keputusan:</p>
+<ol>
+<li><b>Tidak ada jaringan?</b> Pesanan pasti belum terkirim, jadi pembeli boleh mencoba lagi. <code>navigator.onLine</code> hanya bisa dipercaya saat bernilai <code>false</code>. Nilai <code>true</code> berarti HP tersambung ke suatu jaringan, belum tentu ke internet.</li>
+<li><b>Matikan tombolnya</b> dan ganti tulisannya sebelum menunggu apa pun. Selama tombol kirimnya mati, Enter juga tidak mengirim formulir.</li>
+<li><b>Batasi waktunya.</b> Tanpa <code>AbortController</code>, "Mengirim..." bisa tampil bermenit-menit. Cara memilih batas waktu dibahas di <a href="33-timeout-dan-retry.html">Timeout dan retry</a>.</li>
+<li><b>201</b>: tampilkan nomor pesanan dan jumlah transfer dari server, bukan perkiraan di halaman.</li>
+<li><b>4xx</b>: pasti tidak tersimpan. Tampilkan pesannya, hidupkan tombolnya. Tidak ada kode yang mengosongkan isian.</li>
+<li><b>5xx, putus, atau terlalu lama</b>: tidak pasti. Isian tetap ada, tetapi tombolnya <b>sengaja tetap mati</b>, karena menekan lagi bisa membuat pesanan kedua.</li>
+</ol>
+<h4>Urutan yang mudah terbalik</h4>
+<p><code>readOrder</code> dipanggil <b>sebelum</b> <code>preventDefault</code>. Kalau pembacaannya gagal di browser yang aneh, skrip berhenti sebelum membatalkan apa pun, dan browser mengirim formulirnya sendiri ke <code>POST /checkout</code>. Kalau urutannya dibalik, tombol "Pesan" tidak melakukan apa-apa.</p>
+<h4>Apa yang tidak diselesaikan tombol mati</h4>
+<p>Kami menekan tombol dua kali pada jaringan lambat, dengan jarak seperempat detik:</p>
+<div class="scroll"><table>
+<tr><th>Halaman</th><th>Pesanan yang tersimpan</th></tr>
+<tr><td>Formulir HTML biasa</td><td>2</td></tr>
+<tr><td>Dengan TypeScript</td><td>1</td></tr>
+</table></div>
+<p>Ini mengurangi kejadiannya, bukan menghilangkannya. Pembeli bisa membuka dua tab, atau memesan lagi setelah koneksi putus. Jaminannya harus ada di server, dan itu bahan <a href="34-idempotency.html">Idempotency</a>.</p>
+<div class="quote"><b>Dimas <span>Developer</span></b>Dulu saya kira tugas halaman selesai saat pesanannya berhasil. Ternyata sebagian besar kodenya mengurus yang tidak berhasil.</div>
+
+<h3 id="k-simpan">Menyimpan data di browser, dan yang tidak boleh</h3>
+<p>Tika menekan "Ubah pilihan barang" setelah mengisi alamat. Atau HP-nya menutup tab saat ia pindah ke aplikasi chat. Isiannya sebaiknya masih ada. Browser punya beberapa tempat:</p>
+<div class="scroll"><table>
+<tr><th>Tempat</th><th>Bertahan sampai</th><th>Cocok untuk</th></tr>
+<tr><td>Variabel di skrip</td><td>Halaman dimuat ulang</td><td>Keadaan sesaat, seperti <code>latest</code></td></tr>
+<tr><td>Alamat halaman</td><td>Selama alamatnya disimpan orang</td><td>Saringan dan pilihan yang boleh dibagikan, seperti <code>?category=Pisau</code></td></tr>
+<tr><td><code>sessionStorage</code></td><td>Tab ditutup</td><td>Isian yang belum dikirim</td></tr>
+<tr><td><code>localStorage</code></td><td>Dihapus skrip, pembeli, atau browser</td><td>Pilihan tampilan, seperti mode gelap di situs ini</td></tr>
+<tr><td>Cookie</td><td>Tanggal yang ditentukan server</td><td>Yang perlu ikut di setiap request; <a href="03-cara-kerja-web.html#k-cookie">pelajaran 3</a></td></tr>
+</table></div>
+<p>Toko memakai <code>sessionStorage</code> untuk nama, nomor HP, dan alamat, lalu menghapusnya begitu pesanan berhasil. Dengan <code>localStorage</code>, alamat Tika masih ada berminggu-minggu kemudian, dan bisa dibaca siapa saja yang meminjam HP itu.</p>
+<h4>Yang tidak boleh disimpan di sana</h4>
+<ul>
+<li><b>Password, OTP, nomor kartu, dan CVV.</b> Tidak pernah, walaupun hanya sebentar.</li>
+<li><b>Tanda login.</b> Setiap skrip di halaman bisa membaca <code>localStorage</code> dan <code>sessionStorage</code>, termasuk skrip jahat yang lolos lewat XSS. Tempat yang tepat dibahas di <a href="35-login-dan-session.html">Login dan session</a>.</li>
+<li><b>Data orang lain</b>, misalnya daftar pesanan di halaman admin.</li>
+<li><b>Hal yang harus benar</b>, seperti harga, stok, dan total. Pembeli bisa mengubah isinya. Server selalu menghitung ulang.</li>
+</ul>
+<p>Penyimpanan bisa penuh, ditolak, atau berisi hasil versi lama. Karena itu <code>useStorage</code> menangkap error, dan <code>restoreDraft</code> memeriksa bentuk datanya. Tanpa keduanya, fitur kenyamanan ini bisa mematikan checkout.</p>
+
+<h3 id="k-berat">Ukuran halaman dan HP lambat</h3>
+<p>Laptopmu cepat dan wifi-mu dekat. Pembeli membuka toko di angkot, dengan HP berumur lima tahun. Setiap KB berbiaya dua kali: diunduh lewat jaringan, lalu diolah prosesor. JavaScript paling mahal, karena harus dibaca dan dijalankan, tidak hanya digambar.</p>
+<div class="scroll"><table>
+<tr><th>File</th><th>Asli</th><th>Setelah gzip</th></tr>
+<tr><td><code>shop.css</code></td><td>1,4 KB</td><td>0,6 KB</td></tr>
+<tr><td><code>catalog.js</code></td><td>2,7 KB</td><td>1,1 KB</td></tr>
+<tr><td><code>checkout.js</code></td><td>5,1 KB</td><td>1,9 KB</td></tr>
+<tr><td>React untuk formulir kecil, sebagai pembanding</td><td>224 KB</td><td>69 KB</td></tr>
+</table></div>
+<p>69 KB bukan bencana. Namun, satu foto produk langsung dari kamera bisa puluhan kali lebih besar. Mulailah dari yang terbesar:</p>
+<ol>
+<li><b>Gambar.</b> Perkecil sesuai ukuran tampilnya, pakai format WebP atau AVIF, dan tunda yang belum terlihat dengan <code>loading="lazy"</code>. Jangan menunda gambar utama di bagian atas. Mengolah foto unggahan dibahas di <a href="28-menyimpan-file.html">Menyimpan file</a>.</li>
+<li><b>Skrip pihak lain.</b> Pelacak, tombol sosial, dan kotak chat sering lebih berat daripada halamannya sendiri.</li>
+<li><b>Kompresi.</b> Server depan mengecilkan teks sebelum dikirim. Di toko, itu baris <code>encode</code> di <a href="17-menyiapkan-server.html">pelajaran 17</a>.</li>
+<li><b>Font.</b> Font bawaan HP tidak perlu diunduh.</li>
+<li><b>Cache.</b> File yang tidak berubah tidak perlu diunduh ulang.</li>
+</ol>
+<p>File CSS dan JavaScript dikirim oleh <code>src/pages/assets.ts</code>:</p>
+<pre>import { readFile } from "node:fs/promises";
+import type { ServerResponse } from "node:http";
+import { notFound } from "../http.ts";
+
+const SCRIPT = "text/javascript; charset=utf-8";
+const TYPES: Record&lt;string, string&gt; = {
+  "shop.css": "text/css; charset=utf-8",
+  "js/catalog.js": SCRIPT,
+  "js/checkout.js": SCRIPT,
+  "js/money.js": SCRIPT,
+};
+
+export async function sendAsset(
+  response: ServerResponse, path: string,
+): Promise&lt;void&gt; {
+  const name = path.slice("/assets/".length);
+  const type = Object.hasOwn(TYPES, name) ? TYPES[name] : undefined;
+  if (!type) throw notFound("Alamat tidak ditemukan");
+  const folder = new URL("../../public/", import.meta.url);
+  const content = await readFile(new URL(name, folder));
+  response.writeHead(200, {
+    "Content-Type": type,
+    "Cache-Control": "public, max-age=60",
+  });
+  response.end(content);
+}</pre>
+<p>Hanya nama yang terdaftar yang dikirim. Tanpa daftar itu, orang bisa meminta alamat seperti <code>/assets/../compose.yaml</code> dan mencoba membaca file lain di server. <code>max-age=60</code> menyuruh browser menyimpan salinannya selama 60 detik. Waktu yang lebih panjang butuh nama file yang ikut berubah saat isinya berubah. Pertimbangannya ada di <a href="29-cache.html#k-tempat">pelajaran 29</a>.</p>
+<h4>Meniru HP lambat</h4>
+<p>Di DevTools Chrome, tab <b>Network</b> punya pilihan kecepatan jaringan, dan tab <b>Performance</b> punya pilihan memperlambat prosesor. Pilih jaringan 4G yang lambat, centang <b>Disable cache</b>, lalu muat ulang. Itulah kunjungan pertama seorang pembeli.</p>
+
+<h3 id="k-vitals">Core Web Vitals: tiga angka dari sudut pembeli</h3>
+<p>Google menetapkan tiga angka untuk mengukur pengalaman di halaman web:</p>
+<div class="scroll"><table>
+<tr><th>Angka</th><th>Pertanyaan pembeli</th><th>Baik jika</th></tr>
+<tr><td><b>LCP</b>, Largest Contentful Paint</td><td>Kapan isi utamanya tampak?</td><td>2,5 detik atau kurang</td></tr>
+<tr><td><b>INP</b>, Interaction to Next Paint</td><td>Setelah saya tekan, kapan layarnya bereaksi?</td><td>200 milidetik atau kurang</td></tr>
+<tr><td><b>CLS</b>, Cumulative Layout Shift</td><td>Apakah tombolnya bergeser saat mau saya tekan?</td><td>0,1 atau kurang</td></tr>
+</table></div>
+<p>Yang dinilai adalah persentil ke-75: 75% kunjungan harus sebaik itu atau lebih baik. Rata-rata tidak dipakai, karena sedikit HP cepat bisa menutupi banyak HP lambat.</p>
+<ul>
+<li><b>LCP.</b> Kirim isinya di HTML. Tabel di bagian <a href="#k-server">Dibuat di server atau di browser</a> berisi LCP: 1,3 detik dari server, 1,8 detik dari skrip Dimas.</li>
+<li><b>INP.</b> Tunjukkan reaksi sebelum pekerjaan berat. Tulisan "Mengirim..." muncul sebelum <code>fetch</code> selesai. Pekerjaan yang lama di dalam satu event membuat layar membeku.</li>
+<li><b>CLS.</b> Beri tempat untuk hal yang datang belakangan. Dua gambar yang terlambat dimuat menghasilkan CLS 0,26 dalam uji kami. Setelah diberi ukuran seperti di bawah, menjadi 0.</li>
+</ul>
+<pre>&lt;img src="/photos/wajan-28-cm.webp" alt="Wajan 28 cm"
+     width="600" height="400" loading="lazy"&gt;</pre>
+<p>Alat <b>Lighthouse</b> di DevTools Chrome memberi LCP dan CLS dari satu percobaan di laptopmu. INP butuh orang yang benar-benar menekan sesuatu. Setelah toko ramai, layanan gratis PageSpeed Insights menampilkan angka dari pengunjung sungguhan. Toko yang baru buka belum punya cukup pengunjung untuk itu, jadi pakai percobaan sendiri dulu.</p>
+
+<h3 id="k-akses">Aksesibilitas formulir</h3>
+<p>Sebagian pembeli memakai pembaca layar, keyboard saja, atau layar yang dibesarkan. Dasarnya sudah ada di <a href="04-html-dan-css-dasar.html#k-akses">pelajaran 4</a>. Halaman yang berubah tanpa dimuat ulang butuh beberapa hal tambahan, karena perubahannya bisa tidak disadari:</p>
+<div class="scroll"><table>
+<tr><th>Atribut atau tindakan</th><th>Gunanya</th></tr>
+<tr><td><code>&lt;label for="phone"&gt;</code></td><td>Nama isian dibacakan, dan menekan tulisannya memilih isian itu</td></tr>
+<tr><td><code>aria-describedby="phone-error"</code></td><td>Pesan error dibacakan bersama isiannya, bukan hanya terletak di dekatnya</td></tr>
+<tr><td><code>aria-invalid="true"</code></td><td>Isian diumumkan sebagai salah. CSS toko juga memakainya untuk garis merah, jadi keduanya tidak bisa berbeda.</td></tr>
+<tr><td><code>role="status"</code></td><td>Perubahan teks dibacakan setelah kalimat yang sedang dibaca selesai: "Memuat produk..."</td></tr>
+<tr><td><code>role="alert"</code></td><td>Dibacakan segera. Hanya untuk hal penting, seperti pesanan ditolak.</td></tr>
+<tr><td><code>focus()</code></td><td>Memindahkan pembeli ke isian pertama yang salah, atau ke judul "Pesanan diterima"</td></tr>
+<tr><td><code>tabindex="-1"</code></td><td>Membuat judul atau kotak pesan bisa menerima <code>focus()</code>, tanpa menambah pemberhentian tombol Tab</td></tr>
+<tr><td><code>autocomplete="tel"</code></td><td>Browser mengisikan nomor yang tersimpan. Menolong semua orang, terutama yang sulit mengetik.</td></tr>
+</table></div>
+<p>Pakai elemen HTML yang tepat sebelum menambah atribut ARIA. <code>&lt;button&gt;</code> sudah bisa dipakai dengan keyboard. <code>&lt;div onclick&gt;</code> tidak, dan butuh banyak kode untuk menirunya.</p>
+<p>Uji dengan tiga cara: selesaikan pesanan hanya dengan Tab, Spasi, dan Enter; perbesar halaman sampai 200%; dan nyalakan pembaca layar di HP (TalkBack atau VoiceOver) untuk satu pesanan. Pemeriksa otomatis axe tidak menemukan masalah di katalog, checkout, dan checkout yang sedang menampilkan error. Hasil bersih seperti itu bagus, tetapi alat otomatis hanya menemukan sebagian masalah.</p>
+
+<h3 id="k-sambung">Menyambung ke server dan membangun skripnya</h3>
+<p>Dua file dari pelajaran 12 perlu diubah. Di <code>src/http.ts</code>, ganti bagian akhir <code>sendError</code>, mulai dari <code>const requestId</code>, dengan ini. Pencatatan error menjadi fungsi sendiri agar halaman HTML bisa memakainya:</p>
+<pre>  sendJson(response, 500, {
+    error: "Terjadi gangguan",
+    code: "internal_error",
+    request_id: logError(error),
+  });
+}
+
+export function logError(error: unknown): string {
+  const requestId = crypto.randomUUID();
+  // Hanya stack: field detail dari PostgreSQL bisa memuat nomor HP.
+  console.error(requestId, error instanceof Error ? error.stack : error);
+  return requestId;
+}</pre>
+<p>Di file yang sama, ganti seluruh <code>readJson</code> dengan ini. Pembacaan body dipisah, karena formulir HTML mengirim jenis yang berbeda:</p>
+<pre>export async function readJson(
+  request: IncomingMessage,
+): Promise&lt;unknown&gt; {
+  const text = await readBody(request, "application/json");
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new ApiError(400, "invalid_json", "Body harus berupa JSON");
+  }
+}
+
+export async function readForm(
+  request: IncomingMessage,
+): Promise&lt;URLSearchParams&gt; {
+  return new URLSearchParams(
+    await readBody(request, "application/x-www-form-urlencoded"),
+  );
+}
+
+async function readBody(
+  request: IncomingMessage, expected: string,
+): Promise&lt;string&gt; {
+  const type = request.headers["content-type"] ?? "";
+  if (type.split(";")[0]?.trim().toLowerCase() !== expected) {
+    throw new ApiError(415, "unsupported_media_type",
+      `Kirim body dengan Content-Type: ${expected}`);
+  }
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of request) {
+    size += chunk.length;
+    if (size &lt;= MAX_BODY_BYTES) chunks.push(chunk);
+  }
+  if (size &gt; MAX_BODY_BYTES) {
+    throw new ApiError(413, "body_too_large",
+      "Body paling besar 10.000 byte");
+  }
+  return Buffer.concat(chunks).toString("utf8");
+}
+
+export function sendHtml(
+  response: ServerResponse, status: number, html: string,
+): void {
+  response.writeHead(status, {
+    "Content-Type": "text/html; charset=utf-8",
+  });
+  response.end(html);
+}</pre>
+<p>Di <code>src/server.ts</code>, tambahkan <code>import</code>:</p>
+<pre>import { sendAsset } from "./pages/assets.ts";
+import { showCatalog } from "./pages/catalog.ts";
+import { showCheckout, submitCheckout } from "./pages/checkout.ts";
+import { sendErrorPage } from "./pages/error.ts";</pre>
+<p>Tambahkan alamatnya di <code>handleShop</code>, tepat di bawah <code>const path = url.pathname;</code>:</p>
+<pre>  if (path === "/") {
+    allow(request, response, "GET");
+    await showCatalog(response, url);
+    return;
+  }
+  if (path === "/checkout") {
+    if (allow(request, response, "GET", "POST") === "GET") {
+      await showCheckout(response, url);
+    } else {
+      await submitCheckout(request, response);
+    }
+    return;
+  }
+  if (path.startsWith("/assets/")) {
+    allow(request, response, "GET");
+    await sendAsset(response, path);
+    return;
+  }</pre>
+<p>Terakhir, di <code>listen</code>, ganti isi <code>catch</code>:</p>
+<pre>    } catch (error) {
+      if (request.headers.accept?.includes("text/html")) {
+        sendErrorPage(request, response, error);
+      } else {
+        sendError(response, error);
+      }
+    }</pre>
+<p>Saat pembeli membuka halaman, browser menyebut <code>text/html</code> di header <code>Accept</code>. <code>curl</code> dan <code>fetch</code> tidak, jadi keduanya tetap mendapat JSON.</p>
+<h4>TypeScript harus diubah dulu</h4>
+<p>Node.js menjalankan file <code>.ts</code> langsung, tetapi <b>browser tidak</b>. Compiler <code>tsc</code> mengubahnya menjadi JavaScript. Kode browser juga butuh pengaturan sendiri, karena di sana ada <code>document</code> dan tidak ada <code>process</code>. Ini <code>tsconfig.browser.json</code>:</p>
+<pre>{
+  "compilerOptions": {
+    "target": "es2020",
+    "lib": ["es2020", "dom", "dom.iterable"],
+    "types": [],
+    "module": "es2020",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "verbatimModuleSyntax": true,
+    "rewriteRelativeImportExtensions": true,
+    "rootDir": "src/browser",
+    "outDir": "public/js"
+  },
+  "include": ["src/browser"]
+}</pre>
+<div class="scroll"><table>
+<tr><th>Pengaturan</th><th>Gunanya</th></tr>
+<tr><td><code>lib</code> dengan <code>dom</code></td><td>Mengenalkan <code>document</code>, <code>HTMLFormElement</code>, dan kawan-kawannya</td></tr>
+<tr><td><code>lib</code> dan <code>target</code> <code>es2020</code></td><td>Batas umur browser yang didukung</td></tr>
+<tr><td><code>rewriteRelativeImportExtensions</code></td><td><code>import "./money.ts"</code> menjadi <code>"./money.js"</code></td></tr>
+<tr><td><code>outDir</code></td><td>Hasilnya ditulis ke <code>public/js</code>. Jangan disunting dan jangan di-commit.</td></tr>
+</table></div>
+<p>Baris <code>lib</code> menangkap masalah Hendra <b>sebelum</b> dirilis. Kami memasukkan <code>toSorted</code> ke kode browser, dan <code>npm run check</code> menolaknya:</p>
+<pre>error TS2550: Property 'toSorted' does not exist on type
+'number[]'. Do you need to change your target library?</pre>
+<p><code>target</code> hanya mengubah penulisan, misalnya <code>??</code> untuk browser yang lebih tua. Ia tidak menambahkan fungsi yang belum ada. Itulah tugas <code>lib</code>: memperingatkanmu.</p>
+<p>Di <code>tsconfig.json</code> yang lama, tambahkan satu baris agar kode browser tidak diperiksa dengan aturan Node.js:</p>
+<pre>  "include": ["src"],
+  "exclude": ["src/browser"]</pre>
+<p>Di <code>package.json</code>, ganti bagian <code>scripts</code>:</p>
+<pre>  "scripts": {
+    "start": "node src/server.ts",
+    "build": "tsc -p tsconfig.browser.json",
+    "check": "tsc &amp;&amp; tsc -p tsconfig.browser.json --noEmit"
+  },</pre>
+<p><code>Dockerfile</code> sekarang punya dua tahap. Tahap pertama membuat JavaScript, dan tahap kedua hanya mengambil hasilnya. Compiler tidak ikut ke image akhir:</p>
+<pre>FROM node:24-alpine AS build
+WORKDIR /app
+COPY package.json tsconfig.browser.json ./
+RUN npm install
+COPY src/browser ./src/browser
+RUN npm run build
+
+FROM node:24-alpine
+WORKDIR /app
+COPY package.json ./
+RUN npm install --omit=dev
+COPY src ./src
+COPY public ./public
+COPY --from=build /app/public/js ./public/js
+USER node
+CMD ["node", "src/server.ts"]</pre>
+<p>Terakhir, tampilannya, <code>public/shop.css</code>:</p>
+<pre>:root {
+  --ink: #16243d;
+  --muted: #53617a;
+  --line: #d5dce8;
+  --accent: #1f3fae;
+  --danger: #b3341f;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  color: var(--ink);
+  font: 1rem/1.5 system-ui, sans-serif;
+}
+.site-header {
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--line);
+}
+.brand { color: var(--accent); font-weight: 700; }
+main { max-width: 40rem; margin: 0 auto; padding: 1rem; }
+.product-list { padding: 0; list-style: none; }
+.product { padding: 0.5rem 0; border-bottom: 1px solid var(--line); }
+.product label {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  min-height: 2.75rem;
+  font-weight: 600;
+}
+.stock { color: var(--muted); }
+.field { margin-bottom: 1rem; }
+.field label { display: block; font-weight: 600; }
+.field input, .field textarea {
+  width: 100%;
+  padding: 0.6rem;
+  border: 1px solid var(--muted);
+  border-radius: 4px;
+  font: inherit;
+}
+.field [aria-invalid="true"] { border: 2px solid var(--danger); }
+.error, .message { margin: 0.25rem 0 0; color: var(--danger); }
+.message:not(:empty) {
+  margin-bottom: 1rem;
+  padding: 0.75rem;
+  border: 2px solid var(--danger);
+}
+button {
+  min-height: 2.75rem;
+  padding: 0 1.25rem;
+  border: 0;
+  border-radius: 4px;
+  background: var(--accent);
+  color: #fff;
+  font: inherit;
+}
+button:disabled { background: var(--muted); }
+:focus-visible { outline: 3px solid #b35c00; outline-offset: 2px; }</pre>
+<p>Huruf isian minimal <code>1rem</code>, atau 16px. Di bawah itu, Safari di iPhone memperbesar halaman setiap kali isian dipilih.</p>
+
+<h3 id="k-test">Test alur checkout di browser</h3>
+<p>Pemeriksaan tadi panjang, dan harus diulang setiap kali checkout diubah. <b>Playwright</b> menjalankan browser sungguhan dan menekan tombol seperti pembeli. Test seperti ini disebut <b>end-to-end</b>, karena melewati halaman, server, dan database sekaligus.</p>
+<p>Tiga file, semuanya di folder <code>e2e</code>. Pertama <code>e2e/checkout.spec.ts</code>:</p>
+<pre>import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+
+async function fillCheckout(page: Page, phone: string) {
+  await page.goto("/");
+  await page.getByLabel("Rak bumbu").check();
+  await page.getByRole("button", { name: "Isi data" }).click();
+  await page.getByLabel("Nama penerima").fill("Tika");
+  await page.getByLabel("Nomor HP").fill(phone);
+  await page.getByLabel("Alamat").fill("Jalan Contoh 4, Kota Contoh");
+}
+
+for (const javaScriptEnabled of [true, false]) {
+  test.describe(`JavaScript ${javaScriptEnabled ? "hidup" : "mati"}`, () =&gt; {
+    test.use({ javaScriptEnabled });
+
+    test("salah isi HP, perbaiki, lalu berhasil", async ({ page }) =&gt; {
+      await fillCheckout(page, "0000 0003");
+      await page.getByRole("button", { name: "Pesan" }).click();
+
+      const phone = page.getByLabel("Nomor HP");
+      await expect(phone).toHaveAccessibleDescription(/10 sampai 13/);
+      await expect(phone).toBeFocused();
+      await expect(phone).toHaveValue("0000 0003");
+      await expect(page.getByLabel("Nama penerima")).toHaveValue("Tika");
+      await expect(page.getByLabel("Alamat"))
+        .toHaveValue("Jalan Contoh 4, Kota Contoh");
+
+      await phone.fill("0000-0000-0003");
+      await page.getByRole("button", { name: "Pesan" }).click();
+      await expect(page.getByRole("heading"))
+        .toHaveText(/^Pesanan \d+ diterima$/);
+      await expect(page.getByText("Transfer Rp95.000")).toBeVisible();
+    });
+  });
+}
+
+test("jaringan putus: isian tetap, tidak disuruh mengulang",
+  async ({ page }) =&gt; {
+    await page.route("**/orders", (route) =&gt; route.abort());
+    await fillCheckout(page, "0000-0000-0003");
+    await page.getByRole("button", { name: "Pesan" }).click();
+
+    await expect(page.getByRole("alert")).toContainText("belum tahu");
+    await expect(page.locator("#submit")).toBeDisabled();
+    await expect(page.getByLabel("Nama penerima")).toHaveValue("Tika");
+  });
+
+test("katalog: gagal, dicoba lagi, lalu kosong", async ({ page }) =&gt; {
+  await page.goto("/");
+  await page.getByLabel("Rak bumbu").check();
+  await page.getByLabel("Kategori").selectOption("Kebersihan");
+
+  await page.route("**/products?*", (route) =&gt; route.abort());
+  await page.getByRole("button", { name: "Tampilkan" }).click();
+  await expect(page.getByRole("status")).toContainText("gagal dimuat");
+  await expect(page.getByRole("listitem")).toHaveCount(5);
+
+  await page.unroute("**/products?*");
+  await page.getByRole("button", { name: "Tampilkan" }).click();
+  await expect(page.getByRole("status")).toContainText("Belum ada");
+  await expect(page.getByLabel("Rak bumbu")).toBeChecked();
+});</pre>
+<ul>
+<li><b>Mencari seperti pembeli.</b> <code>getByLabel("Nomor HP")</code> memakai tulisan di layar, bukan nama class. Kalau labelnya hilang, test ikut gagal, dan memang seharusnya begitu.</li>
+<li><b>Tidak ada <code>sleep</code>.</b> <code>expect</code> mencoba ulang sampai benar atau waktunya habis. Menunggu dengan waktu tetap membuat test lambat dan kadang gagal.</li>
+<li><b><code>page.route</code></b> memalsukan jaringan putus. Hal yang jarang terjadi jadi bisa diuji setiap hari.</li>
+<li><b><code>javaScriptEnabled: false</code></b> menjaga lapisan HTML tetap jalan. Tanpa test ini, lapisan itu biasanya rusak diam-diam.</li>
+</ul>
+<p><code>e2e/playwright.config.ts</code> memilih browser. <code>Pixel 7</code> memakai Chromium. <code>iPhone 15</code> memakai WebKit, mesin yang juga dipakai Safari:</p>
+<pre>import { defineConfig, devices } from "@playwright/test";
+
+export default defineConfig({
+  workers: 1,
+  reporter: "list",
+  use: { baseURL: "http://localhost:3000" },
+  projects: [
+    { name: "Android", use: devices["Pixel 7"] },
+    { name: "iPhone", use: devices["iPhone 15"] },
+  ],
+});</pre>
+<p><code>e2e/Dockerfile</code> memakai image resmi yang sudah berisi browsernya. Versi di kedua baris harus sama:</p>
+<pre>FROM mcr.microsoft.com/playwright:v1.66.1-noble
+WORKDIR /e2e
+RUN npm init -y &amp;&amp; npm install @playwright/test@1.66.1
+COPY . .
+CMD ["npx", "playwright", "test"]</pre>
+<p>Lalu di <code>compose.yaml</code>, ganti baris pertama menjadi <code>name: toko-halaman</code>, dan tambahkan service ini di atas <code>volumes:</code> yang paling bawah:</p>
+<pre>  e2e:
+    build: ./e2e
+    profiles: ["test"]
+    network_mode: "service:app"
+    ipc: host</pre>
+<p><code>profiles</code> membuat service ini tidak ikut menyala. <code>network_mode</code> membuat test berbagi jaringan dengan aplikasi, sehingga alamatnya <code>localhost:3000</code>. <code>ipc: host</code> disarankan Playwright agar Chromium tidak kehabisan memori bersama.</p>
+<p>Test end-to-end lambat dan bergantung pada banyak hal. Pakai untuk beberapa alur yang paling penting: memesan, dan apa yang terjadi saat gagal. Aturan harga lebih murah diuji tanpa browser, seperti di <a href="14-red-green-refactor.html">pelajaran 14</a>.</p>
+
+<h3 id="k-jalan">Jalankan dan coba rusak</h3>
+<p>Yang dibutuhkan Docker, internet, dan folder <code>latihan-api</code> dari pelajaran 12. Tidak bisa memakai Docker? Baca saja perintah dan hasilnya.</p>
+<h4>1. Siapkan folder</h4>
+<p>Latihan ini memakai salinan, agar hasil pelajaran 12 tetap utuh:</p>
+<pre>cd ~
+mkdir latihan-halaman &amp;&amp; cp -R latihan-api/. latihan-halaman/ &amp;&amp; cd latihan-halaman
+mkdir -p src/pages src/browser public e2e
+rm src/checkout.ts
+pwd</pre>
+<p>Lanjutkan hanya jika <code>pwd</code> menampilkan folder <code>latihan-halaman</code> yang baru. Jika muncul "File exists", pakai nama lain. Perintah <code>rm</code> menghapus tiruan checkout dari pelajaran 12, yang sekarang diganti halaman sungguhan. Simpan file baru dengan <code>nano</code>:</p>
+<div class="scroll"><table>
+<tr><th>File</th><th>Ada di</th></tr>
+<tr><td><code>src/pages/html.ts</code></td><td><a href="#k-server">Dibuat di server atau di browser?</a></td></tr>
+<tr><td><code>src/pages/checkout-view.ts</code>, <code>src/pages/checkout.ts</code></td><td><a href="#k-form">Formulir</a></td></tr>
+<tr><td><code>src/pages/error.ts</code></td><td><a href="#k-gagal">Saat JavaScript gagal</a></td></tr>
+<tr><td><code>src/pages/catalog.ts</code>, <code>src/browser/catalog.ts</code>, <code>src/browser/money.ts</code></td><td><a href="#k-keadaan">Empat keadaan</a></td></tr>
+<tr><td><code>src/browser/checkout.ts</code></td><td><a href="#k-kirim">Mengirim formulir</a></td></tr>
+<tr><td><code>src/pages/assets.ts</code></td><td><a href="#k-berat">Ukuran halaman</a></td></tr>
+<tr><td><code>tsconfig.browser.json</code>, <code>Dockerfile</code>, <code>public/shop.css</code>; ubah <code>src/http.ts</code>, <code>src/server.ts</code>, <code>tsconfig.json</code>, <code>package.json</code></td><td><a href="#k-sambung">Menyambung ke server</a></td></tr>
+<tr><td>Tiga file di <code>e2e</code>; ubah <code>compose.yaml</code></td><td><a href="#k-test">Test di browser</a></td></tr>
+</table></div>
+<h4>2. Nyalakan</h4>
+<pre>docker compose up -d --build --wait
+curl -s http://localhost:3000/ | grep "&lt;title&gt;"
+curl -s -o /dev/null -w "%{http_code}\n" \
+  http://localhost:3000/assets/js/checkout.js</pre>
+<pre>&lt;title&gt;Katalog - Sudut Dapur&lt;/title&gt;
+200</pre>
+<h4>3. Ulangi kesalahan Tika</h4>
+<ol>
+<li>Buka <code>http://localhost:3000</code> di browser. Centang Panci 20 cm dan Spatula kayu, lalu tekan "Isi data pengiriman".</li>
+<li>Ubah jumlah spatula menjadi 2. Perkiraan total menjadi Rp170.000.</li>
+<li>Isi nama <code>Tika</code>, nomor HP <code>0000 0003</code>, dan alamat <code>Jalan Contoh 4, Kota Contoh</code>. Tekan "Pesan".</li>
+<li>Pesan muncul di bawah nomor HP, kursor pindah ke sana, dan semua isian tetap. Perbaiki menjadi <code>0000-0000-0003</code>, lalu tekan "Pesan" lagi.</li>
+</ol>
+<pre>Pesanan 1042 diterima
+Transfer Rp170.000 paling lambat 24 jam lagi.</pre>
+<h4>4. Matikan JavaScript</h4>
+<p>Di DevTools Chrome, tekan Ctrl+Shift+P (macOS: Cmd+Shift+P), ketik <code>Disable JavaScript</code>, lalu Enter. Ulangi langkah 3. Perkiraan totalnya tidak ada dan halamannya dimuat ulang, tetapi isian dan pesannya tetap benar. Nyalakan lagi dengan <code>Enable JavaScript</code>.</p>
+<h4>5. Putuskan jaringan</h4>
+<ol>
+<li>Isi formulir baru, tetapi jangan dikirim dulu.</li>
+<li>Di tab Network, ubah kecepatan menjadi <b>Offline</b>, lalu tekan "Pesan". Halaman mengatakan pesanan belum dikirim, dan tombolnya tetap hidup.</li>
+<li>Kembalikan kecepatannya. Matikan database dengan <code>docker compose stop db</code>, lalu tekan "Pesan". Setelah beberapa detik halaman mengatakan belum tahu, memberi kode, dan tombolnya mati.</li>
+<li>Nyalakan lagi dengan <code>docker compose start db</code>, lalu muat ulang halaman. Nama, HP, dan alamat masih ada.</li>
+</ol>
+<h4>6. Jalankan test</h4>
+<p>Unduhan pertamanya besar. Image-nya memakai sekitar 3,6 GB di disk, jadi lewati langkah ini jika ruangmu sempit.</p>
+<pre>docker compose run --rm --build e2e</pre>
+<p>Hasilnya, tanpa nama file di setiap baris:</p>
+<pre>Running 8 tests using 1 worker
+
+  ✓ 1 [Android] › JavaScript hidup › salah isi HP, perbaiki, lalu berhasil (493ms)
+  ✓ 2 [Android] › JavaScript mati › salah isi HP, perbaiki, lalu berhasil (442ms)
+  ✓ 3 [Android] › jaringan putus: isian tetap, tidak disuruh mengulang (342ms)
+  ✓ 4 [Android] › katalog: gagal, dicoba lagi, lalu kosong (248ms)
+  ✓ 5 [iPhone] › JavaScript hidup › salah isi HP, perbaiki, lalu berhasil (1.7s)
+  ✓ 6 [iPhone] › JavaScript mati › salah isi HP, perbaiki, lalu berhasil (550ms)
+  ✓ 7 [iPhone] › jaringan putus: isian tetap, tidak disuruh mengulang (508ms)
+  ✓ 8 [iPhone] › katalog: gagal, dicoba lagi, lalu kosong (418ms)
+
+  8 passed (7.6s)</pre>
+<p>Test ini memesan sungguhan ke database latihan, empat Rak bumbu setiap kali dijalankan. Setelah lima kali stoknya habis dan test gagal. Ulangi dari awal dengan <code>docker compose down -v</code>, lalu langkah 2. Jangan pernah mengarahkannya ke toko yang sudah dipakai pembeli.</p>
+<p>Buktikan juga bahwa test-nya bisa gagal. Di <code>showErrors</code>, beri tanda <code>//</code> di depan <code>place.textContent = message;</code>. Bangun ulang dengan perintah di langkah 2, lalu jalankan test lagi. Dua test yang mengisi HP salah dengan JavaScript hidup akan gagal, satu di tiap browser. Kembalikan setelahnya.</p>
+<h4>7. Bersihkan</h4>
+<p>Perintah ini menghapus container, image buatan latihan, dan <b>isi database latihan ini</b>:</p>
+<pre>docker compose --profile test down -v --rmi local
+docker image rm mcr.microsoft.com/playwright:v1.66.1-noble</pre>
+<p>Baris kedua mengosongkan ruang dari image test. Lewati jika kamu tidak menjalankan langkah 6. Simpan foldernya sebagai pembanding.</p>
+<h4>Kalau hasilmu berbeda</h4>
+<ul>
+<li><b>Build gagal di <code>npm run build</code></b>: baca baris <code>error TS...</code>. Biasanya ada huruf yang tertinggal di <code>src/browser</code>.</li>
+<li><b>"port is already allocated"</b>: latihan pelajaran 12 masih menyala. Jalankan <code>docker compose down</code> di folder <code>latihan-api</code>.</li>
+<li><b><code>GET /</code> menjawab 404 JSON</b>: perubahan di <code>src/server.ts</code> belum tersimpan, atau belum dibangun ulang dengan <code>--build</code>.</li>
+<li><b>Halaman jalan, tetapi memuat ulang setiap kali dikirim</b>: skripnya gagal. Lihat Console, dan periksa <code>/assets/js/checkout.js</code> di tab Network.</li>
+<li><b>Perubahan skrip tidak terlihat</b>: salinannya disimpan 60 detik. Centang "Disable cache" selama DevTools terbuka.</li>
+</ul>
+
+<h3 id="k-hp">Coba di HP sungguhan</h3>
+<p>DevTools hanya meniru ukuran layar. Keyboard yang menutupi isian, jari yang meleset, dan pengisian otomatis baru terasa di HP. Ada dua jalan ke toko di laptopmu.</p>
+<p><b>Lewat kabel USB, untuk Android.</b> Aktifkan USB debugging di HP, sambungkan, lalu buka <code>chrome://inspect#devices</code> di Chrome laptop. Tekan "Port forwarding" dan isi port 3000 ke <code>localhost:3000</code>. Setelah itu buka <code>http://localhost:3000</code> <b>di HP</b>. Port laptop tetap tertutup bagi orang lain, dan Console HP bisa dibaca dari laptop.</p>
+<p><b>Lewat wifi yang sama, untuk semua HP.</b> Di <code>compose.yaml</code>, ubah <code>"127.0.0.1:3000:3000"</code> menjadi <code>"3000:3000"</code>, lalu jalankan <code>docker compose up -d</code>. Cari alamat laptopmu, lalu buka <code>http://ALAMAT-LAPTOP:3000</code> di HP:</p>
+<pre>hostname -I              # Linux
+ipconfig getifaddr en0   # macOS, wifi</pre>
+<p><b>Bahaya:</b> semua orang di wifi itu bisa membuka toko latihanmu, dan firewall <code>ufw</code> tidak menahan port milik Docker. Lakukan hanya di wifi yang kamu percaya, <b>jangan ubah baris port 3002</b> karena itu halaman admin, dan kembalikan <code>127.0.0.1</code> setelah selesai. Di Windows, alamat di dalam WSL2 biasanya tidak bisa dicapai HP, jadi pakai kabel USB.</p>
+<p>Alamat <code>http://</code> selain <code>localhost</code> dianggap tidak aman oleh browser, sehingga sebagian fitur, misalnya lokasi, tidak tersedia. Itu akan normal setelah toko memakai HTTPS.</p>
+<p>Yang diperiksa di HP:</p>
+<ol>
+<li>Pesan satu barang dengan satu tangan. Apakah ada tombol yang sulit ditekan?</li>
+<li>Saat keyboard terbuka, apakah isian dan pesannya masih terlihat?</li>
+<li>Apakah isian nomor HP membuka keyboard angka, dan nama terisi otomatis?</li>
+<li>Pindah ke aplikasi chat di tengah pengisian, lalu kembali. Apakah isiannya masih ada?</li>
+<li>Matikan data seluler tepat sebelum menekan "Pesan".</li>
+<li>Ulangi di HP paling tua yang bisa kamu pinjam.</li>
+</ol>
+<div class="quote"><b>Dimas <span>Developer</span></b>Saya pinjam HP Hendra sepuluh menit. Lebih banyak yang ketahuan daripada seharian di laptop saya.</div>
+
+<h3 id="k-hasil">Kembali ke Kasus: sebelum dan sesudah</h3>
+<div class="scroll"><table>
+<tr><th>Yang dilihat</th><th>Sebelum</th><th>Sesudah</th></tr>
+<tr><td>Tika salah menulis nomor HP</td><td>"Pesanan gagal.", isian kosong</td><td>Pesan di bawah nomor HP, isian tetap</td></tr>
+<tr><td>Browser lama atau skrip gagal</td><td>Halaman putih</td><td>Bisa memesan</td></tr>
+<tr><td>Tombol ditekan dua kali</td><td>Tidak dicegah</td><td>Satu pesanan jika skrip berjalan; tanpa skrip masih dua</td></tr>
+<tr><td>Isi utama tampak, HP lambat</td><td>1,8 detik</td><td>1,3 detik</td></tr>
+<tr><td>Diuji otomatis</td><td>Tidak ada</td><td>4 alur di 2 jenis browser</td></tr>
+<tr><td>Tagihan server per bulan</td><td>Rp380 ribu</td><td>Rp380 ribu</td></tr>
+</table></div>
+<p>Pertanyaan Bu Ratna, "Tika salah apa?", sekarang dijawab oleh halamannya sendiri. Usul React belum diperlukan: masalahnya bukan alatnya, melainkan keadaan gagal yang tidak pernah dirancang.</p>
+<h4>Sebelum merilis halaman baru</h4>
+<ol>
+<li>Tugas utamanya selesai dengan JavaScript mati.</li>
+<li>Keadaan memuat, kosong, gagal, dan berhasil punya tampilan masing-masing.</li>
+<li>Setiap error muncul di dekat isiannya, dan tidak ada isian yang hilang.</li>
+<li>Tombol kirim mati selama permintaan berjalan, dan ada batas waktunya.</li>
+<li>Teks dari luar hanya lewat <code>escapeHtml</code> atau <code>textContent</code>.</li>
+<li>Tidak ada rahasia di penyimpanan browser.</li>
+<li>Kamu sudah memakainya dengan keyboard saja, dan di satu HP sungguhan.</li>
+</ol>
+<details class="ref"><summary>Rujukan bagian ini</summary><p class="note">Urutan membaca, layout, dan paint: <a href="https://developer.mozilla.org/en-US/docs/Web/Performance/Guides/How_browsers_work">MDN, How browsers work</a>. Module dijalankan setelah HTML dibaca: <a href="https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/script">MDN, script</a>. HTML lebih dulu, lalu CSS dan JavaScript: <a href="https://www.gov.uk/service-manual/technology/using-progressive-enhancement">GOV.UK, Progressive enhancement</a>. <code>fetch</code> hanya gagal karena jaringan: <a href="https://developer.mozilla.org/en-US/docs/Web/API/Window/fetch">MDN, fetch</a>. Pemeriksaan di browser dan di server: <a href="https://developer.mozilla.org/en-US/docs/Learn_web_development/Extensions/Forms/Form_validation">MDN, Form validation</a>. Pesan di dekat isian dan isian yang dipertahankan: <a href="https://design-system.service.gov.uk/components/error-message/">GOV.UK Design System, Error message</a>. Menghubungkan pesan dengan isian: <a href="https://www.w3.org/WAI/tutorials/forms/notifications/">W3C, User notifications</a>. <code>textContent</code> dibanding <code>innerHTML</code>, dan data sensitif di penyimpanan browser: <a href="https://cheatsheetseries.owasp.org/cheatsheets/HTML5_Security_Cheat_Sheet.html">OWASP, HTML5 Security</a>. Batas LCP, INP, CLS, dan persentil ke-75: <a href="https://web.dev/articles/vitals">web.dev, Web Vitals</a>. Ukuran gambar dan CLS: <a href="https://web.dev/articles/optimize-cls">web.dev, Optimize CLS</a>. Mencari elemen seperti pengguna: <a href="https://playwright.dev/docs/best-practices">Playwright, Best practices</a>. Image dan <code>ipc</code>: <a href="https://playwright.dev/docs/docker">Playwright, Docker</a>. Port lewat USB: <a href="https://developer.chrome.com/docs/devtools/remote-debugging">Chrome, Remote debug Android devices</a>. Menyimpan isian di <code>sessionStorage</code>, mematikan tombol setelah hasil yang tidak pasti, dan batas 15 detik adalah keputusan kami untuk toko ini.</p></details>
+</section>
+
+<section id="kuis"><h2>Kuis</h2>
+<script type="application/json">
+[
+["Mengapa isian Tika hilang di halaman lama?",["Server menghapus isian yang salah","Skrip membuat formulir baru yang kosong","Browser HP tidak bisa menyimpan teks"],1,"Setiap kali gagal, showForm mengganti seluruh isi halaman, termasuk formulir yang sudah diisi."],
+["Mengapa halaman lama putih di HP Hendra?",["Satu fungsi tidak dikenal browsernya","Layarnya terlalu kecil untuk formulir","Databasenya sedang mati"],0,"Skrip berhenti karena error. HTML-nya hanya sebuah div kosong, jadi tidak ada yang bisa ditampilkan."],
+["Formulir HTML biasa sudah menyelesaikan Kasus. Mengapa TypeScript tetap ditambahkan?",["Agar halaman bisa dibuka di HP lama","Agar server tidak perlu lagi memeriksa isian yang dikirim pembeli","Agar tekan dua kali dan koneksi putus tertangani lebih baik"],2,"Tanpa skrip, dua kali tekan menghasilkan dua pesanan, dan koneksi putus hanya menampilkan error browser."],
+["Mengapa React belum dipilih untuk checkout ini?",["React tidak bisa membuat formulir","Satu formulir belum cukup rumit","React hanya berjalan di aplikasi HP"],1,"React berguna saat tampilan rumit dan sering berubah. Di sini ia menambah unduhan tanpa menyelesaikan penyebabnya."],
+["Apa itu DOM?",["Pohon elemen di memori browser","File HTML di server","Bahasa untuk mengatur tampilan"],0,"Skrip mengubah pohon itu, bukan file di server. Karena itu perubahannya hilang setelah dimuat ulang."],
+["Kapan skrip type=\"module\" dijalankan?",["Sebelum HTML mulai dibaca","Setelah seluruh HTML dibaca","Hanya setelah pembeli menekan sesuatu"],1,"Module ditunda seperti defer, jadi semua elemen sudah ada saat skrip berjalan."],
+["Skrip Dimas hanya 2 KB, tetapi isinya tampak lebih lambat daripada HTML dari server. Mengapa?",["File kecil selalu diunduh terakhir","CSS-nya belum dikompresi","Browser menunggu HTML, lalu skrip, lalu data"],2,"Setiap langkah menunggu satu perjalanan bolak-balik. Di HP, itu lebih mahal daripada beberapa KB."],
+["Halaman mana yang paling cocok dibuat seluruhnya di browser?",["Papan gambar yang berubah setiap detik","Halaman syarat dan ketentuan yang jarang berubah","Katalog produk"],0,"Makin sering tampilan berubah tanpa pindah halaman, makin berguna membuatnya di browser."],
+["Bagaimana menampilkan nama pembeli dengan aman dari skrip browser?",["element.innerHTML = name","element.textContent = name","document.write(name)"],1,"textContent selalu menganggap isinya teks, sehingga tag di dalam nama tidak dijalankan."],
+["Kapan teks pengguna diamankan dengan escapeHtml?",["Saat disimpan ke database","Saat pembeli mengetiknya","Saat ditampilkan di HTML"],2,"Data disimpan apa adanya. Cara mengamankan bergantung pada tempat menampilkannya."],
+["Mengapa aturan nomor HP tidak ditulis ulang di skrip browser?",["Browser tidak bisa menghitung angka","Dua salinan aturan mudah menjadi berbeda","Skrip tidak boleh membaca isian"],1,"Server tetap penentu. Skrip cukup menampilkan jawabannya di tempat yang tepat."],
+["Pesan error mana yang paling menolong?",["Nomor HP harus 10 sampai 13 angka, di bawah isiannya","Input tidak valid, di bagian atas halaman","Garis merah tanpa tulisan"],0,"Letaknya jelas, dan pembeli tahu cara memperbaikinya."],
+["Mengapa name isian dibuat sama dengan nama field di API?",["Agar formulir terkirim lebih cepat","Agar CSS-nya bisa dipakai ulang di semua halaman toko","Agar pesan dari server langsung menemukan isiannya"],2,"Server menyebut items[0].quantity, dan isian dengan nama itu memang ada."],
+["Tanpa skrip, apa yang membuat isian tetap ada setelah ditolak?",["Browser selalu mengingatnya","Server mengirim formulir lagi beserta kiriman pembeli","Browser menyimpan isian di cookie lalu mengisinya kembali"],1,"Nilai yang dikirim ditulis kembali ke value dan ke isi textarea."],
+["Mengapa server tidak menulis perkiraan total di halaman checkout?",["Tanpa skrip, angkanya tidak mengikuti perubahan jumlah","Server tidak tahu harga barang sebelum pesanan dikirim","Total adalah rahasia toko"],0,"Lebih baik tidak ada daripada menampilkan angka yang salah."],
+["Mengapa mendengarkan submit di formulir, bukan click di tombol?",["click tidak terjadi saat tombol disentuh di HP","submit lebih cepat","Formulir juga bisa dikirim dengan Enter"],2,"submit menangkap semua cara mengirim, dan baru terjadi setelah pemeriksaan bawaan lulus."],
+["Apa yang dilakukan event.preventDefault() pada submit?",["Mengosongkan semua isian setelah formulir dikirim","Membatalkan pengiriman bawaan browser","Menghentikan server"],1,"Setelah itu skrip yang bertanggung jawab mengirim dan menampilkan hasilnya."],
+["Mengapa readOrder dipanggil sebelum preventDefault?",["Jika ia gagal, formulirnya tetap terkirim","Agar data terkirim dua kali","preventDefault menghapus isian yang belum dibaca"],0,"Error sebelum preventDefault tidak membatalkan apa pun, jadi browser mengirim formulirnya sendiri dan lapisan HTML tetap bekerja."],
+["fetch ke /products menghasilkan daftar kosong. Apa yang sebaiknya tampil?",["Layar kosong","Pesan bahwa jaringan gagal dan perlu dicoba lagi","Kalimat bahwa belum ada produk di kategori itu"],2,"Kosong bukan gagal. Tanpa kalimat, pembeli mengira halamannya rusak."],
+["Pembeli memilih Pisau lalu Penyimpanan dengan cepat. Apa gunanya turn dan latest?",["Mengurutkan produk menurut harga","Membuang jawaban lama yang tiba belakangan","Membatalkan klik kedua sampai jawaban pertama tiba"],1,"Jawaban bisa tiba tidak berurutan. Hanya permintaan terakhir yang boleh mengubah layar."],
+["POST /orders dijawab 500. Mengapa tombolnya tetap mati?",["Pesanannya mungkin sudah tersimpan","Isian harus diketik ulang dulu","Browser melarang permintaan kedua"],0,"Hasilnya tidak pasti. Menekan lagi bisa membuat pesanan kedua, jadi pembeli diarahkan ke chat toko."],
+["Apa batas dari mematikan tombol saat mengirim?",["Hanya berlaku di laptop","Membuat isian ikut hilang saat koneksi putus","Tidak mencegah pesanan ganda dari tab lain"],2,"Memesan lagi setelah koneksi putus juga tidak tercegah. Jaminan satu pesanan harus ada di server. Tombol mati hanya mengurangi kejadiannya."],
+["Mengapa isian checkout disimpan di sessionStorage, bukan localStorage?",["sessionStorage terenkripsi","Isinya hilang saat tab ditutup","sessionStorage bisa dibaca server"],1,"Alamat dan nomor HP adalah data pribadi, dan HP bisa dipinjam orang. Jadi keduanya tidak boleh tertinggal lama."],
+["Mana yang boleh disimpan di localStorage?",["Pilihan mode gelap","Tanda login","Nomor kartu pembeli"],0,"Semua skrip di halaman bisa membacanya, jadi hanya untuk hal yang tidak merugikan jika terbaca."],
+["Mengapa 100 KB JavaScript lebih mahal daripada 100 KB gambar di HP lambat?",["JavaScript tidak bisa dikompresi sebelum dikirim ke HP","Gambar tidak lewat jaringan","JavaScript juga harus dibaca dan dijalankan prosesor"],2,"Biayanya dua kali: jaringan dan prosesor."],
+["Tombol bergeser tepat saat pembeli mau menekannya. Angka mana yang buruk?",["LCP","CLS","INP"],1,"CLS mengukur pergeseran tata letak. Memberi width dan height pada gambar mencegahnya."],
+["LCP toko 2,1 detik pada persentil ke-75. Apa artinya?",["75% kunjungan melihat isi utama dalam 2,1 detik atau kurang","Rata-rata kunjungan melihat isi utama setelah 2,1 detik","75 kunjungan gagal"],0,"Batas baik untuk LCP adalah 2,5 detik, jadi halaman ini termasuk baik."],
+["Apa gunanya aria-describedby pada isian yang salah?",["Mengubah warnanya menjadi merah","Mencegah formulir dikirim selama isiannya masih salah","Membuat pesan error dibacakan bersama isiannya"],2,"Letak yang berdekatan hanya terlihat oleh mata. Atribut ini menghubungkannya untuk pembaca layar."],
+["lib di tsconfig.browser.json diatur es2020 dan dom. Apa untungnya?",["Fungsi yang lebih baru ditambahkan otomatis ke browser lama","tsc menolak fungsi yang belum ada di browser yang didukung","Browser bisa menjalankan file .ts"],1,"toSorted langsung ditolak saat diperiksa. target tidak menambahkan fungsi yang hilang."],
+["Mengapa test mencari isian dengan getByLabel, bukan nama class?",["Test ikut gagal jika labelnya hilang","Class tidak bisa dibaca Playwright","Label membuat test berjalan tanpa browser"],0,"Test sebaiknya mencari isian seperti pembeli, lewat label yang terlihat, dan tidak rusak hanya karena class diganti."],
+["Kamu membuka port 3000 ke wifi untuk mencoba di HP. Apa yang harus dijaga?",["HP harus tersambung lewat kabel juga","JavaScript harus dimatikan dulu","Port 3002 untuk admin tetap tertutup"],2,"Semua orang di wifi itu bisa membukanya, dan halaman admin belum meminta bukti apa pun. Setelah selesai, kembalikan 127.0.0.1."],
+["Ulangan pelajaran 4: Bagaimana menghubungkan label dengan isian id=\"phone\"?",["<label name=\"phone\">","<label for=\"phone\">","<label class=\"phone\">"],1,"Nilai for sama dengan id isiannya, sehingga menekan label memilih isian itu."],
+["Ulangan pelajaran 4: Isian sudah memakai required dan min. Mengapa server tetap memeriksa?",["Atribut itu bisa dihapus lewat DevTools","Atribut itu hanya untuk warna","Server tidak menerima formulir HTML"],0,"Pemeriksaan di browser bisa dilewati siapa saja dalam beberapa detik."],
+["Ulangan pelajaran 6: Apa yang dilakukan \"as Product\" pada JSON dari server?",["Memeriksa setiap field saat program berjalan","Mengubah teks menjadi angka","Meminta TypeScript percaya, tanpa memeriksa"],2,"Tipe dibuang sebelum program berjalan. Data yang salah bentuk tetap lolos."],
+["Ulangan pelajaran 12: Apa yang diperiksa kode halaman untuk mengenali stok habis?",["Field code","Kalimat di field error","Panjang jawaban"],0,"code dijanjikan tidak berubah, sedangkan kalimatnya boleh diperbaiki kapan saja."],
+["Ulangan pelajaran 12: Server menjawab 409 untuk sebuah pesanan. Apa yang pasti?",["Pesanan tersimpan sebagian","Pesanan tidak tersimpan","Tidak ada yang tahu"],1,"Semua jawaban 4xx berarti kirimannya ditolak. Yang tidak pasti adalah 5xx dan koneksi putus."]
+]
+</script>
+</section>
+
+<section id="sumber"><h2>Sumber dan lanjutan</h2>
+<p>Baca <a href="https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Scripting">MDN, Dynamic scripting with JavaScript</a> untuk event, DOM, dan <code>fetch</code> dengan lebih banyak latihan. Contohnya memakai JavaScript, dan semuanya juga berlaku di TypeScript. Lalu <a href="https://www.gov.uk/service-manual/technology/using-progressive-enhancement">GOV.UK, Using progressive enhancement</a>, yang pendek dan menjelaskan alasan mulai dari HTML. Untuk ukuran, baca <a href="https://web.dev/articles/vitals">web.dev, Web Vitals</a>. Semuanya berbahasa Inggris; web.dev menyediakan pilihan bahasa Indonesia.</p>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+<nav class="pager" aria-label="Pindah pelajaran">
+<a href="12-merancang-api.html"><span>Sebelumnya</span>12. Merancang API</a>
+<a href="14-red-green-refactor.html"><span>Berikutnya</span>14. Red-green-refactor</a>
+</nav>
+</div>
+</article>
+</body>
+</html>

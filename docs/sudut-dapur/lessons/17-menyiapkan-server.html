@@ -1,0 +1,797 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>17. Menyiapkan server: dari kosong sampai aman dipakai</title>
+<link rel="stylesheet" href="../../assets/site.css">
+<script src="../../assets/site.js"></script>
+</head>
+<body>
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Babak 1: Toko kecil · Pelajaran 17 · Peran Utama: DevOps</div>
+<h1>Menyiapkan server: dari kosong sampai aman dipakai</h1>
+<p class="meta">Buka lagi bila perlu: <a href="01-terminal-linux.html">1. Terminal Linux</a>, <a href="03-cara-kerja-web.html">3. Cara kerja web (HTTP)</a>, <a href="10-desain-termurah.html">10. Desain termurah</a></p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="kasus"><h2>Kasus</h2>
+<p>Kemarin sore Dimas menyewa server pertama toko. Isinya masih kosong: belum ada website, domain, atau data pembeli. Pagi ini kamu diminta melihat catatan loginnya, dan ternyata dalam semalam sudah ada 3.412 percobaan masuk yang gagal. Potongannya seperti ini:</p>
+<pre>$ sudo journalctl -u ssh
+...
+Failed password for root from 203.0.113.77 port 57234 ssh2
+Failed password for root from 203.0.113.77 port 57238 ssh2
+Failed password for invalid user admin from 203.0.113.77 port 51650 ssh2
+Failed password for invalid user admin from 203.0.113.77 port 51660 ssh2
+...</pre>
+<ul class="talk">
+<li><b>Bu Ratna</b><span>Siapa yang menyerang kita? Toko kita kan belum buka.</span></li>
+<li><b>Dimas</b><span>Bukan kita yang diincar. Program mencoba semua alamat di internet, siang dan malam. Saya ganti saja password-nya dengan yang panjang.</span></li>
+<li><b>Bu Ratna</b><span>Nanti di situ ada alamat dan nomor HP pembeli. Kalau mereka berhasil masuk, bagaimana? Dan berapa biayanya supaya aman?</span></li>
+<li><b>Dimas</b><span>Gratis, kalau password panjang dan port lain sudah cukup. Saya coba dulu.</span></li>
+</ul>
+<p>Tugasmu: mengubah komputer kosong itu menjadi server yang hanya membuka pintu yang memang diperlukan, menyala sendiri setelah gangguan, dan bisa dibuat ulang oleh orang lain.</p>
+<p class="note"><b>Angka 3.412</b>: estimasi cerita. Baris lognya disalin dari server uji kami, setelah tanggal dan nama prosesnya dibuang. <b>journalctl</b>: perintah untuk membaca catatan layanan di Linux; <code>-u ssh</code> hanya menampilkan catatan SSH.</p>
+</section>
+
+<section id="pilihan"><h2>Pilihan yang tersedia</h2>
+<p>Ini cara yang biasa dipakai untuk menjaga pintu masuk server, diurutkan kira-kira dari yang paling sedikit menambah pekerjaan dan biaya. Baris hijau adalah pilihan ideal untuk kasus ini.</p>
+<div class="scroll"><table>
+<tr><th>Pilihan</th><th>Alasan dipilih</th><th>Konsekuensi</th><th>Di kasus ini</th></tr>
+<tr><td><b>Password yang kuat saja</b></td><td>Selesai dalam satu menit, bisa masuk dari komputer mana pun</td><td>Semua akun harus kuat, selamanya. Password bisa dipakai ulang di situs lain, diketik di halaman palsu, atau bocor.</td><td>Dicoba pertama</td></tr>
+<tr><td><b>Mengganti port SSH</b></td><td>Percobaan otomatis berkurang banyak, jadi log lebih sepi</td><td>Port baru tetap bisa ditemukan. Semua orang dan skrip harus mengingatnya.</td><td>Dicoba kedua. Mengurangi keramaian, bukan mengunci pintu.</td></tr>
+<tr class="ideal"><td><b>SSH key, tanpa login password, dan firewall, dengan port database tidak dibuka lewat Docker</b></td><td>Tidak ada password yang bisa ditebak, dan pintu lain tertutup. Tanpa biaya tambahan.</td><td>Key harus dijaga dan punya cadangan. Salah setelan bisa mengunci diri sendiri di luar.</td><td><b>Pilihan ideal</b>: beberapa jam kerja, tagihan tetap Rp380 ribu</td></tr>
+<tr><td><b>fail2ban</b></td><td>Memblokir sementara alamat yang gagal login berkali-kali</td><td>Satu program lagi yang dirawat. Penyerang bisa berganti alamat, dan kamu sendiri bisa ikut terblokir.</td><td>Boleh ditambahkan nanti, bukan pengganti key</td></tr>
+<tr><td><b>VPN</b></td><td>Port SSH hilang dari internet. Hanya komputer yang terdaftar yang bisa mencapainya.</td><td>Setiap perangkat harus didaftarkan. Kalau VPN rusak, kamu butuh jalan masuk lain.</td><td>Belum perlu untuk dua perangkat</td></tr>
+<tr><td><b>Platform terkelola tanpa server sendiri</b></td><td>Penyedia merawat sistem operasi, SSH, dan HTTPS</td><td>Biaya mengikuti pemakaian atau paket, database biasanya dibayar terpisah, dan caranya mengikuti penyedia</td><td>Masuk akal jika tidak ada yang bisa merawat server</td></tr>
+</table></div>
+<p>Untuk memilih, ajukan tiga pertanyaan:</p>
+<ol>
+<li>Apakah pilihan ini <b>menghapus</b> hal yang bisa ditebak, atau hanya memperlambat tebakannya?</li>
+<li>Pintu mana saja yang masih terbuka setelahnya? Periksa dari luar, bukan dari server itu sendiri.</li>
+<li>Kalau key hilang atau setelannya salah, lewat mana kamu masuk lagi?</li>
+</ol>
+<p class="note"><b>VPS</b> (virtual private server): server sewaan. Satu mesin besar dibagi menjadi beberapa komputer virtual, dan kamu mengurus seluruh isi bagianmu. <b>Firewall</b>: penjaga yang menentukan port mana yang boleh dimasuki. <b>VPN</b> (virtual private network): jaringan pribadi terenkripsi di atas internet.</p>
+</section>
+
+<section id="coba"><h2>Coba yang termurah dulu</h2>
+<p>Dimas memasang password 24 karakter acak untuk <code>root</code>. Percobaannya tidak berkurang, tetapi menebak password seperti itu praktis mustahil. Selesai?</p>
+<p>Belum, karena password dimiliki setiap <b>akun</b>, bukan server. Kami membuat akun <code>gudang</code> dengan password <code>gudang123</code> di server uji, seperti yang mudah terjadi saat orang terburu-buru. Lalu dari komputer lain kami mencoba tiga password yang gampang ditebak:</p>
+<pre>07:57:58 Failed password for gudang from 203.0.113.77 port 50470 ssh2
+07:58:01 Failed password for gudang from 203.0.113.77 port 55222 ssh2
+07:58:01 Accepted password for gudang from 203.0.113.77 port 55238 ssh2</pre>
+<p>Tebakan ketiga berhasil. Password <code>root</code> yang panjang tidak menolong sama sekali. Selama login dengan password diizinkan, server sekuat akun <b>terlemahnya</b>.</p>
+<p>Percobaan kedua, pindahkan SSH dari port 22 ke 2222. Log langsung sepi: dari ribuan percobaan menjadi belasan per malam. Namun kami memindai server uji dari luar, dengan alat bernama <code>nmap</code>:</p>
+<pre>$ nmap -Pn -p- 203.0.113.10
+...
+PORT     STATE SERVICE
+2222/tcp open  EtherNetIP-1
+Nmap done: 1 IP address (1 host up) scanned in 0.69 seconds
+$ nmap -Pn -sV -p 2222 203.0.113.10
+...
+2222/tcp open  ssh     OpenSSH 10.2p1 Ubuntu 2ubuntu3.8 ...</pre>
+<p>Semua 65.535 port diperiksa dalam kurang dari satu detik, dan pada port 2222 server memperkenalkan dirinya sebagai SSH. Lewat internet pemindaian lebih lama, tetapi hasilnya sama. Yang berkurang hanya pengunjung yang malas, bukan yang berbahaya.</p>
+<p>Kesimpulannya: kedua cara ini murah, tetapi pintunya tetap menerima password. Kita perlu mengganti jenis kuncinya. Biayanya juga nol rupiah.</p>
+<p class="note"><b>Batas uji ini</b>: server dan penyerangnya adalah container di satu laptop, jadi jaringannya jauh lebih cepat daripada internet. Belasan percobaan per malam adalah estimasi cerita. <b>Hanya pindai server milikmu sendiri</b> atau yang pemiliknya memberi izin tertulis.</p>
+</section>
+
+<section id="konsep"><h2>Konsep: menyiapkan server</h2>
+<p>Seperti menyiapkan ruko yang baru disewa. Sebelum barang masuk, kamu mengganti kunci, menutup pintu belakang, menentukan siapa boleh memegang kunci apa, dan mencatat semuanya supaya orang lain bisa mengerjakan hal yang sama di ruko berikutnya.</p>
+<p>Inilah hasil akhirnya. Garis putus-putus adalah batas server:</p>
+<div class="scroll"><svg width="452" height="420" viewBox="0 0 452 420" role="img" aria-label="Susunan server. Pembeli masuk lewat port 80 dan 443 ke Caddy, lalu ke aplikasi di 127.0.0.1 port 3000. Komputer toko masuk lewat SSH port 22, lalu lewat tunnel ke halaman admin di 127.0.0.1 port 3002. Aplikasi berbicara dengan PostgreSQL di jaringan Docker. Port 3000, 3002, dan 5432 tidak bisa dicapai dari internet." fill="none" stroke="currentColor" stroke-width="1.4" font-size="13">
+<defs><marker id="panah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor" stroke="none"></path></marker></defs>
+<rect x="24" y="2" width="180" height="36" rx="6"></rect>
+<text x="114" y="24.5" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">Browser pembeli</text>
+<rect x="248" y="2" width="180" height="36" rx="6"></rect>
+<text x="338" y="16.5" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">Laptop Dimas,</text>
+<text x="338" y="32" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">komputer toko</text>
+<rect x="2" y="88" width="448" height="330" rx="8" stroke-dasharray="6 5"></rect>
+<text x="12" y="106" fill="currentColor" stroke="none" font-weight="600">Server</text>
+<path d="M114 38V120" marker-end="url(#panah)"></path>
+<text x="122" y="66" fill="currentColor" stroke="none" font-size="12">port 80 dan 443</text>
+<path d="M338 38V120" marker-end="url(#panah)"></path>
+<text x="346" y="66" fill="currentColor" stroke="none" font-size="12">port 22</text>
+<rect x="24" y="122" width="180" height="50" rx="6"></rect>
+<text x="114" y="143" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">Caddy</text>
+<text x="114" y="160" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">server depan, HTTPS</text>
+<rect x="248" y="122" width="180" height="50" rx="6"></rect>
+<text x="338" y="143" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">SSH</text>
+<text x="338" y="160" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">hanya dengan key</text>
+<path d="M114 172V234" marker-end="url(#panah)"></path>
+<text x="122" y="206" fill="currentColor" stroke="none" font-size="12">127.0.0.1:3000</text>
+<path d="M338 172V234" marker-end="url(#panah)"></path>
+<text x="330" y="206" text-anchor="end" fill="currentColor" stroke="none" font-size="12">127.0.0.1:3002</text>
+<text x="346" y="206" fill="currentColor" stroke="none" font-size="12">tunnel</text>
+<rect x="24" y="236" width="404" height="50" rx="6"></rect>
+<text x="226" y="257" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">Aplikasi, di container</text>
+<text x="226" y="274" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">3000 untuk pembeli, 3002 untuk admin</text>
+<path d="M226 286V348" marker-end="url(#panah)"></path>
+<text x="234" y="320" fill="currentColor" stroke="none" font-size="12">db:5432, hanya di jaringan Docker</text>
+<rect x="116" y="350" width="220" height="50" rx="6"></rect>
+<text x="226" y="371" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">PostgreSQL, di container</text>
+<text x="226" y="388" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">tanpa pintu ke luar</text>
+</svg></div>
+<p>Kerjakan dengan urutan ini. Pintu dikunci dulu, baru isinya dipasang:</p>
+<div class="scroll"><table>
+<tr><th>Pertanyaan</th><th>Dibahas di</th></tr>
+<tr><td>Server mana yang disewa, dan apa yang dipilih saat memesan?</td><td>Menyewa VPS</td></tr>
+<tr><td>Siapa yang boleh masuk, dan dengan apa?</td><td>User tanpa root, Login SSH</td></tr>
+<tr><td>Pintu mana yang terbuka?</td><td>Firewall, Port Docker</td></tr>
+<tr><td>Siapa yang memasang tambalan keamanan?</td><td>Pembaruan</td></tr>
+<tr><td>Bagaimana pembeli sampai ke aplikasi?</td><td>Domain dan DNS, Aplikasi dan rahasia, Reverse proxy</td></tr>
+<tr><td>Bagaimana Bu Ratna membuka halaman admin?</td><td>Halaman admin</td></tr>
+<tr><td>Apa yang terjadi setelah mati lampu, bug, atau disk hampir penuh?</td><td>Menyala ulang, Ruang disk</td></tr>
+<tr><td>Bagaimana membuktikan dan mengulang semuanya?</td><td>Memeriksa dari luar, Catatan</td></tr>
+</table></div>
+<p>Jalankan perintah di halaman ini hanya di server baru yang boleh dibuat ulang, <b>bukan di laptopmu</b>. Kalau kamu tidak menyewa server, cukup baca perintah dan hasilnya. Kuis bisa dijawab tanpa menjalankannya.</p>
+
+<h3 id="k-sewa">Menyewa VPS: yang dipilih saat memesan</h3>
+<p>Dari <a href="10-desain-termurah.html#k-biaya">pelajaran 10</a> kita sudah punya ukuran dan anggarannya. Halaman pemesanan setiap penyedia berbeda, tetapi pertanyaannya hampir sama:</p>
+<div class="scroll"><table>
+<tr><th>Pilihan</th><th>Untuk Sudut Dapur</th><th>Alasannya</th></tr>
+<tr><td>Lokasi</td><td>Jakarta, atau Singapura</td><td>Makin dekat ke pembeli, makin cepat jawabannya sampai</td></tr>
+<tr><td>Sistem operasi</td><td>Ubuntu 26.04 LTS</td><td>LTS mendapat pembaruan keamanan bertahun-tahun, dan paling mudah dicari panduannya</td></tr>
+<tr><td>Ukuran</td><td>1 vCPU, memori 2 GB, disk 50 GB</td><td>Cukup menurut hitungan pelajaran 10, dan bisa diperbesar</td></tr>
+<tr><td>Cara masuk</td><td><b>SSH key</b>, bukan password</td><td>Tempel isi <code>id_ed25519.pub</code> saat memesan, sehingga <code>root</code> tidak pernah punya password untuk ditebak</td></tr>
+<tr><td>Backup harian</td><td>Ya</td><td>Sudah masuk hitungan Rp380 ribu</td></tr>
+<tr><td>Nama komputer</td><td><code>toko</code></td><td>Muncul di prompt, supaya tidak tertukar dengan laptop</td></tr>
+</table></div>
+<p>Kalau kamu belum punya key, buat dulu dengan cara di <a href="01-terminal-linux.html#k-ssh">pelajaran 1</a>.</p>
+<h4>Membandingkan penyedia</h4>
+<ul>
+<li><b>Jalan masuk darurat.</b> Cari fitur bernama <i>console</i> atau <i>recovery</i>: layar server yang dibuka lewat website penyedia. Fitur ini menyelamatkanmu jika SSH terkunci. Baca dulu jenisnya: ada yang hanya SSH lewat browser, sehingga ikut mati saat jaringannya putus, dan ada yang seperti memasang layar langsung ke server. Yang kedua biasanya <a href="https://docs.digitalocean.com/products/droplets/how-to/connect-with-console/">meminta password akun di server</a>, bukan SSH key.</li>
+<li><b>Harga lengkap.</b> Hitung backup, pajak, alamat IP, dan data keluar, bukan hanya harga servernya.</li>
+<li><b>Firewall penyedia.</b> Sebagian menyediakan firewall di luar server. Gunanya akan terlihat di bagian Docker.</li>
+<li><b>Bantuan dan jam jawabnya</b>, karena server bisa mati pada hari libur.</li>
+</ul>
+<p><b>Lindungi akun penyedianya.</b> Siapa pun yang masuk ke akun itu bisa membuka console, menghapus server, dan menghapus backup, tanpa menyentuh SSH. Pakai password yang tidak dipakai di tempat lain, nyalakan verifikasi dua langkah, dan pasang peringatan tagihan Rp450 ribu yang diminta Bu Ratna.</p>
+
+<h3 id="k-user">User tanpa root: berhenti memakai akun serbabisa</h3>
+<p><code>root</code> boleh melakukan apa saja tanpa ditanya. Karena itu nama ini juga yang pertama dicoba penyerang, sebab hampir semua server memilikinya. Buat pengguna biasa untuk pekerjaan sehari-hari, lalu beri izin memakai <code>sudo</code>.</p>
+<p>Masuk pertama kali sebagai <code>root</code>, cocokkan fingerprint dengan yang ditampilkan console penyedia, lalu:</p>
+<pre>root@toko:~# adduser dimas
+New password:
+Retype new password:
+passwd: password updated successfully
+...
+Is the information correct? [Y/n] Y
+root@toko:~# usermod -aG sudo dimas</pre>
+<p>Password ini dipakai untuk <code>sudo</code>, bukan untuk login SSH. Pertanyaan nama lengkap dan telepon boleh dikosongkan dengan Enter. <code>-aG sudo</code> berarti <b>menambahkan</b> pengguna ke kelompok <code>sudo</code>. Jangan lupa huruf <code>a</code>, karena tanpa itu keanggotaan kelompoknya yang lain dihapus.</p>
+<p>Salin public key milik <code>root</code> ke pengguna baru:</p>
+<pre>install -d -m 700 -o dimas -g dimas /home/dimas/.ssh
+install -m 600 -o dimas -g dimas \
+  ~/.ssh/authorized_keys /home/dimas/.ssh/</pre>
+<p><code>install</code> menyalin file sekaligus mengatur izin (<code>-m</code>), pemilik (<code>-o</code>), dan kelompoknya (<code>-g</code>). <code>authorized_keys</code> berisi public key yang boleh masuk, satu per baris. Izinnya penting: SSH menolak key jika file ini bisa diubah orang lain.</p>
+<p>Biarkan jendela <code>root</code> tetap terbuka. Dari jendela <b>kedua</b>, buktikan pengguna baru bisa masuk dan memakai <code>sudo</code>:</p>
+<pre>$ ssh dimas@203.0.113.10
+...
+dimas@toko:~$ sudo whoami
+[sudo: authenticate] Password: *************
+root</pre>
+<p>Satu orang, satu akun, satu key. Kalau nanti ada karyawan yang keluar, cukup hapus akunnya, dan log selalu menyebut siapa yang masuk. Private key tidak pernah dikirim ke orang lain atau ke server. Yang disalin hanya file <code>.pub</code>.</p>
+<p class="note">Sebagian penyedia langsung memberimu pengguna seperti <code>ubuntu</code>, tanpa login <code>root</code>. Caranya sama, tetapi setiap perintah di bagian ini diawali <code>sudo</code>, dan key-nya ada di <code>/home/ubuntu/.ssh/authorized_keys</code>.</p>
+
+<h3 id="k-ssh">Login SSH: hanya key, tanpa password dan root</h3>
+<p>Setelan SSH dibaca dari <code>/etc/ssh/sshd_config</code> dan folder <code>/etc/ssh/sshd_config.d/</code>. Jangan mengubah file utamanya. Buat file kecil sendiri, yang mudah dibaca dan disalin ke server berikutnya:</p>
+<pre>PermitRootLogin no
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+AllowUsers dimas</pre>
+<div class="scroll"><table>
+<tr><th>Baris</th><th>Artinya</th></tr>
+<tr><td><code>PermitRootLogin no</code></td><td><code>root</code> tidak bisa masuk lewat SSH, bahkan dengan key. Pekerjaan admin lewat <code>sudo</code>.</td></tr>
+<tr><td><code>PasswordAuthentication no</code></td><td>Password tidak diterima lagi untuk akun mana pun, termasuk <code>gudang</code> tadi</td></tr>
+<tr><td><code>KbdInteractiveAuthentication no</code></td><td>Menutup cara kedua untuk menanyakan password</td></tr>
+<tr><td><code>AllowUsers dimas</code></td><td>Hanya nama di daftar ini yang boleh masuk. Akun baru tidak otomatis mendapat akses.</td></tr>
+</table></div>
+<h4>Jebakan: file yang dibaca lebih dulu menang</h4>
+<p>Dimas menyimpannya sebagai <code>99-toko.conf</code>, dengan harapan file terakhir mengalahkan yang lain. Lalu setelan yang benar-benar berlaku diperiksa dengan <code>sshd -T</code>:</p>
+<pre>$ sudo sshd -T | grep -E '^(permitroot|passworda)'
+permitrootlogin yes
+passwordauthentication yes</pre>
+<p>Tidak ada yang berubah! Server ini sudah punya <code>50-cloud-init.conf</code> berisi <code>PasswordAuthentication yes</code> dan <code>PermitRootLogin yes</code>. Server sewaan sering membawa file seperti itu, dengan isi yang bisa berbeda. SSH memakai nilai <b>pertama</b> yang ditemukan, dan file dibaca menurut urutan nama. Jadi filenya harus berada di depan:</p>
+<pre>$ cd /etc/ssh/sshd_config.d
+$ sudo mv 99-toko.conf 00-toko.conf
+$ sudo sshd -T | grep -E '^(permitroot|passworda)'
+permitrootlogin no
+passwordauthentication no</pre>
+<p>Menulis file setelan tidak membuktikan apa pun. Yang membuktikan adalah <code>sshd -T</code>, lalu percobaan login sungguhan.</p>
+<h4>Menerapkan tanpa mengunci diri di luar</h4>
+<ol>
+<li>Biarkan satu jendela SSH tetap terbuka. Memuat ulang setelan tidak memutus koneksi yang sudah ada.</li>
+<li>Periksa tulisannya, lalu muat ulang: <code>sudo sshd -t &amp;&amp; sudo systemctl reload ssh</code>. Karena ada <code>&amp;&amp;</code>, setelan yang salah tidak pernah dimuat. Contoh salah ketik:
+<pre>$ sudo sshd -t
+/etc/ssh/sshd_config.d/01-x.conf line 1: unsupported option "noo".</pre></li>
+<li>Dari jendela <b>baru</b>, masuk sebagai <code>dimas</code>. Kalau gagal, perbaiki dari jendela lama.</li>
+<li>Pastikan yang lain ditolak:
+<pre>$ ssh root@203.0.113.10
+root@203.0.113.10: Permission denied (publickey).
+$ ssh -o PubkeyAuthentication=no dimas@203.0.113.10
+dimas@203.0.113.10: Permission denied (publickey).</pre></li>
+</ol>
+<p>Bandingkan isi kurungnya. Di pelajaran 1 tertulis <code>(publickey,password)</code>, sekarang hanya <code>(publickey)</code>. Server tidak lagi menawarkan password.</p>
+<p>Apakah percobaannya berhenti? Tidak, dan itu tidak apa-apa. Log tetap berisi baris seperti ini, tetapi tidak ada lagi password yang diperiksa:</p>
+<pre>Invalid user admin from 203.0.113.77 port 54424
+Connection closed by invalid user admin 203.0.113.77 port 54424 [preauth]</pre>
+<p>OpenSSH versi baru juga menghukum alamat yang terus gagal. Di server uji, setelah enam kegagalan, sambungan berikutnya dari alamat itu langsung diputus selama 16 detik, tanpa memasang apa pun.</p>
+<h4>Kalau key hilang</h4>
+<p>Tanpa password, key yang hilang berarti kamu tidak bisa masuk. Siapkan sebelum terjadi: pasang key dari perangkat kedua yang disimpan aman, dan coba sekali buka console penyedia. Kalau <b>laptopnya dicuri</b>, hapus baris key itu dari <code>authorized_keys</code> hari itu juga. Passphrase memberimu waktu, bukan perlindungan selamanya.</p>
+<p class="note"><b>Jika tetap ingin mengganti port</b>: di Ubuntu 26.04, port dibuka oleh <code>ssh.socket</code>. Dalam uji kami, menulis <code>Port 2222</code> lalu menjalankan <code>systemctl restart ssh</code> tidak memindahkan apa pun. Yang berhasil adalah <code>sudo systemctl daemon-reload</code>, lalu <code>sudo systemctl restart ssh.socket</code>. Buka port baru di firewall lebih dulu.</p>
+
+<h3 id="k-firewall">Firewall: tutup semua, buka yang perlu</h3>
+<p>Ubuntu membawa firewall sederhana bernama <b>ufw</b>, tetapi awalnya belum aktif. Aturannya dua kalimat: semua yang masuk ditolak, kecuali yang disebut. Izinkan SSH <b>sebelum</b> menyalakannya. Kalau terbalik, kamu mengunci dirimu sendiri.</p>
+<pre>$ sudo ufw default deny incoming
+$ sudo ufw allow OpenSSH
+$ sudo ufw allow 80/tcp
+$ sudo ufw allow 443/tcp
+$ sudo ufw enable
+Command may disrupt existing ssh connections. Proceed with operation (y|n)? y
+Firewall is active and enabled on system startup
+$ sudo ufw status
+Status: active
+
+To                         Action      From
+--                         ------      ----
+OpenSSH                    ALLOW       Anywhere
+80/tcp                     ALLOW       Anywhere
+443/tcp                    ALLOW       Anywhere
+OpenSSH (v6)               ALLOW       Anywhere (v6)
+80/tcp (v6)                ALLOW       Anywhere (v6)
+443/tcp (v6)               ALLOW       Anywhere (v6)</pre>
+<div class="scroll"><table>
+<tr><th>Port</th><th>Untuk</th><th>Dari internet</th></tr>
+<tr><td>22</td><td>SSH: Dimas, dan halaman admin lewat tunnel</td><td>Terbuka</td></tr>
+<tr><td>80</td><td>Mengalihkan ke HTTPS, dan pemeriksaan sertifikat</td><td>Terbuka</td></tr>
+<tr><td>443</td><td>Pembeli, lewat HTTPS</td><td>Terbuka</td></tr>
+<tr><td>3000, 3002</td><td>Aplikasi dan halaman admin</td><td><b>Tertutup</b></td></tr>
+<tr><td>5432</td><td>PostgreSQL</td><td><b>Tertutup</b></td></tr>
+</table></div>
+<p>Baris <code>(v6)</code> menjaga IPv6. Server yang punya alamat IPv6 bisa dimasuki lewat sana juga, jadi keduanya harus dijaga. Untuk menghapus aturan, tulis ulang dengan <code>delete</code>, misalnya <code>sudo ufw delete allow 80/tcp</code>.</p>
+<p>Lihat juga program apa yang sedang menunggu di sebuah port, dengan <code>sudo ss -tlnp</code>. Alamat <code>127.0.0.1</code> berarti hanya dari server itu sendiri, sedangkan <code>0.0.0.0</code> berarti dari mana saja. Firewall adalah lapisan kedua. Lapisan pertama adalah tidak membuka port yang tidak perlu.</p>
+
+<h3 id="k-docker">Port Docker melewati ufw: jangan buka database</h3>
+<p>Ini jebakan paling berbahaya di halaman ini. Aplikasi dan database toko berjalan di Docker, yang dasarnya ada di <a href="05-docker-dasar.html">pelajaran 5</a>. Pasang dari repository resmi Docker:</p>
+<pre>sudo install -d -m 755 /etc/apt/keyrings
+sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg \
+  -o /etc/apt/keyrings/docker.asc
+sudo tee /etc/apt/sources.list.d/docker.sources &lt;&lt;EOF
+Types: deb
+URIs: https://download.docker.com/linux/ubuntu
+Suites: $(. /etc/os-release &amp;&amp; echo "$VERSION_CODENAME")
+Components: stable
+Architectures: $(dpkg --print-architecture)
+Signed-By: /etc/apt/keyrings/docker.asc
+EOF
+sudo apt update
+sudo apt install docker-ce docker-ce-cli containerd.io \
+  docker-buildx-plugin docker-compose-plugin</pre>
+<p>Sekarang nyalakan PostgreSQL dengan cara yang banyak ditulis di internet, yaitu <code>-p 5432:5432</code>. Firewall sudah aktif, dan 5432 tidak ada di daftar yang diizinkan. Seharusnya tertutup, bukan?</p>
+<pre>$ sudo docker run -d --name db-uji \
+    -e POSTGRES_PASSWORD=rahasia -p 5432:5432 postgres:17
+$ sudo docker ps --format "{{.Names}} {{.Ports}}"
+db-uji 0.0.0.0:5432-&gt;5432/tcp, [::]:5432-&gt;5432/tcp</pre>
+<p>Dari komputer <b>lain</b>:</p>
+<pre>$ nmap -Pn -p 22,3000,5432 203.0.113.10
+PORT     STATE    SERVICE
+22/tcp   open     ssh
+3000/tcp filtered ppp
+5432/tcp open     postgresql</pre>
+<p>Database terbuka untuk seluruh internet, padahal <code>ufw status</code> tidak menyebutkannya. Melarangnya dengan tegas pun tidak menolong:</p>
+<pre>$ sudo ufw deny 5432/tcp
+Rule added
+Rule added (v6)
+
+(dari komputer lain)
+$ nmap -Pn -p 5432 203.0.113.10
+PORT     STATE SERVICE
+5432/tcp open  postgresql</pre>
+<p>Penyebabnya, Docker memasang aturan jaringannya sendiri. Kiriman ke port container dibelokkan <b>sebelum</b> sampai ke aturan yang ditulis ufw. Docker sendiri menyebut membuka port seperti ini tidak aman secara bawaan.</p>
+<p>Jadi pencegahannya ada di cara menulis port, bukan di ufw:</p>
+<div class="scroll"><table>
+<tr><th>Tulisan</th><th>Siapa yang bisa mencapainya</th><th>Dipakai untuk</th></tr>
+<tr><td><code>"5432:5432"</code></td><td><b>Seluruh internet</b>, walaupun ufw melarang</td><td>Jangan dipakai di server</td></tr>
+<tr><td><code>"127.0.0.1:3000:3000"</code></td><td>Hanya program di server itu</td><td>Aplikasi, yang dipanggil server depan</td></tr>
+<tr><td>Tanpa <code>ports</code></td><td>Hanya container di jaringan Docker yang sama</td><td><b>Database</b></td></tr>
+</table></div>
+<p>Setelah ditulis ulang dengan <code>127.0.0.1</code>, pemindaian dari luar menjawab <code>filtered</code>. Untuk database, kita memilih yang paling ketat, yaitu tanpa <code>ports</code> sama sekali. Aplikasi menghubunginya lewat nama <code>db</code> di jaringan Docker. Hapus container uji tadi dengan <code>sudo docker rm -f db-uji</code>, beserta aturan <code>deny</code> yang tidak berguna.</p>
+<p>Bagaimana kalau Dimas perlu melihat isi database? Masuk lewat SSH, lalu jalankan <code>psql</code> di dalam containernya. Portnya tetap tidak perlu dibuka:</p>
+<pre>$ cd /srv/toko
+$ sudo docker compose exec db psql -U postgres -d toko</pre>
+<p><b>Mengapa selalu <code>sudo docker</code>?</b> Panduan lain menyuruhmu menambahkan pengguna ke kelompok <code>docker</code> agar tidak perlu <code>sudo</code>. Kelompok itu setara dengan <code>root</code>, karena anggotanya bisa menjalankan container yang membaca seluruh isi disk. Di server, lebih baik kekuasaan itu tetap terlihat lewat <code>sudo</code>.</p>
+<p class="note"><b>filtered</b>: tidak ada jawaban, biasanya karena firewall. <b>closed</b>: komputernya menjawab, tetapi tidak ada program di port itu. Firewall milik penyedia berada di luar server, jadi Docker tidak bisa melewatinya. Kalau tersedia gratis, nyalakan juga dengan daftar port yang sama sebagai jaring pengaman.</p>
+<div class="quote"><b>Dimas <span>Developer</span></b>Saya sudah menulis <code>5432:5432</code> di <code>compose.yaml</code> laptop, supaya gampang membuka database. Kalau file itu saya salin mentah-mentah ke server, data pembeli langsung terbuka.</div>
+
+<h3 id="k-update">Pembaruan keamanan: sebagian otomatis, sebagian tidak</h3>
+<p>Celah keamanan ditemukan terus. Setelah tambalannya terbit, penyerang tahu persis bagian mana yang lemah di server yang belum diperbarui. Mulailah dengan memperbarui semuanya:</p>
+<pre>$ sudo apt update
+$ sudo apt upgrade</pre>
+<p>Selanjutnya, Ubuntu punya <code>unattended-upgrades</code> yang memasang pembaruan keamanan setiap hari. Biasanya sudah aktif. Periksa, jangan mengira:</p>
+<pre>$ cat /etc/apt/apt.conf.d/20auto-upgrades
+APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Unattended-Upgrade "1";
+$ sudo unattended-upgrade --dry-run --debug | grep Allowed
+Allowed origins are: o=Ubuntu,a=resolute, o=Ubuntu,a=resolute-security, ...</pre>
+<p>Angka <code>1</code> berarti setiap satu hari. Baris terakhir sama pentingnya, karena menunjukkan <b>apa yang tidak ikut</b>. Asalnya hanya Ubuntu. Docker dan Caddy dipasang dari repository lain, jadi keduanya tidak diperbarui otomatis. Image container juga tidak.</p>
+<div class="scroll"><table>
+<tr><th>Bagian</th><th>Diperbarui oleh</th><th>Kapan</th></tr>
+<tr><td>Ubuntu: SSH, OpenSSL, kernel</td><td>Otomatis</td><td>Setiap hari</td></tr>
+<tr><td>Docker dan Caddy</td><td>Dimas, dengan <code>sudo apt update</code> lalu <code>sudo apt upgrade</code></td><td>Senin pertama setiap bulan, atau segera jika ada kabar celah serius. Pilih jam sepi, karena container bisa menyala ulang.</td></tr>
+<tr><td>PostgreSQL 17 dan Node.js</td><td>Dimas, dengan image baru</td><td>Bersama rilis, di <a href="18-rilis-dan-rollback.html">pelajaran 18</a></td></tr>
+</table></div>
+<h4>Pembaruan yang menunggu reboot</h4>
+<p>Kernel baru baru dipakai setelah server dinyalakan ulang. Tandanya ada file <code>/var/run/reboot-required</code>. Bawaannya, server hanya menunggu, dan tambalan itu bisa menganggur berbulan-bulan. Kita izinkan reboot sendiri pada jam sepi, lewat file <code>/etc/apt/apt.conf.d/52toko-upgrades</code>:</p>
+<pre>Unattended-Upgrade::Automatic-Reboot "true";
+Unattended-Upgrade::Automatic-Reboot-Time "20:00";</pre>
+<p>Mengapa 20:00? Jam server memakai <b>UTC</b>, dan 20:00 UTC sama dengan 03:00 WIB. Jam yang sama akan kamu temui di log. Jalankan <code>timedatectl</code> untuk melihat zona waktu server sebelum menulis jadwal apa pun. Reboot hanya terjadi jika memang diperlukan, dan website mati sebentar. Itu aman hanya jika semuanya menyala lagi sendiri, yang akan kita uji nanti.</p>
+
+<h3 id="k-domain">Domain dan DNS: memberi server nama</h3>
+<p>Pembeli tidak mengetik <code>203.0.113.10</code>. Sewa domain, lalu di halaman DNS penyedianya buat satu record:</p>
+<div class="scroll"><table>
+<tr><th>Jenis</th><th>Nama</th><th>Isi</th><th>TTL</th></tr>
+<tr><td><code>A</code></td><td><code>toko</code></td><td><code>203.0.113.10</code></td><td>300</td></tr>
+</table></div>
+<p>Cara kerja record dan TTL ada di <a href="03-cara-kerja-web.html#k-dns">pelajaran 3</a>. TTL 300 detik berarti perubahan terlihat dalam beberapa menit, berguna selama kamu masih menyiapkan dan mungkin salah tulis. Periksa hasilnya sebelum melanjutkan ke HTTPS:</p>
+<pre>$ dig +short toko.example.com
+203.0.113.10</pre>
+<ul>
+<li>Tambahkan record <code>AAAA</code> hanya jika servermu memang punya IPv6 dan websitenya sudah dicoba lewat sana. Record IPv6 yang salah membuat sebagian pembeli gagal, dan sertifikat bisa ikut gagal.</li>
+<li>Nyalakan perpanjangan otomatis dan verifikasi dua langkah di akun domain. Domain yang lupa diperpanjang mematikan toko walaupun servernya sehat.</li>
+<li>Daftarkan domain atas nama Bu Ratna atau usahanya, bukan atas nama Dimas pribadi.</li>
+</ul>
+
+<h3 id="k-rahasia">Aplikasi dan rahasia: password di luar Git</h3>
+<p>Semua yang menjalankan toko diletakkan di satu folder, <code>/srv/toko</code>. <code>/srv</code> memang disediakan Linux untuk data yang dilayani server:</p>
+<pre>/srv/toko/
+  compose.yaml  aplikasi dan database, ada di Git
+  .env          rahasia, TIDAK ada di Git
+  photos/       foto produk</pre>
+<p>Ini isi <code>compose.yaml</code> untuk server:</p>
+<pre>name: toko
+
+services:
+  app:
+    image: toko-app:1.0.0
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: "postgres://postgres:${DB_PASSWORD:?}@db:5432/toko"
+    ports:
+      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:3002:3002"
+    volumes:
+      - ./photos:/app/photos
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:3000/health"]
+      interval: 10s
+
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: toko
+      POSTGRES_PASSWORD: "${DB_PASSWORD:?}"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 5s
+
+volumes:
+  db-data:</pre>
+<p>Lima hal yang perlu diperhatikan:</p>
+<ul>
+<li><b>Port</b> aplikasi memakai <code>127.0.0.1</code>, dan database tidak punya <code>ports</code>.</li>
+<li><b>Data</b> database ada di volume <code>db-data</code>, jadi tetap ada saat containernya diganti.</li>
+<li><b>Healthcheck</b> database bertanya lewat <code>127.0.0.1</code>. Saat pertama kali dibuat, PostgreSQL menyala sebentar tanpa jaringan untuk menyiapkan isinya, dan pemeriksaan tanpa <code>-h</code> sudah menganggapnya siap.</li>
+<li><b>Pengguna</b> database masih <code>postgres</code>, yang boleh melakukan apa saja. <a href="19-backup-database.html#k-cegah">Pelajaran 19</a> menggantinya dengan <code>shop_app</code>, yang tidak bisa menghapus tabel.</li>
+<li><b>Password</b> tidak tertulis. <code>${DB_PASSWORD:?}</code> diambil dari <code>.env</code>, dan tanda <code>:?</code> membuat Compose berhenti jika nilainya kosong.</li>
+</ul>
+<p><code>toko-app:1.0.0</code> adalah image aplikasi toko. Cara membuat, mengirim, dan menggantinya dibahas di <a href="18-rilis-dan-rollback.html">pelajaran 18</a>.</p>
+<p>Siapkan folder dan rahasianya di server. Biarkan komputer yang membuat password, karena tidak ada orang yang perlu mengingatnya:</p>
+<pre>sudo install -d -m 750 -o dimas -g dimas /srv/toko
+sudo install -d -o 1000 -g 1000 /srv/toko/photos
+cd /srv/toko
+(umask 077; echo "DB_PASSWORD=$(openssl rand -hex 32)" &gt; .env)</pre>
+<p><code>umask 077</code> membuat file itu sejak awal hanya bisa dibaca pemiliknya. Angka 1000 adalah nomor pengguna <code>node</code> di dalam image. Tanpa baris itu, aplikasi kami gagal menyimpan foto dengan pesan <code>Permission denied</code>.</p>
+<pre>$ ls -l .env
+-rw------- 1 dimas dimas 77 Dec 26 07:51 .env</pre>
+<p>Kalau <code>.env</code> lupa dibuat, Compose menolak menyala dan menyebut sebabnya:</p>
+<pre>$ sudo docker compose up -d
+error while interpolating services.app.environment.DATABASE_URL: required variable DB_PASSWORD is missing a value
+...</pre>
+<h4>Aturan untuk rahasia</h4>
+<ul>
+<li><b>Berbeda di setiap tempat.</b> Password laptop bukan password server. Kalau laptop bocor, server tetap aman.</li>
+<li><b>Jangan masuk Git, chat, atau tangkapan layar.</b> Di Git cukup <code>.env.example</code> tanpa nilainya. Rahasia yang telanjur ter-commit harus diganti, seperti di <a href="02-git.html">pelajaran 2</a>.</li>
+<li><b>Simpan salinannya di pengelola password</b> yang bisa dibuka Bu Ratna saat darurat, bukan di dokumen bersama.</li>
+<li><b>Ingat batasnya.</b> Siapa pun yang boleh memakai <code>sudo</code> tetap bisa membacanya, misalnya lewat <code>docker inspect</code>. File ini melindungi dari kebocoran lewat kode, bukan dari orang yang sudah menguasai server.</li>
+</ul>
+<h4>Mengganti password database</h4>
+<p>Mengubah <code>.env</code> saja tidak cukup. Nilai <code>POSTGRES_PASSWORD</code> hanya dibaca saat database pertama kali dibuat, seperti di <a href="05-docker-dasar.html">pelajaran 5</a>. Di server uji, setelah <code>.env</code> diganti dan <code>up -d</code> dijalankan, aplikasi menjawab "Toko sedang bermasalah", karena databasenya masih memakai password lama. Ganti juga di dalam database:</p>
+<pre>$ sudo docker compose exec db psql -U postgres -d toko
+toko=# \password postgres</pre>
+<p>Ketik nilai yang sama dengan isi <code>.env</code>. Lakukan pada jam sepi, karena aplikasi gagal di antara kedua langkah itu.</p>
+
+<h3 id="k-https">Reverse proxy: HTTPS otomatis dengan Caddy</h3>
+<p>Aplikasi hanya mendengarkan di <code>127.0.0.1:3000</code> dan berbicara HTTP biasa. Harus ada yang menerima pembeli di port 443, membuka HTTPS, lalu meneruskan isinya. Itulah <b>reverse proxy</b>, atau <b>server depan</b> dari pelajaran 3.</p>
+<div class="scroll"><table>
+<tr><th>Pilihan</th><th>Kelebihan</th><th>Yang harus kamu urus</th></tr>
+<tr><td><b>Caddy</b></td><td>Sertifikat diminta dan diperpanjang sendiri. Setelannya beberapa baris.</td><td>Repository-nya di luar Ubuntu, jadi pembaruannya manual</td></tr>
+<tr><td><b>nginx</b></td><td>Paling banyak dipakai dan paling banyak contohnya</td><td>Sertifikat biasanya diurus program terpisah, misalnya Certbot</td></tr>
+</table></div>
+<p>Untuk satu developer, Caddy lebih sedikit pekerjaannya. Ubuntu juga punya paket <code>caddy</code>, tetapi saat halaman ini ditulis versinya 2.6.2, sedangkan repository resminya memberi 2.11. Pasang dari yang resmi:</p>
+<pre>curl -1sLf \
+  'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' |
+  sudo gpg --dearmor -o \
+  /usr/share/keyrings/caddy-stable-archive-keyring.gpg
+curl -1sLf \
+  'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' |
+  sudo tee /etc/apt/sources.list.d/caddy-stable.list
+sudo chmod o+r \
+  /usr/share/keyrings/caddy-stable-archive-keyring.gpg \
+  /etc/apt/sources.list.d/caddy-stable.list
+sudo apt update
+sudo apt install caddy</pre>
+<p>Seluruh setelannya ada di <code>/etc/caddy/Caddyfile</code>:</p>
+<pre>toko.example.com {
+    encode
+    reverse_proxy 127.0.0.1:3000
+
+    log {
+        output file /var/log/caddy/access.log {
+            roll_size 20MiB
+            roll_keep 5
+        }
+    }
+}</pre>
+<p>Baris pertama adalah domainnya. Karena ada nama domain, Caddy otomatis meminta sertifikat, memperpanjangnya, dan mengalihkan HTTP ke HTTPS. <code>encode</code> mengecilkan jawaban sebelum dikirim, dan <code>reverse_proxy</code> meneruskan ke aplikasi. Bagian <code>log</code> dijelaskan di <a href="#k-disk">Ruang disk</a>.</p>
+<pre>$ sudo -u caddy caddy validate --config /etc/caddy/Caddyfile
+...
+Valid configuration
+$ sudo systemctl reload caddy</pre>
+<p>Pemeriksaannya dijalankan sebagai pengguna <code>caddy</code>, bukan <code>root</code>. Pemeriksaan ini ikut membuka file log. Kalau <code>root</code> yang membuatnya, Caddy bisa ditolak saat ingin menulis ke sana.</p>
+<h4>Syarat agar sertifikatnya terbit</h4>
+<p>Penerbit sertifikat, misalnya Let's Encrypt, harus yakin bahwa kamu menguasai domain itu. Caranya, penerbit <b>menghubungi servermu lewat domain tersebut</b>. Jadi sebelum memuat Caddyfile:</p>
+<ol>
+<li>DNS sudah menunjuk ke server ini.</li>
+<li>Port 80 dan 443 terbuka, di ufw dan di firewall penyedia.</li>
+<li>Tidak ada program lain yang memakai kedua port itu.</li>
+</ol>
+<p>Di server uji, kami menutup port 80 dan 443 dengan sengaja, lalu membaca log dengan <code>sudo journalctl -u caddy</code>. Bagian pentingnya:</p>
+<pre>"msg":"challenge failed","identifier":"toko.example.com"
+"detail":"Failed to connect to 203.0.113.10:443 for the tls-alpn-01 challenge"</pre>
+<p>Setelah port dibuka dan Caddy dimulai ulang, sertifikat terbit dalam lima detik:</p>
+<pre>"msg":"certificate obtained successfully","identifier":"toko.example.com"</pre>
+<p><b>Jangan mencoba berulang-ulang.</b> Let's Encrypt membatasi lima kegagalan per jam untuk satu nama domain di satu akun. Baca log, perbaiki penyebabnya, baru coba lagi.</p>
+<h4>Periksa dari luar</h4>
+<pre>$ curl -i http://toko.example.com/products
+HTTP/1.1 308 Permanent Redirect
+Location: https://toko.example.com/products
+...
+$ curl -i https://toko.example.com/
+HTTP/2 200
+via: 1.1 Caddy
+...
+Sudut Dapur</pre>
+<p>Caddy memakai status <code>308</code>, saudara dari <code>301</code> yang kamu kenal: sama-sama pindah permanen, tetapi method-nya tidak boleh berubah. Kalau aplikasinya mati, jawabannya berbeda:</p>
+<pre>$ curl -i https://toko.example.com/
+HTTP/2 502
+server: Caddy
+...</pre>
+<p><code>502</code> berarti Caddy hidup, tetapi tidak mendapat jawaban dari aplikasi. Jadi yang diperiksa adalah container, bukan DNS atau sertifikat.</p>
+<p class="note"><b>Tentang uji ini</b>: server uji kami tidak ada di internet, jadi sertifikatnya diminta ke Pebble, penerbit tiruan buatan Let's Encrypt untuk latihan. Langkah Caddy sama, tetapi waktu dan penerbit di servermu akan berbeda.</p>
+
+<h3 id="k-admin">Halaman admin: lewat SSH tunnel</h3>
+<p>Belum ada akun staf, padahal halaman admin menampilkan alamat dan HP pembeli. Karena itu halaman admin tidak boleh bisa dibuka dari internet sama sekali. Aplikasi menyajikannya di port terpisah, 3002, dan Caddyfile tidak pernah menyebut port itu.</p>
+<p>Mengapa tidak cukup memblokir alamat <code>/admin</code> di Caddy? Karena satu aturan yang terlupa atau tulisan alamat yang sedikit berbeda sudah cukup untuk membukanya. Port yang tidak diteruskan tidak punya celah seperti itu.</p>
+<p>Lalu bagaimana Bu Ratna membukanya? Lewat <b>SSH tunnel</b>, yaitu terowongan dari sebuah port di komputer toko ke sebuah port di server:</p>
+<pre>$ ssh -i ~/.ssh/toko_admin -N \
+    -L 3002:127.0.0.1:3002 admin-tunnel@203.0.113.10</pre>
+<div class="scroll"><table>
+<tr><th>Bagian</th><th>Artinya</th></tr>
+<tr><td><code>-i ~/.ssh/toko_admin</code></td><td>Memakai key khusus, yang kita buat sebentar lagi</td></tr>
+<tr><td><code>-L 3002:</code></td><td>Buka port 3002 di komputer <b>ini</b></td></tr>
+<tr><td><code>127.0.0.1:3002</code></td><td>Teruskan ke alamat ini, dilihat <b>dari server</b></td></tr>
+<tr><td><code>-N</code></td><td>Tidak menjalankan perintah, hanya membuat terowongan</td></tr>
+</table></div>
+<p>Selama perintah itu berjalan, buka <code>http://localhost:3002</code> di browser komputer toko. Alamatnya memang <code>http</code>, tetapi isinya dibungkus SSH sepanjang perjalanan. Tekan Ctrl+C untuk menutupnya.</p>
+<h4>Akun yang hanya bisa membuat terowongan</h4>
+<p>Bu Ratna dan gudang tidak perlu terminal server, apalagi <code>sudo</code>. Buat akun terpisah tanpa password dan tanpa shell:</p>
+<pre>$ sudo adduser --disabled-password --gecos "" \
+    --shell /usr/sbin/nologin admin-tunnel</pre>
+<p>Di komputer toko, buat key khusus untuk pekerjaan ini:</p>
+<pre>$ ssh-keygen -t ed25519 -f ~/.ssh/toko_admin</pre>
+<p>Pasang isi <code>toko_admin.pub</code> di <code>authorized_keys</code> milik <code>admin-tunnel</code>, dengan pemilik dan izin yang sama seperti pada <code>dimas</code> tadi. Lalu lengkapi <code>00-toko.conf</code>. Ini isi akhirnya:</p>
+<pre>PermitRootLogin no
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+AllowUsers dimas admin-tunnel
+
+Match User admin-tunnel
+    AllowTcpForwarding local
+    PermitOpen 127.0.0.1:3002
+    PermitTTY no
+    X11Forwarding no
+    AllowAgentForwarding no
+    AllowStreamLocalForwarding no</pre>
+<p>Aturan di bawah <code>Match User</code> hanya berlaku untuk akun itu, jadi letakkan di akhir file. Yang diizinkan hanya satu tujuan. Kami mencobanya dari komputer lain:</p>
+<div class="scroll"><table>
+<tr><th>Yang dicoba dengan key komputer toko</th><th>Hasil</th></tr>
+<tr><td>Halaman admin lewat terowongan ke 3002</td><td>Terbuka</td></tr>
+<tr><td>Terowongan ke port lain, misalnya 3000</td><td><code>administratively prohibited: open failed</code></td></tr>
+<tr><td>Menjalankan perintah di server</td><td><code>This account is currently not available.</code></td></tr>
+<tr><td>Membuka <code>http://203.0.113.10:3002</code> tanpa terowongan</td><td>Tidak ada jawaban</td></tr>
+</table></div>
+<p>Kalau komputer toko dicuri, pencurinya masih bisa membuka halaman admin sampai key itu dihapus dari server, tetapi tidak menguasai servernya. Beri key itu passphrase, dan kunci layar komputernya.</p>
+<h4>Supaya cukup satu perintah pendek</h4>
+<p>Di komputer toko, tulis ini di <code>~/.ssh/config</code>:</p>
+<pre>Host toko-admin
+    HostName 203.0.113.10
+    User admin-tunnel
+    IdentityFile ~/.ssh/toko_admin
+    IdentitiesOnly yes
+    LocalForward 3002 127.0.0.1:3002
+    ExitOnForwardFailure yes
+    ServerAliveInterval 30</pre>
+<p>Setelah itu cukup <code>ssh -N toko-admin</code>. Jika muncul <code>Address already in use</code>, terowongannya mungkin sudah terbuka di jendela lain.</p>
+<div class="quote"><b>Bu Ratna <span>Pemilik toko</span></b>Jadi saya buka satu jendela, biarkan jalan, lalu buka halamannya seperti biasa. Kalau jendelanya saya tutup, halamannya ikut mati. Bisa saya ingat.</div>
+<p>Cara ini cocok untuk satu atau dua komputer. Semua orang yang memakainya terlihat sebagai pengguna yang sama, jadi kita belum tahu siapa yang mengubah apa. Akun staf yang sebenarnya datang saat toko lebih besar.</p>
+
+<h3 id="k-nyala">Menyala ulang otomatis: setelah bug dan reboot</h3>
+<p>Ada dua penjaga di server ini. <b>systemd</b> menyalakan layanan Linux saat server hidup, dan <b>Docker</b> menyalakan container:</p>
+<div class="scroll"><table>
+<tr><th>Yang dijaga</th><th>Penjaganya</th><th>Setelannya</th></tr>
+<tr><td>SSH, ufw, Docker, Caddy</td><td>systemd</td><td>Status <code>enabled</code>, sudah diatur saat dipasang</td></tr>
+<tr><td>Aplikasi dan database</td><td>Docker</td><td><code>restart: unless-stopped</code> di <code>compose.yaml</code></td></tr>
+</table></div>
+<pre>$ systemctl is-enabled docker caddy
+enabled
+enabled</pre>
+<p>Perintah <code>systemctl</code> yang paling sering dipakai: <code>status</code> melihat keadaan, <code>restart</code> menyalakan ulang, <code>reload</code> memuat setelan tanpa berhenti, dan <code>enable --now</code> menyalakan sekarang sekaligus setiap server hidup.</p>
+<h4>Uji 1: aplikasi mati mendadak</h4>
+<p>Kami mematikan paksa proses aplikasi, seperti yang terjadi saat ada bug atau memori habis:</p>
+<pre>$ sudo kill -9 $(sudo docker inspect \
+    -f '{{.State.Pid}}' toko-app-1)
+$ sudo docker compose ps --format '{{.Name}} {{.Status}}'
+toko-app-1 Up 1 second (health: starting)
+toko-db-1 Up 31 seconds (healthy)</pre>
+<p>Dua detik kemudian aplikasi sudah hidup lagi, tanpa ada yang dibangunkan. <code>health: starting</code> berarti healthcheck pertamanya belum selesai; beberapa detik kemudian berubah menjadi <code>healthy</code>.</p>
+<h4>Uji 2: server dinyalakan ulang</h4>
+<pre>$ sudo reboot
+(tunggu, lalu masuk lagi)
+$ sudo docker ps -a --format '{{.Names}} {{.Status}}'
+toko-app-1 Up 12 seconds (health: starting)
+toko-db-1 Up 12 seconds (healthy)
+$ systemctl is-active caddy docker
+active
+active</pre>
+<p><b>Lakukan uji ini sebelum toko dibuka.</b> Server yang belum pernah di-reboot menyimpan kejutan, misalnya program yang dulu dinyalakan dengan tangan. Lebih baik terkejut sekarang daripada pukul tiga pagi.</p>
+<h4>Yang tidak ditolong oleh menyala ulang</h4>
+<ul>
+<li><b>Container yang kamu hentikan sendiri</b> dengan <code>docker stop</code> tetap berhenti, juga setelah reboot. Itu arti <code>unless-stopped</code>. Nyalakan lagi dengan <code>sudo docker compose up -d</code>.</li>
+<li><b>Aplikasi yang macet tetapi tidak mati.</b> Docker hanya melihat apakah prosesnya masih ada. Healthcheck memberi tanda <code>unhealthy</code>, tetapi Docker tidak menyalakannya ulang karena itu.</li>
+<li><b>Bug yang selalu muncul saat mulai.</b> Container akan mati dan hidup terus, dengan status <code>Restarting</code>. Baca sebabnya dengan <code>sudo docker compose logs app</code>, lalu kembali ke versi sebelumnya.</li>
+</ul>
+<p>Menyala ulang membeli waktu, bukan memperbaiki penyebabnya. Kalau aplikasi mati setiap malam, tetap cari tahu kenapa.</p>
+
+<h3 id="k-disk">Ruang disk dan rotasi log</h3>
+<p>Menurut hitungan pelajaran 10, log toko bisa bertambah 2,4 GB per tahun, jauh lebih cepat daripada data pesanan. Kalau disk penuh, PostgreSQL tidak bisa menyimpan pesanan. <b>Rotasi log</b> mencegahnya: saat file mencapai ukuran tertentu, file baru dibuka, dan yang paling lama dihapus.</p>
+<p>Setiap penulis log punya setelan sendiri:</p>
+<div class="scroll"><table>
+<tr><th>Log</th><th>Bawaannya</th><th>Setelan kita</th></tr>
+<tr><td>Container Docker</td><td><b>Tidak dirotasi, tumbuh terus</b></td><td>5 file, masing-masing 10 MB per container</td></tr>
+<tr><td>Caddy, <code>/var/log/caddy/access.log</code></td><td>Tidak mencatat pengunjung sampai <code>log</code> ditulis</td><td>5 file lama, masing-masing 20 MB</td></tr>
+<tr><td>Layanan Linux, dibaca <code>journalctl</code></td><td>Dibatasi menurut ukuran disk</td><td>Paling banyak 200 MB</td></tr>
+<tr><td>File lain di <code>/var/log</code></td><td>Dirotasi <code>logrotate</code> setiap minggu</td><td>Dibiarkan</td></tr>
+</table></div>
+<p>Baris pertama yang paling sering mematikan server. Isi <code>/etc/docker/daemon.json</code>:</p>
+<pre>{
+  "log-driver": "local",
+  "log-opts": { "max-size": "10m", "max-file": "5" }
+}</pre>
+<p>Lalu <code>sudo systemctl restart docker</code>. Setelan ini hanya berlaku untuk container yang dibuat <b>sesudahnya</b>. Container lama harus dibuat ulang dengan <code>sudo docker compose up -d --force-recreate</code>.</p>
+<p>Kami menulis 400.000 baris log dari dua container yang sama, dengan dan tanpa setelan itu:</p>
+<div class="scroll"><table>
+<tr><th>Setelan</th><th>Isi di disk</th></tr>
+<tr><td>Bawaan (<code>json-file</code>)</td><td>Satu file, 103 MB, dan akan terus bertambah</td></tr>
+<tr><td><code>local</code>, 10 MB, 5 file</td><td>Lima file, 1,9 MB. File lama dipadatkan, yang paling lama dihapus.</td></tr>
+</table></div>
+<p>Baris uji kami semuanya sama, jadi pemadatannya jauh lebih baik daripada log sungguhan. Yang bisa diandalkan adalah batas atasnya: paling banyak sekitar 50 MB per container. Dengan perkiraan 6,6 MB log per hari, itu cukup untuk kira-kira seminggu. Kalau perlu menyelidiki kejadian bulan lalu, perbesar batasnya selagi disk masih lega.</p>
+<p>Untuk catatan layanan Linux, tulis <code>toko.conf</code> di folder <code>/etc/systemd/journald.conf.d</code>, lalu <code>sudo systemctl restart systemd-journald</code>:</p>
+<pre>[Journal]
+SystemMaxUse=200M</pre>
+<h4>Memeriksa sisa disk</h4>
+<pre>$ df -h /
+$ sudo du -xsh /var/* | sort -h | tail -4
+$ sudo docker system df
+$ sudo journalctl --disk-usage</pre>
+<p>Baris pertama masuk ke pemeriksaan Dimas setiap Senin. Tanda bahayanya 70%, sesuai kesepakatan di <a href="10-desain-termurah.html#k-tanda">pelajaran 10</a>. Tiga perintah berikutnya mencari penyebabnya. Selain log, image versi lama juga menumpuk. Menghapusnya dengan <code>sudo docker image prune -a</code> aman bagi data, tetapi versi yang disiapkan untuk rollback ikut hilang jika tidak sedang dipakai.</p>
+<p><b>Jangan memakai <code>docker system prune --volumes</code> atau <code>docker compose down -v</code> untuk mencari ruang.</b> Yang kedua menghapus volume database toko, beserta semua pesanannya. Yang pertama bisa menghapus volume tanpa nama yang sedang tidak dipakai.</p>
+<p>Log juga berisi alamat IP pengunjung. Jangan menulis alamat, nomor HP, atau password pembeli ke log aplikasi.</p>
+
+<h3 id="k-tambahan">Lapisan tambahan: fail2ban dan VPN</h3>
+<p>Dengan key dan firewall, apakah fail2ban masih berguna? Kami mencobanya di server uji. Paket Ubuntu langsung mengawasi SSH, dan setelah lima kegagalan alamat itu diblokir sepuluh menit:</p>
+<pre>$ sudo fail2ban-client status sshd
+...
+   |- Currently banned: 1
+   `- Banned IP list:   203.0.113.77</pre>
+<p>Ini mengurangi keramaian di log, tetapi tidak menutup celah baru: tebakan password sudah tidak diterima, dan OpenSSH sudah punya hukuman bawaan. fail2ban lebih berguna jika kamu <b>terpaksa</b> masih menerima password. Pakailah dengan sadar, karena alamat kantormu sendiri bisa terblokir.</p>
+<p>VPN seperti WireGuard mulai sepadan saat yang mengurus server bertambah, ada beberapa server, atau ada alat dalam yang tidak boleh terlihat dari internet. Untuk sekarang, tambahan pekerjaannya belum terbayar.</p>
+
+<h3 id="k-periksa">Memeriksa dari luar: percaya bukti</h3>
+<p>Setelan bisa benar di file tetapi salah di kenyataan, seperti pada SSH dan Docker tadi. Karena itu pemeriksaannya dijalankan <b>dari laptop</b>, tempat yang sama dengan posisi penyerang. Simpan sebagai <code>ops/check-server.sh</code> di repository <code>toko-web</code>:</p>
+<pre>#!/usr/bin/env bash
+# Dijalankan dari laptop: ops/check-server.sh 203.0.113.10
+set -uo pipefail
+server="${1:?tulis alamat servernya}"
+failed=0
+
+report() {
+  if [ "$1" = "$2" ]; then echo "OK     $3"
+  else echo "GAGAL  $3: $1"; failed=1; fi
+}
+
+port() {
+  if nc -z -w 3 "$server" "$1" 2&gt;/dev/null
+  then echo terbuka; else echo tertutup; fi
+}
+
+login() {
+  ssh -o BatchMode=yes -o ConnectTimeout=5 "$@" true 2&gt;&amp;1 |
+    tr -d '\r' | tail -1
+}
+
+for p in 22 80 443; do
+  report "$(port "$p")" terbuka "port $p terbuka"
+done
+for p in 3000 3002 5432; do
+  report "$(port "$p")" tertutup "port $p tertutup"
+done
+
+report "$(login "root@$server")" \
+  "root@$server: Permission denied (publickey)." \
+  "root ditolak"
+report "$(login -o PubkeyAuthentication=no "dimas@$server")" \
+  "dimas@$server: Permission denied (publickey)." \
+  "login password mati"
+report "$(login "dimas@$server")" "" "dimas masuk dengan key"
+
+exit "$failed"</pre>
+<p>Skrip ini memeriksa dua arah: yang harus terbuka memang terbuka, dan yang harus tertutup memang tertutup. Beginilah hasilnya di server uji yang sudah selesai:</p>
+<pre>$ ops/check-server.sh 203.0.113.10
+OK     port 22 terbuka
+OK     port 80 terbuka
+OK     port 443 terbuka
+OK     port 3000 tertutup
+OK     port 3002 tertutup
+OK     port 5432 tertutup
+OK     root ditolak
+OK     login password mati
+OK     dimas masuk dengan key</pre>
+<p>Jalankan setelah setiap perubahan pada server, dan sekali sebulan. Satu baris <code>compose.yaml</code> yang salah sudah cukup untuk membuka database lagi, dan skrip ini akan menemukannya. Saat container <code>db-uji</code> tadi kami nyalakan lagi, hasilnya langsung berubah:</p>
+<pre>GAGAL  port 5432 tertutup: terbuka</pre>
+<p>Key <code>dimas</code> yang memakai passphrase harus dimuat dulu dengan <code>ssh-add</code>, karena skrip tidak bisa mengetik.</p>
+
+<h3 id="k-catatan">Catatan: supaya bisa diulang</h3>
+<p>Kalau server ini hilang besok, bisakah dibuat lagi? Kalau jawabannya hanya ada di kepala Dimas, target pulih 4 jam tidak bisa dipegang. Jadi semua setelan disimpan di Git bersama kode, dan tidak ada yang diketik langsung di server tanpa dicatat:</p>
+<pre>toko-web/
+  docs/
+    server.md           langkah, berurutan
+  ops/
+    sshd.conf           00-toko.conf
+    apt-upgrades.conf   52toko-upgrades
+    journald.conf       toko.conf
+    docker-daemon.json  daemon.json
+    Caddyfile
+    compose.yaml
+    check-server.sh</pre>
+<p>Kolom kanan adalah nama filenya di server, jika berbeda. Setelan dikirim dengan <code>scp -r ops dimas@203.0.113.10:~/</code>, lalu dipasang dari sana, misalnya:</p>
+<pre>$ sudo install -m 644 ops/sshd.conf \
+    /etc/ssh/sshd_config.d/00-toko.conf
+$ sudo sshd -t &amp;&amp; sudo systemctl reload ssh</pre>
+<p>Isi <code>docs/server.md</code> singkat saja. Setiap langkah menyebut <b>apa yang dikerjakan, dan bagaimana tahu bahwa berhasil</b>:</p>
+<pre># Membuat server toko
+
+Pemilik: Dimas. Terakhir dicoba: (tanggal)
+Rahasia: pengelola password, map "Server toko"
+
+1. Sewa VPS: Ubuntu 26.04, 1 vCPU, 2 GB, 50 GB,
+   nama toko, SSH key Dimas, backup harian.
+2. Sebagai root: buat dimas, sudo, pasang key.
+   Cek: ssh dimas@ALAMAT lalu sudo whoami
+3. Kirim ops/, pasang sshd.conf.
+   Cek: root dan password ditolak
+4. ufw: deny incoming; allow OpenSSH, 80, 443.
+   Cek: sudo ufw status
+5. apt upgrade, pasang apt-upgrades.conf dan
+   journald.conf.
+6. Pasang Docker, lalu daemon.json ke /etc/docker,
+   restart Docker, lalu pasang Caddy.
+   Cek: systemctl is-enabled docker caddy
+   Cek: sudo docker info -f '{{.LoggingDriver}}'
+   menjawab local
+7. Buat /srv/toko, photos (pemilik 1000), .env,
+   lalu salin compose.yaml.
+8. Buat admin-tunnel, pasang key komputer toko.
+9. Arahkan DNS. Cek: dig +short toko.example.com
+10. Pasang Caddyfile, nyalakan aplikasi.
+11. Reboot. Cek: ops/check-server.sh ALAMAT
+
+Belum termasuk: memulihkan data dan foto.</pre>
+<p>Kami membuktikannya dengan server uji kedua yang masih kosong. Langkah 3 sampai 8 dijalankan dari catatan, tanpa langkah yang diingat-ingat. Pemasangannya selesai dalam 40 detik di laptop, dan semua pemeriksaan di atas lulus. Ketika dijalankan sekali lagi di server yang sama, hasilnya tetap sama. Di VPS sungguhan waktunya lebih lama, dan masih ditambah memesan server, DNS, dan sertifikat.</p>
+<h4>Menjaga catatan tetap benar</h4>
+<ul>
+<li>Ubah filenya di Git dulu, lalu pasang ke server. Kalau terpaksa terbalik saat darurat, catat pada hari yang sama.</li>
+<li>Tulis alasan untuk hal yang aneh, misalnya mengapa namanya <code>00-toko.conf</code>.</li>
+<li>Jangan menulis rahasia di catatan. Tulis <b>di mana</b> rahasianya disimpan.</li>
+<li>Minta orang lain mengikutinya sekali. Langkah yang membuatnya bertanya adalah langkah yang kurang.</li>
+</ul>
+<p>Catatan masih bergantung pada orang yang mengikutinya dengan teliti. Untuk satu server, itu cukup. Saat servernya banyak, <a href="49-infrastructure-as-code.html">pelajaran 49</a> mengubah catatan seperti ini menjadi kode yang dijalankan komputer.</p>
+<div class="quote"><b>Dimas <span>Developer</span></b>Yang paling lama justru bukan mengetik perintahnya, melainkan menemukan bahwa file SSH saya kalah dari file bawaan penyedia. Itu sekarang tertulis, jadi tidak perlu ditemukan dua kali.</div>
+<p>Pertanyaan Bu Ratna sekarang punya jawaban. Percobaan masuk akan terus ada, tetapi tidak ada lagi password yang bisa ditebak, dan data pembeli tidak punya pintu ke internet. Biayanya beberapa jam kerja, dengan tagihan tetap Rp380 ribu. Ini mengurangi risiko, bukan menghapusnya. Karena itu masih ada <a href="19-backup-database.html">backup di pelajaran 19</a>, dan rencana saat server benar-benar diserang di <a href="50-menahan-serangan.html">pelajaran 50</a>. Berikutnya, <a href="18-rilis-dan-rollback.html">pelajaran 18</a> merilis aplikasi ke server ini.</p>
+<details class="ref"><summary>Rujukan bagian ini</summary><p class="note">SSH: <a href="https://ubuntu.com/server/docs/how-to/security/openssh-server/">Ubuntu Server, OpenSSH server</a> dan <a href="https://man.openbsd.org/sshd_config">OpenBSD, sshd_config</a> untuk nilai pertama yang dipakai, <code>Match</code>, <code>PermitOpen</code>, dan <code>PerSourcePenalties</code>. Firewall: <a href="https://ubuntu.com/server/docs/how-to/security/firewalls/">Ubuntu Server, Firewall</a>. Docker dan ufw: <a href="https://docs.docker.com/engine/network/packet-filtering-firewalls/">Docker, Packet filtering and firewalls</a>; membuka port tidak aman secara bawaan: <a href="https://docs.docker.com/engine/network/port-publishing/">Docker, Port publishing</a>; kelompok <code>docker</code> setara <code>root</code>: <a href="https://docs.docker.com/engine/install/linux-postinstall/">Docker, Post-installation steps</a>. Memasang Docker: <a href="https://docs.docker.com/engine/install/ubuntu/">Docker, Install on Ubuntu</a>. Pembaruan: <a href="https://ubuntu.com/server/docs/how-to/software/automatic-updates/">Ubuntu Server, Automatic updates</a>. Password database hanya dibaca saat pertama dibuat: <a href="https://hub.docker.com/_/postgres">image postgres</a>. Caddy: <a href="https://caddyserver.com/docs/install">Install</a>, <a href="https://caddyserver.com/docs/automatic-https">Automatic HTTPS</a>, dan <a href="https://caddyserver.com/docs/caddyfile/directives/log">log</a>. Cara penerbit memeriksa domain: <a href="https://letsencrypt.org/docs/challenge-types/">Let's Encrypt, Challenge Types</a>; batas kegagalan: <a href="https://letsencrypt.org/docs/rate-limits/">Rate Limits</a>. Menyala ulang: <a href="https://docs.docker.com/engine/containers/start-containers-automatically/">Docker, Start containers automatically</a>. Log Docker yang tidak dirotasi: <a href="https://docs.docker.com/engine/logging/configure/">Docker, Configure logging drivers</a>. VPN: <a href="https://www.wireguard.com/quickstart/">WireGuard, Quick Start</a>. Semua hasil perintah berasal dari container Ubuntu 26.04 di satu laptop yang berperan sebagai server, dengan Docker 29.10 dan Caddy 2.11. Reboot ditiru dengan menghentikan dan menyalakan container itu, bukan mesin sungguhan. Sebagian baris yang tidak penting diganti <code>...</code>.</p></details>
+</section>
+
+<section id="kuis"><h2>Kuis</h2>
+<script type="application/json">
+[
+["Server baru masih kosong, tetapi sudah ribuan kali dicoba dimasuki. Mengapa?",["Ada yang membocorkan alamat toko","Program mencoba semua alamat di internet","Penyedia sedang menguji servernya"],1,"Percobaannya otomatis dan tidak memilih korban, jadi server harus dikunci sejak hari pertama."],
+["Password root panjang dan acak. Mengapa server uji tetap bisa dimasuki?",["Akun lain memakai password yang mudah","Password panjang lebih mudah ditebak","Port 22 tidak menerima password panjang"],0,"Selama password diterima, server sekuat akun terlemahnya."],
+["Apa yang didapat dari memindahkan SSH ke port 2222?",["SSH tidak bisa ditemukan lagi","Password menjadi tidak diperlukan","Log lebih sepi, tetapi pintunya tetap sama"],2,"Pemindaian port menemukan SSH di port mana pun."],
+["Server mana yang boleh kamu pindai dengan nmap?",["Milikmu, atau yang pemiliknya memberi izin","Semua server yang domainnya bisa dibuka umum","Server pesaing, asal malam hari"],0,"Memindai milik orang lain tanpa izin bisa dianggap serangan."],
+["Apa pilihan terbaik untuk cara masuk saat memesan VPS?",["Password root dikirim lewat email","Password yang sama dengan akun penyedia","Menempelkan SSH public key"],2,"Dengan begitu root tidak pernah punya password yang bisa ditebak."],
+["Mengapa akun penyedia VPS juga harus memakai verifikasi dua langkah?",["Agar servernya menjadi lebih cepat","Pemegangnya bisa menghapus server","Karena SSH membutuhkannya setiap login"],1,"Akun itu juga bisa membuka console dan menghapus backup, jadi semua pengamanan di dalam server terlewati."],
+["Password yang dibuat dengan adduser untuk dimas dipakai untuk apa setelah server selesai?",["Menjalankan sudo","Login SSH dari laptop","Membuka halaman admin"],0,"Login SSH memakai key. Password itu hanya memastikan bahwa yang memakai sudo memang Dimas."],
+["Kamu menulis 99-toko.conf berisi PasswordAuthentication no, tetapi password masih diterima. Apa penyebab yang mungkin?",["SSH hanya membaca file berawalan huruf","Setelan itu perlu waktu satu hari","File bernomor lebih kecil sudah menulis yes"],2,"SSH memakai nilai pertama yang ditemukan, jadi file kita dinamai 00-toko.conf."],
+["Perintah mana yang menunjukkan setelan SSH yang benar-benar berlaku?",["cat 00-toko.conf","sudo sshd -T","sudo ufw status"],1,"Isi satu file bisa dikalahkan file lain. sshd -T menampilkan hasil akhirnya."],
+["Mengapa satu jendela SSH dibiarkan terbuka saat mengubah setelan login?",["Agar setelan dimuat lebih cepat","Agar penyerang tidak bisa masuk","Agar kesalahan masih bisa diperbaiki"],2,"Koneksi yang sudah ada tidak putus. Kalau login baru gagal, perbaiki dari jendela itu."],
+["Setelah password dimatikan, log masih berisi percobaan masuk. Apa artinya?",["Percobaannya datang, tetapi ditolak","Setelannya gagal dan harus diulang","Penyerang sudah berada di dalam server"],0,"Tidak ada lagi password yang diperiksa. Kamu tidak bisa menghentikan orang mengetuk. Yang penting, pintunya tidak menerima tebakan."],
+["Apa yang harus dilakukan sebelum ufw enable?",["Mematikan SSH lebih dulu","Mengizinkan OpenSSH","Membuka semua port sementara"],1,"Tanpa izin itu, kamu mengunci dirimu sendiri di luar."],
+["PostgreSQL dijalankan dengan -p 5432:5432, dan ufw menolak 5432. Apa yang terjadi?",["Port tertutup, karena ufw lebih kuat","Docker menolak menyalakan container","Port tetap terbuka dari internet"],2,"Docker membelokkan kiriman sebelum aturan ufw diperiksa."],
+["Bagaimana cara paling aman menjalankan database toko di Docker?",["Tanpa ports, dihubungi lewat jaringan Docker","Dengan port 15432 agar sulit ditebak","Dengan 5432:5432 dan password panjang"],0,"Pintu yang tidak ada tidak bisa dicoba dari luar. Aplikasi cukup memakai nama db."],
+["Apa arti 127.0.0.1 di \"127.0.0.1:3000:3000\"?",["Port hanya untuk pembeli dari Indonesia","Port hanya bisa dicapai dari server itu","Port dibuka untuk semua alamat"],1,"Caddy di server yang sama bisa mencapainya, tetapi internet tidak."],
+["Mengapa pengguna tidak dimasukkan ke kelompok docker?",["Container menjadi lebih lambat","Kelompok itu tidak ada di Ubuntu","Kelompok itu setara dengan root"],2,"Anggotanya bisa menjalankan container yang membaca seluruh disk, tanpa sudo."],
+["Bagian mana yang TIDAK ikut diperbarui otomatis di server ini?",["OpenSSH dari Ubuntu","Docker dan Caddy","OpenSSL dari Ubuntu"],1,"unattended-upgrades hanya memakai repository Ubuntu, sedangkan keduanya dari tempat lain."],
+["Server memakai UTC. Reboot diatur pukul 20:00. Pukul berapa di Semarang?",["03:00 WIB","20:00 WIB","13:00 WIB"],0,"WIB tujuh jam lebih cepat daripada UTC, jadi jatuh pada dini hari."],
+["Apa yang diperiksa sebelum meminta sertifikat HTTPS?",["Password database sudah diganti","DNS menunjuk ke server, port 80 dan 443 terbuka","Halaman admin sudah bisa dibuka dari internet"],1,"Penerbit sertifikat menghubungi server lewat domain itu untuk memastikan kamu menguasainya."],
+["Sertifikat gagal terbit. Apa langkah pertama?",["Memulai ulang Caddy terus sampai berhasil","Membeli domain baru","Membaca log Caddy, lalu memperbaiki sebabnya"],2,"Percobaan gagal dibatasi, jadi mengulang tanpa perbaikan hanya membuatmu harus menunggu."],
+["Pembeli melihat 502 dari Caddy. Bagian mana yang diperiksa dulu?",["Container aplikasi","Record DNS","Sertifikat HTTPS"],0,"Caddy sudah menjawab lewat HTTPS, tetapi aplikasinya tidak menjawab Caddy."],
+["Di mana password database disimpan?",["Di compose.yaml, agar ikut tersimpan di Git","Di pesan commit terakhir","Di .env di server, dan pengelola password"],2,"compose.yaml ada di Git, jadi hanya menyebut nama variabelnya."],
+["DB_PASSWORD di .env diganti, lalu aplikasi gagal tersambung. Mengapa?",["Password di database belum ikut diganti","File .env hanya dibaca saat server reboot","PostgreSQL menolak password acak"],0,"POSTGRES_PASSWORD hanya dipakai saat database pertama kali dibuat."],
+["Bagaimana Bu Ratna membuka halaman admin?",["Lewat toko.example.com/admin","Lewat SSH tunnel, lalu localhost:3002","Lewat port 3002 di alamat server"],1,"Port 3002 tidak pernah diteruskan ke internet. Terowongan SSH membawanya ke komputer toko."],
+["Key komputer toko dicuri. Apa yang TIDAK bisa dilakukan pencurinya?",["Mencoba membuka halaman admin","Memakai terowongan ke port 3002","Menjalankan perintah di server"],2,"Akun admin-tunnel tidak punya shell. Key-nya tetap harus segera dihapus dari server."],
+["Container dihentikan dengan docker stop, lalu server di-reboot. Setelannya unless-stopped. Apa yang terjadi?",["Container tetap berhenti","Container menyala lagi sendiri","Container dan datanya terhapus"],0,"Docker menghormati penghentian yang disengaja. Nyalakan dengan docker compose up -d."],
+["Prosesnya masih hidup, tetapi aplikasinya macet. Apa yang dilakukan restart: unless-stopped?",["Menyalakannya ulang dalam dua detik","Tidak melakukan apa pun","Memindahkannya ke server lain"],1,"Docker hanya bertindak jika prosesnya mati."],
+["Apa yang terjadi pada log container jika Docker dibiarkan dengan setelan bawaan?",["Dihapus setiap malam","Dikirim ke penyedia server","Tumbuh terus sampai disk penuh"],2,"Bawaan Docker tidak merotasi log, jadi batasnya harus kita tulis."],
+["daemon.json sudah diubah dan Docker dimulai ulang. Mengapa log container lama masih besar?",["Setelan hanya berlaku untuk container baru","Batas log hanya berlaku untuk Caddy","Log lama harus dibaca dulu sampai habis"],0,"Buat ulang container dengan docker compose up -d --force-recreate."],
+["Perintah mana yang menghapus data pesanan?",["docker system df","docker compose down -v","docker compose restart"],1,"Pilihan -v ikut menghapus volume tempat PostgreSQL menyimpan datanya."],
+["Kapan fail2ban paling berguna?",["Saat login hanya memakai key","Saat tidak ada port yang terbuka","Saat server terpaksa menerima password"],2,"Dengan key, tebakan password sudah tidak diterima, jadi tambahannya kecil."],
+["Mengapa check-server.sh dijalankan dari laptop, bukan dari server?",["Port yang terbuka terlihat dari luar","Laptop punya prosesor lebih cepat","Skrip bash tidak bisa dijalankan di server"],0,"Port yang dibuka Docker, misalnya, tidak terlihat di ufw status."],
+["Apa isi catatan server yang baik untuk setiap langkah?",["Nama orang yang mengetiknya saja","Yang dikerjakan, dan cara memeriksanya","Password yang dipakai di langkah itu"],1,"Dengan cara memeriksa, orang lain tahu langkahnya berhasil tanpa bertanya."],
+["Ulangan pelajaran 1: File mana yang boleh dipasang di server?",["id_ed25519","rahasia.env milik laptop","id_ed25519.pub"],2,"File .pub ibarat gembok. Private key tidak pernah meninggalkan perangkatmu."],
+["Ulangan pelajaran 1: Apa arti chmod 600 pada sebuah file?",["Hanya pemilik yang boleh membaca dan mengubah","Semua orang boleh membaca","File itu bisa dijalankan sebagai program"],0,"Izin itu cocok untuk .env dan private key."],
+["Ulangan pelajaran 3: Record DNS mana yang mengarahkan nama ke alamat IPv4?",["CNAME","A","AAAA"],1,"AAAA untuk IPv6, sedangkan CNAME menunjuk ke nama lain."],
+["Ulangan pelajaran 3: Apa yang TIDAK dilindungi HTTPS?",["Isi formulir yang sedang dikirim","Cookie yang sedang dikirim ke server","Data yang sudah tersimpan di server"],2,"HTTPS melindungi perjalanan. Data di server dijaga dengan langkah di pelajaran ini."],
+["Ulangan pelajaran 10: Mengapa toko memakai satu server, bukan dua?",["Cukup untuk bebannya, dan muat di anggaran","Satu server tidak bisa mati","Docker hanya bisa berjalan di satu server"],0,"Mati sampai 4 jam sudah disetujui. Karena itu menyala ulang otomatis dan catatan menjadi penting."]
+]
+</script>
+</section>
+
+<section id="sumber"><h2>Sumber dan lanjutan</h2>
+<p>Baca <a href="https://ubuntu.com/server/docs/how-to/security/openssh-server/">Ubuntu Server, OpenSSH server</a>, lalu <a href="https://docs.docker.com/engine/network/packet-filtering-firewalls/">Docker, Packet filtering and firewalls</a>. Untuk HTTPS: <a href="https://caddyserver.com/docs/automatic-https">Caddy, Automatic HTTPS</a>. Ketiganya berbahasa Inggris.</p>
+<p>Langkah dan perintah pelajaran ini diringkas di <a href="../sheets/08-menyiapkan-server.html">Lembar Ringkasan 8: Menyiapkan server</a>.</p>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+<nav class="pager" aria-label="Pindah pelajaran">
+<a href="16-transaction-database.html"><span>Sebelumnya</span>16. Transaction database</a>
+<a href="18-rilis-dan-rollback.html"><span>Berikutnya</span>18. Rilis dan rollback</a>
+</nav>
+</div>
+</article>
+</body>
+</html>

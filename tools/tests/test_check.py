@@ -66,44 +66,44 @@ class Links(MiniSite):
         self.passes()
 
     def test_link_to_missing_page(self):
-        self.replace('lessons/03-index.html', 'https://developer.mozilla.org/', '99-hilang.html')
-        self.fails('lessons/03-index.html', '99-hilang.html')
+        self.replace('sudut-dapur/lessons/03-index.html', 'https://developer.mozilla.org/', '99-hilang.html')
+        self.fails('sudut-dapur/lessons/03-index.html', '99-hilang.html')
 
     def test_link_to_unwritten_lesson(self):
-        self.replace('lessons/03-index.html', 'https://developer.mozilla.org/', '02-git.html')
-        self.fails('lessons/03-index.html', '02-git.html')
+        self.replace('sudut-dapur/lessons/03-index.html', 'https://developer.mozilla.org/', '02-git.html')
+        self.fails('sudut-dapur/lessons/03-index.html', '02-git.html')
 
     def test_links_are_case_sensitive(self):
-        self.replace('lessons/03-index.html', 'href="01-terminal.html"', 'href="01-Terminal.html"')
-        self.fails('lessons/03-index.html', '01-Terminal.html')
+        self.replace('sudut-dapur/lessons/03-index.html', 'href="01-terminal.html"', 'href="01-Terminal.html"')
+        self.fails('sudut-dapur/lessons/03-index.html', '01-Terminal.html')
 
     def test_missing_anchor(self):
-        self.replace('lessons/03-index.html', 'https://developer.mozilla.org/', '01-terminal.html#k-hilang')
-        self.fails('lessons/03-index.html', '#k-hilang')
+        self.replace('sudut-dapur/lessons/03-index.html', 'https://developer.mozilla.org/', '01-terminal.html#k-hilang')
+        self.fails('sudut-dapur/lessons/03-index.html', '#k-hilang')
 
     def test_empty_link(self):
-        self.replace('lessons/03-index.html', 'https://developer.mozilla.org/', '#')
-        self.fails('lessons/03-index.html', 'tautan kosong')
+        self.replace('sudut-dapur/lessons/03-index.html', 'https://developer.mozilla.org/', '#')
+        self.fails('sudut-dapur/lessons/03-index.html', 'tautan kosong')
 
     def test_non_relative_link(self):
-        self.replace('lessons/03-index.html', 'https://developer.mozilla.org/', '/index.html')
-        self.fails('lessons/03-index.html', 'tidak relatif')
+        self.replace('sudut-dapur/lessons/03-index.html', 'https://developer.mozilla.org/', '/index.html')
+        self.fails('sudut-dapur/lessons/03-index.html', 'tidak relatif')
 
     def test_link_outside_site_folder(self):
-        self.replace('lessons/03-index.html', 'https://developer.mozilla.org/', '../../README.md')
-        self.fails('lessons/03-index.html', 'keluar dari folder situs')
+        self.replace('sudut-dapur/lessons/03-index.html', 'https://developer.mozilla.org/', '../../../README.md')
+        self.fails('sudut-dapur/lessons/03-index.html', 'keluar dari folder situs')
 
     def test_missing_download(self):
-        self.replace('lessons/03-index.html', 'https://developer.mozilla.org/', '../practice/index.zip')
-        self.fails('lessons/03-index.html', 'practice/index.zip')
+        self.replace('sudut-dapur/lessons/03-index.html', 'https://developer.mozilla.org/', '../practice/index.zip')
+        self.fails('sudut-dapur/lessons/03-index.html', 'practice/index.zip')
 
     def test_missing_image_in_srcset_and_poster(self):
-        for element in ('<img src="../assets/site.css" srcset="../assets/site.css, ../assets/hilang.png 2x" alt="">',
-                       '<video poster="../assets/hilang.png"></video>'):
+        for element in ('<img src="../../assets/site.css" srcset="../../assets/site.css, ../../assets/hilang.png 2x" alt="">',
+                       '<video poster="../../assets/hilang.png"></video>'):
             with self.subTest(element):
-                self.write('lessons/03-index.html', (TESTS_DIR / 'mini-site/lessons/03-index.html').read_text(encoding='utf-8')
+                self.write('sudut-dapur/lessons/03-index.html', (TESTS_DIR / 'mini-site/sudut-dapur/lessons/03-index.html').read_text(encoding='utf-8')
                            .replace('Penjelasan.', element))
-                self.fails('lessons/03-index.html', 'berkas yang tidak ada: ../assets/hilang.png')
+                self.fails('sudut-dapur/lessons/03-index.html', 'berkas yang tidak ada: ../../assets/hilang.png')
 
     def test_missing_image_in_stylesheet(self):
         self.write('assets/tambahan.css', '/* url(contoh.png) */ p { background: url("site.css"), url(data:image/png;base64,AA==) }')
@@ -112,316 +112,363 @@ class Links(MiniSite):
         self.fails('assets/tambahan.css', 'berkas yang tidak ada: gambar/hilang.png')
 
     def test_link_to_authors_computer(self):
-        original = (TESTS_DIR / 'mini-site/lessons/03-index.html').read_text(encoding='utf-8')
+        original = (TESTS_DIR / 'mini-site/sudut-dapur/lessons/03-index.html').read_text(encoding='utf-8')
         for url in ('http://localhost:8000/index.html', 'https://LOCALHOST/', 'http://127.0.0.1:8000/assets/site.css', 'localhost:8000'):
             for element in (f'<a href="{url}">x</a>', f'<img src="{url}" alt="">'):
                 with self.subTest(element):
-                    self.write('lessons/03-index.html', original.replace('Penjelasan.', element))
-                    self.fails('lessons/03-index.html', f'hanya ada di komputer sendiri: {url}')
+                    self.write('sudut-dapur/lessons/03-index.html', original.replace('Penjelasan.', element))
+                    self.fails('sudut-dapur/lessons/03-index.html', f'hanya ada di komputer sendiri: {url}')
 
     def test_localhost_address_in_stylesheet(self):
         self.write('assets/tambahan.css', 'p { background: url(http://localhost:8000/x.png) }')
         self.fails('assets/tambahan.css', 'hanya ada di komputer sendiri: http://localhost:8000/x.png')
 
     def test_localhost_address_may_be_discussed(self):
-        self.replace('lessons/03-index.html', 'Penjelasan.',
+        self.replace('sudut-dapur/lessons/03-index.html', 'Penjelasan.',
                    'Buka <code>http://localhost:3000</code>. <a href="https://localhost.example.com/">x</a> <pre>curl http://127.0.0.1:3000/</pre>')
-        self.replace('lessons/03-index.html', 'Benar begitu.', 'Buka http://localhost:3000.')
+        self.replace('sudut-dapur/lessons/03-index.html', 'Benar begitu.', 'Buka http://localhost:3000.')
         self.passes()
+
+
+class Courses(MiniSite):
+    """Daftar kursus di halaman depan, dan alamat lama dari sebelum ada beberapa kursus."""
+    def test_course_missing_from_list(self):
+        self.replace('index.html', 'id="sudut-dapur"', 'id="lain"')
+        self.fails('index.html', 'sudut-dapur')
+
+    def test_course_title_differs_from_syllabus(self):
+        self.replace('index.html', '>Sudut Dapur</a>', '>Toko</a>')
+        self.fails('index.html', 'Sudut Dapur')
+
+    def test_course_link(self):
+        self.replace('index.html', 'href="sudut-dapur/index.html"', 'href="sudut-dapur/lessons/03-index.html"')
+        self.fails('index.html', 'sudut-dapur/index.html')
+
+    def test_lesson_count(self):
+        self.replace('index.html', '6 pelajaran', '5 pelajaran')
+        self.fails('index.html', '6 pelajaran')
+
+    def test_course_heading(self):
+        self.replace('sudut-dapur/index.html', '<h1>Sudut Dapur</h1>', '<h1>Toko</h1>')
+        self.fails('sudut-dapur/index.html', 'h1')
+
+    def test_course_without_link_to_course_list(self):
+        self.replace('sudut-dapur/index.html', '<a href="../index.html">← Daftar kursus</a>', '')
+        self.fails('sudut-dapur/index.html', 'daftar kursus')
+
+    def test_lesson_outside_any_course(self):
+        self.write('kursus-lain/lessons/01-baru.html', '<p>x</p>')
+        self.fails('kursus-lain/lessons/01-baru.html', 'tidak ada di silabus')
+
+    def test_old_address_without_new_page(self):
+        self.write('lessons/99-hilang.html', '<p>x</p>')
+        self.fails('lessons/99-hilang.html', 'sudut-dapur/lessons/99-hilang.html')
+
+    def test_old_address_leads_to_another_page(self):
+        original = (self.site / 'lessons/03-index.html').read_text(encoding='utf-8')
+        new = '../sudut-dapur/lessons/03-index.html'
+        for old in (f'rel="canonical" href="{new}"', f'url={new}', f'<a href="{new}"'):
+            with self.subTest(old):
+                self.write('lessons/03-index.html', original.replace(old, old.replace('03-index', '01-terminal')))
+                self.fails('lessons/03-index.html', 'harus mengarahkan ke')
+
+    def test_old_address_without_redirect_script(self):
+        self.replace('lessons/03-index.html', '<script src="../assets/moved.js"></script>', '')
+        self.fails('lessons/03-index.html', 'assets/moved.js')
 
 
 class LessonList(MiniSite):
     def test_lesson_row_marked_unwritten_but_page_exists(self):
-        self.replace('index.html', '<a href="lessons/03-index.html">Index</a>',
+        self.replace('sudut-dapur/index.html', '<a href="lessons/03-index.html">Index</a>',
                    'Index <span class="unwritten">belum ditulis</span>')
-        self.fails('index.html', '"belum ditulis" padahal lessons/03-index.html sudah ada')
+        self.fails('sudut-dapur/index.html', '"belum ditulis" padahal lessons/03-index.html sudah ada')
 
     def test_sheet_row_marked_unwritten_but_page_exists(self):
-        self.replace('index.html', '<a href="sheets/01-perintah-linux.html">Perintah Linux</a>',
+        self.replace('sudut-dapur/index.html', '<a href="sheets/01-perintah-linux.html">Perintah Linux</a>',
                    'Perintah Linux <span class="unwritten">belum ditulis</span>')
-        self.fails('index.html', '"belum ditulis" padahal sheets/01-perintah-linux.html sudah ada')
+        self.fails('sudut-dapur/index.html', '"belum ditulis" padahal sheets/01-perintah-linux.html sudah ada')
 
     def test_reference_to_lesson_row_but_page_exists(self):
-        self.replace('lessons/03-index.html', 'href="01-terminal.html"', 'href="../index.html#p1"')
-        self.fails('lessons/03-index.html', 'arahkan ke lessons/01-terminal.html')
+        self.replace('sudut-dapur/lessons/03-index.html', 'href="01-terminal.html"', 'href="../index.html#p1"')
+        self.fails('sudut-dapur/lessons/03-index.html', 'arahkan ke lessons/01-terminal.html')
 
     def test_reference_to_sheet_row_but_page_exists(self):
-        self.replace('lessons/01-terminal.html', '../sheets/01-perintah-linux.html', '../index.html#l1')
-        self.fails('lessons/01-terminal.html', 'arahkan ke sheets/01-perintah-linux.html')
+        self.replace('sudut-dapur/lessons/01-terminal.html', '../sheets/01-perintah-linux.html', '../index.html#l1')
+        self.fails('sudut-dapur/lessons/01-terminal.html', 'arahkan ke sheets/01-perintah-linux.html')
 
     def test_unwritten_mark_missing(self):
-        self.replace('index.html', 'Git <span class="unwritten">belum ditulis</span>', 'Git')
-        self.fails('index.html', 'p2: tanda "belum ditulis" hilang')
+        self.replace('sudut-dapur/index.html', 'Git <span class="unwritten">belum ditulis</span>', 'Git')
+        self.fails('sudut-dapur/index.html', 'p2: tanda "belum ditulis" hilang')
 
     def test_title_differs_from_syllabus(self):
-        self.replace('index.html', '>Terminal</a>', '>Terminal Linux</a>')
-        self.fails('index.html', 'p1: judul')
+        self.replace('sudut-dapur/index.html', '>Terminal</a>', '>Terminal Linux</a>')
+        self.fails('sudut-dapur/index.html', 'p1: judul')
 
     def test_case_differs_from_syllabus(self):
-        self.replace('index.html', 'Katalog melambat', 'Katalog cepat')
-        self.fails('index.html', 'p3: keterangan')
+        self.replace('sudut-dapur/index.html', 'Katalog melambat', 'Katalog cepat')
+        self.fails('sudut-dapur/index.html', 'p3: keterangan')
 
     def test_lesson_missing_from_list(self):
-        self.replace('index.html', '<li id="p2">Git <span class="unwritten">belum ditulis</span></li>', '')
-        self.fails('index.html', 'Pelajaran Dasar: urutan')
+        self.replace('sudut-dapur/index.html', '<li id="p2">Git <span class="unwritten">belum ditulis</span></li>', '')
+        self.fails('sudut-dapur/index.html', 'Pelajaran Dasar: urutan')
 
     def test_all_rows_of_a_group_missing(self):
         for group in ('Babak 1: Toko kecil', 'Lembar Ringkasan'):
             with self.subTest(group):
-                content = (TESTS_DIR / 'mini-site/index.html').read_text(encoding='utf-8')
+                content = (TESTS_DIR / 'mini-site/sudut-dapur/index.html').read_text(encoding='utf-8')
                 start = content.index('<li id=', content.index(f'<h2>{group}</h2>'))
-                self.write('index.html', content[:start] + content[content.index('</ol>', start):])
-                self.fails('index.html', f'{group}: urutan')
+                self.write('sudut-dapur/index.html', content[:start] + content[content.index('</ol>', start):])
+                self.fails('sudut-dapur/index.html', f'{group}: urutan')
 
     def test_lesson_in_wrong_group(self):
-        self.replace('index.html', '<h2>Cerita Tambahan</h2>', '<h2>Babak 2: Toko ramai</h2>')
-        self.fails('index.html', 'kelompok')
+        self.replace('sudut-dapur/index.html', '<h2>Cerita Tambahan</h2>', '<h2>Babak 2: Toko ramai</h2>')
+        self.fails('sudut-dapur/index.html', 'kelompok')
 
     def test_wrong_displayed_number(self):
-        self.replace('index.html', '<ol start="3">', '<ol start="4">')
-        self.fails('index.html', 'Babak 1: Toko kecil: nomor')
+        self.replace('sudut-dapur/index.html', '<ol start="3">', '<ol start="4">')
+        self.fails('sudut-dapur/index.html', 'Babak 1: Toko kecil: nomor')
 
 
 class SyllabusRules(MiniSite):
     def test_file_name_not_in_syllabus(self):
-        self.write('lessons/02-belajar-git.html', '<p>x</p>')
-        self.fails('lessons/02-belajar-git.html', 'tidak ada di silabus')
+        self.write('sudut-dapur/lessons/02-belajar-git.html', '<p>x</p>')
+        self.fails('sudut-dapur/lessons/02-belajar-git.html', 'tidak ada di silabus')
 
     def test_number_and_act(self):
-        self.replace('lessons/03-index.html', 'Babak 1: Toko kecil · Pelajaran 3', 'Babak 2: Toko ramai · Pelajaran 3')
-        self.fails('lessons/03-index.html', 'Babak 1: Toko kecil · Pelajaran 3 · Peran Utama: Developer')
+        self.replace('sudut-dapur/lessons/03-index.html', 'Babak 1: Toko kecil · Pelajaran 3', 'Babak 2: Toko ramai · Pelajaran 3')
+        self.fails('sudut-dapur/lessons/03-index.html', 'Babak 1: Toko kecil · Pelajaran 3 · Peran Utama: Developer')
 
     def test_main_role(self):
-        self.replace('lessons/03-index.html', 'Peran Utama: Developer', 'Peran Utama: DevOps')
-        self.fails('lessons/03-index.html', 'Peran Utama: Developer')
+        self.replace('sudut-dapur/lessons/03-index.html', 'Peran Utama: Developer', 'Peran Utama: DevOps')
+        self.fails('sudut-dapur/lessons/03-index.html', 'Peran Utama: Developer')
 
     def test_page_heading(self):
-        self.replace('lessons/03-index.html', '<h1>Index:', '<h1>Cache:')
-        self.fails('lessons/03-index.html', 'h1')
+        self.replace('sudut-dapur/lessons/03-index.html', '<h1>Index:', '<h1>Cache:')
+        self.fails('sudut-dapur/lessons/03-index.html', 'h1')
 
     def test_tab_title(self):
-        self.replace('lessons/03-index.html', '<title>3. Index', '<title>4. Index')
-        self.fails('lessons/03-index.html', 'title')
+        self.replace('sudut-dapur/lessons/03-index.html', '<title>3. Index', '<title>4. Index')
+        self.fails('sudut-dapur/lessons/03-index.html', 'title')
 
     def test_missing_prerequisite(self):
-        self.replace('lessons/03-index.html', ', <a href="../index.html#p2">2. Git</a></p>', '</p>')
-        self.fails('lessons/03-index.html', 'Prasyarat')
+        self.replace('sudut-dapur/lessons/03-index.html', ', <a href="../index.html#p2">2. Git</a></p>', '</p>')
+        self.fails('sudut-dapur/lessons/03-index.html', 'Prasyarat')
 
     def test_extra_prerequisite(self):
-        self.replace('lessons/04-postmortem.html', '>3. Index</a></p>',
+        self.replace('sudut-dapur/lessons/04-postmortem.html', '>3. Index</a></p>',
                    '>3. Index</a>, <a href="01-terminal.html">1. Terminal</a></p>')
-        self.fails('lessons/04-postmortem.html', 'Prasyarat')
+        self.fails('sudut-dapur/lessons/04-postmortem.html', 'Prasyarat')
 
     def test_prerequisite_name_does_not_match_its_link(self):
-        self.replace('lessons/03-index.html', '>1. Terminal</a>', '>1. Docker</a>')
-        self.fails('lessons/03-index.html', 'Prasyarat')
+        self.replace('sudut-dapur/lessons/03-index.html', '>1. Terminal</a>', '>1. Docker</a>')
+        self.fails('sudut-dapur/lessons/03-index.html', 'Prasyarat')
 
     def test_previous_lesson(self):
-        self.replace('lessons/04-postmortem.html', '<a href="03-index.html"><span>Sebelumnya</span>3. Index</a>',
+        self.replace('sudut-dapur/lessons/04-postmortem.html', '<a href="03-index.html"><span>Sebelumnya</span>3. Index</a>',
                    '<a href="01-terminal.html"><span>Sebelumnya</span>1. Terminal</a>')
-        self.fails('lessons/04-postmortem.html', 'Sebelumnya')
+        self.fails('sudut-dapur/lessons/04-postmortem.html', 'Sebelumnya')
 
     def test_next_lesson(self):
-        self.replace('lessons/03-index.html', '<a href="04-postmortem.html"><span>Berikutnya</span>4. Postmortem</a>', '')
-        self.fails('lessons/03-index.html', 'Berikutnya')
+        self.replace('sudut-dapur/lessons/03-index.html', '<a href="04-postmortem.html"><span>Berikutnya</span>4. Postmortem</a>', '')
+        self.fails('sudut-dapur/lessons/03-index.html', 'Berikutnya')
 
     def test_source_lesson_of_sheet(self):
-        self.replace('sheets/01-perintah-linux.html', '../lessons/01-terminal.html">1. Terminal',
+        self.replace('sudut-dapur/sheets/01-perintah-linux.html', '../lessons/01-terminal.html">1. Terminal',
                    '../lessons/03-index.html">3. Index')
-        self.fails('sheets/01-perintah-linux.html', 'pelajaran asal')
+        self.fails('sudut-dapur/sheets/01-perintah-linux.html', 'pelajaran asal')
 
     def test_source_lesson_does_not_link_to_its_sheet(self):
-        self.replace('lessons/01-terminal.html', '../sheets/01-perintah-linux.html', 'https://example.com/')
-        self.fails('lessons/01-terminal.html', 'belum menautkan sheets/01-perintah-linux.html')
+        self.replace('sudut-dapur/lessons/01-terminal.html', '../sheets/01-perintah-linux.html', 'https://example.com/')
+        self.fails('sudut-dapur/lessons/01-terminal.html', 'belum menautkan sheets/01-perintah-linux.html')
 
 
 class ExtraStories(MiniSite):
     def test_main_story_lesson_links_to_extra_story(self):
-        self.replace('lessons/03-index.html', 'https://developer.mozilla.org/', '05-graphql.html')
-        self.fails('lessons/03-index.html', 'Cerita Tambahan')
+        self.replace('sudut-dapur/lessons/03-index.html', 'https://developer.mozilla.org/', '05-graphql.html')
+        self.fails('sudut-dapur/lessons/03-index.html', 'Cerita Tambahan')
 
     def test_last_main_story_lesson_links_to_extra_story_row(self):
-        self.replace('lessons/04-postmortem.html', 'https://developer.mozilla.org/', '../index.html#p6')
-        self.fails('lessons/04-postmortem.html', 'Cerita Tambahan')
+        self.replace('sudut-dapur/lessons/04-postmortem.html', 'https://developer.mozilla.org/', '../index.html#p6')
+        self.fails('sudut-dapur/lessons/04-postmortem.html', 'Cerita Tambahan')
 
     def test_main_story_sheet_links_to_extra_story_sheet(self):
-        self.replace('sheets/01-perintah-linux.html', '<td>Lihat pilihan', '<td><a href="../index.html#l2">Batas query</a> Lihat pilihan')
-        self.fails('sheets/01-perintah-linux.html', 'Cerita Tambahan')
+        self.replace('sudut-dapur/sheets/01-perintah-linux.html', '<td>Lihat pilihan', '<td><a href="../index.html#l2">Batas query</a> Lihat pilihan')
+        self.fails('sudut-dapur/sheets/01-perintah-linux.html', 'Cerita Tambahan')
 
 
 class UnlistedLessons(MiniSite):
     """Halaman yang tidak tampil di daftar, dan hanya ditemukan lewat alamat atau pencarian."""
     def test_page_not_announced_to_search_and_offline_copy(self):
-        self.replace('index.html', '<link rel="help" href="lessons/skimming.html" title="Skimming">', '')
-        self.fails('index.html', 'lessons/skimming.html')
+        self.replace('sudut-dapur/index.html', '<link rel="help" href="lessons/skimming.html" title="Skimming">', '')
+        self.fails('sudut-dapur/index.html', 'lessons/skimming.html')
 
     def test_title_shown_in_search_results(self):
-        self.replace('index.html', 'title="Skimming"', 'title="Membaca"')
-        self.fails('index.html', 'Skimming')
+        self.replace('sudut-dapur/index.html', 'title="Skimming"', 'title="Membaca"')
+        self.fails('sudut-dapur/index.html', 'Skimming')
 
     def test_page_shown_in_lesson_list(self):
-        self.replace('index.html', '</main>', '<p><a href="lessons/skimming.html">Skimming</a></p></main>')
-        self.fails('index.html', 'tidak boleh tampil')
+        self.replace('sudut-dapur/index.html', '</main>', '<p><a href="lessons/skimming.html">Skimming</a></p></main>')
+        self.fails('sudut-dapur/index.html', 'tidak boleh tampil')
 
     def test_page_replaces_last_lesson(self):
-        self.replace('lessons/skimming.html', '<body class="unlisted">', '<body>')
-        self.fails('lessons/skimming.html', 'unlisted')
+        self.replace('sudut-dapur/lessons/skimming.html', '<body class="unlisted">', '<body>')
+        self.fails('sudut-dapur/lessons/skimming.html', 'unlisted')
 
     def test_listed_lesson_is_not_remembered(self):
-        self.replace('lessons/03-index.html', '<body>', '<body class="unlisted">')
-        self.fails('lessons/03-index.html', 'unlisted')
+        self.replace('sudut-dapur/lessons/03-index.html', '<body>', '<body class="unlisted">')
+        self.fails('sudut-dapur/lessons/03-index.html', 'unlisted')
 
     def test_page_heading_and_tab_title(self):
-        self.replace('lessons/skimming.html', '<h1>Skimming', '<h1>Membaca')
-        self.fails('lessons/skimming.html', 'h1')
-        self.fails('lessons/skimming.html', 'title')
+        self.replace('sudut-dapur/lessons/skimming.html', '<h1>Skimming', '<h1>Membaca')
+        self.fails('sudut-dapur/lessons/skimming.html', 'h1')
+        self.fails('sudut-dapur/lessons/skimming.html', 'title')
 
     def test_required_sections_and_quiz(self):
-        self.replace('lessons/skimming.html', '<h2>Kasus</h2>', '<h2>Cerita</h2>')
-        self.fails('lessons/skimming.html', '"Kasus" tidak ada')
+        self.replace('sudut-dapur/lessons/skimming.html', '<h2>Kasus</h2>', '<h2>Cerita</h2>')
+        self.fails('sudut-dapur/lessons/skimming.html', '"Kasus" tidak ada')
 
     def test_main_story_links_to_unlisted_page(self):
-        self.replace('lessons/03-index.html', 'https://developer.mozilla.org/', 'skimming.html')
-        self.fails('lessons/03-index.html', 'Cerita Tambahan')
+        self.replace('sudut-dapur/lessons/03-index.html', 'https://developer.mozilla.org/', 'skimming.html')
+        self.fails('sudut-dapur/lessons/03-index.html', 'Cerita Tambahan')
 
     def test_page_not_written_yet(self):
-        (self.site / 'lessons/skimming.html').unlink()
-        self.replace('index.html', '<link rel="help" href="lessons/skimming.html" title="Skimming">', '')
+        (self.site / 'sudut-dapur/lessons/skimming.html').unlink()
+        self.replace('sudut-dapur/index.html', '<link rel="help" href="lessons/skimming.html" title="Skimming">', '')
         self.passes()
 
 
 class Sections(MiniSite):
     def test_required_sections_of_case_lesson(self):
-        self.replace('lessons/03-index.html', '<section id="pilihan"><h2>Pilihan yang tersedia</h2>',
+        self.replace('sudut-dapur/lessons/03-index.html', '<section id="pilihan"><h2>Pilihan yang tersedia</h2>',
                    '<section id="lain"><h2>Lain-lain</h2>')
-        self.fails('lessons/03-index.html', 'bagian "Pilihan yang tersedia"')
+        self.fails('sudut-dapur/lessons/03-index.html', 'bagian "Pilihan yang tersedia"')
 
     def test_required_sections_of_foundation_lesson(self):
-        self.replace('lessons/01-terminal.html', '<h2>Coba sendiri</h2>', '<h2>Coba yang termurah dulu</h2>')
-        self.fails('lessons/01-terminal.html', 'bagian "Coba sendiri"')
+        self.replace('sudut-dapur/lessons/01-terminal.html', '<h2>Coba sendiri</h2>', '<h2>Coba yang termurah dulu</h2>')
+        self.fails('sudut-dapur/lessons/01-terminal.html', 'bagian "Coba sendiri"')
 
     def test_required_sections_of_extra_story(self):
-        self.replace('lessons/05-graphql.html', '<h2>Kasus</h2>', '<h2>Tujuan</h2>')
-        self.fails('lessons/05-graphql.html', 'bagian "Kasus"')
+        self.replace('sudut-dapur/lessons/05-graphql.html', '<h2>Kasus</h2>', '<h2>Tujuan</h2>')
+        self.fails('sudut-dapur/lessons/05-graphql.html', 'bagian "Kasus"')
 
     def test_section_order(self):
-        self.replace('lessons/03-index.html', '<section id="kasus"><h2>Kasus</h2>', '<section id="kasus"><h2>Konsep</h2>')
-        self.replace('lessons/03-index.html', '<section id="konsep"><h2>Konsep</h2>', '<section id="konsep"><h2>Kasus</h2>')
-        self.fails('lessons/03-index.html', 'bagian')
+        self.replace('sudut-dapur/lessons/03-index.html', '<section id="kasus"><h2>Kasus</h2>', '<section id="kasus"><h2>Konsep</h2>')
+        self.replace('sudut-dapur/lessons/03-index.html', '<section id="konsep"><h2>Konsep</h2>', '<section id="konsep"><h2>Kasus</h2>')
+        self.fails('sudut-dapur/lessons/03-index.html', 'bagian')
 
     def test_empty_section(self):
-        self.replace('lessons/03-index.html', '<p>Penjelasan.</p>', '')
-        self.fails('lessons/03-index.html', 'bagian "Konsep" kosong')
+        self.replace('sudut-dapur/lessons/03-index.html', '<p>Penjelasan.</p>', '')
+        self.fails('sudut-dapur/lessons/03-index.html', 'bagian "Konsep" kosong')
 
     def test_extra_section_is_allowed(self):
-        self.replace('lessons/03-index.html', '<section id="kuis">',
+        self.replace('sudut-dapur/lessons/03-index.html', '<section id="kuis">',
                    '<section id="praktik"><h2>Praktik</h2><p>Jalankan.</p></section><section id="kuis">')
         self.passes()
 
     def test_foundation_lesson_has_no_case(self):
-        self.replace('lessons/01-terminal.html', '<section id="konsep">',
+        self.replace('sudut-dapur/lessons/01-terminal.html', '<section id="konsep">',
                    '<section id="kasus"><h2>Kasus</h2><p>x</p></section><section id="konsep">')
-        self.fails('lessons/01-terminal.html', 'Pelajaran Dasar tidak punya bagian "Kasus"')
+        self.fails('sudut-dapur/lessons/01-terminal.html', 'Pelajaran Dasar tidak punya bagian "Kasus"')
 
     def test_sheet_has_no_quiz(self):
-        self.replace('sheets/01-perintah-linux.html', '<h2>Mengelola file</h2>', '<h2>Kuis</h2>')
-        self.fails('sheets/01-perintah-linux.html', 'tidak punya bagian "Kuis"')
+        self.replace('sudut-dapur/sheets/01-perintah-linux.html', '<h2>Mengelola file</h2>', '<h2>Kuis</h2>')
+        self.fails('sudut-dapur/sheets/01-perintah-linux.html', 'tidak punya bagian "Kuis"')
 
     def test_sheet_without_sections(self):
-        path = self.site / 'sheets/01-perintah-linux.html'
+        path = self.site / 'sudut-dapur/sheets/01-perintah-linux.html'
         content = path.read_text(encoding='utf-8')
         path.write_text(content[:content.index('<section')] + content[content.rindex('</section>') + 10:], encoding='utf-8')
-        self.fails('sheets/01-perintah-linux.html', 'tidak punya bagian')
+        self.fails('sudut-dapur/sheets/01-perintah-linux.html', 'tidak punya bagian')
 
     def test_subsection_without_id_is_unreachable_from_contents(self):
-        self.replace('lessons/01-terminal.html', '<h3 id="k-folder">', '<h3>')
-        self.fails('lessons/01-terminal.html', 'Folder: tempat file')
+        self.replace('sudut-dapur/lessons/01-terminal.html', '<h3 id="k-folder">', '<h3>')
+        self.fails('sudut-dapur/lessons/01-terminal.html', 'Folder: tempat file')
 
     def test_duplicate_id(self):
-        self.replace('lessons/01-terminal.html', '<h3 id="k-tag">', '<h3 id="k-folder">')
-        self.fails('lessons/01-terminal.html', 'id kembar: k-folder')
+        self.replace('sudut-dapur/lessons/01-terminal.html', '<h3 id="k-tag">', '<h3 id="k-folder">')
+        self.fails('sudut-dapur/lessons/01-terminal.html', 'id kembar: k-folder')
 
     def test_unclosed_tag(self):
-        self.replace('lessons/03-index.html', 'Penjelasan.</p>', 'Penjelasan.')
-        self.fails('lessons/03-index.html', '<p> tidak ditutup')
+        self.replace('sudut-dapur/lessons/03-index.html', 'Penjelasan.</p>', 'Penjelasan.')
+        self.fails('sudut-dapur/lessons/03-index.html', '<p> tidak ditutup')
 
 
 class Quiz(MiniSite):
     def test_prerequisite_without_review_question(self):
-        self.replace('lessons/03-index.html', 'Ulangan pelajaran 2:', 'Ulangan pelajaran 1:')
-        self.fails('lessons/03-index.html', 'Ulangan pelajaran 2:')
+        self.replace('sudut-dapur/lessons/03-index.html', 'Ulangan pelajaran 2:', 'Ulangan pelajaran 1:')
+        self.fails('sudut-dapur/lessons/03-index.html', 'Ulangan pelajaran 2:')
 
     def test_review_question_without_text(self):
-        path = self.site / 'lessons/03-index.html'
+        path = self.site / 'sudut-dapur/lessons/03-index.html'
         content = re.sub(r'(Ulangan pelajaran 2:)[^"]*', r'\1 ', path.read_text(encoding='utf-8'))
         path.write_text(content, encoding='utf-8')
-        self.fails('lessons/03-index.html', 'belum ada soal "Ulangan pelajaran 2:')
+        self.fails('sudut-dapur/lessons/03-index.html', 'belum ada soal "Ulangan pelajaran 2:')
 
     def test_quiz_is_not_json(self):
-        self.replace('lessons/03-index.html', '"Benar begitu."],', '"Benar begitu.",')
-        self.fails('lessons/03-index.html', 'kuis bukan JSON')
+        self.replace('sudut-dapur/lessons/03-index.html', '"Benar begitu."],', '"Benar begitu.",')
+        self.fails('sudut-dapur/lessons/03-index.html', 'kuis bukan JSON')
 
     def test_correct_answer_outside_options(self):
-        self.replace('lessons/03-index.html', '["Ya","Tidak"],0', '["Ya","Tidak"],2')
-        self.fails('lessons/03-index.html', 'soal 1')
+        self.replace('sudut-dapur/lessons/03-index.html', '["Ya","Tidak"],0', '["Ya","Tidak"],2')
+        self.fails('sudut-dapur/lessons/03-index.html', 'soal 1')
 
     def test_question_without_explanation(self):
-        self.replace('lessons/03-index.html', '"Benar begitu."', '""')
-        self.fails('lessons/03-index.html', 'soal 1')
+        self.replace('sudut-dapur/lessons/03-index.html', '"Benar begitu."', '""')
+        self.fails('sudut-dapur/lessons/03-index.html', 'soal 1')
 
     def test_quiz_without_questions(self):
-        self.replace('lessons/01-terminal.html', '<script type="application/json">', '<script type="application/json">[]</script><script type="text/plain">')
-        self.fails('lessons/01-terminal.html', 'kuis tidak punya soal')
+        self.replace('sudut-dapur/lessons/01-terminal.html', '<script type="application/json">', '<script type="application/json">[]</script><script type="text/plain">')
+        self.fails('sudut-dapur/lessons/01-terminal.html', 'kuis tidak punya soal')
 
 
 class Contacts(MiniSite):
     def test_email_outside_example_com(self):
-        self.replace('lessons/03-index.html', 'Penjelasan.', 'Kirim ke wulan@sudutdapur.id.')
-        self.fails('lessons/03-index.html', 'wulan@sudutdapur.id')
+        self.replace('sudut-dapur/lessons/03-index.html', 'Penjelasan.', 'Kirim ke wulan@sudutdapur.id.')
+        self.fails('sudut-dapur/lessons/03-index.html', 'wulan@sudutdapur.id')
 
     def test_domain_that_only_resembles_example_com(self):
-        self.replace('lessons/03-index.html', 'Penjelasan.', 'Kirim ke wulan@example.com.id')
-        self.fails('lessons/03-index.html', 'wulan@example.com.id')
+        self.replace('sudut-dapur/lessons/03-index.html', 'Penjelasan.', 'Kirim ke wulan@example.com.id')
+        self.fails('sudut-dapur/lessons/03-index.html', 'wulan@example.com.id')
 
     def test_git_user_does_not_exempt_ordinary_email(self):
-        self.replace('lessons/03-index.html', 'Penjelasan.', 'Kirim ke git@gmail.com')
-        self.fails('lessons/03-index.html', 'git@gmail.com')
+        self.replace('sudut-dapur/lessons/03-index.html', 'Penjelasan.', 'Kirim ke git@gmail.com')
+        self.fails('sudut-dapur/lessons/03-index.html', 'git@gmail.com')
 
     def test_phone_number_that_may_be_real(self):
         for number in ('0812-3456-7890', '081234567890', '+62 812 3456 7890', '6281234567890', '(024) 555-1234', '0000-0000-12',
                       '0812–3456–7890', '+62 812–3456–7890', '(024) 555–1234', '0000–0000–12'):
             with self.subTest(number):
-                self.write('lessons/03-index.html', (TESTS_DIR / 'mini-site/lessons/03-index.html').read_text(encoding='utf-8')
+                self.write('sudut-dapur/lessons/03-index.html', (TESTS_DIR / 'mini-site/sudut-dapur/lessons/03-index.html').read_text(encoding='utf-8')
                            .replace('Penjelasan.', f'Hubungi {number}.'))
-                self.fails('lessons/03-index.html', number)
+                self.fails('sudut-dapur/lessons/03-index.html', number)
 
     def test_phone_number_in_link(self):
-        self.replace('lessons/03-index.html', 'https://developer.mozilla.org/', 'https://wa.me/6281234567890')
-        self.fails('lessons/03-index.html', 'nomor HP')
+        self.replace('sudut-dapur/lessons/03-index.html', 'https://developer.mozilla.org/', 'https://wa.me/6281234567890')
+        self.fails('sudut-dapur/lessons/03-index.html', 'nomor HP')
 
     def test_contacts_in_quiz_and_downloads(self):
-        self.replace('lessons/03-index.html', 'Benar begitu.', 'Tanya tika@contoh.id')
-        self.write('practice/index/data.sql', "INSERT INTO customers VALUES ('hendra@contoh.id');")
-        self.fails('lessons/03-index.html', 'tika@contoh.id')
-        self.fails('practice/index/data.sql', 'hendra@contoh.id')
+        self.replace('sudut-dapur/lessons/03-index.html', 'Benar begitu.', 'Tanya tika@contoh.id')
+        self.write('sudut-dapur/practice/index/data.sql', "INSERT INTO customers VALUES ('hendra@contoh.id');")
+        self.fails('sudut-dapur/lessons/03-index.html', 'tika@contoh.id')
+        self.fails('sudut-dapur/practice/index/data.sql', 'hendra@contoh.id')
 
     def test_contact_lookalikes_are_allowed(self):
-        self.replace('lessons/03-index.html', 'Penjelasan.',
+        self.replace('sudut-dapur/lessons/03-index.html', 'Penjelasan.',
                    'tika@example.com 0000-0000-0003 budi@203.0.113.10 git@github.com:contoh/toko.git ssh://git@gitlab.com/contoh/toko.git '
                    'import x from "@types/node"; redis@8.0.1 2030-12-01 08:12:33 Rp85.000 0.81234567891 500.000')
         self.passes()
 
 
 class PracticeDownloads(MiniSite):
-    ARCHIVE = 'practice/03-index.tar.gz'
+    ARCHIVE = 'sudut-dapur/practice/03-index.tar.gz'
     COMMAND = ('mkdir 03-index &amp;&amp; curl -fsSL <span class="site-address">ALAMAT-SITUS</span>'
-               '/practice/03-index.tar.gz | tar xz &amp;&amp; cd 03-index')
+               '/sudut-dapur/practice/03-index.tar.gz | tar xz &amp;&amp; cd 03-index')
     NOTE = '<noscript><p class="note">Ganti ALAMAT-SITUS dengan alamat situs ini.</p></noscript>'
 
     def setUp(self):
         super().setUp()
-        self.write('practice/03-index/README.txt', 'Mulai dari sini.\n')
-        self.write('practice/03-index/sql/data.sql', 'SELECT 1;\n')
+        self.write('sudut-dapur/practice/03-index/README.txt', 'Mulai dari sini.\n')
+        self.write('sudut-dapur/practice/03-index/sql/data.sql', 'SELECT 1;\n')
 
     def pack(self):
         code, output = run_command(self.site, tool='pack.py')
@@ -434,16 +481,16 @@ class PracticeDownloads(MiniSite):
 
     def test_archive_stale_after_folder_changes(self):
         def changed():
-            self.write('practice/03-index/sql/data.sql', 'SELECT 2;\n')
+            self.write('sudut-dapur/practice/03-index/sql/data.sql', 'SELECT 2;\n')
 
         def added():
-            self.write('practice/03-index/baru.txt', 'x')
+            self.write('sudut-dapur/practice/03-index/baru.txt', 'x')
 
         def removed():
-            (self.site / 'practice/03-index/README.txt').unlink()
+            (self.site / 'sudut-dapur/practice/03-index/README.txt').unlink()
 
         def made_executable():
-            (self.site / 'practice/03-index/sql/data.sql').chmod(0o755)
+            (self.site / 'sudut-dapur/practice/03-index/sql/data.sql').chmod(0o755)
 
         for change in (changed, added, removed, made_executable):
             with self.subTest(change.__name__):
@@ -456,8 +503,8 @@ class PracticeDownloads(MiniSite):
     def test_packing_again_gives_the_same_archive(self):
         self.pack()
         first = (self.site / self.ARCHIVE).read_bytes()
-        (self.site / 'practice/03-index/README.txt').touch()
-        self.write('practice/03-index/.DS_Store', 'x')
+        (self.site / 'sudut-dapur/practice/03-index/README.txt').touch()
+        self.write('sudut-dapur/practice/03-index/.DS_Store', 'x')
         self.pack()
         self.assertEqual((self.site / self.ARCHIVE).read_bytes(), first)
         self.passes()
@@ -474,7 +521,7 @@ class PracticeDownloads(MiniSite):
 
     def test_archive_without_folder(self):
         self.pack()
-        shutil.rmtree(self.site / 'practice/03-index')
+        shutil.rmtree(self.site / 'sudut-dapur/practice/03-index')
         self.fails(self.ARCHIVE, 'foldernya tidak ada')
 
     def test_broken_archive(self):
@@ -486,15 +533,15 @@ class PracticeDownloads(MiniSite):
                 self.fails(self.ARCHIVE, 'tidak bisa dibuka')
 
     def test_folder_name_unsafe_to_type(self):
-        self.write('practice/latihan index/README.txt', 'x')
+        self.write('sudut-dapur/practice/latihan index/README.txt', 'x')
         self.pack()
-        self.fails('practice/latihan index', 'NN-nama')
+        self.fails('sudut-dapur/practice/latihan index', 'NN-nama')
 
     def add_to_archive(self, name, content=b'x', **attributes):
         """Arsip buatan sendiri: satu isi tambahan di sebelah isi folder yang benar."""
         self.pack()
         with tarfile.open(self.site / self.ARCHIVE, 'w:gz') as archive:
-            archive.add(self.site / 'practice/03-index', '03-index')
+            archive.add(self.site / 'sudut-dapur/practice/03-index', '03-index')
             member = tarfile.TarInfo(name)
             member.size = len(content)
             for key, value in attributes.items():
@@ -517,8 +564,8 @@ class PracticeDownloads(MiniSite):
         self.fails(self.ARCHIVE + '/03-index/pelanggan.sql', '0812-3456-7890')
 
     def write_download(self, command, note=NOTE):
-        original = (TESTS_DIR / 'mini-site/lessons/03-index.html').read_text(encoding='utf-8')
-        self.write('lessons/03-index.html', original.replace('Penjelasan.</p>', f'Unduh:</p><pre>{command}\nls</pre>{note}'))
+        original = (TESTS_DIR / 'mini-site/sudut-dapur/lessons/03-index.html').read_text(encoding='utf-8')
+        self.write('sudut-dapur/lessons/03-index.html', original.replace('Penjelasan.</p>', f'Unduh:</p><pre>{command}\nls</pre>{note}'))
 
     def test_download_command(self):
         self.pack()
@@ -536,44 +583,44 @@ class PracticeDownloads(MiniSite):
                          ('<span class="site-address">ALAMAT-SITUS</span>', 'http://localhost:8000')):
             with self.subTest(new):
                 self.write_download(self.COMMAND.replace(old, new))
-                self.fails('lessons/03-index.html', 'perintah unduh harus')
+                self.fails('sudut-dapur/lessons/03-index.html', 'perintah unduh harus')
 
     def test_download_command_for_missing_practice(self):
         self.pack()
         self.write_download(self.COMMAND.replace('03-index', '04-hilang'))
-        self.fails('lessons/03-index.html', 'practice/04-hilang.tar.gz')
+        self.fails('sudut-dapur/lessons/03-index.html', 'practice/04-hilang.tar.gz')
 
     def test_download_command_without_explanation_when_script_is_off(self):
         self.pack()
         self.write_download(self.COMMAND, note='')
-        self.fails('lessons/03-index.html', 'noscript')
+        self.fails('sudut-dapur/lessons/03-index.html', 'noscript')
 
 
 class SharedAssets(MiniSite):
     def test_styles_copied_into_page(self):
-        self.replace('lessons/03-index.html', '</head>', '<style>p{color:red}</style></head>')
-        self.fails('lessons/03-index.html', '<style>')
+        self.replace('sudut-dapur/lessons/03-index.html', '</head>', '<style>p{color:red}</style></head>')
+        self.fails('sudut-dapur/lessons/03-index.html', '<style>')
 
     def test_script_copied_into_page(self):
-        self.replace('lessons/03-index.html', '</body>', '<script>alert(1)</script></body>')
-        self.fails('lessons/03-index.html', '<script>')
+        self.replace('sudut-dapur/lessons/03-index.html', '</body>', '<script>alert(1)</script></body>')
+        self.fails('sudut-dapur/lessons/03-index.html', '<script>')
 
     def test_shared_stylesheet_not_loaded(self):
-        self.replace('lessons/03-index.html', '<link rel="stylesheet" href="../assets/site.css">', '')
-        self.fails('lessons/03-index.html', 'assets/site.css')
+        self.replace('sudut-dapur/lessons/03-index.html', '<link rel="stylesheet" href="../../assets/site.css">', '')
+        self.fails('sudut-dapur/lessons/03-index.html', 'assets/site.css')
 
     def test_shared_script_not_loaded(self):
-        self.replace('sheets/01-perintah-linux.html', '<script src="../assets/site.js"></script>', '')
-        self.fails('sheets/01-perintah-linux.html', 'assets/site.js')
+        self.replace('sudut-dapur/sheets/01-perintah-linux.html', '<script src="../../assets/site.js"></script>', '')
+        self.fails('sudut-dapur/sheets/01-perintah-linux.html', 'assets/site.js')
 
     def test_third_party_asset(self):
-        self.replace('lessons/03-index.html', '</head>', '<link rel="stylesheet" href="https://fonts.example.com/x.css"></head>')
-        self.fails('lessons/03-index.html', 'pihak lain: https://fonts.example.com/x.css')
+        self.replace('sudut-dapur/lessons/03-index.html', '</head>', '<link rel="stylesheet" href="https://fonts.example.com/x.css"></head>')
+        self.fails('sudut-dapur/lessons/03-index.html', 'pihak lain: https://fonts.example.com/x.css')
 
     def test_third_party_asset_in_srcset(self):
-        self.replace('lessons/03-index.html', 'Penjelasan.',
-                   '<img src="../assets/site.css" srcset="../assets/site.css 1x, https://cdn.example.com/x.png 2x" alt="">')
-        self.fails('lessons/03-index.html', 'pihak lain: https://cdn.example.com/x.png')
+        self.replace('sudut-dapur/lessons/03-index.html', 'Penjelasan.',
+                   '<img src="../../assets/site.css" srcset="../../assets/site.css 1x, https://cdn.example.com/x.png 2x" alt="">')
+        self.fails('sudut-dapur/lessons/03-index.html', 'pihak lain: https://cdn.example.com/x.png')
 
     def test_third_party_asset_in_stylesheet(self):
         path = self.site / 'assets/site.css'
@@ -581,15 +628,15 @@ class SharedAssets(MiniSite):
         self.fails('assets/site.css', 'pihak lain: //fonts.example.com/x.css')
 
     def test_page_without_link_to_lesson_list(self):
-        path = self.site / 'lessons/03-index.html'
+        path = self.site / 'sudut-dapur/lessons/03-index.html'
         path.write_text(path.read_text(encoding='utf-8').replace('href="../index.html"', 'href="01-terminal.html"'), encoding='utf-8')
-        self.fails('lessons/03-index.html', 'daftar pelajaran')
+        self.fails('sudut-dapur/lessons/03-index.html', 'daftar pelajaran')
 
     def test_theme_button_and_contents_missing(self):
-        self.replace('lessons/03-index.html', 'id="tema"', 'id="warna"')
-        self.replace('lessons/03-index.html', '<ol id="toc"></ol>', '')
-        self.fails('lessons/03-index.html', 'id="tema"')
-        self.fails('lessons/03-index.html', 'id="toc"')
+        self.replace('sudut-dapur/lessons/03-index.html', 'id="tema"', 'id="warna"')
+        self.replace('sudut-dapur/lessons/03-index.html', '<ol id="toc"></ol>', '')
+        self.fails('sudut-dapur/lessons/03-index.html', 'id="tema"')
+        self.fails('sudut-dapur/lessons/03-index.html', 'id="toc"')
 
 
 class InstallableApp(MiniSite):

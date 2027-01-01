@@ -1,0 +1,925 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>53. OAuth dan login dengan Google: izin tanpa menyerahkan password</title>
+<link rel="stylesheet" href="../../assets/site.css">
+<script src="../../assets/site.js"></script>
+</head>
+<body>
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Cerita Tambahan · Pelajaran 53 · Peran Utama: Developer</div>
+<h1>OAuth dan login dengan Google: izin tanpa menyerahkan password</h1>
+<p class="meta">Buka lagi bila perlu: <a href="35-login-dan-session.html">35. Login dan session</a>, <a href="37-data-sensitif-pelanggan.html">37. Data sensitif pelanggan (mengulang alur)</a></p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="kasus"><h2>Kasus</h2>
+<p>Tahun ke-7, beberapa bulan setelah promo besar. Tiga kali sehari, staf gudang mengunduh daftar kirim dari halaman admin, lalu mengunggahnya ke situs mitra kurir. Pekerjaan itu memakan sekitar 90 menit sehari. Pesanan yang masuk sesudah unggahan terakhir harus menunggu besok.</p>
+<p>Pagi ini mitra kurir mengirim usul: "Kirimkan saja email dan password admin. Sistem kami akan login sendiri tiap lima menit dan mengambil pesanannya. Tolong matikan juga kode dua langkahnya, karena sistem kami tidak punya HP."</p>
+<p>Di akhir suratnya ada permintaan kedua. Mitra itu juga punya aplikasi HP bernama Lacak Paket, dan Wulan termasuk penggunanya. Mereka ingin Wulan bisa mengetik password Sudut Dapur di aplikasi itu, agar pesanannya ikut tampil.</p>
+<ul class="talk">
+<li><b>Dimas</b><span>Buatkan akun admin baru khusus untuk mereka. Sore ini selesai.</span></li>
+<li><b>Sari</b><span>Masalah sebenarnya apa? Mereka butuh alamat paket yang mereka antar, bukan halaman admin kita.</span></li>
+<li><b>Bayu</b><span>Kalau server mereka yang dibobol, apa saja yang ikut terbuka di tempat kita?</span></li>
+<li><b>Bu Ratna</b><span>Berapa biayanya? Dan kalau kerja samanya putus, bagaimana saya mengusir mereka hari itu juga?</span></li>
+</ul>
+<p>Ada satu pekerjaan lagi yang sudah lama menunggu di papan: tombol "Masuk dengan Google" untuk pelanggan. Dimas menyebutnya "OAuth juga". Itu benar, tetapi arahnya terbalik. Di pelajaran ini kamu mengerjakan ketiganya.</p>
+</section>
+
+<section id="pilihan"><h2>Pilihan yang tersedia</h2>
+<p>Ini cara yang biasa dipakai agar aplikasi pihak lain bisa membaca data kita, diurutkan kira-kira dari yang paling sedikit pekerjaannya. Baris hijau adalah pilihan ideal untuk kasus ini.</p>
+<div class="scroll"><table>
+<tr><th>Pilihan</th><th>Alasan dipilih</th><th>Konsekuensi</th><th>Di kasus ini</th></tr>
+<tr><td><b>Berbagi password admin</b></td><td>Tidak ada kode yang ditulis di pihak kita</td><td>Mitra bisa melakukan semua yang bisa dilakukan pemilik akun. Catatan akses menyebut nama yang salah. Mencabutnya berarti mengganti password orang lain.</td><td>Ditolak, untuk admin maupun untuk Wulan</td></tr>
+<tr><td><b>Mengirim file pesanan harian</b></td><td>Paling sederhana, dan sering cukup untuk data yang jarang berubah</td><td>Datanya basi begitu dikirim. File berisi alamat bisa diteruskan ke siapa saja.</td><td>Yang dipakai sekarang; terlambat sampai besok</td></tr>
+<tr><td><b>API key per mitra</b></td><td>Mudah dibuat, bisa dibatasi, dan bisa dicabut satu per satu</td><td>Kuncinya ikut di setiap permintaan dan biasanya berlaku tanpa batas waktu. Tidak bisa mewakili Wulan.</td><td>Cukup untuk sistem kurir saja, tidak cukup untuk Lacak Paket</td></tr>
+<tr class="ideal"><td><b>OAuth dengan scope terbatas: client credentials untuk sistem kurir, authorization code dengan PKCE bila mewakili pengguna</b></td><td>Satu cara untuk kedua permintaan. Izinnya sempit, berumur pendek, dan bisa dicabut tanpa mengganti password siapa pun.</td><td>Ada bagian baru yang harus dirawat: pendaftaran aplikasi, halaman izin, dan token. Kesalahan kecil di sini berbahaya, jadi pakai library.</td><td><b>Pilihan ideal</b></td></tr>
+<tr><td><b>Webhook ke mitra</b></td><td>Kabar sampai dalam hitungan detik, tanpa mitra bertanya terus</td><td>Kita harus menandatangani, mengulang yang gagal, dan menjaga alamat mitra. Datanya tetap perlu dijaga.</td><td>Mungkin nanti, sebagai pelengkap: kabarnya lewat webhook, alamatnya tetap diambil lewat OAuth</td></tr>
+</table></div>
+<p>Untuk memilih, ajukan empat pertanyaan:</p>
+<ol>
+<li><b>Siapa yang diwakili aplikasi itu?</b> Jika dirinya sendiri, seperti sistem kurir, cukup izin antarsistem. Jika seorang pengguna, orang itu harus ditanya.</li>
+<li><b>Bagian terkecil apa yang dibutuhkan?</b> Tulis datanya, bukan nama halamannya.</li>
+<li><b>Apa yang terjadi jika kuncinya bocor?</b> Hitung berapa lama kunci itu masih berlaku, dan data siapa yang terbuka.</li>
+<li><b>Bisakah satu mitra dicabut tanpa mengganggu yang lain?</b></li>
+</ol>
+</section>
+
+<section id="coba"><h2>Coba yang termurah dulu</h2>
+<p>Yang termurah adalah memberi password. Sebelum menolaknya, kamu mendaftar apa saja yang harus diserahkan. Halaman admin hanya terbuka lewat <a href="17-menyiapkan-server.html#k-admin">SSH tunnel</a>, dan akun staf wajib dua langkah. Jadi mitra tidak hanya butuh password:</p>
+<div class="scroll"><table>
+<tr><th>Yang diserahkan</th><th>Akibatnya</th></tr>
+<tr><td>SSH key ke server</td><td>Pihak luar punya jalan masuk ke mesin produksi</td></tr>
+<tr><td>Rahasia dua langkah, atau dua langkahnya dimatikan</td><td>Password saja sudah cukup untuk masuk</td></tr>
+<tr><td>Password akun pemilik</td><td>Data latihan memuat 250.000 pesanan. Kontak di balik pesanan mana pun bisa dibuka dengan mengisi alasan, padahal pagi ini mitra hanya mengantar tiga paket.</td></tr>
+</table></div>
+<p>Usul Dimas, akun admin khusus, memperbaiki satu hal: akunnya bisa ditutup tanpa mengganggu Bu Ratna. Dua baris pertama tetap berlaku.</p>
+<p>Pilihan murah berikutnya adalah <b>API key</b>: satu teks acak yang dikirim mitra di setiap permintaan. Kamu membuatnya dalam 15 baris. Kuncinya disimpan sebagai hash, dan izinnya hanya membaca paket:</p>
+<pre>export async function requireKey(request: IncomingMessage, scope: string) {
+  const key = String(request.headers["x-api-key"] ?? "");
+  const found = await pool.query&lt;{ client_id: string }&gt;(
+    `SELECT client_id FROM partner_keys
+     WHERE key_hash = $1 AND $2 = ANY (scopes)`, [sha256(key), scope]);
+  if (!found.rows[0]) {
+    throw new ApiError(401, "invalid_key", "Kunci tidak dikenal");
+  }
+  return { clientId: found.rows[0].client_id, customerId: null };
+}</pre>
+<p>Hasilnya bagus. Tanpa SSH, tanpa akun admin, dan mitra hanya melihat paketnya sendiri. Untuk <b>satu</b> sistem kurir, kamu bisa berhenti di sini. Dua percobaan menunjukkan batasnya:</p>
+<div class="scroll"><table>
+<tr><th>Percobaan</th><th>API key</th></tr>
+<tr><td>Kunci yang dibuat 365 hari lalu disalin dari log mitra, lalu dipakai</td><td>Diterima, dan akan terus diterima sampai ada yang sadar</td></tr>
+<tr><td>Lacak Paket memakai kunci yang sama untuk Wulan</td><td>Kuncinya harus ditanam di aplikasi HP. Siapa pun yang membongkar aplikasi itu mendapat kuncinya.</td></tr>
+<tr><td>Wulan ingin mencabut izinnya</td><td>Tidak bisa. Kunci itu milik mitra, dan toko tidak pernah bertanya kepada Wulan.</td></tr>
+</table></div>
+<p>Baris pertama bisa ditambal dengan masa berlaku. Dua baris terakhir tidak bisa. Karena Lacak Paket tetap harus dilayani, kamu memilih satu cara yang menangani keduanya.</p>
+<div class="quote"><b>Sari <span>System Analyst</span></b>API key tidak salah. Kalau permintaannya hanya nomor satu, saya akan berhenti di situ dan menambahkan tanggal kedaluwarsa. Yang membuat kita pindah adalah Wulan: izinnya harus datang dari Wulan sendiri.</div>
+</section>
+
+<section id="konsep"><h2>Konsep: OAuth dan OpenID Connect</h2>
+<p>Bayangkan hotel. Petugas kebersihan mendapat kartu yang membuka lantai tiga, dari pukul delapan sampai pukul empat. Kartu itu tidak membuka brankas, mati sendiri sore nanti, dan bisa dimatikan lebih cepat dari meja depan. Tidak ada yang menyerahkan kunci induk. <b>OAuth</b> adalah cara baku untuk membuat kartu seperti itu bagi aplikasi.</p>
+<p>Kode di bagian ini memakai <a href="07-sql-dasar-dengan-postgresql.html">data latihan</a>, serta <code>requireCustomer</code> dan tabel <code>sessions</code> dari <a href="35-login-dan-session.html">pelajaran 35</a>. Bagian yang hanya merangkai server tidak ditampilkan. Di aplikasi toko, semua urusan mitra menjadi satu modul baru, <code>src/partners</code>, dengan aturan dari <a href="41-modular-monolith.html">Modular monolith</a>.</p>
+<p class="note"><b>Tentang ujinya</b>: semua kode di halaman ini kami jalankan di satu laptop, termasuk alur lengkapnya di Chrome. Kami <b>tidak</b> memakai akun atau proyek Google sungguhan. Penggantinya adalah server tiruan di <code>http://localhost:4000</code> yang mengikuti aturan yang sama. Bagian yang hanya ada di konsol Google ditandai.</p>
+
+<h3 id="k-arah">Dua arah: memberi akses, atau meminjam login</h3>
+<p>Kata "OAuth" dipakai untuk dua pekerjaan yang berlawanan. Pisahkan sejak awal, karena yang harus kamu jaga juga berbeda:</p>
+<div class="scroll"><table>
+<tr><th></th><th>Mitra kurir</th><th>Masuk dengan Google</th></tr>
+<tr><td>Siapa yang punya data?</td><td>Toko</td><td>Google</td></tr>
+<tr><td>Siapa yang meminta?</td><td>Sistem kurir dan Lacak Paket</td><td>Toko</td></tr>
+<tr><td>Yang diterima peminta</td><td>Izin membaca paket atau pesanan</td><td>Bukti siapa orangnya</td></tr>
+<tr><td>Tugas toko</td><td>Memberi izin sekecil mungkin</td><td>Memeriksa bukti sebelum percaya</td></tr>
+<tr><td>Dibahas di</td><td>Bagian "Empat pihak" sampai "Penyimpanan token"</td><td>Bagian "OAuth dibanding OpenID Connect" sampai "Menghubungkan akun"</td></tr>
+</table></div>
+
+<h3 id="k-password">Mengapa password tidak dibagikan?</h3>
+<p>Standar OAuth sendiri dibuka dengan alasan ini. Kalau aplikasi lain memegang passwordmu:</p>
+<ul>
+<li><b>Passwordnya harus disimpan apa adanya.</b> Aplikasi itu perlu mengetiknya lagi nanti, jadi hash tidak cukup. Kebocoran di tempat mereka menjadi kebocoran di tempat kita.</li>
+<li><b>Izinnya tidak bisa dipilih.</b> Password membuka semuanya: membaca, mengubah, menghapus, dan mengganti password itu sendiri.</li>
+<li><b>Tidak bisa dicabut satu per satu.</b> Mengganti password mengeluarkan semua aplikasi sekaligus, termasuk pemiliknya.</li>
+<li><b>Jejaknya salah.</b> <a href="37-data-sensitif-pelanggan.html#k-catat">Catatan akses</a> akan menulis "Bu Ratna membuka data pelanggan 31187", padahal yang membukanya mesin mitra.</li>
+<li><b>Dua langkah harus dimatikan.</b> Perlindungan terkuat dilepas demi kemudahan pihak lain.</li>
+</ul>
+<p>Untuk Wulan ada satu bahaya lagi. Kalau orang terbiasa mengetik password toko di aplikasi lain, aplikasi palsu tinggal meniru layarnya. Aturan yang mudah diingat: <b>password toko hanya diketik di alamat toko</b>.</p>
+
+<h3 id="k-pihak">Empat pihak dalam OAuth</h3>
+<p>Setiap alur OAuth punya empat peran. Istilah Inggrisnya muncul di semua dokumentasi, jadi hafalkan pasangannya:</p>
+<div class="scroll"><table>
+<tr><th>Peran</th><th>Tugasnya</th><th>Lacak Paket</th><th>Sistem kurir</th></tr>
+<tr><td><b>Resource owner</b></td><td>Pemilik data yang memberi izin</td><td>Wulan</td><td>Toko, lewat kontrak kerja sama</td></tr>
+<tr><td><b>Client</b></td><td>Aplikasi yang meminta izin</td><td>Aplikasi HP Lacak Paket</td><td>Server mitra kurir</td></tr>
+<tr><td><b>Authorization server</b></td><td>Memeriksa orang dan aplikasi, lalu menerbitkan token</td><td colspan="2">Toko, di <code>/oauth/...</code></td></tr>
+<tr><td><b>Resource server</b></td><td>Menyimpan data, dan memeriksa token di setiap permintaan</td><td colspan="2">API toko, di <code>/partner/...</code></td></tr>
+</table></div>
+<p>"Client" di sini berarti <b>aplikasi</b>, bukan orang. Dua peran terakhir boleh berada di satu program, seperti di toko. Di perusahaan besar keduanya sering terpisah.</p>
+<p>Ada dua jenis client, dan pembedanya hanya satu pertanyaan: bisakah aplikasi ini menjaga rahasia?</p>
+<ul>
+<li><b>Confidential client</b>: berjalan di server, jadi punya <b>client secret</b>, semacam password untuk aplikasi. Contohnya sistem kurir.</li>
+<li><b>Public client</b>: berjalan di HP atau browser orang lain. Isinya bisa dibongkar, jadi jangan diberi rahasia. Contohnya Lacak Paket.</li>
+</ul>
+
+<h3 id="k-scope">Scope: izin ditulis sekecil mungkin</h3>
+<p><b>Scope</b> adalah nama satu izin. Aplikasi menyebut scope yang diminta, dan token hanya membawa scope yang diberikan. Sari menulisnya dari pekerjaan mitra, bukan dari nama tabel:</p>
+<div class="scroll"><table>
+<tr><th>Scope</th><th>Boleh apa</th><th>Untuk</th></tr>
+<tr><td><code>shipments:read</code></td><td>Membaca nomor pesanan, nama, HP, dan alamat paket yang siap diambil</td><td>Sistem kurir</td></tr>
+<tr><td><code>shipments:write</code></td><td>Menandai paket diambil atau sudah diterima</td><td>Sistem kurir</td></tr>
+<tr><td><code>my-orders:read</code></td><td>Membaca nomor dan status 20 pesanan terakhir milik orang yang memberi izin</td><td>Lacak Paket</td></tr>
+</table></div>
+<p>Yang tidak ada juga penting: tidak ada scope untuk total belanja, email, atau daftar pelanggan. Hindari scope seperti <code>orders:all</code> atau <code>admin</code>. Mitra akan memintanya "untuk jaga-jaga", dan sejak itu bocornya satu token berarti bocornya semua.</p>
+<h4>Bahaya: scope saja belum cukup</h4>
+<p>Scope menjawab "boleh melakukan apa", bukan "terhadap data yang mana". Kalau API hanya memeriksa <code>shipments:read</code>, kurir A bisa membaca paket kurir B. Itu kesalahan yang sama dengan <a href="36-keamanan-dasar-aplikasi.html#k-idor">IDOR</a>. Jadi setiap query tetap menyaring menurut pemilik token. Dalam uji kami, kurir pertama mengubah paket 249009 milik kurir lain, dan jawabannya <code>404</code>.</p>
+
+<h3 id="k-daftar">Mendaftarkan aplikasi: siapa yang boleh meminta?</h3>
+<p>Authorization server hanya melayani aplikasi yang dikenalnya. Setiap aplikasi didaftarkan sekali, dengan izin paling banyak yang boleh dimintanya. Ini <code>db/partners.sql</code>:</p>
+<pre>-- Aplikasi luar yang terdaftar. Satu mitra boleh punya beberapa.
+CREATE TABLE oauth_clients (
+  id text PRIMARY KEY,
+  name text NOT NULL,
+  secret_hash text,   -- NULL: tidak bisa menjaga rahasia
+  grant_types text[] NOT NULL,
+  scopes text[] NOT NULL,
+  redirect_uris text[] NOT NULL DEFAULT '{}',
+  is_active boolean NOT NULL DEFAULT true,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- Isi milik library: code, token, dan persetujuan.
+CREATE TABLE oauth_records (
+  kind text NOT NULL,
+  id_hash bytea NOT NULL,   -- bukan tokennya
+  payload jsonb NOT NULL,
+  client_id text,
+  customer_id integer,
+  grant_hash bytea,
+  expires_at timestamptz,
+  used_at timestamptz,
+  PRIMARY KEY (kind, id_hash)
+);
+CREATE INDEX oauth_records_grant_idx ON oauth_records (grant_hash);
+CREATE INDEX oauth_records_customer_idx
+  ON oauth_records (customer_id, client_id);
+CREATE INDEX oauth_records_expires_idx ON oauth_records (expires_at);
+
+-- Paket yang diserahkan ke satu mitra kurir.
+CREATE TABLE shipments (
+  order_id bigint PRIMARY KEY REFERENCES orders (id),
+  courier_id text NOT NULL REFERENCES oauth_clients (id),
+  -- Naik setiap paket siap, tidak mengikuti nomor pesanan.
+  ready_no bigint GENERATED ALWAYS AS IDENTITY,
+  status text NOT NULL DEFAULT 'ready'
+    CHECK (status IN ('ready', 'picked_up', 'delivered')),
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX shipments_courier_idx
+  ON shipments (courier_id, status, ready_no);
+
+-- Catatan akses: pembukanya staf atau aplikasi, tidak keduanya.
+ALTER TABLE customer_access_log
+  ALTER COLUMN staff_id DROP NOT NULL,
+  ADD COLUMN client_id text REFERENCES oauth_clients (id),
+  ADD CHECK (num_nonnulls(staff_id, client_id) = 1);
+
+GRANT DELETE ON oauth_records TO shop_app;</pre>
+<ul>
+<li><b><code>secret_hash</code></b> menyimpan hash dari client secret, bukan rahasianya. SHA-256 cukup, karena rahasianya acak 32 byte. Alasannya sama dengan ID session di <a href="35-login-dan-session.html#k-session">pelajaran 35</a>.</li>
+<li><b><code>oauth_records</code></b> menyimpan token dan persetujuan. Isinya diurus library, dan kuncinya juga hash.</li>
+<li><b><code>shipments</code></b> menjawab "paket ini milik kurir yang mana". Barisnya ditambahkan modul Gudang saat paket selesai dibungkus. Statusnya milik kurir, terpisah dari status pesanan. Nomor resi tetap dicatat <code>handOver</code> di <a href="44-pemisahan-layanan.html#k-cara">pelajaran 44</a>. Tabel di halaman ini ditulis tanpa nama skema, karena data latihan belum memakai skema per modul dari <a href="41-modular-monolith.html#k-skema">pelajaran 41</a>.</li>
+<li><b><code>client_id</code> di catatan akses</b> membuat pertanyaan "siapa yang membuka data ini?" tetap terjawab saat pembukanya sebuah mesin.</li>
+</ul>
+<p>Lalu kedua aplikasi mitra didaftarkan:</p>
+<pre>INSERT INTO oauth_clients
+  (id, name, secret_hash, grant_types, scopes) VALUES
+  ('kurir-sistem', 'Sistem mitra kurir', '9f2c...',
+   '{client_credentials}', '{shipments:read,shipments:write}');
+
+INSERT INTO oauth_clients
+  (id, name, grant_types, scopes, redirect_uris) VALUES
+  ('lacak-paket', 'Lacak Paket',
+   '{authorization_code,refresh_token}', '{my-orders:read}',
+   '{https://lacak.example.com/oauth/callback}');</pre>
+<p>Satu mitra mendapat dua pendaftaran, karena dua aplikasinya punya izin dan risiko yang berbeda. Buat rahasianya di laptopmu, kirim sekali lewat pengelola password bersama, dan jangan lewat chat atau email.</p>
+<p>Mitra ini memproses data pembeli atas perintah toko. Menurut UU 27/2022 Pasal 51, pemrosesan seperti itu tetap tanggung jawab toko. Jadi kontraknya menyebut data apa yang diterima, untuk apa, berapa lama disimpan, dan secepat apa mitra harus melapor kalau bocor.</p>
+
+<h3 id="k-server">Authorization server: pakai library, isi bagianmu</h3>
+<p>Alur OAuth terlihat pendek, tetapi aturannya panjang: token sekali pakai, perbandingan alamat, urutan pemeriksaan, dan bentuk error. Kami memakai <code>oidc-provider</code>, library Node.js yang lulus uji sertifikasi OpenID. Toko hanya mengisi tiga hal: aturannya, tempat simpannya, dan halaman izinnya. Ini <code>src/partners/oauth.ts</code>:</p>
+<pre>const MINUTE = 60;
+const DAY = 24 * 60 * MINUTE;
+
+export const oauth = new Provider(process.env.SITE_URL!, {
+  adapter: OauthStore,
+  scopes: ["shipments:read", "shipments:write", "my-orders:read"],
+  responseTypes: ["code"],
+  features: {
+    devInteractions: { enabled: false },
+    clientCredentials: { enabled: true },
+    revocation: { enabled: true },
+    pushedAuthorizationRequests: { enabled: false },
+    userinfo: { enabled: false },
+  },
+  routes: {
+    authorization: "/oauth/authorize",
+    token: "/oauth/token",
+    revocation: "/oauth/revoke",
+    jwks: "/oauth/jwks",
+    end_session: "/oauth/logout",
+  },
+  pkce: { required: () =&gt; true },
+  ttl: {
+    AuthorizationCode: MINUTE,
+    AccessToken: 10 * MINUTE,
+    ClientCredentials: 10 * MINUTE,
+    RefreshToken: 30 * DAY,
+    Grant: 90 * DAY,
+    Interaction: 10 * MINUTE,
+    Session: 10 * MINUTE,
+  },
+  issueRefreshToken: async (_ctx, client) =&gt;
+    client.grantTypeAllowed("refresh_token"),
+  expiresWithSession: async () =&gt; false,
+  // Persetujuan selalu ditanyakan, tidak diingat diam-diam.
+  loadExistingGrant: async (ctx) =&gt; {
+    const grantId = ctx.oidc.result?.consent?.grantId;
+    return grantId ? ctx.oidc.provider.Grant.find(grantId) : undefined;
+  },
+  interactions: { url: (_ctx, { uid }) =&gt; `/oauth/consent/${uid}` },
+  findAccount: async (_ctx, id) =&gt;
+    ({ accountId: id, claims: async () =&gt; ({ sub: id }) }),
+  cookies: { keys: [process.env.OAUTH_COOKIE_KEY!] },
+  jwks: JSON.parse(process.env.OAUTH_JWKS!),
+});
+oauth.proxy = true; // HTTPS diurus server depan
+
+// Database hanya menyimpan hash dari client secret.
+oauth.Client.prototype.compareClientSecret =
+  async function (secret: string) {
+    return timingSafeEqual(
+      sha256(secret), Buffer.from(this.clientSecret!, "hex"));
+  };</pre>
+<div class="scroll"><table>
+<tr><th>Baris</th><th>Alasannya</th></tr>
+<tr><td><code>responseTypes: ["code"]</code></td><td>Hanya alur dengan code. Alur lama yang menaruh token di alamat ikut tertutup.</td></tr>
+<tr><td><code>pkce.required</code></td><td>PKCE wajib untuk semua, bukan hanya untuk aplikasi HP</td></tr>
+<tr><td><code>ttl</code></td><td>Code satu menit, access token sepuluh menit, refresh token 30 hari. Setelah 90 hari, persetujuan ditanyakan lagi.</td></tr>
+<tr><td><code>loadExistingGrant</code></td><td>Persetujuan selalu ditanyakan. Tanpa ini, library boleh memakai persetujuan lama tanpa menampilkan apa pun.</td></tr>
+<tr><td><code>oauth.proxy</code></td><td>Aplikasi ada di belakang server depan, jadi alamat <code>https</code> dibaca dari header yang ditulis server depan</td></tr>
+<tr><td><code>OAUTH_COOKIE_KEY</code>, <code>OAUTH_JWKS</code></td><td>Kunci acak milik toko, dari <code>.env</code>. Tanpa <code>jwks</code>, library memakai kunci contoh yang diketahui semua orang, lalu menulis peringatan di log.</td></tr>
+</table></div>
+<p>Server utama meneruskan alamat <code>/oauth/...</code> dan <code>/.well-known/openid-configuration</code> ke <code>oauth.callback()</code>. Alamat terakhir itu disebut dokumen <b>discovery</b>: daftar alamat dan kemampuan server, agar library di pihak mitra bisa mengatur dirinya sendiri.</p>
+<p>Tempat simpannya sebuah class dengan beberapa fungsi kecil, <code>src/partners/oauth-store.ts</code>. Bagian pentingnya:</p>
+<pre>const hash = (id: string | undefined) =&gt; id ? sha256(id) : null;
+
+export class OauthStore implements Adapter {
+  kind: string;
+  constructor(kind: string) { this.kind = kind; }
+
+  async upsert(id: string, payload: AdapterPayload, seconds: number) {
+    const { jti, ...rest } = payload; // jti adalah tokennya sendiri
+    await pool.query(
+      `INSERT INTO oauth_records (kind, id_hash, payload, client_id,
+         customer_id, grant_hash, expires_at)
+       VALUES ($1, $2, $3, $4, $5, $6, now() + make_interval(secs =&gt; $7))
+       ON CONFLICT (kind, id_hash) DO UPDATE
+       SET payload = EXCLUDED.payload, expires_at = EXCLUDED.expires_at`,
+      [this.kind, hash(id), rest, payload.clientId, payload.accountId,
+        hash(this.kind === "Grant" ? id : payload.grantId), seconds]);
+  }
+
+  async find(id: string) {
+    if (this.kind === "Client") return findClient(id);
+    const found = await pool.query(
+      `SELECT payload, used_at FROM oauth_records
+       WHERE kind = $1 AND id_hash = $2 AND expires_at &gt; now()`,
+      [this.kind, hash(id)]);
+    const row = found.rows[0];
+    return row &amp;&amp; { ...row.payload, jti: id, consumed: row.used_at };
+  }
+  // ...
+}</pre>
+<p><code>jti</code> adalah tokennya sendiri. Kode ini membuangnya sebelum menyimpan, dan memakai hash sebagai kunci. Kami mencari sebuah token yang masih berlaku di seluruh tabel, dan hasilnya nol baris. Fungsi lainnya menghapus satu baris, menghapus semua baris dari satu persetujuan, dan membaca pendaftaran dari <code>oauth_clients</code> yang masih <code>is_active</code>.</p>
+
+<h3 id="k-mesin">Client credentials: izin antarsistem</h3>
+<p>Sistem kurir tidak mewakili siapa pun selain dirinya. Tidak ada orang yang perlu ditanya setiap kali, karena izinnya sudah disepakati di kontrak. Alur untuk keadaan ini bernama <b>client credentials</b>, dan hanya punya dua langkah:</p>
+<pre>Sistem kurir                         Toko
+  | 1. id + secret + scope            |
+  |---------------------------------->| /oauth/token
+  |        access token, 10 menit     |
+  |&lt;----------------------------------|
+  | 2. access token                   |
+  |---------------------------------->| /partner/shipments
+  |        paket milik kurir ini      |
+  |&lt;----------------------------------|</pre>
+<p>Simpan ID dan rahasianya di file <code>kurir.conf</code> dengan izin <code>600</code>, agar tidak tercatat di riwayat terminal. Isinya satu baris: <code>user = "kurir-sistem:RAHASIA"</code>. Lalu minta token:</p>
+<pre>$ curl -sS -K kurir.conf http://localhost:3000/oauth/token \
+    -d grant_type=client_credentials -d scope=shipments:read
+{"access_token":"kq8JOIC2...","expires_in":600,
+ "scope":"shipments:read","token_type":"Bearer"}</pre>
+<p><b>Access token</b> adalah kartu tamunya. <b>Bearer</b> berarti "siapa pun yang membawanya": server tidak memeriksa siapa pembawanya. Karena itu token diperlakukan seperti password, tetapi umurnya hanya sepuluh menit. Token dikirim di header <code>Authorization</code>, yang di sini juga ditaruh di file:</p>
+<pre>$ curl -sS -K token.conf http://localhost:3000/partner/shipments
+{"data":[{"ready_no":1,"order_id":249006,"name":"Pelanggan 31187",
+  "phone":"0000-...","address":"Jalan Contoh 188, ..."},
+  ...]}</pre>
+<p>Nomor dan alamatnya dipotong di halaman ini. Kurir menerima yang lengkap, karena tanpa itu paketnya tidak bisa diantar.</p>
+<p>Lalu tiga permintaan yang seharusnya gagal:</p>
+<div class="scroll"><table>
+<tr><th>Permintaan</th><th>Jawaban</th></tr>
+<tr><td>Meminta token dengan scope <code>my-orders:read</code></td><td><code>400</code> <code>invalid_scope</code>: tidak ada di pendaftarannya</td></tr>
+<tr><td>Token <code>shipments:read</code> dipakai mengubah paket</td><td><code>403</code> <code>insufficient_scope</code></td></tr>
+<tr><td>Token yang sudah lewat sepuluh menit</td><td><code>401</code> <code>invalid_token</code>: minta yang baru</td></tr>
+</table></div>
+<p>Tidak ada refresh token di alur ini. Sistem kurir punya rahasianya, jadi tinggal meminta token baru. Simpan token selama masih berlaku; jangan meminta token baru untuk setiap permintaan data.</p>
+<p>Untuk mitra yang lebih besar, client secret bisa diganti pasangan kunci. Mitra menandatangani permintaannya dengan kunci pribadi, dan toko hanya menyimpan kunci publiknya. Tidak ada rahasia yang berpindah tangan. Namanya <code>private_key_jwt</code>, dan library ini mendukungnya.</p>
+
+<h3 id="k-periksa">Memeriksa token di setiap permintaan</h3>
+<p>Resource server bertanya tiga hal, berurutan: tokennya berlaku? aplikasinya masih aktif? scope-nya cukup? Ini <code>src/partners/access.ts</code>:</p>
+<pre>export type Partner = { clientId: string; customerId: number | null };
+
+export async function requirePartner(
+  request: IncomingMessage, response: ServerResponse, scope: string,
+): Promise&lt;Partner&gt; {
+  const [scheme, value = ""] =
+    (request.headers.authorization ?? "").split(" ");
+  const token = scheme?.toLowerCase() === "bearer"
+    ? await oauth.AccessToken.find(value)
+      ?? await oauth.ClientCredentials.find(value)
+    : undefined;
+
+  // Mitra yang dinonaktifkan ditolak, walaupun tokennya masih berlaku.
+  if (!token?.clientId || !await oauth.Client.find(token.clientId)) {
+    response.setHeader("WWW-Authenticate", 'Bearer error="invalid_token"');
+    throw new ApiError(401, "invalid_token", "Token tidak berlaku");
+  }
+  if (!token.scope?.split(" ").includes(scope)) {
+    response.setHeader("WWW-Authenticate",
+      `Bearer error="insufficient_scope", scope="${scope}"`);
+    throw new ApiError(403, "insufficient_scope", `Butuh izin ${scope}`);
+  }
+  return {
+    clientId: token.clientId,
+    customerId: "accountId" in token ? Number(token.accountId) : null,
+  };
+}</pre>
+<p><code>401</code> berarti tokennya tidak diterima, jadi mitra perlu token baru. <code>403</code> berarti tokennya sah, tetapi izinnya kurang. Header <code>WWW-Authenticate</code> menyebut alasannya dalam bentuk baku, sehingga library di pihak mitra bisa membacanya.</p>
+<p>Setelah itu, query-nya menyaring menurut <code>clientId</code> dan mencatat setiap pelanggan yang datanya keluar. Ini <code>src/partners/shipments.ts</code>:</p>
+<pre>// Satu perintah: datanya tidak bisa keluar tanpa catatannya.
+export async function listShipments(partner: Partner, after: number) {
+  const found = await pool.query(
+    `WITH mine AS (
+       SELECT s.ready_no::integer, s.order_id::integer,
+              c.id AS customer_id,
+              c.name, c.phone, c.address
+       FROM shipments s
+       JOIN orders o ON o.id = s.order_id
+       JOIN customers c ON c.id = o.customer_id
+       WHERE s.courier_id = $1 AND s.status = 'ready'
+         AND s.ready_no &gt; $2
+       ORDER BY s.ready_no LIMIT 100
+     ), logged AS (
+       INSERT INTO customer_access_log
+         (client_id, action, outcome, reason, order_id, customer_id)
+       SELECT $1, 'export', 'allowed', 'shipping', order_id, customer_id
+       FROM mine
+     )
+     SELECT ready_no, order_id, name, phone, address FROM mine
+     ORDER BY ready_no`, [partner.clientId, after]);
+  return found.rows;
+}
+
+export async function updateShipment(
+  partner: Partner, orderId: number, status: "picked_up" | "delivered",
+) {
+  const from = status === "picked_up" ? "ready" : "picked_up";
+  const changed = await pool.query(
+    `UPDATE shipments SET status = $3
+     WHERE order_id = $1 AND courier_id = $2 AND status = $4`,
+    [orderId, partner.clientId, status, from]);
+  if (changed.rowCount === 0) throw notFound("Paket tidak ditemukan");
+}</pre>
+<p>Perhatikan pola yang sama dengan <a href="37-data-sensitif-pelanggan.html#k-keluar">ekspor untuk gudang</a>: satu perintah SQL mengambil dan mencatat, jadi data tidak bisa keluar tanpa jejak. Mitra mengirim <code>?after=1208</code>, yaitu <code>ready_no</code> terakhir yang sudah diterimanya. Dengan begitu alamat yang sama tidak dikirim ulang tiap lima menit. <b>Nomor pesanan tidak bisa dipakai untuk ini.</b> Pesanan 249006 bisa selesai dibungkus sesudah 249008, lalu tidak akan pernah muncul. Dua paket yang selesai pada detik yang sama juga bisa tersimpan tidak berurutan, jadi sekali sehari mitra meminta daftarnya tanpa <code>after</code>. Paket yang sudah diambil hilang dari daftar.</p>
+<p>Untuk Wulan, ID pelanggan diambil dari token, tidak pernah dari alamat:</p>
+<pre>export async function listMyOrders(partner: Partner) {
+  if (partner.customerId === null) {
+    throw new ApiError(403, "customer_required",
+      "Alamat ini hanya untuk aplikasi yang mewakili pelanggan");
+  }
+  const found = await pool.query(
+    `SELECT id::integer, status FROM orders
+     WHERE customer_id = $1 ORDER BY id DESC LIMIT 20`,
+    [partner.customerId]);
+  return found.rows;
+}</pre>
+<p>Token sistem kurir tidak punya <code>customerId</code>, jadi alamat ini menolaknya juga jika suatu hari scope-nya salah didaftarkan.</p>
+<p>Token toko berupa teks acak, dan API mencarinya di database. Banyak sistem memakai <b>JWT</b>, yang bisa diperiksa tanpa database. Pertimbangannya sama dengan di <a href="35-login-dan-session.html#k-jwt">pelajaran 35</a>: JWT sulit dicabut sebelum waktunya. JWT masuk akal jika API-nya banyak dan terpisah. Di sana setiap API juga harus memeriksa <code>aud</code>, agar token untuk satu API tidak diterima API lain.</p>
+
+<h3 id="k-code">Authorization code: aplikasi mewakili orang</h3>
+<p>Lacak Paket mewakili Wulan, jadi Wulan harus ditanya, dan pertanyaannya harus muncul di alamat toko. Alurnya bernama <b>authorization code</b>:</p>
+<ol>
+<li>Wulan menekan "Hubungkan Sudut Dapur". Aplikasi membuka <b>browser</b> ke <code>/oauth/authorize</code> di toko.</li>
+<li>Toko memastikan Wulan sudah login, lalu menampilkan halaman izin.</li>
+<li>Wulan menekan "Izinkan". Toko mengarahkan browser kembali ke alamat aplikasi, dengan sebuah <b>code</b> di alamatnya.</li>
+<li>Aplikasi menukar code itu di <code>/oauth/token</code>, langsung ke server toko tanpa lewat browser.</li>
+<li>Toko memberi access token dan refresh token.</li>
+<li>Aplikasi memakai access token untuk membaca <code>/partner/my-orders</code>.</li>
+</ol>
+<p>Alamat pada langkah pertama terlihat seperti ini. Setiap baris menjawab satu pertanyaan:</p>
+<pre>https://toko.example.com/oauth/authorize
+  ?client_id=lacak-paket              siapa yang meminta
+  &amp;response_type=code                 minta code, bukan token
+  &amp;redirect_uri=https://lacak.example.com/oauth/callback
+  &amp;scope=my-orders:read               izin apa
+  &amp;state=acak123                      nomor titipan
+  &amp;code_challenge=E9Melhoa...         PKCE
+  &amp;code_challenge_method=S256</pre>
+<p>Mengapa toko tidak langsung mengirim token di langkah 3? Karena alamat bisa tersimpan di riwayat browser, log server, dan aplikasi lain di HP. Code hanya berlaku satu menit dan sekali pakai, serta tidak berguna tanpa PKCE. Alur lama yang langsung mengirim token bernama <b>implicit</b>, dan tidak disarankan lagi.</p>
+<p>Ada juga alur <b>password</b>: aplikasi meminta password Wulan, lalu menukarnya dengan token. Itulah persis permintaan mitra. Panduan keamanan OAuth yang terbaru menyatakan alur itu tidak boleh dipakai.</p>
+<p>Di langkah 1, aplikasi HP harus membuka browser sungguhan, bukan layar web di dalam aplikasinya. Aplikasi bisa membaca apa yang diketik di layar web miliknya sendiri. Di browser, Wulan juga bisa melihat alamatnya, dan mungkin sudah login.</p>
+
+<h3 id="k-pkce">PKCE: code yang dicuri tidak berguna</h3>
+<p>Code lewat di alamat browser, jadi anggap suatu hari ada yang mencurinya. Aplikasi jahat di HP yang sama, misalnya, bisa mendaftar sebagai pembuka alamat yang sama. Lacak Paket tidak punya client secret, jadi siapa pun yang memegang code bisa menukarnya. <b>PKCE</b> menutup celah itu:</p>
+<ol>
+<li>Aplikasi membuat teks acak, <b>code verifier</b>, dan menyimpannya sendiri.</li>
+<li>Aplikasi mengirim SHA-256 dari teks itu, <b>code challenge</b>, di langkah pertama.</li>
+<li>Saat menukar code, aplikasi mengirim verifier aslinya.</li>
+<li>Toko menghitung hash-nya. Jika tidak sama, code ditolak.</li>
+</ol>
+<pre>$ node -p 'require("crypto").createHash("sha256")
+    .update("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk")
+    .digest("base64url")'
+E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM</pre>
+<p>Pencuri melihat challenge dan code, tetapi tidak bisa menghitung mundur ke verifier. Ini hasil uji kami:</p>
+<div class="scroll"><table>
+<tr><th>Percobaan</th><th>Jawaban</th></tr>
+<tr><td>Code yang benar, verifier karangan</td><td><code>400</code> <code>invalid_grant</code></td></tr>
+<tr><td>Permintaan tanpa <code>code_challenge</code></td><td>Ditolak sebelum halaman izin</td></tr>
+<tr><td>Code yang sama ditukar dua kali</td><td><code>400</code>, dan token dari penukaran pertama ikut mati</td></tr>
+</table></div>
+<p>Baris terakhir disengaja. Code yang muncul dua kali berarti ada dua pemegang, dan toko tidak tahu mana yang asli. PKCE dibuat untuk aplikasi HP, tetapi sekarang dianjurkan juga untuk client yang punya rahasia. Selalu pakai <code>S256</code>. Cara <code>plain</code> mengirim verifier apa adanya.</p>
+
+<h3 id="k-state">state dan redirect URI: kembali ke alamat yang benar</h3>
+<h4>Redirect URI harus sama persis</h4>
+<p><b>Redirect URI</b> adalah alamat tempat code dikirim. Kalau penyerang bisa mengisinya sendiri, Wulan melihat halaman izin yang asli, menekan "Izinkan", dan code-nya terkirim ke penyerang. Jadi alamatnya didaftarkan lebih dulu, lalu dibandingkan huruf demi huruf:</p>
+<pre>redirect_uri=https://jahat.example.com/callback
+
+400 invalid_redirect_uri: redirect_uri did not match
+any of the client's registered redirect_uris</pre>
+<p>Toko menampilkan error itu di halamannya sendiri. Browser tidak diarahkan ke mana pun, karena alamat tujuannya justru yang tidak dipercaya. Jangan menerima pola seperti <code>https://*.example.com</code>: satu subdomain yang lupa dimatikan sudah cukup untuk mencuri code. Satu-satunya pengecualian baku adalah nomor port di alamat laptop sendiri, untuk aplikasi desktop.</p>
+<h4>state mengikat jawaban ke browser yang memulai</h4>
+<p>Sekarang dari sisi aplikasi. Penyerang memulai alur dengan akunnya sendiri, berhenti sebelum selesai, lalu mengirim alamat kembalinya ke Wulan. Kalau Wulan mengkliknya, aplikasi Wulan terhubung ke akun penyerang. Untuk "Hubungkan akun Google", akibatnya lebih buruk: akun toko Wulan bisa dibuka dengan Google milik penyerang.</p>
+<p><b><code>state</code></b> adalah nomor acak yang dibuat aplikasi, disimpan di browser itu, dan dikirim pulang-pergi. Kalau yang kembali tidak sama dengan yang disimpan, tolak. Tiga nilai acak ini sering tertukar:</p>
+<div class="scroll"><table>
+<tr><th>Nilai</th><th>Diperiksa oleh</th><th>Menahan</th></tr>
+<tr><td><code>state</code></td><td>Aplikasi, saat browser kembali</td><td>Jawaban yang dititipkan orang lain</td></tr>
+<tr><td>PKCE</td><td>Authorization server, saat code ditukar</td><td>Code yang dicuri</td></tr>
+<tr><td><code>nonce</code></td><td>Aplikasi, di dalam ID token</td><td>ID token lama yang dipakai ulang</td></tr>
+</table></div>
+
+<h3 id="k-izin">Halaman izin: tempat Wulan memutuskan</h3>
+<p>Halaman izin adalah satu-satunya saat Wulan bisa berkata tidak. Tulis dengan bahasanya, bukan <code>my-orders:read</code>:</p>
+<pre>Lacak Paket meminta izin
+Kamu login sebagai Wulan.
+ - Melihat nomor dan status 20 pesanan terakhirmu
+Aplikasi ini tidak menerima passwordmu, dan izinnya
+bisa kamu cabut di halaman Akun.
+[ Izinkan ]  [ Tolak ]</pre>
+<p>Saat tombolnya ditekan, <code>src/partners/consent.ts</code> menyimpan persetujuan:</p>
+<pre>export async function saveConsent(
+  request: IncomingMessage, response: ServerResponse,
+) {
+  requireSameOrigin(request);
+  const { params } = await oauth.interactionDetails(request, response);
+  const customer = await requireCustomer(request);
+  const form = new URLSearchParams(await readBody(request));
+
+  if (form.get("decision") !== "allow") {
+    return oauth.interactionFinished(request, response, {
+      error: "access_denied",
+      error_description: "Pelanggan menolak",
+    });
+  }
+  const accountId = String(customer.id);
+  const grant = new oauth.Grant({
+    accountId, clientId: String(params.client_id),
+  });
+  grant.addOIDCScope(String(params.scope));
+  const grantId = await grant.save();
+  await oauth.interactionFinished(request, response, {
+    login: { accountId }, consent: { grantId },
+  });
+}</pre>
+<p>Orangnya diambil dari session toko, sama seperti halaman akun. Kalau Wulan belum login, arahkan dulu ke halaman login di alamat toko; contoh kami hanya menjawab <code>401</code>. Kami juga mencoba dua orang bergantian di satu browser: Wulan memberi izin, lalu Hendra login dan memberi izin. Token kedua tercatat atas nama Hendra.</p>
+<h4>Bahaya: tombol yang diam karena CSP</h4>
+<p><a href="36-keamanan-dasar-aplikasi.html#k-csp">CSP toko</a> berisi <code>form-action 'self'</code>. Di Chrome, aturan itu juga berlaku untuk pengalihan setelah formulir dikirim. Akibatnya, saat kami mencoba, tombol "Izinkan" tidak melakukan apa-apa. Penjelasannya hanya ada di konsol:</p>
+<pre>Sending form data to '...' violates the following Content
+Security Policy directive: "form-action 'self'".
+The request has been blocked.</pre>
+<p>Halaman izin perlu CSP sendiri, dengan alamat aplikasi yang sudah diperiksa library:</p>
+<pre>"Content-Security-Policy":
+  `default-src 'none'; frame-ancestors 'none'; base-uri 'none'; `
+  + `form-action 'self' ${target}`,</pre>
+<p><code>target</code> adalah asal dari <code>redirect_uri</code>. <code>frame-ancestors 'none'</code> mencegah situs lain menaruh halaman izin di bawah tombol palsu. Uji dengan <code>curl</code> tidak akan menemukan masalah ini, jadi coba alurnya di browser sungguhan.</p>
+
+<h3 id="k-token">Access token dan refresh token</h3>
+<p>Access token mati setelah sepuluh menit. Kalau Wulan harus menekan "Izinkan" enam kali sejam, tidak ada yang mau memakainya. Karena itu ada <b>refresh token</b>: kunci panjang umur yang hanya bisa ditukar dengan access token baru.</p>
+<div class="scroll"><table>
+<tr><th></th><th>Access token</th><th>Refresh token</th></tr>
+<tr><td>Dikirim ke</td><td>API, di setiap permintaan</td><td>Hanya <code>/oauth/token</code></td></tr>
+<tr><td>Umur di toko</td><td>10 menit</td><td>30 hari sejak terakhir ditukar</td></tr>
+<tr><td>Kalau bocor</td><td>Berguna sebentar</td><td>Berguna lama, jadi dijaga lebih ketat</td></tr>
+</table></div>
+<pre>$ curl -sS http://localhost:3000/oauth/token \
+    -d grant_type=refresh_token -d client_id=lacak-paket \
+    -d refresh_token=gy6G5SkN...</pre>
+<h4>Rotasi: refresh token lama yang muncul lagi adalah alarm</h4>
+<p>Lacak Paket tidak punya rahasia, jadi refresh token yang dicuri bisa dipakai siapa saja. Solusinya <b>rotasi</b>: setiap kali ditukar, refresh token lama hangus dan yang baru diberikan. Kalau yang lama muncul lagi, ada dua pemegang. Dalam uji kami, begitu refresh token lama dipakai:</p>
+<ol>
+<li>permintaan itu dijawab <code>invalid_grant</code>;</li>
+<li>refresh token yang baru ikut mati;</li>
+<li>access token yang masih punya sisa waktu dijawab <code>401</code>.</li>
+</ol>
+<p>Pencuri dan Wulan sama-sama keluar, lalu Wulan memberi izin lagi. Rotasi punya satu jebakan. Kalau aplikasi mengirim dua penukaran bersamaan dengan refresh token yang sama, toko mengira ada pencuri. Beri tahu mitra: satu penukaran pada satu waktu, dan simpan yang baru sebelum memakainya.</p>
+
+<h3 id="k-cabut">Mencabut akses: tiga pintu keluar</h3>
+<div class="scroll"><table>
+<tr><th>Siapa</th><th>Caranya</th><th>Yang mati</th></tr>
+<tr><td>Wulan</td><td>Halaman Akun, bagian "Aplikasi terhubung": <code>DELETE /account/apps/lacak-paket</code></td><td>Semua token Lacak Paket untuk Wulan</td></tr>
+<tr><td>Lacak Paket</td><td>Saat Wulan keluar dari aplikasinya: <code>POST /oauth/revoke</code></td><td>Token dari persetujuan itu</td></tr>
+<tr><td>Bu Ratna</td><td>Mematikan pendaftaran mitra</td><td>Semua token mitra itu, untuk semua orang</td></tr>
+</table></div>
+<p>Pertanyaan Bu Ratna dijawab dengan satu perintah:</p>
+<pre>UPDATE oauth_clients SET is_active = false
+WHERE id = 'kurir-sistem';</pre>
+<p>Kami meminta token, memastikan token itu bekerja, lalu menjalankan perintah tadi. Permintaan berikutnya dijawab <code>401</code>, walaupun umur tokennya masih sembilan menit lebih. Meminta token baru dijawab <code>invalid_client</code>. Mitra lain tidak terganggu, dan tidak ada password yang diganti. Lacak Paket punya pendaftaran sendiri, jadi matikan juga jika kerja samanya putus seluruhnya.</p>
+<p>Halaman Akun memakai <code>src/account/connected-apps.ts</code>:</p>
+<pre>export async function listConnectedApps(customerId: number) {
+  const found = await pool.query(
+    `SELECT c.id, c.name, max(r.payload-&gt;'openid'-&gt;&gt;'scope') AS scopes
+     FROM oauth_records r JOIN oauth_clients c ON c.id = r.client_id
+     WHERE r.kind = 'Grant' AND r.customer_id = $1 AND r.expires_at &gt; now()
+     GROUP BY c.id, c.name ORDER BY c.name`, [customerId]);
+  return found.rows;
+}
+
+// Persetujuan, refresh token, dan access token sekaligus.
+export async function disconnectApp(customerId: number, clientId: string) {
+  await pool.query(
+    `DELETE FROM oauth_records
+     WHERE customer_id = $1 AND client_id = $2`, [customerId, clientId]);
+}</pre>
+<p>Mencabut izin tidak menghapus data yang <b>sudah</b> diambil. Alamat yang tersimpan di server mitra harus dihapus oleh mitra, dan itu diatur di kontrak. Kalau pelanggan meminta datanya dihapus, <code>google_accounts</code> dan <code>oauth_records</code> juga masuk daftar tabel di <a href="47-hapus-data-pelanggan.html">Hapus data pelanggan</a>.</p>
+
+<h3 id="k-simpan">Penyimpanan token: di pihak kita dan di pihak mitra</h3>
+<div class="scroll"><table>
+<tr><th>Tempat</th><th>Simpan di</th><th>Jangan</th></tr>
+<tr><td>Toko, sebagai penerbit</td><td>Database, hanya hash-nya</td><td>Token apa adanya di tabel atau log</td></tr>
+<tr><td>Server mitra</td><td>Refresh token dan client secret terenkripsi, dengan kunci di luar database</td><td>Di repository, atau di file konfigurasi yang dibagikan</td></tr>
+<tr><td>Aplikasi HP</td><td>Penyimpanan aman milik sistem: Keychain di iOS, Keystore di Android</td><td>File biasa atau pengaturan aplikasi</td></tr>
+<tr><td>Website</td><td>Di server; browser hanya memegang cookie session <code>HttpOnly</code></td><td><code>localStorage</code></td></tr>
+</table></div>
+<p>Cara paling aman menyimpan token adalah <b>tidak menyimpannya</b>. Saat pelanggan masuk dengan Google, toko mendapat access token Google juga. Toko tidak membutuhkannya, jadi token itu dibuang setelah identitasnya dibaca.</p>
+<p>Token juga bocor lewat jalan samping. Jangan mengirimnya di alamat, karena alamat masuk ke log. Halaman yang menerima <code>code</code> langsung mengalihkan ke alamat bersih, dengan <code>Referrer-Policy: no-referrer</code>. Log server depan mencatat alamat lengkap, jadi code bisa ada di sana. Karena itulah umurnya satu menit dan sekali pakai.</p>
+<p>Baris yang sudah lewat dihapus sekali sehari: <code>DELETE FROM oauth_records WHERE expires_at &lt; now()</code>. Lakukan hal yang sama untuk <code>google_logins</code>, yang muncul sebentar lagi.</p>
+
+<h3 id="k-oidc">OAuth dibanding OpenID Connect: izin dan identitas</h3>
+<p>Mitra kurir sudah terlayani. Sekarang arahnya dibalik: toko menjadi client, dan Google menjadi authorization server.</p>
+<p>OAuth menjawab "aplikasi ini boleh apa?". OAuth tidak menjawab "siapa orang ini?". Tombol "Masuk dengan Google" butuh jawaban kedua. Untuk itu ada <b>OpenID Connect</b> (OIDC): lapisan tipis di atas OAuth yang menambah satu hal, yaitu <b>ID token</b>.</p>
+<div class="scroll"><table>
+<tr><th></th><th>OAuth</th><th>OpenID Connect</th></tr>
+<tr><td>Pertanyaannya</td><td>Boleh membaca pesanan Wulan?</td><td>Apakah ini Wulan?</td></tr>
+<tr><td>Hasilnya</td><td>Access token</td><td>ID token, ditambah access token</td></tr>
+<tr><td>Hasil itu untuk</td><td>API. Aplikasi tidak perlu bisa membacanya.</td><td>Aplikasi yang meminta, untuk dibaca dan diperiksa</td></tr>
+<tr><td>Tandanya</td><td>Scope buatan sendiri</td><td>Scope <code>openid</code></td></tr>
+<tr><td>Dipakai di</td><td>Mitra kurir</td><td>Masuk dengan Google</td></tr>
+</table></div>
+<h4>Bahaya: access token dianggap bukti login</h4>
+<p>Access token membuktikan bahwa seseorang pernah memberi izin kepada <b>suatu</b> aplikasi. Kalau toko menerima access token Google apa saja sebagai login, pemilik aplikasi lain bisa membawa token yang didapatnya dari Wulan, lalu masuk ke toko sebagai Wulan. ID token mencegahnya, karena di dalamnya tertulis untuk aplikasi mana token itu dibuat.</p>
+
+<h3 id="k-google">Login dengan Google: alur yang sama, toko di sisi lain</h3>
+<p>Di konsol Google Cloud, toko didaftarkan seperti kita mendaftarkan Lacak Paket: buat <i>OAuth client</i> berjenis aplikasi web, lalu daftarkan redirect URI-nya:</p>
+<pre>https://toko.example.com/login/google/callback</pre>
+<p>Hasilnya client ID dan client secret, yang masuk ke <code>.env</code>. Langkah di konsol ini tidak kami jalankan.</p>
+<p>Dua tabel dibutuhkan, di <code>db/google.sql</code>:</p>
+<pre>-- Pelanggan yang masuk dengan Google boleh tidak punya password.
+ALTER TABLE customer_accounts ALTER COLUMN password_hash DROP NOT NULL;
+-- Google tidak memberi nomor HP dan alamat. Diisi saat checkout.
+ALTER TABLE customers
+  ALTER COLUMN phone DROP NOT NULL,
+  ALTER COLUMN address DROP NOT NULL;
+
+CREATE TABLE google_accounts (
+  subject text PRIMARY KEY,   -- claim sub
+  customer_id integer NOT NULL UNIQUE
+    REFERENCES customer_accounts (customer_id),
+  linked_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- Login yang sedang di tengah jalan, paling lama 10 menit.
+CREATE TABLE google_logins (
+  token_hash bytea PRIMARY KEY,   -- isi cookie, di-hash
+  state text NOT NULL,
+  nonce text NOT NULL,
+  code_verifier text NOT NULL,
+  link_customer_id integer REFERENCES customer_accounts (customer_id),
+  expires_at timestamptz NOT NULL DEFAULT now() + interval '10 minutes'
+);
+GRANT DELETE ON google_accounts, google_logins TO shop_app;</pre>
+<p><code>google_accounts</code> menyimpan hubungan yang tetap. <code>google_logins</code> menyimpan <code>state</code>, <code>nonce</code>, dan verifier selama pelanggan berada di halaman Google. Browser hanya memegang token acak di cookie, sama seperti session.</p>
+<p>Library <code>openid-client</code> mengurus sisanya, di <code>src/auth/google.ts</code>. Bagian pertama mengatur koneksinya dan mengirim pelanggan ke Google:</p>
+<pre>const COOKIE = "__Host-google_login";
+const redirectUri = `${process.env.SITE_URL}/login/google/callback`;
+const issuer = new URL(process.env.GOOGLE_ISSUER!);
+
+// Alamat dan kunci publik Google dibaca dari dokumen discovery,
+// saat pertama dibutuhkan. Google mati tidak menahan toko menyala.
+let config: Promise&lt;oidc.Configuration&gt; | undefined;
+
+function getGoogle(): Promise&lt;oidc.Configuration&gt; {
+  config ??= oidc.discovery(
+    issuer, process.env.GOOGLE_CLIENT_ID!,
+    process.env.GOOGLE_CLIENT_SECRET!, undefined,
+    { timeout: 5, execute: [
+      oidc.enableNonRepudiationChecks, // periksa juga tanda tangannya
+      ...(issuer.hostname === "localhost"
+        ? [oidc.allowInsecureRequests] : []), // hanya untuk latihan
+    ] },
+  ).catch(() =&gt; {
+    config = undefined;
+    throw new ApiError(503, "unavailable",
+      "Login dengan Google sedang terganggu. Pakai password dulu");
+  });
+  return config;
+}
+
+export async function startGoogleLogin(
+  response: ServerResponse, linkCustomerId: number | null = null,
+): Promise&lt;string&gt; {
+  const google = await getGoogle();
+  const token = newToken();
+  const state = oidc.randomState();
+  const nonce = oidc.randomNonce();
+  const verifier = oidc.randomPKCECodeVerifier();
+  await pool.query(
+    `INSERT INTO google_logins
+       (token_hash, state, nonce, code_verifier, link_customer_id)
+     VALUES ($1, $2, $3, $4, $5)`,
+    [sha256(token), state, nonce, verifier, linkCustomerId]);
+  response.appendHeader("Set-Cookie", `${COOKIE}=${token}; Path=/; `
+    + "Max-Age=600; HttpOnly; Secure; SameSite=Lax");
+
+  return oidc.buildAuthorizationUrl(google, {
+    redirect_uri: redirectUri,
+    scope: "openid email profile",
+    state,
+    nonce,
+    code_challenge: await oidc.calculatePKCECodeChallenge(verifier),
+    code_challenge_method: "S256",
+  }).href;
+}</pre>
+<p>Pertanyaan khas Bayu, "kalau Google mati, bagaimana?", dijawab oleh <code>getGoogle</code>. Dokumen discovery dibaca saat pertama dibutuhkan, bukan saat aplikasi menyala. Kami mematikan Google tiruan lalu menyalakan toko: toko tetap jalan, login dengan password dijawab <code>204</code>, dan tombol Google dijawab <code>503</code> dengan saran memakai password.</p>
+<p>Cookie-nya memakai <code>SameSite=Lax</code>, bukan <code>Strict</code>. Pelanggan kembali dari situs lain, dan cookie <code>Strict</code> tidak ikut terkirim saat itu. Tombolnya sendiri cukup sebuah tautan ke <code>/login/google</code>. Kalau dibuat sebagai formulir, <code>form-action</code> tadi akan menghalanginya lagi.</p>
+
+<h3 id="k-idtoken">Memeriksa ID token: lima pertanyaan sebelum percaya</h3>
+<p>ID token adalah JWT, jadi isinya bisa dibaca siapa pun. Ini isi dari Google tiruan kami:</p>
+<pre>{
+  "iss": "http://localhost:4000",
+  "aud": "toko-latihan",
+  "sub": "100000000000000000001",
+  "email": "wulan@example.com",
+  "email_verified": true,
+  "name": "Wulan",
+  "nonce": "n-acak-1",
+  "iat": 1798280016,
+  "exp": 1798283616
+}</pre>
+<p>Dari Google asli, <code>iss</code> berisi <code>https://accounts.google.com</code>, dan <code>aud</code> berisi client ID toko. Kami membuat Google tiruan mengirim token yang cacat, satu cacat setiap kali:</p>
+<div class="scroll"><table>
+<tr><th>Yang diperiksa</th><th>Pertanyaannya</th><th>Cacat yang dicoba</th><th>Hasil</th></tr>
+<tr><td>Tanda tangan</td><td>Benar Google yang menulisnya?</td><td>Ditandatangani kunci lain</td><td>Ditolak</td></tr>
+<tr><td><code>iss</code></td><td>Penerbitnya Google?</td><td><code>https://jahat.example.com</code></td><td>Ditolak</td></tr>
+<tr><td><code>aud</code></td><td>Dibuat untuk toko?</td><td><code>aplikasi-lain</code></td><td>Ditolak</td></tr>
+<tr><td><code>exp</code></td><td>Masih berlaku?</td><td>Habis satu jam lalu</td><td>Ditolak</td></tr>
+<tr><td><code>nonce</code></td><td>Jawaban untuk login yang ini?</td><td>Nilai lain</td><td>Ditolak</td></tr>
+</table></div>
+<p>Kunci publik Google dibaca dari alamat yang tertulis di dokumen discovery, dan berganti dari waktu ke waktu. Jangan menyalinnya ke dalam kode. Library mengambil dan memperbaruinya sendiri.</p>
+<h4>Bahaya: library yang tidak memeriksa tanda tangan</h4>
+<p>Baris <code>enableNonRepudiationChecks</code> mudah terlewat. Kami menghapusnya, lalu mengulang uji: token dengan tanda tangan palsu <b>diterima</b>. Ini bukan bug. OpenID Connect mengizinkan pemeriksaan itu dilewati jika ID token diambil langsung dari server Google lewat HTTPS, karena salurannya sudah membuktikan asalnya.</p>
+<p>Izin itu tidak berlaku jika ID token datang dari browser atau aplikasi HP. Toko menyalakannya selalu, agar kode ini tetap aman jika suatu hari jalurnya berubah. Pelajarannya lebih umum: uji library dengan token yang cacat, jangan hanya dengan yang benar.</p>
+<p>Setelah pelanggan kembali, bagian kedua kode memeriksa semuanya:</p>
+<pre>export async function finishGoogleLogin(
+  request: IncomingMessage, response: ServerResponse,
+) {
+  // Sekali pakai: baris dihapus saat dibaca.
+  const found = await pool.query(
+    `DELETE FROM google_logins WHERE token_hash = $1
+     RETURNING state, nonce, code_verifier, link_customer_id,
+       expires_at &gt; now() AS is_valid`,
+    [sha256(readCookie(request, COOKIE) ?? "")]);
+  const login = found.rows[0];
+  response.appendHeader("Set-Cookie",
+    `${COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`);
+  if (!login?.is_valid) throw failed("login tidak dimulai di browser ini");
+
+  const tokens = await oidc.authorizationCodeGrant(
+    await getGoogle(), new URL(request.url!, process.env.SITE_URL), {
+      expectedState: login.state,
+      expectedNonce: login.nonce,
+      pkceCodeVerifier: login.code_verifier,
+      idTokenExpected: true,
+    }).catch((error) =&gt; { throw failed(error.code, error); });
+
+  // Token dari Google tidak disimpan: toko hanya butuh identitasnya.
+  const claims = tokens.claims()!;
+  const person = {
+    subject: claims.sub,
+    email: String(claims.email ?? "").toLowerCase(),
+    isVerified: String(claims.email_verified) === "true",
+    name: String(claims.name ?? "Pelanggan"),
+  };
+  if (login.link_customer_id) {
+    const customer = await requireCustomer(request);
+    if (customer.id !== login.link_customer_id) {
+      throw failed("akun berganti di tengah jalan");
+    }
+    await linkGoogle(customer.id, person.subject);
+    await sendMail(customer.email, "Akun Google dihubungkan",
+      "Kalau bukan kamu, segera hubungi kami.");
+  } else {
+    const id = await findOrCreate(person);
+    await startCustomerSession(request, response, id);
+  }
+}</pre>
+<p>Baris di <code>google_logins</code> dihapus saat dibaca, jadi satu login hanya bisa selesai satu kali. Dalam uji kami, alamat kembali yang dibuka di browser lain, yang <code>state</code>-nya diubah, dan yang diulang semuanya dijawab <code>400</code>. Setelah lolos, <code>startCustomerSession</code> dari pelajaran 35 membuat session toko seperti biasa. Keluar dari toko tidak mengeluarkan orang dari Google, dan sebaliknya.</p>
+
+<h3 id="k-akun">Menghubungkan akun: jangan percaya email saja</h3>
+<p>Bukti dari Google sudah benar. Sekarang pertanyaannya: akun toko yang mana? Jawaban yang terlihat jelas adalah mencocokkan email, dan itu berbahaya.</p>
+<ul>
+<li><b>Email bisa berganti.</b> Google sendiri memperingatkan agar email tidak dipakai sebagai tanda pengenal. Pakai <code>sub</code>, nomor yang tidak pernah berubah untuk satu akun Google.</li>
+<li><b>Email bisa pindah pemilik.</b> Alamat kantor milik orang yang sudah keluar bisa diberikan kepada karyawan baru.</li>
+<li><b>Akun Google boleh memakai email dari penyedia lain.</b> <code>email_verified</code> berarti email itu pernah diperiksa, dan pemeriksaannya mungkin sudah lama. Menurut Google, hanya alamat <code>@gmail.com</code>, atau akun Workspace yang punya <code>hd</code>, yang benar-benar dijamin olehnya.</li>
+</ul>
+<p>Jadi toko memakai aturan ini:</p>
+<div class="scroll"><table>
+<tr><th>Keadaan</th><th>Yang dilakukan toko</th></tr>
+<tr><td><code>sub</code> sudah terhubung</td><td>Langsung masuk, walaupun emailnya berganti</td></tr>
+<tr><td><code>sub</code> baru, email belum diverifikasi Google</td><td>Ditolak: <code>403</code> <code>email_not_verified</code></td></tr>
+<tr><td><code>sub</code> baru, emailnya sudah ada di toko</td><td>Tidak masuk: <code>409</code> <code>account_exists</code>. Login dengan password dulu, lalu hubungkan.</td></tr>
+<tr><td><code>sub</code> baru, emailnya belum ada</td><td>Akun baru dibuat, tanpa password</td></tr>
+</table></div>
+<pre>async function findOrCreate(person: Person): Promise&lt;number&gt; {
+  const linked = await pool.query&lt;{ customer_id: number }&gt;(
+    "SELECT customer_id FROM google_accounts WHERE subject = $1",
+    [person.subject]);
+  if (linked.rows[0]) return linked.rows[0].customer_id;
+
+  if (!person.isVerified) {
+    throw new ApiError(403, "email_not_verified",
+      "Email di akun Google ini belum diverifikasi");
+  }
+  return withTransaction(async (client) =&gt; {
+    const created = await client.query&lt;{ id: number }&gt;(
+      `INSERT INTO customers (name, email, created_at)
+       VALUES ($1, $2, now())
+       ON CONFLICT DO NOTHING RETURNING id`, [person.name, person.email]);
+    const id = created.rows[0]?.id;
+    if (!id) {
+      throw new ApiError(409, "account_exists",
+        "Email ini sudah punya data di toko. Masuk dengan password "
+        + "dulu, lalu hubungkan Google di halaman Akun");
+    }
+    await client.query(
+      "INSERT INTO customer_accounts (customer_id) VALUES ($1)", [id]);
+    await client.query(
+      `INSERT INTO google_accounts (subject, customer_id)
+       VALUES ($1, $2)`, [person.subject, id]);
+    return id;
+  });
+}</pre>
+<p>Baris ketiga terasa merepotkan. Tanpa baris itu, siapa pun yang berhasil membuat akun Google dengan email Wulan langsung mendapat riwayat pesanan Wulan. Pembeli yang pernah memesan tanpa akun juga masuk ke baris ini. Mereka mendaftar lewat tautan di email, seperti di <a href="35-login-dan-session.html#k-pesan">pelajaran 35</a>.</p>
+<h4>Menghubungkan dari halaman Akun</h4>
+<p>Wulan yang sudah login menekan "Hubungkan Google" dan mengetik password tokonya sekali lagi. Hanya setelah itu <code>startGoogleLogin</code> dipanggil dengan ID pelanggannya. Password diminta lagi karena menghubungkan akun berarti menambah kunci baru yang permanen. Orang yang menemukan HP Wulan dalam keadaan login tidak boleh bisa melakukannya.</p>
+<pre>async function linkGoogle(customerId: number, subject: string) {
+  const added = await pool.query(
+    `INSERT INTO google_accounts (subject, customer_id) VALUES ($1, $2)
+     ON CONFLICT DO NOTHING`, [subject, customerId]);
+  if (added.rowCount === 0) {
+    throw new ApiError(409, "google_in_use",
+      "Akun Google ini, atau akun tokomu, sudah punya hubungan lain");
+  }
+}
+
+export async function unlinkGoogle(customerId: number) {
+  const removed = await pool.query(
+    `DELETE FROM google_accounts g USING customer_accounts a
+     WHERE g.customer_id = $1 AND a.customer_id = g.customer_id
+       AND a.password_hash IS NOT NULL`, [customerId]);
+  if (removed.rowCount === 0) {
+    throw new ApiError(409, "password_required",
+      "Buat password dulu, agar kamu tetap bisa masuk");
+  }
+}</pre>
+<ul>
+<li><b>Satu Google, satu akun toko.</b> Hendra mencoba menghubungkan Google milik Wulan, dan dijawab <code>409</code> <code>google_in_use</code>. <code>PRIMARY KEY</code> dan <code>UNIQUE</code> di tabel yang menjaganya.</li>
+<li><b>Wulan diberi tahu lewat email.</b> Kalau bukan Wulan yang menghubungkan, email itu alarmnya.</li>
+<li><b>Hubungan terakhir tidak bisa dilepas.</b> Pelanggan tanpa password yang melepas Google akan terkunci di luar. Jadi toko memintanya membuat password dulu.</li>
+</ul>
+<p>Akun staf sengaja tidak mendapat tombol ini. Pintu admin tetap memakai password dan dua langkah milik toko, agar akun Google pribadi seorang staf tidak menjadi jalan ke data pembeli.</p>
+<p class="note"><b>Beda dari data latihan</b>: tabel <code>customers</code> di data latihan tidak membuat nomor sendiri, jadi sebelum uji ini kami memberi kolom <code>id</code> nomor otomatis, seperti rancangan di <a href="11-merancang-tabel.html">pelajaran 11</a>.</p>
+
+<h3 id="k-library">Library dan penyedia yang sudah matang</h3>
+<p>Jangan menulis alur OAuth sendiri untuk production. Yang kamu tulis adalah aturan tokomu: scope, halaman izin, siapa pemilik data, dan cara menghubungkan akun. Untuk sisanya ada tiga tingkat:</p>
+<div class="scroll"><table>
+<tr><th>Pilihan</th><th>Cocok jika</th><th>Harganya</th></tr>
+<tr><td><b>Library di dalam aplikasi</b>, misalnya <code>oidc-provider</code> dan <code>openid-client</code></td><td>Aplikasi yang menerbitkan izin hanya satu, dan akunnya sudah ada di sana</td><td>Pembaruan library menjadi tugas tim. <b>Pilihan toko.</b></td></tr>
+<tr><td><b>Server sendiri yang siap pakai</b>, misalnya Keycloak</td><td>Banyak aplikasi internal harus berbagi satu login</td><td>Satu layanan baru yang harus dijaga, dicadangkan, dan diperbarui</td></tr>
+<tr><td><b>Layanan terkelola</b></td><td>Tim tidak sanggup merawat login sendiri</td><td>Biaya biasanya mengikuti jumlah pengguna, dan data akun ada di pihak lain</td></tr>
+</table></div>
+<p>Untuk menilai library, periksa apakah masih dirawat, dan apakah ada di daftar implementasi bersertifikat OpenID. Sertifikat menguji kepatuhannya pada aturan, bukan pengaturanmu. PKCE yang dimatikan atau redirect URI yang longgar tetap salahmu sendiri.</p>
+<div class="quote"><b>Bayu <span>DevOps</span></b>Sekarang ada dua rahasia baru di <code>.env</code> dan satu client secret Google. Masukkan ke daftar rahasia yang kita buat setelah serangan, lengkap dengan cara menggantinya. Dan pasang pembatas di <code>/oauth/token</code>, sama seperti login.</div>
+
+<h3 id="k-uji">Menguji: yang ditolak lebih penting</h3>
+<p>Alur yang berhasil mudah terlihat. Celah OAuth ada pada permintaan yang seharusnya ditolak tetapi lolos. Test di <code>integration/oauth.test.ts</code> punya 24 kasus, dan sebagian besar memeriksa penolakan:</p>
+<ul>
+<li>Token karangan, kedaluwarsa, dan milik mitra yang dinonaktifkan: <code>401</code></li>
+<li>Scope kurang: <code>403</code>; paket milik kurir lain: <code>404</code></li>
+<li>Redirect URI asing, tanpa PKCE, verifier salah, code dipakai dua kali</li>
+<li>Persetujuan yang dikirim dari situs lain: <code>403</code></li>
+<li>Refresh token lama dipakai lagi: semua token dari persetujuan itu mati</li>
+<li>ID token dengan lima cacat, <code>state</code> salah, dan browser yang berbeda</li>
+<li>Email yang sama tidak otomatis masuk ke akun yang ada</li>
+<li>Token tidak ditemukan di database</li>
+</ul>
+<p>Setiap penolakan login Google dicatat sebagai kejadian keamanan, <code>google_login_failed</code>, dengan alasannya tetapi tanpa token dan email. Satu kejadian biasanya orang yang menekan tombol kembali. Ratusan dalam sepuluh menit layak menjadi alert, dengan cara dari <a href="38-owasp-top-10.html#k-catat">pelajaran 38</a>.</p>
+
+<h3 id="k-hasil">Kembali ke Kasus: jawaban untuk mitra kurir</h3>
+<p>Surat balasan Sari pendek: "Password tidak bisa kami berikan, dan sistem Anda tidak membutuhkannya. Ini alamat, ID, dan daftar izinnya." Mitra menyambungkan sistemnya dalam tiga hari. Lacak Paket menyusul dua minggu kemudian, karena aplikasinya harus membuka browser dan memasang PKCE.</p>
+<div class="scroll"><table>
+<tr><th>Pertanyaan</th><th>Jawabannya</th></tr>
+<tr><td>Dimas: akun admin khusus?</td><td>Tidak. Akun admin membuka halaman untuk orang. Mesin mendapat alamat API sendiri, dengan izin yang jauh lebih sempit.</td></tr>
+<tr><td>Sari: masalah sebenarnya apa?</td><td>Mitra butuh alamat paket yang diantarnya, dan Wulan butuh status pesanannya. Itu menjadi tiga scope.</td></tr>
+<tr><td>Bayu: kalau server mereka dibobol?</td><td>Terbuka: alamat paket yang sedang siap diambil kurir itu, sampai pendaftarannya dimatikan. Tidak terbuka: admin, pelanggan lain, dan server kita. Catatan akses menyebut data siapa saja yang sudah keluar.</td></tr>
+<tr><td>Bu Ratna: berapa biayanya?</td><td>Delapan hari kerja satu developer untuk ketiga pekerjaan, dan tagihan server tetap (estimasi cerita). Library-nya gratis. Gudang tidak lagi menghabiskan 90 menit sehari untuk file.</td></tr>
+<tr><td>Bu Ratna: bagaimana mengusir mereka?</td><td>Matikan pendaftarannya. Permintaan berikutnya sudah ditolak, dan tidak ada password yang perlu diganti.</td></tr>
+</table></div>
+<p>File harian dari gudang dihentikan dua minggu setelah sistem mitra berjalan lancar. Selama dua minggu itu, keduanya dipakai dan isinya dibandingkan.</p>
+<details class="ref"><summary>Rujukan bagian ini</summary><p class="note">Alasan tidak berbagi password, empat pihak, dan client credentials: <a href="https://www.rfc-editor.org/rfc/rfc6749.html">RFC 6749</a>, bagian 1 dan 4.4. PKCE wajib untuk public client, redirect URI yang sama persis, rotasi refresh token, serta alur implicit dan password: <a href="https://www.rfc-editor.org/rfc/rfc9700.html">RFC 9700</a>, bagian 2. PKCE dan contoh verifier: <a href="https://www.rfc-editor.org/rfc/rfc7636.html">RFC 7636</a>. Aplikasi HP dan browser: <a href="https://www.rfc-editor.org/rfc/rfc8252.html">RFC 8252</a>. <code>401</code>, <code>403</code>, dan <code>insufficient_scope</code>: <a href="https://www.rfc-editor.org/rfc/rfc6750.html">RFC 6750</a>. Pencabutan: <a href="https://www.rfc-editor.org/rfc/rfc7009.html">RFC 7009</a>. ID token, <code>nonce</code>, dan kapan tanda tangan boleh dilewati: <a href="https://openid.net/specs/openid-connect-core-1_0.html">OpenID Connect Core</a>, bagian 3.1.3.7. Alur, <code>state</code>, dan <code>sub</code> di Google: <a href="https://developers.google.com/identity/openid-connect/openid-connect">Google, OpenID Connect</a>. Kapan Google menjamin sebuah email: <a href="https://developers.google.com/identity/gsi/web/guides/verify-google-id-token">Google, Verify the ID token</a>. Library: <a href="https://github.com/panva/node-oidc-provider">oidc-provider</a> 9.16 dan <a href="https://github.com/panva/openid-client">openid-client</a> 6.9; <a href="https://openid.net/developers/certified-openid-connect-implementations/">daftar implementasi bersertifikat</a>. Server siap pakai: <a href="https://www.keycloak.org/">Keycloak</a>. Tanggung jawab atas pemroses: <a href="https://peraturan.bpk.go.id/Details/229798/uu-no-27-tahun-2022">UU 27/2022</a>. Angka dan hasil uji: hasil uji materi ini, dengan server Google tiruan.</p></details>
+</section>
+
+<section id="kuis"><h2>Kuis</h2>
+<script type="application/json">
+[
+["Mengapa password admin tidak diberikan kepada sistem mitra kurir?",["Password hanya berlaku untuk satu browser","Password membuka semua hak pemiliknya","Password terlalu pendek untuk dipakai mesin"],1,"Mitra hanya butuh alamat paketnya, sedangkan password memberi semua yang bisa dilakukan pemiliknya. Password juga tidak bisa dicabut satu per satu."],
+["Untuk satu sistem kurir saja, kapan API key sudah cukup?",["Jika kuncinya terbatas dan bisa dicabut","Jika kuncinya ditanam di aplikasi HP","Jika semua mitra memakai kunci yang sama"],0,"Sistem kurir tidak mewakili pelanggan. Yang membuat toko pindah ke OAuth adalah Lacak Paket, yang harus mendapat izin dari Wulan."],
+["Lacak Paket membaca pesanan Wulan dari API toko. Siapa resource owner?",["Lacak Paket","API toko","Wulan"],2,"Wulan pemilik datanya. Lacak Paket adalah client, dan API toko adalah resource server."],
+["Dalam OAuth, apa arti client?",["Orang yang membeli barang","Aplikasi yang meminta izin","Database yang menyimpan token"],1,"Client adalah aplikasinya, bukan penggunanya."],
+["Mengapa aplikasi HP tidak diberi client secret?",["Isi aplikasi bisa dibongkar pemilik HP","HP tidak bisa memakai HTTPS","Client secret hanya untuk orang"],0,"Rahasia yang dibagikan ke semua pengguna bukan rahasia lagi."],
+["Mitra meminta scope admin \"untuk jaga-jaga\". Apa jawaban yang tepat?",["Berikan, lalu pantau pemakaiannya tiap hari","Berikan selama sebulan pertama","Berikan hanya scope yang dibutuhkannya"],2,"Jika tokennya bocor, kerugiannya sebesar scope yang diberikan."],
+["Token kurir A punya shipments:read. Mengapa query tetap menyaring menurut kurir?",["Agar query lebih cepat","Scope tidak menyebut data milik siapa","Scope hanya diperiksa saat token dibuat"],1,"Scope menjawab boleh apa, bukan terhadap data yang mana."],
+["Sistem kurir mengambil daftar paket tiap lima menit, tanpa mewakili pelanggan. Alur mana yang dipakai?",["Client credentials","Authorization code","Alur password"],0,"Aplikasi bertindak atas namanya sendiri dan bisa menjaga rahasianya."],
+["Mengapa alur client credentials tidak memberi refresh token?",["Access tokennya berlaku selamanya","Rahasianya cukup untuk meminta token baru","Refresh token hanya untuk login dengan Google"],1,"Selama punya client secret, aplikasi bisa meminta access token berikutnya kapan saja."],
+["API menjawab 403 insufficient_scope. Apa artinya?",["Token dikenal, tetapi sudah kedaluwarsa","Server sedang mati","Token sah, tetapi izinnya kurang"],2,"Token yang tidak berlaku dijawab 401. Meminta token baru dengan scope yang sama tidak akan menolong."],
+["Mengapa toko mengirim code ke browser, bukan langsung token?",["Alamat di browser bisa tercatat","Browser tidak bisa menerima teks panjang","Code bisa dibaca oleh Wulan"],0,"Code yang tercatat di riwayat atau log tidak berguna bagi orang lain, karena sekali pakai dan perlu verifier."],
+["Seseorang mencuri code milik Lacak Paket. Apa yang membuatnya gagal menukar code itu?",["Pencuri tidak tahu nama Wulan","Pencuri tidak punya code verifier","Pencuri tidak punya cookie toko"],1,"Yang terlihat di jalan hanya code challenge, dan hash tidak bisa dihitung mundur."],
+["Code yang sama ditukar dua kali. Apa yang dilakukan toko?",["Memberi token yang sama lagi","Menolak, tetapi token dari penukaran pertama tetap berlaku","Menolak, dan mematikan token dari penukaran pertama"],2,"Dua pemegang code berarti salah satunya mungkin pencuri."],
+["Mengapa redirect URI dibandingkan sama persis dengan yang terdaftar?",["Agar code tidak terkirim ke alamat penyerang","Agar alamatnya lebih mudah diingat","Agar browser tidak perlu menampilkan halaman izin"],0,"Pola yang longgar membuka jalan lewat subdomain yang terlupakan."],
+["Redirect URI di permintaan tidak terdaftar. Ke mana toko mengarahkan browser?",["Ke alamat itu, dengan pesan error","Tidak ke mana pun; error tampil di halaman toko","Ke alamat terdaftar yang pertama, dengan pesan error"],1,"Alamat yang belum dipercaya tidak boleh menerima apa pun."],
+["Apa gunanya state?",["Menyimpan password sementara","Memastikan code yang dicuri tidak bisa ditukar orang lain","Memastikan jawaban kembali ke browser yang memulai"],2,"Tanpa state, penyerang bisa menitipkan jawaban dari akunnya sendiri. Code yang dicuri ditahan PKCE."],
+["Tombol Izinkan tidak melakukan apa-apa di Chrome, padahal uji dengan curl berhasil. Apa penyebabnya di pelajaran ini?",["CSP form-action menghalangi pengalihannya","Cookie Wulan sudah kedaluwarsa","Redirect URI Lacak Paket belum terdaftar di toko"],0,"Halaman izin perlu mengizinkan alamat aplikasi yang sudah diperiksa. Alamat yang tidak terdaftar sudah ditolak sebelum halaman izin tampil."],
+["Apa beda utama refresh token dari access token?",["Refresh token dikirim ke setiap API","Refresh token hanya dikirim ke /oauth/token","Refresh token berlaku lebih singkat daripada access token"],1,"Access token dipakai di setiap permintaan, jadi umurnya dibuat pendek. Refresh token berumur lebih panjang."],
+["Refresh token yang sudah ditukar muncul lagi. Mengapa semua token dari persetujuan itu dimatikan?",["Karena database penuh","Karena pelanggan sudah mencabut izinnya","Karena mungkin ada dua pemegang"],2,"Toko tidak tahu mana yang asli. Wulan cukup memberi izin lagi, sedangkan pencuri kehilangan aksesnya."],
+["Kerja sama dengan mitra putus. Apa yang dilakukan Bu Ratna?",["Menonaktifkan pendaftaran mitra itu","Mengganti password admin dan semua staf","Menunggu semua token kedaluwarsa"],0,"Token yang masih punya sisa waktu pun langsung ditolak, dan mitra lain tidak terganggu."],
+["Wulan mencabut izin Lacak Paket. Apa yang tidak ikut hilang?",["Refresh token di database toko","Persetujuan di halaman Akun","Data yang sudah disalin ke server mitra"],2,"Mencabut izin menghentikan pengambilan berikutnya. Penghapusan di pihak mitra diatur di kontrak."],
+["Toko mendapat access token Google saat pelanggan masuk, tetapi hanya butuh identitasnya. Apa yang dilakukan dengan token itu?",["Disimpan untuk berjaga-jaga","Dibuang","Dikirim ke browser"],1,"Token yang tidak disimpan tidak bisa bocor."],
+["Pertanyaan apa yang dijawab OpenID Connect, tetapi tidak dijawab OAuth?",["Siapa orang ini?","Boleh membaca data apa?","Berapa lama tokennya berlaku?"],0,"OpenID Connect menambahkan ID token di atas OAuth."],
+["Mengapa access token Google tidak boleh diterima sebagai bukti login?",["Access token sudah kedaluwarsa saat sampai di toko","Access token tidak dienkripsi","Token itu bisa dibuat untuk aplikasi lain"],2,"ID token menyebut penerimanya di aud, sehingga token untuk aplikasi lain bisa ditolak."],
+["ID token punya tanda tangan yang benar, tetapi aud berisi aplikasi lain. Apa yang dilakukan toko?",["Menerimanya, karena Google yang menulis","Menolaknya","Menerimanya jika emailnya cocok"],1,"Token itu asli, tetapi bukan dibuat untuk toko."],
+["Apa yang diajarkan percobaan dengan tanda tangan palsu?",["Uji library dengan token yang cacat","Tanda tangan tidak pernah berguna","Google sering mengirim token palsu"],0,"Library boleh melewati pemeriksaan itu di jalur tertentu. Uji dengan token yang benar saja tidak akan memperlihatkannya."],
+["Dengan apa toko mengenali akun Google yang sama?",["email","name","sub"],2,"Email dan nama bisa berganti, sedangkan sub tetap untuk satu akun Google."],
+["Orang masuk dengan Google, dan emailnya sudah punya data di toko, tetapi sub-nya belum dikenal. Apa yang terjadi?",["Langsung masuk jika emailnya sudah diverifikasi Google","Diminta login dengan password dulu","Akun lama dihapus dan dibuat ulang"],1,"Email yang sama belum membuktikan orang yang sama. Setelah login dengan password, barulah Google dihubungkan."],
+["Mengapa Wulan mengetik password lagi sebelum menghubungkan Google?",["Karena menghubungkan berarti menambah kunci baru yang permanen","Karena Google memintanya","Karena session tidak boleh dipakai di halaman Akun"],0,"Orang yang memegang HP Wulan dalam keadaan login tidak boleh bisa menambah jalan masuk."],
+["Bagian mana yang sebaiknya kamu tulis sendiri?",["Pemeriksaan tanda tangan ID token","Pembuatan code, pemeriksaan PKCE, dan rotasi refresh token","Scope, halaman izin, dan aturan menghubungkan akun"],2,"Alur bakunya diserahkan ke library yang sudah teruji, sedangkan aturan toko hanya kamu yang tahu."],
+["Ulangan pelajaran 35: Mengapa cookie session memakai HttpOnly?",["Agar JavaScript di halaman tidak bisa membacanya","Agar cookie hanya terkirim lewat koneksi HTTPS","Agar cookie tidak pernah kedaluwarsa"],0,"Kode jahat yang menyusup ke halaman tidak bisa mengambil ID session."],
+["Ulangan pelajaran 35: Setelah Google membuktikan siapa orangnya, siapa yang membuat session toko?",["Google","Toko","Browser"],1,"Session, logout, dan masa berlakunya tetap urusan toko."],
+["Ulangan pelajaran 37: Mengapa mencatat akses dan mengambil data dilakukan dalam satu perintah SQL?",["Agar hasilnya terurut","Agar catatannya bisa dihapus bersama datanya","Agar data tidak bisa keluar tanpa catatannya"],2,"Kalau pencatatannya gagal, datanya juga tidak terkirim."],
+["Ulangan pelajaran 37: Peran saja belum cukup untuk membuka alamat pembeli. Syarat apa yang ditambahkan?",["Pesanannya sedang ditangani orang itu","Orangnya sudah bekerja setahun","Alamatnya sudah disamarkan"],0,"Pola yang sama dipakai untuk kurir: hanya paket yang diserahkan kepadanya."]
+]
+</script>
+</section>
+
+<section id="sumber"><h2>Sumber dan lanjutan</h2>
+<p>Mulai dari <a href="https://developers.google.com/identity/openid-connect/openid-connect">Google, OpenID Connect</a>, yang menjelaskan alurnya langkah demi langkah. Untuk alasan di balik OAuth, baca bagian 1 <a href="https://www.rfc-editor.org/rfc/rfc6749.html">RFC 6749</a>. Ringkasan keamanannya ada di <a href="https://cheatsheetseries.owasp.org/cheatsheets/OAuth2_Cheat_Sheet.html">OWASP, OAuth 2.0</a>, dan daftar semua standar terkait di <a href="https://oauth.net/2/">oauth.net</a>. Semuanya berbahasa Inggris.</p>
+<p>Lembar Ringkasan: <a href="../sheets/14-menghubungkan-aplikasi-lain.html">Menghubungkan aplikasi lain</a>, untuk memeriksa OAuth sebelum sebuah aplikasi luar disambungkan.</p>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+<nav class="pager" aria-label="Pindah pelajaran">
+<a href="52-postmortem.html"><span>Sebelumnya</span>52. Postmortem (mengulang alur)</a>
+<a href="54-websocket.html"><span>Berikutnya</span>54. WebSocket</a>
+</nav>
+</div>
+</article>
+</body>
+</html>

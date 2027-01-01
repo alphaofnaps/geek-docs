@@ -1,0 +1,413 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>8. Menggali kebutuhan: cari masalahnya sebelum membuat solusi</title>
+<link rel="stylesheet" href="../../assets/site.css">
+<script src="../../assets/site.js"></script>
+</head>
+<body>
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Babak 1: Toko kecil · Pelajaran 8 · Peran Utama: System Analyst</div>
+<h1>Menggali kebutuhan: cari masalahnya sebelum membuat solusi</h1>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="kasus"><h2>Kasus</h2>
+<p>Tahun ke-1, minggu pertamamu bekerja di Sudut Dapur, toko perlengkapan rumah dan dapur di Semarang. Semua pesanan masuk lewat chat ke satu HP toko, sekitar 20 per hari. Bu Ratna menyalinnya ke buku pesanan, lalu staf gudang mengirim barang berdasarkan buku itu. Hari ini Hendra menagih panci yang sudah dibayarnya tiga hari lalu. Pesanannya tidak ada di buku.</p>
+<ul class="talk">
+<li><b>Bu Ratna</b><span>Chat Hendra ada, bukti transfernya ada. Di buku tidak ada.</span></li>
+<li><b>Staf gudang</b><span>Kami hanya mengirim yang tertulis di buku.</span></li>
+<li><b>Dimas</b><span>Saya buatkan aplikasi HP. Pelanggan pesan sendiri, selesai.</span></li>
+<li><b>Bu Ratna</b><span>Berapa biayanya?</span></li>
+</ul>
+<p>Belum ada yang bisa menjawab Bu Ratna, karena belum ada yang tahu persis apa yang harus diperbaiki. Toko ini belum punya System Analyst. Dimas merangkap semua peran, dan ia meminta bantuanmu: cari tahu dulu apa yang sebenarnya dibutuhkan toko.</p>
+<p class="note"><b>System Analyst</b>: orang yang mencari tahu apa yang dibutuhkan bisnis dan penggunanya, lalu menuliskannya dengan jelas agar bisa dibuat oleh developer.</p>
+</section>
+
+<section id="pilihan"><h2>Pilihan yang tersedia</h2>
+<p>Ini pilihan yang biasa diambil toko saat pesanan lewat chat mulai tercecer, diurutkan kira-kira dari yang paling sedikit menambah biaya dan pekerjaan. Baris hijau adalah pilihan ideal untuk kasus ini.</p>
+<div class="scroll"><table>
+<tr><th>Pilihan</th><th>Alasan dipilih</th><th>Konsekuensi</th><th>Di kasus ini</th></tr>
+<tr><td><b>Merapikan proses chat</b></td><td>Tanpa biaya, bisa mulai hari ini: format pesanan yang sama dan label "belum dicatat"</td><td>Tetap bergantung pada orang yang ingat. Pesanan masih disalin dengan tangan.</td><td>Dicoba pertama</td></tr>
+<tr><td><b>Spreadsheet bersama</b></td><td>Hampir tanpa biaya. Bu Ratna dan gudang melihat daftar yang sama.</td><td>Baris mudah terhapus atau tertimpa, dan stok hanya benar jika semua orang rajin mengisinya</td><td>Dicoba bersama pilihan pertama</td></tr>
+<tr><td><b>Marketplace</b></td><td>Cepat buka, pembayaran dan pengiriman sudah tersedia, dan pembelinya sudah ada</td><td>Ada potongan per transaksi, data pelanggan dipegang marketplace, dan aturannya bisa berubah</td><td>Masuk akal, tetapi ditolak Bu Ratna</td></tr>
+<tr class="ideal"><td><b>Website sederhana yang melengkapi chat</b></td><td>Pembeli mengisi pesanannya sendiri, stok berkurang saat pesanan masuk, dan data tetap milik toko</td><td>Ada biaya server setiap bulan, dan harus ada yang membuat serta merawatnya</td><td><b>Pilihan ideal</b>, setelah merapikan chat terbukti tidak cukup</td></tr>
+<tr><td><b>Aplikasi HP</b></td><td>Bisa mengirim notifikasi, dan terasa cepat bagi pembeli yang sering kembali</td><td>Pembeli harus memasangnya dulu. Tetap butuh server, ditambah aplikasi untuk Android dan iPhone.</td><td>Terlalu besar untuk pembeli yang berbelanja beberapa kali setahun</td></tr>
+</table></div>
+<p>Untuk memilih, ajukan tiga pertanyaan:</p>
+<ol>
+<li>Apakah masalahnya hilang jika cara kerjanya dirapikan? Jika ya, jangan membuat apa pun.</li>
+<li>Apakah sudah ada layanan siap pakai yang syaratnya bisa diterima? Jika ya, pakai itu.</li>
+<li>Kalau harus membuat sendiri, apa bentuk terkecil yang mengatasi masalahnya? Mulai dari sana.</li>
+</ol>
+<p>Tentang marketplace, hitungannya begini. Omzet toko sekitar Rp90 juta per bulan. Jika potongannya kita anggap 8%, dan semua penjualan pindah ke sana, biayanya Rp7,2 juta per bulan. Angka 8% hanya anggapan untuk menghitung; potongan sungguhan berbeda per marketplace dan per kategori, jadi baca halaman biaya resminya. Bu Ratna juga ingin memegang sendiri data pelanggannya. Toko lain yang belum punya pembeli bisa saja memutuskan sebaliknya, dan itu tidak salah.</p>
+<div class="quote"><b>Bu Ratna <span>Pemilik toko</span></b>Pelanggan lama saya nyaman lewat chat. Jangan disuruh pindah. Yang baru saja yang diarahkan ke tempat lain.</div>
+</section>
+
+<section id="coba"><h2>Coba yang termurah dulu</h2>
+<p>Sebelum ada yang menulis kode, kamu mencatat pesanan bermasalah selama satu minggu. Lalu toko mencoba tiga perubahan selama dua minggu:</p>
+<ol>
+<li>Pembeli diminta mengisi format yang sama.</li>
+<li>Setiap chat pesanan diberi label "belum dicatat", dan label itu baru dilepas setelah pesanannya tercatat.</li>
+<li>Buku diganti spreadsheet yang dibuka Bu Ratna dan gudang bersama-sama, lengkap dengan kolom stok.</li>
+</ol>
+<pre>Terima kasih sudah memesan di Sudut Dapur.
+Mohon isi:
+Nama penerima :
+Nomor HP      :
+Alamat lengkap:
+Barang, jumlah:</pre>
+<p>Hasilnya, dari 140 pesanan per minggu:</p>
+<div class="scroll"><table>
+<tr><th>Pesanan bermasalah</th><th>Sebelum</th><th>Minggu ke-1</th><th>Minggu ke-2</th></tr>
+<tr><td>Tidak tercatat</td><td>12</td><td>5</td><td>4</td></tr>
+<tr><td>Dibayar, ternyata stok habis</td><td>6</td><td>6</td><td>5</td></tr>
+<tr><td>Alamat salah</td><td>3</td><td>2</td><td>1</td></tr>
+<tr><td><b>Jumlah</b></td><td><b>21</b></td><td><b>13</b></td><td><b>10</b></td></tr>
+<tr><td>Waktu menyalin per hari</td><td>100 menit</td><td>110 menit</td><td>100 menit</td></tr>
+</table></div>
+<p>Percobaan tanpa biaya ini memotong lebih dari separuh masalah. Jadi perubahannya tetap dipakai, apa pun keputusan berikutnya.</p>
+<p>Namun ada dua hal yang hampir tidak bergerak. Stok tetap salah, karena baru dikurangi setelah seseorang sempat mengisinya. Waktu menyalin juga tetap 100 menit per hari, karena setiap pesanan masih diketik ulang oleh orang.</p>
+<p>Sekarang alasan membuat sesuatu sudah lebih jelas. Bukan "supaya modern", melainkan "supaya pesanan tidak perlu disalin orang, dan stok berkurang saat itu juga".</p>
+<p class="note"><b>Angka di halaman ini</b>: estimasi cerita, bukan hasil pengukuran di toko sungguhan. Dua minggu juga waktu yang pendek; selisih satu atau dua pesanan bisa kebetulan.</p>
+</section>
+
+<section id="konsep"><h2>Konsep: menggali kebutuhan</h2>
+<p>Menggali kebutuhan berarti mencari tahu masalah siapa yang harus diselesaikan, seberapa besar masalahnya, dan apa tandanya sudah selesai. Seperti dokter yang bertanya dan memeriksa sebelum menulis resep, walaupun pasien datang sambil menyebut nama obat.</p>
+<p>Bagian Kasus dan percobaan tadi hanya menunjukkan hasilnya. Sekarang kita ulangi dari awal, lebih pelan. Kamu akan menjawab pertanyaan ini satu per satu:</p>
+<div class="scroll"><table>
+<tr><th>Pertanyaan</th><th>Dibahas di</th></tr>
+<tr><td>Apa masalahnya, terlepas dari solusi yang diusulkan?</td><td>Masalah dan solusi</td></tr>
+<tr><td>Siapa yang merasakannya?</td><td>Siapa yang terdampak</td></tr>
+<tr><td>Apa cerita mereka?</td><td>Wawancara</td></tr>
+<tr><td>Apa yang benar-benar terjadi, dan seberapa sering?</td><td>Mengamati, Memeriksa data</td></tr>
+<tr><td>Apa yang harus berubah?</td><td>Alur kerja</td></tr>
+<tr><td>Sistemnya harus bisa apa, dan sebaik apa?</td><td>Fungsional dan nonfungsional</td></tr>
+<tr><td>Apa batasnya, dan apa tanda berhasil?</td><td>Batasan, Ukuran keberhasilan</td></tr>
+<tr><td>Apa yang dibuat dulu?</td><td>Lingkup versi pertama</td></tr>
+<tr><td>Apa yang belum pasti?</td><td>Asumsi dan konfirmasi</td></tr>
+</table></div>
+
+<h3 id="k-masalah">Masalah dan solusi: jangan tertukar</h3>
+<p>"Kita butuh aplikasi HP" terdengar seperti kebutuhan, padahal itu <b>solusi</b>. <b>Masalah</b> adalah keadaan yang merugikan seseorang sekarang, dan tetap benar walaupun solusinya diganti.</p>
+<div class="scroll"><table>
+<tr><th>Yang diucapkan</th><th>Jenis</th><th>Masalah di baliknya</th></tr>
+<tr><td>"Buatkan aplikasi HP."</td><td>Solusi</td><td>Pesanan yang sudah dibayar kadang tidak dikirim</td></tr>
+<tr><td>"Kita perlu dua HP untuk chat."</td><td>Solusi</td><td>Chat tidak dibalas saat Bu Ratna membungkus barang</td></tr>
+<tr><td>"Enam pesanan minggu ini dibayar, padahal barangnya habis."</td><td>Masalah</td><td>Sudah berupa masalah, lengkap dengan jumlahnya</td></tr>
+</table></div>
+<p>Cara mengujinya: coba bayangkan dua solusi lain untuk kalimat itu. Kalau tidak bisa, karena solusinya sudah disebut di dalam kalimat, berarti kamu belum memegang masalahnya.</p>
+<p>Orang mengusulkan solusi karena ingin membantu, jadi jangan dibantah. Tanyakan apa yang akan berubah: "Kalau aplikasinya sudah ada, apa yang tidak terjadi lagi?" Jawabannya biasanya masalah yang sebenarnya.</p>
+<p>Setelah itu, tanyakan "mengapa" beberapa kali untuk sampai ke penyebabnya:</p>
+<ol>
+<li>Mengapa panci Hendra tidak dikirim? Karena tidak ada di buku.</li>
+<li>Mengapa tidak ada di buku? Karena chat-nya terbaca, tetapi belum disalin.</li>
+<li>Mengapa belum disalin? Karena masuk saat Bu Ratna sedang membungkus barang.</li>
+<li>Mengapa tidak disalin sesudahnya? Karena chat yang sudah dibaca terlihat sama dengan chat yang sudah dicatat.</li>
+</ol>
+<p>Jawaban keempat bisa diperbaiki hari itu juga dengan label, tanpa aplikasi. Ajukan dengan nada ingin tahu. "Mengapa Ibu lupa?" terdengar menyalahkan, dan orang yang merasa disalahkan berhenti bercerita. Tanyakan prosesnya: "Apa yang biasanya terjadi setelah chat dibaca?"</p>
+<p>Lalu tulis masalahnya dalam satu kalimat: siapa, mengalami apa, kapan, dan apa akibatnya.</p>
+<pre>Pembeli yang sudah membayar lewat chat kadang tidak
+menerima barangnya, karena pesanan disalin dengan
+tangan saat toko sedang sibuk. Akibatnya uang harus
+dikembalikan dan pembeli tidak percaya lagi.</pre>
+<p>Kalimat itu tidak menyebut website, aplikasi, atau spreadsheet. Semua pilihan masih terbuka.</p>
+
+<h3 id="k-siapa">Siapa yang terdampak: bukan hanya yang meminta</h3>
+<p>Orang yang meminta perubahan sering bukan satu-satunya yang merasakannya. Daftar semua orang yang memakai, mengerjakan, membayar, atau terkena akibatnya. Mereka disebut <b>stakeholder</b>.</p>
+<div class="scroll"><table>
+<tr><th>Siapa</th><th>Yang dirasakan sekarang</th><th>Yang diinginkan</th></tr>
+<tr><td>Pembeli baru</td><td>Bertanya harga dan stok, lalu menunggu balasan</td><td>Tahu harga dan stok tanpa menunggu</td></tr>
+<tr><td>Pelanggan lama</td><td>Nyaman lewat chat, kesal saat pesanannya hilang</td><td>Tetap bisa lewat chat</td></tr>
+<tr><td>Bu Ratna</td><td>Menyalin pesanan sampai malam, mengembalikan uang</td><td>Tidak ada pesanan yang hilang, biaya terkendali</td></tr>
+<tr><td>Staf gudang</td><td>Tulisan sulit dibaca, stok di buku tidak cocok dengan rak</td><td>Satu daftar yang bisa dipercaya</td></tr>
+<tr><td>Dimas</td><td>Akan membuat dan merawat sistemnya sendirian</td><td>Sistem yang sanggup dirawat satu orang</td></tr>
+</table></div>
+<p>Pelanggan lama hampir terlupakan, padahal keinginannya bisa menggagalkan solusi. Kalau chat ditutup, merekalah yang pergi.</p>
+<p>Catat juga <b>siapa yang memutuskan</b> saat keinginan bertabrakan. Di sini Bu Ratna. Kamu mengumpulkan fakta dan menunjukkan akibat setiap pilihan; kamu tidak memutuskan atas namanya.</p>
+
+<h3 id="k-wawancara">Wawancara: pancing cerita, bukan persetujuan</h3>
+<p><b>Pertanyaan terbuka</b> dijawab dengan cerita. <b>Pertanyaan tertutup</b> dijawab dengan "ya", "tidak", atau satu angka. <b>Pertanyaan yang mengarahkan</b> sudah berisi jawaban yang kamu harapkan.</p>
+<div class="scroll"><table>
+<tr><th>Jangan mulai dengan</th><th>Mengapa kurang baik</th><th>Tanyakan</th></tr>
+<tr><td>"Ibu butuh website, kan?"</td><td>Mengarahkan. Orang sopan akan menjawab "ya".</td><td>"Ceritakan pesanan terakhir yang bermasalah. Apa yang terjadi?"</td></tr>
+<tr><td>"Apakah stok sering salah?"</td><td>Tertutup, dan "sering" berbeda bagi tiap orang</td><td>"Bagaimana Ibu tahu barang masih ada saat pembeli bertanya?"</td></tr>
+<tr><td>"Kalau ada aplikasi, mau pakai?"</td><td>Menebak masa depan. Berkata "mau" tidak ada ruginya.</td><td>"Terakhir kali belanja perlengkapan dapur, bagaimana caranya?"</td></tr>
+<tr><td>"Fitur apa yang diinginkan?"</td><td>Meminta orang lain merancang solusinya</td><td>"Bagian mana yang paling menghabiskan waktu?"</td></tr>
+</table></div>
+<p>Pertanyaan terbaik biasanya tentang <b>kejadian terakhir yang nyata</b>. Cerita tentang apa yang "biasanya" atau "seharusnya" terjadi sering lebih rapi daripada kenyataannya.</p>
+<p>Pertanyaan tertutup tetap berguna di akhir, untuk memastikan: "Jadi gudang hanya melihat buku, tidak pernah melihat chat. Benar?"</p>
+<h4>Sebelum, selama, dan sesudah</h4>
+<ol>
+<li><b>Siapkan</b> tiga sampai lima topik, bukan naskah. Pilih orang dari kelompok yang berbeda, termasuk yang mengeluh dan yang batal membeli.</li>
+<li><b>Buka</b> dengan tujuan dan izin: "Saya ingin memahami cara pesanan diproses. Boleh saya mencatat?" Minta izin terpisah jika ingin merekam.</li>
+<li><b>Dengarkan.</b> Setelah satu jawaban, tunggu beberapa detik. Bagian terpenting sering muncul setelah jeda.</li>
+<li><b>Gali</b> dengan "Lalu apa yang terjadi?", "Boleh beri contoh?", atau "Maksudnya 'kacau' seperti apa?"</li>
+<li><b>Jangan menawarkan solusi</b> atau membela sistem yang ada. Begitu kamu mulai berjualan, ceritanya berhenti.</li>
+<li><b>Tutup</b> dengan mengulang pemahamanmu, lalu tanya: "Apa yang belum saya tanyakan?"</li>
+<li><b>Rapikan catatan di hari yang sama.</b> Pisahkan yang diucapkan, yang kamu lihat, dan yang kamu simpulkan.</li>
+</ol>
+<h4>Contoh percakapan</h4>
+<pre>Kamu     : Ceritakan pesanan terakhir yang bermasalah.
+Bu Ratna : Kemarin. Ada yang bayar spatula, ternyata
+           barangnya habis.
+Kamu     : Lalu apa yang terjadi?
+Bu Ratna : Saya minta maaf, uangnya saya kembalikan.
+Kamu     : Bagaimana Ibu tahu barangnya habis?
+Bu Ratna : Dari gudang, waktu mau dibungkus. Di buku
+           masih tertulis tiga.
+Kamu     : Kapan angka di buku itu diubah?
+Bu Ratna : Malam, setelah toko tutup. Kalau sempat.</pre>
+<p>Tidak satu pun pertanyaan menyebut website. Namun dua kata terakhir, "kalau sempat", menunjukkan mengapa stok selalu terlambat.</p>
+<p>Lima atau enam percakapan sering sudah memperlihatkan pola yang berulang, tetapi tidak menunjukkan seberapa sering masalah itu terjadi. Untuk itu kamu butuh data.</p>
+<div class="quote"><b>Dimas <span>Developer</span></b>Saya sempat bertanya ke tiga pelanggan, "Mau kalau ada aplikasinya?" Semua bilang mau. Waktu saya tanya aplikasi toko apa yang terakhir mereka pasang, tidak ada yang bisa menyebut satu pun.</div>
+
+<h3 id="k-amati">Mengamati: lihat cara kerja sekarang</h3>
+<p>Orang tidak menceritakan semua yang mereka kerjakan, karena sebagian sudah menjadi kebiasaan. Jadi minta izin, duduk di dekat mereka saat jam sibuk, dan catat apa yang terjadi. Ini catatanmu pada suatu siang:</p>
+<pre>13:05  Kurir datang jam 15:00. Bu Ratna mulai membungkus.
+13:20  Chat pesanan masuk. Dibaca, dijawab "siap".
+       Tidak ditulis di buku.
+13:41  Bu Ratna menulis pesanan lain di kertas tempel.
+14:10  Gudang bertanya: "Rak bumbu tinggal berapa?"
+       Buku: 5. Di rak: 3.
+14:55  Kertas tempel ikut terbawa ke kardus bekas.</pre>
+<p>Kertas tempel tidak pernah muncul di wawancara. Itu <b>jalan pintas</b>: cara tidak resmi yang dibuat orang karena cara resminya terlalu lambat. Jalan pintas adalah petunjuk bagus, karena menunjukkan tempat proses sekarang tidak cocok dengan keadaan nyata.</p>
+<p>Perhatikan empat hal: kapan pekerjaan terputus, kapan data ditulis dua kali, kapan orang harus bertanya ke orang lain, dan apa yang dilakukan saat ada yang salah.</p>
+<p>Orang yang diamati cenderung bekerja lebih rapi. Jelaskan bahwa yang diperiksa adalah prosesnya, bukan orangnya, dan datang lebih dari sekali jika bisa.</p>
+
+<h3 id="k-data">Memeriksa data: seberapa sering dan kapan?</h3>
+<p>Wawancara memberi cerita, data memberi jumlah. Data tidak harus berasal dari database. Riwayat chat, buku pesanan, dan mutasi rekening juga data.</p>
+<p>Selama satu minggu, kamu membandingkan chat dengan buku. Ada 140 pesanan, dan 21 di antaranya bermasalah. Itu 15%, kira-kira satu dari tujuh. Setiap masalah kamu catat sebagai satu baris di <code>masalah.csv</code>:</p>
+<pre>$ head -n 5 masalah.csv
+hari,jam_chat,masalah
+Senin,13:20,tidak tercatat
+Senin,14:05,stok habis
+Senin,19:42,tidak tercatat
+Selasa,13:48,tidak tercatat</pre>
+<p>Perintah dari <a href="01-terminal-linux.html">pelajaran 1</a> sudah cukup untuk menghitungnya:</p>
+<pre>$ grep "tidak tercatat" masalah.csv | wc -l
+12
+$ grep "stok habis" masalah.csv | wc -l
+6
+$ grep "alamat salah" masalah.csv | wc -l
+3</pre>
+<p>Lalu lihat jamnya. Pola <code>,1[34]:</code> berarti jam 13 atau 14, yaitu dari 13:00 sampai 14:59:</p>
+<pre>$ grep "tidak tercatat" masalah.csv | grep ",1[34]:" | wc -l
+9</pre>
+<p>Sembilan dari dua belas pesanan yang tidak tercatat masuk pada dua jam yang sama, tepat saat Bu Ratna membungkus barang sebelum kurir datang. Data ini cocok dengan pengamatanmu, dan bisa diperiksa orang lain.</p>
+<p>Kalau kamu bekerja dengan database, pertanyaan yang sama dijawab dengan <code>GROUP BY</code> dari <a href="07-sql-dasar-dengan-postgresql.html">pelajaran 7</a>.</p>
+<h4>Hati-hati membaca data</h4>
+<ul>
+<li><b>Yang tidak tercatat tidak terlihat.</b> Pembeli yang pergi karena chat-nya lama dibalas tidak ada di daftar ini. Angka 21 adalah batas bawah.</li>
+<li><b>Satu minggu belum tentu biasa.</b> Tanyakan apakah minggu itu ada libur atau promo.</li>
+<li><b>Definisi harus sama.</b> "Bermasalah" di sini berarti tidak tercatat, stok habis setelah dibayar, atau alamat salah. Tulis artinya, agar hitungan bulan depan bisa dibandingkan.</li>
+<li><b>Bersamaan belum tentu penyebab.</b> Pola jam 13-15 memberi dugaan. Pengamatan yang menguatkannya.</li>
+<li><b>Ambil data seperlunya.</b> File di atas tidak memuat nama, nomor HP, atau alamat, karena hitungannya tidak membutuhkan itu. Jangan memotret chat pelanggan lalu mengirimnya ke grup.</li>
+</ul>
+<h4>Berapa kerugiannya?</h4>
+<p>Dari 21 pesanan bermasalah, 5 akhirnya batal. Dengan rata-rata Rp150.000 per pesanan:</p>
+<pre>5 pesanan x Rp150.000    = Rp750.000 per minggu
+Rp750.000 x 52 / 12      = Rp3.250.000 per bulan</pre>
+<p>Itu <b>omzet</b> yang hilang, bukan untung. Jika untungnya kita anggap 20%, yang hilang sekitar Rp650.000 per bulan. Bedakan keduanya saat berbicara dengan pemilik usaha, karena keputusan biaya biasanya melihat untung.</p>
+
+<h3 id="k-alur">Alur kerja: sebelum dan sesudah</h3>
+<p>Sekarang gambarkan jalannya satu pesanan. Tulis yang benar-benar terjadi, bukan yang seharusnya. Lalu tulis versi yang diinginkan di sebelahnya:</p>
+<div class="scroll"><table>
+<tr><th>Langkah</th><th>Sebelum</th><th>Sesudah, lewat website</th></tr>
+<tr><td>1. Bertanya</td><td>Pembeli bertanya harga dan stok lewat chat, lalu menunggu</td><td>Pembeli melihat harga dan stok di katalog</td></tr>
+<tr><td>2. Memesan</td><td>Pembeli mengetik pesanan dengan bebas</td><td>Pembeli mengisi nama, HP, alamat, dan jumlah di formulir</td></tr>
+<tr><td>3. Mencatat</td><td>Bu Ratna menyalin ke buku, <b>kalau sempat</b></td><td>Pesanan langsung tersimpan dan mendapat nomor</td></tr>
+<tr><td>4. Stok</td><td>Dikurangi malam hari</td><td>Berkurang saat pesanan masuk. Jika habis, pesanan ditolak sebelum dibayar.</td></tr>
+<tr><td>5. Membayar</td><td>Transfer, bukti dikirim lewat chat</td><td>Tetap transfer. Bu Ratna mencocokkan mutasi, lalu menandai "dibayar".</td></tr>
+<tr><td>6. Mengirim</td><td>Gudang membaca buku</td><td>Gudang membaca daftar pesanan yang sudah dibayar</td></tr>
+</table></div>
+<p>Langkah 3 dan 4 adalah tempat masalahnya, dan di situlah perubahannya paling besar. Langkah 5 hampir tidak berubah, karena tidak ada yang mengeluhkannya. <b>Jangan memperbaiki langkah yang tidak bermasalah hanya karena bisa.</b></p>
+<p>Lalu bagaimana pesanan yang tetap datang lewat chat? Bu Ratna memasukkannya ke daftar yang sama, lewat halaman admin. Tanpa itu, toko punya dua catatan, dan stoknya salah lagi.</p>
+<p>Telusuri juga jalan yang tidak mulus: pembeli tidak jadi membayar, alamat salah, atau internet toko mati. Cukup catat pertanyaannya di sini. Aturan rincinya dibuat di <a href="09-menulis-spesifikasi.html">pelajaran 9</a>.</p>
+
+<h3 id="k-fungsi">Fungsional dan nonfungsional: bisa apa, dan sebaik apa</h3>
+<p><b>Kebutuhan fungsional</b> adalah hal yang bisa dilakukan sistem. <b>Kebutuhan nonfungsional</b> adalah seberapa baik sistem melakukannya: cepat, aman, selalu bisa dibuka, dan mudah dipakai.</p>
+<div class="scroll"><table>
+<tr><th>Fungsional</th><th>Mengatasi</th></tr>
+<tr><td>Pembeli melihat produk, harga, dan stok</td><td>Menunggu balasan chat</td></tr>
+<tr><td>Pembeli memesan dengan nama, HP, dan alamat, tanpa akun</td><td>Pesanan tidak tercatat, alamat tidak lengkap</td></tr>
+<tr><td>Pesanan ditolak jika stoknya tidak cukup</td><td>Sudah dibayar, ternyata habis</td></tr>
+<tr><td>Admin melihat pesanan dan mengubah statusnya</td><td>Buku yang tidak cocok</td></tr>
+<tr><td>Admin memasukkan pesanan dari chat</td><td>Dua catatan yang berbeda</td></tr>
+</table></div>
+<p>Kolom kanan bukan hiasan. Kebutuhan yang tidak mengatasi masalah apa pun patut dipertanyakan.</p>
+<p>Kebutuhan nonfungsional jarang disebut pengguna. Mereka baru mengeluh ketika tidak terpenuhi, jadi kamu yang harus menanyakannya. Tulis dengan angka, supaya bisa diperiksa:</p>
+<div class="scroll"><table>
+<tr><th>Hal</th><th>Terlalu kabur</th><th>Bisa diperiksa</th></tr>
+<tr><td>Kecepatan</td><td>Website harus cepat</td><td>Katalog tampil dalam 3 detik di HP dengan jaringan seluler</td></tr>
+<tr><td>Jumlah pemakaian</td><td>Kuat menampung banyak pembeli</td><td>Sanggup 60 pesanan per hari, tiga kali keadaan sekarang</td></tr>
+<tr><td>Keandalan</td><td>Tidak boleh mati</td><td>Jika mati, bisa dipakai lagi dalam 4 jam; selama itu pesanan lewat chat</td></tr>
+<tr><td>Kehilangan data</td><td>Data harus aman</td><td>Paling banyak kehilangan pesanan satu hari terakhir</td></tr>
+<tr><td>Keamanan</td><td>Harus aman</td><td>Alamat dan HP pembeli hanya bisa dilihat Bu Ratna, gudang, dan Dimas</td></tr>
+<tr><td>Kemudahan</td><td>Mudah dipakai</td><td>Empat dari lima pembeli baru bisa memesan tanpa dibantu</td></tr>
+</table></div>
+<p>Angka yang lebih ketat hampir selalu lebih mahal. "Tidak boleh mati" bisa berarti beberapa server dan orang yang berjaga malam. Karena itu tanyakan akibatnya: "Kalau website mati empat jam, apa yang terjadi?" Untuk toko ini, pembeli kembali ke chat. Jadi empat jam masih bisa diterima.</p>
+<div class="quote"><b>Dimas <span>Developer</span></b>Kalau tertulis "harus cepat", saya tidak tahu kapan boleh berhenti. Kalau tertulis 3 detik di HP, saya bisa mengukurnya sebelum rilis.</div>
+
+<h3 id="k-batas">Batasan: biaya, waktu, dan orang</h3>
+<p><b>Batasan</b> adalah hal yang tidak bisa ditawar oleh solusi apa pun. Tanyakan di awal, karena batasan langsung mencoret sebagian pilihan.</p>
+<div class="scroll"><table>
+<tr><th>Batasan</th><th>Di Sudut Dapur</th><th>Akibatnya</th></tr>
+<tr><td>Biaya</td><td>Paling banyak Rp500 ribu per bulan</td><td>Cukup untuk satu server kecil, sekitar Rp380 ribu</td></tr>
+<tr><td>Waktu</td><td>Dipakai sebelum musim ramai, dua bulan lagi</td><td>Hanya hal yang mengatasi masalah utama</td></tr>
+<tr><td>Orang</td><td>Satu developer yang merangkap semua peran</td><td>Tidak membuat dua aplikasi sekaligus</td></tr>
+<tr><td>Cara kerja</td><td>Chat tetap dibuka</td><td>Website melengkapi, bukan menggantikan</td></tr>
+</table></div>
+<p>Banyak orang segan menyebut anggaran. Bantu dengan kisaran: "Apakah yang dibayangkan sekitar ratusan ribu, atau jutaan per bulan?" Tanyakan juga alasan tenggatnya. Tenggat karena musim ramai berbeda dari tenggat yang asal disebut.</p>
+<p>Biaya bukan hanya server. Hitung juga waktu membuat, merawat, dan melatih orang yang memakainya. Bagi toko kecil, waktu orang biasanya jauh lebih mahal daripada server.</p>
+<p>Kalau waktu, biaya, dan isi tidak cocok, ada tiga jalan: <b>kurangi isinya, tambah waktunya, atau tambah biayanya</b>. Sebutkan ketiganya sejak awal. Jalan keempat, "kerjakan saja lebih cepat", biasanya dibayar dengan kualitas.</p>
+<h4>Menjawab "Berapa biayanya?"</h4>
+<p>Setelah chat dirapikan, pesanan yang batal turun dari 5 menjadi 2 per minggu. Untung yang masih hilang:</p>
+<pre>2 x Rp150.000 x 52 / 12  = Rp1.300.000 omzet per bulan
+Rp1.300.000 x 20%        = Rp260.000 untung per bulan
+Biaya server             = Rp380.000 per bulan</pre>
+<p>Dari pesanan batal saja, website ini <b>tidak balik modal</b>. Katakan itu apa adanya. Manfaat lainnya adalah waktu. Menyalin 20 pesanan butuh 100 menit per hari, atau 5 menit per pesanan. Jika separuh pesanan masuk lewat website:</p>
+<pre>10 pesanan x 5 menit     = 50 menit per hari
+50 menit x 30 hari       = 25 jam per bulan
+Rp380.000 / 25 jam       = Rp15.200 per jam</pre>
+<p>Jadi pertanyaan untuk Bu Ratna menjadi jelas: "Apakah 25 jam waktu Ibu setiap bulan bernilai lebih dari Rp380 ribu, ditambah dua bulan kerja Dimas di awal?" Bu Ratna menjawab ya, karena waktu itu bisa dipakai mencari pemasok, dan toko tidak bisa tumbuh jika setiap pesanan harus disalin tangan.</p>
+<p>Hitungan ini juga menunjukkan kapan jawabannya "belum perlu". Toko dengan 3 pesanan per hari cukup memakai spreadsheet.</p>
+
+<h3 id="k-ukuran">Ukuran keberhasilan: angka sebelum dan sesudah</h3>
+<p>"Website sudah jadi" bukan keberhasilan. Itu baru hasil kerja. Berhasil berarti masalahnya mengecil. Tentukan ukurannya <b>sebelum</b> membuat, supaya tidak ada yang memilih angka yang kebetulan bagus sesudahnya.</p>
+<div class="scroll"><table>
+<tr><th>Ukuran</th><th>Awal</th><th>Setelah chat dirapikan</th><th>Target, dua bulan setelah rilis</th></tr>
+<tr><td>Pesanan bermasalah</td><td>21 dari 140 per minggu (15%)</td><td>10 dari 140 (7%)</td><td>Paling banyak 4 dari 140 (3%)</td></tr>
+<tr><td>Waktu menyalin</td><td>100 menit per hari</td><td>100 menit</td><td>Paling lama 50 menit</td></tr>
+<tr><td>Pesanan lewat website</td><td>0%</td><td>0%</td><td>Separuh</td></tr>
+</table></div>
+<p>Ukuran yang baik punya empat hal: angka awal (<b>baseline</b>), target, batas waktu, dan cara menghitungnya. Tanpa baseline, kamu tidak bisa membuktikan ada yang membaik.</p>
+<p>Tambahkan satu ukuran penjaga, yaitu hal yang <b>tidak boleh memburuk</b>. Di sini: jumlah seluruh pesanan tidak turun dari 140 per minggu. Kalau pesanan bermasalah hilang karena pembelinya juga hilang, itu bukan keberhasilan.</p>
+<p>Hindari angka yang enak dilihat tetapi tidak berhubungan dengan masalah, misalnya jumlah pengunjung. Tentukan juga dari sekarang apa yang dilakukan jika target tidak tercapai: cari tahu sebabnya sebelum menambah fitur.</p>
+
+<h3 id="k-lingkup">Lingkup versi pertama: yang terkecil yang berguna</h3>
+<p><b>Lingkup</b> (scope) adalah daftar apa yang dibuat dan apa yang tidak. Versi pertama harus cukup kecil untuk selesai tepat waktu, tetapi tetap mengatasi masalahnya dari awal sampai akhir. Katalog tanpa formulir pesanan memang kecil, tetapi pesanannya tetap disalin orang.</p>
+<div class="scroll"><table>
+<tr><th>Masuk versi pertama</th><th>Tidak masuk, dan alasannya</th></tr>
+<tr><td>Katalog dengan harga dan stok</td><td>Aplikasi HP: website sudah bisa dibuka dari HP</td></tr>
+<tr><td>Formulir pesanan tanpa akun</td><td>Akun pelanggan: menambah password yang harus dijaga, belum mengatasi masalah apa pun</td></tr>
+<tr><td>Stok berkurang saat pesanan masuk</td><td>Pembayaran otomatis: mencocokkan 20 transfer per hari masih sanggup</td></tr>
+<tr><td>Halaman admin untuk daftar pesanan, termasuk pesanan dari chat</td><td>Laporan penjualan: spreadsheet masih cukup</td></tr>
+<tr><td>Tombol "tanya lewat chat"</td><td>Menutup chat: pelanggan lama memakainya</td></tr>
+</table></div>
+<p>Kolom kanan sama pentingnya dengan kolom kiri. Tanpa itu, setiap orang menganggap keinginannya sudah termasuk. "Tidak masuk" berarti "belum sekarang", dan alasannya membantu saat diminta lagi.</p>
+<p>Staf juga belum punya akun. Untuk sementara, halaman admin hanya bisa dibuka dari komputer toko lewat koneksi SSH ke server, yang disiapkan di <a href="17-menyiapkan-server.html">pelajaran 17</a>.</p>
+<p>Untuk setiap usulan, tanyakan: "Kalau ini tidak ada pada hari pertama, apakah masalah utamanya tetap teratasi?" Jika ya, tunda. Lingkup yang bertambah sedikit demi sedikit tanpa disadari disebut <b>scope creep</b>. Permintaan baru boleh diterima, asalkan akibatnya pada waktu dan biaya disebutkan, dan disetujui oleh yang memutuskan.</p>
+<p>Saat permintaan datang dari banyak orang sekaligus, kamu perlu cara mengurutkannya. Itu dibahas di <a href="20-memecah-dan-memprioritaskan-pekerjaan.html">pelajaran 20</a>.</p>
+
+<h3 id="k-asumsi">Asumsi dan konfirmasi: tulis yang belum pasti</h3>
+<p><b>Asumsi</b> adalah hal yang kamu anggap benar tetapi belum dibuktikan. Asumsi tidak bisa dihindari. Yang berbahaya adalah asumsi yang tidak ditulis, karena semua orang mengira itu fakta.</p>
+<div class="scroll"><table>
+<tr><th>Asumsi</th><th>Kalau salah</th><th>Cara memeriksanya</th></tr>
+<tr><td>Separuh pembeli mau memesan lewat website</td><td>Waktu menyalin hampir tidak berkurang</td><td>Kirim tautan formulir gratis ke pembeli baru selama seminggu, lalu hitung yang mengisinya</td></tr>
+<tr><td>Untung rata-rata 20%</td><td>Hitungan biaya berubah</td><td>Tanya Bu Ratna, cocokkan dengan nota pembelian</td></tr>
+<tr><td>Pembeli membuka dari HP</td><td>Tampilan dibuat untuk layar yang salah</td><td>Tanya beberapa pembeli, lalu ukur setelah rilis</td></tr>
+<tr><td>Gudang bisa membuka daftar di layar</td><td>Gudang tetap menunggu buku</td><td>Lihat perangkat dan jaringan di gudang</td></tr>
+</table></div>
+<p>Periksa dulu asumsi yang <b>paling merusak jika salah dan paling belum pasti</b>. Di sini, baris pertama. Seminggu dengan formulir gratis jauh lebih murah daripada dua bulan membuat website yang tidak dipakai.</p>
+<h4>Konfirmasi: ulangi dengan kata-katamu</h4>
+<p>Orang bisa sama-sama mengangguk sambil membayangkan hal yang berbeda. Karena itu, tulis ringkasan pendek dan minta dikoreksi. "Bagian mana yang salah?" lebih berguna daripada "Sudah benar, kan?"</p>
+<pre>RINGKASAN KEBUTUHAN: pesanan yang tercecer
+
+Masalah    : 21 dari 140 pesanan per minggu bermasalah.
+             Setelah chat dirapikan, masih 10.
+Terdampak  : pembeli, Bu Ratna, staf gudang
+Penyebab   : pesanan disalin dengan tangan, stok
+             dikurangi malam hari
+Usulan     : website sederhana, chat tetap dibuka
+Batasan    : Rp500 ribu per bulan, dua bulan,
+             satu developer
+Berhasil   : paling banyak 4 dari 140 bermasalah,
+             menyalin paling lama 50 menit per hari
+Tidak masuk: aplikasi HP, akun, pembayaran otomatis
+Asumsi     : separuh pesanan pindah ke website
+Belum jelas: siapa yang menghitung ongkir, dan kapan
+             pembeli diberi tahu?
+Diputuskan : Bu Ratna</pre>
+<p>Satu halaman seperti ini cukup untuk toko kecil. Simpan persetujuannya secara tertulis, walaupun hanya balasan "setuju" di chat, bersama tanggalnya. Kalau faktanya berubah, ringkasannya juga diubah dan disetujui lagi. Mencatat pertanyaan yang belum terjawab bukan tanda pekerjaanmu kurang. Pertanyaan itu akan ditemukan juga, dan lebih murah ditemukan sekarang.</p>
+<div class="quote"><b>Bu Ratna <span>Pemilik toko</span></b>Rp380 ribu per bulan, saya setuju. Tetapi kalau setelah dua bulan pesanannya masih tercecer, kita berhenti dan bicara lagi.</div>
+
+<h3 id="k-rilis">Dari identifikasi hingga rilis: gambaran utuhnya</h3>
+<p>Menggali kebutuhan adalah langkah pertama. Ini seluruh perjalanannya, yang akan kamu jalani sepanjang Babak 1:</p>
+<div class="scroll"><table>
+<tr><th>Langkah</th><th>Pertanyaannya</th><th>Hasilnya</th><th>Pelajaran</th></tr>
+<tr><td>1. Identifikasi</td><td>Masalah siapa, dan seberapa besar?</td><td>Ringkasan kebutuhan</td><td>Halaman ini</td></tr>
+<tr><td>2. Spesifikasi</td><td>Apa aturannya, termasuk saat gagal?</td><td>Aturan dan contoh yang disetujui</td><td><a href="09-menulis-spesifikasi.html">9</a></td></tr>
+<tr><td>3. Desain</td><td>Apa bentuk termurah yang cukup?</td><td>Komponen, tabel, dan API</td><td><a href="10-desain-termurah.html">10</a>, <a href="11-merancang-tabel.html">11</a>, <a href="12-merancang-api.html">12</a></td></tr>
+<tr><td>4. Membuat dan menguji</td><td>Apakah berjalan sesuai aturan?</td><td>Kode yang lulus test</td><td><a href="13-halaman-web-interaktif.html">13</a>, <a href="14-red-green-refactor.html">14</a>, <a href="15-debugging.html">15</a>, <a href="16-transaction-database.html">16</a></td></tr>
+<tr><td>5. Rilis</td><td>Bagaimana dipakai orang dengan aman?</td><td>Server siap, versi baru, jalan mundur, dan backup</td><td><a href="17-menyiapkan-server.html">17</a>, <a href="18-rilis-dan-rollback.html">18</a>, <a href="19-backup-database.html">19</a></td></tr>
+<tr><td>6. Mengukur</td><td>Apakah masalahnya mengecil?</td><td>Angka dibanding baseline</td><td>Kembali ke langkah 1</td></tr>
+</table></div>
+<p>Alur ini berputar, bukan garis lurus. Saat membuat tabel, kamu mungkin menemukan aturan yang belum pernah dibahas, lalu kembali ke langkah 2. Itu wajar. Namun makin jauh sebuah kesalahan terbawa, biasanya makin banyak yang harus diulang: memperbaiki kalimat di ringkasan butuh beberapa menit, sedangkan memperbaiki sistem yang sudah dipakai bisa butuh berhari-hari.</p>
+<p>Alur ini juga tidak harus lama. Untuk perubahan kecil, keenam langkahnya bisa selesai dalam satu hari. Yang penting, pertanyaannya tidak dilewati.</p>
+<p>Pertanyaan Bu Ratna, "Berapa biayanya?", sudah dijawab di bagian "Batasan". Usulan Dimas, aplikasi HP, tidak dibuang. Usulan itu tercatat di luar lingkup versi pertama, bersama alasannya.</p>
+<details class="ref"><summary>Rujukan bagian ini</summary><p class="note">Mengubah usulan solusi menjadi masalah, menghitung kerugian, dan memahami batasan: <a href="https://www.gov.uk/service-manual/agile-delivery/how-the-discovery-phase-works">GOV.UK, How the discovery phase works</a>. Mengenali pengguna dan kebutuhannya: <a href="https://www.gov.uk/service-manual/user-research/start-by-learning-user-needs">GOV.UK, Learning about users and their needs</a>. Wawancara: <a href="https://www.gov.uk/service-manual/user-research/using-in-depth-interviews">GOV.UK, Using in-depth interviews</a>. Pertanyaan terbuka dan tertutup: <a href="https://www.nngroup.com/articles/open-ended-questions/">Nielsen Norman Group, Open-ended vs. closed questions</a>. Pertanyaan yang mengarahkan: <a href="https://www.nngroup.com/articles/leading-questions/">Nielsen Norman Group, Avoid leading questions</a>. Mengamati: <a href="https://www.gov.uk/service-manual/user-research/contextual-research-and-observation">GOV.UK, Contextual research and observation</a>. Ukuran keberhasilan: <a href="https://www.gov.uk/service-manual/measuring-success/how-to-set-performance-metrics-for-your-service">GOV.UK, How to set performance metrics</a>. Menguji asumsi yang paling berisiko: <a href="https://www.gov.uk/service-manual/agile-delivery/how-the-alpha-phase-works">GOV.UK, How the alpha phase works</a>. Menetapkan batas waktu lalu menyesuaikan isinya: <a href="https://basecamp.com/shapeup/1.2-chapter-03">Basecamp, Shape Up: Set boundaries</a>. Angka toko, percakapan, dan target: karangan untuk cerita ini.</p></details>
+</section>
+
+<section id="kuis"><h2>Kuis</h2>
+<script type="application/json">
+[
+["Mana yang merupakan masalah, bukan solusi?",["Toko perlu punya aplikasi HP sendiri","Pesanan yang sudah dibayar tidak dikirim","Buku pesanan harus diganti spreadsheet"],1,"Kalimat itu tetap benar apa pun solusinya. Dua lainnya sudah menyebut apa yang harus dibuat."],
+["Dimas berkata, \"Kita butuh aplikasi HP.\" Apa tanggapan pertama yang paling berguna?",["\"Kalau sudah ada, apa yang tidak terjadi lagi?\"","\"Aplikasi HP terlalu mahal untuk toko ini.\"","\"Android dulu, atau iPhone dulu?\""],0,"Pertanyaan itu membawa percakapan dari solusi ke masalah tanpa membantah orangnya."],
+["Apa gunanya bertanya \"mengapa\" beberapa kali?",["Menunjukkan siapa yang bersalah","Membuat wawancara lebih lama","Menemukan penyebab di balik gejala"],2,"Di kasus ini, penyebabnya adalah chat yang dibaca terlihat sama dengan chat yang dicatat."],
+["Kalimat masalah yang baik memuat apa?",["Siapa, mengalami apa, kapan, dan akibatnya","Fitur, tenggat, dan nama developer yang membuatnya","Teknologi, server, dan biayanya"],0,"Solusi belum disebut, jadi semua pilihan masih terbuka."],
+["Mengapa pelanggan lama perlu masuk daftar orang yang terdampak?",["Mereka yang menanggung biaya server","Mereka yang memutuskan lingkupnya","Mereka bisa pergi jika chat ditutup"],2,"Orang yang tidak meminta perubahan pun bisa terkena akibatnya."],
+["Bu Ratna dan gudang menginginkan hal yang berbeda. Apa tugasmu?",["Memilih yang paling banyak mengurangi biaya toko","Menunjukkan akibatnya kepada yang memutuskan","Membuat keduanya agar semua senang"],1,"Kamu mengumpulkan fakta. Di Sudut Dapur, Bu Ratna yang memutuskan."],
+["Mana pertanyaan terbuka?",["\"Ceritakan pesanan terakhir yang bermasalah.\"","\"Apakah stok di buku sering berbeda dengan rak?\"","\"Berapa pesanan yang masuk kemarin?\""],0,"Jawabannya berupa cerita. Dua lainnya cukup dijawab dengan satu kata atau angka."],
+["Apa yang salah dengan \"Ibu butuh website, kan?\"",["Terlalu panjang untuk dijawab","Mengarahkan ke jawaban tertentu","Hanya bisa dijawab developer"],1,"Orang sopan cenderung menjawab \"ya\", dan kamu tidak belajar apa pun."],
+["Mengapa bertanya tentang kejadian terakhir lebih baik daripada \"biasanya bagaimana?\"",["Jawabannya selalu lebih pendek","Kejadian terakhir selalu paling parah","Jawabannya lebih dekat ke kenyataan"],2,"Cerita tentang yang \"biasanya\" sering lebih rapi daripada yang sebenarnya terjadi."],
+["Kapan pertanyaan tertutup berguna dalam wawancara?",["Di awal, untuk memancing cerita","Di akhir, untuk memastikan pemahaman","Tidak pernah berguna"],1,"Misalnya: \"Jadi gudang hanya melihat buku. Benar?\""],
+["Narasumber berhenti sejenak setelah menjawab. Apa yang sebaiknya kamu lakukan?",["Tunggu beberapa detik","Tawarkan solusimu","Pindah ke topik lain"],0,"Bagian terpenting sering muncul setelah jeda."],
+["Apa yang bisa terlihat lewat pengamatan, tetapi terlewat di wawancara?",["Anggaran yang disediakan pemilik","Harapan untuk tahun berikutnya","Jalan pintas seperti kertas tempel"],2,"Kebiasaan sering tidak diceritakan karena orang tidak lagi menyadarinya."],
+["Sembilan dari 12 pesanan yang tidak tercatat masuk jam 13 sampai 15. Apa langkah yang tepat?",["Cocokkan dengan pengamatan di jam itu","Simpulkan Bu Ratna kurang teliti","Tutup chat pada jam itu selamanya"],0,"Pola waktu memberi dugaan. Pengamatan membantu memastikan penyebabnya."],
+["Mengapa 21 pesanan bermasalah disebut batas bawah?",["Angkanya dibulatkan ke bawah agar mudah dihitung","Pembeli yang pergi diam-diam tidak tercatat","Minggu berikutnya pasti lebih banyak"],1,"Data hanya memuat yang tercatat. Yang hilang tanpa jejak tidak ikut terhitung."],
+["Kamu ingin menghitung jenis masalah pesanan. Data mana yang cukup?",["Nama, HP, alamat, dan jenis masalah","Tangkapan layar semua chat","Hari, jam, dan jenis masalah"],2,"Ambil data seperlunya. Hitungan ini tidak membutuhkan data pribadi."],
+["Lima pesanan Rp150.000 batal. Apa arti Rp750.000 itu?",["Omzet yang hilang","Untung yang hilang","Biaya server yang terbuang"],0,"Untung lebih kecil daripada omzet, karena barangnya juga punya harga beli."],
+["Alur kerja \"sebelum\" sebaiknya menggambarkan apa?",["Yang tertulis di aturan toko","Yang benar-benar terjadi","Yang diinginkan pemilik"],1,"Masalahnya ada di kenyataan, termasuk bagian \"kalau sempat\"."],
+["Mengapa langkah pembayaran hampir tidak diubah?",["Transfer tidak bisa dibuat otomatis","Dimas tidak bisa mengerjakannya","Tidak ada masalah di langkah itu"],2,"Memperbaiki langkah yang tidak bermasalah hanya menambah pekerjaan."],
+["Mengapa pesanan dari chat juga dimasukkan ke daftar di website?",["Agar catatan dan stoknya hanya satu","Agar pelanggan lama berhenti memakai chat","Agar jumlah pengunjung website naik"],0,"Dua catatan terpisah akan membuat stok salah lagi."],
+["Mana kebutuhan fungsional?",["Katalog tampil dalam 3 detik di HP","Pesanan ditolak jika stoknya tidak cukup","Sistem bisa dipakai lagi dalam 4 jam setelah mati"],1,"Itu hal yang dilakukan sistem. Dua lainnya menyatakan sebaik apa sistem bekerja."],
+["Mana kebutuhan nonfungsional yang bisa diperiksa?",["Website harus sangat cepat","Website harus aman dan nyaman bagi pembeli","Sanggup menerima 60 pesanan per hari"],2,"Ada angkanya, jadi bisa diuji sebelum rilis."],
+["Pemilik berkata website \"tidak boleh mati\". Apa yang sebaiknya ditanyakan?",["\"Apa akibatnya kalau mati empat jam?\"","\"Server merek apa yang Ibu suka?\"","\"Siapa yang salah kalau mati?\""],0,"Akibatnya menentukan angka yang masuk akal. Angka yang lebih ketat biasanya lebih mahal."],
+["Waktu tinggal dua bulan, tetapi isinya butuh empat bulan. Apa jalan yang sehat?",["Minta semua orang bekerja lebih cepat","Kurangi isi, tambah waktu, atau tambah biaya","Diamkan sampai tenggatnya lewat"],1,"Sebutkan pilihannya sejak awal, agar yang memutuskan bisa memilih."],
+["Mengapa website tetap dipilih, padahal pesanan batal saja tidak menutup biaya server?",["Karena server menjadi gratis setelah setahun","Karena semua toko harus punya website","Karena menghemat waktu menyalin pesanan"],2,"Sekitar 25 jam per bulan bisa dihemat jika separuh pesanan masuk lewat website."],
+["Mana ukuran keberhasilan yang baik?",["Pesanan bermasalah turun dari 15% ke 3% dalam dua bulan","Website selesai dibuat sebelum musim ramai","Pengunjung website bertambah 10% setiap minggu selama dua bulan"],0,"Ada angka awal, target, dan batas waktu, serta berhubungan langsung dengan masalahnya. Jumlah pengunjung tidak menunjukkan apakah pesanan masih bermasalah."],
+["Apa gunanya mencatat baseline sebelum membuat sistem?",["Menentukan jumlah server yang dibeli","Membandingkan keadaan sebelum dan sesudah","Menggantikan wawancara dengan pelanggan"],1,"Tanpa angka awal, perbaikan tidak bisa dibuktikan."],
+["Pesanan bermasalah turun, tetapi jumlah seluruh pesanan ikut turun separuh. Apa artinya?",["Berhasil, karena pesanan bermasalahnya turun","Baseline-nya harus dihapus","Belum tentu berhasil, cari sebabnya"],2,"Ukuran penjaga menunjukkan ada hal lain yang memburuk."],
+["Apa ciri lingkup versi pertama yang baik?",["Kecil, dan mengatasi masalah dari awal sampai akhir","Lengkap, agar tidak perlu diubah lagi","Berisi satu fitur dari setiap orang yang meminta"],0,"Katalog tanpa formulir pesanan memang kecil, tetapi masalah utamanya tetap ada."],
+["Mengapa hal yang tidak masuk lingkup juga ditulis?",["Agar permintaan yang sama tidak diajukan lagi","Agar orang tidak mengira itu sudah termasuk","Agar dokumennya terlihat lengkap"],1,"Alasannya juga membantu saat hal itu diminta lagi."],
+["Asumsi mana yang diperiksa lebih dulu?",["Yang paling mudah diperiksa, agar cepat selesai","Yang disebut paling akhir","Yang belum pasti dan paling merusak jika salah"],2,"Memeriksanya lebih awal mencegah kerja yang sia-sia."],
+["Bagaimana cara murah menguji apakah pembeli mau memesan sendiri?",["Bagikan formulir gratis, lalu hitung pengisinya","Buat website lengkap, lalu tunggu dua bulan","Tanya apakah mereka mau memakai website"],0,"Yang dihitung adalah tindakan nyata, bukan janji, dan biayanya hampir nol."],
+["Kalimat mana yang paling baik untuk meminta konfirmasi ringkasan?",["\"Sudah benar semua, kan?\"","\"Bagian mana yang salah?\"","\"Tolong tanda tangan saja.\""],1,"Pertanyaan itu mengundang koreksi, bukan sekadar anggukan."],
+["Merapikan chat memotong masalah dari 21 menjadi 10. Apa kesimpulannya?",["Percobaan gagal, kembali ke cara lama","Masalah selesai, jangan membuat apa pun","Tetap dipakai, lalu lihat apa yang tersisa"],2,"Yang tersisa, yaitu stok terlambat dan salin tangan, menjadi alasan jelas untuk website."],
+["Toko lain hanya punya 3 pesanan per hari, dan spreadsheet-nya rapi. Apa saran terbaik?",["Tetap memakai spreadsheet","Membuat website seperti Sudut Dapur","Membuat aplikasi HP lebih dulu"],0,"Jika masalahnya hilang tanpa sistem baru, tidak perlu membuat sistem baru."],
+["Apa alasan Bu Ratna menolak marketplace?",["Pembelinya terlalu sedikit","Potongan per transaksi dan data pelanggan","Marketplace tidak menerima toko kecil"],1,"Bagi toko yang belum punya pembeli, keputusannya bisa berbeda."],
+["Apa urutan dari identifikasi hingga rilis?",["Kebutuhan, desain, membuat, rilis, spesifikasi","Membuat, spesifikasi, desain, rilis","Kebutuhan, spesifikasi, desain, membuat, rilis"],2,"Setelah rilis, hasilnya diukur, lalu alurnya berputar lagi."],
+["Saat merancang tabel, kamu menemukan aturan yang belum dibahas. Apa yang dilakukan?",["Kembali ke spesifikasi dan tanyakan","Tebak aturannya agar cepat selesai","Abaikan sampai ada yang mengeluh"],0,"Alurnya memang berputar. Memperbaiki lebih awal biasanya lebih murah."]
+]
+</script>
+</section>
+
+<section id="sumber"><h2>Sumber dan lanjutan</h2>
+<p>Baca <a href="https://www.gov.uk/service-manual/user-research/start-by-learning-user-needs">GOV.UK, Learning about users and their needs</a>. Untuk lebih dalam: <a href="https://www.gov.uk/service-manual/agile-delivery/how-the-discovery-phase-works">GOV.UK, How the discovery phase works</a>. Keduanya berbahasa Inggris. Contohnya layanan pemerintah, tetapi cara bertanyanya sama untuk toko.</p>
+<p>Ringkasan langkah untuk dibuka sambil bekerja: <a href="../sheets/06-dari-kebutuhan-ke-tiket.html">Lembar Ringkasan Dari kebutuhan ke tiket</a>.</p>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+<nav class="pager" aria-label="Pindah pelajaran">
+<a href="07-sql-dasar-dengan-postgresql.html"><span>Sebelumnya</span>7. SQL dasar dengan PostgreSQL</a>
+<a href="09-menulis-spesifikasi.html"><span>Berikutnya</span>9. Menulis spesifikasi</a>
+</nav>
+</div>
+</article>
+</body>
+</html>

@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HTTP dan API · Lembar Ringkasan</title>
+<link rel="stylesheet" href="../../assets/site.css">
+<script src="../../assets/site.js"></script>
+</head>
+<body class="sheet">
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Lembar Ringkasan · Dari pelajaran <a href="../lessons/03-cara-kerja-web.html">3. Cara kerja web (HTTP)</a> dan <a href="../lessons/12-merancang-api.html">12. Merancang API</a></div>
+<h1>HTTP dan API</h1>
+<p class="meta">Dipakai saat memilih method dan status code, atau mencoba API dengan <code>curl</code>. Contohnya memakai toko latihan pelajaran 12, kecuali yang ditandai; ganti alamat dan isinya dengan milikmu. Klik judul bagian untuk membuka penjelasannya.</p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="method"><h2><a href="../lessons/12-merancang-api.html#k-method">Memilih method</a></h2>
+<table class="commands">
+<tr><td><samp>GET /products/1</samp></td><td>Hanya membaca; tidak boleh mengubah data</td></tr>
+<tr><td><samp>POST /orders</samp></td><td>Buat benda baru; server yang memberi nomornya<span class="warning"><b>Hati-hati:</b> Terkirim dua kali bisa membuat dua pesanan.</span></td></tr>
+<tr><td><samp>POST /admin/orders/1042/cancellation</samp></td><td>Jalankan tindakan yang punya aturan sendiri</td></tr>
+<tr><td><samp>PUT</samp></td><td>Ganti seluruh isi; field yang tidak dikirim dianggap dikosongkan</td></tr>
+<tr><td><samp>PATCH</samp></td><td>Ubah sebagian; field yang tidak dikirim tetap seperti semula</td></tr>
+<tr><td><samp>DELETE</samp></td><td>Hapus benda di alamat itu</td></tr>
+</table>
+</section>
+
+<section id="alamat"><h2><a href="../lessons/12-merancang-api.html#k-resource">Menulis alamat</a></h2>
+<table class="commands">
+<tr><td><samp>/orders</samp></td><td>Kata benda, jamak, huruf kecil; bukan /create-order</td></tr>
+<tr><td><samp>/products?category=pisau&amp;sort=price</samp></td><td><a href="../lessons/12-merancang-api.html#k-daftar">Penyaring dan urutan</a> ditulis di query string</td></tr>
+<tr><td><samp>/products?page=2&amp;limit=20</samp></td><td><a href="../lessons/12-merancang-api.html#k-daftar">Daftar selalu dibatasi</a>; tolak limit yang melewati batas</td></tr>
+<tr><td><samp>/orders/1042</samp></td><td>Satu benda, satu alamat<span class="warning"><b>Hati-hati:</b> Nomor bisa ditebak. Pastikan pemintanya berhak.</span></td></tr>
+</table>
+</section>
+
+<section id="berhasil"><h2><a href="../lessons/03-cara-kerja-web.html#k-status">Status 2xx dan 3xx: berhasil atau pindah</a></h2>
+<table class="commands">
+<tr><td><samp>200 OK</samp></td><td>Berhasil, termasuk saat daftarnya kosong</td></tr>
+<tr><td><samp>201 Created</samp></td><td>Benda baru dibuat</td></tr>
+<tr><td><samp>204 No Content</samp></td><td>Berhasil, tanpa isi jawaban</td></tr>
+<tr><td><samp>301, 308</samp></td><td>Pindah selamanya; alamat barunya di header Location</td></tr>
+<tr><td><samp>302, 303, 307</samp></td><td>Pindah sementara, atau lihat hasilnya di alamat lain</td></tr>
+<tr><td><samp>304 Not Modified</samp></td><td>Salinan di browser masih berlaku</td></tr>
+</table>
+</section>
+
+<section id="ditolak"><h2><a href="../lessons/12-merancang-api.html#k-status">Status 4xx: pengirim yang memperbaiki</a></h2>
+<table class="commands">
+<tr><td><samp>400 Bad Request</samp></td><td>Kirimannya salah, dan besok pun tetap salah</td></tr>
+<tr><td><samp>401 Unauthorized</samp></td><td><a href="../lessons/03-cara-kerja-web.html#k-status">Belum terbukti siapa kamu</a>; login bisa menyelesaikannya</td></tr>
+<tr><td><samp>403 Forbidden</samp></td><td><a href="../lessons/03-cara-kerja-web.html#k-status">Tidak diizinkan</a>, walaupun login ulang dengan akun yang sama</td></tr>
+<tr><td><samp>404 Not Found</samp></td><td>Alamat atau bendanya tidak ada</td></tr>
+<tr><td><samp>405 Method Not Allowed</samp></td><td>Method tidak didukung; sebutkan yang boleh di header Allow</td></tr>
+<tr><td><samp>409 Conflict</samp></td><td>Bertabrakan dengan keadaan sekarang, misalnya stok habis</td></tr>
+<tr><td><samp>413, 415</samp></td><td>Body terlalu besar, atau jenisnya tidak diterima</td></tr>
+<tr><td><samp>422 Unprocessable Content</samp></td><td>JSON benar, isinya salah; toko memakai 400 untuk ini</td></tr>
+<tr><td><samp>429 Too Many Requests</samp></td><td><a href="../lessons/03-cara-kerja-web.html#k-status">Terlalu sering meminta</a></td></tr>
+</table>
+</section>
+
+<section id="gangguan"><h2><a href="../lessons/03-cara-kerja-web.html#k-status">Status 5xx: pengelola server yang memeriksa</a></h2>
+<table class="commands">
+<tr><td><samp>500 Internal Server Error</samp></td><td>Error yang tidak ditangani; baca log aplikasi</td></tr>
+<tr><td><samp>502 Bad Gateway</samp></td><td>Server depan tidak dijawab dengan benar; periksa aplikasinya</td></tr>
+<tr><td><samp>503 Service Unavailable</samp></td><td>Sedang tidak bisa melayani: penuh atau dirawat</td></tr>
+<tr><td><samp>504 Gateway Timeout</samp></td><td>Aplikasi di belakang server depan terlalu lama menjawab</td></tr>
+</table>
+</section>
+
+<section id="lihat"><h2><a href="../lessons/03-cara-kerja-web.html#k-curl">Membaca dengan <code>curl</code></a></h2>
+<table class="commands">
+<tr><td><code>curl -i http://<wbr>localhost:3000<wbr>/products/1</code></td><td>Lihat status, header, dan isi</td></tr>
+<tr><td><code>curl -I http://<wbr>localhost:3000<wbr>/products</code></td><td>Minta header saja</td></tr>
+<tr><td><code>curl -v http://<wbr>localhost:3000<wbr>/products</code></td><td>Lihat seluruh percakapan, termasuk koneksinya</td></tr>
+<tr><td><code>curl -L http://<wbr>localhost:3000<wbr>/catalog</code></td><td>Ikuti perpindahan alamat (toko pelajaran 3)</td></tr>
+<tr><td><code>curl "http://<wbr>localhost:3000<wbr>/products?sort=price&amp;limit=2"</code></td><td>Beri kutip jika URL memuat ? atau &amp;</td></tr>
+<tr><td><code>curl --get --data-urlencode "category=alat masak" http://<wbr>localhost:3000<wbr>/products</code></td><td><a href="../lessons/03-cara-kerja-web.html#k-query">Ubah spasi dan tanda khusus</a> di query string</td></tr>
+</table>
+</section>
+
+<section id="kirim"><h2><a href="../lessons/12-merancang-api.html#k-curl">Mengirim dengan <code>curl</code></a></h2>
+<table class="commands">
+<tr><td><code>curl -i --json @order.json http://<wbr>localhost:3000<wbr>/orders</code></td><td>Kirim isi file sebagai JSON dengan POST</td></tr>
+<tr><td><code>curl -i --json '{bukan' http://<wbr>localhost:3000<wbr>/orders</code></td><td>Coba juga kiriman yang salah; di sini harus 400</td></tr>
+<tr><td><code>curl -i -H 'Content-Type: application/json' -d @order.json http://<wbr>localhost:3000<wbr>/orders</code></td><td><a href="../lessons/03-cara-kerja-web.html#k-curl">Pengganti --json</a> untuk curl sebelum 7.82</td></tr>
+<tr><td><code>curl -i -X DELETE http://<wbr>localhost:3000<wbr>/products/1</code></td><td>Pilih method sendiri; di toko latihan harus 405<span class="warning"><b>Hati-hati:</b> Di server yang mengizinkan, datanya terhapus.</span></td></tr>
+<tr><td><code>curl -c cookie.txt http://<wbr>localhost:3000<wbr>/products/1</code></td><td><a href="../lessons/03-cara-kerja-web.html#c-cookie">Simpan cookie</a> (toko pelajaran 3); kirim lagi dengan -b cookie.txt<span class="warning"><b>Hati-hati:</b> Cookie login adalah rahasia. Jangan bagikan filenya.</span></td></tr>
+</table>
+</section>
+
+<section id="skrip"><h2><a href="../lessons/03-cara-kerja-web.html#k-curl"><code>curl</code> di dalam skrip</a></h2>
+<table class="commands">
+<tr><td><code>curl --fail -sS http://<wbr>localhost:3000<wbr>/health</code></td><td>Status 400 ke atas dianggap gagal, dengan exit code 22</td></tr>
+<tr><td><code>curl --max-time 5 http://<wbr>localhost:3000<wbr>/products</code></td><td>Menyerah setelah 5 detik<span class="warning"><b>Hati-hati:</b> Server bisa tetap bekerja. Periksa sebelum mengulang.</span></td></tr>
+<tr><td><code>curl -sS -o hasil.json -w "%{http_code}\n" http://<wbr>localhost:3000<wbr>/products</code></td><td><a href="../lessons/03-cara-kerja-web.html#c-gagal">Tampilkan status saja</a>, simpan isinya ke file<span class="warning"><b>Hati-hati:</b> Isi lama hasil.json tertimpa.</span></td></tr>
+</table>
+</section>
+
+<section id="gagal"><h2><a href="../lessons/03-cara-kerja-web.html#k-gagal">Gagal tanpa status code</a></h2>
+<table class="commands">
+<tr><td><samp>(6) Could not resolve host</samp></td><td>Nama tidak ditemukan; periksa ejaan, internet, dan dig</td></tr>
+<tr><td><samp>(7) Could not connect to server</samp></td><td>Umumnya tidak ada program di port itu; pastikan ia berjalan</td></tr>
+<tr><td><samp>(28) Connection timed out</samp></td><td>Komputernya tidak tercapai; periksa alamat IP dan firewall</td></tr>
+<tr><td><samp>(28) Operation timed out</samp></td><td>Aplikasi lambat atau macet; periksa log dan beban server</td></tr>
+<tr><td><samp>(60) SSL certificate ...</samp></td><td><a href="../lessons/03-cara-kerja-web.html#k-https">Sertifikat bermasalah</a>; periksa tanggal, domain, dan penerbitnya<span class="warning"><b>Hati-hati:</b> Jangan pakai -k. Penjawabnya jadi tidak terbukti.</span></td></tr>
+<tr><td><samp>blocked by CORS policy</samp></td><td><a href="../lessons/03-cara-kerja-web.html#k-cors">Browser menahan jawaban</a>; izin diatur di server yang dituju</td></tr>
+</table>
+</section>
+
+<section id="periksa"><h2><a href="../lessons/12-merancang-api.html#k-hasil">Sebelum menambah alamat baru</a></h2>
+<ul class="checklist">
+<li>Setiap kegagalan punya status yang tepat dan <a href="../lessons/12-merancang-api.html#k-error">bentuk yang sama</a>: error untuk orang, code untuk program, fields untuk isian yang salah.</li>
+<li>Server <a href="../lessons/12-merancang-api.html#k-validasi">memeriksa semua kiriman</a>, dengan batas atas, dan mengambil harga dari database.</li>
+<li>Daftar punya batas jumlah dan <a href="../lessons/12-merancang-api.html#k-daftar">urutan yang pasti</a>.</li>
+<li><a href="../lessons/12-merancang-api.html#k-bentuk">Bentuk data</a> seragam: snake_case, rupiah bilangan bulat, waktu UTC berakhiran _at.</li>
+<li><a href="../lessons/12-merancang-api.html#k-bocor">Detail error</a> hanya masuk log. Rahasia dan data pribadi <a href="../lessons/03-cara-kerja-web.html#k-query">tidak ditaruh di URL</a>.</li>
+<li>Field, tipe, dan code yang sudah dipakai <a href="../lessons/12-merancang-api.html#k-berubah">tidak diganti</a>; tambahkan yang baru.</li>
+<li><a href="../lessons/12-merancang-api.html#k-openapi">docs/openapi.yaml</a> ikut berubah. Kiriman yang benar dan yang salah sudah dicoba.</li>
+</ul>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+</div>
+</article>
+</body>
+</html>

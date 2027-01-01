@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Membuat arsip unduhan untuk setiap folder Praktik: practice/NN-nama/ menjadi practice/NN-nama.tar.gz.
+"""Membuat arsip unduhan untuk setiap folder Praktik: KURSUS/practice/NN-nama/ menjadi NN-nama.tar.gz di sebelahnya.
 
     python3 tools/pack.py
 
@@ -70,7 +70,7 @@ def is_current(path, files):
 def main():
     parser = argparse.ArgumentParser(description='Membuat arsip unduhan untuk setiap folder Praktik.')
     parser.add_argument('site', metavar='situs', nargs='?', type=Path, default=ROOT / 'docs')
-    for folder in sorted((parser.parse_args().site / 'practice').glob('*/')):
+    for folder in sorted(parser.parse_args().site.glob('*/practice/*/')):
         files = folder_files(folder)
         if folder.is_dir() and files:
             path = folder.with_name(folder.name + '.tar.gz')

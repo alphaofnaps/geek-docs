@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SQL dan psql · Lembar Ringkasan</title>
+<link rel="stylesheet" href="../../assets/site.css">
+<script src="../../assets/site.js"></script>
+</head>
+<body class="sheet">
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Lembar Ringkasan · Dari pelajaran <a href="../lessons/07-sql-dasar-dengan-postgresql.html">7. SQL dasar dengan PostgreSQL</a>, <a href="../lessons/16-transaction-database.html">16. Transaction database</a></div>
+<h1>SQL dan psql</h1>
+<p class="meta">Dipakai saat menulis query dan mengubah data dengan aman. Contohnya memakai data latihan toko; ganti nama tabel dan nilainya dengan milikmu. SQL tanpa titik koma adalah potongan query. Klik judul bagian atau tautan di baris untuk membuka penjelasannya.</p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="masuk"><h2><a href="../lessons/07-sql-dasar-dengan-postgresql.html#k-psql">Masuk ke database</a></h2>
+<table class="commands">
+<tr><td><code>docker compose exec db psql -U postgres -d toko</code></td><td>Buka psql di container db, untuk database toko</td></tr>
+<tr><td><code>docker compose exec -T db psql -U postgres -d toko &lt; skrip.sql</code></td><td>Jalankan isi file SQL<span class="warning"><b>Hati-hati:</b> File bisa menghapus tabel. Baca isinya dan pastikan database tujuannya.</span></td></tr>
+</table>
+</section>
+
+<section id="psql"><h2><a href="../lessons/07-sql-dasar-dengan-postgresql.html#k-psql">Perintah psql</a></h2>
+<table class="commands">
+<tr><td><code>\conninfo</code></td><td>Lihat database, user, dan server yang sedang dibuka</td></tr>
+<tr><td><code>\l</code></td><td>Daftar database</td></tr>
+<tr><td><code>\dt</code></td><td>Daftar tabel</td></tr>
+<tr><td><code>\d orders</code></td><td>Lihat kolom, tipe, dan aturan satu tabel</td></tr>
+<tr><td><code>\x</code></td><td>Tampilkan satu kolom per baris; ketik lagi untuk kembali</td></tr>
+<tr><td><code>\pset null '(null)'</code></td><td>Bedakan NULL dari teks kosong</td></tr>
+<tr><td><code>\timing</code></td><td>Tampilkan lama setiap query</td></tr>
+<tr><td><code>\h DELETE</code></td><td>Bantuan perintah SQL; \? untuk perintah psql</td></tr>
+<tr><td><code>\q</code></td><td>Keluar</td></tr>
+<tr><td><kbd>Ctrl+C</kbd></td><td>Batalkan yang sedang diketik atau berjalan</td></tr>
+<tr><td><samp>toko-#</samp></td><td>Prompt: perintah belum selesai; lanjutkan atau ketik ;</td></tr>
+<tr><td><samp>toko=*#</samp></td><td><a href="../lessons/16-transaction-database.html#k-periksa">Prompt</a>: masih di dalam transaction; =!# berarti sudah gagal</td></tr>
+</table>
+</section>
+
+<section id="baca"><h2><a href="../lessons/07-sql-dasar-dengan-postgresql.html#k-select">Membaca data</a></h2>
+<table class="commands">
+<tr><td><code>SELECT name, price FROM products WHERE price &gt; 90000 ORDER BY price DESC, id LIMIT 3;</code></td><td>Pilih kolom, saring, urutkan, batasi; tanpa ORDER BY, urutan tidak dijamin</td></tr>
+<tr><td><code>WHERE price BETWEEN 80000 AND 120000</code></td><td>Di antara dua nilai, kedua ujungnya ikut</td></tr>
+<tr><td><code>WHERE name ILIKE '%wajan%'</code></td><td>Memuat teks, tanpa membedakan huruf besar</td></tr>
+<tr><td><code>WHERE (category = 'Pisau' OR category = 'Penyimpanan') AND price &lt; 16000</code></td><td>Pakai kurung setiap kali AND dan OR bercampur</td></tr>
+<tr><td><code>WHERE provider_ref IS NULL</code></td><td><a href="../lessons/07-sql-dasar-dengan-postgresql.html#k-null">Nilai kosong</a>; = NULL tidak pernah menemukan apa pun</td></tr>
+</table>
+</section>
+
+<section id="gabung"><h2><a href="../lessons/07-sql-dasar-dengan-postgresql.html#k-join">Menggabungkan dan menghitung</a></h2>
+<table class="commands">
+<tr><td><code>SELECT o.id, c.name FROM orders o JOIN customers c ON c.id = o.customer_id;</code></td><td>Hanya baris yang punya pasangan</td></tr>
+<tr><td><code>SELECT c.id, count(o.id) FROM customers c LEFT JOIN orders o ON o.customer_id = c.id GROUP BY c.id;</code></td><td>Semua pembeli, juga yang belum memesan; syarat untuk orders ditulis di ON</td></tr>
+<tr><td><code>SELECT count(*) FROM customers c WHERE NOT EXISTS (SELECT 1 FROM orders o WHERE o.customer_id = c.id);</code></td><td><a href="../lessons/07-sql-dasar-dengan-postgresql.html#k-subquery">Yang tidak punya pasangan</a>; NOT IN memberi hasil kosong jika ada NULL</td></tr>
+<tr><td><code>SELECT status, count(*), sum(total) FROM orders GROUP BY status;</code></td><td><a href="../lessons/07-sql-dasar-dengan-postgresql.html#k-agregat">Satu ringkasan per kelompok</a></td></tr>
+<tr><td><code>HAVING count(*) &gt;= 10</code></td><td><a href="../lessons/07-sql-dasar-dengan-postgresql.html#k-agregat">Saring kelompok</a>, ditulis sesudah GROUP BY</td></tr>
+<tr><td><code>count(DISTINCT customer_id)</code></td><td><a href="../lessons/07-sql-dasar-dengan-postgresql.html#k-agregat">Hitung nilai yang berbeda</a>; count(*) menghitung semua baris</td></tr>
+<tr><td><code>WITH n AS (SELECT order_id, count(*) AS jenis FROM order_items GROUP BY order_id) SELECT sum(o.total), avg(n.jenis) FROM orders o JOIN n ON n.order_id = o.id;</code></td><td><a href="../lessons/07-sql-dasar-dengan-postgresql.html#k-bengkak">Ringkas dulu, baru join</a>, agar total tidak terhitung berulang</td></tr>
+</table>
+</section>
+
+<section id="waktu"><h2><a href="../lessons/07-sql-dasar-dengan-postgresql.html#k-waktu">Tanggal dan zona waktu</a></h2>
+<table class="commands">
+<tr><td><code>SET timezone = 'Asia/Jakarta';</code></td><td>Tampilkan waktu dalam WIB, hanya untuk koneksi ini</td></tr>
+<tr><td><code>(created_at AT TIME ZONE 'Asia/Jakarta')::date</code></td><td>Tanggal menurut WIB, dari koneksi mana pun</td></tr>
+<tr><td><code>WHERE created_at &gt;= '2030-11-01 00:00+07' AND created_at &lt; '2030-12-01 00:00+07'</code></td><td>Satu bulan penuh; BETWEEN kehilangan hari terakhir</td></tr>
+<tr><td><code>now() - interval '30 days'</code></td><td>30 hari yang lalu</td></tr>
+</table>
+</section>
+
+<section id="ubah"><h2><a href="../lessons/07-sql-dasar-dengan-postgresql.html#k-ubah">Mengubah data dengan aman</a></h2>
+<table class="commands">
+<tr><td><code>BEGIN;</code></td><td><a href="../lessons/16-transaction-database.html#k-begin">Mulai transaction</a> sebelum mengubah data dengan tangan</td></tr>
+<tr><td><code>SELECT * FROM products WHERE id = 1;</code></td><td><a href="../lessons/07-sql-dasar-dengan-postgresql.html#k-bahaya">Lihat dulu barisnya</a>, lalu pakai WHERE yang sama untuk mengubah</td></tr>
+<tr><td><code>UPDATE products SET price = 90000 WHERE id = 1;</code></td><td>Ubah baris; jumlah di UPDATE 1 harus cocok dengan SELECT<span class="warning"><b>Hati-hati:</b> Tanpa WHERE, semua baris berubah.</span></td></tr>
+<tr><td><code>DELETE FROM reviews WHERE id = 3;</code></td><td>Hapus baris<span class="warning"><b>Hati-hati:</b> Tanpa WHERE, seluruh isi tabel hilang.</span></td></tr>
+<tr><td><code>INSERT INTO reviews (product_id, rating) VALUES (1, 5) RETURNING id;</code></td><td>Tambah baris dan lihat ID-nya</td></tr>
+<tr><td><code>ROLLBACK;</code></td><td><a href="../lessons/16-transaction-database.html#k-begin">Batalkan semuanya</a> jika jumlah atau isinya salah</td></tr>
+<tr><td><code>COMMIT;</code></td><td><a href="../lessons/16-transaction-database.html#k-begin">Simpan semuanya</a>; jawaban ROLLBACK berarti batal<span class="warning"><b>Hati-hati:</b> Sesudah ini tidak bisa dibatalkan.</span></td></tr>
+<tr><td><code>DROP TABLE reviews;</code></td><td><a href="../lessons/07-sql-dasar-dengan-postgresql.html#k-create">Hapus tabel</a><span class="warning"><b>Hati-hati:</b> Seluruh isinya ikut hilang, tanpa ditanya.</span></td></tr>
+</table>
+</section>
+
+<section id="bersamaan"><h2><a href="../lessons/16-transaction-database.html#k-race">Saat banyak orang mengubah data</a></h2>
+<table class="commands">
+<tr><td><code>UPDATE stock SET quantity = quantity - 2 WHERE product_id = 1 AND quantity &gt;= 2;</code></td><td><a href="../lessons/16-transaction-database.html#k-update">Periksa dan kurangi sekaligus</a>; UPDATE 0 berarti stok kurang</td></tr>
+<tr><td><code>SELECT status FROM orders WHERE id = 7000 FOR UPDATE;</code></td><td><a href="../lessons/16-transaction-database.html#k-forupdate">Kunci baris</a> sebelum memutuskan; hanya berguna di dalam BEGIN</td></tr>
+<tr><td><code>ALTER TABLE stock ADD CHECK (quantity &gt;= 0);</code></td><td><a href="../lessons/16-transaction-database.html#k-check">Tolak stok negatif</a>; gagal jika sudah ada baris yang melanggar</td></tr>
+<tr><td><code>SELECT pid, state, pg_blocking_pids(pid) FROM pg_stat_activity WHERE datname = 'toko';</code></td><td><a href="../lessons/16-transaction-database.html#k-singkat">Cari koneksi yang menahan</a>; akhiri dari terminalnya dengan COMMIT atau ROLLBACK</td></tr>
+</table>
+</section>
+
+<section id="typescript"><h2><a href="../lessons/07-sql-dasar-dengan-postgresql.html#k-typescript">Dari TypeScript</a></h2>
+<table class="commands">
+<tr><td><code>await pool.query("SELECT id FROM customers WHERE name = $1", [name]);</code></td><td>Kirim nilai lewat parameter; di dalam transaction, <a href="../lessons/16-transaction-database.html#k-koneksi">pakai client, bukan pool</a><span class="warning"><b>Hati-hati:</b> Nilai yang ditempel ke teks SQL membuka SQL injection.</span></td></tr>
+</table>
+</section>
+
+<section id="error"><h2><a href="../lessons/07-sql-dasar-dengan-postgresql.html#k-error">Pesan error yang sering muncul</a></h2>
+<table class="commands">
+<tr><td><samp>syntax error at or near "..."</samp></td><td>Salah ketik, atau titik koma terlupa di perintah sebelumnya</td></tr>
+<tr><td><samp>relation "..." does not exist</samp></td><td>Nama tabel atau database salah; periksa dengan \dt</td></tr>
+<tr><td><samp>column "..." does not exist</samp></td><td>Nama kolom salah, atau teks memakai kutip ganda</td></tr>
+<tr><td><samp>violates foreign key constraint</samp></td><td>Baris yang ditunjuk tidak ada, atau masih dipakai</td></tr>
+<tr><td><samp>current transaction is aborted</samp></td><td><a href="../lessons/16-transaction-database.html#k-begin">Transaction gagal</a>; ketik ROLLBACK, cari error pertama</td></tr>
+<tr><td><samp>deadlock detected</samp></td><td><a href="../lessons/16-transaction-database.html#k-deadlock">Saling menunggu</a>; ulangi dari BEGIN, samakan urutan kunci</td></tr>
+</table>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+</div>
+</article>
+</body>
+</html>

@@ -1,0 +1,721 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>19. Backup database: salinan yang terbukti bisa dipulihkan</title>
+<link rel="stylesheet" href="../../assets/site.css">
+<script src="../../assets/site.js"></script>
+</head>
+<body>
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Babak 1: Toko kecil · Pelajaran 19 · Peran Utama: DevOps</div>
+<h1>Backup database: salinan yang terbukti bisa dipulihkan</h1>
+<p class="meta">Buka lagi bila perlu: <a href="07-sql-dasar-dengan-postgresql.html">7. SQL dasar dengan PostgreSQL</a></p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="kasus"><h2>Kasus</h2>
+<p>Akhir tahun ke-1, pukul 10.12. Dimas ingin mengosongkan pesanan percobaan di laptopnya. Dua terminal terbuka berdampingan. Salah satunya tersambung ke server, dan prompt keduanya sama: <code>toko=#</code>. PostgreSQL menolak <code>DELETE FROM orders</code>, jadi Dimas mengikuti saran di pesan error dan mengetik ini:</p>
+<pre>TRUNCATE orders CASCADE;</pre>
+<p>Perintah itu berhasil, di terminal yang salah. Di server toko, 7.000 pesanan hilang bersama isi pesanan, catatan pembayaran, dan semua tabel lain yang menunjuk ke pesanan. Website tetap hidup dan katalog tetap tampil, jadi tidak ada peringatan apa pun.</p>
+<ul class="talk">
+<li><b>Bu Ratna</b><span>Halaman pesanan kosong. Gudang mau membungkus apa?</span></li>
+<li><b>Dimas</b><span>Saya salah terminal. Yang terhapus pesanan toko, bukan data latihan saya.</span></li>
+<li><b>Bu Ratna</b><span>Bisa dikembalikan? Berapa biayanya?</span></li>
+<li><b>Dimas</b><span>Penyedia server membuat salinan setiap malam. Tapi saya belum pernah mencoba memakainya.</span></li>
+</ul>
+<p>Hari ini kamu membantu Dimas mengembalikan datanya, lalu memastikan kejadian berikutnya bisa dipulihkan dalam hitungan menit.</p>
+<p class="note"><b><code>TRUNCATE</code></b>: mengosongkan tabel sekaligus, tanpa membaca barisnya satu per satu. <b><code>CASCADE</code></b> ikut mengosongkan semua tabel yang menunjuk ke tabel itu lewat <a href="07-sql-dasar-dengan-postgresql.html#k-kunci">foreign key</a>.</p>
+</section>
+
+<section id="pilihan"><h2>Pilihan yang tersedia</h2>
+<p>Ini cara yang biasa dipakai untuk menjaga data, diurutkan kira-kira dari yang paling sedikit menambah biaya dan pekerjaan. Baris hijau adalah pilihan ideal untuk kasus ini.</p>
+<div class="scroll"><table>
+<tr><th>Pilihan</th><th>Alasan dipilih</th><th>Konsekuensi</th><th>Di kasus ini</th></tr>
+<tr><td><b>Tanpa backup</b></td><td>Tidak ada biaya dan pekerjaan</td><td>Satu perintah yang salah menghapus semuanya untuk selamanya</td><td>Tidak bisa diterima. Bu Ratna hanya mau kehilangan data paling banyak satu hari.</td></tr>
+<tr><td><b>Menyalin folder database yang sedang berjalan</b></td><td>Cukup satu perintah <code>cp</code></td><td>Salinannya bisa tidak menyala, dan itu baru ketahuan saat dibutuhkan</td><td>Dicoba, lalu ditolak</td></tr>
+<tr><td><b>Snapshot server</b></td><td>Dibuat penyedia secara otomatis, dan memuat seluruh isi disk</td><td>Memulihkannya berarti memulihkan satu server utuh. Biasanya hanya beberapa versi, di akun penyedia yang sama.</td><td>Sudah dibayar. Dipakai pagi ini, dan tetap dipertahankan untuk server yang rusak.</td></tr>
+<tr class="ideal"><td><b><code>pg_dump</code> terjadwal, disimpan di luar server, dan diuji</b></td><td>Kecil, konsisten, dan bisa dipulihkan ke PostgreSQL mana pun tanpa mengganggu yang sedang berjalan</td><td>Perubahan sejak backup terakhir tetap hilang. Jadwal dan hasilnya harus dipantau.</td><td><b>Pilihan ideal</b></td></tr>
+<tr><td><b>Point-in-time recovery</b></td><td>Bisa kembali ke detik sebelum kesalahan</td><td>Semua catatan perubahan harus disimpan dan dijaga. Memulihkannya lebih rumit.</td><td>Belum perlu untuk 20 pesanan per hari</td></tr>
+<tr><td><b>Replica</b></td><td>Database kedua siap menggantikan jika server utama mati</td><td>Biaya server kedua, dan penghapusan yang salah ikut tersalin</td><td>Bukan pengganti backup. Dibahas di <a href="45-replica.html">pelajaran 45</a>.</td></tr>
+</table></div>
+<p>Untuk memilih, ajukan empat pertanyaan:</p>
+<ol>
+<li>Kerusakan apa yang ingin dihadapi: salah hapus, server rusak, atau keduanya? Replica hanya menolong yang kedua.</li>
+<li>Berapa banyak perubahan yang boleh hilang? Jawabannya menentukan seberapa sering backup dibuat.</li>
+<li>Berapa lama toko boleh menunggu sampai pulih? Ukur dengan mencobanya.</li>
+<li>Siapa yang akan tahu jika backup malam ini gagal?</li>
+</ol>
+</section>
+
+<section id="coba"><h2>Coba yang termurah dulu</h2>
+<h3 id="c-snapshot">Snapshot yang sudah dibayar</h3>
+<p>Di tagihan server ada <a href="10-desain-termurah.html">backup harian dari penyedia</a>. Isinya <b>snapshot</b>, yaitu salinan seluruh disk pada satu saat. Memulihkannya langsung ke server toko akan memutar balik segalanya: foto produk, log, dan aplikasi. Dimas memilih cara yang lebih aman: membuat server sementara dari snapshot itu, lalu mengambil databasenya saja.</p>
+<div class="scroll"><table>
+<tr><th>Hal</th><th>Hasil pagi ini</th></tr>
+<tr><td>Waktu sampai pesanan tampil lagi</td><td>2 jam 40 menit, sebagian besar untuk mencari tahu caranya</td></tr>
+<tr><td>Data yang tidak kembali</td><td>7 pesanan yang masuk setelah snapshot pukul 02.00</td></tr>
+<tr><td>Biaya server sementara</td><td>Sekitar seribu rupiah untuk tiga jam</td></tr>
+</table></div>
+<p>Ketujuh pesanan itu diketik ulang dari chat dan mutasi rekening. Hari ini toko selamat, dan masih di bawah batas 4 jam. Namun tidak ada yang tahu sebelumnya bahwa snapshot itu bisa dipakai. Itu keberuntungan, bukan rencana.</p>
+<p class="note"><b>Angka di tabel ini</b>: estimasi cerita. Waktu dan harga di penyediamu akan berbeda.</p>
+
+<h3 id="c-folder">Menyalin folder database</h3>
+<p>Dimas mengusulkan <code>cp</code> setiap malam terhadap folder data PostgreSQL. Tidak ada alat baru yang harus dipelajari. Kami mengujinya pada database 307 MB yang terus ditulisi, lalu mencoba menyalakan setiap salinannya:</p>
+<div class="scroll"><table>
+<tr><th>Cara menyalin</th><th>Salinan yang bisa menyala</th></tr>
+<tr><td>Cepat, di disk yang sama, sekitar satu detik</td><td>6 dari 6</td></tr>
+<tr><td>Pelan, seperti lewat jaringan, sekitar 40 detik</td><td>0 dari 5</td></tr>
+</table></div>
+<p>Kelima salinan yang gagal berhenti dengan pesan ini:</p>
+<pre>PANIC:  could not locate a valid checkpoint record at 0/215B16B0</pre>
+<p>File pertama disalin pada detik ke-1, file terakhir pada detik ke-40. Selama itu PostgreSQL terus mengubah isinya. Hasilnya campuran dari beberapa saat yang berbeda. Perintah <code>cp</code> sendiri tetap selesai seperti biasa.</p>
+<p>Percobaan pertama yang berhasil justru berbahaya, karena membuat kita percaya. Dokumentasi PostgreSQL mengharuskan server dimatikan dulu agar salinan folder bisa diandalkan. Mematikan toko setiap malam bukan pilihan yang bagus kalau ada cara lain.</p>
+<p class="note"><b>Uji ini</b>: satu laptop, PostgreSQL 17, 8 koneksi menulis tanpa henti, dan <code>max_wal_size</code> 64 MB agar catatan lama cepat dibuang. Pada toko kecil yang sepi, salinan lebih sering berhasil. Justru karena itu, kegagalannya sulit diduga.</p>
+
+<h3 id="c-dump">Satu perintah <code>pg_dump</code></h3>
+<p>PostgreSQL membawa alat backup sendiri. Pada data toko kecil, database 11 MB menjadi satu file 376 KB dalam kurang dari satu detik, tanpa mematikan apa pun:</p>
+<pre>$ sudo docker compose exec -T db \
+    pg_dump -U postgres -Fc toko &gt; toko.dump</pre>
+<p>Ini cukup, dan tidak menambah tagihan. Yang belum cukup adalah menjalankannya sekali. Sisa pelajaran ini mengubah satu perintah itu menjadi backup yang bisa diandalkan.</p>
+<div class="quote"><b>Bu Ratna <span>Pemilik toko</span></b>Jadi selama ini kita punya salinan, tapi tidak ada yang tahu bisa dipakai atau tidak? Itu yang harus diperbaiki.</div>
+</section>
+
+<section id="konsep"><h2>Konsep: backup database</h2>
+<p>Contoh di bagian ini berjalan di server toko, dengan susunan dari <a href="17-menyiapkan-server.html">Menyiapkan server</a>: folder <code>/srv/toko</code>, service <code>db</code>, database <code>toko</code>, dan pengguna <code>postgres</code>. Di <a href="#praktik">Praktik</a> kamu melakukan langkah intinya di laptop.</p>
+
+<h3 id="k-beda">Backup atau salinan biasa?</h3>
+<p>Tidak semua salinan bisa menyelamatkanmu. <b>Backup</b> memenuhi empat syarat:</p>
+<ol>
+<li><b>Terpisah.</b> Yang merusak data asli tidak ikut merusak salinannya.</li>
+<li><b>Konsisten.</b> Semua isinya berasal dari satu saat yang sama.</li>
+<li><b>Punya riwayat.</b> Ada versi dari sebelum kesalahan terjadi, bukan hanya versi terbaru.</li>
+<li><b>Terbukti bisa dipulihkan.</b> Seseorang sudah mencobanya.</li>
+</ol>
+<div class="scroll"><table>
+<tr><th>Yang sering dianggap backup</th><th>Mengapa belum cukup</th></tr>
+<tr><td><a href="05-docker-dasar.html#k-volume">Volume Docker</a></td><td>Itu data aslinya, bukan salinan</td></tr>
+<tr><td>File <code>.dump</code> di server yang sama</td><td>Hilang bersama servernya</td></tr>
+<tr><td>Folder yang disinkronkan otomatis</td><td>File yang rusak atau terhapus ikut disinkronkan</td></tr>
+<tr><td>Replica</td><td>Mengikuti database utama, termasuk kesalahannya</td></tr>
+<tr><td>Ekspor pesanan ke spreadsheet</td><td>Hanya sebagian tabel, tanpa tipe data, kunci, dan hubungannya</td></tr>
+</table></div>
+<p>Kami menguji replica dengan kesalahan Dimas. Satu detik setelah <code>TRUNCATE</code> dijalankan di database utama, pesanan di replica juga 0.</p>
+
+<h3 id="k-dump"><code>pg_dump</code>: salinan dari satu saat</h3>
+<p><code>pg_dump</code> tersambung ke database seperti aplikasi biasa, lalu membaca semua tabel. Hasilnya adalah petunjuk untuk membuat ulang tabel, isi, kunci, dan izinnya. File seperti ini disebut <b>dump</b>.</p>
+<p>Dump berisi keadaan pada saat <code>pg_dump</code> mulai membaca. Pesanan yang masuk sesudahnya tidak ikut, dan tidak ada pesanan yang tersalin separuh. Pembeli tetap bisa memesan selama backup berjalan.</p>
+<p>Yang bisa saling menunggu adalah perubahan struktur tabel. Dalam uji kami, <code>pg_dump</code> menunggu 3 detik karena sebuah tabel sedang dikunci penuh. Jadi jangan jadwalkan backup bersamaan dengan rilis yang mengubah tabel.</p>
+<h4>Yang tidak ikut</h4>
+<div class="scroll"><table>
+<tr><th>Tidak ada di dump</th><th>Cara menyimpannya</th></tr>
+<tr><td>Pengguna database (role) dan passwordnya</td><td><code>pg_dumpall --globals-only</code>. Hasilnya memuat hash password, jadi perlakukan sebagai rahasia.</td></tr>
+<tr><td>Database lain di server yang sama</td><td>Satu <code>pg_dump</code> untuk tiap database</td></tr>
+<tr><td>Pengaturan server PostgreSQL</td><td>Simpan di Git bersama <code>compose.yaml</code></td></tr>
+<tr><td>Foto produk</td><td>Disalin terpisah, lihat <a href="28-menyimpan-file.html">Menyimpan file</a></td></tr>
+<tr><td>Isi <code>.env</code></td><td>Di pengelola password, bukan di samping backup</td></tr>
+</table></div>
+<h4>Versinya harus cocok</h4>
+<p><code>pg_dump</code> yang lebih tua menolak server yang lebih baru:</p>
+<pre>pg_dump: error: aborting because of server version mismatch
+pg_dump: detail: server version: 18.6 ...; pg_dump version: 17.12 ...</pre>
+<p>Dengan <code>docker compose exec db pg_dump</code>, alatnya berasal dari image yang sama dengan databasenya, jadi versinya selalu cocok. Kalau kamu memasang <code>pg_dump</code> langsung di server, periksa lagi setiap kali versi PostgreSQL naik.</p>
+<p class="note"><b><code>-T</code></b> pada <code>docker compose exec</code> mematikan terminal interaktif. Itu wajib saat isi file dialirkan dengan <code>&lt;</code> atau <code>&gt;</code>, dan saat dijalankan dari jadwal.</p>
+
+<h3 id="k-format">Format backup</h3>
+<div class="scroll"><table>
+<tr><th>Format</th><th>Ukuran data toko</th><th>Dipulihkan dengan</th><th>Cocok untuk</th></tr>
+<tr><td><b>Custom</b>, <code>-Fc</code></td><td>376 KB</td><td><code>pg_restore</code></td><td><b>Pilihan awal.</b> Satu file, sudah dikompres, dan bisa dipulihkan sebagian.</td></tr>
+<tr><td><b>Teks SQL</b>, <code>-Fp</code></td><td>1,4 MB, atau 370 KB setelah <code>gzip</code></td><td><code>psql</code></td><td>Dibaca manusia, atau dipindah ke versi lain. Ini format bawaan.</td></tr>
+<tr><td><b>Folder</b>, <code>-Fd</code></td><td>375 KB, satu file per tabel</td><td><code>pg_restore</code></td><td>Database besar, karena bisa dibuat dan dipulihkan beberapa tabel sekaligus dengan <code>-j</code></td></tr>
+<tr><td><b>Tar</b>, <code>-Ft</code></td><td>1,4 MB</td><td><code>pg_restore</code></td><td>Jarang dibutuhkan. Tidak dikompres.</td></tr>
+</table></div>
+<p>Index tidak disimpan isinya, hanya perintah membuatnya. Karena itu, ditambah kompresi, 11 MB menjadi 376 KB. Sebagai gantinya, semua index dibangun ulang saat dipulihkan, jadi memulihkan database besar biasanya lebih lama daripada membuat backupnya.</p>
+<p>Dengan format teks ada satu jebakan. <code>psql</code> terus berjalan walaupun ada perintah yang gagal. Kami memulihkan dump teks ke database yang tidak kosong: 44 baris pesan error, tetapi exit code-nya 0. Minta <code>psql</code> berhenti dan membatalkan semuanya:</p>
+<pre>$ psql -d toko_restored -v ON_ERROR_STOP=1 \
+    --single-transaction &lt; toko.sql</pre>
+
+<h3 id="k-restore"><code>pg_restore</code>: dari file menjadi database</h3>
+<pre>$ sudo docker compose exec -T db \
+    createdb -U postgres toko_restored
+$ sudo docker compose exec -T db \
+    pg_restore -U postgres -d toko_restored \
+    --single-transaction &lt; toko.dump</pre>
+<p><code>--single-transaction</code> membuat pemulihan berhasil semua atau tidak sama sekali. Tanpa itu, <code>pg_restore</code> melewati perintah yang gagal dan meneruskan sisanya, sehingga kamu bisa mendapat database yang hanya berisi separuh.</p>
+<div class="scroll"><table>
+<tr><th>Opsi</th><th>Gunanya</th></tr>
+<tr><td><code>--list</code></td><td>Menampilkan daftar isi dump tanpa memulihkan</td></tr>
+<tr><td><code>-t stock</code></td><td>Memulihkan satu tabel saja, tanpa kunci dan index-nya</td></tr>
+<tr><td><code>-j 4</code></td><td>Empat pekerjaan sekaligus untuk database besar. Butuh file, bukan aliran <code>&lt;</code>, dan tidak bisa digabung dengan <code>--single-transaction</code>.</td></tr>
+<tr><td><code>--no-owner --no-privileges</code></td><td>Mengabaikan pemilik dan izin</td></tr>
+<tr><td><code>--clean</code></td><td><b>Hati-hati:</b> menghapus tabel yang ada sebelum membuatnya lagi</td></tr>
+</table></div>
+<p>Di server yang baru, kamu mungkin bertemu pesan ini:</p>
+<pre>pg_restore: error: could not execute query: ERROR:  role "shop_app" does not exist</pre>
+<p>Dump mengingat izin milik <code>shop_app</code>, tetapi pengguna itu belum ada di server baru. Buat dulu penggunanya. Kalau hanya untuk memeriksa isi, pakai <code>--no-owner --no-privileges</code>.</p>
+
+<h3 id="k-pulih">Memulihkan ke database baru, lalu mengalihkan</h3>
+<p>Naluri pertama adalah menimpa database yang rusak. Jangan. Kalau backupnya ternyata bermasalah, kamu kehilangan keduanya. Pulihkan ke database <b>baru</b>, periksa, baru alihkan toko ke sana.</p>
+<ol>
+<li><b>Hentikan penulisan.</b> <code>sudo docker compose stop app</code>. Toko tutup sebentar, dan data baru tidak masuk ke tempat yang salah.</li>
+<li><b>Simpan keadaan sekarang.</b> Jalankan <code>pg_dump</code> terhadap database yang rusak. Mungkin ada pesanan yang masuk setelah kejadian.</li>
+<li><b>Pilih backup</b> terbaru dari <b>sebelum</b> kesalahan.</li>
+<li><b>Pulihkan ke database baru</b>, <code>toko_restored</code>.</li>
+<li><b>Cocokkan</b> jumlah dan totalnya. Lihat juga pesanan terakhir.</li>
+<li><b>Alihkan.</b> Tukar nama kedua database, atau ubah alamat database di pengaturan aplikasi.</li>
+<li><b>Nyalakan lagi aplikasinya</b>, lalu buka halaman pesanan sendiri.</li>
+<li><b>Lengkapi yang hilang</b> dari chat dan mutasi rekening.</li>
+</ol>
+<p>Menukar nama tidak mengubah pengaturan aplikasi:</p>
+<pre>$ sudo docker compose exec db psql -U postgres -d postgres
+postgres=# ALTER DATABASE toko RENAME TO toko_broken;
+ALTER DATABASE
+postgres=# ALTER DATABASE toko_restored RENAME TO toko;
+ALTER DATABASE</pre>
+<p>PostgreSQL menolak mengganti nama database yang masih dipakai: <code>database "toko" is being accessed by other users</code>. Itu tandanya langkah 1 terlewat, atau ada <code>psql</code> yang masih terbuka. Kamu juga tidak bisa mengganti nama database yang sedang kamu masuki, jadi masuklah ke <code>postgres</code>.</p>
+<p>Simpan <code>toko_broken</code> beberapa hari sebagai jalan mundur dan bahan mencari pesanan yang tertinggal. Hapus setelah semuanya dipastikan cocok, karena isinya tetap data pembeli.</p>
+<div class="quote"><b>Dimas <span>Developer</span></b>Tadi tangan saya sudah siap menimpa database yang kosong itu. Untung kita baca langkahnya dulu. Saat panik, saya tidak mau mengingat-ingat perintah. Saya mau menyalinnya dari catatan.</div>
+<p>Simpan delapan langkah ini di tempat yang tetap bisa dibuka saat server mati.</p>
+
+<h3 id="k-uji">Uji restore: buktikan sebelum dibutuhkan</h3>
+<p>Backup yang belum pernah dipulihkan hanyalah harapan. Pemeriksaan yang dangkal bisa menipu. Kami memotong sebuah dump di tengah, seperti unduhan yang terputus, lalu memeriksanya dengan tiga cara:</p>
+<div class="scroll"><table>
+<tr><th>Pemeriksaan</th><th>Hasil pada file yang terpotong</th></tr>
+<tr><td>Filenya ada dan ukurannya bukan nol</td><td>Lolos</td></tr>
+<tr><td><code>pg_restore --list</code></td><td>Lolos, karena daftar isi berada di awal file</td></tr>
+<tr><td><code>pg_restore -f /dev/null</code></td><td>Ketahuan: <code>could not read from input file: end of file</code></td></tr>
+</table></div>
+<p><code>pg_restore -f /dev/null</code> membaca seluruh isi dump dan membuang hasilnya. Ini pemeriksaan murah untuk setiap backup. Namun file yang utuh belum tentu berisi data yang benar. Dump dari database yang sudah kosong juga utuh.</p>
+<p>Karena itu, secara berkala pulihkan sungguhan ke database sementara, lalu <b>cocokkan jumlahnya</b>. Toko terus menerima pesanan, jadi bandingkan hanya sampai pesanan dan pembayaran terakhir yang ada di backup. Skrip ini melakukannya:</p>
+<pre>#!/usr/bin/env bash
+set -euo pipefail
+cd /srv/toko
+
+db() { docker compose exec -T db "$@"; }
+ask() { db psql -U postgres -d "$1" -XAtc "$2" &lt; /dev/null; }
+
+newest=$(find /var/backups/toko -name 'toko-*.dump' |
+  sort | tail -1)
+echo "Memeriksa ${newest:?tidak ada backup}"
+
+trap 'db dropdb -U postgres --if-exists toko_check' EXIT
+db dropdb -U postgres --if-exists toko_check
+db createdb -U postgres toko_check
+db pg_restore -U postgres -d toko_check \
+  --exit-on-error &lt; "$newest"
+
+last_order=$(ask toko_check "SELECT max(id) FROM orders")
+last_payment=$(ask toko_check "SELECT max(id) FROM payments")
+for query in \
+  "SELECT count(*), sum(total) FROM orders
+   WHERE id &lt;= ${last_order:?backup tanpa pesanan}" \
+  "SELECT count(*), sum(quantity * unit_price)
+   FROM order_items WHERE order_id &lt;= $last_order" \
+  "SELECT count(*), sum(amount) FROM payments
+   WHERE id &lt;= ${last_payment:?backup tanpa pembayaran}"
+do
+  restored=$(ask toko_check "$query")
+  live=$(ask toko "$query")
+  echo "backup $restored, toko $live"
+  [ "$restored" = "$live" ] || { echo "GAGAL: tidak cocok"; exit 1; }
+done
+
+curl -fsS --max-time 10 --retry 3 -o /dev/null \
+  "$(cat /etc/toko/restore-ping-url)"
+echo "COCOK sampai pesanan $last_order"</pre>
+<p>Hasilnya di server uji:</p>
+<pre>Memeriksa /var/backups/toko/toko-20261226T082151Z.dump
+NOTICE:  database "toko_check" does not exist, skipping
+backup 7000|1189872000, toko 7000|1189872000
+backup 13880|1189872000, toko 13880|1189872000
+backup 7000|1189872000, toko 7000|1189872000
+COCOK sampai pesanan 7000</pre>
+<p>Setiap baris berisi jumlah baris dan total rupiah. Jumlah yang sama dengan total yang berbeda berarti isinya berubah. Lalu kami menambah satu pesanan, membuat backup lagi, mengulang kesalahan Dimas, dan menjalankannya lagi:</p>
+<pre>backup 7001|1189957000, toko 0|
+GAGAL: tidak cocok</pre>
+<p>"Tidak cocok" tidak selalu berarti backupnya yang salah. Di sini justru tokonya yang kosong. Orang yang memutuskan mana yang benar.</p>
+<p>Sebulan sekali, lakukan juga latihan penuh dari salinan yang <b>di luar server</b>, dan catat berapa menit yang dibutuhkan. Hanya latihan itu yang membuktikan bahwa kunci, akun, dan catatanmu lengkap.</p>
+<p class="note"><b><code>trap ... EXIT</code></b>: menjalankan perintah saat skrip selesai, juga jika gagal. Di sini gunanya menghapus database sementara. <b><code>${last_order:?...}</code></b> menghentikan skrip dengan pesan jika nilainya kosong.</p>
+
+<h3 id="k-cron">Jadwal dengan cron</h3>
+<p>Backup yang harus diingat akan terlupa pada minggu yang sibuk. <b>Cron</b> adalah program di Linux yang menjalankan perintah menurut jadwal. Yang dijalankan adalah skrip ini, <code>/usr/local/sbin/backup-toko.sh</code>:</p>
+<pre>#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+
+folder=/var/backups/toko
+name="toko-$(date -u +%Y%m%dT%H%M%SZ).dump"
+partial="$folder/$name.partial"
+public_key=$(cat /etc/toko/backup-key.pub)
+ping_url=$(cat /etc/toko/backup-ping-url)
+
+cd /srv/toko
+mkdir -p "$folder"
+trap 'rm -f "$partial" "$folder/$name.age"' EXIT
+
+# 1. Buat, lalu baca lagi seluruhnya
+docker compose exec -T db \
+  pg_dump -U postgres -Fc toko &gt; "$partial"
+docker compose exec -T db \
+  pg_restore -f /dev/null &lt; "$partial"
+mv "$partial" "$folder/$name"
+
+# 2. Kunci, lalu kirim ke luar server
+age -r "$public_key" \
+  -o "$folder/$name.age" "$folder/$name"
+rclone copyto "$folder/$name.age" \
+  "offsite:sudut-dapur-backup/$name.age"
+
+# 3. Buang salinan di server yang lewat 7 hari
+find "$folder" -name 'toko-*.dump' -mtime +6 -delete
+
+# 4. Kabari bahwa semuanya berhasil
+curl -fsS --max-time 10 --retry 3 -o /dev/null "$ping_url"
+echo "OK $name, $(stat -c %s "$folder/$name") byte"</pre>
+<p>Urutannya disengaja. Nama <code>.partial</code> baru diganti setelah isinya terbukti terbaca, jadi file <code>.dump</code> tidak pernah setengah jadi. Kabar berhasil dikirim paling akhir. <code>set -euo pipefail</code> menghentikan skrip pada kegagalan pertama, sehingga langkah berikutnya tidak berjalan di atas hasil yang rusak.</p>
+<p>Simpan kedua skrip di Git bersama folder <code>ops/</code> dari pelajaran 17. Di server, pasang sebagai milik root, lalu tulis jadwalnya di <code>/etc/cron.d/toko-backup</code>:</p>
+<pre>$ sudo install -m 755 backup-toko.sh check-restore.sh \
+    /usr/local/sbin/</pre>
+<p>Skrip membaca tiga file kecil di <code>/etc/toko</code>: <code>backup-key.pub</code> untuk <a href="#k-kunci">enkripsi</a>, serta <code>backup-ping-url</code> dan <code>restore-ping-url</code> untuk <a href="#k-gagal">kabar berhasil</a>. Tujuan <code>offsite</code> diatur di <a href="#k-luar">Menyimpan di luar server</a>. Buat foldernya dan isi ketiganya <b>sebelum</b> menjalankan skrip pertama kali. Alamat ping adalah milikmu sendiri dari layanan pemantau, dan yang di bawah ini hanya contoh:</p>
+<pre>$ sudo install -d -m 700 /etc/toko
+$ echo 'age1cqfy3qj...' | sudo tee /etc/toko/backup-key.pub
+$ echo 'https://ping.example.com/backup' \
+    | sudo tee /etc/toko/backup-ping-url
+$ echo 'https://ping.example.com/restore' \
+    | sudo tee /etc/toko/restore-ping-url
+</pre>
+<p>Alamat ping diperlakukan seperti rahasia: siapa pun yang memilikinya bisa mengirim kabar berhasil palsu. Izin <code>700</code> di foldernya membuat hanya root yang bisa membukanya.</p>
+<pre># Jam server UTC: 19:00 = 02:00 WIB
+0 19 * * *   root /usr/local/sbin/backup-toko.sh &gt;&gt; /var/log/toko-backup.log 2&gt;&amp;1
+30 19 * * 0  root /usr/local/sbin/check-restore.sh &gt;&gt; /var/log/toko-backup.log 2&gt;&amp;1</pre>
+<p>Lima kolom pertama adalah waktunya:</p>
+<div class="scroll"><table>
+<tr><th>Menit</th><th>Jam</th><th>Tanggal</th><th>Bulan</th><th>Hari</th><th>Artinya</th></tr>
+<tr><td><code>0</code></td><td><code>19</code></td><td><code>*</code></td><td><code>*</code></td><td><code>*</code></td><td>Setiap hari pukul 19:00 UTC</td></tr>
+<tr><td><code>30</code></td><td><code>19</code></td><td><code>*</code></td><td><code>*</code></td><td><code>0</code></td><td>Setiap Minggu pukul 19:30 UTC, yaitu Senin 02:30 WIB</td></tr>
+<tr><td><code>*/15</code></td><td><code>*</code></td><td><code>*</code></td><td><code>*</code></td><td><code>*</code></td><td>Setiap 15 menit</td></tr>
+</table></div>
+<p>Kolom <code>root</code> menyebut siapa yang menjalankan, dan hanya ada di file dalam <code>/etc/cron.d/</code>. Jadwal pribadi yang dibuka dengan <code>crontab -e</code> tidak memakainya.</p>
+<h4>Jebakan cron</h4>
+<ul>
+<li><b>Zona waktu.</b> Cron mengikuti jam server. Periksa dengan <code>timedatectl</code>.</li>
+<li><b>Lingkungannya berbeda.</b> Cron tidak membaca pengaturan terminalmu, dan <code>PATH</code>-nya lebih pendek. Pakai alamat lengkap untuk skrip, dan <code>cd</code> di dalamnya.</li>
+<li><b>Tanda <code>%</code></b> di baris cron berarti baris baru. Taruh <code>date +%Y%m%d</code> di dalam skrip, bukan di jadwal.</li>
+<li><b>Server sedang mati</b> pada jamnya: jadwal itu terlewat, tidak disusulkan.</li>
+<li><b>Berhasil saat diketik, gagal di cron.</b> Setel jadwalnya dua menit dari sekarang, tunggu, lalu baca lognya.</li>
+</ul>
+<p>Skrip yang dijalankan root harus milik root dan tidak bisa ditulis orang lain. Kalau tidak, siapa pun yang bisa mengubah skripnya ikut memegang kuasa root.</p>
+
+<h3 id="k-gagal">Mengetahui backup yang gagal</h3>
+<p>Backup gagal tanpa suara. Website tetap jalan, jadi tidak ada yang mengeluh sampai datanya dibutuhkan. Contoh yang sering terjadi, nama database salah ketik:</p>
+<pre>$ sudo docker compose exec -T db \
+    pg_dump -U postgres tooko | gzip &gt; toko.sql.gz
+pg_dump: error: connection to server on socket "/var/run/postgresql/.s.PGSQL.5432" failed: FATAL:  database "tooko" does not exist
+$ echo $?
+0
+$ wc -c toko.sql.gz
+      20 toko.sql.gz</pre>
+<p>Exit code pipe berasal dari perintah terakhir, yaitu <code>gzip</code>, dan <code>gzip</code> memang berhasil mengompres ketiadaan. Ada file baru setiap malam, dan semuanya kosong. <code>set -o pipefail</code> membuat exit code-nya 1.</p>
+<p>Kami menjalankan <code>backup-toko.sh</code> dalam tiga keadaan rusak:</p>
+<div class="scroll"><table>
+<tr><th>Keadaan</th><th>Yang terjadi</th><th>Kabar berhasil</th></tr>
+<tr><td>Database mati</td><td><code>service "db" is not running</code>, tidak ada file tersisa</td><td>Tidak terkirim</td></tr>
+<tr><td>Penyimpanan luar tidak terjangkau</td><td>Dicoba tiga kali. Salinan di server tetap ada.</td><td>Tidak terkirim</td></tr>
+<tr><td>Kunci penyimpanan salah</td><td><code>403 Forbidden</code>. Salinan di server tetap ada.</td><td>Tidak terkirim</td></tr>
+</table></div>
+<h4>Yang dipantau adalah kabar yang tidak datang</h4>
+<p>Skrip yang mengirim pesan saat gagal punya lubang: jika servernya mati atau cron tidak jalan, skrip itu juga tidak mengirim apa pun. Jadi balik caranya. Skrip mengirim kabar saat <b>berhasil</b>, ke layanan di luar server. Layanan itu tahu jadwalnya, dan memperingatkan Dimas jika kabarnya tidak datang.</p>
+<p>Itulah gunanya <code>curl</code> di baris terakhir. Alamatnya didapat dari layanan pemantau jadwal, misalnya Healthchecks.io. Alamat itu tidak memuat data toko, tetapi simpan juga sebagai rahasia agar orang lain tidak bisa mengirim kabar palsu.</p>
+<p>Kirim peringatannya ke dua orang, dan uji sekali dengan sengaja: matikan jadwalnya satu malam, lalu pastikan peringatannya sampai.</p>
+<div class="quote"><b>Dimas <span>Developer</span></b>GitLab pernah kehilangan data karena hal ini. Seseorang menghapus folder di server yang salah, persis saya. Lalu ketahuan bahwa backup <code>pg_dump</code> mereka sudah lama gagal karena versinya tidak cocok, dan email peringatannya tidak pernah sampai.</div>
+
+<h3 id="k-simpan">Masa simpan: berapa banyak versi?</h3>
+<p>Kalau hanya backup terakhir yang disimpan, kesalahan yang baru ketahuan besok sudah ikut masuk ke dalamnya. Produk yang harganya salah sejak minggu lalu butuh versi dari sebelum minggu lalu.</p>
+<div class="scroll"><table>
+<tr><th>Salinan</th><th>Disimpan</th><th>Ukuran</th><th>Gunanya</th></tr>
+<tr><td>Di server</td><td>7 hari</td><td>7 x 376 KB = 2,6 MB</td><td>Pemulihan cepat setelah salah hapus</td></tr>
+<tr><td>Di luar server, harian</td><td>30 hari</td><td>30 x 376 KB = 11 MB</td><td>Server hilang, atau kesalahan yang terlambat ketahuan</td></tr>
+</table></div>
+<p>Ukuran ini kecil karena tokonya kecil. Pakai 7 dan 30 hari sebagai awal, lalu tanyakan: berapa lama paling lambat sebuah kesalahan ketahuan? Toko yang memeriksa stok sebulan sekali butuh lebih dari 30 hari.</p>
+<p>Menyimpan selamanya juga bukan jawaban. Setiap backup memuat nama, alamat, dan nomor HP pembeli. Makin banyak salinan, makin banyak yang bisa bocor. Data pembeli yang sudah dihapus dari toko pun masih ada di backup lama sampai masa simpannya habis. Kalau backup itu dipulihkan, penghapusannya harus diulang.</p>
+<p>Backup juga bukan arsip pembukuan. Catatan yang harus disimpan bertahun-tahun disimpan sebagai catatan tersendiri, bukan dititipkan di file dump.</p>
+<p>Penghapusan otomatis adalah kode yang menghapus backup, jadi uji dengan hati-hati. Skrip di atas menghapus paling akhir, <b>setelah</b> backup baru terkirim. Jika backup gagal berhari-hari, versi lama tidak ikut habis.</p>
+
+<h3 id="k-luar">Menyimpan di luar server</h3>
+<p>Disk rusak, akun penyedia terkunci, atau server dibobol: semuanya menghilangkan backup yang tinggal di server yang sama. Karena itu salinannya dikirim ke <b>object storage</b>, yaitu penyimpanan file yang disewa lewat internet. Biayanya sudah ada di <a href="10-desain-termurah.html">tagihan Rp380 ribu</a>.</p>
+<p>Skrip memakai <code>rclone</code>, alat penyalin yang mengenal banyak penyedia. Pengaturannya di <code>/root/.config/rclone/rclone.conf</code>, dengan izin <code>600</code>:</p>
+<pre>[offsite]
+type = s3
+provider = Other
+access_key_id = ISI-DARI-PENYEDIA
+secret_access_key = ISI-DARI-PENYEDIA
+endpoint = https://storage.example.com</pre>
+<p>Pasang alatnya, coba, lalu lihat hasilnya:</p>
+<pre>$ sudo apt install age rclone
+$ sudo /usr/local/sbin/backup-toko.sh
+OK toko-20261226T082151Z.dump, 375960 byte
+$ sudo rclone ls offsite:sudut-dapur-backup
+   376255 toko-20261226T082151Z.dump.age</pre>
+<p>Setelah malam pertama, <code>rclone ls</code> menampilkan satu baris untuk setiap backup. Tiga pengaturan di sisi penyedia yang perlu diperiksa:</p>
+<ul>
+<li><b>Tidak terbuka untuk umum.</b> Periksa di halaman penyedia, jangan menganggapnya begitu.</li>
+<li><b>Dihapus otomatis setelah 30 hari</b> oleh <a href="https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lifecycle-mgmt.html">aturan masa simpan (lifecycle)</a> di penyedia, bukan oleh skrip.</li>
+<li><b>Kunci di server hanya boleh menambah</b>, jika penyedia mendukungnya. Kalau server dibobol, penyerang tidak bisa ikut menghapus semua backup.</li>
+</ul>
+<p>Berapa salinan yang cukup, dan salinan yang sama sekali tidak tersambung ke jaringan, dibahas di <a href="48-backup-sistem.html">Backup sistem</a>.</p>
+<p class="note"><b>Uji kami</b> memakai penyimpanan tiruan di laptop yang berbicara dengan cara yang sama (S3). Nama pengaturan di penyediamu bisa sedikit berbeda.</p>
+
+<h3 id="k-kunci">Enkripsi dan hak akses</h3>
+<p>Satu file dump berisi seluruh pembeli toko. Mencuri file itu sama dengan mencuri databasenya, tanpa perlu password PostgreSQL. Jadi file yang keluar dari server harus <b>dienkripsi</b>, yaitu diubah menjadi bentuk yang tidak terbaca tanpa kunci.</p>
+<p>Alat <code>age</code> memakai sepasang kunci. <b>Kunci publik</b> hanya bisa mengunci. <b>Kunci rahasia</b> membukanya. Buat pasangannya di laptop, bukan di server:</p>
+<pre>$ age-keygen -o backup-key.txt
+Public key: age1cqfy3qjpsdx2g0hc94e5y5tfmueayuecnk9lmrv6xs8mq55vcceqc75agh</pre>
+<p>Baris <code>age1...</code> disimpan di server, di <code>/etc/toko/backup-key.pub</code>. File <code>backup-key.txt</code> tidak pernah sampai ke sana. Akibatnya server bisa membuat backup terkunci, tetapi tidak bisa membukanya. Untuk memulihkan dari laptop:</p>
+<pre>$ rclone copyto \
+    offsite:sudut-dapur-backup/toko-20261226T082151Z.dump.age \
+    toko.dump.age
+$ age -d -i backup-key.txt -o toko.dump toko.dump.age</pre>
+<p>Dengan kunci yang salah, hasilnya <code>no identity matched any of the recipients</code>. Tidak ada jalan pintas, dan itu berlaku juga untukmu: <b>kunci rahasia yang hilang berarti backupnya hilang</b>. Simpan di dua tempat, misalnya pengelola password Dimas dan salinan kertas di lemari terkunci Bu Ratna. Jangan simpan di sebelah backupnya.</p>
+<div class="scroll"><table>
+<tr><th>Benda</th><th>Siapa yang boleh</th></tr>
+<tr><td>File di <code>/var/backups/toko</code></td><td>Hanya root. <code>umask 077</code> di skrip membuat folder berizin <code>700</code> dan file berizin <code>600</code>, jadi <code>ls</code> dan <code>cp</code> di sana pun butuh <code>sudo</code>.</td></tr>
+<tr><td>File <code>.age</code> di luar server</td><td>Akun penyimpanan toko, dengan verifikasi dua langkah</td></tr>
+<tr><td>Kunci rahasia</td><td>Dimas dan Bu Ratna</td></tr>
+<tr><td>Dump yang diunduh untuk latihan</td><td>Yang sedang memulihkan. Hapus begitu selesai.</td></tr>
+</table></div>
+<p>Salinan di server tidak dikunci agar pemulihan cepat. Risikonya sama dengan databasenya sendiri, yang berada di disk yang sama. Kebiasaan membawa dump toko ke laptop untuk mencoba-coba perlu dihentikan. Untuk itu, pakai data karangan.</p>
+
+<h3 id="k-hilang">Data yang hilang sejak backup terakhir</h3>
+<p>Backup mengembalikan keadaan pada saat backup dibuat, bukan saat sebelum kesalahan. Backup pukul 02.00 dan kesalahan pukul 10.12 berarti delapan jam perubahan tidak ada di dalamnya. Pada 20 pesanan per hari:</p>
+<div class="scroll"><table>
+<tr><th>Backup dibuat</th><th>Paling banyak hilang</th><th>Kira-kira berapa pesanan</th></tr>
+<tr><td>Sekali sehari</td><td>24 jam</td><td>20</td></tr>
+<tr><td>Setiap 6 jam</td><td>6 jam</td><td>5</td></tr>
+<tr><td>Setiap jam</td><td>1 jam</td><td>1</td></tr>
+</table></div>
+<p>Bu Ratna sudah menyetujui <a href="08-menggali-kebutuhan.html">kehilangan paling banyak satu hari</a>, jadi sekali sehari memenuhi syarat. Backup hanya butuh satu detik, sehingga menambahnya menjadi setiap 6 jam juga murah. Sesuaikan masa simpannya, karena jumlah filenya menjadi empat kali lipat.</p>
+<p>Yang hilang bukan hanya pesanan baru. Status "dikirim", stok yang berubah, dan harga baru juga kembali ke nilai lama. Cocokkan dari sumber lain:</p>
+<ul>
+<li>mutasi rekening untuk pembayaran;</li>
+<li>chat dan catatan resi untuk pesanan dan pengiriman;</li>
+<li>hitungan rak di gudang untuk stok;</li>
+<li>dump keadaan rusak dari langkah 2 untuk pesanan yang masuk setelah kejadian.</li>
+</ul>
+<p>Satu kebiasaan yang hampir gratis: <b>jalankan backup tepat sebelum pekerjaan berisiko</b>, seperti rilis yang mengubah tabel atau perbaikan data langsung di database. Selisihnya menjadi beberapa menit, bukan delapan jam.</p>
+
+<h3 id="k-pitr">Point-in-time recovery: kembali ke detik tertentu</h3>
+<p>PostgreSQL menulis setiap perubahan ke catatan bernama <b>WAL</b> (write-ahead log) sebelum mengubah file tabel. <b>Point-in-time recovery</b>, disingkat PITR, memanfaatkan catatan itu:</p>
+<ol>
+<li>Buat <b>base backup</b>, yaitu salinan folder data dengan <code>pg_basebackup</code>. Berbeda dari <code>cp</code>, alat ini bekerja sama dengan PostgreSQL sehingga hasilnya sah.</li>
+<li>Simpan setiap file WAL yang selesai ke luar server.</li>
+<li>Saat dibutuhkan, mulai dari base backup, lalu putar ulang WAL dan berhenti di waktu yang kamu tentukan.</li>
+</ol>
+<pre>restore_command = 'cp /archive/%f %p'
+recovery_target_time = '2026-12-26 08:13:07+00'</pre>
+<p>Dalam uji kami, pesanan 7001 masuk setelah base backup. Empat detik kemudian semua pesanan dihapus. PITR ke saat di antara keduanya mengembalikan 7.001 pesanan, termasuk yang terakhir itu. PostgreSQL mencatat <code>recovery stopping before commit</code>, tepat sebelum <code>TRUNCATE</code>.</p>
+<div class="scroll"><table>
+<tr><th></th><th><code>pg_dump</code> harian</th><th>PITR</th></tr>
+<tr><td>Bisa kembali ke</td><td>Saat backup dibuat</td><td>Waktu mana pun sejak base backup, selama WAL-nya lengkap</td></tr>
+<tr><td>Yang dipulihkan</td><td>Satu database, atau satu tabel</td><td>Seluruh server PostgreSQL</td></tr>
+<tr><td>Pindah versi utama PostgreSQL</td><td>Bisa</td><td>Tidak, versinya harus sama</td></tr>
+<tr><td>Ukuran dalam uji kami</td><td>376 KB</td><td>Base backup 50 MB, ditambah 16 MB tiap file WAL</td></tr>
+<tr><td>Yang harus dijaga</td><td>Satu file per hari</td><td>Rantai file WAL yang tidak boleh putus</td></tr>
+</table></div>
+<p>Hasil <code>pg_dump</code> tidak bisa dipakai sebagai awal PITR. Untuk toko dengan 20 pesanan per hari, PITR belum sepadan. Pertimbangkan saat pesanan yang hilang terlalu banyak untuk diketik ulang. Database terkelola sering menyediakannya, dan alat seperti pgBackRest mengurus rantai filenya. Keduanya tetap perlu uji restore.</p>
+
+<h3 id="k-cegah">Mencegah salah hapus</h3>
+<p>Backup menolong setelah kejadian. Lebih murah lagi jika kejadiannya dicegah.</p>
+<h4>Transaction: lihat dulu, baru simpan</h4>
+<p>Perubahan di dalam transaction baru berlaku setelah <code>COMMIT</code>. Sebelum itu, <code>ROLLBACK</code> membatalkannya. Di PostgreSQL, <code>TRUNCATE</code> pun bisa dibatalkan:</p>
+<pre>toko=# BEGIN;
+BEGIN
+toko=*# TRUNCATE orders CASCADE;
+NOTICE:  truncate cascades to table "order_items"
+NOTICE:  truncate cascades to table "payments"
+TRUNCATE TABLE
+toko=*# SELECT count(*) FROM orders;
+ count 
+-------
+     0
+(1 row)
+
+toko=*# ROLLBACK;
+ROLLBACK
+toko=# SELECT count(*) FROM orders;
+ count 
+-------
+  7000
+(1 row)</pre>
+<p>Biasakan <code>BEGIN</code> sebelum mengubah data langsung di server, lalu cocokkan jumlah barisnya dengan dugaanmu. Jangan tinggalkan transaction terbuka sambil minum kopi: selama itu tabel yang dikosongkan terkunci, dan pembeli menunggu. Cara kerja lengkapnya ada di <a href="16-transaction-database.html">Transaction database</a>.</p>
+<h4>Hak akses: pengguna yang tidak bisa merusak</h4>
+<p>Transaction bergantung pada ingatan. Hak akses tidak. Pengguna <code>postgres</code> adalah pemilik semua tabel sekaligus penguasa server PostgreSQL. Buat dua pengguna yang lebih terbatas:</p>
+<pre>CREATE ROLE shop_app LOGIN;
+GRANT SELECT, INSERT, UPDATE
+  ON ALL TABLES IN SCHEMA public TO shop_app;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public
+  GRANT SELECT, INSERT, UPDATE ON TABLES TO shop_app;
+
+CREATE ROLE shop_read LOGIN;
+GRANT pg_read_all_data TO shop_read;</pre>
+<p>Isi passwordnya dengan <code>\password shop_app</code> dan <code>\password shop_read</code> di <code>psql</code>, agar tidak tertulis di riwayat perintah. <code>ALTER DEFAULT PRIVILEGES</code> memberi izin yang sama untuk tabel yang dibuat <code>postgres</code> nanti. Lalu ulangi kesalahan Dimas:</p>
+<pre>$ sudo docker compose exec db \
+    psql -U shop_read toko -c 'TRUNCATE orders CASCADE'
+ERROR:  permission denied for table orders</pre>
+<div class="scroll"><table>
+<tr><th>Pengguna</th><th>Dipakai oleh</th><th>Yang bisa dilakukan</th></tr>
+<tr><td><code>shop_read</code></td><td>Dimas saat melihat-lihat data</td><td>Hanya membaca</td></tr>
+<tr><td><code>shop_app</code></td><td>Aplikasi, lewat <code>DATABASE_URL</code></td><td>Membaca, menambah, dan mengubah. Tidak bisa <code>DELETE</code>, <code>TRUNCATE</code>, atau <code>DROP</code>.</td></tr>
+<tr><td><code>postgres</code></td><td>Backup, pemulihan, dan perubahan tabel</td><td>Semuanya</td></tr>
+</table></div>
+<p><code>shop_read</code> membaca semua tabel, termasuk data pembeli. Itu cukup selama hanya Dimas yang memakainya. <a href="37-data-sensitif-pelanggan.html#k-peran">Pelajaran 37</a> mempersempitnya.</p>
+<p>Pengguna baru belum dipakai siapa pun sampai aplikasinya diarahkan ke sana. Di <code>ops/compose.yaml</code> dari <a href="18-rilis-dan-rollback.html#k-konfigurasi">pelajaran 18</a>, ganti satu baris di service <code>app</code> dan satu baris di service <code>db</code>:</p>
+<pre># app
+      DATABASE_URL: "postgres://${DB_USER:?}:${DB_PASSWORD:?}@db:5432/toko"
+# db
+      POSTGRES_PASSWORD: "${DB_ADMIN_PASSWORD:?}"</pre>
+<div class="scroll"><table>
+<tr><th>Nama di <code>.env</code></th><th>Production</th><th>Staging</th></tr>
+<tr><td><code>DB_ADMIN_PASSWORD</code></td><td>Password <code>postgres</code> yang lama, dipindah dari <code>DB_PASSWORD</code></td><td>Sama</td></tr>
+<tr><td><code>DB_USER</code></td><td><code>shop_app</code></td><td><code>postgres</code></td></tr>
+<tr><td><code>DB_PASSWORD</code></td><td>Password baru milik <code>shop_app</code></td><td>Sama dengan <code>DB_ADMIN_PASSWORD</code></td></tr>
+</table></div>
+<p>Isi password baru dari <code>openssl rand -hex 32</code>, sama seperti di <a href="17-menyiapkan-server.html#k-rahasia">pelajaran 17</a>, lalu jalankan <code>sudo docker compose up -d --wait</code> dan buat satu pesanan "Uji rilis". Staging tetap memakai <code>postgres</code>, karena isinya karangan dan sering dibuat ulang.</p>
+<p>Aplikasi toko tidak butuh <code>DELETE</code>, karena <a href="09-menulis-spesifikasi.html">pesanan yang batal</a> diubah statusnya, bukan dihapus. Batasnya tetap ada: <code>shop_app</code> masih bisa menjalankan <code>UPDATE</code> tanpa <code>WHERE</code>. Hak akses mengurangi kerusakan, bukan menggantikan backup.</p>
+<h4>Kebiasaan kecil yang menolong</h4>
+<ul>
+<li>Terminal server memakai warna latar yang berbeda, dan ditutup setelah selesai.</li>
+<li>Baca prompt sebelum menekan Enter. Dengan <code>shop_read</code>, prompt server menjadi <code>toko=&gt;</code>. Tanda <code>#</code> berarti kamu masuk sebagai penguasa database.</li>
+<li>Jangan mengikuti saran <code>CASCADE</code> hanya agar error-nya hilang. Penolakan foreign key adalah peringatan bahwa masih ada data yang terhubung.</li>
+<li>Perbaikan data di server ditulis dulu sebagai file, dibaca orang lain, lalu dijalankan.</li>
+</ul>
+
+<h3 id="k-hasil">Yang berubah di Sudut Dapur</h3>
+<div class="scroll"><table>
+<tr><th></th><th>Pagi itu</th><th>Setelah pelajaran ini</th></tr>
+<tr><td>Salinan</td><td>Snapshot penyedia, belum pernah dicoba</td><td>Snapshot, ditambah <code>pg_dump</code> harian di server dan di luar server</td></tr>
+<tr><td>Bukti bisa dipulihkan</td><td>Tidak ada</td><td>Dicocokkan otomatis tiap minggu, latihan penuh tiap bulan</td></tr>
+<tr><td>Kalau backup gagal</td><td>Tidak ada yang tahu</td><td>Peringatan karena kabarnya tidak datang</td></tr>
+<tr><td>Terminal yang salah</td><td>Bisa menghapus semuanya</td><td>Ditolak, selama Dimas masuk sebagai <code>shop_read</code></td></tr>
+</table></div>
+<p>Jawaban untuk pertanyaan Bu Ratna: bisa dikembalikan, dan tagihan tidak naik karena penyimpanan di luar server sudah dibayar. Biayanya satu hari kerja Dimas untuk memasang (estimasi cerita), ditambah latihan sebulan sekali. Pemulihan databasenya sendiri selesai dalam hitungan detik. Yang lama adalah mencari tahu, memeriksa, dan memutuskan, dan itulah yang dipersingkat oleh latihan.</p>
+<div class="quote"><b>Bu Ratna <span>Pemilik toko</span></b>Tulis di kalender saya juga: setiap awal bulan, Dimas menunjukkan bahwa pesanan kita bisa dikembalikan. Saya mau melihatnya sendiri.</div>
+<details class="ref"><summary>Rujukan bagian ini</summary><p class="note">Tiga cara backup: <a href="https://www.postgresql.org/docs/17/backup.html">PostgreSQL, Backup and Restore</a>. Dump, <code>ON_ERROR_STOP</code>, dan role: <a href="https://www.postgresql.org/docs/17/backup-dump.html">SQL Dump</a>. Menyalin folder dan snapshot: <a href="https://www.postgresql.org/docs/17/backup-file.html">File System Level Backup</a>. WAL dan PITR: <a href="https://www.postgresql.org/docs/17/continuous-archiving.html">Continuous Archiving</a>. Opsi perintah: <a href="https://www.postgresql.org/docs/17/app-pgdump.html">pg_dump</a>, <a href="https://www.postgresql.org/docs/17/app-pgrestore.html">pg_restore</a>, <a href="https://www.postgresql.org/docs/17/app-pg-dumpall.html">pg_dumpall</a>. <a href="https://www.postgresql.org/docs/17/sql-truncate.html">TRUNCATE</a>, <a href="https://www.postgresql.org/docs/17/ddl-priv.html">hak akses</a>, <a href="https://www.postgresql.org/docs/17/predefined-roles.html">pg_read_all_data</a>, dan <a href="https://www.postgresql.org/docs/17/sql-alterdatabase.html">ALTER DATABASE</a>. Cron: <a href="https://manpages.debian.org/trixie/cron/crontab.5.en.html">Debian, crontab(5)</a>. Memantau jadwal: <a href="https://healthchecks.io/docs/monitoring_cron_jobs/">Healthchecks.io, Monitoring cron jobs</a>. Enkripsi: <a href="https://github.com/FiloSottile/age">age</a>. Pengiriman: <a href="https://rclone.org/s3/">rclone, S3</a>. Angka uji: hasil uji materi ini, satu laptop.</p></details>
+</section>
+
+<section id="praktik"><h2>Praktik: hapus pesanan, lalu kembalikan</h2>
+<p>Sekarang giliranmu, dengan data karangan di laptopmu. Kamu akan membuat backup, mengulang kesalahan Dimas, memulihkan ke database baru, mencocokkan jumlahnya, lalu mengalihkan toko ke sana.</p>
+<p>Docker harus sudah terpasang dari <a href="05-docker-dasar.html">pelajaran 5</a>, juga untuk Windows dengan WSL2. Praktik ini boleh dilewati. Kamu bisa mengikutinya dengan membaca hasilnya, dan kuis tidak menanyakan hal yang hanya diketahui dengan menjalankannya.</p>
+<p class="note"><b>Kebutuhan, diukur di satu laptop</b>: container databasenya memakai sekitar 135 MB memori, di luar Docker sendiri. Image <code>postgres:17</code> diunduh sekitar 170 MB dan memakai 700 MB disk, atau tidak sama sekali jika sudah ada dari pelajaran 7. Datanya sekitar 80 MB.</p>
+
+<h3 id="c-unduh">1. Unduh folder Praktik</h3>
+<pre>cd ~</pre>
+<pre>mkdir 19-backup-database &amp;&amp; curl -fsSL <span class="site-address">ALAMAT-SITUS</span>/sudut-dapur/practice/19-backup-database.tar.gz | tar xz &amp;&amp; cd 19-backup-database</pre>
+<noscript><p class="note">JavaScript di browsermu mati, jadi ganti <code>ALAMAT-SITUS</code> dengan alamat halaman ini, dari <code>https://</code> sampai sebelum <code>/sudut-dapur/</code>.</p></noscript>
+<pre>ls</pre>
+<p>Hasilnya:</p>
+<pre>compose.yaml
+count.sql
+sample-data.sql
+reset.sh</pre>
+<p><code>compose.yaml</code> menyalakan satu database, tanpa membuka port:</p>
+<pre>name: praktik-backup
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_PASSWORD: latihan   # hanya untuk latihan
+      POSTGRES_DB: toko
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "toko"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  db-data:</pre>
+<p><code>sample-data.sql</code> berisi data toko yang sama dengan pelajaran 7. <code>count.sql</code> menghitung empat angka yang akan kamu cocokkan:</p>
+<pre>SELECT
+  (SELECT count(*) FROM orders)      AS orders,
+  (SELECT count(*) FROM order_items) AS order_items,
+  (SELECT count(*) FROM payments)    AS payments,
+  (SELECT sum(total) FROM orders)    AS total;</pre>
+
+<h3 id="c-mulai">2. Nyalakan dan isi database</h3>
+<p>Satu skrip menyiapkan semuanya. <b>Ini juga tombol ulangmu</b>: jalankan lagi kapan pun kamu ingin mulai dari awal.</p>
+<pre>./reset.sh</pre>
+<p>Isinya:</p>
+<pre>#!/bin/sh
+# Mengulang Praktik dari awal: database latihan dan file backup di folder ini
+# dihapus, lalu data toko kecil dimuat lagi. File lain tidak disentuh.
+set -eu
+cd "$(dirname "$0")"
+
+docker compose down -v
+rm -f toko.dump
+docker compose up -d --wait
+docker compose exec -T db \
+  psql -q -U postgres -d toko -v small=1 &lt; sample-data.sql
+echo "Siap. Database toko berisi data awal."</pre>
+<p><b>Hati-hati:</b> <code>down -v</code> menghapus database. Di sini aman karena hanya mengenai database latihan bernama <code>praktik-backup</code>. Jangan pernah menjalankannya di server toko. Setelah beberapa baris dari Docker, hasil terakhirnya:</p>
+<pre>Siap. Database toko berisi data awal.</pre>
+
+<h3 id="c-hitung">3. Hitung pesanan</h3>
+<p>Catat keadaan sebelum ada yang rusak:</p>
+<pre>docker compose exec -T db psql -U postgres -d toko &lt; count.sql</pre>
+<p>Hasilnya:</p>
+<pre> orders | order_items | payments |   total    
+--------+-------------+----------+------------
+   7000 |       13880 |     7000 | 1189872000
+(1 row)</pre>
+<p>7.000 pesanan dengan total Rp1.189.872.000. Angka ini yang nanti harus kembali.</p>
+
+<h3 id="c-backup">4. Buat backup dan periksa isinya</h3>
+<pre>docker compose exec -T db pg_dump -U postgres -Fc toko &gt; toko.dump
+wc -c toko.dump</pre>
+<p>Hasilnya sekitar 376 KB. Selisih beberapa byte itu wajar:</p>
+<pre>  375960 toko.dump</pre>
+<p>Lalu baca seluruh isinya. Kalimat di belakang hanya muncul jika filenya utuh:</p>
+<pre>docker compose exec -T db pg_restore -f /dev/null &lt; toko.dump &amp;&amp; echo "Backup terbaca utuh"</pre>
+<pre>Backup terbaca utuh</pre>
+
+<h3 id="c-hapus">5. Ulangi kesalahan Dimas</h3>
+<p>Masuk ke database latihan:</p>
+<pre>docker compose exec db psql -U postgres -d toko</pre>
+<p>Pastikan prompt-mu <code>toko=#</code> dan kamu baru saja menjalankan perintah di atas. Coba cara pertama Dimas:</p>
+<pre>DELETE FROM orders;</pre>
+<pre>ERROR:  update or delete on table "orders" violates foreign key constraint "order_items_order_id_fkey" on table "order_items"
+DETAIL:  Key (id)=(1) is still referenced from table "order_items".</pre>
+<p>Foreign key menahannya. Sekarang perintah yang lolos:</p>
+<pre>TRUNCATE orders CASCADE;</pre>
+<pre>NOTICE:  truncate cascades to table "order_items"
+NOTICE:  truncate cascades to table "payments"
+TRUNCATE TABLE</pre>
+<p>Dua baris <code>NOTICE</code> itu satu-satunya peringatan, dan datangnya setelah terlambat. Keluar, lalu hitung lagi:</p>
+<pre>\q</pre>
+<pre>docker compose exec -T db psql -U postgres -d toko &lt; count.sql</pre>
+<pre> orders | order_items | payments | total 
+--------+-------------+----------+-------
+      0 |           0 |        0 |      
+(1 row)</pre>
+<p>Pesanan, isi pesanan, dan pembayaran kosong semua. Total tidak bernilai, karena tidak ada yang dijumlahkan.</p>
+
+<h3 id="c-pulih">6. Pulihkan ke database baru</h3>
+<p>Database yang rusak tidak disentuh. Buat database kosong bernama <code>toko_restored</code>, lalu isi dari backup:</p>
+<pre>docker compose exec -T db createdb -U postgres toko_restored
+docker compose exec -T db pg_restore -U postgres -d toko_restored --single-transaction &lt; toko.dump</pre>
+<p>Keduanya selesai tanpa menampilkan apa pun. Diam berarti berhasil.</p>
+
+<h3 id="c-cocok">7. Cocokkan jumlahnya</h3>
+<p>Perintahnya sama dengan langkah 3, tetapi databasenya <code>toko_restored</code>:</p>
+<pre>docker compose exec -T db psql -U postgres -d toko_restored &lt; count.sql</pre>
+<pre> orders | order_items | payments |   total    
+--------+-------------+----------+------------
+   7000 |       13880 |     7000 | 1189872000
+(1 row)</pre>
+<p>Keempat angkanya sama dengan langkah 3. Kalau ada satu saja yang berbeda, berhenti di sini dan jangan mengalihkan.</p>
+
+<h3 id="c-alih">8. Alihkan toko ke database yang pulih</h3>
+<p>Tukar namanya, agar aplikasi yang mencari <code>toko</code> menemukan data yang sudah pulih. Perintahnya dijalankan dari database <code>postgres</code>:</p>
+<pre>docker compose exec -T db psql -U postgres -c 'ALTER DATABASE toko RENAME TO toko_broken'
+docker compose exec -T db psql -U postgres -c 'ALTER DATABASE toko_restored RENAME TO toko'</pre>
+<pre>ALTER DATABASE
+ALTER DATABASE</pre>
+<p>Di latihan ini tidak ada aplikasi yang tersambung. Di server, matikan aplikasinya dulu. Pemeriksaan terakhir, lewat nama yang dipakai aplikasi:</p>
+<pre>docker compose exec -T db psql -U postgres -d toko &lt; count.sql</pre>
+<pre> orders | order_items | payments |   total    
+--------+-------------+----------+------------
+   7000 |       13880 |     7000 | 1189872000
+(1 row)</pre>
+<p>Pesanannya kembali. Data yang rusak masih ada di <code>toko_broken</code> sebagai bahan pemeriksaan.</p>
+
+<h3 id="c-ulang">9. Ulangi, atau bersihkan</h3>
+<p>Coba sekali lagi tanpa membaca petunjuk, sambil mencatat berapa menit yang kamu butuhkan. Mulai dari awal dengan <code>./reset.sh</code>, lalu lanjutkan dari langkah 3.</p>
+<p>Kalau sudah selesai, pastikan kamu berada di folder Praktik:</p>
+<pre>pwd</pre>
+<p>Lanjutkan hanya jika hasilnya berakhir dengan <code>19-backup-database</code>:</p>
+<pre>docker compose down -v
+cd ..
+rm -r 19-backup-database</pre>
+<p>Image <code>postgres:17</code> tidak ikut terhapus, karena dipakai lagi nanti.</p>
+
+<h3 id="c-beda">Kalau hasilmu berbeda</h3>
+<ul>
+<li><b><code>mkdir: 19-backup-database: File exists</code></b> (di sebagian Linux: <code>mkdir: cannot create directory '19-backup-database': File exists</code>): folder itu sudah ada, jadi tidak ada yang diunduh atau diubah. Ganti nama yang lama dengan <code>mv 19-backup-database 19-backup-database-lama</code>, lalu ulangi.</li>
+<li><b>Unduhan gagal atau terputus</b>: foldernya telanjur dibuat, tetapi kosong atau tidak lengkap. Jalankan <code>cd ~</code>, ganti namanya seperti di atas, lalu ulangi.</li>
+<li><b><code>Cannot connect to the Docker daemon</code></b> atau <code>failed to connect to the docker API</code>: Docker belum menyala. Lihat <a href="05-docker-dasar.html#k-masalah-pasang">masalah pemasangan</a>.</li>
+<li><b><code>no configuration file provided</code></b>: terminalmu tidak berada di folder Praktik.</li>
+<li><b><code>cannot attach stdin to a TTY-enabled container</code></b> atau <code>the input device is not a TTY</code>: <code>-T</code> tertinggal.</li>
+<li><b><code>could not read from input file: end of file</code></b>: backupnya terpotong atau kosong. Ulangi langkah 4 jika datanya masih ada. Jika sudah dihapus, jalankan <code>./reset.sh</code>.</li>
+<li><b><code>database "toko_restored" already exists</code></b> atau <code>relation "customers" already exists</code>: langkah 6 sudah pernah dijalankan. Hapus dengan <code>docker compose exec -T db dropdb -U postgres toko_restored</code>, lalu ulangi langkah 6.</li>
+<li><b><code>database "toko" is being accessed by other users</code></b>: masih ada <code>psql</code> yang terbuka, mungkin di jendela lain. Ketik <code>\q</code> di sana.</li>
+<li><b>Jumlah di langkah 7 semuanya 0</b>: backupnya dibuat setelah pesanan dihapus. Itu kesalahan sungguhan yang juga terjadi di pekerjaan. Jalankan <code>./reset.sh</code>, dan perhatikan urutannya.</li>
+<li><b>Semua sudah kacau</b>: <code>./reset.sh</code>.</li>
+</ul>
+</section>
+
+<section id="kuis"><h2>Kuis</h2>
+<script type="application/json">
+[
+["Apa yang membedakan backup dari salinan biasa?",["Backup selalu dibuat oleh penyedia server","Backup terpisah, punya riwayat, dan teruji","Backup berukuran lebih kecil daripada data aslinya"],1,"Salinan yang ikut rusak, hanya punya satu versi, atau belum pernah dicoba tidak bisa diandalkan."],
+["File dump hanya disimpan di server toko. Kapan ia tidak menolong?",["Saat Dimas salah menghapus pesanan","Saat harga produk salah diubah kemarin","Saat disk server itu rusak"],2,"Salinan di server yang sama hilang bersama servernya."],
+["Folder data PostgreSQL disalin dengan cp saat database sedang ditulisi. Apa risikonya?",["Salinannya tercampur dan bisa tidak menyala","Database aslinya berhenti menerima pesanan","Perintah cp selalu gagal dengan pesan error"],0,"Isinya berasal dari beberapa saat yang berbeda. cp selesai seperti biasa, jadi kerusakannya baru ketahuan saat salinan itu dibutuhkan."],
+["Percobaan menyalin folder berhasil enam kali. Mengapa tetap ditolak?",["Karena salinannya terlalu besar untuk disimpan","Karena hasilnya tergantung waktu dan beban","Karena PostgreSQL 17 melarang perintah cp"],1,"Saat penyalinan berjalan pelan, kelima salinan tidak bisa menyala."],
+["Apa keterbatasan snapshot server saat hanya satu tabel yang terhapus?",["Snapshot tidak memuat database sama sekali","Snapshot hanya bisa dibuat saat server mati","Yang dipulihkan adalah satu server utuh"],2,"Memulihkannya di tempat akan memutar balik foto, log, dan aplikasi juga."],
+["Pesanan masuk saat pg_dump sedang berjalan. Apa yang terjadi?",["Pesanan tersimpan, tetapi tidak masuk dump","Pesanan ditolak sampai pg_dump selesai","Pesanan masuk ke dump, tetapi hanya separuh"],0,"Dump berisi keadaan saat pg_dump mulai membaca, dan pembeli tetap bisa memesan."],
+["Apa yang TIDAK ikut dalam hasil pg_dump satu database?",["Kunci dan hubungan antartabel","Isi tabel pembayaran","Pengguna database dan passwordnya"],2,"Role milik seluruh server PostgreSQL. Simpan dengan pg_dumpall --globals-only."],
+["pg_dump versi 17 dipakai untuk server versi 18. Apa hasilnya?",["Backup berhasil tanpa index","Ditolak karena versinya tidak cocok","Server diturunkan ke versi 17"],1,"pg_dump menolak server yang versi utamanya lebih baru."],
+["Format mana yang menjadi pilihan awal untuk database toko?",["Custom, dengan -Fc","Tar, dengan -Ft","Teks SQL, dengan -Fp"],0,"Satu file, sudah dikompres, dan bisa dipulihkan sebagian dengan pg_restore."],
+["Dump berformat custom dipulihkan dengan apa?",["psql","pg_dumpall","pg_restore"],2,"psql hanya untuk dump berbentuk teks SQL."],
+["Dump teks dipulihkan dengan psql. Bagaimana agar satu error tidak menghasilkan data separuh?",["Menjalankannya dua kali berturut-turut","Memakai ON_ERROR_STOP dan --single-transaction","Menambahkan --list sebelum nama file"],1,"Tanpa itu, psql meneruskan perintah berikutnya dan bisa keluar dengan exit code 0."],
+["Apa gunanya --single-transaction pada pg_restore?",["Pemulihan berhasil semua atau tidak sama sekali","Pemulihan memakai beberapa CPU sekaligus","Pemulihan hanya mengambil satu tabel"],0,"Jika satu perintah gagal, semuanya dibatalkan."],
+["Restore di server baru gagal dengan: role \"shop_app\" does not exist. Apa penyebabnya?",["File dump-nya terpotong saat diunduh","Tabel orders belum dibuat","Pengguna yang disebut di izin tabel belum ada"],2,"Dump mengingat izinnya, tetapi tidak membuat penggunanya."],
+["Mengapa memulihkan ke database baru, bukan menimpa yang rusak?",["Agar ukuran backup menjadi lebih kecil","Agar bisa mundur jika backupnya bermasalah","Agar aplikasi tidak perlu dimatikan sama sekali"],1,"Menimpa bisa menghilangkan data lama dan backupnya terbukti rusak pada saat yang sama."],
+["Pesanan toko baru saja terhapus. Apa langkah pertama?",["Hentikan aplikasi agar tidak ada penulisan baru","Hapus database lama agar tidak membingungkan","Buat backup baru yang menimpa backup semalam"],0,"Data baru jangan sampai masuk ke tempat yang salah selama pemulihan."],
+["Mengapa database yang rusak ikut di-dump sebelum pemulihan?",["Agar pemulihan berjalan lebih cepat","Agar pg_restore mengenali versi PostgreSQL-nya","Agar pesanan setelah kejadian tidak hilang"],2,"Backup semalam tidak memuat pesanan itu."],
+["ALTER DATABASE ... RENAME ditolak dengan pesan \"being accessed by other users\". Apa artinya?",["Backupnya dibuat oleh pengguna lain","Masih ada yang tersambung ke database itu","Nama barunya sudah dipakai database lain"],1,"Matikan aplikasi dan tutup psql yang masih terbuka."],
+["Pemeriksaan mana yang menemukan file dump terpotong?",["pg_restore -f /dev/null","pg_restore --list","Melihat ukuran file dengan ls"],0,"Perintah itu membaca seluruh isi. Daftar isi ada di awal file, jadi --list tetap lolos."],
+["Dump terbaca utuh. Mengapa masih perlu dipulihkan dan dicocokkan?",["Karena file utuh akan rusak setelah tujuh hari","Karena pg_dump tidak menyimpan isi tabel","Karena dump database kosong pun terbaca utuh"],2,"Utuh hanya berarti bisa dibaca. Jumlah dan totalnya yang membuktikan isinya."],
+["Uji restore dilakukan saat toko tetap menerima pesanan. Bagaimana mencocokkannya?",["Menunggu sampai tidak ada pesanan seharian","Membandingkan sampai pesanan terakhir di backup","Menganggap selisih di bawah seratus sebagai cocok"],1,"Pesanan yang masuk setelah backup memang tidak ada di sana."],
+["Jam server UTC. Jadwal \"0 19 * * *\" berjalan pukul berapa WIB?",["02:00","12:00","19:00"],0,"WIB tujuh jam lebih cepat daripada UTC, jadi 19:00 UTC sama dengan 02:00 WIB besoknya."],
+["Skrip berhasil saat diketik, tetapi gagal dari cron. Apa yang diperiksa lebih dulu?",["Ukuran database dan jumlah pesanan","Versi browser yang dipakai Dimas","PATH, folder kerja, dan log jadwalnya"],2,"Cron berjalan dengan lingkungan yang berbeda dari terminalmu."],
+["pg_dump gagal, tetapi exit code \"pg_dump ... | gzip\" tetap 0. Mengapa?",["Karena pg_dump tidak punya exit code","Karena yang dilaporkan adalah hasil gzip","Karena gzip memperbaiki error-nya"],1,"Exit code pipe berasal dari perintah terakhir. set -o pipefail mengubahnya."],
+["Mengapa skrip menulis ke nama .partial lebih dulu?",["Agar file .dump selalu sudah selesai dan terbaca","Agar ukuran file berkurang separuh","Agar cron tidak menjalankannya dua kali"],0,"Backup yang terhenti di tengah tidak pernah terlihat seperti backup yang sah."],
+["Mengapa skrip mengabari saat berhasil, bukan hanya saat gagal?",["Agar log server tidak cepat penuh","Agar backup berjalan lebih cepat","Agar skrip yang tidak berjalan ketahuan"],2,"Jika server mati atau cron berhenti, tidak ada yang mengirim kabar gagal. Kabar yang tidak datang itulah peringatannya."],
+["Harga salah sejak dua minggu lalu dan baru ketahuan hari ini. Apa yang menolong?",["Backup semalam yang paling baru","Backup lama yang masih disimpan","Replica yang selalu mengikuti"],1,"Backup semalam dan replica sudah memuat harga yang salah."],
+["Mengapa backup tidak disimpan selamanya?",["File dump rusak sendiri setelah setahun","PostgreSQL membatasi jumlah file dump per database","Setiap salinan bisa membocorkan data pembeli"],2,"Makin banyak salinan, makin banyak yang harus dijaga."],
+["Penghapusan backup lama diletakkan setelah backup baru terkirim. Mengapa?",["Agar versi lama tetap ada saat backup gagal","Agar nama filenya tetap berurutan","Agar penyimpanan luar tidak menolak file baru"],0,"Jika skrip berhenti lebih awal, tidak ada yang dihapus. Versi lama tidak habis walaupun backup gagal berhari-hari."],
+["Kunci apa yang disimpan di server untuk mengenkripsi backup dengan age?",["Kunci rahasia saja","Kunci publik saja","Keduanya, di folder yang sama"],1,"Server cukup bisa mengunci. Penyerang di server tidak bisa membuka backup yang sudah dikirim."],
+["Kunci rahasia age hilang, dan tidak ada salinannya. Apa akibatnya?",["Penyedia penyimpanan bisa membuatkan yang baru","Backup bisa dibuka dengan kunci publik","Backup terenkripsi tidak bisa dibuka lagi"],2,"Karena itu kunci rahasia disimpan di dua tempat, jauh dari backupnya."],
+["Backup dibuat pukul 02.00, data terhapus pukul 10.12. Apa yang kembali setelah pemulihan?",["Keadaan pukul 02.00","Keadaan pukul 10.11","Keadaan tengah malam"],0,"Perubahan setelah backup harus dilengkapi dari sumber lain, seperti chat dan mutasi rekening."],
+["Apa yang dibutuhkan point-in-time recovery?",["Hasil pg_dump dan daftar pesanan sesudahnya","Dua replica di lokasi berbeda","Base backup dan rangkaian WAL yang lengkap"],2,"WAL diputar ulang di atas base backup sampai waktu yang ditentukan. Hasil pg_dump tidak bisa dipakai untuk itu."],
+["Mengapa Sudut Dapur belum memakai PITR?",["PostgreSQL 17 belum mendukungnya","20 pesanan per hari masih bisa diketik ulang","PITR hanya bisa memulihkan satu tabel"],1,"Rantai WAL menambah pekerjaan, sedangkan kehilangan paling banyak satu hari sudah disetujui."],
+["TRUNCATE dijalankan di database utama. Apa yang terjadi di replica?",["Datanya ikut kosong","Datanya tetap utuh sehari","Replica menolak perintah itu"],0,"Replica mengikuti semua perubahan, termasuk yang salah. Karena itu replica bukan backup."],
+["Kamu harus mengubah data langsung di server. Cara mana yang paling aman?",["Menambahkan CASCADE agar tidak ditolak","Menjalankannya tanpa BEGIN agar tabel tidak terkunci","BEGIN, periksa, lalu COMMIT atau ROLLBACK"],2,"Sebelum COMMIT, perubahan masih bisa dibatalkan, termasuk TRUNCATE."],
+["Pengguna mana yang sebaiknya dipakai Dimas untuk melihat-lihat data toko?",["postgres, pemilik semua tabel","shop_read, yang hanya bisa membaca","shop_app, milik aplikasi"],1,"Dengan shop_read, TRUNCATE di terminal yang salah dijawab permission denied."],
+["Apa yang masih bisa dirusak oleh shop_app, walaupun haknya terbatas?",["Mengosongkan tabel dengan TRUNCATE","Menghapus tabel dengan DROP","Mengubah semua baris dengan UPDATE"],2,"UPDATE tanpa WHERE tetap diizinkan. Hak akses mengurangi kerusakan, tetapi tidak menggantikan backup."],
+["Ulangan pelajaran 7: mengapa DELETE FROM orders ditolak?",["Tabel lain masih menunjuk ke pesanan itu","Tabel orders tidak punya primary key","DELETE tanpa WHERE dilarang oleh PostgreSQL"],0,"Isi pesanan dan pembayaran merujuk ke pesanan. Foreign key menahan penghapusan baris yang masih dirujuk tabel lain."],
+["Ulangan pelajaran 7: bagaimana menghitung jumlah pesanan di sebuah tabel?",["SELECT sum(orders)","SELECT count(*) FROM orders","SELECT total FROM count"],1,"count(*) menghitung baris. sum menjumlahkan nilai sebuah kolom."]
+]
+</script>
+</section>
+
+<section id="sumber"><h2>Sumber dan lanjutan</h2>
+<p>Baca <a href="https://www.postgresql.org/docs/17/backup-dump.html">PostgreSQL, SQL Dump</a>, lalu <a href="https://about.gitlab.com/blog/postmortem-of-database-outage-of-january-31/">postmortem GitLab</a>, cerita sungguhan yang mirip dengan pagi Dimas. Keduanya berbahasa Inggris.</p>
+<p>Lembar Ringkasan: <a href="../sheets/10-backup-dan-pemulihan-database.html">Backup dan pemulihan database</a>. Salinan offline dan pemulihan seluruh server dilanjutkan di <a href="48-backup-sistem.html">Backup sistem</a>.</p>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+<nav class="pager" aria-label="Pindah pelajaran">
+<a href="18-rilis-dan-rollback.html"><span>Sebelumnya</span>18. Rilis dan rollback</a>
+<a href="20-memecah-dan-memprioritaskan-pekerjaan.html"><span>Berikutnya</span>20. Memecah dan memprioritaskan pekerjaan</a>
+</nav>
+</div>
+</article>
+</body>
+</html>

@@ -1,0 +1,1229 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>40. Domain-Driven Design 2: aggregate</title>
+<link rel="stylesheet" href="../../assets/site.css">
+<script src="../../assets/site.js"></script>
+</head>
+<body>
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Babak 3: Penjual nasional · Pelajaran 40 · Peran Utama: Developer</div>
+<h1>Domain-Driven Design 2: aggregate</h1>
+<p class="meta">Buka lagi bila perlu: <a href="16-transaction-database.html">16. Transaction database</a>, <a href="39-domain-driven-design-1.html">39. Domain-Driven Design 1: bahasa bersama, bounded context</a></p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="kasus"><h2>Kasus</h2>
+<p>Tahun ke-6. Hendra membeli 2 Panci 20 cm seharga Rp240.000. Paketnya sampai, tetapi satu panci penyok, dan toko setuju mengembalikan uang untuk satu panci. Staf layanan pelanggan membuka pesanan 6000214, mengubah jumlah pancinya dari 2 menjadi 1, lalu menyimpannya. Layar menjawab "Tersimpan". Padahal pesanan itu sudah dikirim, dan isinya seharusnya tidak bisa diubah lagi. Bulan itu ada 23 pesanan yang bernasib sama.</p>
+<ul class="talk">
+<li><b>Staf keuangan</b><span>Pesanan ini dibayar Rp240.000, tetapi tagihannya Rp120.000. Mana yang benar?</span></li>
+<li><b>Dimas</b><span>Tombol ubahnya lupa disembunyikan setelah dikirim. Saya hilangkan sekarang.</span></li>
+<li><b>Sari</b><span>Larangannya sudah tertulis di spesifikasi. Mengapa sistem tetap mengizinkannya?</span></li>
+<li><b>Bayu</b><span>Kalau besok sebuah skrip yang mengubahnya, siapa yang menolak?</span></li>
+</ul>
+<p>Satu perubahan itu merusak tiga hal sekaligus. Total pesanan tidak cocok dengan uang yang diterima. Stok panci naik satu, padahal tidak ada panci yang kembali ke rak. Catatan tentang apa yang benar-benar dikirim juga hilang. Niat stafnya baik, tetapi yang ia butuhkan adalah pengembalian dana, bukan mengubah isi pesanan.</p>
+<p class="note"><b>Aturan yang berlaku</b>: di versi pertama toko, isi pesanan tidak bisa diubah sama sekali (A4 di <a href="09-menulis-spesifikasi.html#k-aturan">pelajaran 9</a>). Sejak itu spesifikasinya diperbarui: isi boleh diubah <b>selama pesanan belum dibayar</b>, karena banyak pembeli salah memasukkan jumlah. Setelah dibayar, tetap dilarang.</p>
+</section>
+
+<section id="pilihan"><h2>Pilihan yang tersedia</h2>
+<p>Semua pilihan ini menjawab pertanyaan yang sama: siapa yang menolak perubahan yang dilarang? Urutannya kira-kira dari yang paling sedikit pekerjaannya. Baris hijau adalah pilihan ideal untuk kasus ini.</p>
+<div class="scroll"><table>
+<tr><th>Pilihan</th><th>Alasan dipilih</th><th>Konsekuensi</th><th>Di kasus ini</th></tr>
+<tr><td><b>Memeriksa di tampilan</b></td><td>Beberapa menit. Staf tidak melihat tombol yang tidak boleh dipakai.</td><td>Hanya menyembunyikan. API tetap menerima perintahnya.</td><td>Tetap dipakai untuk kenyamanan, bukan sebagai penjaga</td></tr>
+<tr><td><b>Memeriksa di setiap API</b></td><td>Server yang menolak, dan mudah ditulis</td><td>Aturannya disalin ke setiap jalan masuk. Satu yang lupa sudah cukup untuk merusak data.</td><td>Ada tiga jalan masuk, dan satu terlewat</td></tr>
+<tr><td><b>Trigger database</b></td><td>Berlaku untuk semua program, juga <code>psql</code></td><td>Aturan tersebar di dua bahasa, lebih sulit diuji, dan pesannya berupa error database</td><td>Masuk akal sebagai jaring pengaman tambahan</td></tr>
+<tr class="ideal"><td><b>Aggregate pesanan yang menjaga aturannya sendiri</b></td><td>Aturan ditulis sekali, di dalam pesanan. Semua jalan masuk melewatinya, dan bisa diuji tanpa database.</td><td>Kode lebih banyak, dan jalan masuk lama harus dipindahkan satu per satu</td><td><b>Pilihan ideal</b>, untuk Pesanan saja</td></tr>
+<tr><td><b>Event sourcing</b></td><td>Menyimpan setiap perubahan, bukan hanya keadaan terakhir. Riwayatnya lengkap.</td><td>Cara menyimpan, membaca, dan mengubah data berganti semuanya, dan sulit ditinggalkan</td><td>Berlebihan. Mencatat perubahan yang salah tidak mencegahnya.</td></tr>
+</table></div>
+<p>Untuk memilih, ajukan tiga pertanyaan:</p>
+<ol>
+<li>Apakah aturannya melibatkan satu kolom atau satu baris saja? Jika ya, <code>CHECK</code> di database sudah cukup.</li>
+<li>Apakah hanya ada satu jalan masuk, dengan satu atau dua aturan? Jika ya, periksa di API itu.</li>
+<li>Apakah ada beberapa aturan yang saling terkait dan beberapa jalan masuk? Jika ya, kumpulkan di satu aggregate.</li>
+</ol>
+</section>
+
+<section id="coba"><h2>Coba yang termurah dulu</h2>
+<p>Dimas menyembunyikan tombolnya hari itu juga. Besoknya masih ada pesanan terkirim yang berubah: seorang staf membuka layarnya sejak pagi, sebelum paketnya dikirim, jadi tombolnya masih ada. Kami menirunya dengan mengirim permintaan yang sama ke API, untuk pesanan yang sudah <code>shipped</code>, lalu membaca isinya di database:</p>
+<pre>PATCH /admin/orders/6000214/items/2
+{"quantity": 1}
+
+200
+
+   id    | status  | quantity | total  |  paid  | stock 
+---------+---------+----------+--------+--------+-------
+ 6000214 | shipped |        1 | 120000 | 240000 |     6
+(1 row)</pre>
+<p>Stok awalnya 5. Browser hanya meminta, server yang memutuskan. Jadi pemeriksaan dipindahkan ke API:</p>
+<pre>const found = await pool.query(
+  "SELECT status FROM orders WHERE id = $1", [orderId]);
+if (found.rows[0].status !== "pending_payment") {
+  throw new ApiError(409, "invalid_status",
+    "Isi pesanan sudah tidak bisa diubah");
+}
+await updateOrderItem(orderId, productId, quantity);</pre>
+<p>Permintaan yang sama sekarang dijawab 409. Untuk layar itu, masalahnya selesai. Namun ada dua celah yang tersisa.</p>
+<p><b>Celah pertama: jalan masuk lain.</b> Fungsi <code>updateOrderItem</code> juga dipanggil impor pesanan grosir dan skrip koreksi. Kami memanggilnya langsung seperti yang dilakukan impor, dan total pesanan terkirim itu kembali menjadi Rp120.000. Pemeriksaannya ada di API, bukan di fungsinya.</p>
+<p><b>Celah kedua: waktu.</b> Ini pola "baca, putuskan, lalu tulis" dari <a href="16-transaction-database.html#k-race">pelajaran 16</a>. Pada 100 pesanan berisi 2 panci, kami mengirim dua permintaan bersamaan: staf menaikkan jumlahnya menjadi 3, dan pembayaran Rp240.000 masuk.</p>
+<div class="scroll"><table>
+<tr><th>Cara</th><th>Dibayar Rp240.000 dengan isi Rp360.000</th></tr>
+<tr><td>Memeriksa di API</td><td><b>98 sampai 100</b> dari 100 pesanan</td></tr>
+<tr class="ideal"><td>Aggregate dengan nomor versi</td><td>0 dari 100 pesanan</td></tr>
+</table></div>
+<p>Pemeriksaan di API layak dipasang hari itu juga, sama seperti menyembunyikan tombol. Untuk aturan yang dijaga di tiga tempat dan bisa berubah dalam hitungan milidetik, itu belum cukup.</p>
+<p class="note"><b>Angka di halaman ini</b>: 23 pesanan adalah angka cerita. Hasil pengujian diukur di satu laptop dengan PostgreSQL 17 dan Node.js 24, masing-masing sepuluh putaran. Kedua permintaan sengaja dikirim berbarengan. Di toko sungguhan kejadiannya jauh lebih jarang, tetapi tetap ada.</p>
+</section>
+
+<section id="konsep"><h2>Konsep: aggregate</h2>
+<p>Di <a href="39-domain-driven-design-1.html#k-context">pelajaran 39</a> kamu menentukan batas <b>antar</b>bagian. Pelajaran ini masuk ke dalam satu context, yaitu Pesanan, dan mengatur bagaimana aturannya dijaga oleh kode.</p>
+<div class="scroll"><table>
+<tr><th>Pertanyaan</th><th>Dibahas di</th></tr>
+<tr><td>Aturan mana yang tidak boleh dilanggar, sedetik pun?</td><td>Aturan yang harus selalu benar</td></tr>
+<tr><td>Dari potongan apa sebuah pesanan dibuat?</td><td>Entity dan value object</td></tr>
+<tr><td>Siapa yang menolak perubahan yang dilarang?</td><td>Aggregate, Status di kode, Hanya lewat root</td></tr>
+<tr><td>Apa yang masuk ke dalamnya, dan apa yang tidak?</td><td>Batas aggregate, Merujuk lewat ID</td></tr>
+<tr><td>Bagaimana jika satu kejadian menyentuh beberapa bagian?</td><td>Satu transaction per aggregate, Domain event</td></tr>
+<tr><td>Bagaimana menyimpannya, juga saat dua orang mengubah bersamaan?</td><td>Repository, Optimistic locking</td></tr>
+<tr><td>Apakah semua tabel perlu begini?</td><td>Kapan CRUD cukup</td></tr>
+</table></div>
+
+<h3 id="k-aturan">Aturan yang harus selalu benar</h3>
+<p>Sebagian aturan boleh terlambat dipenuhi. Email konfirmasi yang datang satu menit kemudian tidak merugikan siapa pun. Aturan lain harus benar <b>setiap kali data tersimpan</b>. Aturan jenis kedua disebut <b>invariant</b>.</p>
+<p>Untuk menemukannya, tanyakan: "Kalau aturan ini salah selama satu menit, apa akibatnya?" Kamu dan Sari membaca lagi spesifikasi, lalu menyusun daftar ini:</p>
+<div class="scroll"><table>
+<tr><th>Aturan</th><th>Jika dilanggar</th></tr>
+<tr><td>Isi hanya bisa berubah selama belum dibayar</td><td>Yang dikirim berbeda dari yang tercatat</td></tr>
+<tr><td>Total selalu sama dengan jumlah isinya</td><td>Pembeli ditagih angka yang salah</td></tr>
+<tr><td>Pesanan berisi 1 sampai 20 macam barang, tanpa produk kembar</td><td>Ada pesanan kosong yang tetap ditagih</td></tr>
+<tr><td>Status hanya berpindah lewat jalur yang disetujui</td><td>Pesanan batal ikut dikirim</td></tr>
+<tr><td>Dibayar hanya jika uangnya cukup</td><td>Barang keluar sebelum lunas</td></tr>
+<tr><td>Alamat hanya berubah sebelum dikirim</td><td>Alamat di layar bukan alamat tujuan paket</td></tr>
+</table></div>
+<p>Perhatikan bahwa keenamnya membicarakan <b>satu pesanan</b>, dan semuanya bisa diperiksa tanpa membuka data lain. Itu petunjuk kuat bahwa aturan-aturan ini cocok dijaga bersama.</p>
+<p>Yang tidak masuk daftar juga penting. "Stok harus cukup" menyangkut produk, bukan satu pesanan. "Hanya staf tertentu yang boleh membatalkan" menyangkut siapa pelakunya, jadi tetap diperiksa di pintu masuk, seperti login.</p>
+
+<h3 id="k-entity">Entity dan value object</h3>
+<p>Isi sebuah model dibedakan dengan satu pertanyaan: <b>kalau semua datanya sama, apakah itu hal yang sama?</b></p>
+<div class="scroll"><table>
+<tr><th></th><th>Entity</th><th>Value object</th></tr>
+<tr><td>Dikenali dari</td><td>Identitasnya, misalnya nomor pesanan</td><td>Isinya</td></tr>
+<tr><td>Berubah?</td><td>Ya, dan tetap hal yang sama</td><td>Tidak. Diganti dengan yang baru.</td></tr>
+<tr><td>Contoh di toko</td><td>Pesanan 6000214, pelanggan Hendra</td><td>Alamat kirim, satu baris isi pesanan</td></tr>
+<tr><td>Contoh sehari-hari</td><td>Seseorang dengan nama yang sama tetap orang lain</td><td>Dua lembar uang Rp50.000 sama saja nilainya</td></tr>
+</table></div>
+<p>Dua pesanan Hendra dengan isi, harga, dan alamat yang sama tetap <b>dua pesanan</b>. Sebaliknya, dua alamat dengan tulisan yang sama adalah alamat yang sama. Tidak ada gunanya memberi nomor pada alamat.</p>
+<p>Ini kedua value object di pesanan, <code>src/ordering/values.ts</code>:</p>
+<pre>import { OrderRuleError } from "./errors.ts";
+
+export class OrderItem {
+  readonly productId: number;
+  readonly quantity: number;
+  readonly unitPrice: number;
+
+  constructor(productId: number, quantity: number, unitPrice: number) {
+    if (!Number.isInteger(quantity) || quantity &lt; 1 || quantity &gt; 20) {
+      throw new OrderRuleError("Jumlah harus 1 sampai 20");
+    }
+    if (!Number.isInteger(unitPrice) || unitPrice &lt;= 0) {
+      throw new OrderRuleError("Harga harus lebih dari 0");
+    }
+    this.productId = productId;
+    this.quantity = quantity;
+    this.unitPrice = unitPrice;
+    Object.freeze(this);
+  }
+
+  get subtotal() {
+    return this.quantity * this.unitPrice;
+  }
+
+  withQuantity(quantity: number) {
+    return new OrderItem(this.productId, quantity, this.unitPrice);
+  }
+}
+
+export class ShippingAddress {
+  readonly name: string;
+  readonly phone: string;
+  readonly address: string;
+
+  constructor(name: string, phone: string, address: string) {
+    if (!name.trim() || !phone.trim() || address.trim().length &lt; 10) {
+      throw new OrderRuleError("Nama, HP, dan alamat harus lengkap");
+    }
+    this.name = name;
+    this.phone = phone;
+    this.address = address;
+    Object.freeze(this);
+  }
+
+  equals(other: ShippingAddress) {
+    return this.name === other.name &amp;&amp;
+      this.phone === other.phone &amp;&amp;
+      this.address === other.address;
+  }
+}</pre>
+<ul>
+<li><b>Tidak bisa dibuat dalam keadaan salah.</b> <code>new OrderItem(2, 0, 120000)</code> langsung gagal dengan <code>Jumlah harus 1 sampai 20</code>. Setelah punya <code>OrderItem</code>, kode lain tidak perlu memeriksa jumlahnya lagi.</li>
+<li><b>Tidak bisa diubah.</b> <code>withQuantity</code> membuat baris baru dan membiarkan yang lama.</li>
+<li><b>Dibandingkan dari isinya.</b> Untuk dua alamat yang tulisannya sama, <code>===</code> menjawab <code>false</code>, karena JavaScript membandingkan objeknya. <code>equals</code> menjawab <code>true</code>.</li>
+</ul>
+<p><code>readonly</code> hanya dijaga TypeScript saat kode diperiksa. Dalam uji kami, kode yang melewati pemeriksaan tipe masih bisa mengganti <code>quantity</code>, dan total pesanan ikut turun. <code>Object.freeze</code> menutup celah itu saat program berjalan.</p>
+<p>Pilihannya bergantung pada kebutuhan. Kalau setiap baris isi pesanan suatu hari punya status kirim sendiri, baris itu perlu dilacak dan menjadi entity. Mulailah dari value object, dan naikkan jika ada alasannya. Uang di toko ini hanya rupiah, jadi bilangan bulat sudah cukup. Kalau ada dua mata uang, jumlah dan mata uangnya pantas disatukan menjadi value object.</p>
+
+<h3 id="k-aggregate">Aggregate dan aggregate root</h3>
+<p><b>Aggregate</b> adalah sekelompok data yang dijaga sebagai satu kesatuan. Data itu dibaca bersama, diubah bersama, dan disimpan bersama, sehingga aturannya selalu benar.</p>
+<p><b>Aggregate root</b> adalah satu entity yang menjadi pintunya. Kode luar hanya boleh berbicara dengan root. Untuk pesanan, root-nya adalah <code>Order</code>.</p>
+<p>Bayangkan loket gudang. Kamu tidak masuk sendiri untuk memindahkan barang. Kamu meminta di loket, petugas memeriksa aturannya, lalu mengerjakan atau menolak.</p>
+<div class="scroll"><svg width="330" height="300" viewBox="0 0 330 300" role="img" aria-label="Aggregate Pesanan berisi Order sebagai root, OrderItem, dan ShippingAddress. Kode luar hanya masuk lewat Order. Pelanggan, Produk, dan Stok berada di luar dan dirujuk lewat ID." fill="none" stroke="currentColor" stroke-width="1.4" font-size="13">
+<defs><marker id="panah-aggregate" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor" stroke="none"></path></marker></defs>
+<text x="165" y="14" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">Layar staf, impor, skrip</text>
+<path d="M165 20L165 62" marker-end="url(#panah-aggregate)"></path>
+<rect x="8" y="40" width="314" height="158" rx="10" stroke-dasharray="6 4"></rect>
+<text x="18" y="56" fill="currentColor" stroke="none" font-size="11">Aggregate Pesanan</text>
+<rect x="95" y="64" width="140" height="42" rx="6" stroke-width="2.4"></rect>
+<text x="165" y="82" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">Order</text>
+<text x="165" y="98" text-anchor="middle" fill="currentColor" stroke="none" font-size="11">root: status, total</text>
+<path d="M135 106L92 142" marker-end="url(#panah-aggregate)"></path>
+<path d="M195 106L238 142" marker-end="url(#panah-aggregate)"></path>
+<rect x="22" y="144" width="130" height="42" rx="6"></rect>
+<text x="87" y="162" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">OrderItem</text>
+<text x="87" y="178" text-anchor="middle" fill="currentColor" stroke="none" font-size="11">1 sampai 20 baris</text>
+<rect x="178" y="144" width="130" height="42" rx="6"></rect>
+<text x="243" y="162" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">ShippingAddress</text>
+<text x="243" y="178" text-anchor="middle" fill="currentColor" stroke="none" font-size="11">nama, HP, alamat</text>
+<path d="M60 186L60 246" stroke-dasharray="3 3" marker-end="url(#panah-aggregate)"></path>
+<path d="M114 186L158 246" stroke-dasharray="3 3" marker-end="url(#panah-aggregate)"></path>
+<path d="M165 106L165 212L262 246" stroke-dasharray="3 3" marker-end="url(#panah-aggregate)"></path>
+<rect x="8" y="248" width="94" height="42" rx="6"></rect>
+<text x="55" y="266" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">Produk</text>
+<text x="55" y="282" text-anchor="middle" fill="currentColor" stroke="none" font-size="11">productId</text>
+<rect x="118" y="248" width="94" height="42" rx="6"></rect>
+<text x="165" y="266" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">Stok</text>
+<text x="165" y="282" text-anchor="middle" fill="currentColor" stroke="none" font-size="11">productId</text>
+<rect x="228" y="248" width="94" height="42" rx="6"></rect>
+<text x="275" y="266" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">Pelanggan</text>
+<text x="275" y="282" text-anchor="middle" fill="currentColor" stroke="none" font-size="11">customerId</text>
+</svg></div>
+<p>Garis putus-putus besar adalah batasnya. Panah putus-putus keluar berarti hanya menyimpan ID, bukan memuat datanya.</p>
+<p>Aggregate bukan sekadar daftar atau tabel induk. Yang membuatnya aggregate adalah aturannya: apa pun yang terjadi di dalam, saat disimpan semua aturan tadi terpenuhi.</p>
+
+<h3 id="k-status">Status pesanan di kode: jalur yang diizinkan</h3>
+<p>Di <a href="09-menulis-spesifikasi.html#k-status">pelajaran 9</a> perpindahan status ditulis sebagai tabel. Pindahkan tabel itu ke kode hampir apa adanya, agar Sari bisa ikut memeriksanya:</p>
+<pre>const nextStatuses: Record&lt;OrderStatus, readonly OrderStatus[]&gt; = {
+  pending_payment: ["paid", "cancelled"],
+  paid: ["shipped", "cancelled"],
+  shipped: ["completed"],
+  completed: [],
+  cancelled: [],
+};</pre>
+<ul>
+<li><b>Yang tidak tertulis berarti dilarang.</b> Dari <code>shipped</code> tidak ada jalan ke <code>cancelled</code>, jadi paket yang sudah berangkat tidak bisa dibatalkan.</li>
+<li><b><code>Record</code> memaksa lengkap.</b> Kalau ada status baru yang belum diberi jalur, pemeriksaan tipe gagal.</li>
+<li><b>Tidak ada <code>setStatus</code>.</b> Status berubah karena ada kejadian usaha: dibayar, dikirim, selesai, dibatalkan. Tiap kejadian punya syaratnya sendiri. Dikirim butuh nomor resi, dan dibayar butuh uang yang cukup.</li>
+</ul>
+<p>Tabel ini hanya untuk pesanan yang dibayar di muka. Pesanan COD, yang dibayar saat barang tiba, juga boleh berpindah dari <code>pending_payment</code> ke <code>shipped</code>. Contoh di sini tidak memuat jalur itu. Di kode sungguhan, jalurnya perlu ditambah dengan syarat metode bayarnya COD.</p>
+<p>Constraint <code>CHECK</code> dari <a href="11-merancang-tabel.html#k-constraint">pelajaran 11</a> tetap terpasang. Kode memberi pesan yang bisa dimengerti, dan database menahan yang lolos.</p>
+
+<h3 id="k-root">Perubahan hanya lewat root</h3>
+<p>Pertama, siapkan jenis kesalahannya di <code>src/ordering/errors.ts</code>:</p>
+<pre>export class OrderNotFoundError extends Error {}
+export class OrderStatusError extends Error {}
+export class OrderRuleError extends Error {}
+export class OrderChangedError extends Error {}
+export class OutOfStockError extends Error {}</pre>
+<p>Lalu root-nya, <code>src/ordering/order.ts</code>. File ini panjang, jadi dibagi tiga potong yang disimpan berurutan. Potongan pertama berisi datanya:</p>
+<pre>import { OrderRuleError, OrderStatusError } from "./errors.ts";
+import type { OrderEvent, OrderEventDetail } from "./events.ts";
+import type { OrderItem, ShippingAddress } from "./values.ts";
+
+export type OrderStatus =
+  | "pending_payment" | "paid" | "shipped"
+  | "completed" | "cancelled";
+
+const nextStatuses: Record&lt;OrderStatus, readonly OrderStatus[]&gt; = {
+  pending_payment: ["paid", "cancelled"],
+  paid: ["shipped", "cancelled"],
+  shipped: ["completed"],
+  completed: [],
+  cancelled: [],
+};
+
+export type OrderState = {
+  id: number;
+  customerId: number;
+  source: "website" | "chat";
+  status: OrderStatus;
+  items: readonly OrderItem[];
+  address: ShippingAddress;
+  trackingNumber: string | null;
+  version: number;
+};
+
+export class Order {
+  readonly id: number;
+  readonly customerId: number;
+  readonly source: "website" | "chat";
+  readonly version: number;
+  #status: OrderStatus;
+  #items: readonly OrderItem[];
+  #address: ShippingAddress;
+  #trackingNumber: string | null;
+  #events: OrderEvent[] = [];
+
+  private constructor(state: OrderState) {
+    this.id = state.id;
+    this.customerId = state.customerId;
+    this.source = state.source;
+    this.version = state.version;
+    this.#status = state.status;
+    this.#items = checkItems(state.items);
+    this.#address = state.address;
+    this.#trackingNumber = state.trackingNumber;
+  }
+
+  // Pesanan baru dari pembeli.
+  static place(
+    data: Pick&lt;OrderState,
+      "id" | "customerId" | "source" | "items" | "address"&gt;,
+  ) {
+    const order = new Order({
+      ...data,
+      status: "pending_payment",
+      trackingNumber: null,
+      version: 1,
+    });
+    order.#record({
+      type: "OrderPlaced",
+      total: order.total,
+      items: order.#itemList(),
+    });
+    return order;
+  }
+
+  // Pesanan lama dari database. Hanya untuk repository.
+  static restore(state: OrderState) {
+    return new Order(state);
+  }
+
+  get status() { return this.#status; }
+  get address() { return this.#address; }
+  get trackingNumber() { return this.#trackingNumber; }
+  get items(): readonly OrderItem[] { return [...this.#items]; }
+  get events(): readonly OrderEvent[] { return [...this.#events]; }
+  get total() {
+    return this.#items.reduce((sum, item) =&gt; sum + item.subtotal, 0);
+  }</pre>
+<p>Tanda <code>#</code> membuat field benar-benar tertutup dari luar, juga saat program berjalan. Ada dua cara membuat <code>Order</code>: <code>place</code> untuk pesanan baru, dan <code>restore</code> untuk pesanan yang dibaca dari database. Keduanya melewati <code>constructor</code>, jadi isinya selalu diperiksa.</p>
+<p><code>total</code> tidak disimpan sebagai field. Nilainya dihitung dari isi setiap kali dibaca, sehingga tidak mungkin berbeda.</p>
+<p>Potongan kedua berisi semua hal yang bisa dilakukan terhadap pesanan:</p>
+<pre>  changeQuantity(productId: number, quantity: number) {
+    this.#requireStatus("mengubah isi", ["pending_payment"]);
+    const item = this.#findItem(productId);
+    if (item.quantity === quantity) return;
+    this.#replaceItems(this.#items.map((old) =&gt;
+      old === item ? item.withQuantity(quantity) : old));
+  }
+
+  removeItem(productId: number) {
+    this.#requireStatus("mengubah isi", ["pending_payment"]);
+    const item = this.#findItem(productId);
+    this.#replaceItems(this.#items.filter((old) =&gt; old !== item));
+  }
+
+  changeAddress(address: ShippingAddress) {
+    this.#requireStatus("mengubah alamat", ["pending_payment", "paid"]);
+    if (this.#address.equals(address)) return;
+    this.#address = address;
+    this.#record({ type: "ShippingAddressChanged" });
+  }
+
+  markPaid(receivedAmount: number) {
+    this.#requireNext("paid");
+    if (receivedAmount &lt; this.total) {
+      throw new OrderRuleError(
+        `Uang diterima ${receivedAmount}, tagihan ${this.total}`,
+      );
+    }
+    this.#status = "paid";
+    this.#record({
+      type: "OrderPaid",
+      total: this.total,
+      items: this.#itemList(),
+    });
+  }
+
+  ship(trackingNumber: string) {
+    this.#requireNext("shipped");
+    if (!trackingNumber.trim()) {
+      throw new OrderRuleError("Nomor resi wajib diisi");
+    }
+    this.#status = "shipped";
+    this.#trackingNumber = trackingNumber;
+    this.#record({ type: "OrderShipped", trackingNumber });
+  }
+
+  complete() {
+    this.#requireNext("completed");
+    this.#status = "completed";
+    this.#record({ type: "OrderCompleted" });
+  }
+
+  cancel(requestedBy: "customer" | "store", reason: string | null) {
+    this.#requireNext("cancelled");
+    if (requestedBy === "store" &amp;&amp; !reason?.trim()) {
+      throw new OrderRuleError("Alasan dari toko wajib diisi");
+    }
+    const previousStatus =
+      this.#status === "paid" ? "paid" : "pending_payment";
+    this.#status = "cancelled";
+    this.#record({
+      type: "OrderCancelled",
+      previousStatus,
+      requestedBy,
+      reason,
+      items: this.#itemList(),
+    });
+  }</pre>
+<p>Setiap method berjalan dengan urutan yang sama: <b>periksa dulu, ubah kemudian, lalu catat kejadiannya</b>. Kalau pemeriksaan gagal, belum ada yang berubah. Nama method-nya diambil dari bahasa toko: <code>ship</code> dan <code>cancel</code>, bukan <code>update</code>.</p>
+<p>Potongan terakhir berisi pembantunya, yang tidak terlihat dari luar:</p>
+<pre>  #requireNext(next: OrderStatus) {
+    if (!nextStatuses[this.#status].includes(next)) {
+      throw new OrderStatusError(
+        `Pesanan ${this.id} berstatus ${this.#status}, ` +
+          `tidak bisa menjadi ${next}`,
+      );
+    }
+  }
+
+  #requireStatus(action: string, allowed: OrderStatus[]) {
+    if (!allowed.includes(this.#status)) {
+      throw new OrderStatusError(
+        `Pesanan ${this.id} berstatus ${this.#status}, ` +
+          `tidak bisa ${action}`,
+      );
+    }
+  }
+
+  #findItem(productId: number) {
+    const item = this.#items.find((i) =&gt; i.productId === productId);
+    if (!item) {
+      throw new OrderRuleError(`Produk ${productId} tidak ada di pesanan`);
+    }
+    return item;
+  }
+
+  #replaceItems(items: readonly OrderItem[]) {
+    this.#items = checkItems(items);
+    this.#record({
+      type: "OrderItemsChanged",
+      total: this.total,
+      items: this.#itemList(),
+    });
+  }
+
+  #itemList() {
+    return this.#items.map(({ productId, quantity }) =&gt;
+      ({ productId, quantity }));
+  }
+
+  #record(event: OrderEventDetail) {
+    this.#events.push({
+      ...event,
+      orderId: this.id,
+      occurredAt: new Date().toISOString(),
+    });
+  }
+}
+
+function checkItems(items: readonly OrderItem[]) {
+  if (items.length &lt; 1 || items.length &gt; 20) {
+    throw new OrderRuleError("Pesanan harus berisi 1-20 macam barang");
+  }
+  if (new Set(items.map((i) =&gt; i.productId)).size !== items.length) {
+    throw new OrderRuleError("Produk yang sama tertulis dua kali");
+  }
+  return [...items];
+}</pre>
+<p>Apa yang terjadi jika kode luar mencoba jalan pintas? Kami menulis tiga pelanggaran, lalu menjalankan pemeriksaan tipe:</p>
+<pre>order.status = "shipped";
+order.items.push(item);
+item.quantity = 1;</pre>
+<pre>error TS2540: Cannot assign to 'status' because it is a
+read-only property.
+error TS2339: Property 'push' does not exist on type
+'readonly OrderItem[]'.
+error TS2540: Cannot assign to 'quantity' because it is a
+read-only property.</pre>
+<p>Kalau pemeriksaan tipe dilewati, program tetap bertahan. Mengisi <code>status</code> gagal dengan <code>TypeError</code>, dan <code>push</code> hanya menambah salinan daftarnya. Isi dan total pesanan tidak berubah.</p>
+<p>Masih ada satu jalan belakang: perintah SQL langsung ke tabelnya. Kelas TypeScript tidak bisa mencegahnya. Aturannya harus menjadi kesepakatan tim: tabel <code>orders</code> dan <code>order_items</code> hanya ditulis oleh repository pesanan. Cara memeriksanya otomatis dan membatasinya di database ada di <a href="41-modular-monolith.html">pelajaran 41</a>.</p>
+
+<h3 id="k-uji">Menguji aturan tanpa database</h3>
+<p>Aggregate tidak mengenal SQL, HTTP, atau layar. Karena itu aturannya bisa diuji langsung, dengan cara dari <a href="14-red-green-refactor.html">pelajaran 14</a>. Ini <code>src/ordering/order.test.ts</code>:</p>
+<pre>import assert from "node:assert/strict";
+import { test } from "node:test";
+import { OrderRuleError, OrderStatusError } from "./errors.ts";
+import { Order } from "./order.ts";
+import { OrderItem, ShippingAddress } from "./values.ts";
+
+function twoPans() {
+  return Order.place({
+    id: 6000214,
+    customerId: 2,
+    source: "website",
+    address: new ShippingAddress(
+      "Hendra", "0000-0000-0002", "Jalan Contoh 2, Kota Contoh"),
+    items: [new OrderItem(2, 2, 120000)],
+  });
+}
+
+test("isi yang belum dibayar bisa diubah, total ikut berubah", () =&gt; {
+  const order = twoPans();
+  order.changeQuantity(2, 1);
+  assert.equal(order.total, 120000);
+});
+
+test("isi pesanan yang sudah dikirim ditolak dan tidak berubah", () =&gt; {
+  const order = twoPans();
+  order.markPaid(240000);
+  order.ship("RESI-0001");
+  assert.throws(() =&gt; order.changeQuantity(2, 1), OrderStatusError);
+  assert.equal(order.total, 240000);
+});
+
+test("barang terakhir tidak bisa dihapus", () =&gt; {
+  const order = twoPans();
+  assert.throws(() =&gt; order.removeItem(2), OrderRuleError);
+  assert.equal(order.items.length, 1);
+});
+
+test("uang yang kurang tidak membuat pesanan dibayar", () =&gt; {
+  const order = twoPans();
+  assert.throws(() =&gt; order.markPaid(200000), OrderRuleError);
+  assert.equal(order.status, "pending_payment");
+});
+
+test("dikirim menghasilkan kejadian OrderShipped", () =&gt; {
+  const order = twoPans();
+  order.markPaid(240000);
+  order.ship("RESI-0001");
+  assert.deepEqual(
+    order.events.map((event) =&gt; event.type),
+    ["OrderPlaced", "OrderPaid", "OrderShipped"],
+  );
+});</pre>
+<pre>$ docker compose run --rm app node --test src/ordering/order.test.ts
+✔ isi yang belum dibayar bisa diubah, total ikut berubah
+✔ isi pesanan yang sudah dikirim ditolak dan tidak berubah
+✔ barang terakhir tidak bisa dihapus
+✔ uang yang kurang tidak membuat pesanan dibayar
+✔ dikirim menghasilkan kejadian OrderShipped
+ℹ tests 5
+ℹ pass 5
+ℹ fail 0</pre>
+<p>Kelima test selesai dalam sekitar 0,1 detik di laptop kami. Nama test-nya bisa dibacakan ke Sari, dan ia bisa mengatakan mana yang salah. Test ini tidak membuktikan penyimpanannya benar; itu butuh test dengan database.</p>
+
+<h3 id="k-anemic">Model tanpa perilaku: kelas yang hanya wadah</h3>
+<p>Kode lama juga punya tipe <code>Order</code>. Isinya hanya data, dan semua aturan berada di fungsi yang memakainya:</p>
+<pre>type Order = {
+  id: number;
+  status: string;
+  items: { productId: number; quantity: number }[];
+  total: number;
+};
+
+// Di tempat lain, siapa pun boleh melakukan ini:
+order.items[0].quantity = 1;
+order.status = "completed";</pre>
+<p>Ini disebut <b>model tanpa perilaku</b> (anemic domain model). Sekilas terlihat seperti model, lengkap dengan nama yang benar. Namun ia tidak bisa menolak apa pun. Setiap pemakai harus ingat memeriksa status, menghitung ulang total, dan menyesuaikan stok. Impor pesanan grosir lupa satu.</p>
+<p>Menambah kelas saja tidak memperbaikinya. Kelas dengan <code>setStatus</code> dan <code>setItems</code> masih wadah kosong, hanya lebih panjang. Cara mengujinya: cari kata <code>status</code> di luar <code>src/ordering/</code>. Kalau banyak <code>if</code> yang memutuskan boleh atau tidak, aturannya masih di luar.</p>
+<p>Model seperti ini <b>tidak selalu salah</b>. Untuk data yang hampir tidak punya aturan, tipe sederhana dan beberapa fungsi justru pilihan yang tepat. Untuk mengirim data keluar, misalnya jawaban API, bentuknya memang harus data saja.</p>
+<div class="quote"><b>Sari <span>System Analyst</span></b>Dulu saya bertanya "aturannya di mana?" dan mendapat tiga nama file. Sekarang saya mendapat satu, dan saya bisa membacanya.</div>
+
+<h3 id="k-batas">Menentukan batas aggregate</h3>
+<p>Batas yang terlalu kecil tidak bisa menjaga aturan. Batas yang terlalu besar membuat orang saling menghalangi. Mulai dari aturannya, bukan dari hubungan tabelnya:</p>
+<ol>
+<li>Ambil satu aturan yang harus selalu benar.</li>
+<li>Tandai data yang dibutuhkan untuk memeriksanya. Data itu masuk ke aggregate yang sama.</li>
+<li>Data lain dibiarkan di luar, walaupun ada foreign key di antaranya.</li>
+<li>Uji dengan pertanyaan: "Apakah dua orang wajar mengubah dua bagian ini pada saat yang sama, tanpa saling peduli?" Jika ya, pisahkan.</li>
+</ol>
+<div class="scroll"><table>
+<tr><th>Calon batas</th><th>Yang terjadi</th></tr>
+<tr><td>Satu baris isi pesanan</td><td><b>Terlalu kecil.</b> Baris itu tidak tahu status pesanan dan tidak bisa menjaga total.</td></tr>
+<tr><td>Pesanan, isi, dan alamat kirim</td><td><b>Pas.</b> Keenam aturan bisa diperiksa.</td></tr>
+<tr><td>Pelanggan beserta semua pesanannya</td><td><b>Terlalu besar.</b> Mengganti alamat rumah bertabrakan dengan pengiriman pesanan, dan semua pesanan lama ikut dimuat.</td></tr>
+<tr><td>Pesanan beserta stoknya</td><td><b>Terlalu besar.</b> Semua pembeli panci mengubah satu aggregate yang sama.</td></tr>
+</table></div>
+<p>Baris terakhir sering menjadi perdebatan, jadi kami mengukurnya. Stok wajan 20, dan 20 pembeli masing-masing membeli satu secara bersamaan. Semuanya seharusnya berhasil:</p>
+<div class="scroll"><table>
+<tr><th>Cara menjaga stok</th><th>Pembeli yang berhasil</th></tr>
+<tr><td>Stok dimuat dan disimpan dengan nomor versi, tanpa mengulang</td><td>2 sampai 5 dari 20</td></tr>
+<tr><td>Sama, paling banyak tiga percobaan</td><td>7 sampai 11 dari 20</td></tr>
+<tr class="ideal"><td><code>UPDATE</code> bersyarat dari pelajaran 16</td><td>20 dari 20</td></tr>
+</table></div>
+<p>Pesanan jarang diubah dua orang sekaligus, sedangkan stok barang laris diubah semua orang. Karena itu keduanya dipisah, dan stok tetap memakai caranya sendiri.</p>
+<p>Mulailah dari yang kecil. Kalau ada aturan yang ternyata membutuhkan data di luar, pertanyakan dulu aturannya: apakah memang harus benar saat itu juga, atau boleh menyusul?</p>
+
+<h3 id="k-id">Merujuk aggregate lain lewat ID</h3>
+<p><code>Order</code> menyimpan <code>customerId</code> dan <code>productId</code>, bukan objek <code>Customer</code> dan <code>Product</code>. Ada tiga alasan:</p>
+<ul>
+<li><b>Batasnya terlihat.</b> Kalau pesanan memegang objek pelanggan, kode bisa menulis <code>order.customer.address = ...</code> dan mengubah aggregate lain tanpa lewat pintunya.</li>
+<li><b>Yang dimuat sedikit.</b> Membuka satu pesanan tidak menarik pelanggan, lalu semua pesanan lamanya, lalu semua produknya.</li>
+<li><b>Mudah dipisah kelak.</b> ID tetap berlaku walaupun datanya pindah ke modul atau aplikasi lain.</li>
+</ul>
+<p>Lalu bagaimana layar menampilkan nama produknya? Untuk <b>membaca</b>, tulis query biasa dengan <code>JOIN</code> dan ambil kolom yang diperlukan. Aggregate dipakai saat <b>mengubah</b>. Daftar 50 pesanan di layar staf tidak perlu memuat 50 aggregate. Query yang membaca data milik context lain perlu disepakati dulu; itu urusan <a href="41-modular-monolith.html">pelajaran 41</a>.</p>
+<p>Harga adalah pengecualian yang disengaja. <code>unitPrice</code> disalin ke isi pesanan, bukan dibaca lewat <code>productId</code>, karena harga pesanan lama <a href="11-merancang-tabel.html#k-harga">tidak boleh ikut berubah</a>.</p>
+
+<h3 id="k-satu">Satu transaction per aggregate</h3>
+<p>Aturan dasarnya: satu transaction mengubah satu aggregate. Yang harus benar bersama sudah berada di dalamnya, dan yang di luar boleh menyusul. Transaction-nya menjadi singkat, dan kuncinya sedikit.</p>
+<p>Lalu bagaimana dengan kejadian yang menyentuh beberapa bagian? Tanyakan apakah keterlambatan bisa diterima:</p>
+<div class="scroll"><table>
+<tr><th>Akibat</th><th>Boleh menyusul?</th><th>Keputusan toko</th></tr>
+<tr><td>Email "pesananmu dikirim"</td><td>Ya, beberapa menit</td><td>Setelah <code>COMMIT</code></td></tr>
+<tr><td>Gudang mendapat tugas mengambil barang</td><td>Ya, beberapa detik</td><td>Setelah <code>COMMIT</code></td></tr>
+<tr><td>Stok berkurang saat dipesan</td><td><b>Tidak.</b> Barang terakhir bisa terjual dua kali.</td><td>Transaction yang sama</td></tr>
+<tr><td>Pengembalian dana saat batal</td><td>Boleh terlambat, tetapi tidak boleh hilang</td><td>Transaction yang sama, untuk sekarang</td></tr>
+</table></div>
+<p>Dua baris terakhir melanggar aturan dasarnya, dan itu disengaja. Stok dan pesanan berada di context dan database yang sama, dan janji "barang yang dipesan benar-benar ada" adalah alasan pembeli memilih toko ini. Pengembalian dana sebenarnya cocok menyusul, tetapi toko belum punya cara menyusulkan pekerjaan <b>tanpa risiko hilang</b>. Cara itu dibuat di <a href="42-tabel-antrean-di-postgresql.html">pelajaran 42</a>.</p>
+<p>Para penulis DDD sendiri tidak sepakat seberapa ketat aturan ini. Pegang intinya: pengecualian harus sedikit, punya alasan yang tertulis, dan mengambil kunci dalam urutan yang sama. Di toko, urutannya pesanan dulu, lalu stok menurut ID produk.</p>
+<p>Kalau <b>hampir setiap</b> perubahan membutuhkan dua aggregate sekaligus, kemungkinan batasnya salah tempat.</p>
+
+<h3 id="k-event">Domain event: mengabarkan yang sudah terjadi</h3>
+<p><b>Domain event</b> adalah catatan tentang hal penting yang <b>sudah terjadi</b> di dalam domain. Namanya memakai bentuk lampau: <code>OrderShipped</code>, bukan <code>ShipOrder</code>. Kejadian ini sama dengan kertas oranye di <a href="39-domain-driven-design-1.html#k-storming">event storming</a>, sekarang di kode.</p>
+<p>Tanpa event, method <code>ship</code> harus tahu bahwa email perlu dikirim, gudang perlu diberi tahu, dan laporan perlu diperbarui. Setiap kebutuhan baru mengubah pesanan. Dengan event, pesanan cukup berkata "saya dikirim", dan bagian lain yang memutuskan akan berbuat apa.</p>
+<p>Ini daftarnya, di <code>src/ordering/events.ts</code>:</p>
+<pre>type Item = { productId: number; quantity: number };
+
+export type OrderEventDetail =
+  | { type: "OrderPlaced"; total: number; items: Item[] }
+  | { type: "OrderItemsChanged"; total: number; items: Item[] }
+  | { type: "ShippingAddressChanged" }
+  | { type: "OrderPaid"; total: number; items: Item[] }
+  | { type: "OrderShipped"; trackingNumber: string }
+  | { type: "OrderCompleted" }
+  | {
+      type: "OrderCancelled";
+      previousStatus: "pending_payment" | "paid";
+      requestedBy: "customer" | "store";
+      reason: string | null;
+      items: Item[];
+    };
+
+export type OrderEvent =
+  OrderEventDetail &amp; { orderId: number; occurredAt: string };</pre>
+<div class="scroll"><table>
+<tr><th>Event</th><th>Artinya</th><th>Siapa yang mungkin peduli</th></tr>
+<tr><td><code>OrderPlaced</code></td><td>Pesanan dibuat</td><td>Email berisi tagihan</td></tr>
+<tr><td><code>OrderItemsChanged</code></td><td>Isi berubah, total baru</td><td>Email berisi tagihan baru</td></tr>
+<tr><td><code>ShippingAddressChanged</code></td><td>Alamat kirim berubah</td><td>Gudang, untuk label</td></tr>
+<tr><td><code>OrderPaid</code></td><td>Pesanan lunas</td><td>Gudang, keuangan</td></tr>
+<tr><td><code>OrderShipped</code></td><td>Paket diserahkan ke kurir</td><td>Email berisi nomor resi</td></tr>
+<tr><td><code>OrderCompleted</code></td><td>Paket diterima pembeli</td><td>Keuangan</td></tr>
+<tr><td><code>OrderCancelled</code></td><td>Pesanan batal</td><td>Gudang, pembayaran</td></tr>
+</table></div>
+<p>Empat kebiasaan yang membuat event berguna:</p>
+<ul>
+<li><b>Catat di dalam method yang mengubah.</b> Kalau pesanan berhasil dikirim, event-nya pasti ada.</li>
+<li><b>Jangan sebarkan sebelum tersimpan.</b> Kalau <code>COMMIT</code> gagal, email sudah terlanjur mengabarkan hal yang tidak terjadi. Karena itu event dikumpulkan dulu di <code>order.events</code>.</li>
+<li><b>Isi secukupnya.</b> <code>OrderCancelled</code> membawa <code>previousStatus</code>, agar gudang tahu apakah barangnya mungkin sudah diambil. Nama, HP, dan alamat tidak ikut. Penerima yang berhak membacanya bisa mencari dengan <code>orderId</code>.</li>
+<li><b>Hanya kejadian yang berarti bagi toko.</b> "Kolom diperbarui" bukan domain event.</li>
+</ul>
+<p>Event yang keluar dari satu aplikasi butuh bentuk yang lebih tetap, karena penerimanya dirilis terpisah. Itu dibahas di <a href="43-rabbitmq.html">pelajaran 43</a>.</p>
+
+<h3 id="k-repository">Repository: memuat dan menyimpan satu aggregate utuh</h3>
+<p><b>Repository</b> adalah tempat meminta aggregate dan menyerahkannya kembali. Kode lain tidak perlu tahu bahwa satu pesanan tersimpan di dua tabel. Buat satu repository per aggregate, <b>bukan satu per tabel</b>. Kalau ada repository untuk <code>order_items</code>, orang bisa lagi mengubah isi tanpa lewat <code>Order</code>.</p>
+<p>Ini <code>src/ordering/order-repository.ts</code>, bagian membacanya:</p>
+<pre>import type pg from "pg";
+import { OrderChangedError, OrderNotFoundError } from "./errors.ts";
+import type { OrderEvent } from "./events.ts";
+import { Order } from "./order.ts";
+import { OrderItem, ShippingAddress } from "./values.ts";
+
+type ChangedBy = "customer" | "owner" | "warehouse";
+
+export async function nextOrderId(client: pg.PoolClient) {
+  const result = await client.query(
+    "SELECT nextval(pg_get_serial_sequence('orders', 'id')) AS id",
+  );
+  return Number(result.rows[0].id);
+}
+
+export async function loadOrder(client: pg.PoolClient, id: number) {
+  const found = await client.query(
+    `SELECT customer_id, source, status, recipient_name,
+            recipient_phone, shipping_address, tracking_number, version
+     FROM orders WHERE id = $1`,
+    [id],
+  );
+  const row = found.rows[0];
+  if (!row) throw new OrderNotFoundError(`Pesanan ${id} tidak ada`);
+
+  const items = await client.query(
+    `SELECT product_id, quantity, unit_price
+     FROM order_items WHERE order_id = $1 ORDER BY product_id`,
+    [id],
+  );
+  return Order.restore({
+    id,
+    customerId: row.customer_id,
+    source: row.source,
+    status: row.status,
+    items: items.rows.map((item) =&gt;
+      new OrderItem(item.product_id, item.quantity, item.unit_price)),
+    address: new ShippingAddress(
+      row.recipient_name, row.recipient_phone, row.shipping_address),
+    trackingNumber: row.tracking_number,
+    version: row.version,
+  });
+}</pre>
+<p>Lalu bagian menyimpannya:</p>
+<pre>export async function addOrder(
+  client: pg.PoolClient, order: Order, changedBy: ChangedBy,
+) {
+  await client.query(
+    `INSERT INTO orders (id, customer_id, source, status, total,
+       recipient_name, recipient_phone, shipping_address)
+     OVERRIDING SYSTEM VALUE
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+    [order.id, order.customerId, order.source, order.status, order.total,
+      order.address.name, order.address.phone, order.address.address],
+  );
+  await saveItems(client, order);
+  await saveHistory(client, order, changedBy);
+}
+
+export async function saveOrder(
+  client: pg.PoolClient, order: Order, changedBy: ChangedBy,
+) {
+  const updated = await client.query(
+    `UPDATE orders
+     SET status = $3, total = $4, recipient_name = $5,
+         recipient_phone = $6, shipping_address = $7,
+         tracking_number = $8, version = version + 1
+     WHERE id = $1 AND version = $2`,
+    [order.id, order.version, order.status, order.total,
+      order.address.name, order.address.phone, order.address.address,
+      order.trackingNumber],
+  );
+  if (updated.rowCount === 0) {
+    throw new OrderChangedError(`Pesanan ${order.id} baru saja diubah`);
+  }
+  if (order.events.some((e) =&gt; e.type === "OrderItemsChanged")) {
+    await client.query(
+      "DELETE FROM order_items WHERE order_id = $1", [order.id]);
+    await saveItems(client, order);
+  }
+  await saveHistory(client, order, changedBy);
+}</pre>
+<p>Terakhir, pembantu yang menulis isi dan riwayat status:</p>
+<pre>async function saveItems(client: pg.PoolClient, order: Order) {
+  for (const item of order.items) {
+    await client.query(
+      `INSERT INTO order_items
+         (order_id, product_id, quantity, unit_price)
+       VALUES ($1, $2, $3, $4)`,
+      [order.id, item.productId, item.quantity, item.unitPrice],
+    );
+  }
+}
+
+async function saveHistory(
+  client: pg.PoolClient, order: Order, changedBy: ChangedBy,
+) {
+  for (const event of order.events) {
+    const change = statusChange(event);
+    if (!change) continue;
+    const cancelled = event.type === "OrderCancelled" ? event : null;
+    await client.query(
+      `INSERT INTO order_status_history (order_id, from_status,
+         to_status, changed_by, requested_by, reason)
+       VALUES ($1, $2, $3, $4, $5, $6)`,
+      [order.id, change.from, change.to, changedBy,
+        cancelled?.requestedBy ?? null, cancelled?.reason ?? null],
+    );
+  }
+}
+
+function statusChange(event: OrderEvent) {
+  switch (event.type) {
+    case "OrderPlaced":
+      return { from: null, to: "pending_payment" };
+    case "OrderPaid":
+      return { from: "pending_payment", to: "paid" };
+    case "OrderShipped":
+      return { from: "paid", to: "shipped" };
+    case "OrderCompleted":
+      return { from: "shipped", to: "completed" };
+    case "OrderCancelled":
+      return { from: event.previousStatus, to: "cancelled" };
+    default:
+      return null;
+  }
+}</pre>
+<ul>
+<li><b>Nomor pesanan diambil lebih dulu</b> dengan <code>nextval</code>, sehingga pesanan punya identitas sejak dibuat dan event-nya sudah menyebut nomor yang benar. Nomor yang terlewat karena pesanan gagal itu wajar.</li>
+<li><b>Riwayat status ditulis dari event.</b> Tidak ada perubahan status yang bisa tersimpan tanpa riwayat.</li>
+<li><b>Isi hanya ditulis ulang jika berubah.</b> Paling banyak 20 baris, jadi menghapus lalu mengisi lagi lebih sederhana daripada mencari bedanya.</li>
+<li><b>Kolom ongkir tidak ditampilkan.</b> Toko juga menyimpan <code>shipping_region</code> dan <code>shipping_fee</code> sejak <a href="23-mengubah-struktur-tabel.html">pelajaran 23</a>. Keduanya melewati <code>Order.place</code> dan <code>addOrder</code> dengan cara yang sama. Di sini dilepas agar contohnya pendek.</li>
+<li><b>Tidak ada aturan usaha di sini.</b> Repository tidak bertanya apakah pesanan boleh dikirim.</li>
+<li><b><code>changedBy</code></b> mencatat pelakunya: <code>customer</code>, <code>owner</code> untuk pihak toko, atau <code>warehouse</code>.</li>
+</ul>
+
+<h3 id="k-versi">Optimistic locking dengan nomor versi</h3>
+<p>Dua staf membuka pesanan yang sama. Staf A mengubah 3 panci menjadi 2. Dua menit kemudian Staf B, yang layarnya masih menampilkan 3, mengubahnya menjadi 4. Tanpa penjaga, perubahan A hilang tanpa seorang pun tahu.</p>
+<p><code>FOR UPDATE</code> dari pelajaran 16 tidak menolong. Kuncinya hanya bertahan selama transaction, sedangkan B berpikir selama dua menit. Menahan transaction selama itu akan menghalangi semua orang.</p>
+<p><b>Optimistic locking</b> tidak mengunci saat membaca. Setiap baris punya nomor versi, dan saat menyimpan versinya dicocokkan:</p>
+<pre>ALTER TABLE orders
+ADD COLUMN version integer NOT NULL DEFAULT 1;
+
+-- shop_app dari pelajaran 19 belum punya dua izin ini.
+GRANT USAGE ON SEQUENCE orders_id_seq TO shop_app;
+GRANT DELETE ON order_items TO shop_app;</pre>
+<p>Semuanya masuk ke <a href="23-mengubah-struktur-tabel.html#k-file">file migrasi</a>. Kedua izin itu dipakai <a href="#k-repository">repository</a>: nomor pesanan diambil langsung dari sequence, dan isi pesanan yang berubah dihapus lalu ditulis ulang. Tanpa itu, aplikasi menjawab <code>permission denied</code>.</p>
+<pre>UPDATE orders
+SET status = $3, ..., version = version + 1
+WHERE id = $1 AND version = $2;</pre>
+<p>Jika hasilnya 0 baris, seseorang sudah mengubah pesanan sejak kamu membacanya. Ini <code>UPDATE</code> bersyarat yang sama dengan pengurangan stok, hanya syaratnya berbeda. Pemeriksaannya aman untuk dua permintaan yang datang bersamaan, karena yang kedua menunggu lalu memeriksa versi terbaru.</p>
+<div class="scroll"><table>
+<tr><th></th><th>Mengunci dulu (<code>FOR UPDATE</code>)</th><th>Nomor versi</th></tr>
+<tr><td>Anggapannya</td><td>Tabrakan sering terjadi</td><td>Tabrakan jarang terjadi</td></tr>
+<tr><td>Yang kedua</td><td>Menunggu</td><td>Ditolak, lalu mengulang</td></tr>
+<tr><td>Melindungi jeda orang berpikir</td><td>Tidak</td><td>Ya</td></tr>
+<tr><td>Cocok untuk</td><td>Transaction singkat yang harus berhasil</td><td>Layar edit, dan data yang jarang diperebutkan</td></tr>
+</table></div>
+<h4>Nomor versi sampai ke layar</h4>
+<p>Agar jeda berpikir ikut terlindungi, versinya harus ikut ke browser dan kembali lagi:</p>
+<ol>
+<li><code>GET /admin/orders/6000214</code> menjawab dengan <code>"version": 1</code>.</li>
+<li>Staf mengubah jumlah, lalu browser mengirim <code>{"quantity": 4, "version": 1}</code>.</li>
+<li>Versinya sudah 2, jadi server menjawab 409 dengan kode <code>order_changed</code>.</li>
+<li>Layar menampilkan "Pesanan ini baru saja diubah orang lain" dan memuat data terbaru. Staf yang memutuskan lagi.</li>
+</ol>
+<h4>Kapan boleh diulang otomatis?</h4>
+<p>Kalau perintahnya dibuat orang berdasarkan yang ia lihat di layar, <b>jangan diulang</b>. Keputusannya mungkin berbeda setelah melihat data baru. Kalau perintahnya tetap berlaku apa pun versinya, misalnya "uang Rp240.000 masuk", muat pesanan terbaru, jalankan lagi, dan biarkan aturannya memutuskan.</p>
+<p><b>Semua</b> kode yang mengubah pesanan harus menaikkan versi. Satu skrip lama yang lupa membuat tabrakannya tidak terlihat lagi. Ini alasan lain mengapa jalan masuknya harus satu.</p>
+
+<h3 id="k-pakai">Kode lengkap: memuat, mengubah, menyimpan</h3>
+<p>Sekarang semua potongan dipasang. Penyesuaian stok ada di <code>src/ordering/stock.ts</code>. Ia membandingkan isi sebelum dan sesudah, lalu mengambil atau mengembalikan selisihnya:</p>
+<pre>import type pg from "pg";
+import { OutOfStockError } from "./errors.ts";
+
+type Item = { productId: number; quantity: number };
+
+// Menyamakan stok dengan perubahan isi pesanan.
+export async function adjustStock(
+  client: pg.PoolClient,
+  before: readonly Item[],
+  after: readonly Item[],
+) {
+  const extra = new Map&lt;number, number&gt;();
+  for (const { productId, quantity } of after) {
+    extra.set(productId, quantity);
+  }
+  for (const { productId, quantity } of before) {
+    extra.set(productId, (extra.get(productId) ?? 0) - quantity);
+  }
+  const changes = [...extra].toSorted(([a], [b]) =&gt; a - b);
+  for (const [productId, quantity] of changes) {
+    if (quantity === 0) continue;
+    const updated = await client.query(
+      `UPDATE stock SET quantity = quantity - $2
+       WHERE product_id = $1 AND quantity &gt;= $2`,
+      [productId, quantity],
+    );
+    if (updated.rowCount === 0) {
+      throw new OutOfStockError(`Stok produk ${productId} kurang`);
+    }
+  }
+}</pre>
+<p>Selisih negatif mengembalikan stok, dan syarat <code>quantity &gt;= -1</code> selalu terpenuhi. Penyebar event ada di <code>src/ordering/publish.ts</code>:</p>
+<pre>import type { OrderEvent } from "./events.ts";
+
+type Handler = (event: OrderEvent) =&gt; Promise&lt;void&gt;;
+const handlers: Handler[] = [];
+
+export function onOrderEvent(handler: Handler) {
+  handlers.push(handler);
+}
+
+export async function publish(events: readonly OrderEvent[]) {
+  for (const event of events) {
+    for (const handler of handlers) {
+      try {
+        await handler(event);
+      } catch (error) {
+        console.error(`Gagal mengolah ${event.type}:`, error);
+      }
+    }
+  }
+}</pre>
+<p>Terakhir, <code>src/ordering/orders.ts</code>, satu-satunya pintu dari luar untuk membuat dan mengubah pesanan. Bagian pertama membuat pesanan:</p>
+<pre>import type pg from "pg";
+import { withTransaction } from "../db.ts";
+import { refundableAmount } from "../refunds/refund.ts";
+import { OrderChangedError, OrderRuleError } from "./errors.ts";
+import {
+  addOrder, loadOrder, nextOrderId, saveOrder,
+} from "./order-repository.ts";
+import { Order } from "./order.ts";
+import { publish } from "./publish.ts";
+import { adjustStock } from "./stock.ts";
+import { OrderItem, ShippingAddress } from "./values.ts";
+
+export async function placeOrder(request: {
+  customerId: number;
+  source: "website" | "chat";
+  address: ShippingAddress;
+  items: { productId: number; quantity: number }[];
+}) {
+  const order = await withTransaction(async (client) =&gt; {
+    const products = await client.query(
+      "SELECT id, price FROM products WHERE id = ANY($1)",
+      [request.items.map((item) =&gt; item.productId)],
+    );
+    const prices = new Map&lt;number, number&gt;(
+      products.rows.map((row) =&gt; [row.id, row.price]));
+
+    const order = Order.place({
+      id: await nextOrderId(client),
+      customerId: request.customerId,
+      source: request.source,
+      address: request.address,
+      items: request.items.map(({ productId, quantity }) =&gt; {
+        const price = prices.get(productId);
+        if (price === undefined) {
+          throw new OrderRuleError(`Produk ${productId} tidak ada`);
+        }
+        return new OrderItem(productId, quantity, price);
+      }),
+    });
+    await adjustStock(client, [], order.items);
+    await addOrder(client, order,
+      request.source === "website" ? "customer" : "owner");
+    return order;
+  });
+  await publish(order.events);
+  return order.id;
+}</pre>
+<p>Bagian kedua mengubahnya:</p>
+<pre>const MAX_ATTEMPTS = 3;
+
+export async function changeOrder(
+  id: number,
+  changedBy: "customer" | "owner" | "warehouse",
+  change: (order: Order) =&gt; void,
+  expectedVersion?: number,
+) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const events = await withTransaction((client) =&gt;
+        applyChange(client, id, changedBy, change, expectedVersion));
+      await publish(events);
+      return;
+    } catch (error) {
+      const canRetry = error instanceof OrderChangedError &amp;&amp;
+        expectedVersion === undefined &amp;&amp; attempt &lt; MAX_ATTEMPTS;
+      if (!canRetry) throw error;
+    }
+  }
+}
+
+async function applyChange(
+  client: pg.PoolClient,
+  id: number,
+  changedBy: "customer" | "owner" | "warehouse",
+  change: (order: Order) =&gt; void,
+  expectedVersion?: number,
+) {
+  const order = await loadOrder(client, id);
+  if (expectedVersion !== undefined &amp;&amp;
+      order.version !== expectedVersion) {
+    throw new OrderChangedError(`Pesanan ${id} baru saja diubah`);
+  }
+  const before = order.items;
+  change(order);
+  if (order.events.length === 0) return [];
+
+  await saveOrder(client, order, changedBy);
+
+  const cancelled = order.status === "cancelled";
+  await adjustStock(client, before, cancelled ? [] : order.items);
+  if (cancelled) await createRefund(client, id);
+  return order.events;
+}
+
+async function createRefund(client: pg.PoolClient, orderId: number) {
+  const amount = await refundableAmount(client, orderId);
+  if (amount === 0) return;
+  await client.query(
+    `INSERT INTO refunds (order_id, amount, reason)
+     VALUES ($1, $2, 'Pesanan dibatalkan')`,
+    [orderId, amount],
+  );
+}</pre>
+<p>Tidak ada satu pun <code>if (status === ...)</code> yang memutuskan boleh atau tidak. File ini hanya mengatur urutan: muat, ubah, simpan, sesuaikan stok, lalu kabarkan. Keputusannya ada di <code>Order</code>.</p>
+<p>Fungsi dari <a href="16-transaction-database.html#k-batal">pelajaran 16</a> menjadi pendek, dan pemanggilnya tidak perlu berubah:</p>
+<pre>export const shipOrder = (id: number, trackingNumber: string) =&gt;
+  changeOrder(id, "warehouse", (o) =&gt; o.ship(trackingNumber));</pre>
+<p>Di API, tiap error diterjemahkan sekali saja ke format dari <a href="12-merancang-api.html">pelajaran 12</a>:</p>
+<div class="scroll"><table>
+<tr><th>Error</th><th>Jawaban</th><th>Yang dilakukan layar</th></tr>
+<tr><td><code>OrderNotFoundError</code></td><td>404 <code>not_found</code></td><td>Periksa nomornya</td></tr>
+<tr><td><code>OrderRuleError</code></td><td>400 <code>invalid_input</code></td><td>Perbaiki isian</td></tr>
+<tr><td><code>OrderStatusError</code></td><td>409 <code>invalid_status</code></td><td>Tampilkan alasannya</td></tr>
+<tr><td><code>OutOfStockError</code></td><td>409 <code>out_of_stock</code></td><td>Kurangi jumlahnya</td></tr>
+<tr><td><code>OrderChangedError</code></td><td>409 <code>order_changed</code></td><td>Muat ulang, lalu putuskan lagi</td></tr>
+</table></div>
+<h4>Celah yang masih ada: event bisa hilang</h4>
+<p>Kami membuat pengirim email yang selalu gagal. Pesanan tetap tersimpan sebagai <code>shipped</code>, dan kegagalannya tercatat di log. Itu yang diinginkan: email yang gagal tidak membatalkan pengiriman.</p>
+<p>Lalu kami menghentikan program tepat setelah <code>COMMIT</code>, sebelum event diolah. Pesanan tersimpan sebagai <code>shipped</code>, tetapi emailnya tidak pernah terkirim, dan tidak ada catatan bahwa ia seharusnya dikirim. Karena itu hanya hal yang boleh hilang yang disebarkan dengan cara ini. Untuk yang tidak boleh hilang, event disimpan di transaction yang sama. Itu isi <a href="42-tabel-antrean-di-postgresql.html">pelajaran 42</a>.</p>
+<div class="quote"><b>Bayu <span>DevOps</span></b>Pertanyaan saya terjawab. Skrip pun harus lewat pintu yang sama, dan yang menolak adalah pesanannya sendiri. Email yang hilang itu, tolong jangan dilupakan.</div>
+
+<h3 id="k-kasus">Ulangi kejadiannya</h3>
+<p>Bagian ini boleh dicoba di komputermu, atau dibaca saja karena hasilnya tercantum. Siapkan database seperti di <a href="16-transaction-database.html#k-siap">pelajaran 16</a>, kali ini bernama <code>aggregate_practice</code>:</p>
+<pre>docker compose up -d --wait
+docker compose exec db psql -U postgres -c 'CREATE DATABASE aggregate_practice'
+docker compose exec db psql -U postgres -d aggregate_practice</pre>
+<p>Salin tiga blok <code>CREATE TABLE</code> dari <a href="11-merancang-tabel.html#k-skema">Rancangan lengkap</a>, lalu tambahkan:</p>
+<pre>ALTER TABLE stock ADD CHECK (quantity &gt;= 0);
+ALTER TABLE orders
+  ADD COLUMN version integer NOT NULL DEFAULT 1;
+ALTER TABLE orders ALTER COLUMN id RESTART WITH 6000214;
+
+INSERT INTO products (slug, name, category, price) VALUES
+  ('wajan-28-cm', 'Wajan 28 cm', 'Alat masak',  85000),
+  ('panci-20-cm', 'Panci 20 cm', 'Alat masak', 120000);
+INSERT INTO stock VALUES (1, 10), (2, 5);
+INSERT INTO customers (name, phone, address) VALUES
+  ('Hendra', '000000000002', 'Jalan Contoh 2, Kota Contoh');</pre>
+<p>Buat folder <code>src/ordering</code> dan simpan semua file di atas. Kamu juga membutuhkan tiga file dari pelajaran 16: <code>src/db.ts</code>, <code>src/orders/lock-order.ts</code>, dan <code>src/refunds/refund.ts</code>. Lalu simpan ini sebagai <code>src/try-order.ts</code>:</p>
+<pre>import { pool } from "./db.ts";
+import { changeOrder, placeOrder } from "./ordering/orders.ts";
+import { onOrderEvent } from "./ordering/publish.ts";
+import { ShippingAddress } from "./ordering/values.ts";
+
+onOrderEvent(async (event) =&gt; console.log("  kejadian:", event.type));
+
+async function attempt(label: string, work: () =&gt; Promise&lt;void&gt;) {
+  console.log(label);
+  try {
+    await work();
+  } catch (error) {
+    console.log("  ditolak:", (error as Error).message);
+  }
+}
+
+const id = await placeOrder({
+  customerId: 1,
+  source: "website",
+  address: new ShippingAddress(
+    "Hendra", "000000000002", "Jalan Contoh 2, Kota Contoh"),
+  items: [{ productId: 2, quantity: 3 }],
+});
+
+// Dua staf membuka layar yang sama, versi 1.
+await attempt("Staf A: 3 panci menjadi 2", () =&gt;
+  changeOrder(id, "owner", (o) =&gt; o.changeQuantity(2, 2), 1));
+await attempt("Staf B: 3 panci menjadi 4", () =&gt;
+  changeOrder(id, "owner", (o) =&gt; o.changeQuantity(2, 4), 1));
+
+await attempt("Uang masuk Rp240.000", () =&gt;
+  changeOrder(id, "owner", (o) =&gt; o.markPaid(240000)));
+await attempt("Gudang menyerahkan paket", () =&gt;
+  changeOrder(id, "warehouse", (o) =&gt; o.ship("RESI-0001")));
+await attempt("Staf A: 2 panci menjadi 1", () =&gt;
+  changeOrder(id, "owner", (o) =&gt; o.changeQuantity(2, 1)));
+
+await pool.end();</pre>
+<pre>docker compose build app
+docker compose run --rm \
+  -e DATABASE_URL=postgres://postgres:latihan@db:5432/aggregate_practice \
+  app node src/try-order.ts</pre>
+<p>Hasilnya:</p>
+<pre>  kejadian: OrderPlaced
+Staf A: 3 panci menjadi 2
+  kejadian: OrderItemsChanged
+Staf B: 3 panci menjadi 4
+  ditolak: Pesanan 6000214 baru saja diubah
+Uang masuk Rp240.000
+  kejadian: OrderPaid
+Gudang menyerahkan paket
+  kejadian: OrderShipped
+Staf A: 2 panci menjadi 1
+  ditolak: Pesanan 6000214 berstatus shipped, tidak bisa mengubah isi</pre>
+<p>Baris terakhir adalah Kasus kita, dan sekarang ditolak. Isi databasenya:</p>
+<pre>SELECT o.id, o.status, o.total, o.version, s.quantity AS stock
+FROM orders o, stock s WHERE s.product_id = 2;
+
+   id    | status  | total  | version | stock 
+---------+---------+--------+---------+-------
+ 6000214 | shipped | 240000 |       4 |     3
+(1 row)</pre>
+<p>Totalnya sama dengan uang yang masuk. Stok berkurang 2, sesuai yang dikirim. Versinya 4, karena pesanan dibuat lalu berhasil diubah tiga kali.</p>
+<p>Uji 100 pesanan dari <a href="#coba">bagian awal</a> juga kami ulangi. Kadang staf lebih dulu, lalu pembayaran Rp240.000 ditolak karena tagihannya sudah Rp360.000. Kadang pembayaran lebih dulu, lalu perubahan isi yang ditolak. Tidak pernah keduanya.</p>
+<p>Penolakan itu bukan akhir. Uang yang terlanjur masuk tetap dicatat bagian Pembayaran sebagai fakta, lalu layanan pelanggan menghubungi pembeli untuk kekurangannya. Mencatat uang dan menandai pesanan lunas adalah dua langkah pada dua aggregate.</p>
+<h4>Lalu bagaimana dengan panci yang penyok?</h4>
+<p>Pesanan Hendra tidak diubah. Sesuai aturan A16, toko mencatat pengembalian dana Rp120.000 terpisah dengan <code>addRefund(6000214, 120000, "Satu panci penyok")</code> dari <a href="16-transaction-database.html#k-batal">pelajaran 16</a>. Catatan bahwa dua panci dikirim tetap utuh, stok tidak naik, dan keuangan melihat uang masuk dan uang keluar yang sama-sama benar. Layar staf kini menampilkan tombol "Kembalikan dana" di tempat tombol "Ubah isi" dulu berada.</p>
+<h4>Selesai mencoba</h4>
+<p>Keluar dari <code>psql</code> dengan <code>\q</code>, lalu hapus databasenya. Data <code>toko</code> tidak tersentuh:</p>
+<pre>docker compose exec db psql -U postgres -c 'DROP DATABASE aggregate_practice'</pre>
+<ul>
+<li><b><code>relation "orders" does not exist</code></b>: tabelnya belum dibuat, atau kamu berada di database lain. Periksa nama di depan prompt <code>psql</code>.</li>
+<li><b><code>column "version" does not exist</code></b>: perintah <code>ALTER TABLE orders ADD COLUMN version</code> terlewat.</li>
+<li><b><code>Cannot find module</code></b>: nama atau folder salah satu file berbeda. Pesannya menyebut file yang dicari.</li>
+<li><b>Nomor pesanannya bukan 6000214</b>: skrip sudah pernah dijalankan. Itu wajar, dan stoknya juga berkurang lagi.</li>
+</ul>
+
+<h3 id="k-pindah">Memindahkan kode lama</h3>
+<p>Aggregate baru tidak berguna selama jalan lama masih terbuka. Tim memindahkannya bertahap:</p>
+<ol>
+<li><b>Tutup yang paling sering dulu.</b> Tombol disembunyikan dan API memeriksa status, seperti di awal. Ini mengurangi kerusakan selama pekerjaan berjalan.</li>
+<li><b>Cari semua jalan masuk:</b>
+<pre>$ grep -rnE "(UPDATE|INSERT INTO|DELETE FROM) (orders|order_items)" src</pre></li>
+<li><b>Tambahkan kolom <code>version</code></b>, lalu tulis <code>Order</code> dan test-nya dari daftar aturan.</li>
+<li><b>Pindahkan satu jalan masuk per rilis</b> ke <code>changeOrder</code>. Selama masa peralihan, kode lama juga harus menaikkan <code>version</code>.</li>
+<li><b>Hapus <code>updateOrderItem</code></b> setelah tidak ada yang memanggilnya.</li>
+<li><b>Betulkan data yang sudah rusak.</b> Constructor memeriksa isi setiap kali memuat, jadi pesanan lama yang tidak memenuhi aturan akan gagal dibuka. Cari dulu sebelum rilis.</li>
+</ol>
+<p>Pesanan yang bernasib seperti milik Hendra ditemukan dengan membandingkan uang dan tagihan:</p>
+<pre>SELECT o.id, o.total, p.received
+FROM orders o
+JOIN (SELECT order_id, sum(amount) AS received
+      FROM payments GROUP BY order_id) p ON p.order_id = o.id
+WHERE o.status IN ('paid', 'shipped', 'completed')
+  AND p.received &lt;&gt; o.total
+ORDER BY o.id;
+
+   id    | total  | received 
+---------+--------+----------
+ 6000215 | 120000 |   240000
+(1 row)</pre>
+<p>Hasil itu dari satu pesanan rusak yang kami buat sendiri. Tidak semua selisih berarti rusak: pembeli juga bisa mentransfer lebih. Periksa satu per satu bersama staf keuangan, dan jangan memperbaikinya dengan satu <code>UPDATE</code> massal.</p>
+<h4>Trigger sebagai jaring pengaman</h4>
+<p>Kalau ada program lain yang masih menulis langsung ke tabelnya, trigger bisa menahannya. <b>Trigger</b> adalah fungsi yang dijalankan database setiap kali baris berubah:</p>
+<pre>CREATE FUNCTION reject_locked_items() RETURNS trigger
+LANGUAGE plpgsql AS $$
+DECLARE
+  current_status text;
+BEGIN
+  SELECT status INTO current_status
+  FROM orders WHERE id = OLD.order_id
+  FOR UPDATE;
+  IF current_status &lt;&gt; 'pending_payment' THEN
+    RAISE EXCEPTION 'Isi pesanan % tidak bisa diubah', OLD.order_id;
+  END IF;
+  RETURN NEW;
+END $$;
+
+CREATE TRIGGER order_items_locked
+BEFORE UPDATE ON order_items
+FOR EACH ROW EXECUTE FUNCTION reject_locked_items();</pre>
+<pre>UPDATE order_items SET quantity = 1 WHERE order_id = 6000215;
+
+ERROR:  Isi pesanan 6000215 tidak bisa diubah</pre>
+<p>Ada dua jebakan yang kami temui. Tanpa <code>FOR UPDATE</code>, uji 100 pesanan tadi masih meloloskan 85 sampai 94 yang rusak, karena trigger pun membaca status yang bisa berubah. Kedua, trigger ini hanya menjaga <code>UPDATE</code>; perintah <code>DELETE</code> pada baris yang sama tetap berhasil. <code>INSERT</code> dan <code>DELETE</code> harus dijaga juga. Dua hal itu cukup menggambarkan mengapa aturan utamanya lebih enak ditulis dan diuji di <code>Order</code>.</p>
+<p>Untuk pertanyaan Bu Ratna yang selalu sama: tagihan server tidak naik. Biayanya dua developer selama dua minggu, termasuk memeriksa 23 pesanan itu. Angka ini estimasi cerita.</p>
+
+<h3 id="k-crud">Kapan CRUD biasa cukup</h3>
+<p><b>CRUD</b> adalah singkatan dari create, read, update, delete: formulir yang menyimpan isinya ke tabel, hampir tanpa aturan. Sebagian besar layar di toko seperti itu, dan itu baik-baik saja.</p>
+<div class="scroll"><table>
+<tr><th>CRUD cukup</th><th>Aggregate mulai berguna</th></tr>
+<tr><td>Aturannya hanya "wajib diisi" dan "harus angka"</td><td>Boleh atau tidaknya bergantung pada keadaan sekarang</td></tr>
+<tr><td>Setiap field bisa diubah sendiri</td><td>Beberapa field harus berubah bersama</td></tr>
+<tr><td>Satu layar yang mengubahnya</td><td>Beberapa layar, impor, dan skrip</td></tr>
+<tr><td>Salah ketik tinggal diperbaiki</td><td>Kesalahan menyangkut uang atau barang yang sudah berangkat</td></tr>
+</table></div>
+<p>Di Sudut Dapur, hanya context Pesanan yang memakai aggregate seperti ini. Deskripsi produk di Katalog, letak rak di Gudang, dan halaman tanya jawab tetap CRUD dengan <code>CHECK</code> dan <code>NOT NULL</code>. Pembagian bagian utama dan pendukung dari <a href="39-domain-driven-design-1.html#k-bagian">pelajaran 39</a> membantu memilih tempatnya.</p>
+<p>Di tahun ke-1 pun CRUD dan transaction sudah cukup, karena isi pesanan tidak bisa diubah dan hanya satu orang yang menulis kodenya. Tanda bahwa kamu berlebihan:</p>
+<ul>
+<li>Setiap tabel punya kelas, repository, dan event, padahal method-nya hanya <code>changeName</code>.</li>
+<li>Menambah satu kolom berarti mengubah lima file.</li>
+<li>Event dibuat, tetapi tidak ada yang mendengarkan dan tidak ada yang meminta.</li>
+</ul>
+<p>Event sourcing satu langkah lebih jauh lagi: event menjadi satu-satunya data yang disimpan, dan keadaan pesanan dihitung ulang darinya. Toko ini belum membutuhkannya. Tabel <code>orders</code> menyimpan keadaan terakhir, dan <code>order_status_history</code> menyimpan riwayat status.</p>
+
+<h3 id="k-periksa">Daftar periksa</h3>
+<ol>
+<li>Sudahkah aturan yang harus selalu benar ditulis dan disetujui orang yang mengerti usahanya?</li>
+<li>Bisakah semua aturan itu diperiksa hanya dengan data di dalam aggregate?</li>
+<li>Adakah jalan untuk mengubah isinya tanpa lewat root?</li>
+<li>Apakah aggregate lain dirujuk dengan ID?</li>
+<li>Jika satu transaction mengubah dua aggregate, apakah alasannya tertulis?</li>
+<li>Apakah versinya diperiksa saat menyimpan, dan ikut dikirim ke layar edit?</li>
+<li>Apa yang terjadi jika event-nya hilang?</li>
+<li>Apakah bagian ini memang rumit, atau CRUD sudah cukup?</li>
+</ol>
+<details class="ref"><summary>Rujukan bagian ini</summary><p class="note">
+Aggregate, root, dan batas transaction: <a href="https://martinfowler.com/bliki/DDD_Aggregate.html">Martin Fowler, DDD Aggregate</a>.<br>
+Entity, value object, ukuran aggregate, dan rujukan lewat ID: <a href="https://learn.microsoft.com/en-us/azure/architecture/microservices/model/tactical-domain-driven-design">Microsoft, Tactical DDD</a>.<br>
+Membandingkan dari isi, juga di JavaScript: <a href="https://martinfowler.com/bliki/ValueObject.html">Martin Fowler, Value Object</a>.<br>
+Model tanpa perilaku: <a href="https://martinfowler.com/bliki/AnemicDomainModel.html">Martin Fowler, Anemic Domain Model</a>.<br>
+Repository: <a href="https://martinfowler.com/eaaCatalog/repository.html">Hieatt dan Mee, Repository</a>.<br>
+Nomor versi: <a href="https://martinfowler.com/eaaCatalog/optimisticOfflineLock.html">David Rice, Optimistic Offline Lock</a>.<br>
+Domain event, dan perbedaan pendapat tentang satu transaction: <a href="https://learn.microsoft.com/en-us/dotnet/architecture/microservices/microservice-ddd-cqrs-patterns/domain-events-design-implementation">Microsoft, Domain events</a>.<br>
+Trigger: <a href="https://www.postgresql.org/docs/17/plpgsql-trigger.html">PostgreSQL, Trigger Functions</a>.<br>
+Biaya event sourcing: <a href="https://learn.microsoft.com/en-us/azure/architecture/patterns/event-sourcing">Microsoft, Event Sourcing pattern</a>.<br>
+Kode toko, keputusan batasnya, dan daftar periksanya adalah susunan kami, bukan kutipan sumber.</p></details>
+</section>
+
+<section id="kuis"><h2>Kuis</h2>
+<script type="application/json">
+[
+["Staf mengubah isi pesanan yang sudah dikirim, dari 2 panci menjadi 1. Apa akibatnya?",["Total, stok, dan catatan kiriman menjadi salah","Paket Hendra ditarik kembali oleh kurir","Hanya tampilan di layar staf yang berubah"],0,"Total tidak cocok dengan uang yang diterima, dan stok naik tanpa ada panci yang kembali."],
+["Mengapa menyembunyikan tombol tidak cukup?",["Staf bisa memperbesar layarnya","Tombolnya muncul lagi setiap malam","API tetap menerima perintah yang sama"],2,"Browser hanya meminta. Layar lama, skrip, dan curl masih bisa mengirim permintaannya."],
+["API sudah memeriksa status, tetapi impor pesanan grosir tetap mengubah pesanan terkirim. Mengapa?",["Impor memakai database lain yang belum diperbarui","Impor memanggil fungsinya tanpa lewat API itu","Impor berjalan sebelum API dinyalakan"],1,"Pemeriksaan yang ditempel di satu jalan masuk tidak berlaku untuk jalan masuk lain."],
+["Pilihan mana yang ideal untuk kasus ini?",["Event sourcing untuk seluruh isi toko","Aggregate pesanan yang menjaga aturannya sendiri","Pemeriksaan status yang disalin ke setiap jalan masuk"],1,"Aturannya ditulis sekali, dan semua jalan masuk melewatinya."],
+["Mengapa event sourcing tidak dipilih?",["Mencatat perubahan yang salah tidak mencegahnya","PostgreSQL tidak bisa menyimpan kejadian berurutan","Riwayat pesanan dilarang disimpan"],0,"Masalahnya adalah perubahan yang seharusnya ditolak, dan biaya event sourcing besar."],
+["Mana yang termasuk aturan yang harus selalu benar?",["Email konfirmasi terkirim dalam satu menit","Laporan bulanan sudah dicetak","Total sama dengan jumlah isi pesanan"],2,"Total yang salah sebentar saja sudah bisa menagih pembeli dengan angka keliru."],
+["Dua pesanan Hendra punya isi, harga, dan alamat yang sama. Apakah itu satu pesanan?",["Ya, karena semua isinya sama","Ya, selama dibuat pembeli yang sama di hari itu","Tidak, karena nomor pesanannya berbeda"],2,"Pesanan adalah entity, jadi dikenali dari identitasnya."],
+["Mana yang cocok menjadi value object?",["Pelanggan yang bisa berganti nama","Alamat kirim di dalam pesanan","Pesanan yang berpindah status"],1,"Alamat dikenali dari isinya, dan diganti utuh saat berubah."],
+["Bagaimana mengubah jumlah pada sebuah OrderItem?",["Membuat OrderItem baru dengan withQuantity","Mengisi item.quantity dengan angka baru","Menghapus Object.freeze lalu mengubahnya"],0,"Value object tidak diubah, tetapi diganti."],
+["Mengapa values.ts memakai Object.freeze, padahal field-nya sudah readonly?",["readonly membuat program lebih lambat","readonly hanya dijaga saat tipe diperiksa","readonly hanya berlaku untuk teks"],1,"Saat program berjalan, readonly TypeScript sudah tidak ada."],
+["Apa itu aggregate root?",["Tabel dengan baris yang paling banyak","Pengguna admin di dalam database","Satu entity yang menjadi pintu perubahan"],2,"Kode luar hanya berbicara dengan root, sehingga aturannya selalu diperiksa."],
+["Di kode, shipped hanya boleh menuju completed. Apa artinya?",["Pesanan terkirim tidak bisa dibatalkan","Pesanan terkirim selesai dengan sendirinya","Pesanan terkirim boleh kembali ke paid"],0,"Perpindahan yang tidak tertulis di nextStatuses ditolak."],
+["Mengapa Order tidak punya setStatus?",["Tiap perpindahan punya syaratnya sendiri","Nama itu sudah dipakai oleh TypeScript","Status hanya boleh diubah lewat psql"],0,"Dikirim butuh nomor resi, dan dibayar butuh uang yang cukup."],
+["Mengapa total dihitung dari isi, bukan disimpan sebagai field?",["Agar database tidak perlu kolom total","Agar pembeli bisa menawar harganya","Agar tidak mungkin berbeda dari isinya"],2,"Setiap kali isi berubah, total yang dibaca langsung ikut benar."],
+["Kode luar menjalankan push pada order.items, dan pemeriksaan tipe dilewati. Apa yang terjadi?",["Pesanan mendapat barang baru gratis","Hanya salinannya yang bertambah","Seluruh pesanan ikut terhapus"],1,"Getter mengembalikan salinan, jadi isi pesanan yang asli tidak tersentuh."],
+["Mengapa test aturan pesanan tidak membutuhkan database?",["Test selalu memakai database palsu","Order tidak mengenal SQL maupun HTTP","Database hanya hidup di server toko"],1,"Aturannya berada di objek biasa, jadi bisa dijalankan langsung."],
+["Mana tanda model tanpa perilaku?",["Aturannya tersebar di kode yang memakainya","Method-nya memakai kata kerja usaha, misalnya ship","Field-nya tertutup dari kode luar"],0,"Kelasnya hanya wadah, jadi tidak bisa menolak perubahan yang salah."],
+["Mengapa pelanggan dan semua pesanannya tidak dijadikan satu aggregate?",["Pelanggan tidak boleh punya dua pesanan","Nomor HP tidak bisa disimpan bersama pesanan","Perubahan yang tidak terkait saling menghalangi"],2,"Mengganti alamat rumah akan bertabrakan dengan pengiriman pesanan."],
+["Stok barang laris dijaga dengan nomor versi. Apa yang terjadi saat 20 orang membeli bersamaan?",["Semua berhasil tanpa ada yang menunggu","Stoknya menjadi negatif setelah selesai","Banyak yang ditolak padahal stoknya cukup"],2,"Semua mengubah baris yang sama, jadi sebagian besar kalah versi."],
+["Bagaimana Order merujuk pelanggannya?",["Memuat objek Customer lengkap","Menyimpan customerId saja","Menyalin semua data pelanggan"],1,"Dengan ID, batasnya jelas dan yang dimuat tetap sedikit."],
+["Layar menampilkan daftar 50 pesanan dengan nama produknya. Apa yang dipakai?",["Query baca biasa dengan JOIN","Lima puluh aggregate yang dimuat penuh","Satu domain event untuk setiap baris"],0,"Aggregate dipakai saat mengubah. Untuk membaca, ambil kolom yang diperlukan."],
+["Mengapa stok tetap berubah di transaction yang sama dengan pesanan?",["Stok dan pesanan berada di satu tabel","Barang terakhir bisa terjual dua kali jika menyusul","PostgreSQL mewajibkan semua perintah digabung"],1,"Ini pengecualian yang disengaja, dengan alasan yang tertulis."],
+["Mana nama domain event yang baik?",["ShipOrder","UpdateOrderRow","OrderShipped"],2,"Event menyebut hal yang sudah terjadi, dengan bahasa toko."],
+["Mengapa event baru disebarkan setelah COMMIT?",["Jika COMMIT gagal, kabarnya tidak terlanjur keluar","Database melarang event saat transaction berjalan","Email lebih cepat terkirim setelah COMMIT"],0,"Email tidak bisa ditarik kembali kalau pesanannya ternyata batal tersimpan."],
+["Program mati tepat setelah COMMIT, sebelum event diolah. Apa akibatnya?",["Pesanan tersimpan, tetapi kabarnya hilang","Pesanan ikut dibatalkan oleh database","Event dikirim ulang setelah program hidup"],0,"Karena itu, hal yang tidak boleh hilang tidak disebarkan dengan cara ini."],
+["Berapa repository yang dibuat untuk pesanan dan isinya?",["Dua, satu untuk setiap tabel","Tiga, termasuk untuk alamat kirim","Satu, karena keduanya satu aggregate"],2,"Repository untuk order_items akan membuka jalan yang melewati Order."],
+["UPDATE dengan syarat versi mengubah 0 baris. Apa artinya?",["Database sedang mati atau sangat sibuk","Pesanan sudah diubah orang lain sejak dibaca","Isi yang baru sama persis dengan isi yang lama"],1,"Nomor versinya sudah naik, jadi syaratnya tidak lagi cocok."],
+["Mengapa FOR UPDATE tidak melindungi dua staf yang membuka layar edit?",["Kuncinya hanya berlaku untuk satu tabel","Kuncinya hanya bertahan selama transaction","Kuncinya hanya bisa dipakai oleh admin"],1,"Staf berpikir berdetik-detik atau bermenit-menit, dan transaction tidak boleh ditahan selama itu."],
+["Staf B mendapat jawaban order_changed. Apa yang sebaiknya dilakukan layar?",["Memuat data terbaru, lalu staf memutuskan lagi","Mengulang perintah itu otomatis sampai berhasil","Menyembunyikan pesan dan menutup layar"],0,"Keputusan staf dibuat dari data lama, jadi harus dilihat ulang."],
+["Trigger membaca status tanpa FOR UPDATE. Apa akibatnya?",["Trigger-nya ditolak oleh PostgreSQL","Semua baris pesanan ikut terhapus","Status bisa berubah setelah dibaca"],2,"Dalam uji kami, 85 sampai 94 dari 100 pesanan tetap rusak."],
+["Halaman tanya jawab hanya punya judul dan isi. Apa yang dipakai?",["Aggregate dengan domain event","Event sourcing","CRUD biasa"],2,"Hampir tidak ada aturan yang perlu dijaga."],
+["Satu panci Hendra penyok. Bagaimana mencatatnya?",["Jumlah panci di pesanan diubah menjadi 1","Pengembalian dana terpisah, pesanan tetap","Pesanan dibatalkan, lalu dibuat ulang"],1,"Dua panci memang dikirim. Uang yang kembali adalah fakta yang berbeda."],
+["Ulangan pelajaran 16: Apa jaminan sebuah transaction?",["Semua langkah tersimpan, atau tidak satu pun","Dua orang tidak bisa membaca data yang sama bersamaan","Keputusan dari bacaan lama selalu benar"],0,"Transaction menjaga keutuhan langkah. Keputusan dari bacaan lama butuh penjaga lain."],
+["Ulangan pelajaran 16: Urutan kunci di toko adalah pesanan dulu, lalu stok. Untuk apa?",["Membuat stok selalu tampil di atas","Mencegah dua transaction saling menunggu","Mengurangi jumlah tabel yang ikut dikunci"],1,"Urutan yang sama mencegah lingkaran yang disebut deadlock."],
+["Ulangan pelajaran 39: Apa itu bounded context?",["Kumpulan data yang disimpan dalam satu transaction","Server yang hanya melayani satu tim","Batas tempat satu model dan bahasa berlaku"],2,"Satu context bisa berisi beberapa aggregate, misalnya Pesanan dan Stok."],
+["Ulangan pelajaran 39: Mengapa hanya Pesanan yang mendapat aggregate serinci ini?",["Pesanan adalah bagian utama toko","Pesanan memakai tabel yang paling baru","Pesanan dikerjakan developer paling banyak"],0,"Waktu dan ketelitian paling besar diberikan ke bagian yang membuat pembeli memilih toko ini."]
+]
+</script>
+</section>
+<section id="sumber"><h2>Sumber dan lanjutan</h2>
+<p>Mulai dari <a href="https://martinfowler.com/bliki/DDD_Aggregate.html">Martin Fowler, DDD Aggregate</a>, yang hanya beberapa paragraf. Setelah itu baca <a href="https://learn.microsoft.com/en-us/azure/architecture/microservices/model/tactical-domain-driven-design">Microsoft, Tactical DDD</a> untuk contoh lain, yaitu pengiriman dengan drone. Bagian tentang microservices di sana boleh dilewati dulu. Keduanya berbahasa Inggris.</p>
+<p>Batas antarmodul dijaga otomatis di <a href="41-modular-monolith.html">pelajaran 41</a>. Event disimpan agar tidak hilang di <a href="42-tabel-antrean-di-postgresql.html">pelajaran 42</a>, lalu dikirim ke banyak penerima di <a href="43-rabbitmq.html">pelajaran 43</a>.</p>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+<nav class="pager" aria-label="Pindah pelajaran">
+<a href="39-domain-driven-design-1.html"><span>Sebelumnya</span>39. Domain-Driven Design 1: bahasa bersama, bounded context</a>
+<a href="41-modular-monolith.html"><span>Berikutnya</span>41. Modular monolith</a>
+</nav>
+</div>
+</article>
+</body>
+</html>

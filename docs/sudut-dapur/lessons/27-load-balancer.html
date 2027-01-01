@@ -1,0 +1,865 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>27. Load balancer: satu mati, toko tetap buka</title>
+<link rel="stylesheet" href="../../assets/site.css">
+<script src="../../assets/site.js"></script>
+</head>
+<body>
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Babak 2: Toko ramai · Pelajaran 27 · Peran Utama: DevOps</div>
+<h1>Load balancer: satu mati, toko tetap buka</h1>
+<p class="meta">Buka lagi bila perlu: <a href="03-cara-kerja-web.html">3. Cara kerja web (HTTP)</a>, <a href="18-rilis-dan-rollback.html">18. Rilis dan rollback</a>, <a href="25-log-metrik-dan-p99.html">25. Log, metrik, dan p99</a></p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="kasus"><h2>Kasus</h2>
+<p>Tahun ke-3, malam promo, pesanan masuk lima kali lebih banyak dari biasanya. Staf keuangan membuka laporan penjualan di halaman admin dan memilih "semua tahun". Halamannya kosong, jadi tombolnya ditekan lagi. Dalam 12 menit toko mati lima kali. Setiap kali, semua pembeli melihat <code>502</code>.</p>
+<ul class="talk">
+<li><b>Dimas</b><span>Containernya selalu menyala lagi sendiri. Beli server yang lebih besar saja.</span></li>
+<li><b>Bayu</b><span>Aplikasi kita cuma satu. Kalau ini mati, bagaimana?</span></li>
+<li><b>Sari</b><span>Pembeli yang sedang menekan "Pesan" saat itu tidak tahu pesanannya masuk atau tidak.</span></li>
+<li><b>Bu Ratna</b><span>Berapa biayanya?</span></li>
+</ul>
+<p>Log container menunjukkan penyebabnya. Program laporan mengambil semua pesanan sekaligus ke memori:</p>
+<pre>const all = await pool.query(
+  `SELECT o.*, i.quantity, i.unit_price, p.name AS product
+   FROM orders o
+   JOIN order_items i ON i.order_id = o.id
+   JOIN products p ON p.id = i.product_id`);
+return { rows: all.rows };</pre>
+<pre>FATAL ERROR: Reached heap limit Allocation failed -
+JavaScript heap out of memory</pre>
+<p>Halaman admin dan toko adalah satu program. Laporan yang menghabiskan memori ikut mematikan katalog dan checkout.</p>
+<p class="note"><b>Heap</b>: tempat Node.js menyimpan data yang sedang dipakai. Jika batasnya terlampaui, seluruh program berhenti, bukan hanya permintaan yang boros itu.</p>
+</section>
+
+<section id="pilihan"><h2>Pilihan yang tersedia</h2>
+<p>Ada dua masalah di sini. Laporannya harus diperbaiki, dan itu pekerjaan satu sore. Namun laporan bukan satu-satunya hal yang bisa mematikan aplikasi. Tabel ini menjawab pertanyaan kedua: apa yang terjadi saat aplikasi mati <b>karena sebab apa pun</b>? Urutannya kira-kira dari yang paling sedikit menambah biaya dan pekerjaan.</p>
+<div class="scroll"><table>
+<tr><th>Pilihan</th><th>Alasan dipilih</th><th>Konsekuensi</th><th>Di kasus ini</th></tr>
+<tr><td><b>Menyalakan ulang otomatis saja</b></td><td>Sudah terpasang, tanpa biaya</td><td>Toko tetap mati beberapa detik setiap kali. Tidak menolong jika servernya yang mati, atau aplikasinya macet tanpa berhenti.</td><td>Tetap dipakai, tetapi belum cukup</td></tr>
+<tr><td><b>Server lebih besar</b></td><td>Tidak mengubah kode atau susunan</td><td>Tagihan naik, dan aplikasinya tetap satu</td><td>Menunda kematian, tidak menghapus titik gagal</td></tr>
+<tr class="ideal"><td><b>Dua aplikasi di belakang reverse proxy</b>, idealnya di dua server</td><td>Satu aplikasi boleh mati, dan rilis tidak perlu mematikan toko</td><td>Aplikasi tidak boleh menyimpan data sendiri. Ada satu server lagi yang dirawat. Server depan dan database masih tunggal.</td><td><b>Pilihan ideal</b></td></tr>
+<tr><td><b>Load balancer terkelola</b></td><td>Penyedia menjaga pembagi bebannya, termasuk saat mesinnya rusak</td><td>Tagihan tambahan setiap bulan, dan setelannya mengikuti penyedia</td><td>Langkah berikutnya, jika server depan terbukti menjadi masalah</td></tr>
+<tr><td><b>Autoscaling</b></td><td>Jumlah server mengikuti beban, bertambah saat ramai dan berkurang saat sepi</td><td>Server baru perlu beberapa menit untuk siap. Butuh image, load balancer, dan metrik yang sudah rapi, serta batas atas agar tagihan tidak meledak.</td><td>Belum perlu. Jadwal promo sudah diketahui.</td></tr>
+<tr><td><b>Kubernetes</b></td><td>Membagi beban, mengganti container yang sakit, dan merilis bergantian, untuk banyak layanan di banyak server</td><td>Satu sistem besar yang harus dipelajari dan dirawat</td><td>Terlalu besar untuk dua aplikasi</td></tr>
+</table></div>
+<p>Untuk memilih, ajukan tiga pertanyaan:</p>
+<ol>
+<li>Apa yang boleh mati tanpa mematikan toko: programnya, servernya, atau seluruh lokasinya?</li>
+<li>Berapa kerugian satu jam mati dibanding biaya server tambahan setiap bulan?</li>
+<li>Siapa yang merawat susunan baru itu pada hari biasa?</li>
+</ol>
+<p class="note"><b>Load balancer</b>: program yang menerima semua permintaan, lalu membaginya ke beberapa aplikasi yang sama. Reverse proxy, atau server depan, dari <a href="17-menyiapkan-server.html#k-https">pelajaran 17</a> bisa melakukan pekerjaan ini.</p>
+</section>
+
+<section id="coba"><h2>Coba yang termurah dulu</h2>
+<p>Yang termurah sudah berjalan: <code>restart: unless-stopped</code>. Kami menjalankan aplikasi toko dengan memori 512 MB dan 250.000 pesanan, mengirim 40 permintaan per detik selama 20 detik, lalu membuka laporan itu satu kali.</p>
+<p>Dengan satu aplikasi, <b>180 dari 753 permintaan gagal</b>, tersebar dalam enam detik. Sebagian besar waktu itu bukan untuk menyala. Aplikasi lebih dulu macet karena kehabisan memori, baru mati, baru dinyalakan Docker.</p>
+<p>Lalu usul Dimas, memori yang lebih besar:</p>
+<div class="scroll"><table>
+<tr><th>Memori container</th><th>Laporan dibuka sekali</th><th>Tiga laporan bersamaan</th></tr>
+<tr><td>512 MB</td><td>Aplikasi mati</td><td>Tidak dicoba</td></tr>
+<tr><td>1 GB</td><td>Selesai, 3,6 detik</td><td>Aplikasi mati</td></tr>
+<tr><td>2 GB</td><td>Selesai, 4,3 detik</td><td>Selesai, 15 detik</td></tr>
+</table></div>
+<p>Memori yang lebih besar menaikkan batasnya, tetapi batas itu masih ada. Pesanan juga terus bertambah, jadi laporan tahun depan lebih besar lagi.</p>
+<p>Terakhir, dua aplikasi. Kami mencobanya tiga kali, dengan beban yang sama:</p>
+<div class="scroll"><table>
+<tr><th>Susunan</th><th>Yang terjadi</th><th>Permintaan gagal</th></tr>
+<tr><td>Satu aplikasi</td><td>Mati sekali, lalu menyala lagi</td><td>180 dari 753</td></tr>
+<tr><td>Dua aplikasi, tanpa health check</td><td>Satu mati sekali, lalu menyala lagi</td><td>42 dari 752</td></tr>
+<tr><td>Dua aplikasi, tanpa health check</td><td>Satu mati dan <b>tidak</b> menyala lagi</td><td>328 dari 768, dan tidak pernah berhenti</td></tr>
+<tr><td>Dua aplikasi, dengan setelan di halaman ini</td><td>Satu mati sekali, lalu menyala lagi</td><td><b>0 dari 757</b></td></tr>
+</table></div>
+<p>Lihat baris ketiga. Menambah aplikasi saja bisa berbahaya: server depan terus mengirim separuh pembeli ke aplikasi yang sudah mati. Jadi yang kita butuhkan bukan sekadar aplikasi kedua, melainkan <b>server depan yang tahu aplikasi mana yang sehat</b>.</p>
+<div class="quote"><b>Dimas <span>Developer</span></b>Laporannya tetap saya perbaiki. Database yang menjumlahkan, aplikasi cukup menerima satu baris per bulan. Dua aplikasi bukan alasan untuk membiarkan kode yang mematikan aplikasi.</div>
+<p class="note"><b>Angka di halaman ini</b>: diukur di satu laptop, dengan aplikasi toko dari <a href="12-merancang-api.html">pelajaran 12</a>, PostgreSQL 17, dan Caddy 2.11, semuanya di container. Alamat server di contoh adalah karangan. Angka di servermu akan berbeda.</p>
+</section>
+
+<section id="konsep"><h2>Konsep: load balancer</h2>
+<p>Bayangkan toko dengan dua kasir dan satu penjaga di pintu. Penjaga mengarahkan pembeli ke kasir yang antreannya pendek. Kalau satu kasir sakit, penjaga berhenti mengirim orang ke sana. Kalau kasir mau istirahat, ia menutup antrean dulu, menyelesaikan pembeli terakhir, baru pergi.</p>
+<p>Inilah susunan baru toko. Dua perubahan sekaligus: database pindah ke servernya sendiri, lalu ditambah server aplikasi kedua:</p>
+<div class="scroll"><svg width="452" height="452" viewBox="0 0 452 452" role="img" aria-label="Susunan baru. Pembeli masuk lewat HTTPS ke Caddy di server app-1. Caddy membagi permintaan ke aplikasi di server app-1 dan aplikasi di server app-2 lewat jaringan pribadi, port 3000. Kedua aplikasi memakai PostgreSQL di server db-1, port 5432." fill="none" stroke="currentColor" stroke-width="1.4" font-size="13">
+<defs><marker id="panah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor" stroke="none"></path></marker></defs>
+<rect x="20" y="2" width="190" height="36" rx="6"></rect>
+<text x="115.0" y="24.5" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">Browser pembeli</text>
+<path d="M115 38V104" marker-end="url(#panah)"></path>
+<text x="123" y="64" fill="currentColor" stroke="none" font-size="12">HTTPS, port 443</text>
+<rect x="2" y="76" width="226" height="216" rx="8" stroke-dasharray="6 5"></rect>
+<text x="12" y="94" fill="currentColor" stroke="none" font-weight="600">app-1</text>
+<rect x="20" y="106" width="190" height="50" rx="6"></rect>
+<text x="115.0" y="127" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">Caddy</text>
+<text x="115.0" y="144" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">membagi permintaan</text>
+<path d="M115 156V218" marker-end="url(#panah)"></path>
+<text x="123" y="192" fill="currentColor" stroke="none" font-size="12">10.0.0.10:3000</text>
+<rect x="20" y="220" width="190" height="50" rx="6"></rect>
+<text x="115.0" y="241" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">Aplikasi</text>
+<text x="115.0" y="258" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">3000 pembeli, 3002 admin</text>
+<rect x="244" y="176" width="206" height="116" rx="8" stroke-dasharray="6 5"></rect>
+<text x="254" y="194" fill="currentColor" stroke="none" font-weight="600">app-2</text>
+<rect x="256" y="220" width="182" height="50" rx="6"></rect>
+<text x="347.0" y="241" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">Aplikasi</text>
+<text x="347.0" y="258" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">3000 pembeli, 3002 admin</text>
+<path d="M210 131H347V218" marker-end="url(#panah)"></path>
+<text x="355" y="160" fill="currentColor" stroke="none" text-anchor="start" font-size="12">10.0.0.11:3000</text>
+<path d="M115 270V340H180V378" marker-end="url(#panah)"></path>
+<path d="M347 270V340H272V378" marker-end="url(#panah)"></path>
+<text x="226" y="332" fill="currentColor" stroke="none" text-anchor="middle" font-size="12">10.0.0.12:5432</text>
+<rect x="100" y="346" width="252" height="104" rx="8" stroke-dasharray="6 5"></rect>
+<text x="110" y="364" fill="currentColor" stroke="none" font-weight="600">db-1</text>
+<rect x="131" y="380" width="190" height="50" rx="6"></rect>
+<text x="226.0" y="401" text-anchor="middle" fill="currentColor" stroke="none" font-weight="600">PostgreSQL</text>
+<text x="226.0" y="418" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">satu untuk semua aplikasi</text>
+</svg></div>
+<div class="scroll"><table>
+<tr><th>Pertanyaan</th><th>Dibahas di</th></tr>
+<tr><td>Mengapa menambah, bukan memperbesar?</td><td>Memperbesar atau menambah</td></tr>
+<tr><td>Apa yang harus berubah di aplikasi?</td><td>Stateless, Menghentikan dengan rapi, Tugas terjadwal</td></tr>
+<tr><td>Siapa mendapat permintaan berikutnya?</td><td>Cara membagi, Sticky session</td></tr>
+<tr><td>Bagaimana yang sakit dikenali dan dikeluarkan?</td><td>Health check, Mengeluarkan yang sakit</td></tr>
+<tr><td>Bagaimana merilis tanpa mati?</td><td>Rilis bergantian</td></tr>
+<tr><td>Siapa sebenarnya pengunjungnya?</td><td>Alamat IP asli, HTTPS</td></tr>
+<tr><td>Apa yang masih bisa mematikan toko?</td><td>Sisa kapasitas, Koneksi database, Titik gagal lain</td></tr>
+</table></div>
+
+<h3 id="k-arah">Memperbesar atau menambah: dua masalah yang berbeda</h3>
+<p>Dua arah ini sudah dibandingkan di <a href="10-desain-termurah.html#k-besar">pelajaran 10</a>. <b>Memperbesar</b> (vertical scaling) menjawab "servernya kurang kuat". <b>Menambah</b> (horizontal scaling) menjawab "satu server mati tidak boleh mematikan toko".</p>
+<p>Di Kasus ini server tidak kurang kuat untuk melayani pembeli. Yang kurang adalah cadangan. Jadi kita menambah, walaupun memperbesar lebih mudah.</p>
+<p>Kebalikannya juga benar. Kalau katalog lambat karena query yang membaca seluruh tabel, aplikasi kedua tidak menolong. Dua aplikasi hanya mengirim query berat itu dua kali lebih banyak ke database yang sama. Kerjakan dulu <a href="26-index.html">index</a>-nya.</p>
+<h4>Satu server atau dua server?</h4>
+<p>Dua container aplikasi bisa berjalan di satu server, dan tidak menambah tagihan. Yang dilindungi berbeda:</p>
+<div class="scroll"><table>
+<tr><th>Yang mati</th><th>Dua aplikasi, satu server</th><th>Dua aplikasi, dua server</th></tr>
+<tr><td>Satu proses aplikasi</td><td>Toko tetap buka</td><td>Toko tetap buka</td></tr>
+<tr><td>Rilis versi baru</td><td>Tanpa mati</td><td>Tanpa mati</td></tr>
+<tr><td>Server menyala ulang atau rusak</td><td><b>Toko mati</b></td><td>Tergantung server yang mana, lihat <a href="#k-gagal">Titik gagal lain</a></td></tr>
+<tr><td>Memori server habis</td><td><b>Keduanya</b> bisa ikut mati</td><td>Hanya yang di server itu</td></tr>
+</table></div>
+<p>Kalau anggaran belum cukup untuk server kedua, dua container di satu server sudah menghilangkan <code>502</code> saat rilis. Sudut Dapur mengambil dua server.</p>
+
+<h3 id="k-stateless">Stateless: aplikasi tanpa data lokal</h3>
+<p>Permintaan pertama Wulan bisa sampai di <code>app-1</code>, dan yang kedua di <code>app-2</code>. Kalau aplikasi pertama mengingat sesuatu di memorinya, aplikasi kedua tidak tahu. Kami menghitung kunjungan di memori, lalu membuka halaman yang sama enam kali:</p>
+<pre>app-2: kunjungan ke-1
+app-1: kunjungan ke-1
+app-2: kunjungan ke-2
+app-1: kunjungan ke-2
+app-2: kunjungan ke-3
+app-1: kunjungan ke-3</pre>
+<p>Enam kunjungan, tetapi tidak ada yang menyebut angka enam. Aplikasi disebut <b>stateless</b> jika setiap permintaan bisa dilayani aplikasi mana pun, karena tidak ada data penting yang hanya ada di satu aplikasi. Datanya disimpan di layanan yang dipakai bersama, biasanya database.</p>
+<p>Cari data lokal <b>sebelum</b> menambah aplikasi. Ini daftar milik toko:</p>
+<div class="scroll"><table>
+<tr><th>Data</th><th>Sekarang di mana?</th><th>Dengan dua aplikasi</th></tr>
+<tr><td>Pesanan, stok, pelanggan</td><td>PostgreSQL</td><td><b>Aman</b></td></tr>
+<tr><td>Draf formulir checkout</td><td>Browser pembeli, <a href="13-halaman-web-interaktif.html">pelajaran 13</a></td><td><b>Aman</b></td></tr>
+<tr><td>Tanda login</td><td>Belum ada akun pelanggan</td><td>Nanti disimpan bersama, <a href="35-login-dan-session.html#k-session">pelajaran 35</a></td></tr>
+<tr><td>Salinan hasil query</td><td>Belum ada</td><td>Di memori, isinya bisa berbeda di tiap aplikasi. Cache bersama ada di <a href="29-cache.html#k-redis">pelajaran 29</a>.</td></tr>
+<tr><td>Foto produk</td><td>Folder <code>photos</code> di server</td><td><b>Belum aman</b>. Foto baru hanya masuk ke satu server.</td></tr>
+<tr><td>Log</td><td>Tiap container</td><td>Harus dibaca di dua tempat</td></tr>
+<tr><td>Jadwal di dalam aplikasi</td><td>Timer di program</td><td>Berjalan dua kali, lihat <a href="#k-jadwal">Tugas terjadwal</a></td></tr>
+</table></div>
+<p>Foto adalah utang yang kita ketahui. Untuk sementara Bayu menyalin folder <code>photos</code> ke <code>app-2</code> sekali, dan foto baru harus disalin dengan tangan. Cara itu pasti terlupa suatu hari. Perbaikan sebenarnya ada di <a href="28-menyimpan-file.html">Menyimpan file</a>.</p>
+<p>Memori tetap boleh dipakai selama satu permintaan berlangsung. Yang dilarang adalah mengandalkannya untuk permintaan <b>berikutnya</b>.</p>
+
+<h3 id="k-susunan">Susunan baru: tiga server, satu pintu</h3>
+<div class="scroll"><table>
+<tr><th>Server</th><th>Alamat internet</th><th>Alamat pribadi</th><th>Isinya</th></tr>
+<tr><td><code>app-1</code></td><td><code>203.0.113.10</code></td><td><code>10.0.0.10</code></td><td>Caddy dan aplikasi</td></tr>
+<tr><td><code>app-2</code></td><td><code>203.0.113.11</code></td><td><code>10.0.0.11</code></td><td>Aplikasi</td></tr>
+<tr><td><code>db-1</code></td><td><code>203.0.113.12</code></td><td><code>10.0.0.12</code></td><td>PostgreSQL dan jadwal backup</td></tr>
+</table></div>
+<p>Server yang sejak <a href="17-menyiapkan-server.html">pelajaran 17</a> bernama <code>toko</code> kini berganti nama menjadi <code>app-1</code>, supaya jelas tugasnya. Folder <code>/srv/toko</code> dan nama container <code>toko-app-1</code> tidak berubah. Awas, akhiran <code>-1</code> di nama container berarti container pertama, bukan nama server.</p>
+<p>Ketiganya dihubungkan <b>jaringan pribadi</b> dari penyedia, sering disebut VPC. Alamat <code>10.x.x.x</code> tidak bisa dicapai dari internet. Pastikan penyediamu memang memisahkannya dari pelanggan lain. Alamat internet <code>app-2</code> dan <code>db-1</code> hanya dipakai untuk SSH.</p>
+<p>Aplikasi di <a href="18-rilis-dan-rollback.html#k-konfigurasi">pelajaran 18</a> hanya mendengar di <code>127.0.0.1</code>, jadi Caddy di server lain tidak bisa mencapainya. Sekarang alamatnya menjadi setelan. <code>ops/compose.yaml</code> untuk kedua server aplikasi:</p>
+<pre>name: ${PROJECT:?}
+
+services:
+  app:
+    image: toko-app:${APP_VERSION:?}
+    restart: unless-stopped
+    stop_grace_period: 30s
+    environment:
+      DATABASE_URL: "postgres://${DB_USER:?}:${DB_PASSWORD:?}@${DB_HOST:?}:5432/toko"
+      CHAT_URL: "${CHAT_URL:?}"
+      ORDER_TRACKING: "${ORDER_TRACKING:-off}"
+    ports:
+      - "${APP_ADDRESS:?}:${APP_PORT:?}:3000"
+      - "127.0.0.1:${ADMIN_PORT:?}:3002"
+    volumes:
+      - ./photos:/app/photos
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:3000/health"]
+      interval: 10s
+      start_period: 30s
+      start_interval: 1s</pre>
+<div class="scroll"><table>
+<tr><th>Nama di <code>.env</code></th><th><code>app-1</code></th><th><code>app-2</code></th><th>Staging, di <code>app-1</code></th></tr>
+<tr><td><code>APP_ADDRESS</code></td><td><code>10.0.0.10</code></td><td><code>10.0.0.11</code></td><td><code>127.0.0.1</code></td></tr>
+<tr><td><code>APP_PORT</code>, <code>ADMIN_PORT</code></td><td>3000, 3002</td><td>3000, 3002</td><td>4000, 4002</td></tr>
+<tr><td><code>DB_HOST</code></td><td><code>10.0.0.12</code></td><td><code>10.0.0.12</code></td><td><code>db</code></td></tr>
+<tr><td><code>DB_USER</code></td><td><code>shop_app</code></td><td><code>shop_app</code></td><td><code>postgres</code></td></tr>
+</table></div>
+<p>Hanya <code>APP_ADDRESS</code> yang berbeda di antara kedua server production. Nama lain, seperti <code>PROJECT</code> dan <code>CHAT_URL</code>, tetap seperti di pelajaran 18, dan <code>DB_PASSWORD</code> tetap milik <code>shop_app</code> dari <a href="19-backup-database.html#k-cegah">pelajaran 19</a>. Service <code>db</code> hilang dari file ini karena pindah ke <code>db-1</code>, dengan file sendiri, <code>ops/compose.db.yaml</code>:</p>
+<pre>name: toko
+
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: toko
+      POSTGRES_PASSWORD: "${DB_ADMIN_PASSWORD:?}"
+    ports:
+      - "10.0.0.12:5432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 5s
+
+volumes:
+  db-data:</pre>
+<h4>Memindahkan database ke <code>db-1</code></h4>
+<p>Sampai <a href="23-mengubah-struktur-tabel.html">pelajaran 23</a>, database berjalan di sebelah aplikasi. Pindahkan pada jam sepi dengan cara pemulihan dari <a href="19-backup-database.html#k-pulih">pelajaran 19</a>, dan umumkan jedanya:</p>
+<ol>
+<li>Hentikan aplikasi, supaya tidak ada pesanan yang tertinggal: <code>sudo docker compose stop app</code>.</li>
+<li>Buat backup terakhir, lalu pulihkan di <code>db-1</code>. Buat dulu <code>shop_app</code> dan <code>shop_read</code> di sana, karena <code>pg_dump</code> tidak membawa pengguna.</li>
+<li>Cocokkan jumlah baris setiap tabel di kedua server.</li>
+<li>Pasang <code>ops/compose.yaml</code> yang baru, isi <code>DB_HOST</code>, nyalakan aplikasi, dan buat satu pesanan uji.</li>
+<li>Simpan volume lama beberapa hari sebagai jalan mundur. Isinya tidak bertambah lagi, jadi jangan sampai ada yang menulis ke sana.</li>
+</ol>
+<h4>Migrasi hanya dari <code>app-1</code></h4>
+<p>Service <code>migrate</code> dari <a href="23-mengubah-struktur-tabel.html#k-pipeline">pelajaran 23</a> memegang password <code>postgres</code>, jadi cukup ada di satu server. Simpan sebagai <code>ops/compose.app-1.yaml</code>, lalu salin ke <code>/srv/toko</code> di <code>app-1</code> dengan nama <code>compose.override.yaml</code>. Compose menggabungkan file bernama itu secara otomatis:</p>
+<pre>services:
+  migrate:
+    image: toko-app:${APP_VERSION:?}
+    profiles: [migrate]
+    command: node src/migrate.ts
+    environment:
+      MIGRATION_DATABASE_URL: "postgres://postgres:${DB_ADMIN_PASSWORD:?}@${DB_HOST:?}:5432/${MIGRATION_DATABASE:-toko}"</pre>
+<p>Isi <code>DB_ADMIN_PASSWORD</code> hanya di <code>.env</code> milik <code>app-1</code>. Di <code>release.sh</code>, langkah migrasi dijalankan hanya jika servicenya ada:</p>
+<pre>migrates() {
+  docker compose --profile migrate config --services |
+    grep -qx migrate
+}
+if [ "$version" = "$newest" ] &amp;&amp; migrates &amp;&amp;
+  ! APP_VERSION="$version" docker compose run --rm migrate</pre>
+<p>Rilis selalu mulai dari <code>app-1</code>, jadi tabelnya sudah siap saat <code>app-2</code> mendapat gilirannya.</p>
+<h4>Staging</h4>
+<p>Staging tetap memakai database kecilnya sendiri, supaya percobaan tidak pernah menyentuh <code>db-1</code>. Simpan bagian ini di Git sebagai <code>ops/compose.staging.yaml</code>, lalu salin ke <code>/srv/toko-staging</code>, juga dengan nama <code>compose.override.yaml</code>:</p>
+<pre>services:
+  app:
+    depends_on:
+      db:
+        condition: service_healthy
+
+  migrate:
+    image: toko-app:${APP_VERSION:?}
+    profiles: [migrate]
+    command: node src/migrate.ts
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      MIGRATION_DATABASE_URL: "postgres://postgres:${DB_ADMIN_PASSWORD:?}@db:5432/${MIGRATION_DATABASE:-toko}"
+
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: toko
+      POSTGRES_PASSWORD: "${DB_ADMIN_PASSWORD:?}"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 5s
+
+volumes:
+  db-data:</pre>
+<p>Skrip <code>try-image.sh</code> dari <a href="22-ci-cd.html">pelajaran 22</a> juga menyalakan database sementara. Di sana, salin <code>ops/compose.staging.yaml</code> menjadi <code>compose.override.yaml</code> di sebelah <code>compose.yaml</code>, lalu tambahkan <code>APP_ADDRESS=127.0.0.1</code> dan <code>DB_HOST=db</code> ke <code>.env</code> buatannya.</p>
+<p><b>Jangan pernah menulis <code>"5432:5432"</code> atau <code>"3000:3000"</code> di sini.</b> Tanpa alamat di depannya, port itu terbuka ke internet, dan <a href="17-menyiapkan-server.html">Docker melewati ufw</a>. Setelah dipasang, periksa dari laptop bahwa kedua port tertutup:</p>
+<pre>$ nmap -Pn -p 3000,3002 203.0.113.10 203.0.113.11
+$ nmap -Pn -p 5432 203.0.113.12</pre>
+<p>Tidak boleh ada yang berstatus <code>open</code>. Pasang juga firewall penyedia sebagai lapisan kedua.</p>
+<p>Halaman admin tetap di <code>127.0.0.1:3002</code> dan tidak pernah lewat Caddy. Bu Ratna masih memakai terowongan SSH ke <code>app-1</code>. Kalau <code>app-1</code> mati, terowongannya bisa diarahkan ke <code>app-2</code>.</p>
+<h4>Caddyfile yang baru</h4>
+<p>Ini isi lengkap <code>/etc/caddy/Caddyfile</code> di <code>app-1</code>. Setiap barisnya dijelaskan di bagian-bagian berikut:</p>
+<pre>toko.example.com {
+    encode
+
+    @internal path /health /ready /metrics
+    respond @internal 404
+
+    reverse_proxy 10.0.0.10:3000 10.0.0.11:3000 {
+        lb_policy least_conn
+        lb_try_duration 3s
+
+        health_uri /ready
+        health_interval 2s
+        health_timeout 1s
+        health_fails 2
+
+        fail_duration 5s
+
+        transport http {
+            response_header_timeout 15s
+        }
+    }
+
+    log {
+        output file /var/log/caddy/access.log {
+            roll_size 20MiB
+            roll_keep 5
+        }
+    }
+}</pre>
+<p><code>@internal</code> menolak tiga alamat yang hanya untuk kita. Pembeli tidak perlu tahu keadaan aplikasi, dan <code>/metrics</code> dari <a href="25-log-metrik-dan-p99.html#k-metrik">pelajaran 25</a> menunjukkan kesibukan toko. Periksa dan muat seperti biasa:</p>
+<pre>$ sudo -u caddy caddy validate --config /etc/caddy/Caddyfile
+$ sudo systemctl reload caddy</pre>
+<p><code>reload</code> mengganti setelan tanpa memutus pembeli. Kami memuat ulang lima kali di bawah beban, dan dari 550 permintaan tidak ada yang gagal. Jangan pakai <code>restart</code>, karena itu mematikan server depan sebentar.</p>
+
+<h3 id="k-bagi">Cara membagi permintaan</h3>
+<p>Load balancer butuh aturan untuk memilih aplikasi berikutnya:</p>
+<div class="scroll"><table>
+<tr><th>Cara</th><th>Aturannya</th><th>Cocok untuk</th></tr>
+<tr><td><b>Round robin</b></td><td>Bergiliran satu per satu</td><td>Server sama kuat, permintaan sama berat. Bawaan nginx.</td></tr>
+<tr><td><b>Random</b></td><td>Acak</td><td>Sama seperti round robin. Bawaan Caddy.</td></tr>
+<tr><td><b>Least connections</b></td><td>Ke aplikasi yang paling sedikit memegang permintaan</td><td>Permintaan yang lamanya berbeda-beda</td></tr>
+<tr><td><b>Berbobot</b></td><td>Misalnya 3 banding 1</td><td>Server yang tidak sama kuat</td></tr>
+<tr><td><b>Menurut pengunjung</b></td><td>Orang yang sama selalu ke aplikasi yang sama</td><td>Aplikasi yang belum stateless, lihat <a href="#k-sticky">Sticky session</a></td></tr>
+</table></div>
+<p>Kami memberi dua aplikasi tiruan kecepatan yang berbeda, 20 ms dan 200 ms, lalu mengirim sekitar 90 permintaan per detik:</p>
+<div class="scroll"><table>
+<tr><th>Cara</th><th>Ke yang cepat</th><th>Ke yang lambat</th><th>p50</th></tr>
+<tr><td>Random</td><td>453</td><td>449</td><td>45 ms</td></tr>
+<tr><td>Round robin</td><td>421</td><td>422</td><td>201 ms</td></tr>
+<tr><td>Least connections</td><td>789</td><td>121</td><td><b>23 ms</b></td></tr>
+</table></div>
+<p>Yang lambat memegang permintaannya lebih lama, jadi hitungannya lebih tinggi dan ia mendapat giliran lebih jarang. Random dan round robin membagi separuh-separuh, sehingga p50 keduanya jatuh di antara yang cepat dan yang lambat; selisih 45 dan 201 ms hanya kebetulan pembagiannya. Toko memakai <code>least_conn</code>, karena katalog dan checkout tidak sama berat.</p>
+<p><b>Batasnya:</b> least connections menyukai yang cepat selesai, dan aplikasi yang rusak kadang menjawab <code>500</code> dengan sangat cepat. Ia lalu menarik makin banyak pembeli, seperti lubang hitam. Karena itu error per aplikasi harus dipantau, bukan hanya dibagi.</p>
+<p class="note"><b>Layer 7 dan layer 4</b>: Caddy membaca isi HTTP, jadi bisa memilih menurut alamat, header, atau cookie. Ini disebut load balancer layer 7. Load balancer layer 4 hanya meneruskan koneksi TCP tanpa membaca isinya. Lebih sederhana, dan bisa untuk protokol selain HTTP.</p>
+
+<h3 id="k-health">Health check: siap menerima pembeli?</h3>
+<p><b>Health check aktif</b> berarti load balancer bertanya secara berkala ke setiap aplikasi. Toko sudah punya <code>/health</code>, yang memeriksa aplikasi dan database. Mengapa tidak dipakai saja? Karena database dipakai bersama. Kalau database tersendat sebentar, <b>kedua</b> aplikasi dianggap sakit pada saat yang sama, dan tidak ada yang tersisa. Kami mematikan database, lalu membuka satu produk:</p>
+<div class="scroll"><table>
+<tr><th>Caddy memeriksa</th><th>Jawaban untuk pembeli</th><th>Waktu</th></tr>
+<tr><td><code>/health</code>, dengan database</td><td><code>503</code> tanpa isi, dari Caddy</td><td>3,0 detik</td></tr>
+<tr><td><code>/ready</code>, tanpa database</td><td><code>500</code> dengan pesan dan <code>request_id</code>, dari aplikasi</td><td>0,02 detik</td></tr>
+</table></div>
+<p>Tanpa database, toko memang tidak bisa berjualan. Bedanya, dengan <code>/ready</code> aplikasi masih bisa menjelaskan gangguannya, dan halaman yang tidak butuh database tetap terbuka. Jadi toko memakai dua alamat dengan dua pertanyaan:</p>
+<div class="scroll"><table>
+<tr><th>Alamat</th><th>Pertanyaannya</th><th>Dibaca oleh</th></tr>
+<tr><td><code>/ready</code></td><td>Apakah <b>aplikasi ini</b> siap menerima pembeli sekarang?</td><td>Caddy, setiap 2 detik</td></tr>
+<tr><td><code>/health</code></td><td>Apakah aplikasi ini <b>dan database-nya</b> bekerja?</td><td>Docker, dan <code>smoke-test.sh</code> saat rilis</td></tr>
+</table></div>
+<p>Aturan umumnya: health check untuk load balancer hanya memeriksa hal yang <b>berbeda antara aplikasi satu dan lainnya</b>. Hal yang dipakai bersama, misalnya database atau <a href="33-timeout-dan-retry.html">penyedia pembayaran</a>, dipantau dengan alert.</p>
+<p><code>/ready</code> punya tiga keadaan: sedang mulai, siap, dan sedang berhenti. Hanya "siap" yang dijawab <code>200</code>, selain itu <code>503</code>. Saat mulai, aplikasi menunggu sampai <b>sekali</b> berhasil menghubungi database. Jadi aplikasi yang salah password tidak pernah mendapat pembeli. Simpan sebagai <code>src/lifecycle.ts</code>:</p>
+<pre>import type { Server } from "node:http";
+import { setTimeout as wait } from "node:timers/promises";
+import { pool } from "./db.ts";
+
+// Lebih lama daripada waktu server depan menyadarinya.
+const DRAIN_MS = 6000;
+
+let state: "starting" | "ready" | "stopping" = "starting";
+export const isReady = () =&gt; state === "ready";
+
+export async function becomeReady(): Promise&lt;void&gt; {
+  while (state === "starting") {
+    try {
+      await pool.query("SELECT 1");
+      if (state === "starting") state = "ready";
+    } catch {
+      await wait(1000);
+    }
+  }
+}
+
+export function stopCleanly(servers: Server[]): void {
+  process.once("SIGTERM", async () =&gt; {
+    console.log("Diminta berhenti, menunggu dikeluarkan");
+    state = "stopping";
+    await wait(DRAIN_MS);
+    await Promise.all(servers.map((server) =&gt;
+      new Promise((done) =&gt; server.close(done))));
+    await pool.end();
+    console.log("Semua permintaan selesai, keluar");
+    process.exit(0);
+  });
+}</pre>
+<p>Di <code>src/server.ts</code>, tambahkan alamatnya di <code>handleShop</code>:</p>
+<pre>if (path === "/ready") {
+  allow(request, response, "GET");
+  const ready = isReady();
+  sendJson(response, ready ? 200 : 503, { ready });
+  return;
+}</pre>
+<p>Fungsi <code>listen</code> kini mengembalikan <code>server</code>, supaya bisa ditutup nanti. Bagian akhir file menjadi:</p>
+<pre>stopCleanly([
+  listen("Toko", Number(process.env.PORT ?? 3000), handleShop),
+  listen("Admin", Number(process.env.ADMIN_PORT ?? 3002), handleAdmin),
+]);
+await becomeReady();</pre>
+
+<h3 id="k-keluar">Mengeluarkan aplikasi yang sakit</h3>
+<p>Tiga setelan bekerja bersama. Masing-masing menutup celah yang ditinggalkan lainnya:</p>
+<div class="scroll"><table>
+<tr><th>Setelan</th><th>Gunanya</th><th>Celah yang ditutup</th></tr>
+<tr><td><code>health_uri</code>, <code>health_interval 2s</code>, <code>health_timeout 1s</code>, <code>health_fails 2</code></td><td>Bertanya tiap 2 detik. Dua kali gagal berarti dikeluarkan, sekali berhasil berarti masuk lagi.</td><td>Aplikasi yang macet, atau sedang berhenti</td></tr>
+<tr><td><code>fail_duration 5s</code></td><td>Satu kegagalan menghubungi aplikasi membuatnya dihindari 5 detik. Ini health check <b>pasif</b>: belajar dari permintaan sungguhan.</td><td>Beberapa detik sebelum pemeriksaan aktif sadar</td></tr>
+<tr><td><code>lb_try_duration 3s</code></td><td>Permintaan yang gagal tersambung dicoba ke aplikasi lain, paling lama 3 detik</td><td>Pembeli yang kebetulan datang tepat saat aplikasi mati</td></tr>
+</table></div>
+<p>Perhatikan bahwa bawaan Caddy untuk <code>health_interval</code> adalah 30 detik, dan dua setelan lainnya mati. Kalau kamu hanya menulis daftar alamat, hasilnya seperti baris ketiga di "Coba yang termurah dulu".</p>
+<p>Kami menguji tiga cara mati, dengan 40 permintaan per detik:</p>
+<div class="scroll"><table>
+<tr><th>Yang terjadi pada satu aplikasi</th><th>Gagal</th></tr>
+<tr><td>Kehabisan memori, lalu menyala lagi</td><td>0 dari 757, lalu 0 dari 782</td></tr>
+<tr><td>Dimatikan paksa dan tidak menyala lagi</td><td>0 dari 784</td></tr>
+<tr><td>Dibekukan: masih menerima koneksi, tetapi tidak menjawab</td><td>1 dari 926</td></tr>
+</table></div>
+<p>Yang membeku paling sulit dikenali. Docker tidak menyalakannya ulang, karena prosesnya masih ada. Satu pembeli sudah telanjur dikirim ke sana, lalu mendapat <code>504</code> setelah 15 detik. Batas itu berasal dari <code>response_header_timeout 15s</code>. Tanpa batas, bawaan Caddy menunggu terus.</p>
+<h4>Bahaya: mencoba ulang bisa menularkan masalah</h4>
+<p>Permintaan apa yang boleh dicoba lagi? Jika sambungan ke aplikasi gagal dibuat, permintaan itu pasti belum diproses, jadi method apa pun aman. Jika sambungannya putus di tengah jalan, Caddy hanya mengulang <code>GET</code>. <code>POST /orders</code> tidak diulang, karena pesanannya mungkin sudah tersimpan. Alasannya sama dengan di <a href="33-timeout-dan-retry.html">pelajaran 33</a>.</p>
+<p>Namun <code>GET</code> pun punya risiko. Kami membuat satu alamat yang langsung mematikan aplikasi, lalu membukanya sekali lewat Caddy:</p>
+<div class="scroll"><table>
+<tr><th>Permintaan ke alamat perusak</th><th>Aplikasi yang mati</th></tr>
+<tr><td>Satu <code>GET</code></td><td><b>Keduanya</b>. Yang pertama mati, permintaannya diulang, yang kedua ikut mati.</td></tr>
+<tr><td>Satu <code>POST</code></td><td>Satu</td></tr>
+</table></div>
+<p>Jadi dua aplikasi melindungi dari kerusakan <b>satu tempat</b>, bukan dari kode yang salah. Kode yang salah ada di kedua aplikasi. Laporan di Kasus tidak menular karena halaman admin tidak lewat Caddy, tetapi Dimas tetap harus memperbaikinya.</p>
+<div class="quote"><b>Sari <span>System Analyst</span></b>Bagi pembeli, <code>502</code> saat memesan berarti "tidak tahu". Karena itu halaman checkout tidak menulis "gagal", tetapi "Kami belum tahu apakah pesananmu masuk".</div>
+
+<h3 id="k-henti">Menghentikan aplikasi dengan rapi</h3>
+<p>Mati mendadak jarang terjadi. Yang sering adalah berhenti karena kita minta, yaitu setiap rilis. Docker mengirim sinyal <code>SIGTERM</code>, menunggu, lalu memaksa dengan <code>SIGKILL</code>. Aplikasi toko di <a href="18-rilis-dan-rollback.html#k-waktu">pelajaran 18</a> tidak menanggapi sinyal itu, jadi selalu dimatikan paksa di detik ke-10. Pesanan yang sedang diproses ikut terputus.</p>
+<p>Langsung keluar saat menerima <code>SIGTERM</code> juga salah. Kami membuat setiap pesanan butuh satu detik, mengirim 8 pesanan per detik, lalu menghentikan satu dari dua aplikasi:</p>
+<div class="scroll"><table>
+<tr><th>Cara berhenti</th><th>Pesanan yang dijawab <code>502</code></th></tr>
+<tr><td>Tidak menanggapi, dimatikan paksa setelah 10 detik</td><td>4 dari 171</td></tr>
+<tr><td>Langsung keluar</td><td>5 dari 173</td></tr>
+<tr><td>Berhenti dengan rapi</td><td><b>0 dari 172</b></td></tr>
+</table></div>
+<p>Lebih buruk lagi, sembilan pesanan yang dijawab <code>502</code> itu <b>ternyata tersimpan</b> di database pada uji kami. Pembelinya mengira gagal dan mungkin memesan lagi. Dengan transaction dari <a href="16-transaction-database.html">pelajaran 16</a>, pesanan tidak akan tersimpan setengah, tetapi pembeli tetap tidak tahu hasilnya. Mencegah pesanan ganda seperti ini dibahas di <a href="34-idempotency.html">pelajaran 34</a>.</p>
+<p>Berhenti dengan rapi (<b>graceful shutdown</b>) punya empat langkah, semuanya ada di <code>stopCleanly</code>:</p>
+<ol>
+<li><b>Mengaku tidak siap.</b> <code>/ready</code> menjawab <code>503</code>, tetapi aplikasi <b>tetap melayani</b>.</li>
+<li><b>Menunggu dikeluarkan.</b> Caddy butuh dua pemeriksaan yang gagal, jadi paling lama sekitar 5 detik. Kita menunggu 6 detik.</li>
+<li><b>Menutup pintu.</b> <code>server.close()</code> menolak koneksi baru, menutup koneksi yang menganggur, dan menunggu permintaan yang masih berjalan.</li>
+<li><b>Menutup koneksi database, lalu keluar.</b></li>
+</ol>
+<pre>$ sudo docker compose logs app
+...
+Diminta berhenti, menunggu dikeluarkan
+Semua permintaan selesai, keluar</pre>
+<p>Tiga angka harus cocok satu sama lain. Kalau <code>health_interval</code> diperbesar, <code>DRAIN_MS</code> ikut diperbesar. <code>stop_grace_period</code> harus lebih lama daripada keduanya ditambah permintaan terlama: 6 + 15 detik, jadi kita menulis 30. Bawaannya hanya 10 detik, dan setelah itu semua kerapian tadi percuma.</p>
+<h4>Koneksi yang disimpan</h4>
+<p>Caddy tidak membuka koneksi baru untuk setiap permintaan. Koneksi lama disimpan sampai 2 menit, sedangkan Node.js bisa menutupnya lebih cepat. Kalau Node.js menutup tepat saat Caddy mengirim, pesanan bisa gagal walaupun tidak ada yang rusak. Hindari dengan membuat Node.js lebih sabar daripada Caddy, di fungsi <code>listen</code>:</p>
+<pre>// Lebih lama daripada 2 menit milik Caddy.
+server.keepAliveTimeout = 130_000;</pre>
+
+<h3 id="k-rilis">Rilis bergantian tanpa mati</h3>
+<p>Di pelajaran 18, setiap rilis membuat pembeli mendapat <code>502</code> sekitar satu detik. Dengan dua aplikasi, kita mengganti satu, menunggu sampai sehat, lalu mengganti yang lain. Ini disebut <b>rolling release</b>.</p>
+<p><code>release.sh</code> dari pelajaran 18 tetap dipakai di tiap server. Hanya satu baris yang berubah, karena aplikasi tidak lagi mendengar di <code>127.0.0.1</code>:</p>
+<pre>shop="http://$(setting APP_ADDRESS):$(setting APP_PORT)"</pre>
+<p>Sejak <a href="22-ci-cd.html">pelajaran 22</a>, rilis production dimulai dari tombol di GitHub, dan server mengambil image dari registry. Bagi langkah terakhirnya menjadi dua. Langkah kedua tidak berjalan jika yang pertama gagal:</p>
+<pre>- name: Rilis ke app-1
+  env:
+    SERVER: ${{ vars.SERVER }}
+    # nama lain sama seperti sebelumnya
+  run: ops/deploy.sh "$VERSION" &amp;&amp; sleep 6
+- name: Rilis ke app-2
+  env:
+    SERVER: ${{ vars.SERVER_2 }}
+    SERVER_HOST_KEY: ${{ vars.SERVER_2_HOST_KEY }}
+    # nama lain sama seperti sebelumnya
+  run: ops/deploy.sh "$VERSION"</pre>
+<p>Jeda 6 detik memberi Caddy waktu untuk melihat aplikasi pertama sehat lagi. Urutannya sengaja mulai dari <code>app-1</code>, karena daftar versi yang lulus staging hanya ada di sana. Versi yang belum lulus ditolak di langkah pertama. Di <code>app-2</code> tidak ada staging, jadi pemeriksaan daftar itu di <code>toko-deploy.sh</code> dibuat hanya berjalan jika foldernya ada:</p>
+<pre>if [ -d /srv/toko-staging ] &amp;&amp; ! grep -qx "$version" "$passed"
+then</pre>
+<p>Siapkan juga cadangan untuk hari ketika GitHub tidak bisa dibuka. Skrip <code>ops/release-all.sh</code> ini berjalan di laptop, dengan urutan yang sama:</p>
+<pre>#!/usr/bin/env bash
+# Di laptop: ops/release-all.sh 1.4.81
+# Mundur: perintah yang sama dengan nomor versi lama.
+set -euo pipefail
+version="${1:?tulis versinya, misalnya 1.4.81}"
+
+for server in app-1 app-2; do
+  echo "== $server"
+  ssh -t "$server" "cd /srv/toko &amp;&amp; sudo ./release.sh $version"
+  sleep 6   # Caddy harus melihatnya sehat lagi
+done</pre>
+<p>Nama <code>app-1</code> dan <code>app-2</code> berasal dari <code>~/.ssh/config</code>, seperti di <a href="17-menyiapkan-server.html">pelajaran 17</a>. Versinya harus sudah ada di <b>kedua</b> server. Untuk mundur, itu selalu benar, karena versi lama masih disimpan di sana.</p>
+<p>Kami merilis versi 1.4.81 di atas 1.4.80 sambil mengirim sekitar 37 permintaan per detik:</p>
+<pre>$ ops/release-all.sh 1.4.81
+== app-1
+...
+OK     health
+OK     katalog
+OK     satu produk
+OK     pesanan kosong ditolak
+2026-12-26T09:25:27Z 1.4.80 -&gt; 1.4.81 berhasil
+== app-2
+...
+2026-12-26T09:25:42Z 1.4.80 -&gt; 1.4.81 berhasil</pre>
+<p>Dari <b>1.817 permintaan, tidak ada yang gagal</b>. Seluruh rilis butuh 29 detik, lebih lama daripada 13 detik di pelajaran 18. Rilis menjadi lebih lambat, tetapi pembeli tidak merasakannya.</p>
+<h4>Kalau versi barunya rusak</h4>
+<p>Kami merilis versi 1.4.82 yang selalu mati saat dinyalakan:</p>
+<pre>== app-1
+...
+2026-12-26T09:26:17Z 1.4.81 -&gt; 1.4.82 GAGAL,
+kembali ke 1.4.81</pre>
+<p>Skrip berhenti di server pertama, dan <code>app-2</code> tidak pernah disentuh. Dari 1.445 permintaan, tidak ada yang gagal. Aplikasi yang rusak tidak pernah menjawab <code>200</code> di <code>/ready</code>, jadi Caddy tidak mengiriminya siapa pun.</p>
+<p>Kerusakan yang baru terlihat saat dipakai, seperti di pelajaran 18, tetap bisa lolos. Kalau itu terjadi, mundur dengan nomor lama: tombol yang sama, atau <code>ops/release-all.sh 1.4.81</code>.</p>
+<h4>Dua versi hidup bersamaan</h4>
+<p>Selama rilis, versi lama dan baru melayani pembeli pada saat yang sama, dengan <b>satu database</b>. Seorang pembeli bisa membuka katalog dari versi baru, lalu mengirim pesanan ke versi lama. Artinya:</p>
+<ul>
+<li>Perubahan tabel harus cocok untuk kedua versi. Caranya ada di <a href="23-mengubah-struktur-tabel.html">Mengubah struktur tabel</a>.</li>
+<li>Perubahan API hanya boleh menambah, tidak mengganti, seperti di <a href="12-merancang-api.html#k-berubah">pelajaran 12</a>.</li>
+<li>Jangan berhenti di tengah. Setelah server pertama berhasil, selesaikan yang kedua atau mundurkan yang pertama.</li>
+</ul>
+<p class="note"><b>Rilis pertama dengan cara ini</b> belum mulus. Versi yang sedang berjalan belum mengenal <code>SIGTERM</code> dan <code>/ready</code>. Pasang kode baru lebih dulu dengan cara lama, baru kemudian Caddyfile yang memeriksa <code>/ready</code>.</p>
+
+<h3 id="k-sticky">Sticky session dan masalahnya</h3>
+<p><b>Sticky session</b> berarti load balancer selalu mengirim orang yang sama ke aplikasi yang sama. Caranya bisa menurut alamat IP, atau dengan cookie:</p>
+<pre>lb_policy cookie</pre>
+<p>Caddy lalu menitipkan cookie bernama <code>lb</code>, dan hitungan di memori tadi tampak benar. Setelah kunjungan keempat, kami mematikan aplikasi yang dipakai:</p>
+<pre>app-1: kunjungan ke-1
+app-1: kunjungan ke-2
+app-1: kunjungan ke-3
+app-1: kunjungan ke-4
+app-2: kunjungan ke-1
+app-2: kunjungan ke-2</pre>
+<p>Pengunjungnya dipindah, tetapi datanya hilang. Sticky session menyembunyikan masalah data lokal sampai hari terburuk. Kerugian lainnya:</p>
+<ul>
+<li><b>Setiap rilis menghapus data itu</b>, karena setiap aplikasi diganti.</li>
+<li><b>Beban tidak rata.</b> Aplikasi yang baru menyala tetap sepi, karena pengunjung lama terikat pada yang satunya.</li>
+<li><b>Alamat IP bukan orang.</b> Satu kantor atau satu operator seluler bisa memakai satu alamat, dan HP berganti alamat saat pindah dari Wi-Fi ke data seluler.</li>
+</ul>
+<p>Kamu akan menemuinya di sistem lama yang belum bisa diubah. Pakai sebagai jembatan sementara, sambil memindahkan datanya ke tempat bersama. Untuk toko, tidak ada alasan memakainya: aplikasinya sudah stateless, kecuali foto. Foto pun tidak tertolong, karena yang mengunggah dan yang melihat adalah orang berbeda.</p>
+
+<h3 id="k-ip">Alamat IP asli pengunjung</h3>
+<p>Bagi aplikasi, semua permintaan datang dari Caddy. Alamat yang tampak di koneksi selalu <code>10.0.0.10</code>, bukan alamat pembeli. Tanpa perbaikan, log tidak berguna, dan pembatasan percobaan akan menghukum semua orang sekaligus.</p>
+<p>Caddy menuliskan alamat pengunjung di header <code>X-Forwarded-For</code>. Tetapi siapa pun bisa mengirim header itu. Kami mengirim alamat karangan <code>198.51.100.7</code>, lewat Caddy dan langsung ke aplikasi:</p>
+<div class="scroll"><table>
+<tr><th>Jalur</th><th><code>X-Forwarded-For</code> yang diterima aplikasi</th></tr>
+<tr><td>Lewat Caddy</td><td>Alamat kami yang sebenarnya. Isi karangan dibuang.</td></tr>
+<tr><td>Langsung ke port 3000</td><td><code>198.51.100.7</code>, <b>aplikasi tertipu</b></td></tr>
+</table></div>
+<p>Jadi header itu hanya bisa dipercaya jika dua syarat terpenuhi:</p>
+<ol>
+<li><b>Aplikasi tidak bisa dihubungi langsung.</b> Itulah gunanya <code>APP_ADDRESS</code> berupa alamat pribadi.</li>
+<li><b>Yang dibaca hanya bagian yang ditulis server depanmu.</b> Dengan satu server depan, itu entri terakhir.</li>
+</ol>
+<pre>// Satu server depan: entri terakhir ditulis olehnya.
+const forwarded = request.headers["x-forwarded-for"];
+const clientIp = String(forwarded ?? "")
+  .split(",").at(-1)?.trim() || request.socket.remoteAddress;</pre>
+<p>Kalau nanti ada load balancer terkelola atau CDN di depan Caddy, pengunjung yang dilihat Caddy adalah load balancer itu. Daftarkan alamatnya di Caddy dengan <code>trusted_proxies</code>, dan hitung ulang entri mana yang dibaca. Jangan pernah mendaftarkan seluruh internet. Pemakaiannya untuk membatasi login ada di <a href="35-login-dan-session.html">pelajaran 35</a>.</p>
+<p>Alamat IP termasuk data pribadi pembeli. Catat seperlunya, dan hapus bersama log lama.</p>
+
+<h3 id="k-https">HTTPS di load balancer</h3>
+<p>Pembeli tetap memakai HTTPS. Sertifikatnya hanya ada di Caddy, dan di sanalah enkripsi dibuka. Ini disebut <b>TLS termination</b>. Caddy lalu meneruskan HTTP biasa ke aplikasi lewat jaringan pribadi.</p>
+<div class="scroll"><table>
+<tr><th>Cara</th><th>Keuntungan</th><th>Kerugian</th></tr>
+<tr><td><b>Dibuka di load balancer</b></td><td>Satu tempat untuk sertifikat. Load balancer bisa membaca alamat dan memeriksa kesehatan.</td><td>Isi permintaan tidak terenkripsi di antara server</td></tr>
+<tr><td>Dibuka, lalu dienkripsi lagi</td><td>Terenkripsi di seluruh jalur</td><td>Setiap aplikasi butuh sertifikat yang harus diperpanjang</td></tr>
+<tr><td>Diteruskan apa adanya, layer 4</td><td>Hanya aplikasi yang bisa membaca isinya</td><td>Load balancer tidak bisa membagi menurut alamat atau cookie</td></tr>
+</table></div>
+<p>Toko memakai cara pertama. Itu wajar <b>selama</b> <code>10.0.0.x</code> benar-benar jaringan pribadi. Kalau dua server hanya terhubung lewat internet, nama dan alamat pembeli akan lewat tanpa enkripsi. Untuk keadaan itu, enkripsi lagi atau pasang VPN antarserver. Hal yang sama berlaku untuk koneksi ke PostgreSQL.</p>
+<p>Aplikasi tidak lagi tahu bahwa pembeli memakai HTTPS. Caddy memberi tahu lewat header <code>X-Forwarded-Proto: https</code>. Aplikasi yang memaksa pindah ke HTTPS tanpa membaca header ini akan mengalihkan pembeli berputar-putar. Di toko, pengalihan itu tugas Caddy saja.</p>
+
+<h3 id="k-sisa">Sisa kapasitas saat satu mati</h3>
+<p>Dua aplikasi yang masing-masing 70% sibuk terlihat sehat. Lalu satu mati, dan yang tersisa harus mengerjakan 140%. Kami meniru aplikasi yang sanggup paling banyak 50 permintaan per detik:</p>
+<div class="scroll"><table>
+<tr><th>Beban total</th><th>Dua aplikasi hidup</th><th>Satu mati</th></tr>
+<tr><td>30 per detik</td><td>p99 33 ms, 0 gagal</td><td>p99 38 ms, <b>0 gagal</b></td></tr>
+<tr><td>70 per detik</td><td>p99 35 ms, 0 gagal</td><td>p99 14,7 detik, <b>180 dari 1.361 gagal</b></td></tr>
+</table></div>
+<p>Selama keduanya hidup, tidak ada tanda bahaya di baris kedua. Ada kejutan tambahan: 145 dari kegagalan itu berupa <code>503</code> dari Caddy. Aplikasi yang tersisa terlalu sibuk untuk menjawab <code>/ready</code> dalam satu detik, jadi Caddy mengeluarkannya juga. Health check bisa mengubah "lambat" menjadi "mati".</p>
+<p>Aturannya disebut <b>N-1</b>: beban puncak harus muat di aplikasi yang tersisa setelah satu mati.</p>
+<pre>batas pakai tiap aplikasi = (N - 1) / N
+
+2 aplikasi: 50%      3 aplikasi: 67%      5 aplikasi: 80%</pre>
+<p>Ini batas paling longgar. Sisakan ruang lagi, karena antrean sudah memanjang sebelum 100%, seperti dijelaskan di <a href="25-log-metrik-dan-p99.html">pelajaran 25</a>. Rilis juga termasuk "satu mati", jadi jangan merilis saat puncak promo.</p>
+<p>Berapa sebenarnya kemampuan satu aplikasi toko? Jangan menebaknya dari CPU. Ukur dengan <a href="30-load-testing.html">load testing</a>.</p>
+<div class="quote"><b>Bu Ratna <span>Pemilik toko</span></b>Jadi separuh server itu menganggur, dan saya membayarnya supaya menganggur?</div>
+<p>Ya, dan itulah yang dibeli: cadangan. Bagian <a href="#k-biaya">Jawaban untuk Bu Ratna</a> menghitung apakah harganya sepadan.</p>
+
+<h3 id="k-koneksi">Jumlah koneksi database</h3>
+<p>Setiap aplikasi membuka pool sampai 10 koneksi. Aplikasi bertambah, tetapi PostgreSQL tetap satu, dan bawaannya hanya menerima 100. Tiga di antaranya disimpan untuk superuser. Kami mengecilkan batasnya menjadi 20, lalu menjalankan dua aplikasi dengan pool 10. Aplikasi pertama mendapat semua koneksinya. Pada aplikasi kedua, 4 dari 10 query gagal:</p>
+<pre>remaining connection slots are reserved for roles
+with the SUPERUSER attribute</pre>
+<p>Hitung sebelum menambah aplikasi:</p>
+<pre>aplikasi x pool + tugas lain &lt; max_connections - 3
+
+2 x 10 + 10 = 30    masih aman
+9 x 10 + 10 = 100   lebih dari 97, akan ditolak</pre>
+<p>"Tugas lain" adalah backup, skrip, staging, dan orang yang membuka <code>psql</code>. Menaikkan <code>max_connections</code> bukan jawaban pertama, karena setiap koneksi memakai memori, dan jumlah CPU database tidak ikut bertambah. Lebih baik <b>pool tiap aplikasi dikecilkan</b>. Kalau aplikasinya sudah puluhan, orang memasang pembagi koneksi seperti PgBouncer di depan PostgreSQL.</p>
+<p>Lihat pemakaiannya kapan saja:</p>
+<pre>SELECT client_addr, state, count(*)
+FROM pg_stat_activity
+WHERE datname = 'toko'
+GROUP BY client_addr, state;</pre>
+
+<h3 id="k-jadwal">Tugas terjadwal yang berjalan ganda</h3>
+<p>Setiap pagi aplikasi mengirim daftar stok menipis ke gudang, dengan timer di dalam program. Setelah ada dua aplikasi, ada dua timer:</p>
+<pre>app-2 mengirim daftar stok menipis
+app-1 mengirim daftar stok menipis</pre>
+<p>Email ganda hanya mengganggu. Tugas yang menagih, mengembalikan dana, atau mengurangi stok dua kali akan merugikan. Ada tiga jalan keluar:</p>
+<div class="scroll"><table>
+<tr><th>Cara</th><th>Keuntungan</th><th>Kerugian</th></tr>
+<tr><td>Cron di satu server saja</td><td>Paling sederhana</td><td>Tidak berjalan jika server itu mati</td></tr>
+<tr><td><b>Rebutan di database</b></td><td>Aplikasi mana pun boleh mengerjakan, tetapi hanya satu yang menang</td><td>Butuh satu tabel, dan sikap jika pemenangnya mati di tengah</td></tr>
+<tr><td>Tugas yang aman diulang</td><td>Berjalan dua kali tidak masalah</td><td>Tidak semua tugas bisa dibuat begitu, misalnya mengirim email</td></tr>
+</table></div>
+<p>Backup database cocok dengan cara pertama, karena memang hanya berjalan di <code>db-1</code>. Pindahkan <code>/etc/cron.d/toko-backup</code> dari <a href="19-backup-database.html#k-cron">pelajaran 19</a> ke sana, dan pastikan jadwal di <code>app-1</code> sudah dihapus. Untuk daftar stok, kita memakai cara kedua:</p>
+<pre>CREATE TABLE job_runs (
+  job        text NOT NULL,
+  run_for    date NOT NULL,
+  started_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (job, run_for)
+);</pre>
+<pre>async function claim(job: string, day: string) {
+  const claimed = await pool.query(
+    `INSERT INTO job_runs (job, run_for) VALUES ($1, $2)
+     ON CONFLICT DO NOTHING`, [job, day]);
+  return claimed.rowCount === 1;
+}
+
+if (await claim("low-stock", today)) await sendLowStock();</pre>
+<p>Primary key menjamin hanya satu baris per tugas per hari. Yang kalah mendapat 0 baris dan berhenti:</p>
+<pre>app-1 mengirim daftar stok menipis
+app-2 sudah dikerjakan yang lain</pre>
+<p><b>Batasnya:</b> jika pemenang mati setelah mencatat dan sebelum mengirim, tugas hari itu tidak dikerjakan siapa pun. Untuk daftar stok, itu bisa diterima. Untuk pekerjaan yang tidak boleh hilang, pakai <a href="42-tabel-antrean-di-postgresql.html">tabel antrean</a>. Hitung juga <code>today</code> dalam zona waktu yang sama di semua aplikasi, yaitu WIB, bukan jam server.</p>
+
+<h3 id="k-gagal">Titik gagal lain: load balancer dan database</h3>
+<p>Aplikasi kini boleh mati satu. Tetapi setiap permintaan masih melewati dua hal yang hanya ada satu:</p>
+<div class="scroll"><table>
+<tr><th>Yang mati</th><th>Akibatnya</th><th>Rencana toko</th></tr>
+<tr><td>Aplikasi di <code>app-1</code></td><td>Tidak terasa</td><td>Otomatis</td></tr>
+<tr><td>Server <code>app-2</code></td><td>Tidak terasa, selama kapasitasnya cukup</td><td>Otomatis</td></tr>
+<tr><td>Caddy, atau server <code>app-1</code></td><td><b>Toko mati</b>, walaupun <code>app-2</code> sehat</td><td>Pindah dengan tangan ke <code>app-2</code></td></tr>
+<tr><td><code>db-1</code></td><td><b>Toko mati</b>, semua aplikasi menjawab <code>500</code></td><td>Pulihkan dari <a href="19-backup-database.html">backup</a>. Salinan yang selalu siap ada di <a href="45-replica.html">Replica</a>.</td></tr>
+</table></div>
+<p>Jujurlah tentang tabel ini. Susunan kita melindungi dari aplikasi yang mati dan dari rilis, dua hal yang paling sering terjadi. Susunan ini <b>belum</b> melindungi dari matinya server <code>app-1</code>.</p>
+<h4>Rencana jika server depan mati</h4>
+<p>Pasang Caddy dan Caddyfile yang sama di <code>app-2</code>, tetapi biarkan mati: <code>sudo systemctl disable --now caddy</code>. Port 80 dan 443 di <code>app-2</code> juga disiapkan di firewall. Saat <code>app-1</code> mati:</p>
+<ol>
+<li>Pastikan yang mati memang servernya, bukan internetmu.</li>
+<li>Ubah record DNS <code>toko.example.com</code> ke <code>203.0.113.11</code>.</li>
+<li>Tunggu DNS berubah, lalu nyalakan Caddy di <code>app-2</code>. Ia meminta sertifikat baru sendiri.</li>
+<li>Kabari Bu Ratna, lalu arahkan terowongan halaman admin ke <code>app-2</code>.</li>
+</ol>
+<p>TTL record itu 300 detik, jadi sebagian pembeli baru pindah setelah lima menit atau lebih. Beberapa penyedia punya <a href="https://docs.digitalocean.com/products/networking/reserved-ips/">alamat IP yang bisa dipindah</a> antarserver di pusat data yang sama, sehingga DNS tidak perlu diubah. Load balancer terkelola menghapus langkah ini sama sekali. Rencana ini belum kami uji, jadi latih dulu di jam sepi sebelum mengandalkannya.</p>
+<h4>Jangan mati bersamaan</h4>
+<p>Dua server yang disetel sama bisa mati pada saat yang sama. Di pelajaran 17, server menyala ulang pukul 20:00 UTC jika ada pembaruan. Kalau <code>app-2</code> memakai file yang sama, keduanya menyala ulang bersamaan. Beri jarak di <code>/etc/apt/apt.conf.d/52toko-upgrades</code> milik <code>app-2</code>:</p>
+<pre>Unattended-Upgrade::Automatic-Reboot-Time "20:30";</pre>
+<p>Alasan yang sama berlaku untuk pembaruan Docker dan perubahan setelan: selalu <b>satu server, periksa, baru yang berikutnya</b>.</p>
+<div class="quote"><b>Bayu <span>DevOps</span></b>Seminggu setelah dipasang, saya matikan satu aplikasi dengan sengaja pada Selasa pagi. Cadangan yang tidak pernah dicoba itu baru dugaan.</div>
+
+<h3 id="k-pantau">Memantau: cadangan yang mati diam-diam</h3>
+<p>Dulu, aplikasi mati langsung terasa. Sekarang satu aplikasi bisa mati berhari-hari tanpa ada yang mengeluh, sampai yang kedua ikut mati. Jadi pemantauan justru lebih penting:</p>
+<ul>
+<li><b>Dua sasaran di Prometheus.</b> Ganti sasaran di pelajaran 25 dengan kedua alamat. Alert <code>AppDown</code> lalu menyala untuk tiap aplikasi, bukan hanya jika semuanya mati.</li>
+<li><b>Bandingkan antar-aplikasi.</b> Error atau p99 yang tinggi hanya di satu <code>instance</code> berarti servernya yang bermasalah. Tinggi di keduanya berarti kode, database, atau beban.</li>
+<li><b>Sebut nama aplikasi di log.</b> Tanpa itu, kamu tidak tahu server mana yang harus dibuka. Request ID dari pelajaran 25 tetap menyatukan satu permintaan.</li>
+</ul>
+<pre>scrape_configs:
+  - job_name: shop
+    static_configs:
+      - targets: ['10.0.0.10:3000', '10.0.0.11:3000']</pre>
+<p>Kalau satu aplikasi terus bermasalah, keluarkan dengan tangan: hapus alamatnya dari <code>reverse_proxy</code>, lalu <code>reload</code>. Selidiki setelah pembeli aman.</p>
+
+<h3 id="k-biaya">Jawaban untuk Bu Ratna</h3>
+<p>Seluruh server toko kini sekitar Rp1,8 juta per bulan, sudah termasuk server kedua. Bandingkan dengan kerugiannya. Ini estimasi cerita, bukan ukuran:</p>
+<pre>2.500 pesanan sehari saat promo
+20% di jam tersibuk = 500 pesanan per jam
+500 x Rp150.000 = Rp75 juta per jam</pre>
+<p>Tidak semua pesanan itu hilang, karena sebagian pembeli kembali lagi. Walaupun begitu, satu server yang rusak satu jam saat promo jauh lebih mahal daripada tagihan sebulan. Di tahun ke-1, dengan 20 pesanan sehari, jawabannya terbalik, dan <a href="10-desain-termurah.html">satu server</a> adalah pilihan yang benar.</p>
+<p>Kapan melangkah lebih jauh?</p>
+<div class="scroll"><table>
+<tr><th>Tanda</th><th>Langkah berikutnya</th></tr>
+<tr><td>Server depan pernah mati, atau pindah dengan tangan terlalu lama</td><td>Load balancer terkelola</td></tr>
+<tr><td>Beban naik turun jauh dan tidak bisa ditebak</td><td>Autoscaling, dengan batas atas</td></tr>
+<tr><td>Puluhan layanan di banyak server, dan ada tim yang merawatnya</td><td>Kubernetes</td></tr>
+<tr><td>Database yang menjadi titik gagal paling mahal</td><td><a href="45-replica.html">Replica</a></td></tr>
+</table></div>
+<p>Untuk promo yang tanggalnya diketahui, tidak perlu autoscaling. Tambah aplikasi sehari sebelumnya, lalu lepaskan sesudahnya.</p>
+
+<h3 id="k-latihan">Coba di laptop: matikan satu, toko tetap buka</h3>
+<p>Kamu bisa mengalami semuanya dengan tiga container kecil, tanpa database. Yang dibutuhkan hanya Docker. Tidak bisa menjalankannya? Baca saja perintah dan hasilnya.</p>
+<h4>1. Siapkan folder</h4>
+<pre>cd ~
+mkdir latihan-balancer &amp;&amp; cd latihan-balancer</pre>
+<p>Jika muncul "File exists", foldernya sudah ada. Pakai nama lain, dan jangan lanjut di folder lama. Simpan empat file berikut dengan <code>nano</code>. Pertama <code>app.mjs</code>:</p>
+<pre>import { createServer } from "node:http";
+import { setTimeout as wait } from "node:timers/promises";
+
+let ready = true;
+let visits = 0; // sengaja disimpan di memori
+
+const server = createServer((request, response) =&gt; {
+  if (request.url === "/ready") {
+    response.statusCode = ready ? 200 : 503;
+    response.end();
+    return;
+  }
+  visits += 1;
+  response.end(`${process.env.APP_NAME}: kunjungan ${visits}\n`);
+});
+server.listen(3000);
+
+process.once("SIGTERM", async () =&gt; {
+  ready = false;
+  await wait(6000);
+  server.close(() =&gt; process.exit(0));
+});</pre>
+<p><code>Caddyfile</code>:</p>
+<pre>:80 {
+    reverse_proxy app-1:3000 app-2:3000 {
+        lb_policy round_robin
+        lb_try_duration 3s
+        health_uri /ready
+        health_interval 2s
+        health_timeout 1s
+        health_fails 2
+        fail_duration 5s
+    }
+}</pre>
+<p><code>compose.yaml</code>:</p>
+<pre>name: latihan-balancer
+
+services:
+  caddy:
+    image: caddy:2
+    ports:
+      - "127.0.0.1:8080:80"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+
+  app-1:
+    image: node:24-alpine
+    command: node /app/app.mjs
+    environment:
+      APP_NAME: app-1
+    stop_grace_period: 30s
+    volumes:
+      - ./app.mjs:/app/app.mjs:ro
+
+  app-2:
+    image: node:24-alpine
+    command: node /app/app.mjs
+    environment:
+      APP_NAME: app-2
+    stop_grace_period: 30s
+    volumes:
+      - ./app.mjs:/app/app.mjs:ro</pre>
+<p>Dan <code>visit.sh</code>, yang berpura-pura menjadi pembeli:</p>
+<pre>#!/bin/sh
+# 150 permintaan dalam kira-kira 20 detik, lalu hitung statusnya.
+for i in $(seq 150); do
+  curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8080/
+  sleep 0.1
+done | sort | uniq -c</pre>
+<h4>2. Nyalakan dan lihat pembagiannya</h4>
+<pre>docker compose up -d
+curl http://localhost:8080/
+curl http://localhost:8080/
+curl http://localhost:8080/
+curl http://localhost:8080/</pre>
+<p>Hasilnya, setelah aplikasi menyala. Urutan namanya bisa terbalik:</p>
+<pre>app-2: kunjungan 1
+app-1: kunjungan 1
+app-2: kunjungan 2
+app-1: kunjungan 2</pre>
+<h4>3. Ganti satu aplikasi di bawah beban</h4>
+<p>Buka terminal kedua di folder yang sama. Jalankan baris pertama di terminal pertama, lalu segera baris kedua di terminal kedua:</p>
+<pre>sh visit.sh</pre>
+<pre>docker compose restart app-2</pre>
+<p>Hasilnya setelah sekitar 20 detik:</p>
+<pre> 150 200</pre>
+<p>Semua 150 permintaan dijawab <code>200</code>. Ulangi, tetapi kali ini matikan mendadak dengan <code>docker compose kill app-2</code>. Hasilnya tetap <code>150 200</code>. Lalu nyalakan lagi:</p>
+<pre>docker compose start app-2</pre>
+<p>Setelah beberapa detik, <code>curl</code> menunjukkan <code>app-2</code> ikut melayani lagi, dan hitungannya kembali ke 1. Itulah data lokal yang hilang.</p>
+<h4>4. Lepaskan pengamannya</h4>
+<p>Ganti isi <code>Caddyfile</code> dengan daftar alamat saja:</p>
+<pre>:80 {
+    reverse_proxy app-1:3000 app-2:3000
+}</pre>
+<p>Muat ulang dengan <code>docker compose restart caddy</code>. Ulangi <code>sh visit.sh</code> sambil menjalankan <code>docker compose kill app-2</code> di terminal kedua:</p>
+<pre>  81 200
+  69 502</pre>
+<p>Angkamu akan sedikit berbeda. Sejak <code>app-2</code> mati, kira-kira separuh permintaan gagal, dan tidak membaik sendiri.</p>
+<h4>5. Bersihkan</h4>
+<pre>docker compose down</pre>
+<p>Folder <code>latihan-balancer</code> boleh dihapus lewat pengelola file.</p>
+<h4>Kalau hasilmu berbeda</h4>
+<ul>
+<li><b><code>port is already allocated</code></b> atau <b><code>address already in use</code></b>: port 8080 dipakai program lain. Ganti <code>8080</code> di <code>compose.yaml</code> dan <code>visit.sh</code>, misalnya menjadi 8081.</li>
+<li><b>Semua <code>000</code></b>: Caddy belum menyala. Baca <code>docker compose logs caddy</code>. Biasanya ada kurung yang hilang di <code>Caddyfile</code>.</li>
+<li><b>Semua <code>502</code> atau <code>503</code></b>: aplikasinya yang mati. Baca <code>docker compose logs app-1 app-2</code>.</li>
+<li><b>Ada <code>502</code> di langkah 3</b>: periksa lagi <code>lb_try_duration</code> dan <code>health_uri</code> di <code>Caddyfile</code>, lalu <code>docker compose restart caddy</code>.</li>
+</ul>
+<details class="ref"><summary>Rujukan bagian ini</summary><p class="note">Setelan <code>reverse_proxy</code>, nilai bawaan, percobaan ulang, dan <code>trusted_proxies</code>: <a href="https://caddyserver.com/docs/caddyfile/directives/reverse_proxy">Caddy, reverse_proxy</a>. Cara membagi, bobot, dan <code>ip_hash</code>: <a href="https://nginx.org/en/docs/http/load_balancing.html">nginx, HTTP load balancing</a>. Stateless dan sticky session: <a href="https://12factor.net/processes">Twelve-Factor App, Processes</a>. Berhenti dengan rapi: <a href="https://12factor.net/disposability">Twelve-Factor App, Disposability</a> dan <a href="https://nodejs.org/docs/latest-v24.x/api/http.html">Node.js 24, HTTP</a> untuk <code>server.close()</code>. Health check yang memeriksa layanan bersama, dan server yang gagal dengan cepat: <a href="https://builder.aws.com/content/3Ev53O39izHCtWLzp4XU6t8PC1O/implementing-health-checks">AWS, Implementing health checks</a>. <code>SIGTERM</code> dan batas waktunya: <a href="https://docs.docker.com/reference/cli/docker/container/stop/">Docker, docker stop</a> dan <a href="https://docs.docker.com/reference/compose-file/container-spec/">Compose, stop_grace_period</a>. <code>X-Forwarded-For</code>: <a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/X-Forwarded-For">MDN, X-Forwarded-For</a>. Batas koneksi: <a href="https://www.postgresql.org/docs/17/runtime-config-connection.html">PostgreSQL 17, Connections</a>. Jaringan pribadi dan load balancer terkelola, sebagai contoh satu penyedia: <a href="https://docs.digitalocean.com/products/networking/vpc/">DigitalOcean, VPC</a> dan <a href="https://docs.digitalocean.com/products/networking/load-balancers/">Load Balancers</a>. Autoscaling: <a href="https://docs.aws.amazon.com/autoscaling/ec2/userguide/what-is-amazon-ec2-auto-scaling.html">AWS, EC2 Auto Scaling</a>. Kubernetes: <a href="https://kubernetes.io/docs/concepts/overview/">Kubernetes, Overview</a>.</p></details>
+</section>
+
+<section id="kuis"><h2>Kuis</h2>
+<script type="application/json">
+[
+["Aplikasi satu-satunya mati, lalu Docker menyalakannya lagi. Mengapa itu belum cukup?",["Toko tetap mati beberapa detik setiap kali","Docker hanya bisa menyalakannya satu kali","Pesanan lama terhapus dari database"],0,"Menyalakan ulang memperpendek gangguan, tetapi tidak ada yang melayani selama itu."],
+["Katalog lambat karena satu query membaca seluruh tabel. Apakah aplikasi kedua menolong?",["Ya, karena tiap aplikasi menjalankan separuh query","Ya, karena memorinya bertambah","Tidak, database yang sama tetap terbebani"],2,"Menambah aplikasi tidak menambah kemampuan database. Perbaiki query atau index-nya."],
+["Kapan menambah server lebih tepat daripada memperbesarnya?",["Saat toko tidak boleh mati bersama satu server","Saat satu proses butuh memori lebih banyak","Saat tidak ada yang bisa merawat server"],0,"Memperbesar menjawab kurang kuat. Menambah menjawab tidak ada cadangan."],
+["Dua container aplikasi berjalan di satu server. Apa yang tetap mematikan toko?",["Satu proses aplikasi mati","Servernya menyala ulang","Versi baru dirilis bergantian"],1,"Keduanya menumpang di server yang sama, jadi ikut mati bersama server itu."],
+["Apa arti aplikasi stateless?",["Aplikasi tidak memakai database sama sekali","Aplikasi tidak pernah memakai memori","Permintaan bisa dilayani aplikasi mana pun"],2,"Data penting disimpan di tempat bersama, bukan hanya di satu aplikasi."],
+["Data mana yang belum aman saat aplikasi menjadi dua?",["Stok di PostgreSQL","Foto di folder server","Draf checkout di browser"],1,"Foto baru hanya masuk ke satu server, jadi server lain tidak punya."],
+["Port aplikasi di app-2 ditulis \"3000:3000\" tanpa alamat. Apa akibatnya?",["Aplikasi bisa dibuka langsung dari internet","Aplikasi hanya bisa dibuka dari app-2","Caddy di app-1 tidak bisa menghubungi aplikasi"],0,"Docker membuka port itu di semua alamat dan melewati ufw. Tulis alamat pribadinya."],
+["Permintaan ada yang 20 ms dan ada yang 2 detik. Cara membagi mana yang cocok?",["Round robin","Least connections","Menurut alamat IP"],1,"Aplikasi yang masih memegang banyak permintaan mendapat giliran lebih jarang."],
+["Apa bahaya least connections jika satu aplikasi menjawab 500 dengan sangat cepat?",["Aplikasi itu tidak pernah mendapat permintaan","Semua aplikasi dianggap mati","Aplikasi itu menarik makin banyak pembeli"],2,"Permintaannya cepat selesai, jadi ia terlihat paling longgar."],
+["Mengapa Caddy memeriksa /ready, bukan /health yang ikut memeriksa database?",["Agar gangguan database tidak mengeluarkan semua aplikasi","Agar database tidak perlu dipantau sama sekali","Agar pemeriksaan bisa dibuka oleh pembeli"],0,"Database dipakai bersama. Jika ikut diperiksa, semua aplikasi dianggap sakit pada saat yang sama."],
+["Aplikasi masih menerima koneksi tetapi tidak menjawab. Siapa yang mengetahuinya?",["Docker, karena container-nya sudah berhenti","DNS, karena alamatnya berubah","Health check aktif, karena waktunya habis"],2,"Prosesnya masih ada, jadi Docker tidak menyalakannya ulang."],
+["Apa beda health check pasif dari yang aktif?",["Pasif belajar dari permintaan sungguhan","Pasif bertanya setiap dua detik","Pasif hanya berjalan saat rilis"],0,"Yang aktif bertanya berkala. Yang pasif memperhatikan kegagalan saat meneruskan permintaan."],
+["Sambungan putus setelah POST /orders dikirim. Mengapa Caddy tidak mencobanya lagi?",["POST selalu lebih lambat daripada GET","Pesanannya mungkin sudah tersimpan","POST tidak bisa lewat load balancer"],1,"Mengulang bisa membuat pesanan ganda. Jika sambungannya belum pernah terbentuk, barulah aman."],
+["Satu GET selalu mematikan aplikasi yang menerimanya. Apa yang bisa terjadi dengan percobaan ulang?",["Kedua aplikasi mati bergantian","Aplikasi kedua memperbaiki jawabannya","Permintaan itu dihapus oleh database"],0,"Kode yang salah ada di semua aplikasi. Cadangan tidak melindungi dari bug."],
+["Apa langkah pertama aplikasi setelah menerima SIGTERM?",["Langsung keluar agar rilisnya cepat","Memutus koneksi database, lalu menutup pintu","Menjawab tidak siap, tetapi tetap melayani"],2,"Load balancer perlu waktu untuk berhenti mengirim permintaan."],
+["Mengapa aplikasi menunggu 6 detik sebelum menutup pintu?",["Agar semua log sempat ditulis ke disk","Agar Caddy sempat mengeluarkannya","Agar versi baru selesai diunduh"],1,"Caddy butuh dua pemeriksaan yang gagal, paling lama sekitar 5 detik."],
+["Permintaan terlama 15 detik dan masa tunggu 6 detik, tetapi stop_grace_period dibiarkan 10 detik. Apa akibatnya?",["Permintaan panjang bisa diputus paksa","Aplikasi tidak pernah berhenti","Caddy ikut dinyalakan ulang"],0,"Setelah 10 detik Docker mengirim SIGKILL, walaupun masih ada yang dikerjakan."],
+["Pada rilis bergantian, kapan server kedua diganti?",["Bersamaan dengan server pertama","Setelah server pertama terbukti sehat","Sebelum server pertama selesai diperiksa"],1,"Jika versi barunya rusak, server kedua masih melayani dengan versi lama."],
+["Mengapa perubahan tabel harus cocok untuk versi lama saat rilis bergantian?",["Database dimatikan selama rilis","Versi lama memakai salinan database sendiri","Versi lama dan baru berjalan bersamaan"],2,"Keduanya memakai satu database selama rilis berlangsung."],
+["Data keranjang ada di memori aplikasi, dan load balancer memakai sticky session. Aplikasi itu mati. Apa yang terjadi?",["Pengunjung dipindah, tetapi keranjangnya hilang","Keranjang ikut pindah ke aplikasi yang masih hidup","Pengunjung menunggu sampai aplikasinya hidup"],0,"Sticky session hanya menyembunyikan data lokal, tidak menyelamatkannya."],
+["Mengapa alamat IP kurang tepat untuk mengenali satu orang?",["Alamat IP selalu dienkripsi","Banyak orang bisa memakai satu alamat","Caddy tidak bisa membaca alamat IP"],1,"Satu kantor bisa keluar lewat satu alamat, dan HP berganti alamat saat berpindah jaringan."],
+["Kapan X-Forwarded-For boleh dipercaya?",["Selalu, karena browser yang mengisinya","Jika isinya satu alamat dan permintaannya lewat HTTPS","Jika ditulis server depanmu dan jalur langsung tertutup"],2,"Siapa pun bisa mengirim header itu dengan isi karangan. Karena itu aplikasi tidak boleh bisa dihubungi langsung, tanpa lewat server depan."],
+["HTTPS dibuka di Caddy. Apa syarat agar HTTP biasa ke app-2 masih wajar?",["Lewat jaringan yang benar-benar pribadi","Port aplikasinya diganti ke nomor yang tidak umum","Permintaannya hanya GET"],0,"Lewat internet, nama dan alamat pembeli bisa dibaca di tengah jalan."],
+["Tiga aplikasi, dan satu boleh mati. Berapa pemakaian paling tinggi tiap aplikasi saat puncak?",["Sekitar 33%","Sekitar 67%","Sekitar 95%"],1,"(3 - 1) / 3 = 67%. Beban yang ditinggalkan harus muat di dua lainnya."],
+["Setelah satu aplikasi mati, yang tersisa sangat sibuk lalu ikut dikeluarkan Caddy. Mengapa?",["Sertifikatnya habis masa berlakunya","Alamatnya berubah","Ia terlambat menjawab health check"],2,"Pemeriksaan ikut mengantre bersama pembeli. Sisa kapasitas mencegahnya."],
+["Setiap aplikasi memakai pool 10, dan PostgreSQL menerima 100. Mengapa 10 aplikasi bermasalah?",["Sebagian query ditolak PostgreSQL","Pool mengecil sendiri menjadi 1","PostgreSQL pindah ke server lain"],0,"Koneksinya habis: 10 x 10 sudah 100, padahal tiga disimpan untuk superuser dan ada tugas lain."],
+["Timer di aplikasi mengirim email setiap pagi. Aplikasinya kini dua. Apa perbaikannya?",["Memakai sticky session untuk email","Satu pemenang yang dicatat di database","Memperbesar pool koneksi"],1,"Primary key pada nama tugas dan tanggal membuat hanya satu aplikasi yang berhasil."],
+["Server app-1, tempat Caddy berjalan, mati. app-2 sehat. Apa yang dilihat pembeli?",["Toko tetap normal","Toko hanya lebih lambat","Toko tidak bisa dibuka"],2,"Semua permintaan masuk lewat Caddy, jadi server depan masih titik gagal."],
+["Mengapa jam menyala ulang otomatis app-1 dan app-2 dibedakan?",["Agar tidak mati bersamaan","Agar pembaruannya lebih kecil","Agar DNS lebih cepat berubah"],0,"Dua server hanya saling mencadangkan jika tidak mati pada saat yang sama."],
+["Satu aplikasi mati sejak tiga hari lalu dan tidak ada yang mengeluh. Apa yang kurang?",["Aplikasi ketiga","Alert untuk tiap aplikasi","Server yang lebih besar"],1,"Cadangan yang mati diam-diam baru terasa saat yang kedua ikut mati."],
+["Promo sudah dijadwalkan bulan depan. Mengapa toko belum butuh autoscaling?",["Autoscaling hanya untuk database","Autoscaling tidak bisa memakai health check","Aplikasi bisa ditambah sehari sebelumnya"],2,"Autoscaling berguna untuk beban yang sulit ditebak, dan membawa pekerjaan tambahan."],
+["Ulangan pelajaran 3: Apa arti status 502 dari server depan?",["Alamat yang diminta tidak ada","Aplikasi di belakangnya bermasalah","Pembeli mengirim isian yang salah"],1,"Server depan hidup, tetapi aplikasi di belakangnya tidak menjawab dengan benar. Kesalahan 5xx ada di sisi server."],
+["Ulangan pelajaran 18: Bagaimana cara kembali ke versi sebelumnya?",["Menjalankan image lama yang masih disimpan","Mengedit kode langsung di server","Membangun ulang image dengan nomor yang sama"],0,"Image bertanda versi tidak pernah ditimpa, jadi mundur cukup memakai nomor lama."],
+["Ulangan pelajaran 18: Apa yang tidak ikut mundur saat rollback?",["Kode aplikasi yang ada di dalam image","Nomor versi yang berjalan","Data yang sudah tersimpan di database"],2,"Rollback mengganti aplikasi, tidak menyentuh baris yang sudah tertulis."],
+["Ulangan pelajaran 25: p99 aplikasi A 100 ms dan B 900 ms. Bagaimana mencari p99 gabungannya?",["Rata-ratakan keduanya menjadi 500 ms","Gabungkan hitungannya dulu, baru cari p99","Ambil yang paling kecil"],1,"Jumlah dan sebaran permintaan tiap aplikasi berbeda, jadi p99 tidak bisa dirata-rata."]
+]
+</script>
+</section>
+
+<section id="sumber"><h2>Sumber dan lanjutan</h2>
+<p>Baca <a href="https://nginx.org/en/docs/http/load_balancing.html">nginx, HTTP load balancing</a>, lalu <a href="https://12factor.net/processes">Twelve-Factor App, Processes</a> dan <a href="https://12factor.net/disposability">Disposability</a>. Ketiganya pendek. Untuk health check lebih dalam: <a href="https://builder.aws.com/content/3Ev53O39izHCtWLzp4XU6t8PC1O/implementing-health-checks">AWS, Implementing health checks</a>. Semuanya berbahasa Inggris.</p>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+<nav class="pager" aria-label="Pindah pelajaran">
+<a href="26-index.html"><span>Sebelumnya</span>26. Index</a>
+<a href="28-menyimpan-file.html"><span>Berikutnya</span>28. Menyimpan file</a>
+</nav>
+</div>
+</article>
+</body>
+</html>

@@ -15,7 +15,7 @@ Aturan bertanda **[otomatis]** dijaga `just check`. Aturan lain diperiksa saat r
 ## Penamaan
 
 - Nama fungsi, variabel, dan class memakai bahasa Inggris, misalnya `setupQuiz`, `check_links`, `.warning`.
-- Nama folder dan berkas juga bahasa Inggris, misalnya `docs/lessons/` dan `tools/check.py`.
+- Nama folder dan berkas juga bahasa Inggris, misalnya `lessons/` dan `tools/check.py`.
 - Yang terlihat Murid tetap bahasa Indonesia: teks, nama halaman seperti `01-perintah-linux.html`, dan `id` bagian yang muncul di alamat, misalnya `#sumber`.
 - Istilah di teks mengikuti GLOSSARY.md, termasuk daftar _Avoid_.
 - Nama menjelaskan isinya. Satu huruf hanya untuk lingkup beberapa baris yang jelas artinya.
@@ -67,6 +67,12 @@ Ditulis sebagai JSON di dalam `<section id="kuis">`:
 - Soal menguji setiap hal penting, dan bisa dijawab hanya dengan membaca halamannya.
 - Letak jawaban benar bervariasi, dan penjelasannya menyebut alasan.
 
+## Kursus
+
+- Setiap kursus punya satu folder di `docs/`, dan halamannya tidak dipakai bersama kursus lain. Yang dipakai bersama hanya `docs/assets/`.
+- Daftar kursus di `docs/index.html` sesuai `tools/syllabus.json`. **[otomatis]**
+- Alamat yang sudah terbit tetap bisa dibuka. Halaman lama mengarahkan ke halaman barunya. **[otomatis]** untuk tujuan pengarah yang sudah ada.
+
 ## CSS
 
 - Warna yang berbeda antara mode terang dan gelap memakai variabel di `:root`. Nilai gelap ditulis di dua tempat, jadi ubah keduanya.
@@ -79,7 +85,7 @@ Ditulis sebagai JSON di dalam `<section id="kuis">`:
 - Satu fungsi per perilaku. Fungsi itu berhenti dengan tenang jika elemennya tidak ada di halaman.
 - Teks dari halaman atau kuis dimasukkan lewat `textContent`. `innerHTML` hanya untuk ikon yang ditulis di dalam skrip.
 - `docs/sw.js` hanya mengurus simpanan offline. Setiap perubahan di sana diuji saat online, tanpa internet, dan dengan internet lambat.
-- Catatan di perangkat Murid hanya mode warna, pelajaran terakhir, dan kecepatan suara. Jawaban, skor, centang, dan kecepatan Baca Cepat tidak disimpan.
+- Catatan di perangkat Murid hanya mode warna, pelajaran terakhir (satu per kursus dan satu untuk semua), dan kecepatan suara. Jawaban, skor, centang, dan kecepatan Baca Cepat tidak disimpan.
 - Halaman tetap bisa dibaca jika `localStorage` atau clipboard ditolak browser.
 
 ## Aplikasi
@@ -115,7 +121,7 @@ Ditulis sebagai JSON di dalam `<section id="kuis">`:
 
 ## Praktik
 
-- Satu folder mandiri per Praktik, `docs/practice/NN-nama/`, dengan arsip `NN-nama.tar.gz` di sebelahnya. Arsip dibuat dengan `just pack`, tidak dengan tangan. **[otomatis]** untuk arsip yang belum ada, berbeda dari foldernya, atau memuat alamat di luar foldernya.
+- Satu folder mandiri per Praktik, `docs/KURSUS/practice/NN-nama/`, dengan arsip `NN-nama.tar.gz` di sebelahnya. Arsip dibuat dengan `just pack`, tidak dengan tangan. **[otomatis]** untuk arsip yang belum ada, berbeda dari foldernya, atau memuat alamat di luar foldernya.
 - Perintah unduh selalu berbentuk seperti di README. `mkdir` di depannya gagal jika nama itu sudah ada, sehingga tidak ada yang diunduh atau ditimpa, dan `cd` tidak masuk ke folder lama. **[otomatis]**
 - Halaman menjelaskan apa yang dilakukan jika `mkdir` gagal atau unduhan terputus.
 

@@ -252,27 +252,44 @@
     });
   }
 
-  // Daftar pelajaran menautkan pelajaran yang terakhir dibuka. Hanya satu alamat yang diingat, di perangkat Murid.
+  // Daftar kursus menautkan pelajaran yang terakhir dibuka, dan daftar pelajaran menautkan yang terakhir di kursusnya.
+  // Yang diingat hanya alamatnya, satu per kursus dan satu untuk semua, di perangkat Murid.
   function setupLastLesson() {
     const path = (location.origin + location.pathname).slice(siteAddress.length + 1);
+    const course = path.includes('/') ? path.split('/')[0] : '';
     // Pelajaran yang tidak tampil di daftar tidak menggantikan catatan ini.
     if (document.body.matches('.unlisted')) return;
-    if (path.startsWith('lessons/')) {
-      try { localStorage.setItem('pelajaran-terakhir', path); } catch {}
+    if (path.startsWith(`${course}/lessons/`)) {
+      try {
+        localStorage.setItem('pelajaran-terakhir', path);
+        localStorage.setItem(`pelajaran-terakhir/${course}`, path);
+      } catch {}
       return;
     }
-    const list = document.querySelector('main ol');
+    const list = document.querySelector('main > ol, main > .courses');
     if (!list) return;
     const box = createElement('p', 'last-lesson');
-    const update = () => {
+    const update = async () => {
       let lastPath;
-      try { lastPath = localStorage.getItem('pelajaran-terakhir'); } catch {}
-      const listed = [...document.querySelectorAll('main li > a')].find(a => a.getAttribute('href') === lastPath);
+      try {
+        // Catatan dari sebelum ada beberapa kursus, saat semua pelajaran milik Sudut Dapur.
+        const oldPath = localStorage.getItem('pelajaran-terakhir');
+        if (oldPath?.startsWith('lessons/')) {
+          localStorage.setItem('pelajaran-terakhir', `sudut-dapur/${oldPath}`);
+          localStorage.setItem('pelajaran-terakhir/sudut-dapur', `sudut-dapur/${oldPath}`);
+        }
+        lastPath = localStorage.getItem(course ? `pelajaran-terakhir/${course}` : 'pelajaran-terakhir');
+      } catch {}
+      if (!lastPath) return;
+      const [folder, ...rest] = lastPath.split('/');
+      const lessonList = course ? document : await readPage(`${siteAddress}/${folder}/index.html`).catch(() => undefined);
+      const listed = [...lessonList?.querySelectorAll('main li > a') || []].find(a => a.getAttribute('href') === rest.join('/'));
       if (!listed) return;
-      const a = createElement('a', '', `Lanjutkan: ${listed.parentElement.id.slice(1)}. ${listed.textContent}`);
-      a.href = lastPath;
+      const courseTitle = course ? '' : `${lessonList.querySelector('h1').textContent}, `;
+      const a = createElement('a', '', `Lanjutkan: ${courseTitle}${listed.parentElement.id.slice(1)}. ${listed.textContent}`);
+      a.href = `${siteAddress}/${lastPath}`;
       box.replaceChildren(a);
-      document.querySelector('main h2').before(box);
+      (document.querySelector('main h2') || list).before(box);
     };
     update();
     // Tombol kembali bisa menampilkan halaman lama tanpa memuatnya ulang.
@@ -358,15 +375,20 @@
   }
 
   async function readAllPages() {
-    const list = await readPage(siteAddress + '/index.html');
+    const courseList = await readPage(siteAddress + '/index.html');
+    const pages = await Promise.all([...courseList.querySelectorAll('.courses a')].map(async course => {
+      const listAddress = `${siteAddress}/${course.getAttribute('href')}`, list = await readPage(listAddress);
+      // Pelajaran yang tidak tampil di daftar ditautkan di <head>.
+      return [...list.querySelectorAll('main li > a'), ...list.querySelectorAll('link[rel=help]')]
+        .map(a => ({ a, courseTitle: course.textContent, address: new URL(a.getAttribute('href'), listAddress).href }));
+    }));
     const found = [];
     let missing = 0;
-    // Pelajaran yang tidak tampil di daftar ditautkan di <head>.
-    await Promise.all([...list.querySelectorAll('main li > a'), ...list.querySelectorAll('link[rel=help]')].map(async (a, order) => {
-      const row = a.closest('li'), address = `${siteAddress}/${a.getAttribute('href')}`;
+    await Promise.all(pages.flat().map(async ({ a, courseTitle, address }, order) => {
+      const row = a.closest('li');
       const pageTitle = row ? a.textContent : a.title;
       const label = !row ? 'Cerita Tambahan:' : `${row.id.startsWith('l') ? 'Lembar Ringkasan' : 'Pelajaran'} ${row.id.slice(1)}.`;
-      const page = `${label} ${pageTitle}`;
+      const page = `${courseTitle} · ${label} ${pageTitle}`;
       const description = row?.querySelector('div')?.textContent || '';
       try {
         const sections = splitIntoSections(await readPage(address));

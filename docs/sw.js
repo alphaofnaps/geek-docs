@@ -1,7 +1,8 @@
 // Penyimpan halaman untuk dibaca tanpa internet. Letaknya di folder teratas agar menjangkau semua halaman.
 // Cara mencabutnya jika bermasalah ada di README.md.
 const CACHE_NAME = 'geek-docs';
-const LESSON_LIST = 'index.html';
+const COURSE_LIST = 'index.html';
+const FIRST_COURSE = 'sudut-dapur/';  // pemilik semua alamat lama, sebelum ada beberapa kursus
 const SYNC_TIME = 'sync-time';  // bukan halaman, hanya catatan kapan simpanan terakhir diperiksa
 const SYNC_INTERVAL = 24 * 60 * 60 * 1000;
 const NETWORK_WAIT = 3000;
@@ -10,7 +11,13 @@ const SLOW_NETWORK_PAUSE = 30000;
 const addressOf = path => new URL(path, registration.scope).href;
 
 addEventListener('install', () => skipWaiting());
-addEventListener('activate', event => event.waitUntil(clients.claim()));
+// Versi baru memeriksa ulang simpanan dari awal, karena susunan halamannya bisa berubah.
+addEventListener('activate', event => event.waitUntil((async () => {
+  const cache = await caches.open(CACHE_NAME);
+  await cache.delete(addressOf(SYNC_TIME));
+  await cache.delete(addressOf(COURSE_LIST));
+  await clients.claim();
+})()));
 
 // Halaman mengirim pesan ini setiap kali selesai dimuat.
 let runningSync;
@@ -23,9 +30,11 @@ addEventListener('message', event => {
 addEventListener('fetch', event => {
   const { method, url } = event.request;
   if (method !== 'GET' || !url.startsWith(registration.scope)) return;
-  const path = new URL(url).pathname.slice(new URL(registration.scope).pathname.length) || LESSON_LIST;
+  const path = new URL(url).pathname.slice(new URL(registration.scope).pathname.length).replace(/(^|\/)$/, '$1index.html');
+  // Alamat lama diarahkan di sini juga, agar tetap bisa dibuka tanpa internet.
+  if (/^(lessons|sheets)\/.+\.html$/.test(path)) return event.respondWith(Response.redirect(addressOf(FIRST_COURSE + path)));
   // Arsip Praktik dan berkas lain tetap diurus browser.
-  if (!/^(index\.html|manifest\.webmanifest|(lessons|sheets|assets)\/.+)$/.test(path)) return;
+  if (!/^(index\.html|manifest\.webmanifest|assets\/.+|[^/]+\/(index\.html|(lessons|sheets)\/.+))$/.test(path)) return;
   event.respondWith(networkFirst(event, addressOf(path)));
 });
 
@@ -63,26 +72,34 @@ function notSavedPage() {
 <body>
 <main>
 <h1>Halaman belum tersimpan</h1>
-<p>Kamu sedang tanpa internet, dan halaman ini belum tersimpan di perangkatmu. Sambungkan internet lalu muat ulang, atau buka <a href="${addressOf(LESSON_LIST)}">daftar pelajaran</a>.</p>
+<p>Kamu sedang tanpa internet, dan halaman ini belum tersimpan di perangkatmu. Sambungkan internet lalu muat ulang, atau buka <a href="${addressOf(COURSE_LIST)}">daftar kursus</a>.</p>
 </main>
 </body>
 </html>`, { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
 }
 
-// Menyimpan semua halaman yang ditautkan daftar pelajaran, paling sering sekali sehari.
+// Menyimpan semua halaman yang ditautkan daftar kursus dan daftar pelajaran tiap kursus, paling sering sekali sehari.
 async function syncIfDue() {
   const cache = await caches.open(CACHE_NAME);
   const lastSync = await cache.match(addressOf(SYNC_TIME));
   if (lastSync && Date.now() - Number(await lastSync.text()) < SYNC_INTERVAL) return;
 
-  const list = await fetch(addressOf(LESSON_LIST), { cache: 'no-cache' });
-  if (!list.ok) return;
-  const html = await list.clone().text();
-  const linked = [...html.matchAll(/(?:href|src)="([^"#:]+)/g)].map(match => addressOf(match[1]));
-  await cache.put(addressOf(LESSON_LIST), list);
+  const lists = [addressOf(COURSE_LIST)], linked = new Set();
+  // Daftar kursus menambahkan daftar pelajaran tiap kursus ke antrean ini.
+  for (const address of lists) {
+    const list = await fetch(address, { cache: 'no-cache' });
+    if (!list.ok) return;
+    const html = await list.clone().text();
+    await cache.put(address, list);
+    for (const match of html.matchAll(/(?:href|src)="([^"#:]+)/g)) {
+      const link = new URL(match[1], address).href;
+      if (!link.endsWith('/index.html')) linked.add(link);
+      else if (!lists.includes(link)) lists.push(link);
+    }
+  }
 
-  const waiting = [...new Set(linked)].filter(address => address !== addressOf(LESSON_LIST));
-  const wanted = new Set([...waiting, addressOf(LESSON_LIST), addressOf(SYNC_TIME)]);
+  const waiting = [...linked];
+  const wanted = new Set([...waiting, ...lists, addressOf(SYNC_TIME)]);
   let complete = true;
   const saveNext = async () => {
     while (waiting.length) {

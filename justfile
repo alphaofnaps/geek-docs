@@ -16,7 +16,7 @@ open port=default_port:
 check:
     python3 tools/check.py
 
-# Buat ulang arsip unduhan Praktik setelah isi docs/practice/ berubah
+# Buat ulang arsip unduhan Praktik setelah isi folder practice/ sebuah kursus berubah
 pack:
     python3 tools/pack.py
 

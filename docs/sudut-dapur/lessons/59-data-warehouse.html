@@ -1,0 +1,739 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>59. Data warehouse: satu tempat untuk angka dari banyak sistem</title>
+<link rel="stylesheet" href="../../assets/site.css">
+<script src="../../assets/site.js"></script>
+</head>
+<body>
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Cerita Tambahan · Pelajaran 59 · Peran Utama: System Analyst</div>
+<h1>Data warehouse: satu tempat untuk angka dari banyak sistem</h1>
+<p class="meta">Buka lagi bila perlu: <a href="07-sql-dasar-dengan-postgresql.html">7. SQL dasar dengan PostgreSQL</a>, <a href="45-replica.html">45. Replica</a></p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="kasus"><h2>Kasus</h2>
+<p>Tahun ke-7, beberapa bulan setelah promo besar. Setiap Senin sore Bu Ratna memimpin rapat mingguan, dan setiap Senin Sari menghabiskan delapan jam untuk satu halaman laporan. Penjualan diambil dari database toko, biaya iklan dari dua platform iklan, dan stok dari layanan gudang. Semuanya ditempel ke satu spreadsheet. Senin ini Bu Ratna bertanya, "Anggaran iklan pisau kita naikkan minggu lalu. Hasilnya bagaimana?" Pemasaran menjawab dengan omzet Rp570 juta. Keuangan punya angka Rp556 juta untuk minggu yang sama. Rapat habis untuk membahas angka siapa yang benar.</p>
+<ul class="talk">
+<li><b>Dimas</b><span>Sewa data warehouse terkelola. Kirim semua data ke sana, selesai.</span></li>
+<li><b>Sari</b><span>Sebelum memindahkan data: apa yang kita sebut omzet?</span></li>
+<li><b>Bu Ratna</b><span>Berapa biayanya?</span></li>
+<li><b>Bayu</b><span>Kalau pengisian data gagal semalam, angka apa yang tampil hari Senin?</span></li>
+</ul>
+<p>Delapan jam itu habis di sini:</p>
+<div class="scroll"><table>
+<tr><th>Pekerjaan setiap Senin</th><th>Lama</th></tr>
+<tr><td>Mengekspor penjualan dan stok</td><td>2 jam</td></tr>
+<tr><td>Mengunduh dan merapikan dua file iklan</td><td>2 jam</td></tr>
+<tr><td>Menyamakan nama kategori di ketiganya</td><td>1,5 jam</td></tr>
+<tr><td>Mencari sebab angkanya tidak cocok</td><td>2,5 jam</td></tr>
+</table></div>
+<p class="note"><b>Asal angka</b>: jam kerja dan biaya di halaman ini adalah estimasi cerita. Omzet, jumlah baris, dan lama query dihitung sungguhan dari data latihan toko ramai, sekitar seperdua puluh toko nasional. Data iklan, isi rak gudang (termasuk produk pisau yang kosong), dan tanggal pembatalan dibuat khusus untuk pelajaran ini. Uji berjalan di satu laptop yang juga dipakai pekerjaan lain, PostgreSQL 17 dengan 2 CPU dan memori 1 GB per server.</p>
+</section>
+
+<section id="pilihan"><h2>Pilihan yang tersedia</h2>
+<p>Ini yang biasa dilakukan tim saat laporan harus menggabungkan beberapa sistem, diurutkan kira-kira dari yang paling sedikit menambah biaya dan pekerjaan. Baris hijau adalah pilihan ideal untuk kasus ini.</p>
+<div class="scroll"><table>
+<tr><th>Pilihan</th><th>Alasan dipilih</th><th>Konsekuensi</th><th>Di kasus ini</th></tr>
+<tr><td><b>Spreadsheet gabungan</b></td><td>Semua orang bisa memakainya hari ini, dan mudah diubah</td><td>Disalin tangan setiap minggu. Rumus bisa rusak diam-diam, dan tidak ada yang mencatat angka mana yang berubah.</td><td>Yang dipakai sekarang. Tetap cocok untuk pertanyaan sekali pakai.</td></tr>
+<tr><td><b>Query ke replica</b></td><td>Sudah ada, tanpa biaya baru, dan angkanya hampir seketika</td><td>Hanya berisi data yang ada di server itu. Tidak bisa ditulisi, jadi tidak ada tempat untuk ringkasan, riwayat, atau data iklan.</td><td>Cukup untuk laporan penjualan saja</td></tr>
+<tr class="ideal"><td><b>Tabel ringkasan terjadwal di database laporan PostgreSQL yang terpisah dan bisa ditulis</b></td><td>Alat yang sudah dikuasai tim. Tiga sumber bertemu di satu tempat, dan rapat membaca hasil yang sudah jadi.</td><td>Program pengisi, pemeriksaan, dan satu server kecil yang harus dirawat. Angkanya sampai kemarin.</td><td><b>Pilihan ideal</b>. Bukan replica, karena replica hanya bisa dibaca.</td></tr>
+<tr><td><b>Data warehouse terkelola</b></td><td>Penyimpanan kolom yang cepat untuk data sangat besar, tanpa server yang dirawat</td><td>Data keluar ke penyedia lain, tagihan mengikuti pemakaian, dan program pengisinya tetap dibuat sendiri</td><td>Belum perlu. Datanya masih muat di satu server kecil.</td></tr>
+<tr><td><b>Data lake</b></td><td>Menyimpan file mentah apa pun dengan murah: log, gambar, JSON</td><td>Bentuk dan arti data baru dipikirkan saat dibaca. Tanpa aturan, isinya menjadi tumpukan yang tidak dipahami siapa pun.</td><td>Terlalu jauh. Tidak ada pertanyaan yang membutuhkannya.</td></tr>
+</table></div>
+<p>Untuk memilih, ajukan empat pertanyaan secara berurutan:</p>
+<ol>
+<li><b>Apakah semua orang sepakat tentang arti angkanya?</b> Jika belum, selesaikan itu dulu. Tidak ada database yang bisa memutuskannya.</li>
+<li><b>Apakah semua datanya sudah ada di satu server database?</b> Jika ya, replica atau tabel ringkasan biasanya cukup.</li>
+<li><b>Apakah laporannya diulang secara rutin?</b> Jika ya, pengisiannya layak dibuat otomatis.</li>
+<li><b>Apakah PostgreSQL sudah terbukti terlalu lambat untuk jumlah datanya?</b> Jika ya, barulah mesin khusus analisis sepadan.</li>
+</ol>
+<p class="note"><b>Data warehouse</b>: database yang mengumpulkan data dari beberapa sistem dan menyusunnya untuk dianalisis. Yang membuatnya warehouse adalah susunan dan tugasnya, bukan mereknya. Database laporan di baris hijau adalah data warehouse kecil. Jangan tertukar dengan gudang barang, yang di kode toko juga bernama <code>warehouse</code>. Karena itu database ini diberi nama <code>toko_report</code>.</p>
+</section>
+
+<section id="coba"><h2>Coba yang termurah dulu</h2>
+<h3 id="c-definisi">Menyepakati arti omzet</h3>
+<p>Sari meminta query kedua tim, lalu menjalankannya untuk minggu yang sama, Senin 18 sampai Minggu 24 November. Dua baris di tengah memperbaiki cara Pemasaran satu langkah demi satu langkah:</p>
+<div class="scroll"><table>
+<tr><th>Cara menghitung</th><th>Pesanan</th><th>Omzet</th></tr>
+<tr><td>Pemasaran: semua pesanan, hari menurut UTC</td><td>3.432</td><td>Rp570.004.000</td></tr>
+<tr><td>Semua pesanan, hari menurut WIB</td><td>3.479</td><td>Rp578.477.000</td></tr>
+<tr><td><b>Tanpa yang batal, menurut tanggal pesan WIB</b></td><td><b>3.351</b></td><td><b>Rp556.780.000</b></td></tr>
+<tr><td>Keuangan: menurut tanggal uang diterima, COD setelah selesai</td><td>3.354</td><td>Rp556.339.000</td></tr>
+</table></div>
+<p>Tidak ada yang salah hitung. Keempatnya menjawab pertanyaan yang berbeda. Pemasaran ingin tahu minat pembeli, sedangkan Keuangan ingin tahu uang yang masuk. Masalahnya, keempatnya disebut "omzet". Perhatikan juga dua baris terakhir: selisihnya hanya Rp441 ribu, tetapi pesanan di dalamnya tidak sama. Angka yang mirip belum tentu berarti hal yang sama.</p>
+<h3 id="c-replica">Menghitung semuanya di replica</h3>
+<p>Dimas mencoba jalan pintas: menyimpan hasil laporan langsung di <code>db-2</code>, replica dari <a href="45-replica.html">pelajaran 45</a>. Keduanya ditolak:</p>
+<pre>toko=# CREATE TABLE weekly_report (week date);
+ERROR:  cannot execute CREATE TABLE in a
+        read-only transaction
+
+toko=# SELECT * FROM toko_gudang.reporting.on_hand;
+ERROR:  cross-database references are not implemented:
+        "toko_gudang.reporting.on_hand"</pre>
+<p>Yang pertama sudah diduga: replica hanya bisa dibaca. Yang kedua sering mengejutkan. Database Gudang memang ikut tersalin ke <code>db-2</code>, karena ia berada di server yang sama. Namun, satu koneksi PostgreSQL hanya bisa membaca satu database.</p>
+<p class="note"><b><code>postgres_fdw</code></b>: extension yang membuat tabel di database lain bisa dibaca seperti tabel sendiri. Ia menyelesaikan yang kedua, tetapi tidak membawa data iklan, riwayat, atau tempat menulis.</p>
+<h3 id="c-hasil">Hasilnya: separuh jalan</h3>
+<p>Kesepakatan definisi menghapus perdebatan dan pencarian selisih. Dengan query yang disimpan dan satu template, pekerjaan Senin turun dari delapan menjadi sekitar empat jam. Tanpa biaya sama sekali, dan bagian ini <b>tetap dibutuhkan apa pun pilihan berikutnya</b>. Yang tersisa adalah menyalin dan merapikan dengan tangan, setiap minggu, dan itu pekerjaan yang bisa dijadwalkan.</p>
+<div class="quote"><b>Sari <span>System Analyst</span></b>Kalau kita langsung menyewa alatnya, kita hanya akan bertengkar lebih cepat. Dua angka omzet yang salah paham akan tetap ada, sekarang di grafik yang bagus.</div>
+</section>
+
+<section id="konsep"><h2>Konsep: data warehouse</h2>
+<p>Bayangkan setiap kasir, bagian iklan, dan gudang punya buku catatan sendiri, dengan cara menulis masing-masing. Setiap malam seorang juru catat menyalin yang berubah ke satu buku besar, memakai istilah yang sama, lalu mencocokkan jumlahnya. Rapat hanya membuka buku besar itu. Buku besarnya adalah data warehouse, dan juru catatnya adalah program yang kita buat di sini.</p>
+<pre>toko (db-2) ------+
+gudang (db-2) ----+--&gt; staging --&gt; mart --&gt; laporan
+file iklan -------+    (mentah)   (rapi)    mingguan
+                       |___ database toko_report ___|</pre>
+
+<h3 id="k-pertanyaan">Mulai dari pertanyaan, bukan dari data</h3>
+<p>Godaan terbesar adalah menyalin semua tabel karena "nanti pasti berguna". Akibatnya ada puluhan tabel yang harus dirawat, dan tidak ada yang tahu mana yang dipakai. Sari mulai dari keputusan yang diambil di rapat:</p>
+<div class="scroll"><table>
+<tr><th>Keputusan di rapat Senin</th><th>Angka yang dibutuhkan</th><th>Sumber</th></tr>
+<tr><td>Anggaran iklan kategori mana yang diubah?</td><td>Omzet dan biaya iklan per minggu dan kategori</td><td>Toko, dua platform iklan</td></tr>
+<tr><td>Barang apa yang harus segera dipesan?</td><td>Stok akhir minggu dan jumlah produk yang kosong</td><td>Gudang</td></tr>
+</table></div>
+<p>Data yang tidak mendukung satu keputusan pun tidak dimuat dulu. Menambah sumber baru nanti lebih murah daripada merawat sumber yang tidak dibaca.</p>
+
+<h3 id="k-beban">Beban transaksi dibanding analisis</h3>
+<p>Database toko dan database laporan menyimpan pesanan yang sama, tetapi pekerjaannya hampir berlawanan. Beban pertama disebut <b>OLTP</b> (online transaction processing), yang kedua <b>OLAP</b> (online analytical processing).</p>
+<div class="scroll"><table>
+<tr><th></th><th>Transaksi (OLTP)</th><th>Analisis (OLAP)</th></tr>
+<tr><td>Pertanyaan khas</td><td>"Tampilkan pesanan 200000"</td><td>"Berapa omzet per kategori?"</td></tr>
+<tr><td>Yang dibaca</td><td>Beberapa baris, semua kolomnya</td><td>Banyak baris, beberapa kolom</td></tr>
+<tr><td>Yang ditulis</td><td>Baris kecil, terus-menerus</td><td>Banyak baris sekaligus, terjadwal</td></tr>
+<tr><td>Pemakai</td><td>Ribuan pembeli bersamaan</td><td>Beberapa orang</td></tr>
+<tr><td>Data yang dibutuhkan</td><td>Keadaan sekarang</td><td>Riwayat bertahun-tahun</td></tr>
+<tr><td>Susunan tabel</td><td>Tanpa pengulangan, agar perubahan aman</td><td>Sedikit join, agar mudah dibaca</td></tr>
+</table></div>
+<p>Kami menjalankan satu contoh dari setiap jenis pada tabel penjualan yang sama, berisi 474.715 baris. Mencari satu pesanan membaca 7 halaman data dan selesai dalam 0,03 ms. Menjumlahkan semua omzet membaca 3.597 halaman, seluruh tabel, dan butuh 53 ms. Index menolong yang pertama, tetapi tidak yang kedua, karena semua baris memang dibutuhkan.</p>
+<p>Jika keduanya berada di satu server, mereka berebut CPU, seperti di awal pelajaran 45. Itu alasan pertama memisahkannya. Alasan kedua: susunan tabel yang baik untuk satu beban tidak baik untuk yang lain.</p>
+<p class="note"><b>Halaman data</b> (page): potongan 8 KB, satuan terkecil yang dibaca PostgreSQL. Ini berbeda dari halaman web.</p>
+
+<h3 id="k-kolom">Penyimpanan baris dibanding kolom</h3>
+<p>PostgreSQL menyimpan data <b>per baris</b>: semua kolom satu pesanan berdampingan di disk. Database analisis biasanya menyimpan <b>per kolom</b>: semua omzet berdampingan, lalu semua kategori, dan seterusnya.</p>
+<pre>per baris:  [101, Pisau, 150000] [102, Alat masak, 85000]
+per kolom:  [101, 102] [Pisau, Alat masak] [150000, 85000]</pre>
+<p>Akibatnya terasa saat menjumlahkan satu kolom. Penyimpanan baris harus membaca nama, kategori, dan alamat halaman produk hanya untuk sampai ke angka omzet. Penyimpanan kolom membaca kolom omzet saja. Isi satu kolom juga mirip-mirip, sehingga mudah dipadatkan.</p>
+<p>Kami membuat satu tabel lebar berisi 4,7 juta baris dan sembilan kolom, lalu menyimpannya dengan dua cara: di PostgreSQL, dan di file <b>Parquet</b> (format file kolom) yang dibaca dengan DuckDB. Keduanya memakai dua proses:</p>
+<div class="scroll"><table>
+<tr><th></th><th>PostgreSQL, per baris</th><th>Parquet dan DuckDB, per kolom</th></tr>
+<tr><td>Ukuran data</td><td>605 MB, ditambah index 143 MB</td><td>53 MB</td></tr>
+<tr><td>Yang dibaca untuk <code>sum(revenue)</code></td><td>Seluruh 605 MB</td><td>Kolom <code>revenue</code>, 5,8 MB</td></tr>
+<tr><td>Lama <code>sum(revenue)</code></td><td>205-255 ms</td><td>14-20 ms</td></tr>
+<tr><td>Lama mengambil satu pesanan utuh</td><td>0,1-0,5 ms</td><td>7-9 ms</td></tr>
+</table></div>
+<p>Untuk menjumlahkan, penyimpanan kolom sekitar 15 kali lebih cepat. Untuk mengambil satu pesanan, ia belasan sampai puluhan kali lebih lambat, karena potongan setiap kolom harus dikumpulkan kembali. Mengubah satu baris juga lebih mahal. Jadi penyimpanan kolom cocok untuk laporan, dan tidak cocok untuk checkout.</p>
+<p>Perhatikan juga angka PostgreSQL-nya: seperempat detik untuk hampir lima juta baris. Itulah alasan toko belum membutuhkan mesin kolom. Data per kolom baru menjadi penentu saat jumlahnya ratusan juta baris atau lebih.</p>
+
+<h3 id="k-definisi">Definisi angka yang disepakati</h3>
+<p>Hasil percobaan pertama tadi ditulis menjadi satu dokumen, dan setiap angka mendapat satu pemilik. Pemilik adalah orang yang memutuskan saat ada kasus baru, bukan orang yang menulis query-nya.</p>
+<div class="scroll"><table>
+<tr><th>Nama</th><th>Arti</th><th>Tidak termasuk</th><th>Pemilik</th></tr>
+<tr><td><b>Omzet</b></td><td>Jumlah x harga saat dibeli, dari pesanan yang tidak batal, menurut <b>tanggal pesan WIB</b>. PPN termasuk, karena itulah harga yang dibayar.</td><td>Ongkir, pesanan yang belum dibayar kecuali COD yang sudah dikirim</td><td>Keuangan</td></tr>
+<tr><td><b>Uang diterima</b></td><td>Pembayaran yang masuk, menurut tanggal uangnya masuk</td><td>COD yang belum disetor</td><td>Keuangan</td></tr>
+<tr><td><b>Biaya iklan</b></td><td>Biaya yang ditagih platform, menurut tanggal tayang</td><td>Gaji dan biaya desain</td><td>Pemasaran</td></tr>
+<tr><td><b>Produk kosong</b></td><td>Produk dengan isi rak 0 di semua gudang pada akhir hari</td><td>Barang di jalan</td><td>Gudang</td></tr>
+<tr><td><b>Minggu</b></td><td>Senin sampai Minggu, WIB</td><td></td><td>Sari</td></tr>
+</table></div>
+<p>Empat hal selalu perlu ditanyakan untuk setiap angka: <b>apa yang dihitung, apa yang dikecualikan, menurut tanggal apa, dan di zona waktu mana</b>. Pertanyaan ketiga paling sering terlupa. Pesanan hari Minggu yang batal hari Selasa mengurangi omzet hari Minggu, jadi angka minggu lalu masih bisa berubah. Itu harus tertulis, agar tidak dianggap kesalahan.</p>
+<p>Definisi tidak boleh hanya tinggal di dokumen. Ia ditulis sekali di kode pengisi, dan semua laporan membaca hasilnya. Jika setiap laporan menghitung omzet sendiri, dalam setahun ada empat omzet lagi. Dua angka yang berbeda juga harus bernama berbeda: "omzet" dan "uang diterima", bukan "omzet versi Keuangan".</p>
+<div class="quote"><b>Bu Ratna <span>Pemilik</span></b>Saya tidak perlu angka yang sempurna. Saya perlu angka yang artinya sama dengan minggu lalu.</div>
+
+<h3 id="k-rincian">Tingkat rincian: satu baris mewakili apa?</h3>
+<p><b>Tingkat rincian</b> (grain) adalah jawaban untuk satu pertanyaan: satu baris di tabel ini mewakili apa? Tetapkan lebih dulu, sebelum memilih kolom apa pun, dan tulis sebagai satu kalimat:</p>
+<ul>
+<li><b>Penjualan:</b> satu produk dalam satu pesanan yang tidak batal.</li>
+<li><b>Biaya iklan:</b> satu kampanye dalam satu hari.</li>
+<li><b>Stok:</b> satu produk pada akhir satu hari, jumlah semua gudang.</li>
+</ul>
+<p>Pilih rincian yang paling halus selama ukurannya masih wajar. Penjualan per hari dan kategori bisa dihitung dari baris per produk, tetapi tidak sebaliknya. Saat Bu Ratna bertanya "produk mana?", ringkasan per kategori tidak punya jawabannya.</p>
+<p>Rincian juga menentukan apa yang <b>tidak boleh</b> ditaruh di sana. Diskon berlaku untuk satu pesanan, bukan satu produk. Jika ditulis di setiap baris, pesanan berisi tiga produk menghitung diskonnya tiga kali. Bagi diskonnya ke setiap produk dengan aturan yang disepakati, atau simpan di tabel lain dengan satu baris per pesanan. Data latihan tidak punya diskon, jadi masalah ini tidak terlihat di sini.</p>
+
+<h3 id="k-fakta">Tabel fakta dan dimensi</h3>
+<p>Tabel di data warehouse dibagi dua. <b>Tabel fakta</b> menyimpan kejadian atau pengukuran: penjualan, biaya, isi rak. Isinya angka yang dijumlahkan dan kunci ke tabel lain, dan barisnya terus bertambah. <b>Tabel dimensi</b> menjelaskan bendanya: produk, kampanye, tanggal. Isinya kata yang dipakai untuk menyaring dan mengelompokkan, dan barisnya sedikit.</p>
+<p>Cara cepat membedakannya: kata sesudah "berapa" ada di fakta, kata sesudah "per" ada di dimensi. "Berapa <b>omzet</b> per <b>kategori</b> per <b>minggu</b>?"</p>
+<p>Ini tabel fakta penjualan. Kalimat rinciannya ditulis sebagai komentar, tepat di atasnya:</p>
+<pre>-- satu baris = satu produk dalam satu pesanan yang tidak batal
+CREATE TABLE mart.fact_sales (
+  order_id    bigint  NOT NULL,
+  product_key integer NOT NULL REFERENCES mart.dim_product,
+  day         date    NOT NULL REFERENCES mart.dim_date,
+  quantity    integer NOT NULL,
+  revenue     bigint  NOT NULL,
+  PRIMARY KEY (order_id, product_key)
+);</pre>
+<p><code>PRIMARY KEY</code>-nya sama dengan kalimat rincian itu. Jadi database sendiri yang menolak baris ganda. Nomor pesanan ikut disimpan walaupun tidak punya tabel dimensi, karena dibutuhkan untuk mencocokkan ke toko.</p>
+<p>Tidak semua angka boleh dijumlahkan ke semua arah:</p>
+<div class="scroll"><table>
+<tr><th>Angka</th><th>Boleh dijumlahkan?</th><th>Kalau salah</th></tr>
+<tr><td>Omzet, biaya, klik</td><td>Ke semua arah</td><td></td></tr>
+<tr><td>Stok akhir hari</td><td>Antarproduk boleh, <b>antarhari tidak</b></td><td>Stok pisau seminggu terjumlah menjadi 661.749, padahal di rak hanya 92.228</td></tr>
+<tr><td>Persentase dan rata-rata</td><td>Tidak pernah</td><td>Rata-rata persen harian iklan pisau 19,9%, sedangkan persen dari jumlahnya 19,5%</td></tr>
+</table></div>
+<p>Untuk stok, ambil hari terakhir di minggu itu. Untuk persentase, simpan kedua angka pembentuknya, jumlahkan masing-masing, lalu bagi paling akhir.</p>
+
+<h3 id="k-bintang">Star schema: fakta di tengah, dimensi di sekelilingnya</h3>
+<p>Jika digambar, satu tabel fakta dikelilingi dimensinya seperti bintang. Itulah <b>star schema</b>:</p>
+<pre>     dim_date          dim_product
+        |                   |
+        +--- fact_sales ----+
+        |                   |
+        +--- fact_stock ----+
+        |
+        +--- fact_ad_cost --- dim_campaign</pre>
+<p>Tiga bintang ini memakai dimensi yang sama. Tanggal di penjualan berarti sama dengan tanggal di iklan, dan <b>kategori</b> di produk ditulis persis sama dengan kategori di kampanye. Dimensi yang dipakai bersama seperti itu yang membuat tiga sumber bisa dibandingkan.</p>
+<pre>CREATE TABLE mart.dim_date (
+  day        date PRIMARY KEY,
+  week_start date NOT NULL,        -- hari Senin
+  month      date NOT NULL,
+  is_promo   boolean NOT NULL DEFAULT false
+);
+CREATE TABLE mart.dim_product (
+  product_key integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  product_id  integer NOT NULL,    -- nomor produk di toko
+  name        text NOT NULL,
+  category    text NOT NULL,
+  valid_from  date NOT NULL,
+  valid_to    date NOT NULL DEFAULT 'infinity',
+  UNIQUE (product_id, valid_to)
+);
+CREATE TABLE mart.dim_campaign (
+  campaign_key integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  platform     text NOT NULL,
+  campaign     text NOT NULL,
+  category     text NOT NULL DEFAULT 'Belum dipetakan',
+  UNIQUE (platform, campaign)
+);</pre>
+<ul>
+<li><b>Kategori ditulis langsung di <code>dim_product</code></b>, berulang di ribuan baris. Di <a href="11-merancang-tabel.html">pelajaran 11</a> pengulangan dihindari, karena satu perubahan harus ditulis di banyak tempat. Di sini hanya program malam yang menulis, dan pembaca menghemat satu join.</li>
+<li><b><code>product_key</code> dibuat sendiri</b>, terpisah dari nomor produk toko. Kunci seperti ini disebut <b>surrogate key</b>. Gunanya terlihat di bagian "Riwayat perubahan dimensi".</li>
+<li><b><code>dim_date</code> terisi dari awal</b>, satu baris per hari. Awal minggu dan hari promo cukup ditetapkan sekali, bukan di setiap laporan.</li>
+<li><b>Kampanye dipetakan ke kategori oleh orang.</b> Platform iklan tidak tahu kategori toko. Yang belum dipetakan diberi tulisan "Belum dipetakan", sehingga biayanya tetap terhitung dan terlihat, bukan hilang.</li>
+</ul>
+<p class="note"><b>Snowflake schema</b>: kategori dipisahkan lagi menjadi tabel sendiri yang ditunjuk <code>dim_product</code>. Lebih hemat tempat, tetapi setiap laporan butuh join tambahan. Mulailah dari star schema.</p>
+
+<h3 id="k-gabung">Menggabungkan dua fakta tanpa membengkak</h3>
+<p>Cara yang terlihat wajar untuk membandingkan omzet dan iklan adalah menggabungkan kedua tabel fakta menurut hari dan kategori. Kami mencobanya untuk kategori Pisau:</p>
+<pre>SELECT sum(f.revenue) AS revenue, sum(a.cost) AS ad_cost
+FROM mart.fact_sales f
+JOIN mart.dim_product p  USING (product_key)
+JOIN mart.dim_campaign c USING (category)
+JOIN mart.fact_ad_cost a ON a.day = f.day
+  AND a.campaign_key = c.campaign_key
+WHERE f.day BETWEEN '2030-11-18' AND '2030-11-24'
+  AND category = 'Pisau';
+
+  revenue  |  ad_cost
+-----------+------------
+ 243296000 | 4636152400</pre>
+<p>Omzetnya menjadi dua kali lipat, dan biaya iklannya Rp4,6 miliar. Yang benar Rp121.648.000 dan Rp23.763.900. Ini hitungan yang membengkak dari <a href="07-sql-dasar-dengan-postgresql.html#k-bengkak">pelajaran 7</a>: setiap penjualan bertemu kedua kampanye pisau, dan setiap biaya iklan bertemu semua penjualan hari itu. Tidak ada pesan error.</p>
+<p>Aturannya: <b>jumlahkan setiap fakta sendiri-sendiri sampai rinciannya sama, baru gabungkan</b>. Setelah dijumlahkan, setiap sisi hanya punya satu baris per minggu dan kategori:</p>
+<pre>WITH sales AS (
+  SELECT t.week_start, p.category, sum(f.revenue) AS revenue
+  FROM mart.fact_sales f
+  JOIN mart.dim_product p USING (product_key)
+  JOIN mart.dim_date t    USING (day)
+  GROUP BY 1, 2
+), ads AS (
+  SELECT t.week_start, c.category, sum(f.cost) AS ad_cost
+  FROM mart.fact_ad_cost f
+  JOIN mart.dim_campaign c USING (campaign_key)
+  JOIN mart.dim_date t     USING (day)
+  GROUP BY 1, 2
+)
+SELECT week_start, category,
+       coalesce(revenue, 0) AS revenue,
+       coalesce(ad_cost, 0) AS ad_cost
+FROM sales FULL JOIN ads USING (week_start, category);</pre>
+<p><code>FULL JOIN</code> dipakai karena kategori Peralatan makan punya penjualan tanpa iklan. Dengan <code>JOIN</code> biasa, kategori itu hilang dari laporan. Nilai <code>NULL</code> dari sisi yang kosong diubah menjadi 0 dengan <code>coalesce</code>.</p>
+
+<h3 id="k-etl">ETL dan ELT: kapan data dirapikan?</h3>
+<p>Memindahkan data punya tiga langkah: <b>extract</b> (ambil dari sumber), <b>transform</b> (rapikan dan samakan), dan <b>load</b> (masukkan). Yang berbeda adalah urutannya:</p>
+<div class="scroll"><table>
+<tr><th></th><th>ETL</th><th>ELT</th></tr>
+<tr><td>Dirapikan di</td><td>Program di luar, sebelum masuk</td><td>Database tujuan, sesudah masuk</td></tr>
+<tr><td>Ditulis dengan</td><td>Kode program</td><td>Biasanya SQL</td></tr>
+<tr><td>Kelebihan</td><td>Data yang tidak boleh masuk bisa dibuang lebih dulu</td><td>Data mentah tersedia, jadi rumus bisa diperbaiki dan dijalankan lagi</td></tr>
+<tr><td>Risiko</td><td>Salah rumus berarti mengambil ulang dari sumber</td><td>Semua yang mentah ikut masuk, termasuk yang tidak seharusnya</td></tr>
+</table></div>
+<p>Toko memakai <b>ELT dengan satu pengecualian</b>: data pribadi tidak pernah keluar dari database toko. Yang lain masuk apa adanya ke skema <code>staging</code>, lalu SQL merapikannya ke skema <code>mart</code>. File iklan asli disimpan 90 hari, agar perhitungan bisa diulang.</p>
+<p>Kedua platform iklan mengirim laporan yang sama dengan bentuk berbeda:</p>
+<pre>date,campaign,clicks,cost
+2030-11-22,Pisau dapur,1899,1905400
+
+Tanggal;Nama kampanye;Klik;Biaya
+22/11/2030;Pisau tajam;2.027;1.970.600</pre>
+<p>Karena itu tabel staging untuk iklan menyimpan semuanya sebagai <code>text</code>. Jika kolom biaya langsung dibuat <code>bigint</code>, file kedua ditolak karena titiknya. Lebih buruk lagi jika kolomnya <code>numeric</code>: <code>830.800</code> diterima sebagai 830,8, dan biaya iklan mengecil seribu kali tanpa pesan error. Transformasinya menyatukan bentuk itu:</p>
+<pre>CREATE TEMP TABLE ads ON COMMIT DROP AS
+SELECT DISTINCT ON (platform, campaign, day) *
+FROM (
+  SELECT 'pencarian' AS platform, campaign, date::date AS day,
+         clicks::integer AS clicks, cost::bigint AS cost
+  FROM staging.ads_search
+  UNION ALL
+  SELECT 'media sosial', "Nama kampanye",
+         to_date("Tanggal", 'DD/MM/YYYY'),
+         replace("Klik", '.', '')::integer,
+         replace("Biaya", '.', '')::bigint
+  FROM staging.ads_social
+) a
+ORDER BY platform, campaign, day, cost DESC;
+
+INSERT INTO mart.fact_ad_cost
+SELECT a.day, c.campaign_key, a.clicks, a.cost
+FROM ads a JOIN mart.dim_campaign c USING (platform, campaign)
+ON CONFLICT (day, campaign_key) DO UPDATE
+SET clicks = excluded.clicks, cost = excluded.cost;</pre>
+
+<h3 id="k-tempat">Database laporan yang terpisah dan bisa ditulis</h3>
+<p>Database <code>toko_report</code> berjalan di server kecil bernama <code>report-1</code>. Ia primary biasa, bukan replica, sehingga bisa punya tabel, index, dan pengguna sendiri. Laporan yang berat di sana tidak menyentuh checkout.</p>
+<p>Program pengisi tidak membaca tabel asli toko. Setiap tim menerbitkan view, seperti <code>reporting.sales</code> di pelajaran 45. View lama itu tidak cukup, karena pesanan yang batal lenyap darinya. Program malam justru harus tahu bahwa pesanan itu batal. Jadi tim Pesanan dan tim Gudang menambah pintu baru:</p>
+<pre>CREATE INDEX order_status_history_changed_at_idx
+  ON order_status_history (changed_at);
+
+CREATE VIEW reporting.order_changes AS
+SELECT order_id, changed_at FROM order_status_history;
+
+CREATE VIEW reporting.sales_lines AS
+SELECT o.id AS order_id, o.status, o.created_at AS ordered_at,
+       oi.product_id, oi.quantity, oi.unit_price
+FROM orders o
+JOIN order_items oi ON oi.order_id = o.id
+WHERE o.status &lt;&gt; 'pending_payment';
+
+CREATE VIEW reporting.products AS
+SELECT id AS product_id, name, category FROM products;
+
+GRANT SELECT ON reporting.order_changes, reporting.sales_lines,
+  reporting.products TO shop_report;</pre>
+<pre>-- di database toko_gudang, milik Tim Gudang
+CREATE VIEW reporting.on_hand AS
+SELECT product_id, sum(on_hand)::integer AS on_hand
+FROM warehouse.stored_items      -- gudang utama dan kedua
+GROUP BY product_id;
+GRANT USAGE ON SCHEMA reporting TO shop_report;
+GRANT SELECT ON reporting.on_hand TO shop_report;</pre>
+<p>View ini adalah perjanjian. Tim boleh mengubah tabelnya selama view-nya tetap menjawab hal yang sama. Pengguna <code>shop_report</code> hanya bisa membaca view, dan <code>db-1</code> menolaknya, sehingga program malam tidak mungkin membebani database pembeli karena salah alamat.</p>
+<p>Di database laporan ada tiga pengguna:</p>
+<div class="scroll"><table>
+<tr><th>Pengguna</th><th>Dipakai oleh</th><th>Boleh</th></tr>
+<tr><td><code>report_loader</code></td><td>Program malam</td><td>Mengisi <code>staging</code> dan <code>mart</code>, tetapi tidak menghapus tabel</td></tr>
+<tr><td><code>report_analyst</code></td><td>Sari</td><td>Membaca semua <code>mart</code>, dan memetakan kampanye ke kategori</td></tr>
+<tr><td><code>report_viewer</code></td><td>Halaman laporan</td><td>Membaca hasil akhir dan jam pengisiannya saja</td></tr>
+</table></div>
+<p>Memindahkan data antarserver memakai <code>COPY</code>, perintah PostgreSQL untuk membaca atau menulis banyak baris sekaligus. Hasil dari satu server dialirkan langsung ke server lain, tanpa menumpuk di memori program:</p>
+<pre>// alirkan hasil query langsung ke tabel staging
+async function copyTable(source: pg.Client, sql: string, table: string) {
+  await report.query(`TRUNCATE staging.${table}`);
+  await pipeline(
+    source.query(to(`COPY (${sql}) TO STDOUT`)),
+    report.query(from(`COPY staging.${table} FROM STDIN`)),
+  );
+}</pre>
+<p><code>to</code> dan <code>from</code> berasal dari library <code>pg-copy-streams</code>. Nama tabel di sini hanya ditulis di kode, tidak pernah dari input orang.</p>
+
+<h3 id="k-berubah">Memuat hanya yang berubah</h3>
+<p>Malam pertama memuat seluruh riwayat: 474.715 baris fakta dalam 5,9 detik. Untuk toko latihan, mengulang semuanya setiap malam pun masih wajar, dan itu cara yang paling sederhana. Di toko nasional datanya puluhan kali lebih banyak dan terus bertambah, padahal yang berubah hanya sebagian kecil. Malam berikutnya cukup 3.102 baris dalam setengah detik, dari 1.542 pesanan.</p>
+<p>Cara ini disebut <b>incremental load</b>. Program menyimpan penanda sampai mana ia sudah membaca, yang disebut <b>watermark</b>, lalu meminta yang lebih baru:</p>
+<pre>SELECT * FROM reporting.sales_lines WHERE order_id IN (
+  SELECT order_id FROM reporting.order_changes
+  WHERE changed_at &gt; '2030-11-23 20:59:26+00');</pre>
+<p>Ada empat jebakan:</p>
+<ol>
+<li><b>Memakai tanggal pesan sebagai penanda.</b> Pesanan hari Minggu yang batal hari Selasa tidak akan pernah dibaca lagi. Dalam minggu contoh kita, 85 pesanan batal setelah malam pemuatan pertamanya. Omzet akan kelebihan Rp14.577.000. Yang dipakai harus waktu <b>perubahan</b>, dari catatan status di <a href="11-merancang-tabel.html">pelajaran 11</a>.</li>
+<li><b>Memakai jam sekarang sebagai penanda baru.</b> Jika replica tertinggal, perubahan yang belum sampai akan terlewat selamanya. Simpan waktu terbaru yang <b>benar-benar terlihat</b> di sumber.</li>
+<li><b>Transaction yang lama selesai.</b> <code>now()</code> mencatat waktu transaction dimulai, bukan saat commit. Perubahan bertanda 04.59 bisa baru terlihat pukul 05.01. Karena itu program mundur satu jam dari penandanya. Sebagian baris terbaca dua kali, dan itu aman jika pemuatannya idempotent.</li>
+<li><b>Baris yang dihapus.</b> Baris yang sudah tidak ada tidak punya waktu perubahan. Toko tidak menghapus pesanan sehari-hari, tetapi pemeriksaan jumlah di bagian "Memeriksa mutu data" tetap mencarinya.</li>
+</ol>
+<p><b>Idempotent</b> berarti diulang berapa kali pun hasilnya sama, seperti di <a href="34-idempotency.html">pelajaran 34</a>. Caranya: buang dulu semua baris milik pesanan yang datang, lalu tulis ulang.</p>
+<pre>DELETE FROM mart.fact_sales f
+USING (SELECT DISTINCT order_id FROM staging.sales_lines) s
+WHERE f.order_id = s.order_id;
+
+INSERT INTO mart.fact_sales
+SELECT s.order_id, d.product_key, s.day,
+       s.quantity, s.quantity::bigint * s.unit_price
+FROM (SELECT *, (ordered_at AT TIME ZONE 'Asia/Jakarta')::date AS day
+      FROM staging.sales_lines
+      WHERE status &lt;&gt; 'cancelled') s
+JOIN mart.dim_product d
+  ON d.product_id = s.product_id
+ AND s.day &gt;= d.valid_from AND s.day &lt; d.valid_to;</pre>
+<p>Kami menjalankan malam yang sama dua kali. Jumlah baris dan omzetnya tidak berubah. Satu pesanan juga selalu dibaca utuh, sehingga produk yang dikeluarkan dari pesanan ikut hilang.</p>
+
+<h3 id="k-riwayat">Riwayat perubahan dimensi</h3>
+<p>Pada 21 November, tim Katalog memindahkan Rak bumbu dari Penyimpanan ke Alat masak. Omzet minggu lalu milik kategori mana? Ada dua jawaban, dan keduanya sah:</p>
+<div class="scroll"><table>
+<tr><th>Omzet 11-17 November</th><th>Kategori saat dijual</th><th>Kategori sekarang</th></tr>
+<tr><td>Penyimpanan</td><td>Rp115.591.000</td><td>Rp114.831.000</td></tr>
+<tr><td>Alat masak</td><td>Rp112.815.000</td><td>Rp113.575.000</td></tr>
+</table></div>
+<p>Jika kategori di dimensi ditimpa begitu saja, laporan minggu lalu yang dicetak ulang hari ini berbeda dari yang dibahas di rapat. Dimensi yang nilainya berubah sesekali seperti ini disebut <b>slowly changing dimension</b>, dan dua cara menanganinya punya nama:</p>
+<ul>
+<li><b>Tipe 1, timpa.</b> Hanya nilai terbaru yang ada. Cocok untuk memperbaiki salah ketik.</li>
+<li><b>Tipe 2, tambah versi.</b> Versi lama ditutup, versi baru ditambahkan. Cocok jika laporan lama tidak boleh berubah.</li>
+</ul>
+<p>Toko memakai tipe 2 untuk kategori. Satu produk jadi punya dua baris, dan inilah alasan surrogate key dibutuhkan: nomor produk 4 tidak lagi unik.</p>
+<pre> product_key | product_id |  category   | valid_from |  valid_to
+-------------+------------+-------------+------------+------------
+           4 |          4 | Penyimpanan | -infinity  | 2030-11-21
+        5001 |          4 | Alat masak  | 2030-11-21 | infinity</pre>
+<p>Program malam menutup versi yang berbeda dari sumbernya, lalu membuat yang baru:</p>
+<pre>UPDATE mart.dim_product d
+SET valid_to = current_setting('load.day')::date
+FROM staging.products s
+WHERE d.product_id = s.product_id AND d.valid_to = 'infinity'
+  AND (d.name, d.category) &lt;&gt; (s.name, s.category);
+
+INSERT INTO mart.dim_product (product_id, name, category, valid_from)
+SELECT s.product_id, s.name, s.category,
+       CASE WHEN EXISTS (SELECT FROM mart.dim_product d
+                         WHERE d.product_id = s.product_id)
+            THEN current_setting('load.day')::date
+            ELSE '-infinity' END
+FROM staging.products s
+WHERE NOT EXISTS (SELECT FROM mart.dim_product d
+                  WHERE d.product_id = s.product_id
+                    AND d.valid_to = 'infinity');</pre>
+<p>Jika malam yang sama diulang, versi yang dibuat malam itu cukup diperbarui, bukan ditambah lagi. Penjualan lalu memilih versi menurut <b>tanggal pesan</b>, dengan syarat <code>day &gt;= valid_from AND day &lt; valid_to</code> yang sudah kamu lihat. Pesanan tanggal 20 yang baru dimuat ulang tanggal 23 tetap masuk ke versi lama. <code>valid_to</code> tidak termasuk di dalam rentang, sehingga tidak ada hari yang dimiliki dua versi.</p>
+<p>Ada batasnya. Program hanya melihat produk sekali semalam, jadi ketelitiannya satu hari. Harga sengaja tidak masuk dimensi: harga saat dibeli sudah ada di fakta. Riwayat ini juga baru ada sejak malam pertama. Perubahan sebelum itu tidak tercatat di mana pun, sehingga versi pertama diberi awal <code>-infinity</code>.</p>
+<p>Kalau yang dibutuhkan "kategori sekarang", gabungkan dimensi dengan dirinya sendiri lewat <code>product_id</code>, dan ambil versi yang <code>valid_to</code>-nya <code>infinity</code>. Dengan tipe 2, kedua jawaban tersedia. Dengan tipe 1, hanya satu.</p>
+
+<h3 id="k-terlambat">Data terlambat dan ganda</h3>
+<p>Platform iklan mengubah angka mereka selama beberapa hari, misalnya karena klik palsu dibuang atau biaya baru dihitung. Biaya kampanye "Masak bareng" untuk 19 November berubah seperti ini:</p>
+<div class="scroll"><table>
+<tr><th>File tanggal</th><th>Biaya untuk 19 November</th></tr>
+<tr><td>19, 20, dan 21 November</td><td>Rp536.000</td></tr>
+<tr><td>22 November</td><td>Rp595.500</td></tr>
+</table></div>
+<p>Jika setiap hari hanya dimuat sekali, biayanya kurang 10% selamanya. Karena itu setiap file berisi <b>tujuh hari terakhir</b>, dan program menimpa hari yang sudah ada. Satu file yang gagal datang juga tertolong oleh file besoknya.</p>
+<p>Menimpa memakai <code>ON CONFLICT ... DO UPDATE</code>, dengan kunci hari dan kampanye. Lalu file 22 November datang dengan setiap baris hari itu tertulis dua kali, dan PostgreSQL menolak:</p>
+<pre>ERROR:  ON CONFLICT DO UPDATE command cannot affect row
+        a second time</pre>
+<p>Satu perintah tidak boleh menimpa baris yang sama dua kali, karena hasilnya bergantung pada urutan. Itulah tugas <code>DISTINCT ON</code> di kode transformasi: satu baris per platform, kampanye, dan hari. Kalau baris gandanya berbeda isi, yang disimpan adalah biaya terbesar. Itu keputusan bisnis yang ditanyakan ke Pemasaran, bukan pilihan bebas programmer.</p>
+<p>Setiap sumber bisa terlambat dengan cara sendiri:</p>
+<div class="scroll"><table>
+<tr><th>Sumber</th><th>Yang datang belakangan</th><th>Cara menanganinya</th></tr>
+<tr><td>Penjualan</td><td>Pembatalan sampai beberapa hari</td><td>Penanda waktu perubahan, pesanan ditulis ulang</td></tr>
+<tr><td>Iklan</td><td>Koreksi beberapa hari, file terlambat</td><td>Jendela tujuh hari, ditimpa</td></tr>
+<tr><td>Stok</td><td><b>Tidak bisa disusulkan</b></td><td>Gudang hanya tahu isi rak sekarang. Malam yang terlewat dibiarkan kosong, bukan diisi angka hari lain.</td></tr>
+</table></div>
+<p>Untuk alasan yang sama, program menolak dijalankan untuk hari yang lebih lama dari muatan terakhir: isi rak hari ini akan tertulis sebagai isi rak minggu lalu.</p>
+
+<h3 id="k-mutu">Memeriksa mutu data</h3>
+<p>Laporan yang kosong langsung dilaporkan orang. Laporan yang salah 3% dipercaya berbulan-bulan. Jadi program memeriksa hasilnya sendiri sebelum menerbitkannya, dengan dua tingkat:</p>
+<div class="scroll"><table>
+<tr><th>Yang diperiksa</th><th>Tingkat</th><th>Yang ditangkap</th></tr>
+<tr><td>Omzet per hari sama dengan toko, 35 hari terakhir</td><td>Gagal</td><td>Baris hilang, ganda, atau terlewat penanda</td></tr>
+<tr><td>Stok gudang tidak kosong</td><td>Gagal</td><td>View rusak atau izin dicabut</td></tr>
+<tr><td>Biaya iklan tidak negatif</td><td>Gagal</td><td>Salah membaca angka</td></tr>
+<tr><td>Kedua platform punya data kemarin</td><td>Peringatan</td><td>File belum datang</td></tr>
+<tr><td>Semua kampanye sudah dipetakan</td><td>Peringatan</td><td>Kampanye baru</td></tr>
+<tr><td>Omzet kemarin minimal separuh dari hari yang sama empat minggu terakhir</td><td>Peringatan</td><td>Gangguan toko, atau data yang tidak lengkap</td></tr>
+</table></div>
+<p><b>Gagal</b> berarti laporan baru tidak terbit. <b>Peringatan</b> berarti laporan terbit, dengan catatan yang tampil di halamannya. File iklan yang terlambat tidak boleh menahan angka penjualan.</p>
+<p>Pemeriksaan pertama paling berharga, karena membandingkan dengan sumbernya, bukan dengan dirinya sendiri. Program meminta jumlah omzet per hari langsung dari toko, dalam foto data yang sama dengan barisnya, lalu membandingkannya:</p>
+<pre>WITH today AS (
+  SELECT current_setting('load.day')::date AS day
+), mart_daily AS (
+  SELECT day, sum(revenue) AS revenue
+  FROM mart.fact_sales GROUP BY day
+)
+SELECT 'error' AS level,
+       format('Omzet %s: toko %s, laporan %s', c.day,
+              c.revenue, coalesce(m.revenue, 0)) AS message
+FROM staging.sales_control c
+LEFT JOIN mart_daily m USING (day)
+WHERE c.revenue IS DISTINCT FROM m.revenue;</pre>
+<p>Kami menyelipkan satu pesanan yang sebenarnya sudah batal ke tabel fakta, meniru jebakan penanda tadi:</p>
+<pre>$ node src/report-load/run.ts 2030-11-24
+report_load_failed 2030-11-24 Omzet 2030-11-19:
+  toko 79997000, laporan 80362000</pre>
+<p>Selisih Rp365.000 dari Rp80 juta tertangkap, dan laporan yang tampil tetap yang lama. Perubahan bentuk file juga tertangkap lebih awal. <code>HEADER MATCH</code> pada <code>COPY</code> membandingkan judul kolom di file dengan nama kolom tabelnya. Saat kami mengganti judul <code>Biaya</code> menjadi <code>Biaya (Rp)</code>:</p>
+<pre>report_load_failed 2030-11-24 column name mismatch
+  in header line field 4: got "Biaya (Rp)", expected "Biaya"</pre>
+<p>Tanpa <code>MATCH</code>, platform yang menukar urutan kolom klik dan biaya akan dimuat tanpa keluhan.</p>
+<div class="quote"><b>Dimas <span>Developer</span></b>Tadinya saya memeriksa apakah programnya berhasil jalan. Ternyata yang harus diperiksa apakah jumlahnya sama dengan sumbernya. Program bisa sukses memuat data yang salah.</div>
+
+<h3 id="k-pribadi">Data pribadi di laporan</h3>
+<p>Laporan mingguan tidak butuh nama siapa pun. Jadi nama, HP, alamat, dan nomor pelanggan tidak ada di view, tidak ada di staging, dan tidak ada di file. Data yang tidak disalin tidak bisa bocor dari salinannya. Database laporan juga tidak perlu ikut dalam langkah penghapusan pelanggan di <a href="47-hapus-data-pelanggan.html">pelajaran 47</a>. Kelompok datanya ada di <a href="37-data-sensitif-pelanggan.html">pelajaran 37</a>.</p>
+<p>Lalu Pemasaran bertanya berapa pembeli yang baru pertama kali memesan. Usul pertama: "salin saja nomor pelanggannya, kan bukan nama." Nomor pelanggan tetap menunjuk satu orang, karena bisa dicocokkan di database toko. Yang dibutuhkan hanya jumlahnya, jadi hitung di toko dan kirim hasilnya:</p>
+<pre>    day     | orders | first_orders
+------------+--------+--------------
+ 2030-11-22 |    454 |           23
+ 2030-11-23 |    470 |           23
+ 2030-11-24 |    527 |           25</pre>
+<p>Tiga hal lain perlu dijaga:</p>
+<ul>
+<li><b>Kelompok yang terlalu kecil.</b> "Satu pembeli di kota kecil, Rp12 juta" sudah menunjuk seseorang, walaupun tanpa nama. Gabungkan kelompok kecil, misalnya di bawah lima, menjadi "lainnya".</li>
+<li><b>Nomor pesanan di tabel fakta.</b> Orang yang juga punya akses ke toko bisa menelusurinya ke pembeli. Karena itu halaman laporan hanya membaca ringkasan. Saat <code>report_viewer</code> mencoba tabel fakta, jawabannya <code>permission denied</code>. Baris yang di toko sudah habis masa simpannya dihapus juga di sini, dengan jadwal tersendiri, karena penanda perubahan tidak melihat penghapusan.</li>
+<li><b>Ekspor.</b> Laporan yang diunduh ke spreadsheet lepas dari semua izin tadi. Sediakan ringkasannya, bukan baris per pesanan.</li>
+</ul>
+
+<h3 id="k-jadwal">Terbit sekaligus, atau tidak sama sekali</h3>
+<p>Bayu bertanya angka apa yang tampil jika pengisian gagal. Jawabannya ada di satu keputusan: seluruh pekerjaan malam adalah <b>satu transaction</b> di database laporan, dan pemeriksaan berjalan sebelum <code>COMMIT</code>:</p>
+<pre>async function load() {
+  await report.query("BEGIN");
+  await report.query("SELECT pg_advisory_xact_lock(59)");
+  await report.query("SELECT set_config('load.day', $1, true)", [day]);
+  const newer = await report.query(
+    "SELECT FROM mart.loads WHERE day &gt; $1", [day]);
+  if (newer.rowCount) throw new Error("Sudah ada muatan yang lebih baru");
+
+  const changedUntil = await extract();
+  await report.query(read("transform"));
+  await report.query(read("summary"));
+
+  const checks = await report.query&lt;{ level: string; message: string }&gt;(
+    read("checks"));
+  const errors = checks.rows.filter((row) =&gt; row.level === "error");
+  if (errors.length &gt; 0) {
+    throw new Error(errors.map((row) =&gt; row.message).join("\n"));
+  }
+  const warnings = checks.rows.map((row) =&gt; row.message);
+  await report.query(`
+    INSERT INTO mart.loads (day, changed_until, warnings)
+    VALUES ($1, $2, $3)
+    ON CONFLICT (day) DO UPDATE
+    SET changed_until = excluded.changed_until,
+        finished_at = now(), warnings = excluded.warnings`,
+    [day, changedUntil, warnings]);
+  await report.query("COMMIT");
+  console.log(`report_loaded ${day}`, warnings);
+}</pre>
+<ul>
+<li><b>Gagal di langkah mana pun</b> berarti tidak ada <code>COMMIT</code>. Laporan kemarin tetap utuh, dan penandanya tidak maju, sehingga malam berikutnya mengejar sendiri.</li>
+<li><b>Pembaca tidak pernah melihat laporan setengah jadi.</b> Selama ringkasan dihapus dan ditulis ulang, kami membacanya dari koneksi lain. Jawabannya tetap 776 baris yang lama, dalam 0,6 ms.</li>
+<li><b><code>pg_advisory_xact_lock</code></b> membuat dua program yang tidak sengaja berjalan bersamaan saling menunggu. Angka 59 hanya nama kuncinya.</li>
+<li><b>Umur data diperiksa lebih dulu.</b> Sebelum membaca, program melihat heartbeat dari pelajaran 45. Jika <code>db-2</code> belum melewati tengah malam, program berhenti dengan pesan "Data toko di db-2 belum lengkap".</li>
+</ul>
+<p>Jadwalnya setiap pukul 05.00 WIB, sesudah backup dan laporan bulanan. Jam server memakai UTC, jadi ditulis pukul 22.00:</p>
+<pre># /etc/cron.d/toko-report
+0 22 * * * root /opt/toko/ops/load-report.sh</pre>
+<p>Skrip itu menyalin file iklan terbaru ke folder <code>ads/</code>, lalu menjalankan <code>node src/report-load/run.ts</code> di container. Tanpa tanggal, program memuat hari kemarin menurut WIB.</p>
+<p>Program yang mati total tidak mengirim kabar apa pun. Karena itu yang diawasi adalah <b>hasilnya</b>: jika pukul 07.00 tabel <code>mart.loads</code> belum punya baris untuk kemarin, Bayu mendapat peringatan. Halaman laporan selalu menulis "Data sampai Minggu, 24 November" dari tabel yang sama, beserta peringatannya. Angka lama yang berlabel jauh lebih baik daripada angka lama yang mengaku baru.</p>
+<p>Satu hal mudah terlupa: <b>database laporan ikut di-backup</b>. Penjualan bisa dimuat ulang dari toko, tetapi foto stok harian, riwayat kategori, dan pemetaan kampanye tidak ada di tempat lain.</p>
+<p>Tabel ringkasannya ditulis ulang seluruhnya setiap malam, dari semua fakta. Untuk ukuran ini tidak terasa, dan tidak ada ringkasan lama yang bisa tertinggal. Membacanya butuh 0,2 ms, sedangkan menghitung omzet per kategori langsung dari fakta 34 ms.</p>
+<p class="note"><b>Materialized view</b>: PostgreSQL bisa menyimpan hasil query sebagai materialized view dan memperbaruinya dengan <code>REFRESH MATERIALIZED VIEW</code>. Gunanya mirip tabel ringkasan ini. Isinya juga hanya sebaru pembaruan terakhir.</p>
+
+<h3 id="k-cukup">Kapan replica sudah cukup</h3>
+<p>Database laporan bukan pengganti replica, dan banyak toko tidak membutuhkannya. Bandingkan lebih dulu:</p>
+<div class="scroll"><table>
+<tr><th>Keadaan</th><th>Replica</th><th>Database laporan</th></tr>
+<tr><td>Semua data ada di satu database</td><td><b>Cukup</b></td><td>Berlebihan</td></tr>
+<tr><td>Butuh angka beberapa detik yang lalu</td><td><b>Cukup</b></td><td>Tidak bisa, angkanya sampai kemarin</td></tr>
+<tr><td>Pertanyaan baru yang belum disiapkan</td><td><b>Cukup</b></td><td>Hanya jika faktanya sudah dimuat</td></tr>
+<tr><td>Menggabungkan sistem lain, misalnya iklan</td><td>Tidak bisa</td><td><b>Perlu</b></td></tr>
+<tr><td>Keadaan masa lalu yang ditimpa di sumbernya</td><td>Tidak bisa, ia menyalin yang terbaru</td><td><b>Perlu</b></td></tr>
+<tr><td>Tabel atau index khusus laporan</td><td>Tidak bisa ditulisi</td><td><b>Perlu</b></td></tr>
+</table></div>
+<p>Toko memakai keduanya. Keuangan tetap menanyakan angka hari ini ke <code>db-2</code>, dan rapat Senin membaca <code>toko_report</code>. Replica bahkan menjadi sumbernya, sehingga pengisian malam pun tidak menyentuh <code>db-1</code>.</p>
+
+<h3 id="k-biaya">Biaya: jawaban untuk Bu Ratna</h3>
+<div class="scroll"><table>
+<tr><th>Pilihan</th><th>Tagihan tambahan per bulan</th><th>Waktu orang</th></tr>
+<tr><td>Spreadsheet, setelah definisi disepakati</td><td>Rp0</td><td>4 jam setiap Senin</td></tr>
+<tr><td><b>Database laporan PostgreSQL</b></td><td><b>Sekitar Rp575 ribu</b></td><td>Satu developer dua minggu, Sari tiga hari, lalu sekitar dua jam per bulan</td></tr>
+<tr><td>Data warehouse terkelola</td><td>Mendekati Rp0 untuk ukuran ini</td><td>Kira-kira sama, ditambah belajar alat baru dan mengatur data di penyedia lain</td></tr>
+</table></div>
+<p>Baris ketiga mengejutkan Dimas ke arah sebaliknya: tagihannya bukan masalah. BigQuery, misalnya, menagih $6,25 per TiB data yang dibaca, dan 1 TiB pertama setiap bulan gratis. Laporan toko membaca jauh di bawah itu. <b>Yang mahal adalah pekerjaan yang sama di kedua pilihan</b>: definisi, pemetaan, pemuatan, dan pemeriksaan. Menyewa alat tidak menghapus satu pun dari itu, sedangkan PostgreSQL sudah dikuasai tim.</p>
+<p>Harga per data yang dibaca tetap perlu diwaspadai saat datanya besar. Misalnya, tabel 500 GiB dibaca seluruhnya 20 kali sehari oleh satu layar yang memuat ulang sendiri. Sebulan itu sekitar 293 TiB, atau kira-kira $1.830, sekitar Rp34 juta. Di penyimpanan kolom, <code>SELECT *</code> membayar semua kolom, jadi sebut hanya kolom yang dibutuhkan dan pasang batas pemakaian.</p>
+<p class="note"><b>Asal harga</b>: server 2 vCPU/4 GB $24 dan backup-nya $7,20 per bulan, contoh dari <a href="https://www.digitalocean.com/pricing/droplets">DigitalOcean</a>, dan harga query dari <a href="https://cloud.google.com/bigquery/pricing">Google BigQuery</a>, dengan kurs Rp18.442 per dolar seperti di pelajaran 45. Harga bisa berubah dan berbeda antarwilayah. Lama kerja adalah estimasi cerita.</p>
+<p>Tim menulis tanda kapan pilihan ini dibuka lagi:</p>
+<div class="scroll"><table>
+<tr><th>Tanda, dibuktikan dengan pengukuran</th><th>Langkah</th></tr>
+<tr><td>Laporan rutin melewati 30 detik walaupun sudah memakai ringkasan</td><td>Uji mesin kolom dengan data yang sama</td></tr>
+<tr><td>Pengisian malam tidak selesai sebelum jam kerja</td><td>Perbaiki pemuatan dulu, lalu pertimbangkan layanan terkelola</td></tr>
+<tr><td>Beberapa analis menjalankan pertanyaan berat bersamaan setiap hari</td><td>Data warehouse terkelola</td></tr>
+<tr><td>Ada kebutuhan nyata atas data tanpa bentuk tetap, misalnya log mentah atau foto untuk melatih model</td><td>Barulah data lake</td></tr>
+</table></div>
+
+<h3 id="k-coba">Coba sendiri: bintang kecil</h3>
+<p>Bagian ini boleh dicoba atau dibaca saja. Nyalakan database dari <a href="07-sql-dasar-dengan-postgresql.html">pelajaran 7</a> di folder <code>latihan-sql</code>, lalu buat database terpisah:</p>
+<pre>docker compose up -d --wait
+docker compose exec db psql -U postgres -c 'CREATE DATABASE report_practice'
+docker compose exec db psql -U postgres -d report_practice</pre>
+<p>Buat satu dimensi dan dua fakta. Rak bumbu sudah pindah kategori, jadi punya dua versi:</p>
+<pre>CREATE TABLE dim_product (
+  product_key integer PRIMARY KEY,
+  product_id  integer NOT NULL,
+  name        text NOT NULL,
+  category    text NOT NULL,
+  valid_from  date NOT NULL,
+  valid_to    date NOT NULL
+);
+CREATE TABLE fact_sales (
+  order_id    bigint,
+  product_key integer REFERENCES dim_product,
+  day         date NOT NULL,
+  revenue     bigint NOT NULL,
+  PRIMARY KEY (order_id, product_key)
+);
+CREATE TABLE fact_ad_cost (
+  day      date,
+  campaign text,
+  category text NOT NULL,
+  cost     bigint NOT NULL,
+  PRIMARY KEY (day, campaign)
+);
+INSERT INTO dim_product VALUES
+  (1, 1, 'Wajan 28 cm', 'Alat masak', '-infinity', 'infinity'),
+  (2, 4, 'Rak bumbu', 'Penyimpanan', '-infinity', '2030-11-21'),
+  (3, 4, 'Rak bumbu', 'Alat masak', '2030-11-21', 'infinity');
+INSERT INTO fact_sales VALUES
+  (101, 1, '2030-11-20',  85000),
+  (102, 2, '2030-11-20',  95000),
+  (103, 1, '2030-11-21', 170000),
+  (104, 3, '2030-11-21',  95000);
+INSERT INTO fact_ad_cost VALUES
+  ('2030-11-21', 'Wajan dan panci', 'Alat masak', 20000),
+  ('2030-11-21', 'Masak bareng',    'Alat masak', 10000);</pre>
+<p>Pada 21 November, omzet Alat masak Rp265.000 dan iklannya Rp30.000. Sekarang gabungkan dengan cara yang salah:</p>
+<pre>SELECT sum(f.revenue) AS revenue, sum(a.cost) AS ad_cost
+FROM fact_sales f
+JOIN dim_product p USING (product_key)
+JOIN fact_ad_cost a ON a.day = f.day AND a.category = p.category
+WHERE f.day = '2030-11-21';</pre>
+<p>Hasilnya:</p>
+<pre> revenue | ad_cost 
+---------+---------
+  530000 |   60000</pre>
+<p>Keduanya dua kali lipat, karena ada dua penjualan dan dua kampanye. Jumlahkan sendiri-sendiri dulu:</p>
+<pre>WITH sales AS (
+  SELECT p.category, sum(f.revenue) AS revenue
+  FROM fact_sales f JOIN dim_product p USING (product_key)
+  WHERE f.day = '2030-11-21' GROUP BY 1
+), ads AS (
+  SELECT category, sum(cost) AS ad_cost
+  FROM fact_ad_cost WHERE day = '2030-11-21' GROUP BY 1
+)
+SELECT category, revenue, ad_cost
+FROM sales FULL JOIN ads USING (category);</pre>
+<p>Hasilnya:</p>
+<pre>  category  | revenue | ad_cost 
+------------+---------+---------
+ Alat masak |  265000 |   30000</pre>
+<p>Terakhir, bandingkan omzet menurut kategori saat dijual dan kategori sekarang:</p>
+<pre>SELECT p.category, sum(f.revenue) AS revenue
+FROM fact_sales f JOIN dim_product p USING (product_key)
+GROUP BY 1 ORDER BY 1;
+
+SELECT now.category, sum(f.revenue) AS revenue
+FROM fact_sales f
+JOIN dim_product sold USING (product_key)
+JOIN dim_product now ON now.product_id = sold.product_id
+                    AND now.valid_to = 'infinity'
+GROUP BY 1 ORDER BY 1;</pre>
+<p>Hasilnya:</p>
+<pre>  category   | revenue 
+-------------+---------
+ Alat masak  |  350000
+ Penyimpanan |   95000
+
+  category  | revenue 
+------------+---------
+ Alat masak |  445000</pre>
+<p>Jumlahnya sama, Rp445.000. Hanya pembagiannya yang berbeda. Setelah selesai, ketik <code>\q</code>, lalu hapus databasenya:</p>
+<pre>docker compose exec db psql -U postgres -c 'DROP DATABASE report_practice'</pre>
+<p>Jika muncul <code>database "report_practice" already exists</code>, database itu sisa percobaan sebelumnya. Jalankan perintah hapus di atas, lalu mulai lagi.</p>
+
+<h3 id="k-hasil">Kembali ke rapat Senin</h3>
+<p>Laporan untuk 18-24 November kini siap sebelum Sari datang. Isinya dibaca dengan satu query:</p>
+<pre>SELECT category, revenue, ad_cost,
+       round(100.0 * ad_cost / revenue, 1) AS ad_percent,
+       empty_end
+FROM mart.weekly_report
+WHERE week_start = '2030-11-18'
+ORDER BY ad_percent DESC;
+
+    category     |  revenue  | ad_cost  | ad_percent | empty_end
+-----------------+-----------+----------+------------+-----------
+ Pisau           | 121648000 | 23763900 |       19.5 |        78
+ Alat masak      | 112515000 | 10510800 |        9.3 |         7
+ Penyimpanan     | 104883000 |  6235500 |        5.9 |        11
+ Kebersihan      | 111933000 |  1817800 |        1.6 |        16
+ Peralatan makan | 105801000 |        0 |        0.0 |         8</pre>
+<p>Pertanyaan Bu Ratna terjawab. Biaya iklan pisau naik dari Rp11,1 juta menjadi Rp23,8 juta. Omzetnya naik dari Rp113,5 juta menjadi Rp121,6 juta, hanya 7%. Kolom terakhir memberi petunjuk: produk pisau yang kosong naik dari 8 menjadi 78. Sebagian iklan kemungkinan membawa orang ke barang yang tidak ada. Tidak satu pun dari ketiga sumber bisa menunjukkan ini sendirian.</p>
+<p>Sari berhati-hati dengan kata "kemungkinan". Tabel ini menunjukkan bahwa ketiganya terjadi di minggu yang sama, <b>bukan bahwa iklannya yang menyebabkan</b> kenaikan atau stoknya yang menahan. Omzet Peralatan makan ada tanpa iklan sama sekali. Laporan yang baik memperjelas pertanyaan berikutnya. Keputusannya: iklan pisau diturunkan sampai barangnya datang, lalu dinaikkan lagi dan dibandingkan.</p>
+<div class="quote"><b>Bayu <span>DevOps</span></b>Minggu itu file iklan media sosial sempat terlambat. Laporannya tetap terbit dengan catatan "Iklan media sosial: belum ada data 2030-11-24". Tidak ada yang menelepon saya, dan tidak ada yang tertipu.</div>
+<ul>
+<li><b>Untuk Sari:</b> delapan jam menjadi sekitar 20 menit membaca dan menulis catatan. Definisinya punya pemilik.</li>
+<li><b>Untuk Dimas:</b> belum perlu layanan terkelola. Jika suatu hari perlu, definisi, fakta, dimensi, dan pemeriksaannya ikut pindah.</li>
+<li><b>Untuk Bu Ratna:</b> sekitar Rp575 ribu sebulan, dan rapat membahas keputusan.</li>
+<li><b>Untuk Bayu:</b> jika pengisian gagal, laporan terakhir yang lulus pemeriksaan tetap tampil dengan tanggalnya.</li>
+</ul>
+<details class="ref"><summary>Rujukan bagian ini</summary><p class="note">Fakta, dimensi, star schema, surrogate key, snowflake, tipe 1 dan tipe 2: <a href="https://learn.microsoft.com/en-us/power-bi/guidance/star-schema">Microsoft, Understand star schema</a>. Kimball Group: <a href="https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/grain/">Grain</a>, <a href="https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/additive-semi-additive-non-additive-fact/">angka yang boleh dijumlahkan</a>, <a href="https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/drilling-across/">menggabungkan dua fakta</a>, <a href="https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/type-2/">Type 2</a>. Beban analisis: <a href="https://learn.microsoft.com/en-us/azure/architecture/data-guide/relational-data/online-analytical-processing">Microsoft, OLAP</a>. <a href="https://learn.microsoft.com/en-us/azure/architecture/data-guide/relational-data/etl">ETL dan ELT</a>. <a href="https://learn.microsoft.com/en-us/azure/architecture/data-guide/scenarios/data-lake">Data lake</a>. Baris dan kolom: <a href="https://docs.cloud.google.com/bigquery/docs/storage_overview">BigQuery, Storage overview</a>; <a href="https://duckdb.org/docs/2.0/data/parquet/overview.html">DuckDB, Parquet</a>. PostgreSQL 17: <a href="https://www.postgresql.org/docs/17/hot-standby.html">Hot Standby</a>, <a href="https://www.postgresql.org/docs/17/sql-copy.html">COPY dan HEADER MATCH</a>, <a href="https://www.postgresql.org/docs/17/sql-insert.html">INSERT dan ON CONFLICT</a>, <a href="https://www.postgresql.org/docs/17/functions-datetime.html">now() dan awal transaction</a>, <a href="https://www.postgresql.org/docs/17/transaction-iso.html">Repeatable Read</a>, <a href="https://www.postgresql.org/docs/17/rules-materializedviews.html">Materialized Views</a>, <a href="https://www.postgresql.org/docs/17/postgres-fdw.html">postgres_fdw</a>. Mengalirkan <code>COPY</code> dari Node.js: <a href="https://github.com/brianc/node-pg-copy-streams">pg-copy-streams</a>.</p></details>
+</section>
+
+<section id="kuis"><h2>Kuis</h2>
+<script type="application/json">
+[
+["Omzet Pemasaran Rp570 juta, omzet Keuangan Rp556 juta. Apa langkah pertama?", ["Menyewa data warehouse agar angkanya cocok", "Menyepakati arti omzet dan mencatat pemiliknya", "Memakai rata-rata dari kedua angka itu"], 1, "Keduanya menghitung hal yang berbeda. Tidak ada database yang bisa memutuskan arti sebuah angka."],
+["Empat hal apa yang ditanyakan untuk setiap definisi angka?", ["Yang dihitung, yang dikecualikan, tanggalnya, dan zona waktunya", "Nama tabel, nama kolom, nama server, dan nama orang yang membuat query-nya", "Warna grafik, satuan, jumlah desimal, dan judul laporannya"], 0, "Pertanyaan tentang tanggal paling sering terlupa: tanggal pesan atau tanggal uang masuk."],
+["Pesanan hari Minggu dibatalkan hari Selasa. Apa yang terjadi pada omzet minggu lalu?", ["Tidak berubah, karena minggunya sudah lewat", "Tetap, karena pembatalannya dicatat sebagai pengurang di minggu ini", "Berkurang, karena omzet dihitung menurut tanggal pesan"], 2, "Karena itu dokumen definisi harus menyebut bahwa angka minggu lalu masih bisa berubah."],
+["Mengapa hasil laporan tidak bisa disimpan di db-2?", ["Disk di db-2 terlalu kecil untuk tabel tambahan", "db-2 adalah replica, dan replica hanya bisa dibaca", "Pengguna shop_report belum diberi password"], 1, "CREATE TABLE ditolak dengan pesan read-only transaction."],
+["Database toko dan toko_gudang ada di server yang sama. Mengapa satu query tidak bisa membaca keduanya?", ["Satu koneksi PostgreSQL hanya bisa membaca satu database", "Isi toko_gudang tidak ikut tersalin ke replica", "Dua database tidak boleh memakai nama tabel yang sama persis"], 0, "Pesannya: cross-database references are not implemented."],
+["Pekerjaan mana yang termasuk beban analisis (OLAP)?", ["Menampilkan satu pesanan milik Hendra beserta alamatnya", "Mengurangi stok saat checkout", "Menghitung omzet per kategori selama setahun"], 2, "Banyak baris dibaca, tetapi hanya beberapa kolom."],
+["Mengapa index tidak menolong saat menjumlahkan semua omzet?", ["Semua baris memang dibutuhkan", "Index hanya bisa menyimpan teks", "PostgreSQL melarang index di tabel fakta"], 0, "Index berguna untuk menemukan sedikit baris di antara banyak."],
+["Mengapa penyimpanan kolom cepat untuk sum(revenue)?", ["Barisnya sudah dijumlahkan saat disimpan", "Hanya kolom revenue yang perlu dibaca", "Datanya selalu berada di memori"], 1, "Di uji kami 5,8 MB yang dibaca, bukan 605 MB."],
+["Mengapa penyimpanan kolom tidak cocok untuk checkout?", ["Mengambil atau mengubah satu baris utuh menjadi lebih mahal", "Angka rupiah tidak bisa disimpan dengan tepat di dalam satu kolom", "Hanya satu orang yang boleh membacanya"], 0, "Potongan setiap kolom harus dikumpulkan kembali untuk membentuk satu pesanan."],
+["Apa itu tingkat rincian (grain) sebuah tabel fakta?", ["Jumlah angka di belakang koma pada kolom uang", "Lama waktu setiap baris disimpan sebelum akhirnya dihapus", "Pernyataan tentang apa yang diwakili satu baris"], 2, "Contohnya: satu produk dalam satu pesanan yang tidak batal."],
+["Kapan tingkat rincian ditetapkan?", ["Sebelum memilih kolom dan dimensi", "Setelah laporan pertama dipakai orang", "Saat tabelnya sudah terlalu besar"], 0, "Setiap kolom harus cocok dengan rincian itu, jadi ia ditetapkan paling dulu."],
+["Diskon satu pesanan ditulis di setiap baris produknya. Apa akibatnya?", ["Diskonnya hilang dari laporan karena bukan milik produk mana pun", "Diskon terhitung sebanyak jumlah produk di pesanan itu", "Pesanan itu ditolak oleh primary key"], 1, "Diskon milik pesanan, sedangkan satu baris mewakili satu produk."],
+["Mana yang termasuk tabel dimensi?", ["Biaya kampanye setiap hari", "Isi rak setiap produk yang dicatat setiap malam", "Daftar produk dengan nama dan kategorinya"], 2, "Dimensi menjelaskan bendanya. Dua yang lain adalah pengukuran, jadi fakta."],
+["Bagaimana menghitung stok pisau untuk laporan satu minggu?", ["Menjumlahkan stok ketujuh harinya, lalu mencatatnya", "Mengambil stok pada hari terakhir minggu itu", "Mengalikan stok hari Senin dengan tujuh"], 1, "Stok boleh dijumlahkan antarproduk, tetapi tidak antarhari."],
+["Bagaimana menghitung persen biaya iklan untuk satu minggu?", ["Jumlahkan biaya dan omzet masing-masing, lalu bagi", "Rata-ratakan persen dari ketujuh harinya", "Jumlahkan persen dari semua kategori"], 0, "Hari ramai dan hari sepi tidak boleh berbobot sama."],
+["Mengapa kategori boleh ditulis berulang di dim_product?", ["PostgreSQL otomatis memadatkan semua teks yang sama di satu tabel", "Kategori tidak pernah berubah di toko ini", "Hanya program malam yang menulisnya, dan pembaca hemat satu join"], 2, "Pengulangan berbahaya jika banyak pihak mengubahnya. Di sini penulisnya satu."],
+["Mengapa kampanye baru diberi kategori \"Belum dipetakan\"?", ["Agar biayanya tetap terhitung dan terlihat", "Agar kampanye itu tidak ikut dilaporkan", "Agar platform iklan mengisi kategorinya"], 0, "Biaya yang hilang diam-diam lebih berbahaya daripada baris yang belum rapi."],
+["Apa yang terjadi jika fact_sales langsung digabung dengan fact_ad_cost menurut hari dan kategori?", ["PostgreSQL menampilkan pesan error karena kuncinya ganda", "Hanya baris yang cocok pertama yang dihitung", "Omzet dan biayanya membengkak tanpa pesan error"], 2, "Setiap penjualan bertemu setiap kampanye di hari dan kategori itu."],
+["Bagaimana cara yang benar menggabungkan dua tabel fakta?", ["Tambahkan DISTINCT di depan sum, agar baris yang terulang tidak terhitung", "Jumlahkan masing-masing sampai rinciannya sama, lalu gabungkan", "Hapus kampanye kedua dari kategori yang sama"], 1, "Setelah dijumlahkan, setiap sisi hanya punya satu baris per minggu dan kategori."],
+["Mengapa ringkasan memakai FULL JOIN antara penjualan dan iklan?", ["Agar kategori tanpa iklan tidak hilang", "Agar query selesai lebih cepat", "Agar baris ganda terbuang sendiri"], 0, "Peralatan makan punya penjualan, tetapi tidak punya iklan."],
+["Apa beda ETL dan ELT?", ["ETL dipakai untuk memuat file, ELT dipakai untuk memuat database", "ETL berjalan malam, ELT berjalan siang", "ETL merapikan sebelum masuk, ELT merapikan di database tujuan"], 2, "Dengan ELT, data mentah tersedia sehingga rumus bisa diperbaiki dan diulang."],
+["Kolom biaya di staging bertipe numeric. Apa yang terjadi pada tulisan 830.800?", ["Diterima sebagai 830,8 tanpa pesan error", "Ditolak karena memuat tanda titik", "Diterima sebagai delapan ratus tiga puluh ribu"], 0, "PostgreSQL membaca titik sebagai tanda desimal. Karena itu staging iklan memakai text."],
+["Mengapa program malam memakai view, bukan tabel asli toko?", ["View selalu lebih cepat dibaca", "View adalah perjanjian, jadi tabelnya bebas diubah pemiliknya", "Tabel asli berisi data yang lebih lama daripada yang ada di view"], 1, "Selama view menjawab hal yang sama, tim pemilik tabel tidak merusak laporan."],
+["Mengapa penanda memakai waktu perubahan, bukan tanggal pesan?", ["Tanggal pesan tidak menyimpan zona waktu pembelinya", "Waktu perubahan lebih mudah diurutkan", "Pesanan lama bisa batal, dan perubahannya harus terbaca"], 2, "Dalam minggu contoh, 85 pesanan batal setelah pertama kali dimuat."],
+["Mengapa program mundur satu jam dari penandanya?", ["Transaction yang lama bisa muncul dengan waktu yang sudah lewat", "Jam WIB dan UTC berbeda satu jam", "Agar cron punya cukup waktu untuk memulai program di server lain"], 0, "now() mencatat awal transaction, bukan saat commit."],
+["Baris yang sama terbaca dua kali. Mengapa itu tidak merusak omzet?", ["PostgreSQL mengabaikan baris yang pernah dibaca", "Baris pesanan itu dibuang dulu, lalu ditulis ulang", "Pemeriksa mengurangi jumlahnya di akhir"], 1, "Pemuatannya idempotent: diulang berapa kali pun hasilnya sama."],
+["Perubahan apa yang tidak terlihat oleh penanda waktu perubahan?", ["Pesanan yang baru dibayar", "Pesanan yang dibatalkan setelah dibayar", "Baris yang dihapus dari sumbernya"], 2, "Baris yang sudah tidak ada tidak punya waktu perubahan. Pencocokan jumlah yang menemukannya."],
+["Rak bumbu pindah kategori dan nilainya ditimpa. Apa akibatnya?", ["Laporan minggu lalu berubah saat dicetak ulang", "Penjualan Rak bumbu dari minggu lalu ikut terhapus", "Program malam berhenti dengan error"], 0, "Ini tipe 1. Tipe 2 menambah versi, sehingga laporan lama tetap."],
+["Mengapa riwayat tipe 2 membutuhkan surrogate key?", ["Nomor produk toko bersifat rahasia bagi pembaca laporan", "Satu nomor produk bisa punya beberapa versi", "Nomor produk terlalu panjang untuk di-join"], 1, "product_id 4 muncul dua kali, jadi fakta harus menunjuk versi tertentu."],
+["Pesanan 20 November dimuat ulang 23 November, sesudah kategorinya berubah tanggal 21. Versi mana yang dipakai?", ["Versi terbaru, karena dimuat tanggal 23", "Kedua versi, karena pesanannya terbaca dua kali", "Versi lama, karena pesanannya tanggal 20"], 2, "Versi dipilih menurut tanggal pesan, bukan tanggal pemuatan."],
+["Mengapa setiap file iklan memuat tujuh hari terakhir?", ["Platform masih mengoreksi angka beberapa hari ke belakang", "Program hanya berjalan seminggu sekali", "File yang hanya berisi satu hari terlalu kecil untuk perintah COPY"], 0, "Hari yang sudah ada ditimpa dengan angka terbaru. File yang terlewat juga tertolong."],
+["Pengisian Selasa malam terlewat. Apa yang dilakukan dengan stok hari Selasa?", ["Diisi dengan stok hari Rabu", "Dibiarkan kosong", "Diisi dengan rata-rata minggu itu"], 1, "Gudang hanya tahu isi rak sekarang. Angka karangan lebih buruk daripada kosong."],
+["File iklan belum datang. Apa yang seharusnya terjadi?", ["Laporan terbit dengan catatan", "Laporan tidak terbit sampai filenya ada", "Biaya iklan diisi 0 tanpa catatan"], 0, "Itu tingkat peringatan. Angka penjualan tidak perlu ikut tertahan."],
+["Pemeriksaan mutu mana yang paling berharga?", ["Memastikan programnya selesai tanpa satu pun pesan error", "Memastikan tabelnya tidak kosong", "Mencocokkan omzet per hari dengan sumbernya"], 2, "Program bisa sukses memuat data yang salah. Pembandingnya harus dari luar."],
+["Apa guna HEADER MATCH pada COPY?", ["Mengurutkan kolom di file menurut urutan abjadnya", "Menolak file yang judul kolomnya berubah", "Menghapus baris yang datanya ganda"], 1, "Tanpa itu, kolom klik dan biaya yang tertukar bisa dimuat tanpa keluhan."],
+["Pemasaran butuh jumlah pembeli baru. Apa yang dikirim ke database laporan?", ["Nomor pelanggan saja, tanpa nama dan alamatnya", "Nama yang sudah disamarkan", "Jumlahnya per hari, dihitung di toko"], 2, "Nomor pelanggan tetap menunjuk satu orang. Yang dibutuhkan hanya jumlahnya."],
+["Pengisian gagal di tengah malam. Apa yang tampil hari Senin?", ["Laporan terakhir yang berhasil, dengan tanggal datanya", "Halaman kosong sampai diperbaiki", "Sebagian angka baru, dan sisanya angka dari malam sebelumnya"], 0, "Semua langkah berada di satu transaction, jadi tanpa COMMIT tidak ada yang berubah."],
+["Mengapa database laporan tetap perlu di-backup?", ["Data penjualannya tidak ada di tempat lain", "Riwayat stok dan kategori tidak bisa dimuat ulang", "Replica tidak bisa dibuat ulang tanpa backup database laporan"], 1, "Penjualan bisa diambil lagi dari toko. Foto stok harian dan versi kategori tidak."],
+["Kapan replica saja sudah cukup?", ["Saat laporan harus menggabungkan toko dan iklan", "Saat dibutuhkan stok dari bulan lalu", "Saat semua datanya ada di satu database"], 2, "Replica juga memberi angka yang hampir seketika, tanpa program pengisi."],
+["Mengapa data warehouse terkelola belum dipilih, padahal tagihannya hampir nol?", ["Pekerjaan definisi dan pemuatannya tetap sama besar", "Layanan seperti itu tidak bisa memakai definisi buatan toko", "Datanya terlalu sedikit untuk diterima"], 0, "PostgreSQL sudah dikuasai tim dan datanya masih muat di satu server kecil."],
+["Apa risiko utama data lake tanpa aturan?", ["File mentahnya tidak bisa disimpan lama", "Isinya menumpuk tanpa ada yang memahaminya", "Hanya bisa menyimpan tabel yang rapi"], 1, "Bentuk dan arti data baru dipikirkan saat dibaca, jadi catatannya harus dijaga."],
+["Iklan pisau naik dua kali lipat, omzetnya naik 7%, dan 78 produk kosong. Apa yang boleh disimpulkan?", ["Iklan terbukti menaikkan omzet 7%", "Stok kosong terbukti membuat iklannya gagal", "Ketiganya terjadi bersamaan, sebabnya perlu diuji"], 2, "Laporan menunjukkan hubungan waktu, bukan penyebab."],
+["Ulangan pelajaran 7: mengapa omzet membengkak saat orders.total dijumlahkan setelah join ke order_items?", ["Total pesanan terulang untuk setiap isi pesanan", "Harga produk berubah sejak pesanan dibuat", "Pesanan yang sudah dibatalkan ikut dihitung sekali lagi"], 0, "Satu pesanan menjadi beberapa baris setelah join."],
+["Ulangan pelajaran 7: pesanan dibuat 25 November pukul 01.00 WIB. Tanggal berapa di UTC?", ["25 November", "24 November", "26 November"], 1, "UTC tujuh jam di belakang WIB, jadi masih pukul 18.00 tanggal 24."],
+["Ulangan pelajaran 45: apa guna heartbeat di replica?", ["Menjaga koneksi agar tidak terputus", "Mempercepat pengiriman perubahan dari primary ke replica", "Menunjukkan umur data yang sedang dibaca"], 2, "Program malam memakainya untuk memastikan data kemarin sudah lengkap."],
+["Ulangan pelajaran 45: laporan dipindah ke replica. Apa yang terjadi pada bebannya?", ["Berpindah server, tetapi tidak berkurang", "Hilang, karena replica menyimpan ringkasan", "Terbagi rata antara primary dan replica"], 0, "Query yang sama tetap membaca jutaan baris, hanya di server lain."]
+]
+</script>
+</section>
+
+<section id="sumber"><h2>Sumber dan lanjutan</h2>
+<p>Mulai dari <a href="https://learn.microsoft.com/en-us/power-bi/guidance/star-schema">Microsoft, Understand star schema</a>. Contohnya memakai Power BI, tetapi pengertian fakta, dimensi, dan riwayatnya berlaku di mana saja. Lalu baca <a href="https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/">Kimball Group, Dimensional Modeling Techniques</a>, daftar pendek dari penyusun metodenya; mulai dari halaman <a href="https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/grain/">Grain</a>. Semuanya berbahasa Inggris.</p>
+<p>Join dan hitungan yang membengkak dibahas di <a href="07-sql-dasar-dengan-postgresql.html">pelajaran 7</a>. Replica dan umur datanya dibahas di <a href="45-replica.html">pelajaran 45</a>. Cara menulis istilah yang disepakati bersama ada di <a href="09-menulis-spesifikasi.html">pelajaran 9</a>.</p>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+<nav class="pager" aria-label="Pindah pelajaran">
+<a href="58-search-engine-khusus.html"><span>Sebelumnya</span>58. Search engine khusus</a>
+<a href="60-event-sourcing-dan-cqrs.html"><span>Berikutnya</span>60. Event sourcing dan CQRS</a>
+</nav>
+</div>
+</article>
+</body>
+</html>
