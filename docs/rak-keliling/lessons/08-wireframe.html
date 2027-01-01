@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>8. Wireframe: coba layarnya sebelum dibuat</title>
+<link rel="stylesheet" href="../../assets/site.css">
+<script src="../../assets/site.js"></script>
+</head>
+<body>
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Babak 1: Kasir satu pameran · Pelajaran 8</div>
+<h1>Wireframe: coba layarnya sebelum dibuat</h1>
+<p class="meta">Prasyarat: <a href="06-batas-sistem-dan-use-case.html">6. Batas sistem dan use case</a>, <a href="07-aturan-bisnis.html">7. Aturan bisnis</a></p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="kasus"><h2>Kasus</h2>
+<p>Tahun ke-1, Jumat, dua minggu sebelum pameran kampus. Aturan kasir baru disepakati kemarin. Raka sudah punya gambaran layarnya: satu formulir untuk setiap judul yang terjual. Supaya bisa dicoba tanpa kode, ia menaruh isiannya di lembar hitung.</p>
+<p>Isiannya enam: tanggal, jam, nomor meja, judul, jumlah, dan cara bayar. Harganya muncul sendiri setelah judul dipilih dari daftar 300 judul.</p>
+<p>Wulan berperan sebagai pembeli. Ia datang enam kali, membawa satu sampai tiga buku, dan seorang kasir mencatatnya di laptop. Rata-rata waktunya:</p>
+<div class="scroll"><table>
+<tr><th>Yang dilakukan kasir di layar</th><th>Waktu</th></tr>
+<tr><td>Mengisi tanggal, jam, dan nomor meja</td><td>35 detik</td></tr>
+<tr><td>Menggulir daftar 300 judul</td><td>95 detik</td></tr>
+<tr><td>Mengisi jumlah dan cara bayar, lalu menyimpan</td><td>30 detik</td></tr>
+<tr><td>Menjumlahkan beberapa judul dengan kalkulator</td><td>30 detik</td></tr>
+<tr><td><b>Di layar</b></td><td><b>190 detik</b></td></tr>
+<tr><td>Menerima pembayaran dan membungkus, dari pengamatan bazar</td><td>65 detik</td></tr>
+<tr><td><b>Satu transaksi</b></td><td><b>255 detik</b></td></tr>
+</table></div>
+<ul class="talk">
+<li><b>Wulan</b><span>Empat menit lebih. Dengan nota kertas saja empat menit.</span></li>
+<li><b>Raka</b><span>Semua isiannya benar, kok. Tidak ada yang kurang.</span></li>
+<li><b>Wulan</b><span>Benar, tapi pembelinya keburu pulang.</span></li>
+</ul>
+<p>Dua kasir akan melayani sekitar 28 pembeli per jam, sedangkan di jam ramai yang datang sekitar 40. Antreannya malah lebih panjang daripada sekarang. Use case dan aturannya sudah benar. Yang belum dipikirkan adalah bagaimana kasir memakainya saat orang menunggu. Tugasmu merancang layarnya dan membuktikan bahwa layar itu cukup cepat, sebelum Raka membuatnya.</p>
+</section>
+
+<section id="pilihan"><h2>Pilihan yang tersedia</h2>
+<p>Rancangan layar bisa disampaikan dengan beberapa cara. Baris hijau adalah pilihan ideal untuk kasus ini.</p>
+<div class="scroll"><table>
+<tr><th>Pilihan</th><th>Alasan dipilih</th><th>Konsekuensi</th><th>Di kasus ini</th></tr>
+<tr><td><b>Uraian tertulis</b></td><td>Paling cepat, dan tidak perlu menggambar</td><td>Setiap pembaca membayangkan layar yang berbeda</td><td>Dicoba pertama, untuk menyepakati isinya</td></tr>
+<tr class="ideal"><td><b>Sketsa kasar yang dicoba bersama kasir</b></td><td>Bisa diubah dalam hitungan menit, dan kesalahannya terlihat saat dipakai</td><td>Waktu yang terukur masih perkiraan, dan kamu harus menggerakkan sketsanya sendiri</td><td><b>Pilihan ideal</b>: yang diragukan adalah urutan kerjanya, bukan warnanya</td></tr>
+<tr><td><b>Mockup berwarna</b></td><td>Terlihat seperti hasil akhir, jadi mudah dibayangkan</td><td>Lama dibuat, dan orang membahas warna sebelum alurnya benar</td><td>Terlalu awal. Kasir tidak menilai merek.</td></tr>
+<tr><td><b>Prototype yang bisa diklik</b></td><td>Rasanya lebih nyata, dan perpindahan layarnya bisa dicoba sendiri</td><td>Butuh waktu dan alat. Setiap perubahan harus disambung ulang.</td><td>Berguna nanti, jika sketsanya belum cukup meyakinkan</td></tr>
+<tr><td><b>Langsung dibuat developer</b></td><td>Hasilnya bisa dipakai</td><td>Salah susun baru ketahuan setelah hari kerjanya habis</td><td>Berisiko: cadangan Raka tinggal setengah hari</td></tr>
+</table></div>
+<p>Untuk memilih, tanyakan: apa yang paling diragukan sekarang? Jika urutan dan isinya, pakai sketsa. Jika perpindahannya rumit, buat yang bisa diklik. Jika tampilannya harus meyakinkan pembeli, barulah buat mockup.</p>
+</section>
+
+<section id="coba"><h2>Coba yang termurah dulu</h2>
+<p>Cara paling ringan adalah menulis isi layarnya. Jumat pagi kamu menulis satu kalimat:</p>
+<p class="note">"Layar Jual buku memuat pencarian judul, daftar belanja, jumlah yang harus dibayar, dan cara bayar."</p>
+<p>Lalu kamu meminta Raka dan kasir menggambarnya masing-masing selama lima menit, tanpa berdiskusi.</p>
+<div class="scroll"><table>
+<tr><th></th><th>Gambar Raka</th><th>Gambar kasir</th></tr>
+<tr><td><b>Yang paling besar</b></td><td>Tabel daftar belanja</td><td>Jumlah yang harus dibayar, karena itu yang disebut ke pembeli</td></tr>
+<tr><td><b>Pencarian</b></td><td>Di layar terpisah</td><td>Selalu terlihat, karena dipakai untuk setiap buku</td></tr>
+<tr><td><b>Cara bayar</b></td><td>Daftar pilihan, lalu tombol Simpan</td><td>Dua tombol besar</td></tr>
+</table></div>
+<p>Isinya sudah sama, jadi kalimat itu berguna. Dari dua gambar itu juga terlihat apa yang penting bagi kasir. Untuk perubahan kecil, misalnya menambah satu keterangan di layar yang sudah ada, kalimat seperti ini sering cukup.</p>
+<p>Di kasus ini belum. Kalimat itu tidak menyebut letak, ukuran, dan urutannya, padahal tiga hal itulah yang menentukan lama antrean. Belum ada juga yang bisa dicoba.</p>
+<p class="note"><b>Angka di halaman ini</b>: semua waktu adalah estimasi cerita, bukan hasil pengukuran sungguhan. Waktu 65 detik untuk membayar dan membungkus berasal dari <a href="04-menggali-kebutuhan.html">pengamatan di bazar</a>.</p>
+</section>
+
+<section id="konsep"><h2>Konsep: wireframe</h2>
+<p><b>Wireframe</b> adalah gambar kasar sebuah layar: apa isinya, di mana letaknya, dan apa yang terjadi setelah sebuah tombol ditekan. Seperti denah rumah. Denah menunjukkan letak pintu dan dapur, sehingga kamu bisa membayangkan berjalan di dalamnya, sebelum ada yang membeli cat.</p>
+
+<h3 id="k-cara">Cara melakukannya: dari use case sampai disepakati</h3>
+<ol>
+<li><b>Pilih use case</b> yang paling sering dipakai atau paling berisiko.</li>
+<li><b>Daftar isi layarnya</b> dari setiap langkah dan cabang.</li>
+<li><b>Gambar alur antarlayar</b>, lalu kurangi perpindahannya.</li>
+<li><b>Susun setiap layar</b>, mulai dari yang paling sering dipakai.</li>
+<li><b>Gambar keadaan lainnya</b>: kosong, memuat, gagal, dan berhasil.</li>
+<li><b>Beri nomor dan catatan aturan</b> pada bagiannya.</li>
+<li><b>Coba bersama pemakainya</b>, perbaiki, lalu coba lagi.</li>
+<li><b>Periksa bersama developer</b>, lalu sepakati.</li>
+</ol>
+
+<h3 id="k-beda">Wireframe, mockup, dan prototype</h3>
+<p>Di pekerjaan, ketiganya sering tertukar. Saat seseorang meminta salah satunya, tanyakan apa yang ingin ia putuskan dengan gambar itu.</p>
+<div class="scroll"><table>
+<tr><th></th><th>Yang ditunjukkan</th><th>Menjawab pertanyaan</th><th>Biasanya dibuat</th></tr>
+<tr><td><b>Wireframe</b></td><td>Isi, letak, dan urutan. Tanpa warna merek.</td><td>Apakah isinya lengkap dan urutannya masuk akal?</td><td>Analis atau desainer, dalam hitungan menit atau jam</td></tr>
+<tr><td><b>Mockup</b></td><td>Tampilan akhir: warna, huruf, gambar</td><td>Apakah tampilannya sesuai?</td><td>Desainer</td></tr>
+<tr><td><b>Prototype</b></td><td>Sesuatu yang bisa dicoba, dari kertas sampai kode</td><td>Apakah orang bisa menyelesaikan pekerjaannya?</td><td>Siapa pun yang mengujinya</td></tr>
+</table></div>
+<p>Batasnya tidak kaku. Begitu kasir menunjuk tombol di sketsamu dan kamu mengganti kertasnya, wireframe itu menjadi <b>prototype kertas</b>. Itulah yang akan kita pakai.</p>
+<p>Sengaja biarkan gambarnya kasar. Orang lebih berani berkata "ini salah" pada coretan daripada pada gambar yang terlihat selesai.</p>
+<p>Simbolnya pun sedikit:</p>
+<div class="scroll"><table>
+<tr><th>Gambar</th><th>Nama</th><th>Artinya</th></tr>
+<tr><td><svg width="44" height="30" viewBox="0 0 44 30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 9H40" stroke-width="4"/><path d="M4 18H40M4 25H30"/></svg></td><td><b>Teks</b></td><td>Garis tebal untuk judul, garis tipis untuk isi. Jika kata-katanya penting, tulis langsung.</td></tr>
+<tr><td><svg width="44" height="30" viewBox="0 0 44 30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="5" width="40" height="20"/><path d="M8 10V20"/></svg></td><td><b>Isian</b></td><td>Tempat mengetik. Garis tegak berarti siap diketik.</td></tr>
+<tr><td><svg width="44" height="30" viewBox="0 0 44 30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="5" width="40" height="20" rx="6" fill="var(--tint)" stroke-width="2.5"/><path d="M12 15H32"/></svg></td><td><b>Tombol</b></td><td>Kotak berujung bulat dengan tulisan. Tepi tebal untuk tombol utama, putus-putus untuk yang belum bisa ditekan.</td></tr>
+<tr><td><svg width="44" height="30" viewBox="0 0 44 30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="10" cy="15" r="7"/><circle cx="10" cy="15" r="3" fill="currentColor" stroke="none"/><circle cx="32" cy="15" r="7"/></svg></td><td><b>Pilihan</b></td><td>Lingkaran, hanya satu yang bisa dipilih</td></tr>
+<tr><td><svg width="44" height="30" viewBox="0 0 44 30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="8" y="2" width="28" height="26"/><path d="M8 2L36 28M36 2L8 28"/></svg></td><td><b>Gambar</b></td><td>Kotak dengan tanda silang, misalnya untuk sampul buku</td></tr>
+<tr><td><svg width="44" height="30" viewBox="0 0 44 30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="22" cy="15" r="10.5" fill="var(--blue)" stroke="none"/><text x="22" y="19.5" font-size="12.5" font-weight="700" text-anchor="middle" fill="var(--bg)" stroke="none">1</text></svg></td><td><b>Nomor</b></td><td>Bukan bagian layar. Ia menunjuk penjelasannya.</td></tr>
+</table></div>
+
+<h3 id="k-uc">Dari use case ke layar</h3>
+<p>Uraian use case menyebut maksud, dan wireframe memberinya bentuk. Baca <a href="06-batas-sistem-dan-use-case.html#d-uc1">UC-01 Jual buku</a> langkah demi langkah, lalu tanyakan: apa yang harus terlihat, dan apa yang harus diisi?</p>
+<div class="scroll"><table>
+<tr><th>UC-01</th><th>Yang harus terlihat</th><th>Yang dilakukan kasir</th></tr>
+<tr><td>1 dan 2</td><td>Judul yang cocok, harga label, harga diskon</td><td>Mengetik sebagian judul</td></tr>
+<tr><td>3</td><td>Daftar belanja dan jumlah tiap buku</td><td>Memilih buku, mengubah jumlahnya</td></tr>
+<tr><td>4</td><td>Jumlah yang harus dibayar</td><td>Menyebutkannya kepada pembeli</td></tr>
+<tr><td>5</td><td>Dua cara bayar</td><td>Menekan salah satu, setelah uangnya diterima</td></tr>
+<tr><td>6</td><td>Tanda bahwa penjualan tercatat</td><td>Melihat sekilas, lalu melayani pembeli berikutnya</td></tr>
+<tr><td>4a, 4b</td><td>Cara mengurangi dan mengosongkan</td><td>Dipakai sesekali</td></tr>
+<tr><td>6b</td><td>Pesan bahwa penjualan belum tercatat</td><td>Menulis nota kertas</td></tr>
+</table></div>
+<p>Perhatikan bahwa satu langkah tidak harus menjadi satu layar. Langkah 1 sampai 6 milik UC-01 muat di satu layar, sehingga kasir tidak perlu berpindah untuk setiap buku. Sebaliknya, hal yang jarang dipakai boleh punya layar sendiri.</p>
+
+<h3 id="k-alur">Alur antarlayar</h3>
+<p><b>Alur antarlayar</b>, atau <i>wireflow</i>, menunjukkan layar mana yang muncul setelah sebuah tombol ditekan. Ini gabungan wireframe dan peta proses. Di tahap ini isinya cukup nama layar dan satu atau dua kata. Kotak adalah layar, panah adalah perpindahan, dan kotak berujung bulat adalah akhirnya.</p>
+<div class="scroll"><svg width="632" height="514" viewBox="0 0 632 514" role="img" aria-label="Alur antarlayar W-01: lima layar kasir, L1 sampai L5, dan sepuluh perpindahan. Perpindahannya ada di bawah gambar." fill="none" stroke="currentColor" stroke-width="1.5"><rect x="20" y="56" width="200" height="96" rx="6" fill="var(--card)" stroke-width="2"/><path d="M20 86H220"/><text x="32" y="76" font-size="13.5" font-weight="700" text-anchor="start" fill="currentColor" stroke="none">L1 Jual buku</text><text x="32" y="108" font-size="12.5" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">Cari, daftar belanja,</text><text x="32" y="128" font-size="12.5" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">jumlah, dua tombol bayar</text><rect x="412" y="56" width="200" height="96" rx="6" fill="var(--card)" stroke-width="2"/><path d="M412 86H612"/><text x="424" y="76" font-size="13.5" font-weight="700" text-anchor="start" fill="currentColor" stroke="none">L2 Penjualan hari ini</text><text x="424" y="108" font-size="12.5" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">Daftar penjualan meja ini,</text><text x="424" y="128" font-size="12.5" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">tombol Batalkan</text><rect x="412" y="236" width="200" height="96" rx="6" fill="var(--card)" stroke-width="2"/><path d="M412 266H612"/><text x="424" y="256" font-size="13.5" font-weight="700" text-anchor="start" fill="currentColor" stroke="none">L3 Pastikan batal</text><text x="424" y="288" font-size="12.5" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">Isi penjualan dan</text><text x="424" y="308" font-size="12.5" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">uang yang kembali</text><rect x="20" y="236" width="200" height="96" rx="6" fill="var(--card)" stroke-width="2"/><path d="M20 266H220"/><text x="32" y="256" font-size="13.5" font-weight="700" text-anchor="start" fill="currentColor" stroke="none">L4 Isi uang tunai</text><text x="32" y="288" font-size="12.5" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">Satu isian:</text><text x="32" y="308" font-size="12.5" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">uang tanpa modal awal</text><rect x="20" y="416" width="200" height="96" rx="6" fill="var(--card)" stroke-width="2"/><path d="M20 446H220"/><text x="32" y="436" font-size="13.5" font-weight="700" text-anchor="start" fill="currentColor" stroke="none">L5 Hasil tutup kas</text><text x="32" y="468" font-size="12.5" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">Jumlah, selisih,</text><text x="32" y="488" font-size="12.5" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">keterangan, persetujuan</text><path d="M70 56V20H170V56"/><path d="M170 56L166 48L174 48Z" fill="currentColor" stroke="none"/><circle cx="120" cy="20" r="10.5" fill="var(--blue)" stroke="none"/><text x="120" y="24.5" font-size="12.5" font-weight="700" text-anchor="middle" fill="var(--bg)" stroke="none">1</text><text x="138" y="15" font-size="12.5" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">Dibayar, lalu tercatat</text><path d="M220 86H412"/><path d="M412 86L404 82L404 90Z" fill="currentColor" stroke="none"/><circle cx="244" cy="86" r="10.5" fill="var(--blue)" stroke="none"/><text x="244" y="90.5" font-size="12.5" font-weight="700" text-anchor="middle" fill="var(--bg)" stroke="none">2</text><text x="316" y="78" font-size="12.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">Penjualan hari ini</text><path d="M412 126H220"/><path d="M220 126L228 122L228 130Z" fill="currentColor" stroke="none"/><circle cx="388" cy="126" r="10.5" fill="var(--blue)" stroke="none"/><text x="388" y="130.5" font-size="12.5" font-weight="700" text-anchor="middle" fill="var(--bg)" stroke="none">3</text><text x="316" y="145" font-size="12.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">Kembali</text><path d="M470 152V236"/><path d="M470 236L466 228L474 228Z" fill="currentColor" stroke="none"/><circle cx="470" cy="194" r="10.5" fill="var(--blue)" stroke="none"/><text x="470" y="198.5" font-size="12.5" font-weight="700" text-anchor="middle" fill="var(--bg)" stroke="none">4</text><text x="454" y="198" font-size="12.5" font-weight="400" text-anchor="end" fill="currentColor" stroke="none">Batalkan</text><path d="M540 236V152"/><path d="M540 152L536 160L544 160Z" fill="currentColor" stroke="none"/><circle cx="540" cy="194" r="10.5" fill="var(--blue)" stroke="none"/><text x="540" y="198.5" font-size="12.5" font-weight="700" text-anchor="middle" fill="var(--bg)" stroke="none">5</text><text x="558" y="190" font-size="12.5" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">Ya,</text><text x="558" y="206" font-size="12.5" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">atau Tidak</text><path d="M60 152V236"/><path d="M60 236L56 228L64 228Z" fill="currentColor" stroke="none"/><circle cx="60" cy="194" r="10.5" fill="var(--blue)" stroke="none"/><text x="60" y="198.5" font-size="12.5" font-weight="700" text-anchor="middle" fill="var(--bg)" stroke="none">6</text><text x="78" y="198" font-size="12.5" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">Tutup kas</text><path d="M180 236V152"/><path d="M180 152L176 160L184 160Z" fill="currentColor" stroke="none"/><circle cx="180" cy="194" r="10.5" fill="var(--blue)" stroke="none"/><text x="180" y="198.5" font-size="12.5" font-weight="700" text-anchor="middle" fill="var(--bg)" stroke="none">10</text><text x="198" y="198" font-size="12.5" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">Kembali</text><path d="M80 332V416"/><path d="M80 416L76 408L84 408Z" fill="currentColor" stroke="none"/><circle cx="80" cy="374" r="10.5" fill="var(--blue)" stroke="none"/><text x="80" y="378.5" font-size="12.5" font-weight="700" text-anchor="middle" fill="var(--bg)" stroke="none">7</text><text x="98" y="378" font-size="12.5" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">Lihat hasil</text><path d="M190 416V332"/><path d="M190 332L186 340L194 340Z" fill="currentColor" stroke="none"/><circle cx="190" cy="374" r="10.5" fill="var(--blue)" stroke="none"/><text x="190" y="378.5" font-size="12.5" font-weight="700" text-anchor="middle" fill="var(--bg)" stroke="none">8</text><text x="208" y="378" font-size="12.5" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">Hitung ulang</text><path d="M220 464H412"/><path d="M412 464L404 460L404 468Z" fill="currentColor" stroke="none"/><circle cx="244" cy="464" r="10.5" fill="var(--blue)" stroke="none"/><text x="244" y="468.5" font-size="12.5" font-weight="700" text-anchor="middle" fill="var(--bg)" stroke="none">9</text><text x="316" y="456" font-size="12.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">Setujui</text><rect x="412" y="438" width="200" height="52" rx="26" fill="var(--card)"/><text x="512" y="469" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">Selesai: meja tutup</text></svg></div>
+<details class="ref"><summary>Perpindahannya dalam kalimat</summary><ol class="steps"><li><b>L1 ke L1:</b> kasir menekan tombol bayar, penjualannya tercatat, dan layar siap untuk pembeli berikutnya.</li><li><b>L1 ke L2:</b> kasir menekan Penjualan hari ini.</li><li><b>L2 ke L1:</b> kasir menekan Kembali.</li><li><b>L2 ke L3:</b> kasir menekan Batalkan pada satu penjualan.</li><li><b>L3 ke L2:</b> kasir menekan Ya atau Tidak. Jika Ya, penjualannya bertanda batal.</li><li><b>L1 ke L4:</b> kasir menekan Tutup kas, sesudah pembeli terakhir.</li><li><b>L4 ke L5:</b> kasir mengisi uang tunai, lalu menekan Lihat hasil.</li><li><b>L5 ke L4:</b> kasir menekan Hitung ulang, misalnya karena salah hitung.</li><li><b>L5 ke selesai:</b> penyetujunya menekan Setujui. Meja itu sudah tutup kas.</li><li><b>L4 ke L1:</b> kasir menekan Kembali, misalnya karena masih ada pembeli.</li></ol></details>
+<p>Cara membacanya: ikuti pekerjaan yang paling sering. Untuk menjual, kasir hanya berputar di panah nomor 1 dan tidak pernah meninggalkan L1. Lalu periksa tiga hal:</p>
+<ul>
+<li><b>Jalan buntu:</b> adakah layar tanpa jalan kembali?</li>
+<li><b>Jalan memutar:</b> adakah pekerjaan sering yang melewati banyak layar?</li>
+<li><b>Cabang tanpa tempat:</b> adakah cabang use case yang tidak punya layar atau pesan?</li>
+</ul>
+
+<h3 id="k-sering">Yang paling sering dipakai lebih dulu</h3>
+<p>Tempat yang mudah terlihat di layar terbatas. Jadi urutkan isi layar menurut seberapa sering dipakai, bukan menurut urutan kolom di database. Hitung untuk satu hari pameran:</p>
+<div class="scroll"><table>
+<tr><th>Yang dilakukan</th><th>Seberapa sering</th><th>Tempatnya</th></tr>
+<tr><td>Mencari buku</td><td>Setiap buku</td><td>Kiri atas, selalu siap diketik</td></tr>
+<tr><td>Membaca jumlah yang dibayar</td><td>Setiap pembeli</td><td>Angka terbesar di layar</td></tr>
+<tr><td>Memilih cara bayar</td><td>Setiap pembeli</td><td>Dua tombol besar di bawah jumlahnya</td></tr>
+<tr><td>Mengubah jumlah buku</td><td>Kadang-kadang</td><td>Tombol kecil di sebelah bukunya</td></tr>
+<tr><td>Membatalkan penjualan</td><td>Jarang</td><td>Layar lain, lewat tombol di atas</td></tr>
+<tr><td>Tutup kas</td><td>Sekali sehari</td><td>Layar lain, lewat tombol di atas</td></tr>
+</table></div>
+<p>"Jarang" tidak berarti boleh sulit ditemukan. Pembatalan tetap harus terlihat jalannya, hanya saja tidak berebut tempat dengan pekerjaan utama.</p>
+<p>Samakan juga kata dan letaknya di semua layar. Jika di satu layar tombolnya "Kembali", jangan menulis "Tutup" di layar lain untuk hal yang sama.</p>
+
+<h3 id="k-isian">Jenis isian dan nilai awal</h3>
+<p>Setiap isian memakan waktu dan bisa salah diisi. Jadi pertanyaan pertama bukan "isiannya berbentuk apa", melainkan <b>"perlukah ditanyakan?"</b> Periksa formulir Raka:</p>
+<div class="scroll"><table>
+<tr><th>Isian di formulir</th><th>Yang diputuskan</th><th>Alasannya</th></tr>
+<tr><td>Tanggal dan jam</td><td>Diisi sistem</td><td>Laptop sudah mengetahuinya</td></tr>
+<tr><td>Nomor meja</td><td>Dipilih sekali, sebelum pameran buka</td><td>Tidak berubah sepanjang hari</td></tr>
+<tr><td>Judul</td><td>Diketik sebagian, lalu dipilih</td><td>300 judul terlalu panjang untuk digulir</td></tr>
+<tr><td>Jumlah</td><td>Nilai awal 1, dengan tombol - dan +</td><td>Sebagian besar pembeli mengambil satu buku per judul</td></tr>
+<tr><td>Cara bayar</td><td>Dua tombol, tanpa nilai awal</td><td>Hanya dua pilihan, dan salah pilih membuat tutup kas tidak cocok</td></tr>
+</table></div>
+<p>Dari enam isian, yang tersisa untuk setiap pembeli tinggal tiga. Pilih jenisnya menurut jawabannya:</p>
+<div class="scroll"><table>
+<tr><th>Jawabannya</th><th>Jenis isian</th></tr>
+<tr><td>Dua atau tiga pilihan</td><td>Semua pilihannya ditampilkan, berupa tombol atau lingkaran</td></tr>
+<tr><td>Belasan pilihan yang dikenal</td><td>Daftar yang dibuka saat ditekan</td></tr>
+<tr><td>Ratusan pilihan</td><td>Ketik untuk mencari</td></tr>
+<tr><td>Angka kecil yang jarang berubah</td><td>Tombol - dan +, dengan nilai awal</td></tr>
+<tr><td>Uang</td><td>Isian angka. Titik ribuannya muncul sendiri, supaya kelebihan nol mudah terlihat.</td></tr>
+<tr><td>Penjelasan bebas</td><td>Isian teks, hanya jika tidak bisa dipilih</td></tr>
+</table></div>
+<p><b>Nilai awal</b> adalah isi yang sudah ada sebelum kasir menyentuhnya. Ia mempercepat, tetapi orang yang terburu-buru akan membiarkannya. Pakai hanya jika nilai itu hampir selalu benar, dan kesalahannya mudah terlihat. Jumlah 1 memenuhi keduanya, karena bukunya ada di depan kasir.</p>
+<p>Uang tunai saat tutup kas sengaja <b>dikosongkan</b>, bukan diisi 0. Angka 0 terlihat seperti jawaban, padahal uangnya belum dihitung. Layar itu juga tidak menampilkan jumlah penjualan lebih dulu, supaya kasir mengisi hasil hitungannya sendiri, bukan menyalin angka di layar.</p>
+<p>Tulis nama isian di luar kotaknya. Tulisan samar di dalam kotak akan hilang begitu kasir mulai mengetik.</p>
+
+<h3 id="k-keadaan">Keadaan kosong, memuat, gagal, dan berhasil</h3>
+<p>Gambar pertama biasanya menunjukkan layar yang sudah terisi rapi. Padahal satu layar punya beberapa <b>keadaan</b>. Jika tidak digambar, developer akan menebaknya. Ini bagian yang berubah di L1:</p>
+<div class="scroll"><svg width="308" height="600" viewBox="0 0 308 600" role="img" aria-label="Empat keadaan layar L1: kosong, memuat, gagal, dan berhasil. Isinya ada di bawah gambar." fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="1" width="306" height="142" rx="6" fill="var(--card)" stroke-width="2"/><path d="M1 35H307"/><text x="13" y="24" font-size="14" font-weight="700" text-anchor="start" fill="currentColor" stroke="none">Kosong</text><circle cx="288" cy="18" r="10.5" fill="var(--blue)" stroke="none"/><text x="288" y="22.5" font-size="12.5" font-weight="700" text-anchor="middle" fill="var(--bg)" stroke="none">1</text><rect x="14" y="47" width="280" height="34" rx="3" fill="var(--bg)"/><path d="M24 55V73"/><text x="14" y="105" font-size="13" font-weight="700" text-anchor="start" fill="currentColor" stroke="none">Belum ada buku.</text><text x="14" y="125" font-size="13" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">Ketik sebagian judulnya.</text><rect x="1" y="153" width="306" height="142" rx="6" fill="var(--card)" stroke-width="2"/><path d="M1 187H307"/><text x="13" y="176" font-size="14" font-weight="700" text-anchor="start" fill="currentColor" stroke="none">Memuat</text><circle cx="288" cy="170" r="10.5" fill="var(--blue)" stroke="none"/><text x="288" y="174.5" font-size="12.5" font-weight="700" text-anchor="middle" fill="var(--bg)" stroke="none">2</text><text x="14" y="213" font-size="15" font-weight="700" text-anchor="start" fill="currentColor" stroke="none">Sedang mencatat...</text><text x="14" y="234" font-size="12.5" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">Tunggu, jangan serahkan bukunya dulu.</text><rect x="14" y="248" width="132" height="34" rx="6" fill="var(--bg)" stroke-dasharray="4 4"/><text x="80.0" y="269.5" font-size="12.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">Tunai diterima</text><rect x="160" y="248" width="134" height="34" rx="6" fill="var(--bg)" stroke-dasharray="4 4"/><text x="227.0" y="269.5" font-size="12.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">QRIS masuk</text><rect x="1" y="305" width="306" height="142" rx="6" fill="var(--card)" stroke-width="2"/><path d="M1 339H307"/><text x="13" y="328" font-size="14" font-weight="700" text-anchor="start" fill="currentColor" stroke="none">Gagal</text><circle cx="288" cy="322" r="10.5" fill="var(--blue)" stroke="none"/><text x="288" y="326.5" font-size="12.5" font-weight="700" text-anchor="middle" fill="var(--bg)" stroke="none">3</text><text x="14" y="363" font-size="13.5" font-weight="700" text-anchor="start" fill="currentColor" stroke="none">! Penjualan ini belum tercatat.</text><text x="14" y="383" font-size="13" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">Tulis nota kertas untuk pembeli ini.</text><rect x="14" y="397" width="160" height="38" rx="6" fill="var(--tint)" stroke-width="2.5"/><text x="94.0" y="420.68" font-size="13" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">Nota sudah ditulis</text><rect x="1" y="457" width="306" height="142" rx="6" fill="var(--card)" stroke-width="2"/><path d="M1 491H307"/><text x="13" y="480" font-size="14" font-weight="700" text-anchor="start" fill="currentColor" stroke="none">Berhasil</text><circle cx="288" cy="474" r="10.5" fill="var(--blue)" stroke="none"/><text x="288" y="478.5" font-size="12.5" font-weight="700" text-anchor="middle" fill="var(--bg)" stroke="none">4</text><text x="14" y="517" font-size="15" font-weight="700" text-anchor="start" fill="currentColor" stroke="none">✓ Tercatat 14.10</text><text x="14" y="539" font-size="13.5" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">Rp145.000, tunai</text><text x="14" y="575" font-size="12.5" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">Daftar sudah kosong. Ketik judul berikutnya.</text></svg></div>
+<details class="ref"><summary>Keempat keadaan dalam kalimat</summary><ol class="steps"><li><b>Kosong:</b> belum ada buku. Layar menyuruh kasir mengetik sebagian judulnya.</li><li><b>Memuat:</b> tulisannya "Sedang mencatat". Kedua tombol bayar tidak bisa ditekan, dan kasir menunggu sebelum menyerahkan buku.</li><li><b>Gagal:</b> penjualan belum tercatat. Kasir menulis nota kertas, lalu menekan "Nota sudah ditulis".</li><li><b>Berhasil:</b> tercatat pukul 14.10, Rp145.000, tunai. Daftar kembali kosong, siap untuk judul berikutnya.</li></ol></details>
+<div class="scroll"><table>
+<tr><th>Keadaan</th><th>Yang harus dijawab layarnya</th><th>Jika lupa digambar</th></tr>
+<tr><td><b>Kosong</b></td><td>Apakah memang belum ada isinya, dan apa langkah pertamanya?</td><td>Kasir mengira layarnya rusak</td></tr>
+<tr><td><b>Memuat</b></td><td>Apakah tekanan saya sudah diterima?</td><td>Kasir menekan dua kali</td></tr>
+<tr><td><b>Gagal</b></td><td>Apa yang belum terjadi, dan apa yang harus dilakukan?</td><td>Penjualan hilang tanpa ada yang tahu</td></tr>
+<tr><td><b>Berhasil</b></td><td>Apa yang tercatat, dan bolehkah melayani yang berikutnya?</td><td>Kasir ragu, lalu mencatat sekali lagi</td></tr>
+</table></div>
+<p>Jangan menampilkan "belum ada penjualan" saat datanya masih dimuat. Orang akan percaya dan pergi, padahal isinya muncul sedetik kemudian.</p>
+
+<h3 id="k-pesan">Pesan kesalahan</h3>
+<p>Pesan yang baik menjawab tiga hal: <b>apa yang terjadi, bagaimana keadaan datanya, dan apa langkah berikutnya</b>. Kasir membacanya sambil dilihat pembeli, jadi kalimatnya pendek dan tidak menyalahkan.</p>
+<div class="scroll"><table>
+<tr><th>Keadaan</th><th>Kurang membantu</th><th>Lebih membantu</th></tr>
+<tr><td>Judul tidak ditemukan (UC-01 cabang 2a)</td><td>"Data tidak valid"</td><td>"Tidak ada judul dengan kata 'merapy'. Periksa ejaannya, atau panggil Wulan."</td></tr>
+<tr><td>Gagal mencatat (cabang 6b)</td><td>"Error 500"</td><td>"Penjualan ini belum tercatat. Tulis nota kertas untuk pembeli ini."</td></tr>
+<tr><td>Membatalkan sesudah tutup kas (BR-09)</td><td>"Akses ditolak"</td><td>"Meja 1 sudah tutup kas, jadi penjualan ini tidak bisa dibatalkan di sini. Hubungi Yusuf."</td></tr>
+<tr><td>Keterangan selisih kosong (UC-03 cabang 2b)</td><td>"Isian wajib!"</td><td>"Uang kurang Rp15.000. Tulis dugaannya dulu."</td></tr>
+</table></div>
+<p>Taruh pesannya di dekat tempat masalahnya, dan pertahankan yang sudah diketik supaya kasir tinggal memperbaikinya. Pesan yang hilang sendiri setelah beberapa detik hanya cocok untuk kabar yang tidak perlu ditindaklanjuti. Pesan gagal harus tetap ada sampai kasir menanggapinya.</p>
+<p>Periksa juga langkah yang disarankan. "Panggil Wulan" berguna karena BR-07 memang menunjuknya. Pesan yang menyuruh menghubungi orang yang tidak berwenang hanya memindahkan masalah.</p>
+
+<h3 id="k-tekan">Mencegah salah tekan</h3>
+<p>Kasir yang sudah mahir pun bisa salah tekan, justru karena tangannya bergerak tanpa dipikir. Perbaiki layarnya, jangan hanya meminta kasir lebih teliti. Urutan pencegahannya, dari yang paling tidak mengganggu:</p>
+<ol>
+<li><b>Jauhkan dan besarkan.</b> Kosongkan ditaruh di atas, jauh dari tombol bayar. Untuk layar sentuh, patokan umumnya paling kecil 1 cm x 1 cm, dengan jarak antartombol.</li>
+<li><b>Matikan yang belum masuk akal.</b> Tombol bayar tidak bisa ditekan selama daftar belanja kosong atau penjualan sedang dicatat.</li>
+<li><b>Bedakan tulisannya.</b> "Tunai diterima" dan "QRIS masuk" mengingatkan bahwa uangnya harus diterima dulu. "OK" dan "Simpan" tidak.</li>
+<li><b>Sediakan jalan kembali.</b> Salah pilih cara bayar masih bisa dibatalkan, selama tutup kasnya belum disetujui (BR-09).</li>
+<li><b>Minta kepastian</b> hanya untuk hal yang jarang dan berat akibatnya, seperti L3.</li>
+</ol>
+<p>Mengapa tidak meminta kepastian di setiap penjualan? Dengan 150 transaksi sehari, kasir akan menekan "Ya" tanpa membaca, dan pengamannya tidak lagi berguna. Di L3, tombolnya ditulis "Ya, batalkan" dan "Tidak, kembali". Pasangan "OK" dan "Batal" membingungkan di layar pembatalan: batal membatalkan, atau batal menjual?</p>
+<p>Periksa juga tombol di papan ketik. Enter memilih judul teratas, tetapi tidak boleh ikut menekan tombol bayar.</p>
+
+<h3 id="k-catatan">Catatan aturan di wireframe</h3>
+<p>Gambar tidak bisa menunjukkan semuanya. Dari angka Rp145.000, Raka tidak tahu bagaimana pembulatannya. <b>Catatan</b> menjelaskan perilaku di balik sebuah bagian. Beri nomor bagian itu, lalu tulis tiga hal seperlunya:</p>
+<ul>
+<li><b>Asalnya:</b> langkah use case yang dilayaninya.</li>
+<li><b>Aturannya:</b> nomor BR yang berlaku.</li>
+<li><b>Perilakunya:</b> apa yang terjadi saat ditekan, kosong, atau gagal.</li>
+</ul>
+<p>Tunjuk nomor aturannya, jangan disalin. Jika persen diskon berubah, yang diperbarui cukup BR-01, dan tidak ada catatan lama yang tertinggal di gambar.</p>
+<div class="scroll"><table>
+<tr><th>Catatan untuk jumlah yang dibayar</th><th>Penilaian</th></tr>
+<tr><td>"Tampilkan total"</td><td>Kurang. Total dari harga yang mana?</td></tr>
+<tr><td>"Diskon 20%, dibulatkan ke bawah ke Rp500, lalu dijumlahkan"</td><td>Benar hari ini, tetapi menyalin tiga aturan</td></tr>
+<tr><td><b>"UC-01 langkah 4. Mengikuti BR-04. Berubah langsung saat isi daftar berubah."</b></td><td><b>Jelas, dan bisa dilacak</b></td></tr>
+</table></div>
+<p>Menempelkan aturan ke layar sering menemukan pertanyaan baru. BR-15 menyebut siapa yang boleh menyetujui tutup kas. Di L5, hal itu hanya menjadi dua lingkaran: Wulan, atau pengganti. Lalu Raka bertanya, "Kalau kasirnya sendiri yang menekan?" Aturannya sudah jelas, tetapi cara memastikan orangnya belum. Catat sebagai pertanyaan terbuka, jangan menyelipkan jawabannya ke dalam gambar.</p>
+
+<h3 id="k-akses">Aksesibilitas dasar</h3>
+<p><b>Aksesibilitas</b> berarti layarnya tetap bisa dipakai oleh orang dengan kemampuan dan keadaan yang berbeda. Itu mencakup kasir dengan buta warna atau tangan gemetar, dan juga siapa pun yang bekerja di bawah sinar matahari atau di ruang yang bising. Enam hal ini sudah bisa diputuskan di wireframe:</p>
+<div class="scroll"><table>
+<tr><th>Patokan</th><th>Di layar kasir</th></tr>
+<tr><td>Arti tidak hanya dibawa warna</td><td>Gagal memakai tanda "!" dan kata "belum tercatat", bukan hanya merah</td></tr>
+<tr><td>Tulisan cukup kontras dengan latarnya</td><td>WCAG, pedoman dari W3C, meminta paling sedikit 4,5 : 1 untuk teks biasa. Hindari abu-abu muda.</td></tr>
+<tr><td>Ukuran huruf sesuai jarak baca</td><td>Jumlahnya terbaca sambil berdiri</td></tr>
+<tr><td>Bisa dipakai dengan papan ketik saja</td><td>Mencari, memilih, dan membayar bisa dilakukan tanpa mouse</td></tr>
+<tr><td>Setiap isian dan tombol punya nama</td><td>Pembaca layar menyebut "Tambah satu, Kopi di Lereng Merapi", bukan hanya "+"</td></tr>
+<tr><td>Kabar penting tidak hanya berupa bunyi</td><td>Ruang pameran ramai, jadi tulisannya harus cukup</td></tr>
+</table></div>
+<p>Kontras baru bisa diukur setelah warnanya dipilih. Di wireframe, cukup tulis catatannya supaya tidak terlupa.</p>
+
+<h3 id="k-uji">Mencoba wireframe bersama kasir</h3>
+<p>Siang itu kamu membawa tiga benda: sketsa di kertas, potongan kertas untuk setiap keadaan, dan lembar hitung berisi 300 judul. Pencarian dicoba dengan mengetik sungguhan, karena 25 detik di <a href="06-batas-sistem-dan-use-case.html#d-tidak">B-01 nomor 7</a> masih dugaan. Sisanya ditunjuk di kertas, dan kamu menggantikan komputernya.</p>
+<ol>
+<li><b>Tentukan yang ingin diketahui.</b> Targetnya 120 detik (C-01 nomor 9). Membayar dan membungkus memakan 65 detik, jadi jatah layarnya <b>55 detik</b>.</li>
+<li><b>Pilih orang yang akan memakainya.</b> Kasir, bukan Raka atau kamu.</li>
+<li><b>Beri tugas, bukan petunjuk.</b> "Pembeli ini membawa tiga buku dan membayar tunai." Jangan berkata "tekan tombol di kanan".</li>
+<li><b>Diam dan amati.</b> Jika kasir bertanya "ini ditekan di mana?", balas, "Menurutmu di mana?" Jawabannya menunjukkan apa yang ia harapkan dari layar itu.</li>
+<li><b>Masukkan kejadian tidak biasa</b>: salah ketik, pembeli mengurangi buku, dan gagal mencatat.</li>
+<li><b>Catat tempat ia berhenti</b>, salah tekan, dan waktunya.</li>
+<li><b>Perbaiki, lalu coba lagi</b> dengan buku yang berbeda, supaya kasir tidak hanya mengingat.</li>
+</ol>
+<p>Putaran pertama Jumat siang, dengan satu kasir dan enam pembeli. Ini yang terlihat:</p>
+<div class="scroll"><table>
+<tr><th>Yang dilihat</th><th>Penyebabnya</th><th>Perbaikannya</th></tr>
+<tr><td>Kasir mengetik "merapi", tetapi tidak ada hasil</td><td>Pencarian hanya mencocokkan awal judul</td><td>Cocokkan kata di bagian mana pun</td></tr>
+<tr><td>Kasir mengisi angka 1 untuk hampir setiap buku</td><td>Jumlah selalu ditanyakan</td><td>Nilai awal 1, dengan tombol - dan +</td></tr>
+<tr><td>Kasir menunjuk Kosongkan saat ingin menekan Tunai</td><td>Keduanya bersebelahan</td><td>Kosongkan dipindah ke atas daftar</td></tr>
+<tr><td>Kasir menyebut Rp182.000, padahal seharusnya Rp145.000</td><td>Jumlah harga label ditulis sama besar</td><td>Hanya jumlah yang dibayar yang ditulis besar. Harga label tetap tampil per buku.</td></tr>
+</table></div>
+<p>Setelah diperbaiki, putaran kedua berlangsung Senin dengan kedua kasir, masing-masing enam pembeli. Rata-ratanya:</p>
+<div class="scroll"><table>
+<tr><th>Di layar</th><th>Dugaan di pelajaran 6</th><th>Jumat</th><th>Senin</th></tr>
+<tr><td>Mencari dan memilih buku</td><td>25 detik</td><td>42 detik</td><td>27 detik</td></tr>
+<tr><td>Mengatur jumlah buku</td><td>Belum dihitung</td><td>12 detik</td><td>3 detik</td></tr>
+<tr><td>Memilih cara bayar</td><td>5 detik</td><td>10 detik</td><td>6 detik</td></tr>
+<tr><td><b>Di layar, jatahnya 55</b></td><td><b>30 detik</b></td><td><b>64 detik</b></td><td><b>36 detik</b></td></tr>
+<tr><td>Membayar dan membungkus</td><td>65 detik</td><td>65 detik</td><td>65 detik</td></tr>
+<tr><td><b>Satu transaksi, paling lama 120</b></td><td><b>95 detik</b></td><td><b>129 detik</b></td><td><b>101 detik</b></td></tr>
+</table></div>
+<p>Hari Jumat targetnya belum tercapai. Andai percobaannya berhenti di situ, scan harus dibahas lagi sesuai B-01 nomor 7. Ternyata penyebabnya ada di susunan layar, bukan di cara mengetik judul. Hari Senin dugaan 25 detik terbukti cukup dekat, dan masih ada sisa 19 detik.</p>
+<p>Hari Senin itu sebelas hari sebelum pameran, jadi janji untuk mencobanya paling lambat seminggu sebelumnya terpenuhi. Scan tetap ditunda.</p>
+<p>Jangan melebih-lebihkan hasilnya. Kertas membantu menemukan langkah yang membingungkan, tetapi waktunya masih perkiraan: kamu yang mengganti kertas, tidak ada antrean sungguhan, dan pembelinya hanya Wulan. Layar yang sudah jadi perlu diukur lagi.</p>
+<div class="quote"><b>Wulan <span>Kepala operasional</span></b>Kasir saya tidak bertanya apa-apa sejak pembeli keempat. Itu lebih meyakinkan saya daripada angkanya.</div>
+
+<h3 id="k-alat">Alat gambar</h3>
+<div class="scroll"><table>
+<tr><th>Alat</th><th>Cocok untuk</th></tr>
+<tr><td><b>Kertas, spidol, kertas tempel</b></td><td>Putaran pertama. Spidol tebal mencegahmu menggambar terlalu rinci.</td></tr>
+<tr><td><b>Excalidraw, draw.io</b></td><td>Merapikan sketsa dan membagikannya</td></tr>
+<tr><td><b>Balsamiq</b></td><td>Wireframe yang sengaja terlihat seperti coretan</td></tr>
+<tr><td><b>Figma</b></td><td>Banyak layar, kerja bersama desainer, mockup, dan prototype yang bisa diklik</td></tr>
+</table></div>
+<p>Ikuti alat yang sudah dipakai timmu. Yang dinilai dari analis adalah isinya lengkap dan sudah dicoba, bukan gambarnya indah.</p>
+
+<h3 id="k-periksa">Memeriksa dan menyepakati wireframe</h3>
+<p>Senin sore kamu duduk bersama Raka dan Wulan selama 30 menit. Jangan bertanya "sudah bagus?" Jalankan kejadiannya di atas gambar:</p>
+<ol>
+<li><b>Telusuri setiap use case</b> dari langkah pertama sampai akhir. Tunjuk bagian layarnya.</li>
+<li><b>Telusuri setiap cabang.</b> Cabang yang tidak punya tempat berarti ada layar atau pesan yang kurang.</li>
+<li><b>Periksa kembali dari layar ke dokumen.</b> Bagian yang tidak punya asal mungkin tidak perlu ada.</li>
+<li><b>Minta Raka menunjuk yang sulit dibuat</b>, selagi mengubahnya masih murah.</li>
+<li><b>Catat keputusan</b> dan pertanyaan yang tersisa.</li>
+</ol>
+<div class="quote"><b>Raka <span>Developer</span></b>Lima layar ini masih muat di hari kerja B-01 nomor 1 sampai 3. Yang hampir saya lupakan justru pesan gagalnya.</div>
+
+<h3 id="k-lanjut">Dipakai untuk apa sesudahnya</h3>
+<div class="scroll"><table>
+<tr><th>Hasil</th><th>Dipakai oleh</th><th>Untuk</th></tr>
+<tr><td>Susunan layar dan catatannya</td><td>Raka</td><td>Membuat layar tanpa menebak perilakunya</td></tr>
+<tr><td>Keadaan gagal, kosong, dan batas tombol</td><td>Kamu, Raka, dan penguji</td><td>Menulis <a href="../index.html#p9">User story dan acceptance criteria</a></td></tr>
+<tr><td>W-01 seluruhnya</td><td>Semua pihak</td><td>Ditunjuk dari <a href="../index.html#p10">spesifikasi</a>, bersama use case dan aturan</td></tr>
+<tr><td>Cara mencoba dan waktunya</td><td>Kasir dan kamu</td><td>Menjadi pembanding saat <a href="../index.html#p11">Uji terima</a></td></tr>
+</table></div>
+<p>Seberapa cepat sistem menjawab setelah tombol ditekan, dan seberapa sering ia boleh gagal, bukan urusan gambar ini. Cara menetapkannya dibahas di <a href="../index.html#p18">Kebutuhan nonfungsional</a>.</p>
+
+<h3 id="k-salah">Kesalahan umum pada wireframe</h3>
+<div class="scroll"><table>
+<tr><th>Kesalahan</th><th>Akibatnya</th><th>Perbaikannya</th></tr>
+<tr><td>Satu langkah menjadi satu layar</td><td>Kasir berpindah layar untuk setiap buku</td><td>Kumpulkan pekerjaan yang selalu berurutan</td></tr>
+<tr><td>Semua kolom data menjadi isian</td><td>Kasir mengetik hal yang sudah diketahui sistem</td><td>Tanyakan, "Perlukah ini ditanyakan?"</td></tr>
+<tr><td>Hanya menggambar keadaan yang lancar</td><td>Pesan gagalnya dikarang saat membuat kode</td><td>Gambar keempat keadaan</td></tr>
+<tr><td>Memakai contoh isi yang terlalu rapi</td><td>Judul panjang terpotong, dan baru ketahuan di pameran</td><td>Pakai judul terpanjang dan angka terbesar yang ada</td></tr>
+<tr><td>Meminta pendapat, bukan mencoba</td><td>Semua berkata "bagus", lalu kesulitan saat memakainya</td><td>Beri tugas dan amati</td></tr>
+<tr><td>Memberi warna terlalu awal</td><td>Rapat membahas warna, bukan urutan kerja</td><td>Tahan sampai alurnya disepakati</td></tr>
+</table></div>
+</section>
+
+<section id="dokumen"><h2>Dokumen: layar kasir versi pertama</h2>
+<p>Semua isi W-01 <b>BARU</b>. Huruf W dari <i>wireframe</i>, dan L1 sampai L5 adalah nomor layarnya. Langkah menunjuk <a href="06-batas-sistem-dan-use-case.html#d-uc1">use case</a>, dan BR menunjuk <a href="07-aturan-bisnis.html#dokumen">aturan kasir</a>.</p>
+<h3 id="d-w01">W-01 Layar kasir</h3>
+<div class="scroll"><table>
+<tr><th>Untuk</th><td>Dua meja kasir di pameran kampus, masing-masing satu laptop</td></tr>
+<tr><th>Memuat</th><td>UC-01 di L1, UC-02 di L2 dan L3, UC-03 di L4 dan L5</td></tr>
+<tr><th>Belum digambar</th><td>UC-04 sampai UC-06. Ketiganya tidak dipakai saat pembeli menunggu, jadi dibahas langsung dengan Raka.</td></tr>
+<tr><th>Dicoba oleh</th><td>Satu kasir hari Jumat, kedua kasir hari Senin</td></tr>
+<tr><th>Hasil</th><td>101 detik per transaksi, perkiraan dari sketsa. Targetnya paling lama 120 detik.</td></tr>
+<tr><th>Disepakati</th><td>Senin, oleh Wulan dan Raka</td></tr>
+<tr><th>Alur antarlayar</th><td>Ada di <a href="#k-alur">Alur antarlayar</a></td></tr>
+</table></div>
+<p>Nomor meja dipilih sekali sebelum pameran buka, dan tampil di atas layar kasir. Judul dan isinya hanya contoh.</p>
+<h3 id="d-l1">L1 Jual buku</h3>
+<div class="scroll"><svg width="632" height="410" viewBox="0 0 632 410" role="img" aria-label="Wireframe L1 Jual buku, dengan sembilan bagian bernomor. Penjelasannya ada di bawah gambar." fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="1" width="630" height="408" rx="6" fill="var(--card)" stroke-width="2"/><path d="M1 35H631"/><text x="13" y="24" font-size="14" font-weight="700" text-anchor="start" fill="currentColor" stroke="none">L1 Jual buku · Meja 1</text><rect x="390" y="6" width="136" height="25" rx="6" fill="var(--tint)"/><text x="458.0" y="23.0" font-size="12.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">Penjualan hari ini</text><rect x="534" y="6" width="90" height="25" rx="6" fill="var(--tint)"/><text x="579.0" y="23.0" font-size="12.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">Tutup kas</text><circle cx="374" cy="18" r="10.5" fill="var(--blue)" stroke="none"/><text x="374" y="22.5" font-size="12.5" font-weight="700" text-anchor="middle" fill="var(--bg)" stroke="none">9</text><rect x="36" y="52" width="264" height="44" rx="3" fill="var(--bg)" stroke-width="2.5"/><text x="48" y="80" font-size="16" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">merapi</text><path d="M102 64V85"/><circle cx="20" cy="74" r="10.5" fill="var(--blue)" stroke="none"/><text x="20" y="78.5" font-size="12.5" font-weight="700" text-anchor="middle" fill="var(--bg)" stroke="none">1</text><rect x="36" y="108" width="264" height="54" rx="3" fill="var(--bg)"/><text x="48" y="130" font-size="13.5" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">Kopi di Lereng Merapi</text><text x="48" y="150" font-size="12.5" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">label 48.500</text><text x="288" y="142" font-size="17" font-weight="700" text-anchor="end" fill="currentColor" stroke="none">38.500</text><rect x="36" y="170" width="264" height="54" rx="3" fill="var(--bg)"/><text x="48" y="192" font-size="13.5" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">Merapi dari Dekat</text><text x="48" y="212" font-size="12.5" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">label 63.500</text><text x="288" y="204" font-size="17" font-weight="700" text-anchor="end" fill="currentColor" stroke="none">50.500</text><circle cx="20" cy="135" r="10.5" fill="var(--blue)" stroke="none"/><text x="20" y="139.5" font-size="12.5" font-weight="700" text-anchor="middle" fill="var(--bg)" stroke="none">2</text><rect x="36" y="350" width="264" height="44" rx="3" fill="var(--okbg)"/><text x="48" y="368" font-size="13" font-weight="700" text-anchor="start" fill="currentColor" stroke="none">✓ Tercatat 14.08</text><text x="48" y="386" font-size="12.5" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">Rp68.000, QRIS</text><circle cx="20" cy="372" r="10.5" fill="var(--blue)" stroke="none"/><text x="20" y="376.5" font-size="12.5" font-weight="700" text-anchor="middle" fill="var(--bg)" stroke="none">8</text><path d="M316 35V409"/><text x="350" y="68" font-size="14" font-weight="700" text-anchor="start" fill="currentColor" stroke="none">Daftar belanja</text><rect x="530" y="50" width="88" height="28" rx="6" fill="var(--tint)"/><text x="574.0" y="68.5" font-size="12.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">Kosongkan</text><circle cx="514" cy="64" r="10.5" fill="var(--blue)" stroke="none"/><text x="514" y="68.5" font-size="12.5" font-weight="700" text-anchor="middle" fill="var(--bg)" stroke="none">4</text><text x="350" y="108" font-size="13.5" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">Kopi di Lereng Merapi</text><rect x="350" y="116" width="34" height="32" rx="6" fill="var(--tint)"/><text x="367.0" y="137.76" font-size="16" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">−</text><text x="402" y="138" font-size="15" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">2</text><rect x="420" y="116" width="34" height="32" rx="6" fill="var(--tint)"/><text x="437.0" y="137.76" font-size="16" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">+</text><text x="618" y="138" font-size="15" font-weight="400" text-anchor="end" fill="currentColor" stroke="none">77.000</text><path d="M350 155H618"/><text x="350" y="178" font-size="13.5" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">Statistik untuk Pemula</text><rect x="350" y="186" width="34" height="32" rx="6" fill="var(--tint)"/><text x="367.0" y="207.76" font-size="16" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">−</text><text x="402" y="208" font-size="15" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">1</text><rect x="420" y="186" width="34" height="32" rx="6" fill="var(--tint)"/><text x="437.0" y="207.76" font-size="16" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">+</text><text x="618" y="208" font-size="15" font-weight="400" text-anchor="end" fill="currentColor" stroke="none">68.000</text><path d="M350 225H618"/><circle cx="334" cy="133" r="10.5" fill="var(--blue)" stroke="none"/><text x="334" y="137.5" font-size="12.5" font-weight="700" text-anchor="middle" fill="var(--bg)" stroke="none">3</text><text x="350" y="282" font-size="14" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">Jumlah</text><text x="618" y="290" font-size="30" font-weight="700" text-anchor="end" fill="currentColor" stroke="none">Rp145.000</text><circle cx="334" cy="277" r="10.5" fill="var(--blue)" stroke="none"/><text x="334" y="281.5" font-size="12.5" font-weight="700" text-anchor="middle" fill="var(--bg)" stroke="none">5</text><rect x="332" y="326" width="134" height="68" rx="6" fill="var(--tint)" stroke-width="2.5"/><text x="399.0" y="365.04" font-size="14" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">Tunai diterima</text><rect x="484" y="326" width="134" height="68" rx="6" fill="var(--tint)" stroke-width="2.5"/><text x="551.0" y="365.04" font-size="14" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">QRIS masuk</text><circle cx="332" cy="326" r="10.5" fill="var(--blue)" stroke="none"/><text x="332" y="330.5" font-size="12.5" font-weight="700" text-anchor="middle" fill="var(--bg)" stroke="none">6</text><circle cx="484" cy="326" r="10.5" fill="var(--blue)" stroke="none"/><text x="484" y="330.5" font-size="12.5" font-weight="700" text-anchor="middle" fill="var(--bg)" stroke="none">7</text></svg></div>
+<details class="ref"><summary>Kesembilan bagian L1 dalam kalimat</summary><ol class="steps"><li><b>Kotak cari:</b> kasir mengetik "merapi". Kotak ini selalu siap diketik.</li><li><b>Hasil pencarian:</b> dua judul yang cocok, masing-masing dengan harga label dan harga diskon.</li><li><b>Daftar belanja:</b> 2 Kopi di Lereng Merapi, Rp77.000, dan 1 Statistik untuk Pemula, Rp68.000. Jumlahnya diubah dengan tombol - dan +.</li><li><b>Kosongkan:</b> tombol kecil di atas daftar belanja.</li><li><b>Jumlah:</b> Rp145.000, angka terbesar di layar.</li><li><b>Tunai diterima:</b> tombol besar di bawah jumlah.</li><li><b>QRIS masuk:</b> tombol besar di sebelahnya.</li><li><b>Kabar penjualan terakhir:</b> tercatat pukul 14.08, Rp68.000, QRIS.</li><li><b>Dua tombol atas:</b> Penjualan hari ini dan Tutup kas.</li></ol></details>
+<div class="scroll"><table>
+<tr><th>Bagian</th><th>Asal</th><th>Catatan</th></tr>
+<tr><td>1</td><td>UC-01 langkah 1, B-01 nomor 7</td><td>Mencocokkan kata di bagian mana pun dari judul. Enter memilih hasil teratas, tidak pernah menekan tombol bayar.</td></tr>
+<tr><td>2</td><td>UC-01 langkah 2, BR-02, BR-03</td><td>Jika tidak ada yang cocok: "Periksa ejaannya, atau panggil Wulan" (BR-07). Buku tanpa harga label tidak bisa dipilih (BR-08).</td></tr>
+<tr><td>3</td><td>UC-01 langkah 3, cabang 4a</td><td>Nilai awal jumlahnya 1. Dikurangi sampai 0, bukunya hilang dari daftar.</td></tr>
+<tr><td>4</td><td>UC-01 cabang 4b</td><td>Bertanya sekali jika daftarnya berisi. Tidak ada yang tercatat.</td></tr>
+<tr><td>5</td><td>UC-01 langkah 4, BR-04</td><td>Berubah langsung saat isi daftar berubah</td></tr>
+<tr><td>6, 7</td><td>UC-01 langkah 5</td><td>Ditekan sesudah uangnya diterima. Mati selama daftar kosong atau sedang mencatat.</td></tr>
+<tr><td>8</td><td>UC-01 langkah 6, cabang 6b</td><td>Empat keadaannya ada di <a href="#k-keadaan">Keadaan</a>. Pesan gagal tetap tampil sampai kasir menekan "Nota sudah ditulis".</td></tr>
+<tr><td>9</td><td>UC-02, UC-03</td><td>Setelah tutup kas disetujui, L1 hanya berisi "Meja 1 sudah tutup kas".</td></tr>
+</table></div>
+<h3 id="d-batal">L2 Penjualan hari ini dan L3 Pastikan batal</h3>
+<div class="scroll"><svg width="632" height="258" viewBox="0 0 632 258" role="img" aria-label="Wireframe L2 Penjualan hari ini dan L3 Pastikan batal, dengan delapan bagian bernomor. Penjelasannya ada di bawah gambar." fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="1" width="330" height="256" rx="6" fill="var(--card)" stroke-width="2"/><path d="M1 35H331"/><text x="13" y="24" font-size="14" font-weight="700" text-anchor="start" fill="currentColor" stroke="none">L2 Penjualan hari ini</text><text x="319" y="24" font-size="12.5" font-weight="400" text-anchor="end" fill="currentColor" stroke="none">Meja 1</text><circle cx="18" cy="62" r="10.5" fill="var(--blue)" stroke="none"/><text x="18" y="66.5" font-size="12.5" font-weight="700" text-anchor="middle" fill="var(--bg)" stroke="none">1</text><text x="36" y="66" font-size="14" font-weight="700" text-anchor="start" fill="currentColor" stroke="none">14.10 · Rp145.000</text><text x="36" y="85" font-size="12.5" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">Tunai, 3 buku</text><path d="M14 96H318"/><rect x="226" y="54" width="92" height="32" rx="6" fill="var(--tint)"/><text x="272.0" y="74.5" font-size="12.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">Batalkan</text><text x="36" y="122" font-size="14" font-weight="700" text-anchor="start" fill="currentColor" stroke="none">14.08 · Rp68.000</text><text x="36" y="141" font-size="12.5" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">QRIS, 1 buku</text><path d="M14 152H318"/><rect x="226" y="110" width="92" height="32" rx="6" fill="var(--tint)"/><text x="272.0" y="130.5" font-size="12.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">Batalkan</text><text x="36" y="178" font-size="14" font-weight="700" text-anchor="start" fill="currentColor" stroke="none">13.55 · Rp38.500</text><text x="36" y="197" font-size="12.5" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">Batal, pukul 13.57</text><path d="M14 208H318"/><circle cx="216" cy="54" r="10.5" fill="var(--blue)" stroke="none"/><text x="216" y="58.5" font-size="12.5" font-weight="700" text-anchor="middle" fill="var(--bg)" stroke="none">2</text><circle cx="18" cy="174" r="10.5" fill="var(--blue)" stroke="none"/><text x="18" y="178.5" font-size="12.5" font-weight="700" text-anchor="middle" fill="var(--bg)" stroke="none">3</text><rect x="14" y="216" width="96" height="32" rx="6" fill="var(--tint)"/><text x="62.0" y="236.68" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">Kembali</text><circle cx="122" cy="232" r="10.5" fill="var(--blue)" stroke="none"/><text x="122" y="236.5" font-size="12.5" font-weight="700" text-anchor="middle" fill="var(--bg)" stroke="none">4</text><rect x="347" y="1" width="284" height="256" rx="6" fill="var(--card)" stroke-width="2"/><path d="M347 35H631"/><text x="359" y="24" font-size="14" font-weight="700" text-anchor="start" fill="currentColor" stroke="none">L3 Batalkan penjualan?</text><text x="376" y="64" font-size="13.5" font-weight="700" text-anchor="start" fill="currentColor" stroke="none">14.10 · Rp145.000 · tunai</text><text x="376" y="86" font-size="12.5" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">2 Kopi di Lereng Merapi</text><text x="376" y="104" font-size="12.5" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">1 Statistik untuk Pemula</text><circle cx="360" cy="60" r="10.5" fill="var(--blue)" stroke="none"/><text x="360" y="64.5" font-size="12.5" font-weight="700" text-anchor="middle" fill="var(--bg)" stroke="none">5</text><text x="376" y="138" font-size="13" font-weight="700" text-anchor="start" fill="currentColor" stroke="none">Kembalikan Rp145.000 dari laci.</text><circle cx="360" cy="134" r="10.5" fill="var(--blue)" stroke="none"/><text x="360" y="138.5" font-size="12.5" font-weight="700" text-anchor="middle" fill="var(--bg)" stroke="none">6</text><rect x="360" y="196" width="118" height="46" rx="6" fill="var(--tint)"/><text x="419.0" y="223.68" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">Tidak, kembali</text><rect x="500" y="196" width="118" height="46" rx="6" fill="var(--tint)" stroke-width="2.5"/><text x="559.0" y="223.68" font-size="13" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">Ya, batalkan</text><circle cx="360" cy="196" r="10.5" fill="var(--blue)" stroke="none"/><text x="360" y="200.5" font-size="12.5" font-weight="700" text-anchor="middle" fill="var(--bg)" stroke="none">7</text><circle cx="500" cy="196" r="10.5" fill="var(--blue)" stroke="none"/><text x="500" y="200.5" font-size="12.5" font-weight="700" text-anchor="middle" fill="var(--bg)" stroke="none">8</text></svg></div>
+<details class="ref"><summary>Kedelapan bagian L2 dan L3 dalam kalimat</summary><ol class="steps"><li><b>Daftar penjualan:</b> milik meja ini, hari ini, yang terbaru di atas.</li><li><b>Batalkan:</b> ada di setiap penjualan yang masih tercatat.</li><li><b>Penjualan yang batal:</b> tetap terlihat, dengan tulisan "Batal, pukul 13.57" dan tanpa tombol.</li><li><b>Kembali:</b> menuju L1.</li><li><b>Isi penjualan:</b> jam 14.10, Rp145.000, tunai, 2 Kopi di Lereng Merapi dan 1 Statistik untuk Pemula.</li><li><b>Uang yang kembali:</b> "Kembalikan Rp145.000 dari laci."</li><li><b>Tidak, kembali:</b> menuju L2 tanpa perubahan.</li><li><b>Ya, batalkan:</b> penjualan ditandai batal.</li></ol></details>
+<div class="scroll"><table>
+<tr><th>Bagian</th><th>Asal</th><th>Catatan</th></tr>
+<tr><td>1</td><td>UC-02 langkah 1</td><td>Jika belum ada penjualan: "Belum ada penjualan hari ini di Meja 1."</td></tr>
+<tr><td>2</td><td>BR-09</td><td>Jika tutup kasnya baru saja disetujui, layar menolak dan menyebut Yusuf (BR-14).</td></tr>
+<tr><td>3</td><td>BR-12, BR-13</td><td>Jam batalnya ikut tampil</td></tr>
+<tr><td>5</td><td>UC-02 langkah 2, BR-10</td><td>Selalu seluruh isi penjualan. Tidak ada pilihan membatalkan sebagian.</td></tr>
+<tr><td>6</td><td>BR-11</td><td>Untuk QRIS: "Beri tahu Yusuf untuk mengembalikan Rp145.000." Kalimat ini menunggu kepastian BR-11.</td></tr>
+<tr><td>7, 8</td><td>UC-02 langkah 3 dan 4</td><td>Enter tidak menjalankan pembatalan</td></tr>
+</table></div>
+<h3 id="d-tutup">L4 Isi uang tunai dan L5 Hasil tutup kas</h3>
+<p>Angkanya memakai contoh tutup kas Jumat malam di <a href="05-memetakan-proses.html">bazar kecil</a>.</p>
+<div class="scroll"><svg width="632" height="338" viewBox="0 0 632 338" role="img" aria-label="Wireframe L4 Isi uang tunai dan L5 Hasil tutup kas, dengan delapan bagian bernomor. Penjelasannya ada di bawah gambar." fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="1" width="270" height="236" rx="6" fill="var(--card)" stroke-width="2"/><path d="M1 35H271"/><text x="13" y="24" font-size="14" font-weight="700" text-anchor="start" fill="currentColor" stroke="none">L4 Isi uang tunai</text><text x="259" y="24" font-size="12.5" font-weight="400" text-anchor="end" fill="currentColor" stroke="none">Meja 1</text><text x="36" y="66" font-size="13" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">Uang tunai di laci,</text><text x="36" y="84" font-size="13" font-weight="700" text-anchor="start" fill="currentColor" stroke="none">tanpa modal awal</text><rect x="36" y="96" width="222" height="44" rx="3" fill="var(--bg)" stroke-width="2.5"/><text x="48" y="124" font-size="16" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">Rp 1.225.000</text><circle cx="18" cy="118" r="10.5" fill="var(--blue)" stroke="none"/><text x="18" y="122.5" font-size="12.5" font-weight="700" text-anchor="middle" fill="var(--bg)" stroke="none">1</text><rect x="14" y="178" width="96" height="46" rx="6" fill="var(--tint)"/><text x="62.0" y="205.68" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">Kembali</text><rect x="126" y="178" width="132" height="46" rx="6" fill="var(--tint)" stroke-width="2.5"/><text x="192.0" y="206.04" font-size="14" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">Lihat hasil</text><circle cx="126" cy="178" r="10.5" fill="var(--blue)" stroke="none"/><text x="126" y="182.5" font-size="12.5" font-weight="700" text-anchor="middle" fill="var(--bg)" stroke="none">2</text><rect x="287" y="1" width="344" height="336" rx="6" fill="var(--card)" stroke-width="2"/><path d="M287 35H631"/><text x="299" y="24" font-size="14" font-weight="700" text-anchor="start" fill="currentColor" stroke="none">L5 Hasil tutup kas</text><text x="619" y="24" font-size="12.5" font-weight="400" text-anchor="end" fill="currentColor" stroke="none">Meja 1</text><text x="318" y="62" font-size="13.5" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">Penjualan tunai</text><text x="618" y="62" font-size="14" font-weight="400" text-anchor="end" fill="currentColor" stroke="none">Rp1.240.000</text><text x="318" y="87" font-size="13.5" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">Uang tunai</text><text x="618" y="87" font-size="14" font-weight="400" text-anchor="end" fill="currentColor" stroke="none">Rp1.225.000</text><text x="318" y="112" font-size="13.5" font-weight="700" text-anchor="start" fill="currentColor" stroke="none">Uang kurang</text><text x="618" y="112" font-size="14" font-weight="700" text-anchor="end" fill="currentColor" stroke="none">Rp15.000</text><text x="318" y="137" font-size="13.5" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">Penjualan QRIS</text><text x="618" y="137" font-size="14" font-weight="400" text-anchor="end" fill="currentColor" stroke="none">Rp860.000</text><circle cx="302" cy="58" r="10.5" fill="var(--blue)" stroke="none"/><text x="302" y="62.5" font-size="12.5" font-weight="700" text-anchor="middle" fill="var(--bg)" stroke="none">3</text><circle cx="302" cy="108" r="10.5" fill="var(--blue)" stroke="none"/><text x="302" y="112.5" font-size="12.5" font-weight="700" text-anchor="middle" fill="var(--bg)" stroke="none">4</text><text x="318" y="172" font-size="13" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">Keterangan (wajib jika ada selisih)</text><rect x="318" y="181" width="300" height="40" rx="3" fill="var(--bg)"/><text x="328" y="206" font-size="12.5" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">Belum ditemukan, dihitung dua kali</text><circle cx="302" cy="201" r="10.5" fill="var(--blue)" stroke="none"/><text x="302" y="205.5" font-size="12.5" font-weight="700" text-anchor="middle" fill="var(--bg)" stroke="none">5</text><text x="318" y="246" font-size="13" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">Disetujui oleh</text><circle cx="326" cy="264" r="7"/><circle cx="326" cy="264" r="3.5" fill="currentColor" stroke="none"/><text x="340" y="269" font-size="13" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">Wulan</text><circle cx="412" cy="264" r="7"/><text x="426" y="269" font-size="13" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">Pengganti hari ini</text><circle cx="302" cy="260" r="10.5" fill="var(--blue)" stroke="none"/><text x="302" y="264.5" font-size="12.5" font-weight="700" text-anchor="middle" fill="var(--bg)" stroke="none">6</text><rect x="318" y="286" width="118" height="40" rx="6" fill="var(--tint)"/><text x="377.0" y="310.68" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">Hitung ulang</text><rect x="500" y="286" width="118" height="40" rx="6" fill="var(--tint)" stroke-width="2.5"/><text x="559.0" y="311.04" font-size="14" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">Setujui</text><circle cx="318" cy="286" r="10.5" fill="var(--blue)" stroke="none"/><text x="318" y="290.5" font-size="12.5" font-weight="700" text-anchor="middle" fill="var(--bg)" stroke="none">7</text><circle cx="500" cy="286" r="10.5" fill="var(--blue)" stroke="none"/><text x="500" y="290.5" font-size="12.5" font-weight="700" text-anchor="middle" fill="var(--bg)" stroke="none">8</text></svg></div>
+<details class="ref"><summary>Kedelapan bagian L4 dan L5 dalam kalimat</summary><ol class="steps"><li><b>Uang tunai tanpa modal awal:</b> kasir mengisi Rp1.225.000. Awalnya kosong.</li><li><b>Lihat hasil:</b> menuju L5.</li><li><b>Jumlah:</b> penjualan tunai Rp1.240.000, uang tunai Rp1.225.000, dan penjualan QRIS Rp860.000.</li><li><b>Selisih:</b> uang kurang Rp15.000.</li><li><b>Keterangan:</b> "Belum ditemukan, dihitung dua kali." Wajib jika ada selisih.</li><li><b>Penyetuju:</b> Wulan atau pengganti hari ini. Di contoh ini Wulan.</li><li><b>Hitung ulang:</b> kembali ke L4.</li><li><b>Setujui:</b> tutup kas selesai.</li></ol></details>
+<div class="scroll"><table>
+<tr><th>Bagian</th><th>Asal</th><th>Catatan</th></tr>
+<tr><td>1</td><td>UC-03 langkah 1</td><td>Jumlah penjualan belum ditampilkan di sini. Lihat hasil mati sampai isiannya terisi; 0 boleh diisi.</td></tr>
+<tr><td>3</td><td>UC-03 langkah 2, BR-13</td><td>Yang batal tidak ikut dijumlahkan</td></tr>
+<tr><td>4</td><td>UC-03 langkah 2</td><td>Ditulis "uang kurang" atau "uang lebih", bukan tanda minus. Jika cocok: "Uang cocok".</td></tr>
+<tr><td>5</td><td>UC-03 cabang 2b</td><td>Diisi Wulan atau penggantinya. Tidak ditampilkan jika uangnya cocok.</td></tr>
+<tr><td>6</td><td>BR-15 sampai BR-18</td><td>Tidak ada pilihan awal. Jika keduanya tidak ada, hasilnya disimpan sebagai "belum disetujui".</td></tr>
+<tr><td>7</td><td>UC-03 cabang 2a</td><td>Angka yang tadi diisi tetap ada</td></tr>
+<tr><td>8</td><td>UC-03 langkah 4, BR-19</td><td>Nama dan jamnya dicatat. Sesudahnya tidak bisa diubah.</td></tr>
+</table></div>
+<h3 id="d-ubah">Yang berubah di dokumen lain</h3>
+<div class="scroll"><table>
+<tr><th>Dokumen</th><th>Perubahan, semuanya BARU</th></tr>
+<tr><td>B-01 nomor 7</td><td>Sudah dicoba bersama kasir: 101 detik. Scan tetap ditunda, dan dibahas lagi setelah pameran.</td></tr>
+<tr><td>UC-01 langkah 2</td><td>Judul dianggap cocok jika memuat kata yang diketik, di bagian mana pun</td></tr>
+<tr><td>UC-01 cabang 6b</td><td>Kasir menyatakan nota sudah ditulis, lalu daftarnya dikosongkan</td></tr>
+<tr><td>UC-03 langkah 1 dan 2</td><td>Tidak berubah. Jumlah penjualan memang baru tampil sesudah uang tunai diisi.</td></tr>
+</table></div>
+<h3 id="d-tanya">Pertanyaan terbuka</h3>
+<div class="scroll"><table>
+<tr><th>No</th><th>Pertanyaan</th><th>Dijawab oleh</th></tr>
+<tr><td>T4</td><td>Bagaimana POS memastikan bahwa yang menekan Setujui memang Wulan atau penggantinya (BR-15, BR-17)?</td><td>Wulan dan Raka, sebelum spesifikasi disepakati</td></tr>
+</table></div>
+</section>
+
+<section id="kuis"><h2>Kuis</h2>
+<script type="application/json">
+[
+["Ulangan pelajaran 6: di UC-01 tertulis \"Kasir memilih cara bayar\", tanpa menyebut tombol. Mengapa?",["Penulisnya lupa bentuk layarnya","Maksudnya tetap benar walaupun bentuk layarnya berubah","Use case hanya dibaca oleh kasir"],1,"Uraian use case menyebut maksud. Bentuknya, misalnya dua tombol besar, baru diputuskan di wireframe."],
+["Ulangan pelajaran 6: lihat UC-01. Pembeli mengurangi satu buku sebelum membayar. Di bagian mana uraiannya?",["Di kondisi awal","Di alur gagal","Di alur alternatif, yaitu cabang 4a"],2,"Itu jalan lain yang masih wajar. Di L1, cabang itu dilayani tombol - di daftar belanja."],
+["Ulangan pelajaran 7: buku berlabel Rp48.500 dibeli dua. Berapa yang harus muncul di daftar belanja?",["Rp77.000","Rp77.600","Rp97.000"],0,"Menurut BR-02 dan BR-03, harga diskonnya Rp38.500. Dua buku menjadi Rp77.000, tanpa pembulatan lagi."],
+["Ulangan pelajaran 7: mana yang merupakan aturan, bukan tampilan?",["Tombol Batalkan ditaruh di layar lain","Penjualan yang batal tidak ikut dijumlahkan","Jumlah yang dibayar ditulis paling besar"],1,"BR-13 tetap berlaku walaupun kasir memakai kertas. Dua yang lain hilang jika layarnya diganti."],
+["Formulir Raka memuat semua isian yang benar. Mengapa antreannya tetap lebih panjang?",["Laptopnya terlalu lambat","Kasir mengisi hal yang sudah diketahui sistem dan mencari judul di daftar panjang","Aturan diskonnya salah"],1,"Isian yang lengkap belum tentu cepat dipakai. Tanggal, jam, dan nomor meja tidak perlu ditanyakan untuk setiap judul."],
+["Tim belum sepakat tentang urutan kerja di layar. Seorang anggota mengusulkan mockup berwarna. Apa akibat yang paling mungkin?",["Orang membahas warna, sedangkan urutannya belum terjawab","Urutannya otomatis menjadi jelas","Kasir tidak perlu lagi mencobanya"],0,"Pilih gambar menurut hal yang diragukan. Untuk isi dan urutan, sketsa kasar sudah cukup dan lebih murah diubah."],
+["Sebuah rancangan punya layar Cari, layar Jumlah, lalu layar Tambah lagi, untuk setiap buku. Apa kritik terbaik?",["Nama layarnya kurang menarik","Pekerjaan yang paling sering melewati terlalu banyak layar","Setiap use case seharusnya hanya punya satu layar"],1,"Di W-01, menjual hanya berputar di panah nomor 1. Langkah yang selalu berurutan dikumpulkan di satu layar."],
+["Lihat alur antarlayar. Panah nomor 3 dihapus dari gambar. Apa masalahnya?",["Kasir yang membuka Penjualan hari ini tidak punya jalan kembali untuk menjual","Kasir tidak bisa membatalkan penjualan","Tutup kas tidak bisa disetujui"],0,"Layar tanpa jalan kembali adalah jalan buntu. Pembatalan memakai panah 4 dan 5, dan tutup kas memakai panah lain."],
+["Mana yang pantas mendapat tempat paling mudah terlihat di L1?",["Tutup kas, karena menyangkut uang","Pembatalan, karena kesalahannya berbahaya","Kotak cari, karena dipakai untuk setiap buku"],2,"Yang paling sering dipakai didahulukan. Tutup kas hanya sekali sehari, dan pembatalan jarang, tetapi jalannya tetap terlihat."],
+["Seseorang mengusulkan agar cara bayar sudah terisi \"Tunai\", supaya lebih cepat. Apa risikonya?",["Tidak ada, karena kasir bisa menggantinya","Pembayaran QRIS tercatat sebagai tunai saat kasir terburu-buru, lalu uang di laci tampak kurang","Pembeli tidak bisa lagi memakai QRIS"],1,"Nilai awal hanya cocok jika hampir selalu benar dan kesalahannya mudah terlihat. Di sini kesalahannya baru muncul saat tutup kas."],
+["Di L4, seseorang ingin isian uang tunai berisi 0 sejak awal. Mengapa W-01 mengosongkannya?",["Angka 0 terlihat seperti hasil hitungan, padahal uangnya belum dihitung","Sistem tidak bisa menyimpan angka 0","Isian kosong lebih indah"],0,"Kosong berarti belum diisi, sedangkan 0 berarti tidak ada uang. Keduanya harus bisa dibedakan."],
+["Kasir harus memilih satu dari 300 judul. Jenis isian mana yang paling tepat?",["300 tombol","Daftar panjang yang digulir","Ketik sebagian judulnya, lalu pilih dari hasilnya"],2,"Menggulir 300 judul di formulir Raka memakan 95 detik. Mengetik membuat daftarnya langsung pendek."],
+["Raka menerima wireframe yang hanya menggambar layar dengan isi lengkap. Apa yang paling perlu diminta?",["Keadaan kosong, memuat, gagal, dan berhasil","Warna untuk setiap tombol","Nama huruf yang dipakai"],0,"Tanpa itu, Raka harus mengarang pesan dan perilakunya sendiri. Warna dan huruf bisa menyusul."],
+["Setelah tombol bayar ditekan, layar tidak berubah selama tiga detik. Apa yang mungkin dilakukan kasir?",["Menutup kas lebih awal","Menekan sekali lagi, karena mengira tekanan pertama tidak diterima","Menulis ulang daftar harga"],1,"Keadaan memuat menjawab keraguan itu. Di W-01, tulisannya \"Sedang mencatat\" dan kedua tombolnya mati."],
+["Pesan mana yang paling membantu kasir saat penjualan gagal dicatat?",["\"Terjadi kesalahan. Kode 500.\"","\"Kamu salah menekan tombol.\"","\"Penjualan ini belum tercatat. Tulis nota kertas untuk pembeli ini.\""],2,"Pesan itu menyebut keadaannya dan langkah berikutnya, tanpa menyalahkan. Langkahnya sesuai UC-01 cabang 6b."],
+["Kasir sering salah menekan Kosongkan. Perbaikan mana yang sebaiknya dicoba lebih dulu?",["Menjauhkannya dari tombol bayar","Meminta kepastian di setiap penjualan","Menegur kasir supaya lebih teliti"],0,"Memindahkan tombol mencegah kesalahannya tanpa menambah langkah. Kepastian yang muncul terus-menerus akan ditekan tanpa dibaca."],
+["Di layar pembatalan, kedua tombolnya bertuliskan \"OK\" dan \"Batal\". Apa masalahnya?",["Tulisannya terlalu pendek untuk dibaca","\"Batal\" bisa berarti membatalkan penjualan atau tidak jadi membatalkan","Tombolnya seharusnya hanya satu"],1,"Tulis akibatnya di tombol, seperti \"Ya, batalkan\" dan \"Tidak, kembali\"."],
+["Catatan mana yang paling baik untuk bagian 5 di L1?",["\"Total harus benar\"","\"Diskon 20%, dibulatkan ke Rp500\"","\"UC-01 langkah 4, mengikuti BR-04\""],2,"Raka bisa menemukan aturan lengkapnya, dan gambar tidak perlu diubah saat persennya berubah."],
+["Di sebuah sketsa, penjualan yang gagal hanya ditandai dengan kotak berwarna merah. Apa yang kurang?",["Tulisan atau tanda yang menyebut artinya","Bunyi yang lebih keras","Warna merah yang lebih tua"],0,"Arti tidak boleh hanya dibawa warna. Orang dengan buta warna tidak akan bisa membedakannya, dan kasir tidak tahu harus berbuat apa."],
+["Saat mencoba sketsa, kasir bertanya, \"Ini saya tekan yang mana?\" Apa jawaban terbaik?",["\"Yang di kanan bawah.\"","\"Menurutmu yang mana?\", lalu catat jawabannya","\"Nanti Raka yang menjelaskan.\""],1,"Petunjukmu tidak akan ada di meja pameran. Jawaban kasir menunjukkan apa yang ia harapkan dari layar itu."],
+["Hari Jumat hasilnya 129 detik. Langkah analis mana yang paling tepat?",["Menurunkan target C-01 supaya tercapai","Langsung memasukkan scan ke versi pertama","Melihat di mana waktunya habis, memperbaiki susunannya, lalu mencoba lagi"],2,"Ternyata pencarian dan letak tombolnya yang memperlambat. Setelah diperbaiki, hasilnya 101 detik tanpa scan."],
+["Seseorang menulis, \"Sudah terbukti, di pameran satu transaksi 101 detik.\" Apa yang perlu dikoreksi?",["Itu perkiraan dari sketsa dan pembeli pura-pura, jadi layar jadinya perlu diukur lagi","Angkanya seharusnya 95 detik","Tidak ada, karena dicoba oleh dua kasir"],0,"Percobaan kertas bagus untuk menemukan kebingungan. Waktunya belum mencakup sistem sungguhan dan antrean sungguhan."]
+]
+</script>
+</section>
+
+<section id="sumber"><h2>Sumber dan lanjutan</h2>
+<ul>
+<li><a href="https://www.nngroup.com/articles/draw-wireframe-even-if-you-cant-draw/">Nielsen Norman Group, How to draw a wireframe (even if you can't draw)</a> (bahasa Inggris). Mulai dari sini: simbol dan langkah menggambar, dengan contoh bergambar.</li>
+<li><a href="https://www.w3.org/WAI/fundamentals/accessibility-intro/id">W3C, Pengenalan ke Aksesibilitas Web</a> (bahasa Indonesia). Siapa yang terbantu, dan mengapa dipikirkan sejak awal.</li>
+<li><a href="https://www.gov.uk/service-manual/design/making-prototypes">GOV.UK, Making prototypes</a> (bahasa Inggris). Kapan sketsa cukup, dan kapan prototype dari kode lebih baik untuk diuji bersama pengguna.</li>
+<li>Nielsen Norman Group (bahasa Inggris): <a href="https://www.nngroup.com/articles/wireflows/">alur antarlayar</a>, <a href="https://www.nngroup.com/articles/web-form-design/">formulir</a>, <a href="https://www.nngroup.com/articles/empty-state-interface-design/">keadaan kosong</a>, <a href="https://www.nngroup.com/articles/error-message-guidelines/">pesan kesalahan</a>, <a href="https://www.nngroup.com/articles/slips/">mencegah salah tekan</a>, <a href="https://www.nngroup.com/articles/touch-target-size/">ukuran tombol</a>, dan <a href="https://www.nngroup.com/articles/paper-prototyping/">prototype kertas</a>.</li>
+<li><a href="https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html">W3C, Contrast (Minimum)</a> (bahasa Inggris, teknis). Asal angka 4,5 : 1, beserta pengecualiannya untuk huruf besar.</li>
+</ul>
+<p>Susunan layar kasir dan cara membagi jatah waktunya kami buat sendiri untuk cerita ini, karena belum menemukan sumber gratis yang membahas layar kasir secara khusus.</p>
+<p>Berikutnya, Raka sudah melihat layarnya, tetapi masih punya satu pertanyaan untuk setiap bagian: "Kalau tidak, bagaimana?" Lanjut ke <a href="../index.html#p9">User story dan acceptance criteria</a>.</p>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+<nav class="pager" aria-label="Pindah pelajaran">
+<a href="07-aturan-bisnis.html"><span>Sebelumnya</span>7. Aturan bisnis</a>
+<a href="../index.html#p9"><span>Berikutnya</span>9. User story dan acceptance criteria</a>
+</nav>
+</div>
+</article>
+</body>
+</html>
