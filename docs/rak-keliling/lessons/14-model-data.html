@@ -1,0 +1,512 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>14. Model data (ERD): apa yang disimpan, dan bagaimana hubungannya</title>
+<link rel="stylesheet" href="../../assets/site.css">
+<script src="../../assets/site.js"></script>
+</head>
+<body>
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Babak 2: Buku titipan · Pelajaran 14</div>
+<h1>Model data (ERD): apa yang disimpan, dan bagaimana hubungannya</h1>
+<p class="meta">Prasyarat: <a href="03-tabel-dan-sql-dasar.html">3. Tabel dan SQL dasar</a>, <a href="13-glosarium.html">13. Glosarium</a></p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="kasus"><h2>Kasus</h2>
+<p>Tahun ke-2, Senin, enam minggu sebelum pameran berikutnya. Tempatnya sekarang gedung pameran di Yogyakarta: tujuh hari, 30 penerbit, 2.500 judul, dan 40.000 eksemplar. Excel tidak sanggup lagi, jadi hitungan titipan akan pindah ke sistem. Kasir juga akan memindai buku, bukan mengetik judulnya.</p>
+<p>Ada satu hal baru. Dari 40.000 eksemplar itu, 4.000 dibeli Rak Keliling dari penerbit sebagai stok lama yang dijual murah. Sudah dibayar, tidak bisa dikembalikan, dan sekarang milik Rak Keliling sendiri.</p>
+<ul class="talk">
+<li><b>Wulan</b><span>Di daftar kiriman Lumbung Huruf ada Statistik untuk Pemula, 30 eksemplar titipan. Di gudang sudah ada 10, yang kita beli.</span></li>
+<li><b>Yusuf</b><span>Kalau terjual satu, itu yang mana? Yang titipan harus saya bayar ke penerbit. Yang milik kita tidak.</span></li>
+<li><b>Wulan</b><span>Bukunya sama persis. ISBN-nya juga sama.</span></li>
+<li><b>Raka</b><span>Jadi pemiliknya saya simpan di mana?</span></li>
+</ul>
+<p>Lumbung Huruf adalah penerbit yang diwakili Bu Marlina. Menurut perjanjiannya, satu Statistik untuk Pemula yang terjual bisa berarti Rp47.600 untuk penerbit, atau tidak sama sekali. Setelah bukunya dibawa pulang pembeli, tidak ada yang bisa memeriksanya lagi.</p>
+<p>Tugasmu adalah menentukan data apa yang disimpan, dan bagaimana data itu berhubungan, supaya pertanyaan Yusuf selalu punya jawaban.</p>
+</section>
+
+<section id="pilihan"><h2>Pilihan yang tersedia</h2>
+<p>Pemilik buku bisa disimpan di beberapa tempat. Baris hijau adalah pilihan ideal untuk kasus ini.</p>
+<div class="scroll"><table>
+<tr><th>Pilihan</th><th>Alasan dipilih</th><th>Konsekuensi</th><th>Di kasus ini</th></tr>
+<tr><td><b>Satu tabel besar</b></td><td>Semua terlihat di satu lembar, seperti Excel yang sudah dikenal Yusuf</td><td>Nama penerbit, komisi, dan harga disalin di ribuan baris. Salinannya bisa berbeda.</td><td>Setiap eksemplar yang terjual mengulang data judul dan penerbitnya</td></tr>
+<tr><td><b>Asal stok di data judul</b></td><td>Sederhana: satu judul, satu pemilik</td><td>Satu judul hanya bisa punya satu pemilik</td><td>Gagal untuk 250 judul yang punya dua asal</td></tr>
+<tr class="ideal"><td><b>Asal stok pada tiap label buku</b></td><td>Pemiliknya diketahui saat kasir memindai, tanpa bertanya</td><td>Setiap buku harus ditempeli label yang benar sebelum dijual</td><td><b>Pilihan ideal</b>: 2.500 judul menjadi 2.750 label</td></tr>
+<tr><td><b>Dua sistem terpisah</b></td><td>Stok titipan dan stok sendiri tidak mungkin tercampur di catatan</td><td>Judul dan harga dimasukkan dua kali, dan kasir harus memilih sistemnya</td><td>Pembeli membawa satu tumpukan buku, bukan dua</td></tr>
+</table></div>
+<p>Dari mana angka 250? Setiap judul punya satu atau dua label. Ada 2.500 judul dan 2.750 label, jadi 250 judul punya keduanya.</p>
+<p>Untuk memilih, tanyakan: pada saat apa pemiliknya harus diketahui, dan apa yang sedang dipegang orang pada saat itu? Di sini jawabannya kasir, yang memegang bukunya dan sebuah pemindai.</p>
+</section>
+
+<section id="coba"><h2>Coba yang termurah dulu</h2>
+<p>Selasa pagi, kamu dan Yusuf mencobanya di Excel. Cara pertama: menambah satu kolom "Asal".</p>
+<div class="scroll"><table>
+<tr><th>Judul</th><th>Harga label</th><th>Asal</th><th>Terjual</th></tr>
+<tr><td>Statistik untuk Pemula</td><td>85.000</td><td>Titipan 30, punya kita 10</td><td>4</td></tr>
+</table></div>
+<p>Empat yang terjual itu milik siapa? Dengan diskon 20% yang disetujui dan komisi 30%, hak penerbitnya bisa Rp190.400 jika keempatnya titipan, atau Rp0 jika keempatnya milik Rak Keliling. Tabel ini tidak bisa menjawab. Cara kedua: memecahnya menjadi dua baris.</p>
+<div class="scroll"><table>
+<tr><th>Judul</th><th>Harga label</th><th>Asal</th><th>Terjual</th></tr>
+<tr><td>Statistik untuk Pemula</td><td>85.000</td><td>Titipan</td><td>3</td></tr>
+<tr><td>Statistik untuk Pemula</td><td>80.000</td><td>Punya kita</td><td>1</td></tr>
+</table></div>
+<p>Sekarang pemiliknya jelas. Namun lihat harganya. Yusuf memperbaiki harga di baris pertama dan lupa baris kedua, padahal judulnya sama.</p>
+<p>Percobaan setengah jam ini memberi dua petunjuk: asal stok tidak cukup disimpan di judul, dan data judul sebaiknya tidak ditulis dua kali. Untuk bazar dengan lima judul campuran, dua baris di Excel sudah cukup. Untuk 250 judul, sepuluh kasir, dan 900 transaksi sehari, kamu butuh rancangan.</p>
+<p class="note"><b>Angka di halaman ini</b>: jumlah buku dan uangnya estimasi cerita. Isi baris di tabel contoh hanya untuk halaman ini.</p>
+</section>
+
+<section id="konsep"><h2>Konsep: model data</h2>
+<p><b>Model data</b> menjelaskan data apa yang disimpan, apa arti setiap bagiannya, dan bagaimana semuanya berhubungan. Gambarnya disebut <b>ERD</b>, singkatan dari <i>entity relationship diagram</i>.</p>
+<p>Seperti denah rumah sebelum dibangun. Denah menunjukkan ruangannya dan pintu di antaranya, bukan isi lemarinya. Memindahkan pintu di kertas butuh semenit. Memindahkannya setelah temboknya berdiri jauh lebih mahal. Model data juga begitu: mudah diubah sebelum ada ribuan transaksi di dalamnya.</p>
+
+<h3 id="k-cara">Cara melakukannya: dari glosarium sampai disepakati</h3>
+<ol>
+<li><b>Kumpulkan pertanyaan</b> yang harus dijawab datanya, dari aturan, laporan, dan orang yang memakainya.</li>
+<li><b>Ambil kata benda</b> dari glosarium dan dokumen lain, lalu pilih yang menjadi entitas.</li>
+<li><b>Tulis arti satu baris</b> untuk setiap entitas.</li>
+<li><b>Tarik hubungannya</b>, lalu baca setiap garis dari dua arah bersama orang yang mengerjakannya.</li>
+<li><b>Isi atributnya</b>, dan tentukan kuncinya.</li>
+<li><b>Buang data yang berulang</b>, dan simpan yang harus diingat saat kejadian.</li>
+<li><b>Tulis kamus data.</b></li>
+<li><b>Periksa</b> dengan pertanyaan di langkah 1 dan beberapa baris contoh.</li>
+<li><b>Bahas dengan developer</b>, lalu sepakati dan beri versi.</li>
+</ol>
+<p>Di kasus ini: Selasa mencoba di Excel dan mengumpulkan pertanyaan, Rabu menggambar bersama Wulan dan Yusuf, Kamis membahasnya dengan Raka, dan Jumat disepakati. Mulailah dengan kertas atau papan tulis. Sesudahnya bisa dirapikan di draw.io, Visual Paradigm, atau alat yang dipakai tim developer.</p>
+
+<h3 id="k-entitas">Entitas, atribut, dan hubungan</h3>
+<div class="scroll"><table>
+<tr><th>Bagian</th><th>Artinya</th><th>Contoh</th></tr>
+<tr><td><b>Entitas</b></td><td>Jenis benda atau kejadian yang perlu diingat</td><td>Judul, kiriman, transaksi</td></tr>
+<tr><td><b>Atribut</b></td><td>Satu keterangan tentang entitas itu</td><td>Harga label, tanggal tiba</td></tr>
+<tr><td><b>Hubungan</b></td><td>Kaitan antara dua entitas</td><td>Penerbit <b>mengirim</b> kiriman</td></tr>
+</table></div>
+<p>Saat dibuat di database, entitas biasanya menjadi tabel dan atribut menjadi kolom. Entitas bukan satu benda tertentu. "Judul" adalah entitas, sedangkan "Statistik untuk Pemula" adalah salah satu barisnya.</p>
+<p>Perhatikan bahwa kejadian juga bisa menjadi entitas. Transaksi tidak bisa dipegang, tetapi perlu diingat: kapan terjadi, dan dibayar dengan apa.</p>
+
+<h3 id="k-dari">Dari glosarium ke entitas</h3>
+<p>Mulai dari kata yang sudah disepakati di <a href="13-glosarium.html#d-gl01">GL-01</a>. Untuk setiap kata, tanyakan: apakah ada banyak, dan apakah setiap buahnya perlu diingat beserta keterangannya? Jika ya, mungkin ia entitas. Jika hanya menerangkan hal lain, ia atribut. Jika bisa dihitung, ia tidak perlu disimpan.</p>
+<div class="scroll"><table>
+<tr><th>Kata</th><th>Menjadi</th><th>Alasannya</th></tr>
+<tr><td>Judul</td><td>Entitas</td><td>Ada 2.500, masing-masing punya ISBN dan harga label</td></tr>
+<tr><td>Hitung fisik</td><td>Entitas</td><td>Setiap label punya satu hasil hitung</td></tr>
+<tr><td>Terjual</td><td>Entitas <code>penjualan</code></td><td>Setiap eksemplar yang terjual perlu diingat harganya</td></tr>
+<tr><td>Diterima baik, sisa, rusak, contoh baca</td><td>Atribut</td><td>Semuanya jumlah, milik satu rincian kiriman atau satu hasil hitung</td></tr>
+<tr><td>Stok Titipan</td><td>Nilai sebuah atribut</td><td>Menerangkan asal sebuah label</td></tr>
+<tr><td>Hak penerbit, hilang, retur</td><td>Tidak disimpan di sini</td><td>Bisa dihitung dari data lain</td></tr>
+<tr><td>Eksemplar</td><td>Belum menjadi entitas</td><td>Dijelaskan di <a href="#k-label">judul, label, dan eksemplar</a></td></tr>
+</table></div>
+<p>Glosarium tidak memuat semua entitas. Kiriman dan transaksi kamu temukan dari pekerjaan Wulan dan kasir. Sebaliknya, kasus ini membawa dua kata baru yang belum ada di GL-01: <b>Stok Internal</b>, yaitu eksemplar yang dibeli dan menjadi milik Rak Keliling, dan <b>Label Stok</b>, yaitu kode yang dipindai kasir. Keduanya ditambahkan dengan cara yang sama seperti di <a href="13-glosarium.html#k-cara">pelajaran 13</a>: diuji dengan buku nyata, disepakati, lalu diberi versi baru. Hasilnya ada di <a href="#d-gl">GL-01 versi 1.1</a>.</p>
+
+<h3 id="k-label">Judul, label, dan eksemplar: tiga hal yang berbeda</h3>
+<p>Inilah bagian yang paling mudah salah dibaca. Ambil buku dari kasus tadi:</p>
+<div class="scroll"><table>
+<tr><th>Yang dihitung</th><th>Jumlah</th><th>Isinya</th></tr>
+<tr><td><b>Judul</b></td><td>1</td><td>Statistik untuk Pemula</td></tr>
+<tr><td><b>Label Stok</b></td><td>2</td><td>Satu untuk yang titipan, satu untuk yang internal</td></tr>
+<tr><td><b>Eksemplar</b></td><td>40</td><td>30 titipan dan 10 internal</td></tr>
+</table></div>
+<p class="note"><b>Satu label berarti satu judul dengan satu asal stok, bukan satu eksemplar.</b> Ketiga puluh eksemplar titipan memakai kode yang sama. Kesepuluh eksemplar internal memakai satu kode lain.</p>
+<p>Jadi 2.750 label tidak berarti 2.750 buku. Stiker yang ditempel tetap 40.000 lembar, tetapi kodenya hanya 2.750 macam.</p>
+<div class="scroll"><table>
+<tr><th>id</th><th>judul_id</th><th>asal_stok</th><th>Ditempel di</th></tr>
+<tr><td>1041</td><td>421</td><td>titipan</td><td>30 eksemplar Statistik untuk Pemula</td></tr>
+<tr><td>1042</td><td>421</td><td>internal</td><td>10 eksemplar Statistik untuk Pemula</td></tr>
+</table></div>
+<p>Kolom terakhir bukan bagian tabelnya, hanya keterangan. Kedua baris menunjuk judul yang sama, jadi harga labelnya tetap ditulis satu kali, di <code>judul</code>.</p>
+<p><b>Mengapa bukan ISBN?</b> ISBN di kedua tumpukan sama, karena terbitannya memang sama. ISBN menunjukkan buku apa, bukan milik siapa.</p>
+<p><b>Mengapa tidak satu kode untuk setiap eksemplar?</b> Itu mungkin, dan dipakai untuk barang yang harus dilacak satu per satu, misalnya laptop. Untuk pameran ini, 40.000 kode yang semuanya berbeda harus dicetak dan didaftarkan. Yang didapat hanya jawaban untuk pertanyaan yang tidak diajukan siapa pun: eksemplar yang mana persisnya?</p>
+<p>Pilihan ini punya batas yang perlu disebut kepada pemakainya. Datanya bisa berkata, "Dari label 1041 ada satu yang tidak ditemukan." Datanya tidak bisa menunjuk eksemplar mana yang tidak ada itu. Yusuf menerima batas ini, karena hak penerbit setiap eksemplar di label yang sama dihitung dengan cara yang sama.</p>
+<div class="quote"><b>Wulan <span>Kepala operasional</span></b>Kasir tinggal pindai. Yang harus teliti tim gudang, saat menempel labelnya. Itu bisa dikerjakan sebelum buka, tanpa antrean.</div>
+
+<h3 id="k-banyak">Satu-ke-banyak dan banyak-ke-banyak</h3>
+<p>Untuk setiap dua entitas yang berhubungan, tanyakan dua arah: satu A punya berapa B, dan satu B punya berapa A?</p>
+<div class="scroll"><table>
+<tr><th>Jenis</th><th>Contoh</th><th>Dibaca</th></tr>
+<tr><td><b>Satu-ke-banyak</b></td><td>Penerbit dan judul</td><td>Satu penerbit punya banyak judul. Satu judul milik satu penerbit.</td></tr>
+<tr><td><b>Banyak-ke-banyak</b></td><td>Kiriman dan label</td><td>Satu kiriman berisi banyak label. Satu label bisa datang dalam beberapa kiriman.</td></tr>
+<tr><td><b>Satu-ke-satu</b></td><td>Label dan hasil hitung fisiknya</td><td>Satu label punya paling banyak satu hasil hitung. Satu hasil hitung untuk satu label.</td></tr>
+</table></div>
+<p>Arah kedua sering terlupa. "Satu kiriman berisi banyak label" terdengar seperti satu-ke-banyak. Baru setelah kamu bertanya, "Bisakah label yang sama datang lagi minggu depan?", Wulan menjawab, "Bisa, penerbit sering menyusulkan." Jawaban itu mengubah rancangannya.</p>
+<p>Tanyakan batas yang sebenarnya, bukan yang biasanya. "Biasanya sekali" berarti bisa lebih dari sekali.</p>
+
+<h3 id="k-penghubung">Tabel penghubung</h3>
+<p>Hubungan banyak-ke-banyak tidak bisa disimpan dengan satu kolom. Jika <code>kiriman</code> punya kolom <code>label_id</code>, satu kiriman hanya bisa memuat satu label. Jika <code>label</code> punya kolom <code>kiriman_id</code>, satu label hanya bisa datang sekali.</p>
+<p>Jalan keluarnya adalah <b>tabel penghubung</b>: satu baris untuk setiap pasangan. Di sini namanya <code>kiriman_rinci</code>, dan satu barisnya berarti satu label dalam satu kiriman.</p>
+<div class="scroll"><table>
+<tr><th>kiriman_id</th><th>label_id</th><th>dikirim</th><th>diterima_baik</th></tr>
+<tr><td>12</td><td>1041</td><td>20</td><td>20</td></tr>
+<tr><td>12</td><td>1050</td><td>15</td><td>15</td></tr>
+<tr><td>31</td><td>1041</td><td>10</td><td>10</td></tr>
+</table></div>
+<p>Label 1041 muncul di dua kiriman, 20 lalu 10. Kiriman 12 memuat dua label. Keduanya tersimpan tanpa memaksa.</p>
+<p>Tabel penghubung juga menjadi tempat bagi keterangan yang tidak punya rumah lain. Angka 20 bukan milik kiriman 12 saja, dan bukan milik label 1041 saja. Angka itu milik <b>pertemuan</b> keduanya.</p>
+<p><code>penjualan</code> bekerja dengan cara yang sama. Ia menghubungkan transaksi dengan label, karena satu transaksi bisa memuat beberapa label, dan satu label bisa terjual dalam banyak transaksi.</p>
+
+<h3 id="k-kaki">Crow's foot: membaca ujung garis</h3>
+<p>ERD memakai tanda kecil di ujung garis. Yang paling umum bernama <b>crow's foot</b>, atau kaki gagak, karena tanda "banyak" mirip cakar burung. Di tabel ini, garis tegak di kanan adalah tepi kotak entitasnya.</p>
+<div class="scroll"><table>
+<tr><th>Ujung garis</th><th>Dibaca</th><th>Contoh di dekat entitas ini</th></tr>
+<tr><td><svg width="60" height="24" viewBox="0 0 60 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 12H52"/><path d="M52 2V22"/><path d="M46 18L46 6"/><path d="M42 18L42 6"/></svg></td><td><b>Tepat satu</b></td><td>Setiap judul punya tepat satu penerbit</td></tr>
+<tr><td><svg width="60" height="24" viewBox="0 0 60 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 12H52"/><path d="M52 2V22"/><path d="M46 18L46 6"/><circle cx="39" cy="12" r="4" fill="var(--bg)"/></svg></td><td><b>Nol atau satu</b></td><td>Label yang belum dihitung punya nol hasil hitung</td></tr>
+<tr><td><svg width="60" height="24" viewBox="0 0 60 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 12H52"/><path d="M52 2V22"/><path d="M52 19L41 12L52 5"/><path d="M38 18L38 6"/></svg></td><td><b>Satu atau banyak</b></td><td>Setiap transaksi memuat paling sedikit satu penjualan</td></tr>
+<tr><td><svg width="60" height="24" viewBox="0 0 60 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 12H52"/><path d="M52 2V22"/><path d="M52 19L41 12L52 5"/><circle cx="37" cy="12" r="4" fill="var(--bg)"/></svg></td><td><b>Nol atau banyak</b></td><td>Label yang tidak laku punya nol penjualan</td></tr>
+</table></div>
+<p>Ada dua tanda di setiap ujung. Yang paling dekat dengan kotak menunjukkan <b>paling banyak</b>: garis berarti satu, cakar berarti banyak. Yang di sebelahnya menunjukkan <b>paling sedikit</b>: garis berarti satu, lingkaran berarti nol.</p>
+<p>Cara membaca satu garis:</p>
+<ol>
+<li>Mulai dari satu entitas, dan sebut "satu".</li>
+<li>Ikuti garisnya sampai ujung <b>seberang</b>.</li>
+<li>Baca tanda di ujung seberang itu.</li>
+<li>Ulangi dari arah sebaliknya.</li>
+</ol>
+<p>Kesalahan yang paling sering adalah membaca tanda di dekat titik mulai. Tanda di dekat <code>judul</code> menjawab, "Satu penerbit punya berapa judul?"</p>
+
+<h3 id="k-wajib">Wajib dan opsional</h3>
+<p>Lingkaran menandai hubungan yang <b>opsional</b>: boleh tidak ada. Tanpa lingkaran, hubungannya <b>wajib</b>. Ini bukan hiasan, karena jawabannya menentukan apa yang ditolak sistem.</p>
+<ul>
+<li><b>Kiriman tanpa penerbit</b>: ditolak. Jika pengirimnya tidak diketahui, bukunya tidak bisa dikembalikan.</li>
+<li><b>Penerbit tanpa kiriman</b>: boleh. Enam minggu sebelum pameran, sebagian besar kiriman belum tiba.</li>
+<li><b>Label tanpa penjualan</b>: boleh. Selalu ada judul yang tidak laku.</li>
+</ul>
+<p>Untuk menentukannya, bayangkan hari pertama datanya dimasukkan. Entitas mana yang sudah ada, sementara pasangannya belum? Di situlah lingkaran dibutuhkan.</p>
+<p>Atribut juga bisa opsional. <code>harga_label</code> boleh kosong, karena Wulan boleh menyimpan judul sebelum harganya diketahui. Judul itu hanya belum boleh dijual (BR-08). Kosong di sini berbeda dari nol. Kosong berarti "belum diketahui", sedangkan 0 berarti gratis.</p>
+
+<h3 id="k-kunci">Primary key dan foreign key</h3>
+<p>Di <a href="03-tabel-dan-sql-dasar.html#k-kunci">pelajaran 3</a>, <b>primary key</b> (PK) menunjuk tepat satu baris. <b>Foreign key</b> (FK) adalah kolom yang berisi primary key milik baris lain. Dengan itulah dua tabel berhubungan.</p>
+<div class="scroll"><table>
+<tr><th>Tabel</th><th>Baris</th><th>Hubungannya</th></tr>
+<tr><td><code>judul</code></td><td>id <b>421</b>, Statistik untuk Pemula, 85000</td><td>421 adalah primary key</td></tr>
+<tr><td><code>label</code></td><td>id 1041, judul_id <b>421</b>, titipan</td><td>421 di sini foreign key</td></tr>
+<tr><td><code>label</code></td><td>id 1042, judul_id <b>421</b>, internal</td><td>Foreign key boleh berulang</td></tr>
+</table></div>
+<p>Foreign key ditaruh di sisi "banyak". Satu judul punya banyak label, jadi <code>judul_id</code> ada di <code>label</code>. Jika ditaruh di <code>judul</code>, kolomnya harus memuat beberapa label sekaligus.</p>
+<p>Jika aturan foreign key diaktifkan, database menolak label untuk judul nomor 9999 yang tidak ada. Ini mencegah baris yatim: penjualan yang tidak diketahui bukunya.</p>
+<p>Tiga hal tentang memilih primary key:</p>
+<ul>
+<li><b>Jangan pakai isi yang bisa berubah.</b> ISBN bisa salah ketik lalu diperbaiki. Karena itu <code>judul</code> memakai <code>id</code> sendiri, dan ISBN cukup dijaga supaya tidak kembar.</li>
+<li><b>Jangan titipkan arti di dalam kode.</b> Kode seperti T-421 terlihat praktis. Namun jika labelnya ternyata salah asal, kodenya ikut berbohong. Simpan asalnya di kolom <code>asal_stok</code>.</li>
+<li><b>Primary key boleh terdiri dari dua kolom.</b> Di <code>kiriman_rinci</code>, yang tidak boleh kembar adalah pasangan <code>kiriman_id</code> dan <code>label_id</code>. Keduanya sekaligus foreign key.</li>
+</ul>
+
+<h3 id="k-tingkat">Model konseptual, logis, dan fisik</h3>
+<p>Model yang sama digambar dengan kerincian berbeda, karena pembacanya berbeda.</p>
+<div class="scroll"><table>
+<tr><th>Tingkat</th><th>Isinya</th><th>Dibahas dengan</th><th>Menjawab</th></tr>
+<tr><td><b>Konseptual</b></td><td>Entitas dan hubungan, memakai kata sehari-hari</td><td>Wulan dan Yusuf</td><td>Sudahkah semua hal penting ada?</td></tr>
+<tr><td><b>Logis</b></td><td>Ditambah atribut, kunci, dan tabel penghubung</td><td>Raka, dan Yusuf untuk isinya</td><td>Bisakah setiap pertanyaan dijawab?</td></tr>
+<tr><td><b>Fisik</b></td><td>Ditambah tipe data dan aturan khusus database yang dipakai</td><td>Raka</td><td>Bagaimana membuatnya?</td></tr>
+</table></div>
+<p>Ini model konseptualnya, yang kamu gambar hari Rabu di papan tulis:</p>
+<div class="scroll"><svg width="602" height="172" viewBox="0 0 602 172" role="img" aria-label="Model konseptual dengan lima entitas: Penerbit, Judul, Label Stok, Kiriman, dan Transaksi. Kelima hubungannya ada di bawah gambar." fill="none" stroke="currentColor" stroke-width="1.5"><path d="M141 26H231"/><path d="M147 20L147 32"/><path d="M151 20L151 32"/><path d="M231 33L220 26L231 19"/><path d="M217 32L217 20"/><text x="186" y="15" font-size="13" font-weight="700" text-anchor="middle" fill="var(--blue)" stroke="none">1</text><path d="M71 51V121"/><path d="M65 57L77 57"/><path d="M65 61L77 61"/><path d="M78 121L71 110L64 121"/><circle cx="71" cy="106" r="4" fill="var(--bg)"/><text x="57" y="91" font-size="13" font-weight="700" text-anchor="middle" fill="var(--blue)" stroke="none">2</text><path d="M301 51V121"/><path d="M295 57L307 57"/><path d="M295 61L307 61"/><path d="M308 121L301 110L294 121"/><path d="M307 107L295 107"/><text x="287" y="91" font-size="13" font-weight="700" text-anchor="middle" fill="var(--blue)" stroke="none">3</text><path d="M141 146H231"/><path d="M141 139L152 146L141 153"/><circle cx="156" cy="146" r="4" fill="var(--bg)"/><path d="M231 153L220 146L231 139"/><path d="M217 152L217 140"/><text x="186" y="135" font-size="13" font-weight="700" text-anchor="middle" fill="var(--blue)" stroke="none">4</text><path d="M371 146H461"/><path d="M371 139L382 146L371 153"/><path d="M385 140L385 152"/><path d="M461 153L450 146L461 139"/><circle cx="446" cy="146" r="4" fill="var(--bg)"/><text x="416" y="135" font-size="13" font-weight="700" text-anchor="middle" fill="var(--blue)" stroke="none">5</text><rect x="1" y="1" width="140" height="50" rx="5" fill="var(--card)"/><text x="71" y="32" font-size="14.5" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">Penerbit</text><rect x="231" y="1" width="140" height="50" rx="5" fill="var(--card)"/><text x="301" y="32" font-size="14.5" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">Judul</text><rect x="1" y="121" width="140" height="50" rx="5" fill="var(--card)"/><text x="71" y="152" font-size="14.5" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">Kiriman</text><rect x="231" y="121" width="140" height="50" rx="5" fill="var(--card)"/><text x="301" y="152" font-size="14.5" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">Label Stok</text><rect x="461" y="121" width="140" height="50" rx="5" fill="var(--card)"/><text x="531" y="152" font-size="14.5" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">Transaksi</text></svg></div>
+<details class="ref"><summary>Hubungannya dalam kalimat</summary><ol class="steps"><li><b>Penerbit dan Judul:</b> satu penerbit punya satu atau banyak judul. Satu judul milik tepat satu penerbit.</li><li><b>Penerbit dan Kiriman:</b> satu penerbit punya nol atau banyak kiriman. Satu kiriman datang dari tepat satu penerbit.</li><li><b>Judul dan Label Stok:</b> satu judul punya satu atau banyak label. Satu label untuk tepat satu judul.</li><li><b>Kiriman dan Label Stok:</b> satu kiriman memuat satu atau banyak label. Satu label ada di nol atau banyak kiriman.</li><li><b>Label Stok dan Transaksi:</b> satu label ada di nol atau banyak transaksi. Satu transaksi memuat satu atau banyak label.</li></ol></details>
+<p>Garis 4 dan 5 punya cakar di kedua ujung, jadi keduanya banyak-ke-banyak. Di tingkat logis, masing-masing mendapat tabel penghubung. Hitung fisik juga baru ditambahkan di sana. Bandingkan dengan <a href="#d-erd">ERD lengkapnya</a>.</p>
+<p>Di tingkat fisik, satu entitas menjadi perintah seperti ini. Kamu cukup bisa membacanya:</p>
+<pre>CREATE TABLE label (
+  id INTEGER PRIMARY KEY,
+  judul_id INTEGER NOT NULL
+    REFERENCES judul (id),
+  asal_stok TEXT NOT NULL,
+  UNIQUE (judul_id, asal_stok)
+);</pre>
+<ul>
+<li><code>NOT NULL</code> berarti wajib diisi.</li>
+<li><code>REFERENCES</code> menandai foreign key. Di SQLite, pemeriksaannya harus diaktifkan dulu oleh aplikasi.</li>
+<li><code>UNIQUE</code> menolak pasangan yang kembar: judul 421 tidak bisa punya dua label titipan.</li>
+</ul>
+<p>Batas antartingkat ini berbeda di setiap tim. Sebagian tim langsung membuat model logis. Yang penting, orang bisnis tidak dipaksa membaca tipe data, dan developer tidak dipaksa menebaknya.</p>
+
+<h3 id="k-normal">Data berulang dan normalisasi</h3>
+<p>Kembali ke pilihan pertama, satu tabel besar:</p>
+<div class="scroll"><table>
+<tr><th>penerbit</th><th>komisi</th><th>judul</th><th>harga_label</th><th>label</th></tr>
+<tr><td>Lumbung Huruf</td><td>30</td><td>Statistik untuk Pemula</td><td>85000</td><td>1041</td></tr>
+<tr><td>Lumbung Huruf</td><td>30</td><td>Statistik untuk Pemula</td><td>80000</td><td>1042</td></tr>
+<tr><td>Lumbung Huruf</td><td>30</td><td>Kopi di Lereng Merapi</td><td>48500</td><td>1050</td></tr>
+</table></div>
+<p>Tabel ini bermasalah dalam tiga keadaan:</p>
+<ul>
+<li><b>Saat mengubah.</b> Harga diperbaiki di satu baris dan terlupa di baris lain. Mana yang benar?</li>
+<li><b>Saat menambah.</b> Penerbit yang belum punya judul tidak bisa dicatat.</li>
+<li><b>Saat menghapus.</b> Menghapus satu-satunya judul sebuah penerbit ikut menghapus komisinya.</li>
+</ul>
+<p><b>Normalisasi</b> adalah membagi data ke dalam tabel supaya setiap fakta disimpan di satu tempat. Nama resminya bertingkat, yaitu bentuk normal pertama, kedua, dan seterusnya. Untuk pekerjaan sehari-hari, empat pertanyaan ini sudah menemukan sebagian besar masalah:</p>
+<ol>
+<li><b>Apakah satu sel berisi satu nilai?</b> "Titipan 30, punya kita 10" berisi empat.</li>
+<li><b>Adakah kolom yang berderet</b>, seperti <code>judul_1</code>, <code>judul_2</code>, <code>judul_3</code>? Itu baris yang dipaksa menjadi kolom.</li>
+<li><b>Apakah setiap kolom menerangkan barisnya sendiri?</b> Komisi menerangkan penerbit, bukan label. Pindahkan ke <code>penerbit</code>.</li>
+<li><b>Apakah kolom ini bisa dihitung dari yang lain?</b> Jika ya, biasanya tidak disimpan. Uang yang dibayar pembeli sama dengan harga label dikurangi diskon.</li>
+</ol>
+<p>Tujuannya bukan tabel sebanyak mungkin. Jika dua tabel selalu dibuat, dibaca, dan dihapus bersama, mungkin keduanya memang satu.</p>
+
+<h3 id="k-saat">Menyimpan harga, diskon, dan komisi saat kejadian</h3>
+<p>Sekarang perhatikan ERD lengkapnya. <code>harga_label</code> ada di <code>judul</code> dan di <code>penjualan</code>. Bukankah itu data berulang?</p>
+<p>Bukan. Keduanya menjawab pertanyaan yang berbeda:</p>
+<div class="scroll"><table>
+<tr><th>Kolom</th><th>Menjawab</th><th>Boleh berubah?</th></tr>
+<tr><td><code>harga_label</code> di <code>judul</code></td><td>Berapa harganya <b>sekarang</b>?</td><td>Ya, jika daftar harga penerbit berubah (BR-07)</td></tr>
+<tr><td><code>harga_label</code> di <code>penjualan</code></td><td>Berapa harganya <b>saat dijual</b>?</td><td>Tidak. Itu sudah terjadi.</td></tr>
+</table></div>
+<p>Andai hanya <code>judul</code> yang menyimpan harga. Dua belas eksemplar titipan terjual dengan label Rp85.000 dan diskon 20%. Di hari ketiga, penerbit menaikkan labelnya menjadi Rp90.000. Saat Yusuf menghitung hak penerbit sesudah pameran:</p>
+<div class="scroll"><table>
+<tr><th>Dihitung dari</th><th>Hak penerbit per eksemplar</th><th>Untuk 12 eksemplar</th></tr>
+<tr><td>Harga saat dijual</td><td>70% x (85.000 - 17.000) = Rp47.600</td><td>Rp571.200</td></tr>
+<tr><td>Harga sekarang</td><td>70% x (90.000 - 18.000) = Rp50.400</td><td>Rp604.800</td></tr>
+</table></div>
+<p>Selisihnya Rp33.600, dan tidak ada pesan kesalahan. Laporan yang sama juga bisa menghasilkan angka lain bulan depan.</p>
+<p>Hal yang sama berlaku untuk <b>diskon</b>, karena besarnya berbeda menurut tanggal, dan untuk <b>komisi</b>, karena perjanjian bisa diperbarui. Karena itu <code>penjualan</code> menyimpan angka yang dibutuhkan <a href="12-stakeholder-dan-kebutuhan-yang-bertentangan.html#d-aturan">BR-22 sampai BR-25</a>:</p>
+<div class="scroll"><table>
+<tr><th>label_id</th><th>harga_label</th><th>diskon</th><th>diskon_disetujui</th><th>komisi_persen</th></tr>
+<tr><td>1041</td><td>85000</td><td>17000</td><td>17000</td><td>30</td></tr>
+<tr><td>1042</td><td>85000</td><td>17000</td><td>kosong</td><td>kosong</td></tr>
+</table></div>
+<ul>
+<li><b>Baris pertama, titipan.</b> Hak penerbit: (100% - 30%) x (85.000 - 17.000) = <b>Rp47.600</b>.</li>
+<li><b>Baris kedua, internal.</b> Tidak ada komisi dan tidak ada hak penerbit. Seluruh Rp68.000 milik Rak Keliling. Kolomnya dikosongkan, bukan diisi 0, karena memang tidak berlaku.</li>
+</ul>
+<p>Patokannya: jika sebuah nilai bisa berubah sesudah kejadian, dan hasil hitungan kejadian itu harus tetap, salin nilainya ke catatan kejadian. Untuk nama judul, salinan tidak diperlukan. Jika salah ketiknya diperbaiki, kamu justru ingin semua laporan ikut benar.</p>
+<div class="quote"><b>Yusuf <span>Keuangan</span></b>Kalau penerbit bertanya tahun depan, saya buka satu baris dan semua angkanya ada di situ. Saya tidak perlu mengingat harga waktu itu berapa.</div>
+
+<h3 id="k-kamus">Kamus data</h3>
+<p>ERD menunjukkan bentuknya, tetapi tidak cukup untuk mengisi datanya. Apakah <code>diskon</code> berisi persen atau rupiah? <b>Kamus data</b> menjawab pertanyaan seperti itu untuk setiap kolom:</p>
+<div class="scroll"><table>
+<tr><th>Bagian</th><th>Pertanyaannya</th><th>Contoh: <code>status</code> di <code>transaksi</code></th></tr>
+<tr><td><b>Tipe</b></td><td>Jenis isinya apa?</td><td><code>TEXT</code></td></tr>
+<tr><td><b>Wajib</b></td><td>Bolehkah kosong?</td><td>Ya, wajib diisi</td></tr>
+<tr><td><b>Nilai awal</b></td><td>Apa isinya jika tidak ada yang mengubahnya?</td><td><code>selesai</code></td></tr>
+<tr><td><b>Arti</b></td><td>Apa maksudnya, satuannya apa, dan isi mana yang sah?</td><td><code>selesai</code> atau <code>batal</code>. Yang batal tidak dihapus.</td></tr>
+</table></div>
+<p>Glosarium dan kamus data saling melengkapi. Glosarium menjelaskan kata untuk semua orang. Kamus data menjelaskan kolom untuk orang yang membuat dan membaca datanya. Jika sebuah kolom memakai kata dari glosarium, tunjuk nomornya. Jangan menulis definisi kedua.</p>
+<p>Cara menulis arti kolom yang berguna:</p>
+<ul>
+<li><b>Sebut satuannya</b>: rupiah, persen, atau eksemplar.</li>
+<li><b>Sebut daftar isi yang sah.</b> Di pelajaran 3, "Tunai" dan "tunai" membuat hitungan meleset.</li>
+<li><b>Jelaskan arti kosong.</b> <code>diterima_baik</code> yang kosong berarti belum diperiksa. Angka 0 berarti sudah diperiksa, dan tidak ada yang baik.</li>
+<li><b>Jangan mengulang nama kolomnya.</b> "<code>waktu_batal</code>: waktu batal" tidak menambah apa pun.</li>
+</ul>
+<p>Nilai awal menghemat pekerjaan orang. Sebagian diisi database, sebagian diisi aplikasi di formulirnya. Bagi kasir keduanya sama: isian itu sudah terisi saat layarnya terbuka.</p>
+
+<h3 id="k-periksa">Memeriksa model dengan pertanyaan nyata</h3>
+<p>Model yang rapi belum tentu benar. Ujilah dengan pertanyaan yang kamu kumpulkan di langkah pertama. Untuk setiap pertanyaan, tunjuk tabel dan kolom yang menjawabnya.</p>
+<div class="scroll"><table>
+<tr><th>No</th><th>Pertanyaan</th><th>Dijawab oleh</th><th>Hasil</th></tr>
+<tr><td>1</td><td>Eksemplar yang terjual ini milik siapa?</td><td><code>penjualan</code>, lalu <code>label.asal_stok</code></td><td>Bisa</td></tr>
+<tr><td>2</td><td>Berapa haknya jika penerbit hanya menyetujui 10% dari diskon 20%?</td><td><code>penjualan</code>: 70% x (85.000 - 8.500) = Rp53.550, sama dengan contoh BR-25</td><td>Bisa</td></tr>
+<tr><td>3</td><td>Berapa yang diterima baik jika satu label datang dua kali?</td><td><code>kiriman_rinci</code>: jumlahkan semua baris label itu</td><td>Bisa</td></tr>
+<tr><td>4</td><td>Penjualan yang dibatalkan ikut dihitung?</td><td><code>transaksi.status</code>: yang batal disaring (BR-13)</td><td>Bisa</td></tr>
+<tr><td>5</td><td>Judul apa yang tidak laku?</td><td><code>label</code> tanpa baris di <code>penjualan</code></td><td>Bisa</td></tr>
+<tr><td>6</td><td>Eksemplar mana persisnya yang hilang?</td><td>Hanya jumlahnya per label</td><td><b>Tidak bisa</b>, dan diterima</td></tr>
+<tr><td>7</td><td>Berapa harga beli Stok Internal?</td><td>Tidak ada di model</td><td><b>Tidak bisa</b>, tetap di catatan Yusuf</td></tr>
+</table></div>
+<p>Jawaban "tidak bisa" bukan kegagalan, asalkan diketahui dan disetujui sebelum sistemnya dibuat.</p>
+<p>Lalu isi setiap tabel dengan tiga atau empat baris contoh, termasuk yang aneh: label yang datang dua kali, transaksi batal, dan judul tanpa harga. Baris contoh sering menemukan hal yang tidak terlihat di gambar. Pertanyaan nomor 3, misalnya, muncul saat Wulan mencoba menulis kiriman susulan.</p>
+
+<h3 id="k-developer">Membahasnya dengan developer</h3>
+<p>Kamis kamu membawa ERD dan kamus data kepada Raka. Pembagian kerjanya: kamu bertanggung jawab atas <b>arti</b> datanya, dan Raka atas <b>cara menyimpannya</b>. Ia boleh menambah tabel atau mengganti tipe, selama pertanyaan tadi tetap terjawab. Jika perubahannya menyentuh arti, kalian membahasnya lagi.</p>
+<p>Raka menanyakan setiap kolom yang wajib: kalau kasir tidak mengisinya, bagaimana? Bersama Wulan, kalian menjawab satu per satu:</p>
+<div class="scroll"><table>
+<tr><th>Kolom</th><th>Jawabannya</th></tr>
+<tr><td><code>label_id</code></td><td>Selalu dari pindaian. Jika labelnya tidak terbaca, kasir mengetik nomornya.</td></tr>
+<tr><td><code>harga_label</code> dan <code>komisi_persen</code></td><td>Disalin sistem saat penjualan dicatat. Kasir tidak melihat komisi.</td></tr>
+<tr><td><code>diskon</code></td><td>Diisi sistem dari persen dan tanggal pameran. Kasir hanya mengisi potongan tambahan, jika ada.</td></tr>
+<tr><td><code>diskon_disetujui</code></td><td>Awalnya sama dengan <code>diskon</code>. Diskon 20% dimintakan persetujuan lebih dulu oleh Yusuf, dan potongan tambahan datang dari penerbitnya sendiri.</td></tr>
+<tr><td><code>cara_bayar</code></td><td>Tanpa nilai awal. Kasir menekan salah satu tombol, seperti di <a href="08-wireframe.html">W-01</a>.</td></tr>
+</table></div>
+<p>Pertanyaan lain yang layak dibawa ke developer:</p>
+<ul>
+<li>Apa yang terjadi pada penjualan jika judulnya dihapus? Kalian sepakat bahwa judul yang pernah terjual tidak bisa dihapus.</li>
+<li>Bagaimana data lama dipindahkan? Penjualan pameran kampus tetap di POS lama dan Excel, tidak dipindahkan.</li>
+<li>Apa yang sudah ada? Tutup kas, PIN, serta persen dan tanggal diskon sudah punya tabel sendiri di POS, jadi tidak digambar lagi.</li>
+</ul>
+<div class="quote"><b>Raka <span>Developer</span></b>Gambarnya saya pahami dalam lima menit. Yang paling sering saya buka nanti kamusnya, terutama bagian "kosong berarti apa".</div>
+
+<h3 id="k-lanjut">Dipakai untuk apa sesudahnya</h3>
+<div class="scroll"><table>
+<tr><th>Hasil</th><th>Dipakai oleh</th><th>Untuk</th></tr>
+<tr><td>ERD dan kamus data</td><td>Raka</td><td>Membuat tabel, layar, dan pemeriksaannya</td></tr>
+<tr><td><code>kiriman</code> dan <code>kiriman_rinci</code></td><td>Wulan dan kamu</td><td>Menyusun langkah terima kiriman, di <a href="../index.html#p15">Activity diagram</a></td></tr>
+<tr><td>Hubungan antartabel</td><td>Kamu</td><td>Menggabungkan tabel, di <a href="../index.html#p16">SQL untuk mencocokkan stok</a></td></tr>
+<tr><td>Kolom <code>status</code></td><td>Kamu dan Raka</td><td>Dasar untuk membahas perpindahan keadaan, di <a href="../index.html#p17">Status dan state diagram</a></td></tr>
+<tr><td>Nama tabel dan kolom</td><td>Semua yang menulis laporan atau API</td><td>Memakai kata yang sama dari gudang sampai database</td></tr>
+</table></div>
+
+<h3 id="k-salah">Kesalahan umum pada model data</h3>
+<div class="scroll"><table>
+<tr><th>Kesalahan</th><th>Akibatnya</th><th>Perbaikannya</th></tr>
+<tr><td>Langsung menggambar tabel tanpa arti satu baris</td><td>Dua orang mengisi tabel yang sama secara berbeda</td><td>Lengkapi kalimat "satu baris berarti satu ..." dulu</td></tr>
+<tr><td>Hanya membaca hubungan dari satu arah</td><td>Banyak-ke-banyak terlihat seperti satu-ke-banyak</td><td>Tanyakan "satu B punya berapa A?"</td></tr>
+<tr><td>Mengira label sama dengan eksemplar</td><td>2.750 dibaca sebagai jumlah buku</td><td>Tulis ketiga jumlahnya berdampingan</td></tr>
+<tr><td>Menyalin data judul ke setiap baris</td><td>Harga yang sama ditulis berbeda</td><td>Simpan di satu tabel, yang lain menunjuk dengan foreign key</td></tr>
+<tr><td>Membuang semua salinan, termasuk harga saat dijual</td><td>Hitungan lama berubah saat harganya naik</td><td>Salin nilai yang harus tetap ke catatan kejadian</td></tr>
+<tr><td>Meniru layar atau Excel apa adanya</td><td>Kelemahan lembar lama ikut pindah ke database</td><td>Mulai dari pertanyaan, bukan dari bentuk layarnya</td></tr>
+</table></div>
+</section>
+
+<section id="dokumen"><h2>Dokumen: model data pertama</h2>
+<p>MD-01 dan perubahan di bawah ini <b>BARU</b>. MD dari <i>model data</i>. Tabelnya dirujuk dengan namanya, misalnya "MD-01, <code>label</code>".</p>
+<h3 id="d-md01">MD-01 Model data stok dan penjualan</h3>
+<div class="scroll"><table>
+<tr><th>Versi</th><td>1.0, disepakati Jumat oleh Wulan, Yusuf, dan Raka. Dijaga olehmu.</td></tr>
+<tr><th>Berlaku untuk</th><td>Satu pameran: gedung pameran di Yogyakarta, tahun ke-2. Setiap pameran memakai database sendiri.</td></tr>
+<tr><th>Memuat</th><td>Judul, label, kiriman, penjualan, dan hitung fisik, untuk Stok Titipan dan Stok Internal</td></tr>
+<tr><th>Tidak memuat</th><td>Tutup kas, PIN, serta persen dan tanggal diskon, yang sudah ada di POS. Perjanjian, surat persetujuan, dan harga beli Stok Internal, yang disimpan Yusuf.</td></tr>
+</table></div>
+<h3 id="d-erd">MD-01, ERD</h3>
+<p>PK berarti primary key, FK berarti foreign key. Di HP, geser gambarnya ke samping.</p>
+<div class="scroll"><svg width="632" height="548" viewBox="0 0 632 548" role="img" aria-label="ERD MD-01, model data stok dan penjualan. Delapan tabel: penerbit, judul, label, kiriman, kiriman_rinci, hitung_fisik, transaksi, dan penjualan. Kedelapan hubungannya ada di bawah gambar." fill="none" stroke="currentColor" stroke-width="1.5"><path d="M173 16H230"/><path d="M179 10L179 22"/><path d="M183 10L183 22"/><path d="M230 23L219 16L230 9"/><path d="M216 22L216 10"/><text x="201.5" y="36" font-size="13" font-weight="700" text-anchor="middle" fill="var(--blue)" stroke="none">1</text><path d="M87 99V195"/><path d="M81 105L93 105"/><path d="M81 109L93 109"/><path d="M94 195L87 184L80 195"/><circle cx="87" cy="180" r="4" fill="var(--bg)"/><text x="73" y="152" font-size="13" font-weight="700" text-anchor="middle" fill="var(--blue)" stroke="none">2</text><path d="M316 139V195"/><path d="M310 145L322 145"/><path d="M310 149L322 149"/><path d="M323 195L316 184L309 195"/><path d="M322 181L310 181"/><text x="302" y="172" font-size="13" font-weight="700" text-anchor="middle" fill="var(--blue)" stroke="none">3</text><path d="M87 293V369"/><path d="M81 299L93 299"/><path d="M81 303L93 303"/><path d="M94 369L87 358L80 369"/><path d="M93 355L81 355"/><text x="73" y="336" font-size="13" font-weight="700" text-anchor="middle" fill="var(--blue)" stroke="none">4</text><path d="M230 210H201.5V384H173"/><path d="M224 216L224 204"/><path d="M220 216L220 204"/><path d="M173 377L184 384L173 391"/><circle cx="188" cy="384" r="4" fill="var(--bg)"/><text x="189.5" y="297" font-size="13" font-weight="700" text-anchor="middle" fill="var(--blue)" stroke="none">5</text><path d="M402 210H459"/><path d="M408 204L408 216"/><path d="M412 204L412 216"/><path d="M453 216L453 204"/><circle cx="446" cy="210" r="4" fill="var(--bg)"/><text x="430.5" y="230" font-size="13" font-weight="700" text-anchor="middle" fill="var(--blue)" stroke="none">6</text><path d="M316 293V369"/><path d="M310 299L322 299"/><path d="M310 303L322 303"/><path d="M323 369L316 358L309 369"/><circle cx="316" cy="354" r="4" fill="var(--bg)"/><text x="302" y="336" font-size="13" font-weight="700" text-anchor="middle" fill="var(--blue)" stroke="none">7</text><path d="M459 384H402"/><path d="M453 390L453 378"/><path d="M449 390L449 378"/><path d="M402 377L413 384L402 391"/><path d="M416 378L416 390"/><text x="430.5" y="404" font-size="13" font-weight="700" text-anchor="middle" fill="var(--blue)" stroke="none">8</text><rect x="1" y="1" width="172" height="98" rx="5" fill="var(--card)"/><path d="M1 31h172"/><text x="11" y="21" font-size="14.5" font-weight="700" text-anchor="start" fill="currentColor" stroke="none">penerbit</text><text x="11" y="50" font-size="13" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">id</text><text x="165" y="50" font-size="11" font-weight="700" text-anchor="end" fill="var(--blue)" stroke="none">PK</text><text x="11" y="70" font-size="13" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">nama</text><text x="11" y="90" font-size="13" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">komisi_persen</text><rect x="230" y="1" width="172" height="138" rx="5" fill="var(--card)"/><path d="M230 31h172"/><text x="240" y="21" font-size="14.5" font-weight="700" text-anchor="start" fill="currentColor" stroke="none">judul</text><text x="240" y="50" font-size="13" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">id</text><text x="394" y="50" font-size="11" font-weight="700" text-anchor="end" fill="var(--blue)" stroke="none">PK</text><text x="240" y="70" font-size="13" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">penerbit_id</text><text x="394" y="70" font-size="11" font-weight="700" text-anchor="end" fill="var(--blue)" stroke="none">FK</text><text x="240" y="90" font-size="13" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">isbn</text><text x="240" y="110" font-size="13" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">nama</text><text x="240" y="130" font-size="13" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">harga_label</text><rect x="1" y="195" width="172" height="98" rx="5" fill="var(--card)"/><path d="M1 225h172"/><text x="11" y="215" font-size="14.5" font-weight="700" text-anchor="start" fill="currentColor" stroke="none">kiriman</text><text x="11" y="244" font-size="13" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">id</text><text x="165" y="244" font-size="11" font-weight="700" text-anchor="end" fill="var(--blue)" stroke="none">PK</text><text x="11" y="264" font-size="13" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">penerbit_id</text><text x="165" y="264" font-size="11" font-weight="700" text-anchor="end" fill="var(--blue)" stroke="none">FK</text><text x="11" y="284" font-size="13" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">tanggal</text><rect x="230" y="195" width="172" height="98" rx="5" fill="var(--card)"/><path d="M230 225h172"/><text x="240" y="215" font-size="14.5" font-weight="700" text-anchor="start" fill="currentColor" stroke="none">label</text><text x="240" y="244" font-size="13" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">id</text><text x="394" y="244" font-size="11" font-weight="700" text-anchor="end" fill="var(--blue)" stroke="none">PK</text><text x="240" y="264" font-size="13" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">judul_id</text><text x="394" y="264" font-size="11" font-weight="700" text-anchor="end" fill="var(--blue)" stroke="none">FK</text><text x="240" y="284" font-size="13" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">asal_stok</text><rect x="459" y="195" width="172" height="118" rx="5" fill="var(--card)"/><path d="M459 225h172"/><text x="469" y="215" font-size="14.5" font-weight="700" text-anchor="start" fill="currentColor" stroke="none">hitung_fisik</text><text x="469" y="244" font-size="13" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">label_id</text><text x="623" y="244" font-size="11" font-weight="700" text-anchor="end" fill="var(--blue)" stroke="none">PK FK</text><text x="469" y="264" font-size="13" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">sisa</text><text x="469" y="284" font-size="13" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">rusak</text><text x="469" y="304" font-size="13" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">contoh_baca</text><rect x="1" y="369" width="172" height="118" rx="5" fill="var(--card)"/><path d="M1 399h172"/><text x="11" y="389" font-size="14.5" font-weight="700" text-anchor="start" fill="currentColor" stroke="none">kiriman_rinci</text><text x="11" y="418" font-size="13" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">kiriman_id</text><text x="165" y="418" font-size="11" font-weight="700" text-anchor="end" fill="var(--blue)" stroke="none">PK FK</text><text x="11" y="438" font-size="13" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">label_id</text><text x="165" y="438" font-size="11" font-weight="700" text-anchor="end" fill="var(--blue)" stroke="none">PK FK</text><text x="11" y="458" font-size="13" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">dikirim</text><text x="11" y="478" font-size="13" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">diterima_baik</text><rect x="230" y="369" width="172" height="178" rx="5" fill="var(--card)"/><path d="M230 399h172"/><text x="240" y="389" font-size="14.5" font-weight="700" text-anchor="start" fill="currentColor" stroke="none">penjualan</text><text x="240" y="418" font-size="13" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">id</text><text x="394" y="418" font-size="11" font-weight="700" text-anchor="end" fill="var(--blue)" stroke="none">PK</text><text x="240" y="438" font-size="13" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">transaksi_id</text><text x="394" y="438" font-size="11" font-weight="700" text-anchor="end" fill="var(--blue)" stroke="none">FK</text><text x="240" y="458" font-size="13" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">label_id</text><text x="394" y="458" font-size="11" font-weight="700" text-anchor="end" fill="var(--blue)" stroke="none">FK</text><text x="240" y="478" font-size="13" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">harga_label</text><text x="240" y="498" font-size="13" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">diskon</text><text x="240" y="518" font-size="13" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">diskon_disetujui</text><text x="240" y="538" font-size="13" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">komisi_persen</text><rect x="459" y="369" width="172" height="158" rx="5" fill="var(--card)"/><path d="M459 399h172"/><text x="469" y="389" font-size="14.5" font-weight="700" text-anchor="start" fill="currentColor" stroke="none">transaksi</text><text x="469" y="418" font-size="13" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">id</text><text x="623" y="418" font-size="11" font-weight="700" text-anchor="end" fill="var(--blue)" stroke="none">PK</text><text x="469" y="438" font-size="13" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">kasir</text><text x="469" y="458" font-size="13" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">waktu</text><text x="469" y="478" font-size="13" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">cara_bayar</text><text x="469" y="498" font-size="13" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">status</text><text x="469" y="518" font-size="13" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">waktu_batal</text></svg></div>
+<details class="ref"><summary>Hubungannya dalam kalimat</summary><ol class="steps"><li><b>penerbit dan judul:</b> satu penerbit punya satu atau banyak judul. Satu judul milik tepat satu penerbit.</li><li><b>penerbit dan kiriman:</b> satu penerbit punya nol atau banyak kiriman. Satu kiriman datang dari tepat satu penerbit.</li><li><b>judul dan label:</b> satu judul punya satu atau banyak label, paling banyak dua. Satu label untuk tepat satu judul.</li><li><b>kiriman dan kiriman_rinci:</b> satu kiriman punya satu atau banyak rincian. Satu rincian milik tepat satu kiriman.</li><li><b>label dan kiriman_rinci:</b> satu label ada di nol atau banyak rincian. Satu rincian untuk tepat satu label.</li><li><b>label dan hitung_fisik:</b> satu label punya nol atau satu hasil hitung. Satu hasil hitung untuk tepat satu label.</li><li><b>label dan penjualan:</b> satu label punya nol atau banyak penjualan. Satu penjualan untuk tepat satu label.</li><li><b>transaksi dan penjualan:</b> satu transaksi punya satu atau banyak penjualan. Satu penjualan milik tepat satu transaksi.</li></ol></details>
+<p>Stok Internal juga dicatat di <code>kiriman</code> saat bukunya tiba dari penerbit yang menjualnya. Dengan begitu, jumlah kedua asal stok dihitung dengan cara yang sama.</p>
+<h3 id="d-kamus">MD-01, kamus data</h3>
+<p>Tipenya memakai SQLite, seperti file latihan di pelajaran 3. SQLite tidak punya tipe tanggal sendiri, jadi tanggal disimpan sebagai teks. Tanda "-" berarti tanpa nilai awal. Di HP, geser tabelnya untuk melihat tipe, wajib, dan nilai awalnya.</p>
+<h4><code>penerbit</code>: satu baris berarti satu penerbit</h4>
+<div class="scroll"><table>
+<tr><th>Kolom</th><th>Arti</th><th>Tipe</th><th>Wajib</th><th>Nilai awal</th></tr>
+<tr><td><code>id</code> <b>PK</b></td><td>Tanda pengenal penerbit</td><td>INTEGER</td><td>Ya</td><td>Nomor berikutnya</td></tr>
+<tr><td><code>nama</code></td><td>Nama penerbit</td><td>TEXT</td><td>Ya</td><td>-</td></tr>
+<tr><td><code>komisi_persen</code></td><td>Komisi di perjanjian penerbit ini, dalam persen (BR-22)</td><td>INTEGER</td><td>Ya</td><td>-</td></tr>
+</table></div>
+<h4><code>judul</code>: satu baris berarti satu judul (GL-01 nomor 1)</h4>
+<div class="scroll"><table>
+<tr><th>Kolom</th><th>Arti</th><th>Tipe</th><th>Wajib</th><th>Nilai awal</th></tr>
+<tr><td><code>id</code> <b>PK</b></td><td>Tanda pengenal judul</td><td>INTEGER</td><td>Ya</td><td>Nomor berikutnya</td></tr>
+<tr><td><code>penerbit_id</code> <b>FK</b></td><td>Penerbit yang menerbitkannya</td><td>INTEGER</td><td>Ya</td><td>-</td></tr>
+<tr><td><code>isbn</code></td><td>ISBN, tidak boleh kembar</td><td>TEXT</td><td>Ya</td><td>-</td></tr>
+<tr><td><code>nama</code></td><td>Judul lengkap seperti di sampul</td><td>TEXT</td><td>Ya</td><td>-</td></tr>
+<tr><td><code>harga_label</code></td><td>Harga label sekarang, dalam rupiah. Selama kosong, judulnya belum boleh dijual (BR-08).</td><td>INTEGER</td><td>Tidak</td><td>Kosong</td></tr>
+</table></div>
+<h4><code>label</code>: satu baris berarti satu judul dengan satu asal stok (GL-01 nomor 15)</h4>
+<div class="scroll"><table>
+<tr><th>Kolom</th><th>Arti</th><th>Tipe</th><th>Wajib</th><th>Nilai awal</th></tr>
+<tr><td><code>id</code> <b>PK</b></td><td>Nomor yang dicetak di label dan dipindai kasir</td><td>INTEGER</td><td>Ya</td><td>Nomor berikutnya</td></tr>
+<tr><td><code>judul_id</code> <b>FK</b></td><td>Judul yang ditempeli label ini</td><td>INTEGER</td><td>Ya</td><td>-</td></tr>
+<tr><td><code>asal_stok</code></td><td><code>titipan</code> atau <code>internal</code>. Satu judul paling banyak punya satu label untuk setiap asal.</td><td>TEXT</td><td>Ya</td><td>-</td></tr>
+</table></div>
+<h4><code>kiriman</code>: satu baris berarti satu kedatangan buku</h4>
+<div class="scroll"><table>
+<tr><th>Kolom</th><th>Arti</th><th>Tipe</th><th>Wajib</th><th>Nilai awal</th></tr>
+<tr><td><code>id</code> <b>PK</b></td><td>Tanda pengenal kiriman</td><td>INTEGER</td><td>Ya</td><td>Nomor berikutnya</td></tr>
+<tr><td><code>penerbit_id</code> <b>FK</b></td><td>Penerbit yang mengirim</td><td>INTEGER</td><td>Ya</td><td>-</td></tr>
+<tr><td><code>tanggal</code></td><td>Tanggal kiriman tiba, ditulis tahun-bulan-hari</td><td>TEXT</td><td>Ya</td><td>-</td></tr>
+</table></div>
+<h4><code>kiriman_rinci</code>: satu baris berarti satu label dalam satu kiriman</h4>
+<div class="scroll"><table>
+<tr><th>Kolom</th><th>Arti</th><th>Tipe</th><th>Wajib</th><th>Nilai awal</th></tr>
+<tr><td><code>kiriman_id</code> <b>PK, FK</b></td><td>Kiriman yang dirinci</td><td>INTEGER</td><td>Ya</td><td>-</td></tr>
+<tr><td><code>label_id</code> <b>PK, FK</b></td><td>Label di dalam kiriman itu</td><td>INTEGER</td><td>Ya</td><td>-</td></tr>
+<tr><td><code>dikirim</code></td><td>Jumlah eksemplar menurut surat kiriman</td><td>INTEGER</td><td>Ya</td><td>-</td></tr>
+<tr><td><code>diterima_baik</code></td><td>Jumlah eksemplar yang diterima baik (GL-01 nomor 4). Kosong berarti belum diperiksa.</td><td>INTEGER</td><td>Tidak</td><td>Kosong</td></tr>
+</table></div>
+<h4><code>hitung_fisik</code>: satu baris berarti hasil hitung satu label sesudah pameran tutup</h4>
+<div class="scroll"><table>
+<tr><th>Kolom</th><th>Arti</th><th>Tipe</th><th>Wajib</th><th>Nilai awal</th></tr>
+<tr><td><code>label_id</code> <b>PK, FK</b></td><td>Label yang dihitung</td><td>INTEGER</td><td>Ya</td><td>-</td></tr>
+<tr><td><code>sisa</code></td><td>Jumlah eksemplar sisa (GL-01 nomor 10)</td><td>INTEGER</td><td>Ya</td><td>-</td></tr>
+<tr><td><code>rusak</code></td><td>Jumlah eksemplar rusak (GL-01 nomor 7)</td><td>INTEGER</td><td>Ya</td><td>-</td></tr>
+<tr><td><code>contoh_baca</code></td><td>Jumlah contoh baca (GL-01 nomor 9)</td><td>INTEGER</td><td>Ya</td><td>-</td></tr>
+</table></div>
+<h4><code>transaksi</code>: satu baris berarti satu pembayaran, termasuk yang dibatalkan</h4>
+<div class="scroll"><table>
+<tr><th>Kolom</th><th>Arti</th><th>Tipe</th><th>Wajib</th><th>Nilai awal</th></tr>
+<tr><td><code>id</code> <b>PK</b></td><td>Tanda pengenal transaksi</td><td>INTEGER</td><td>Ya</td><td>Nomor berikutnya</td></tr>
+<tr><td><code>kasir</code></td><td>Kode kasir, bukan namanya</td><td>TEXT</td><td>Ya</td><td>Kode kasir yang masuk</td></tr>
+<tr><td><code>waktu</code></td><td>Waktu pembayaran tercatat, ditulis tahun-bulan-hari jam:menit:detik</td><td>TEXT</td><td>Ya</td><td>Waktu sekarang</td></tr>
+<tr><td><code>cara_bayar</code></td><td><code>Tunai</code> atau <code>QRIS</code></td><td>TEXT</td><td>Ya</td><td>-</td></tr>
+<tr><td><code>status</code></td><td><code>selesai</code> atau <code>batal</code>. Yang batal tidak dihapus (BR-12).</td><td>TEXT</td><td>Ya</td><td><code>selesai</code></td></tr>
+<tr><td><code>waktu_batal</code></td><td>Waktu dibatalkan. Hanya terisi jika statusnya <code>batal</code> (BR-12).</td><td>TEXT</td><td>Tidak</td><td>Kosong</td></tr>
+</table></div>
+<h4><code>penjualan</code>: satu baris berarti satu eksemplar di dalam satu transaksi</h4>
+<div class="scroll"><table>
+<tr><th>Kolom</th><th>Arti</th><th>Tipe</th><th>Wajib</th><th>Nilai awal</th></tr>
+<tr><td><code>id</code> <b>PK</b></td><td>Tanda pengenal penjualan</td><td>INTEGER</td><td>Ya</td><td>Nomor berikutnya</td></tr>
+<tr><td><code>transaksi_id</code> <b>FK</b></td><td>Transaksi yang memuatnya</td><td>INTEGER</td><td>Ya</td><td>-</td></tr>
+<tr><td><code>label_id</code> <b>FK</b></td><td>Label yang dipindai kasir</td><td>INTEGER</td><td>Ya</td><td>-</td></tr>
+<tr><td><code>harga_label</code></td><td>Harga label saat dijual, dalam rupiah</td><td>INTEGER</td><td>Ya</td><td>Disalin dari <code>judul</code></td></tr>
+<tr><td><code>diskon</code></td><td>Semua potongan untuk eksemplar ini, dalam rupiah, termasuk potongan tambahan</td><td>INTEGER</td><td>Ya</td><td>0</td></tr>
+<tr><td><code>diskon_disetujui</code></td><td>Bagian diskon yang disetujui penerbit, dalam rupiah (BR-23). Kosong untuk Stok Internal.</td><td>INTEGER</td><td>Untuk titipan</td><td>Sama dengan <code>diskon</code></td></tr>
+<tr><td><code>komisi_persen</code></td><td>Komisi saat dijual, dalam persen (BR-22). Kosong untuk Stok Internal.</td><td>INTEGER</td><td>Untuk titipan</td><td>Disalin dari <code>penerbit</code></td></tr>
+</table></div>
+<h3 id="d-gl">GL-01 versi 1.1</h3>
+<p>Ditambah dua istilah, disepakati Jumat oleh Pak Hendra, Wulan, dan Yusuf. Nomor 1 sampai 13 tidak berubah.</p>
+<div class="scroll"><table>
+<tr><th>No</th><th>Istilah dan arti</th><th>Contoh</th><th>Bukan contoh</th></tr>
+<tr><td>14, <b>BARU</b></td><td><b>Stok Internal.</b> Eksemplar yang dibeli Rak Keliling dari penerbit dan menjadi miliknya sendiri.</td><td>10 Statistik untuk Pemula yang dibeli sebagai stok lama</td><td>Judul yang sama, tetapi dikirim penerbit untuk dijualkan. Itu Stok Titipan.</td></tr>
+<tr><td>15, <b>BARU</b></td><td><b>Label Stok.</b> Kode yang dipindai kasir untuk satu judul dengan satu asal stok.</td><td>Kode 1041, sama di 30 eksemplar titipan</td><td>Nomor untuk satu eksemplar, atau ISBN di sampul belakang</td></tr>
+</table></div>
+<div class="scroll"><table>
+<tr><th>No</th><th>Pakai</th><th>Hindari</th><th>Pemilik</th></tr>
+<tr><td>14</td><td>Stok Internal</td><td>Stok sendiri, punya kita, stok toko</td><td>Pak Hendra</td></tr>
+<tr><td>15</td><td>Label Stok, atau "label" di nama tabel</td><td>Barcode, nomor eksemplar</td><td>Wulan</td></tr>
+</table></div>
+<div class="scroll"><table>
+<tr><th>Versi</th><th>Perubahan</th><th>Dikabarkan kepada</th></tr>
+<tr><td>1.0</td><td>13 istilah pertama</td><td>Semua pemakai, tahun ke-1</td></tr>
+<tr><td>1.1</td><td>Nomor 14 dan 15 ditambahkan</td><td>Wulan dan kasir, Yusuf, Raka, dan Bu Marlina</td></tr>
+</table></div>
+<p>PJ-01 tambahan 1 tetap menunjuk versi 1.0. Tidak ada arti di perjanjian itu yang berubah, jadi Bu Marlina cukup diberi kabar.</p>
+<h3 id="d-ubah">Akibatnya di dokumen lain</h3>
+<div class="scroll"><table>
+<tr><th>Dokumen</th><th>Perubahan, semuanya BARU</th></tr>
+<tr><td><a href="06-batas-sistem-dan-use-case.html#dokumen">B-01</a> nomor 10</td><td>Berlaku untuk POS versi pertama. Mulai pameran ini, hitungan titipan masuk sistem. Diputuskan Pak Hendra.</td></tr>
+<tr><td>B-01 nomor 7</td><td>Scan yang dulu ditunda sekarang dipakai. Yang dipindai Label Stok, bukan ISBN.</td></tr>
+<tr><td><a href="07-aturan-bisnis.html#dokumen">BR-05</a></td><td>Tetap berlaku untuk pameran kampus. Di pameran ini penerbit boleh menambah potongan untuk judulnya sendiri. Diputuskan Pak Hendra.</td></tr>
+<tr><td><a href="12-stakeholder-dan-kebutuhan-yang-bertentangan.html#d-aturan">BR-22 sampai BR-25</a></td><td>Isinya tetap. Angka yang dibutuhkannya disimpan di <code>penjualan</code>, dan hanya berlaku untuk Stok Titipan.</td></tr>
+<tr><td>T7</td><td>Masih terbuka. MD-01 menyimpan jumlah buku rusak dan contoh baca, tetapi tidak menentukan siapa yang menanggungnya.</td></tr>
+</table></div>
+</section>
+
+<section id="kuis"><h2>Kuis</h2>
+<script type="application/json">
+[
+["Ulangan pelajaran 3: di tabel penjualan yang baru, satu baris berarti satu eksemplar. Tabelnya berisi 60 baris, dan semuanya dari transaksi yang selesai. Apa yang bisa disimpulkan?", ["Ada 60 eksemplar yang terjual", "Ada 60 pembeli yang dilayani", "Ada 60 judul berbeda yang laku"], 0, "Arti satu baris menentukan arti jumlahnya. Satu pembeli bisa membeli beberapa eksemplar, dan satu judul bisa terjual berkali-kali."],
+["Ulangan pelajaran 3: mengapa harga_label bertipe INTEGER, bukan TEXT?", ["Supaya selalu tampil dengan tulisan Rp dan titik", "Supaya urutan dan jumlahnya benar", "Supaya kolomnya tidak bisa dibiarkan kosong"], 1, "Teks diurutkan huruf demi huruf, jadi '9000' dianggap lebih besar daripada '45000'. Tampilan rupiah urusan layar, dan boleh kosong atau tidak diatur terpisah."],
+["Ulangan pelajaran 13: seorang kasir menulis \"stok sendiri\" di layar untuk buku yang dibeli Rak Keliling. Apa yang kamu lakukan?", ["Menambah \"stok sendiri\" sebagai istilah nomor 16", "Menggantinya menjadi Stok Internal", "Membiarkannya, karena artinya sudah jelas"], 1, "Satu arti cukup punya satu kata. \"Stok sendiri\" ada di daftar yang dihindari, dan penggantinya GL-01 nomor 14."],
+["Ulangan pelajaran 13: GL-01 naik dari versi 1.0 ke 1.1. Apa akibatnya bagi PJ-01 tambahan 1, yang menunjuk versi 1.0?", ["Tidak ada, perjanjiannya tetap memakai versi 1.0", "Perjanjiannya otomatis mengikuti versi 1.1", "Perjanjiannya harus ditandatangani ulang minggu itu"], 0, "Itulah gunanya menyebut versi. Glosarium boleh bertambah tanpa mengubah isi perjanjian diam-diam."],
+["Apa kelemahan menyimpan asal stok sebagai kolom di tabel judul?", ["Kasir harus menghafal asal setiap judul", "Judul dengan dua asal tidak bisa dicatat", "Harga labelnya harus ditulis dua kali untuk setiap judul"], 1, "Satu baris judul hanya punya satu isi untuk kolom itu. Padahal 250 judul punya eksemplar titipan dan internal sekaligus."],
+["Sebuah judul punya 50 eksemplar titipan dan 20 eksemplar internal. Berapa baris yang dibuat di tabel label?", ["1", "2", "70"], 1, "Satu label berarti satu judul dengan satu asal stok. Jumlah eksemplarnya tidak menambah baris di tabel ini."],
+["Rekanmu membaca \"2.750 label\" dan menulis di laporan, \"Kita menyiapkan 2.750 buku.\" Apa yang keliru?", ["Ia menganggap label sama dengan eksemplar", "Ia lupa menambahkan judul yang tidak laku", "Ia memakai angka sebelum pameran dibuka"], 0, "Kode yang sama ditempel di banyak buku. Eksemplarnya 40.000, sedangkan kodenya 2.750 macam."],
+["Saat hitung fisik, label 1041 kurang satu. Yusuf bertanya eksemplar mana yang tidak ada. Jawaban mana yang benar menurut MD-01?", ["Bisa dicari lewat ISBN di tabel judul", "Bisa dicari lewat nomor baris di hitung_fisik", "Tidak bisa, yang tercatat hanya jumlahnya"], 2, "Semua eksemplar dengan label yang sama memakai kode yang sama. Batas ini disetujui Yusuf sebelum sistemnya dibuat."],
+["\"Satu kasir bekerja di satu meja, dan satu meja dipakai bergantian oleh beberapa kasir.\" Jenis hubungan meja dan kasir?", ["Satu-ke-satu", "Satu-ke-banyak", "Banyak-ke-banyak"], 1, "Dari arah meja: banyak kasir. Dari arah kasir: satu meja. Hanya satu arah yang banyak."],
+["Wulan berkata, \"Satu judul biasanya hanya punya satu penulis.\" Pertanyaan lanjutan mana yang paling penting untuk model data?", ["Siapa penulis yang bukunya paling laku?", "Apakah nama penulisnya ditulis di sampul?", "Pernahkah ada judul dengan dua penulis?"], 2, "\"Biasanya\" berarti ada pengecualian. Satu pengecualian saja mengubah hubungannya menjadi banyak-ke-banyak."],
+["Satu penulis bisa menulis banyak judul, dan satu judul bisa ditulis banyak penulis. Bagaimana menyimpannya?", ["Kolom penulis_1 sampai penulis_5 di tabel judul", "Tabel dengan satu baris untuk setiap pasangan", "Kolom judul_id di tabel penulis, sebagai foreign key"], 1, "Hubungan banyak-ke-banyak memerlukan tabel penghubung. Kolom berderet membatasi jumlahnya, dan judul_id di penulis hanya memuat satu judul."],
+["Di kiriman_rinci, label 1041 punya dua baris: diterima baik 20 dan 10. Seseorang ingin menghapus salah satunya karena \"kembar\". Apa jawabanmu?", ["Hapus yang 10, karena angkanya lebih kecil", "Gabungkan menjadi satu baris berisi 30, supaya ringkas", "Biarkan, karena berasal dari kiriman berbeda"], 2, "Yang tidak boleh kembar adalah pasangan kiriman dan label. Jika digabung, kamu tidak tahu lagi kiriman mana yang membawa berapa."],
+["Di garis antara label dan penjualan, ujung di dekat penjualan berupa cakar dan lingkaran. Apa artinya?", ["Satu label punya nol atau banyak penjualan", "Satu penjualan punya nol atau banyak label", "Setiap label paling sedikit punya satu penjualan"], 0, "Tanda di ujung seberang menjawab \"satu label punya berapa penjualan\". Lingkaran berarti boleh nol, dan cakar berarti boleh banyak."],
+["Seseorang mengganti ujung di dekat kiriman pada garis nomor 2 dari \"nol atau banyak\" menjadi \"satu atau banyak\". Apa akibatnya enam minggu sebelum pameran?", ["Kiriman tanpa penerbit menjadi boleh dicatat", "Penerbit hanya boleh mengirim satu kali", "Penerbit yang belum mengirim tidak bisa dicatat"], 2, "Tanda itu mewajibkan paling sedikit satu kiriman untuk setiap penerbit. Padahal saat daftarnya dibuat, sebagian besar kiriman belum tiba."],
+["Satu penerbit punya banyak judul. Di mana foreign key-nya ditaruh?", ["Di tabel penerbit, berisi daftar nomor judul", "Di tabel judul, berisi nomor penerbit", "Di kedua tabel, supaya bisa dibaca dua arah"], 1, "Foreign key ada di sisi \"banyak\". Setiap judul hanya punya satu penerbit, jadi satu kolom cukup. Arah sebaliknya tetap bisa ditanyakan lewat kolom yang sama."],
+["Mengapa ISBN tidak dipakai sebagai primary key tabel judul?", ["ISBN terlalu panjang untuk disimpan di tabel", "Dua asal stok membuat ISBN-nya berbeda", "Isinya mungkin perlu diperbaiki"], 2, "Primary key ditunjuk tabel lain, jadi sebaiknya tidak pernah berubah. ISBN tetap disimpan dan dijaga supaya tidak kembar."],
+["Kamu akan membahas model dengan Wulan, yang ingin memastikan tidak ada pekerjaan gudang yang terlupa. Gambar mana yang dibawa?", ["Model konseptual, berisi entitas", "Model logis, lengkap dengan kunci", "Model fisik, lengkap dengan tipe data"], 0, "Wulan memeriksa apakah semua hal penting ada. Kunci dan tipe data tidak membantunya menjawab itu."],
+["Tabel label diberi kolom nama_penerbit dan komisi_persen. Masalah apa yang paling mungkin muncul?", ["Kasir tidak bisa lagi memindai label dari penerbit itu", "Komisi satu penerbit berbeda di dua label", "Judulnya tidak bisa punya dua asal stok"], 1, "Komisi menerangkan penerbit, bukan label. Jika disalin ke ratusan label, perubahannya bisa terlupa di sebagian baris."],
+["Raka mengusulkan menghapus harga_label dari tabel penjualan, karena sudah ada di tabel judul. Apa jawaban yang tepat?", ["Setuju, karena setiap fakta disimpan di satu tempat", "Setuju, asalkan harga di tabel judul boleh kosong", "Jangan, karena harga di tabel judul bisa berubah"], 2, "Yang satu harga sekarang, yang lain harga saat dijual. Keduanya fakta yang berbeda, jadi bukan data berulang."],
+["Seseorang menambah kolom uang_dibayar di tabel penjualan, selain harga_label dan diskon. Apa keberatan utamanya?", ["Yusuf tidak membutuhkan uang dari pembeli", "Nilainya bisa dihitung dari dua kolom itu", "Kolomnya harus memakai tipe bilangan desimal"], 1, "Uang yang dibayar sama dengan harga label dikurangi diskon. Jika disimpan juga, dua angka untuk satu hal bisa tidak cocok."],
+["Satu eksemplar Stok Internal berlabel Rp100.000 terjual dengan diskon Rp20.000. Komisi penerbitnya 30%. Berapa hak penerbitnya?", ["Tidak ada", "Rp56.000", "Rp70.000"], 0, "Bukunya sudah dibeli dan menjadi milik Rak Keliling. Rumus hak penerbit hanya berlaku untuk Stok Titipan."],
+["Kamus data menulis: \"berat, INTEGER, wajib, berat buku.\" Apa yang paling perlu ditambahkan?", ["Nama orang yang menimbang bukunya", "Alasan mengapa tipenya bilangan bulat", "Satuannya, gram atau kilogram"], 2, "Angka tanpa satuan bisa dibaca dengan dua cara. Selebihnya boleh ditulis, tetapi tidak mengubah arti angkanya."],
+["Dua baris di kiriman_rinci: yang pertama diterima_baik kosong, yang kedua berisi 0. Apa bedanya?", ["Tidak ada, keduanya berarti tidak ada buku yang baik", "Yang pertama belum diperiksa, yang kedua sudah", "Yang pertama salah ketik, yang kedua benar"], 1, "Kosong berarti belum diketahui. Nol adalah hasil pemeriksaan: tidak ada eksemplar yang baik."],
+["Model datamu sudah selesai digambar. Langkah mana yang paling cepat menemukan kekurangannya?", ["Merapikan garis supaya tidak saling memotong", "Menambah tabel sampai setiap kata punya tempat", "Menjawab pertanyaan nyata dari tabelnya"], 2, "Pertanyaan tanpa kolom yang menjawabnya menunjukkan data yang belum disimpan. Gambar yang rapi atau tabel yang banyak tidak membuktikan apa pun."]
+]
+</script>
+</section>
+
+<section id="sumber"><h2>Sumber dan lanjutan</h2>
+<ul>
+<li><a href="https://support.microsoft.com/id-id/access/database-design-basics">Microsoft, Dasar-dasar desain database</a> (bahasa Indonesia, hasil terjemahan). Mulai dari sini: dari mengumpulkan informasi, membagi tabel, memilih kunci, membuat hubungan, sampai normalisasi. Contohnya memakai Access.</li>
+<li><a href="https://www.freecodecamp.org/news/crows-foot-notation-relationship-symbols-and-how-to-read-diagrams/">freeCodeCamp, Crow's Foot Notation</a> (bahasa Inggris). Setiap tanda di ujung garis, dengan dua contoh kecil.</li>
+<li><a href="https://www.visual-paradigm.com/guide/data-modeling/what-is-entity-relationship-diagram/">Visual Paradigm, What is Entity Relationship Diagram</a> (bahasa Inggris, dari pembuat alat). Bagian tentang model konseptual, logis, dan fisik.</li>
+<li><a href="https://www.usgs.gov/data-management/data-dictionaries">USGS, Data Dictionaries</a> (bahasa Inggris). Isi kamus data, dan mengapa harus terus diperbarui.</li>
+<li><a href="https://sqlite.org/foreignkeys.html">SQLite, Foreign Key Support</a> (bahasa Inggris, teknis). Bagian 1 dan 2: apa yang ditolak foreign key, dan mengapa harus diaktifkan dulu.</li>
+</ul>
+<p>Cara memakai label per asal stok, serta menyimpan harga, diskon, dan komisi saat dijual, kami susun sendiri untuk cerita ini.</p>
+<p>Berikutnya, tempat untuk mencatat kiriman sudah ada: berapa yang dikirim, dan berapa yang diterima baik. Yang belum disepakati adalah siapa memeriksa apa saat truknya tiba. Lanjut ke <a href="../index.html#p15">Activity diagram</a>.</p>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+<nav class="pager" aria-label="Pindah pelajaran">
+<a href="13-glosarium.html"><span>Sebelumnya</span>13. Glosarium</a>
+<a href="../index.html#p15"><span>Berikutnya</span>15. Activity diagram</a>
+</nav>
+</div>
+</article>
+</body>
+</html>
