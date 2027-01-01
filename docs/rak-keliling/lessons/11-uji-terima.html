@@ -19,7 +19,7 @@
 <div class="content">
 
 <section id="kasus"><h2>Kasus</h2>
-<p>Tahun ke-1, Rabu siang, dua hari sebelum pameran kampus. Raka datang membawa kedua laptop kasir.</p>
+<p>Tahun ke-1, Rabu siang, dua hari sebelum pameran kampus. Raka selesai sedikit lebih awal dari perkiraan, lalu datang membawa kedua laptop kasir.</p>
 <ul class="talk">
 <li><b>Raka</b><span>POS-nya selesai. Semua sudah saya coba sendiri, dan jalan.</span></li>
 <li><b>Wulan</b><span>Kasir saya belum mencobanya. Sehari ada 150 transaksi, lalu tutup kas. Sempat tidak?</span></li>
@@ -175,7 +175,7 @@
 <tr><td>Wulan memeriksa dan menyetujui</td><td>3 menit</td><td>3 menit</td></tr>
 <tr><td><b>Selesai sesudah</b></td><td><b>16 menit</b></td><td><b>29 menit</b></td></tr>
 </table></div>
-<p>Sempat, termasuk dengan satu selisih yang harus dicari. Di meja yang cocok, kasir bekerja 13 menit. Di bazar dengan kertas, satu meja butuh 24 menit, karena notanya masih dijumlahkan dengan tangan.</p>
+<p>Sempat, termasuk dengan satu selisih yang harus dicari. Di meja yang cocok, kasir bekerja 13 menit. Di bazar dengan kertas, kasir bekerja 24 menit, termasuk 4 menit mencari selisih. Waktu itu notanya masih dijumlahkan dengan tangan.</p>
 <p>Selisih di Meja 2 itu sendiri aneh. Layar menulis "uang lebih Rp68.000", padahal uangnya sudah dihitung dua kali. Kasir lalu teringat satu pembatalan pukul 14.20: Rp68.000, dibayar QRIS. Saat dibatalkan, layarnya terlihat benar. Kesalahannya baru tampak ketika harinya dijalankan sampai akhir.</p>
 <div class="quote"><b>Wulan <span>Kepala operasional</span></b>Nah, ini yang saya takutkan. Kalau terjadi Jumat malam, kasir saya yang dikira salah hitung.</div>
 
@@ -271,9 +271,11 @@
 <tr><td>Nilai 81 buku</td><td>Rp6.885.000</td><td>Rp5.508.000</td></tr>
 <tr><td>Komisi 30%</td><td>Rp2.065.500</td><td>Rp1.652.400</td></tr>
 <tr><td><b>Hak penerbit, 70%</b></td><td><b>Rp4.819.500</b></td><td><b>Rp3.855.600</b></td></tr>
+<tr><td>Sisa uang pembeli untuk Rak Keliling</td><td>Rp688.500</td><td>Rp1.652.400</td></tr>
 <tr><td>Yang menanggung diskon</td><td>Rak Keliling</td><td>Bersama, menurut bagian masing-masing</td></tr>
 </table></div>
-<p>Selisihnya Rp963.900. Kedua hitungan benar menurut kalimat "komisi 30% dari penjualan", karena kalimat itu tidak menyebut penjualan yang mana.</p>
+<p>Diskon untuk 81 buku itu Rp1.377.000. Dengan cara pertama, Rak Keliling menanggung semuanya. Dengan cara kedua, penerbit menanggung 70%, yaitu Rp963.900, dan Rak Keliling 30%, yaitu Rp413.100.</p>
+<p>Karena itu, selisih hak penerbitnya juga Rp963.900. Kedua hitungan benar menurut kalimat "komisi 30% dari penjualan", karena kalimat itu tidak menyebut penjualan yang mana.</p>
 <p>Bisakah POS menjawabnya? POS mencatat judul, jumlah, harga, cara bayar, dan jam setiap penjualan, seperti yang disepakati di <a href="06-batas-sistem-dan-use-case.html#d-uc1">UC-01</a>. Daftar bukunya memuat harga label. Itu cukup untuk menghitung kedua angka tadi, tetapi tidak untuk memilih salah satunya. Yang dibutuhkan adalah siapa yang menanggung diskonnya, dan apakah penerbit menyetujuinya. Data itu tidak ada di POS, di Excel Yusuf, atau di pesan singkat tadi. Penerbitnya memang belum pernah ditanya.</p>
 <p>Jadi jawabanmu kepada Bu Marlina adalah: "Saya belum bisa menjawabnya." Menyebut salah satu angka berarti memutuskan uang orang lain dengan tebakan. Pertanyaannya kamu catat sebagai <b>T6</b>, beserta kedua hitungannya.</p>
 
@@ -314,11 +316,11 @@
 <h3 id="d-skenario">Skenario</h3>
 <div class="scroll"><table>
 <tr><th>No</th><th>Skenario</th><th>Pelaku</th><th>Kapan</th></tr>
-<tr><td>1</td><td><b>Menyiapkan hari.</b> Wulan mencatat pengganti, membuat PIN, menambah buku, dan mengisi harga.</td><td>Wulan</td><td>Rabu, sebelum skenario 5</td></tr>
+<tr><td>1</td><td><b>Menyiapkan hari.</b> Wulan mencatat pengganti, membuat PIN, menambah buku, dan mengisi harga.</td><td>Wulan</td><td>Rabu, paling awal</td></tr>
 <tr><td>2</td><td><b>Menjual buku.</b> Mencari, mengatur jumlah, tunai dan QRIS, serta pembeli yang tidak jadi.</td><td>Kasir</td><td>Rabu, sesudah skenario 5</td></tr>
 <tr><td>3</td><td><b>Penjualan yang terhalang.</b> Judul tidak ada, buku tanpa harga, tombol ditekan dua kali, dan POS gagal menyimpan.</td><td>Kasir, Wulan</td><td>Rabu, sesudah skenario 5</td></tr>
 <tr><td>4</td><td><b>Membatalkan.</b> Tunai dan QRIS, sebelum dan sesudah tutup kas disetujui, dari hari lain, dan gagal mencatat.</td><td>Kasir</td><td>Rabu, sesudah skenario 5</td></tr>
-<tr><td>5</td><td><b>Satu hari kasir penuh.</b> 150 kartu belanja di dua meja, lalu tutup kas.</td><td>Kasir, Wulan</td><td>Rabu, paling awal</td></tr>
+<tr><td>5</td><td><b>Satu hari kasir penuh.</b> 150 kartu belanja di dua meja, lalu tutup kas.</td><td>Kasir, Wulan</td><td>Rabu, sesudah skenario 1</td></tr>
 <tr><td>6</td><td><b>Tutup kas yang tidak biasa.</b> Selisih, isian kosong, PIN orang lain, pengganti kemarin, dan tanpa penyetuju.</td><td>Kasir, Wulan, pengganti</td><td>Rabu, sesudah skenario 5</td></tr>
 <tr><td>7</td><td><b>Besok paginya.</b> Mengambil daftar buku terjual dan melihat penjualan harian, termasuk tanggal kosong dan gagal.</td><td>Yusuf, Pak Hendra</td><td>Kamis pagi</td></tr>
 <tr><td>8</td><td><b>Masa diskon.</b> Sehari sebelum sampai sehari sesudah pameran. Lalu persennya diubah menjadi 15%: label Rp85.000 menjadi Rp72.000.</td><td>Wulan, kasir</td><td>Rabu, sesudah skenario 5</td></tr>
