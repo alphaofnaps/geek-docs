@@ -41,6 +41,7 @@ Halaman baru disalin dari kerangka yang disebut di README, lalu diisi.
   - Pelajaran Dasar: Tujuan, Konsep, Coba sendiri, Kuis, Sumber dan lanjutan.
   - Pelajaran dengan Kasus: Kasus, Pilihan yang tersedia, Coba yang termurah dulu, Konsep, Kuis, Sumber dan lanjutan.
 - Bagian tambahan seperti Praktik atau Dokumen boleh ada, asalkan urutan bagian wajib tetap. Dokumen ditaruh antara Konsep dan Kuis, dan langkah atau barisnya bernomor.
+- Pelajaran SQL dengan Kasus punya bagian tambahan Coba sendiri, `<section id="coba-sendiri">`, tepat sebelum Kuis, sesudah Dokumen jika ada. Bagian ini diberi tanda "boleh dilewati, butuh laptop", dan berisi tautan file data, query dari Konsep, satu atau dua perubahan kecil, serta hasilnya. Kuis tetap bisa dijawab tanpanya. Cara memasang aplikasinya cukup ditautkan ke Pelajaran Dasar yang membahasnya.
 - Selalu ada dua tautan pindah. Jika tidak ada pelajaran sebelum atau sesudahnya, tautkan daftar pelajaran. **[otomatis]**
 - Pelajaran Tak Terdaftar tidak bernomor, tidak punya tautan pindah, dan tidak ditautkan dari daftar atau cerita utama. Cara menambahkannya ada di README. **[otomatis]** kecuali soal tautan pindah.
 - Cerita utama tidak menautkan ke Cerita Tambahan. **[otomatis]**

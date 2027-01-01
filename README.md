@@ -17,6 +17,7 @@ Koleksi kursus berbahasa Indonesia, masing-masing dengan jalur dan ceritanya sen
 | `docs/KURSUS/sheets/NN-nama.html` | Satu Lembar Ringkasan, misalnya `01-perintah-linux.html` |
 | `docs/KURSUS/practice/NN-nama/` | Isi satu Praktik, beserta data latihannya |
 | `docs/KURSUS/practice/NN-nama.tar.gz` | Arsip yang diunduh Murid, dibuat dari folder itu dengan `just pack` |
+| `docs/KURSUS/data/NN-nama.sqlite` | File data siap buka untuk satu pelajaran SQL, diunduh lewat tautan biasa. NN-nama sama dengan nama berkas pelajarannya, misalnya `03-tabel-dan-sql-dasar.sqlite`. |
 | `docs/lessons/`, `docs/sheets/` | Pengarah dari alamat lama Sudut Dapur ke `docs/sudut-dapur/`. Jangan dihapus, dan jangan ditambah untuk halaman baru. |
 | `GLOSSARY.md` | Istilah yang berlaku di semua kursus |
 | `glossary/KURSUS.md` | Istilah milik satu kursus, misalnya `glossary/sudut-dapur.md` |
@@ -81,6 +82,7 @@ Situs bisa dipasang lewat menu browser dengan nama Geek Docs. Pemasangan dilakuk
 - Semua simpanan diperiksa ulang paling sering sekali sehari, saat situs dibuka.
 - Pencarian membaca halaman yang tersimpan saat pertama dibuka, jadi tidak ada berkas indeks yang perlu dibuat. Isi kuis tidak ikut dicari.
 - Arsip Praktik tidak disimpan, karena diunduh dengan `curl`.
+- File data di `docs/KURSUS/data/` juga tidak disimpan. Mengunduhnya butuh internet.
 
 Jika `sw.js` bermasalah, menghapus berkasnya tidak cukup: yang lama bisa tetap aktif di perangkat Murid. Ganti seluruh isinya dengan ini, lalu terbitkan:
 
