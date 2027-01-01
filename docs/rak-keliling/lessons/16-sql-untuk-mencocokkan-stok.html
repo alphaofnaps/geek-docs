@@ -292,8 +292,8 @@ ORDER BY l.id;</pre>
 
 <h3 id="k-dulu">Hitung dulu, baru gabung</h3>
 <p>Perbaikannya: ringkas setiap tabel menjadi <b>satu baris per label</b>, lalu sambungkan. Satu baris bertemu satu baris, jadi tidak ada yang berulang.</p>
-<pre>SELECT l.id, masuk.diterima,
-       laku.terjual
+<pre>SELECT l.id, terima.diterima,
+       jual.terjual
 FROM label AS l
 JOIN (
   SELECT label_id,
@@ -301,8 +301,8 @@ JOIN (
       AS diterima
   FROM kiriman_rinci
   GROUP BY label_id
-) AS masuk
-  ON masuk.label_id = l.id
+) AS terima
+  ON terima.label_id = l.id
 LEFT JOIN (
   SELECT p.label_id,
     COUNT(*) AS terjual
@@ -311,8 +311,8 @@ LEFT JOIN (
     ON t.id = p.transaksi_id
   WHERE t.status = 'selesai'
   GROUP BY p.label_id
-) AS laku
-  ON laku.label_id = l.id
+) AS jual
+  ON jual.label_id = l.id
 WHERE l.id IN (1041, 1042, 1050)
 ORDER BY l.id;</pre>
 <p class="meta">Hasil: 3 baris</p>
@@ -324,9 +324,9 @@ ORDER BY l.id;</pre>
 </table></div>
 <p>Sekarang 1041 kembali menjadi 30 dan 13. Bacalah dari dalam ke luar:</p>
 <ol class="steps">
-<li><code>masuk</code>: satu baris per label, berisi jumlah diterima dari semua kirimannya.</li>
-<li><code>laku</code>: satu baris per label yang pernah terjual, tanpa transaksi batal. <span>Di dalamnya cukup <code>JOIN</code> dan <code>WHERE</code>, karena kita hanya menghitung yang terjual.</span></li>
-<li>Keduanya disambung ke <code>label</code>. <span><code>laku</code> memakai <code>LEFT JOIN</code>, supaya label yang tidak terjual tetap ada.</span></li>
+<li><code>terima</code>: satu baris per label, berisi jumlah diterima dari semua kirimannya.</li>
+<li><code>jual</code>: satu baris per label yang pernah terjual, tanpa transaksi batal. <span>Di dalamnya cukup <code>JOIN</code> dan <code>WHERE</code>, karena kita hanya menghitung yang terjual.</span></li>
+<li>Keduanya disambung ke <code>label</code>. <span><code>jual</code> memakai <code>LEFT JOIN</code>, supaya label yang tidak terjual tetap ada.</span></li>
 </ol>
 <p>Query di dalam kurung bekerja seperti tabel sementara yang diberi nama. Di sini cukup kenali bentuknya. Cara menyusunnya untuk penelusuran yang lebih panjang dibahas di <a href="../index.html#p22">Menelusuri selisih dengan SQL</a>.</p>
 
@@ -352,13 +352,14 @@ ORDER BY l.id;</pre>
 <tr><td>1042</td><td>272000</td><td>272000</td></tr>
 <tr><td>1050</td><td>NULL</td><td>0</td></tr>
 </table></div>
+<p>Query ini tidak membuang transaksi batal. Hasilnya benar karena kedua label ini tidak punya penjualan yang dibatalkan. Untuk label lain, saring dulu seperti di <a href="#k-dulu">query sebelumnya</a>.</p>
 <p>Pakai hanya jika kosong memang berarti nol. Tidak ada penjualan berarti terjual 0, jadi benar. Namun <code>diterima_baik</code> yang kosong berarti <b>belum diperiksa</b> menurut <a href="14-model-data.html#d-kamus">kamus data</a>. Menggantinya dengan 0 menyembunyikan kiriman yang belum selesai.</p>
 
 <h3 id="k-case">CASE: memberi keterangan menurut syarat</h3>
 <p><code>CASE</code> memeriksa syarat dari atas ke bawah, lalu memakai yang pertama benar. <code>ELSE</code> menangkap sisanya. Ini semua bagian tadi dalam satu query, untuk satu judul:</p>
 <pre>SELECT l.id, l.asal_stok,
-  masuk.diterima
-    - COALESCE(laku.terjual, 0)
+  terima.diterima
+    - COALESCE(jual.terjual, 0)
     AS tercatat,
   h.sisa + h.rusak
     + h.contoh_baca
@@ -366,13 +367,13 @@ ORDER BY l.id;</pre>
   CASE
     WHEN h.sisa + h.rusak
        + h.contoh_baca
-     &lt; masuk.diterima
-     - COALESCE(laku.terjual, 0)
+     &lt; terima.diterima
+     - COALESCE(jual.terjual, 0)
       THEN 'kurang'
     WHEN h.sisa + h.rusak
        + h.contoh_baca
-     &gt; masuk.diterima
-     - COALESCE(laku.terjual, 0)
+     &gt; terima.diterima
+     - COALESCE(jual.terjual, 0)
       THEN 'lebih'
     ELSE 'cocok'
   END AS hasil
@@ -385,8 +386,8 @@ JOIN (
       AS diterima
   FROM kiriman_rinci
   GROUP BY label_id
-) AS masuk
-  ON masuk.label_id = l.id
+) AS terima
+  ON terima.label_id = l.id
 LEFT JOIN (
   SELECT p.label_id,
     COUNT(*) AS terjual
@@ -395,8 +396,8 @@ LEFT JOIN (
     ON t.id = p.transaksi_id
   WHERE t.status = 'selesai'
   GROUP BY p.label_id
-) AS laku
-  ON laku.label_id = l.id
+) AS jual
+  ON jual.label_id = l.id
 WHERE l.judul_id = 421
 ORDER BY l.id;</pre>
 <p class="meta">Hasil: 2 baris</p>
@@ -411,9 +412,9 @@ ORDER BY l.id;</pre>
 <h3 id="k-asal">Memisahkan Stok Titipan dan Stok Internal</h3>
 <p>Yusuf bertanya: titipan atau milik kita? Hasil per label bisa diringkas lagi dengan <code>GROUP BY</code> pada kolom dari tabel lain, yaitu <code>asal_stok</code>:</p>
 <pre>SELECT l.asal_stok,
-  SUM(masuk.diterima)
+  SUM(terima.diterima)
     - SUM(COALESCE(
-        laku.terjual, 0))
+        jual.terjual, 0))
     AS tercatat,
   SUM(h.sisa + h.rusak
       + h.contoh_baca)
@@ -427,8 +428,8 @@ JOIN (
       AS diterima
   FROM kiriman_rinci
   GROUP BY label_id
-) AS masuk
-  ON masuk.label_id = l.id
+) AS terima
+  ON terima.label_id = l.id
 LEFT JOIN (
   SELECT p.label_id,
     COUNT(*) AS terjual
@@ -437,8 +438,8 @@ LEFT JOIN (
     ON t.id = p.transaksi_id
   WHERE t.status = 'selesai'
   GROUP BY p.label_id
-) AS laku
-  ON laku.label_id = l.id
+) AS jual
+  ON jual.label_id = l.id
 GROUP BY l.asal_stok
 ORDER BY l.asal_stok;</pre>
 <p class="meta">Hasil: 2 baris</p>
@@ -469,7 +470,7 @@ ORDER BY l.asal_stok;</pre>
 <div class="scroll"><table>
 <tr><th>Kesalahannya</th><th>Label berselisih</th><th>Selisih bersih</th></tr>
 <tr><td><b>Query yang benar</b></td><td><b>24</b></td><td><b>-27</b></td></tr>
-<tr><td>Lupa <code>COALESCE</code>, atau memakai <code>JOIN</code> untuk <code>laku</code></td><td>23</td><td>-26</td></tr>
+<tr><td>Lupa <code>COALESCE</code>, atau memakai <code>JOIN</code> untuk <code>jual</code></td><td>23</td><td>-26</td></tr>
 <tr><td>Transaksi batal ikut dihitung</td><td>102</td><td>+53</td></tr>
 <tr><td>Hanya <code>sisa</code>, tanpa rusak dan contoh baca</td><td>148</td><td>-167</td></tr>
 <tr><td>Memakai <code>dikirim</code>, bukan <code>diterima_baik</code></td><td>39</td><td>-57</td></tr>
@@ -557,8 +558,8 @@ ORDER BY l.asal_stok;</pre>
 <pre>SELECT l.judul_id AS judul,
   l.id AS label,
   l.asal_stok,
-  masuk.diterima
-    - COALESCE(laku.terjual, 0)
+  terima.diterima
+    - COALESCE(jual.terjual, 0)
     AS tercatat,
   h.sisa + h.rusak
     + h.contoh_baca
@@ -572,8 +573,8 @@ JOIN (
       AS diterima
   FROM kiriman_rinci
   GROUP BY label_id
-) AS masuk
-  ON masuk.label_id = l.id
+) AS terima
+  ON terima.label_id = l.id
 LEFT JOIN (
   SELECT p.label_id,
     COUNT(*) AS terjual
@@ -582,12 +583,12 @@ LEFT JOIN (
     ON t.id = p.transaksi_id
   WHERE t.status = 'selesai'
   GROUP BY p.label_id
-) AS laku
-  ON laku.label_id = l.id
+) AS jual
+  ON jual.label_id = l.id
 WHERE h.sisa + h.rusak
    + h.contoh_baca
-  &lt;&gt; masuk.diterima
-   - COALESCE(laku.terjual, 0)
+  &lt;&gt; terima.diterima
+   - COALESCE(jual.terjual, 0)
 ORDER BY l.judul_id, l.id;</pre>
 <p class="meta">Hasil: 24 baris</p>
 <div class="scroll"><table>
@@ -658,8 +659,8 @@ ORDER BY l.judul_id, l.id;</pre>
 <h3 id="c-judul">Perubahan 1: ganti judulnya</h3>
 <p>Query ini menampilkan satu judul saja. Nomornya sudah diganti dari 421 menjadi 1930. Sebelum menjalankannya, cari judul itu di daftar PS-01 dan tebak hasilnya.</p>
 <pre>SELECT l.id, l.asal_stok,
-  masuk.diterima
-    - COALESCE(laku.terjual, 0)
+  terima.diterima
+    - COALESCE(jual.terjual, 0)
     AS tercatat,
   h.sisa + h.rusak
     + h.contoh_baca
@@ -673,8 +674,8 @@ JOIN (
       AS diterima
   FROM kiriman_rinci
   GROUP BY label_id
-) AS masuk
-  ON masuk.label_id = l.id
+) AS terima
+  ON terima.label_id = l.id
 LEFT JOIN (
   SELECT p.label_id,
     COUNT(*) AS terjual
@@ -683,8 +684,8 @@ LEFT JOIN (
     ON t.id = p.transaksi_id
   WHERE t.status = 'selesai'
   GROUP BY p.label_id
-) AS laku
-  ON laku.label_id = l.id
+) AS jual
+  ON jual.label_id = l.id
 WHERE l.judul_id = 1930
 ORDER BY l.id;</pre>
 <details class="ref"><summary>Periksa hasilnya</summary>
@@ -698,7 +699,7 @@ ORDER BY l.id;</pre>
 </details>
 
 <h3 id="c-coalesce">Perubahan 2: rusak dengan sengaja</h3>
-<p>Kembali ke query PS-01. Ganti kedua <code>COALESCE(laku.terjual, 0)</code> menjadi <code>laku.terjual</code>, lalu jalankan lagi. Label mana yang hilang dari daftar, dan mengapa?</p>
+<p>Kembali ke query PS-01. Ganti kedua <code>COALESCE(jual.terjual, 0)</code> menjadi <code>jual.terjual</code>, lalu jalankan lagi. Label mana yang hilang dari daftar, dan mengapa?</p>
 <details class="ref"><summary>Periksa hasilnya</summary>
 <p>Sekarang tertulis <code>23 rows returned</code>. Yang hilang label 1340, judul 187. Judul itu tidak pernah terjual, jadi <code>tercatat</code> menjadi <code>NULL</code> dan tidak lolos syarat <code>&lt;&gt;</code>.</p>
 </details>
