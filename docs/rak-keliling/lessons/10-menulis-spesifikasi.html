@@ -1,0 +1,503 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>10. Menulis spesifikasi: satu pegangan untuk semua keputusan</title>
+<link rel="stylesheet" href="../../assets/site.css">
+<script src="../../assets/site.js"></script>
+</head>
+<body>
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Babak 1: Kasir satu pameran · Pelajaran 10</div>
+<h1>Menulis spesifikasi: satu pegangan untuk semua keputusan</h1>
+<p class="meta">Prasyarat: <a href="07-aturan-bisnis.html">7. Aturan bisnis</a>, <a href="08-wireframe.html">8. Wireframe</a>, <a href="09-user-story-dan-acceptance-criteria.html">9. User story dan acceptance criteria</a></p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="kasus"><h2>Kasus</h2>
+<p>Tahun ke-1, Rabu, sembilan hari sebelum pameran kampus. Kemarin Yusuf dan Wulan memutuskan apa yang terjadi jika pembatalan gagal dicatat. Kamu sudah menulisnya sebagai US-04.6. Sorenya, Yusuf menulis di grup chat:</p>
+<p class="note">"Soal batal: uangnya ditahan dulu ya, tunggu tercatat."</p>
+<p>Semua orang membalas "siap". Rabu pagi kamu bertanya apa yang mereka lakukan dengan pesan itu.</p>
+<ul class="talk">
+<li><b>Raka</b><span>Saya tambahkan tanda "menunggu Yusuf" di semua pembatalan. Uangnya keluar setelah Yusuf setuju.</span></li>
+<li><b>Wulan</b><span>Saya bilang ke kasir, pembeli yang batal diminta kembali sesudah tutup kas.</span></li>
+<li><b>Yusuf</b><span>Lho, maksud saya hanya kalau POS gagal mencatat. Kalau tercatat, uangnya langsung kembali.</span></li>
+</ul>
+<p>Tiga orang membaca satu kalimat dengan tiga arti. Jawaban yang benar sebenarnya sudah tertulis, tetapi Raka dan Wulan memakai chat, karena pesan itu yang paling baru mereka lihat. Keputusan lain tersebar di catatan kebutuhan, peta proses, batas sistem, aturan, layar, dan user story.</p>
+<p>Tugasmu membuat satu pegangan: di mana setiap keputusan berada, mana yang berlaku, apa yang belum dijawab, dan siapa yang sudah menyetujuinya. Waktunya sampai besok, karena Raka sedang bekerja.</p>
+</section>
+
+<section id="pilihan"><h2>Pilihan yang tersedia</h2>
+<p>Ada beberapa tempat untuk menyimpan keputusan. Baris hijau adalah pilihan ideal untuk kasus ini.</p>
+<div class="scroll"><table>
+<tr><th>Pilihan</th><th>Alasan dipilih</th><th>Konsekuensi</th><th>Di kasus ini</th></tr>
+<tr><td><b>Kumpulan chat</b></td><td>Cepat, dan semua orang sudah memakainya</td><td>Keputusan lama dan baru bercampur, tanpa tanda mana yang berlaku</td><td>Sudah terjadi di Kasus: satu pesan, tiga arti</td></tr>
+<tr><td><b>Tiket saja</b></td><td>Dekat dengan pekerjaan developer</td><td>Setiap tiket hanya melihat bagiannya. Tujuan, batas, dan asumsi tidak punya tempat.</td><td>Sepuluh story sudah ada, tetapi Pak Hendra dan Yusuf tidak membacanya satu per satu</td></tr>
+<tr class="ideal"><td><b>Spesifikasi singkat yang menautkan bagian lain</b></td><td>Satu pintu masuk, dan setiap isi tetap punya satu tempat</td><td>Tautan dan versinya harus dijaga</td><td><b>Pilihan ideal</b>: isinya sudah ada, yang kurang hanya rangkaiannya</td></tr>
+<tr><td><b>Dokumen lengkap di awal</b></td><td>Semua dibaca di satu tempat. Kadang diwajibkan oleh kontrak.</td><td>Lama ditulis, dan bagian yang ditebak harus ditulis ulang</td><td>Waktunya tinggal sembilan hari, dan isinya akan menyalin enam halaman yang sudah ada</td></tr>
+</table></div>
+<p>Untuk memilih, tanyakan: siapa yang akan membacanya, dan apa akibatnya jika mereka memakai versi yang berbeda? Makin banyak pembaca dan makin mahal akibatnya, makin perlu satu pegangan yang disetujui bersama.</p>
+</section>
+
+<section id="coba"><h2>Coba yang termurah dulu</h2>
+<p>Cara paling ringan adalah satu pesan yang disematkan di grup, berisi tautan ke enam halaman Berkas Proyek. Kamu membuatnya dalam sepuluh menit, lalu memberi Raka dan Wulan tiga pertanyaan. Mereka menjawab tanpa bertanya kepadamu:</p>
+<div class="scroll"><table>
+<tr><th>Pertanyaan</th><th>Hasil dengan daftar tautan</th></tr>
+<tr><td>Kapan uang pembatalan boleh dikembalikan?</td><td>Ketemu di US-04.6, dalam satu menit</td></tr>
+<tr><td>Siapa yang mengembalikan uang QRIS?</td><td>Ketemu. Raka membuka BR-11, Wulan membuka L3, dan isinya sama.</td></tr>
+<tr><td>Siapa yang bisa menekan Setujui di laptop kasir?</td><td>Raka membaca L5: "siapa saja yang memilih nama Wulan". Wulan membaca BR-15: "hanya saya dan pengganti".</td></tr>
+</table></div>
+<p>Daftar tautan sudah memperbaiki dua dari tiga. Untuk perubahan kecil yang dikerjakan dua orang, itu cukup. Di kasus ini masih kurang empat hal:</p>
+<ul>
+<li>L5 dan BR-15 dibaca terpisah. Pertanyaan di antaranya sudah dicatat sebagai T4, tetapi daftar tautan tidak menunjukkan bahwa T4 belum dijawab.</li>
+<li>Perubahan UC-01 tersebar di tiga halaman. Pembaca baru tidak tahu harus membuka semuanya.</li>
+<li>Tidak ada tempat untuk melihat semua asumsi dan pertanyaan yang tersisa.</li>
+<li>Tidak ada tanda bahwa semua pihak menyetujui isi yang sama.</li>
+</ul>
+<p>Jadi daftar tautan itu dipakai sebagai bahan awal, lalu dilengkapi.</p>
+<p class="note"><b>Contoh di halaman ini</b>: hari, waktu kerja, dan hasil percobaannya adalah estimasi cerita.</p>
+</section>
+
+<section id="konsep"><h2>Konsep: spesifikasi</h2>
+<p><b>Spesifikasi</b> adalah kesepakatan tertulis tentang apa yang harus dilakukan sebuah sistem, dalam batas apa, dan bagaimana mengetahui bahwa hasilnya benar. Cara membuatnya di dalam kode tetap urusan developer.</p>
+<p>Seperti berkas membangun rumah. Denah, daftar bahan, dan jadwal dibuat terpisah, oleh orang yang berbeda. Lembar depannya menyebut gambar mana yang berlaku, apa yang tidak termasuk, dan siapa yang sudah setuju. Tukang tidak perlu menebak denah mana yang terbaru.</p>
+
+<h3 id="k-cara">Cara melakukannya: dari dokumen terpisah sampai disetujui</h3>
+<ol>
+<li><b>Tentukan pembacanya</b>, dan pertanyaan yang harus bisa mereka jawab.</li>
+<li><b>Kumpulkan yang sudah ada.</b> Tandai tempat resmi setiap keputusan, termasuk yang masih di chat.</li>
+<li><b>Susun kerangkanya</b>, lalu isi dengan tautan, bukan salinan.</li>
+<li><b>Telusuri dari kebutuhan ke kriteria</b>, lalu sebaliknya, untuk mencari yang putus.</li>
+<li><b>Rapikan kalimatnya</b> sampai hanya punya satu arti.</li>
+<li><b>Tulis yang di luar lingkup, asumsi, dan pertanyaan terbuka.</b></li>
+<li><b>Periksa dengan daftar mutu</b>, lalu tinjau bersama developer dan pengguna.</li>
+<li><b>Beri nomor versi</b>, minta persetujuan pemiliknya, lalu umumkan tempatnya.</li>
+</ol>
+
+<h3 id="k-pembaca">Pembaca dan kegunaannya</h3>
+<p>Dokumen yang ditulis "untuk semua orang" sering tidak menjawab siapa pun. Tulis pembacanya lebih dulu:</p>
+<div class="scroll"><table>
+<tr><th>Pembaca</th><th>Pertanyaannya</th><th>Yang ia buka</th></tr>
+<tr><td><b>Pak Hendra</b></td><td>Apa yang saya dapat, apa yang tidak, dan kapan?</td><td>Tujuan, lingkup, jadwal</td></tr>
+<tr><td><b>Wulan</b></td><td>Apa yang berubah di meja kasir?</td><td>Alur, layar, aturan miliknya</td></tr>
+<tr><td><b>Yusuf</b></td><td>Apakah setiap rupiah bisa dijelaskan?</td><td>Aturan uang, pembatalan, tutup kas</td></tr>
+<tr><td><b>Raka</b></td><td>Apa yang dibuat, dan kalau tidak, bagaimana?</td><td>Alur, aturan, layar, dan kriteria</td></tr>
+<tr><td><b>Penguji</b></td><td>Hasil apa yang harus terlihat?</td><td>Kriteria</td></tr>
+<tr><td><b>Kamu, enam bulan lagi</b></td><td>Mengapa dulu diputuskan begitu?</td><td>Riwayat dan keputusan</td></tr>
+</table></div>
+<p>Jadi spesifikasi tidak dibaca dari awal sampai akhir. Ia dibuka untuk mencari jawaban. Ujinya sederhana: beri pembaca satu pertanyaan, lalu lihat apakah ia menemukan jawabannya tanpa menghubungimu.</p>
+
+<h3 id="k-jenis">BRD, PRD, SRS, FSD, dan TSD</h3>
+<p>Di lowongan dan di kantor kamu akan menemukan singkatan ini. Semuanya menjawab pertanyaan yang berbeda:</p>
+<div class="scroll"><table>
+<tr><th>Singkatan</th><th>Kepanjangan</th><th>Pertanyaan pokoknya</th><th>Yang paling sering membaca</th></tr>
+<tr><td><b>BRD</b></td><td>Business Requirements Document</td><td>Mengapa perusahaan membutuhkannya, dan apa ukuran berhasilnya?</td><td>Pemilik dan manajer</td></tr>
+<tr><td><b>PRD</b></td><td>Product Requirements Document</td><td>Produk ini untuk siapa, dan apa yang dibuat di versi ini?</td><td>Tim produk, desain, dan developer</td></tr>
+<tr><td><b>SRS</b></td><td>Software Requirements Specification</td><td>Apa yang harus bisa dilakukan sistem, dan seberapa baik?</td><td>Developer dan penguji</td></tr>
+<tr><td><b>FSD</b></td><td>Functional Specification Document</td><td>Bagaimana setiap fungsi berperilaku, dari layar sampai aturannya?</td><td>Developer, penguji, dan pengguna kunci</td></tr>
+<tr><td><b>TSD</b></td><td>Technical Specification Document</td><td>Bagaimana developer membuatnya: tabel, API, server?</td><td>Developer</td></tr>
+</table></div>
+<p>Contoh tentang pembatalan di kasir, jika ditulis di setiap dokumen:</p>
+<div class="scroll"><table>
+<tr><th>Dokumen</th><th>Kalimatnya</th></tr>
+<tr><td>BRD</td><td>Uang dan penjualan satu hari harus bisa dijelaskan</td></tr>
+<tr><td>PRD</td><td>Versi pertama memuat pembatalan oleh kasir. Pembatalan sebagian tidak dibuat.</td></tr>
+<tr><td>SRS</td><td>POS harus menolak pembatalan setelah tutup kas meja itu disetujui</td></tr>
+<tr><td>FSD</td><td>Di L2, tombol Batalkan membuka L3, yang menampilkan isi penjualan dan uang yang kembali</td></tr>
+<tr><td>TSD</td><td>Penjualan punya kolom waktu batal, dan kolom itu kosong selama belum dibatalkan</td></tr>
+</table></div>
+<p>Jangan menghafal batasnya, karena <b>isinya berbeda di tiap perusahaan</b>. Penyebabnya antara lain:</p>
+<ul>
+<li><b>Peran yang ada.</b> Tim dengan product manager biasanya punya PRD. Tanpa peran itu, isinya masuk BRD atau FSD.</li>
+<li><b>Cara kerja.</b> Tim yang merilis setiap dua minggu sering cukup dengan satu halaman dan daftar story.</li>
+<li><b>Kontrak.</b> Klien atau pemerintah bisa meminta nama dan susunan tertentu.</li>
+<li><b>Ukuran dan risiko.</b> Sistem bank butuh bukti lebih banyak daripada kasir tiga hari.</li>
+<li><b>Kebiasaan.</b> Satu perusahaan menyebut FSD untuk dokumen yang di tempat lain bernama SRS.</li>
+</ul>
+<p>Di hari pertama kerja, jangan bertanya "apa itu FSD?" Minta satu contoh yang dianggap bagus, lalu tanyakan siapa pembacanya dan siapa yang menyetujui. TSD umumnya ditulis developer. Analis membacanya untuk memastikan kebutuhannya tidak berubah di jalan.</p>
+<p>Di Berkas Proyek, kita menyebutnya <b>spesifikasi</b> saja. Isinya paling dekat dengan gabungan SRS dan FSD yang ringkas.</p>
+
+<h3 id="k-susunan">Susunan dokumen</h3>
+<p>Nama bagiannya boleh berbeda, tetapi pertanyaannya hampir selalu sama:</p>
+<div class="scroll"><table>
+<tr><th>Bagian</th><th>Menjawab</th><th>Jika tidak ada</th></tr>
+<tr><td><b>1. Identitas</b></td><td>Dokumen apa, versi berapa, disetujui siapa?</td><td>Orang memakai versi yang berbeda</td></tr>
+<tr><td><b>2. Tujuan dan ukuran</b></td><td>Masalah apa yang selesai, dan kapan disebut berhasil?</td><td>Setiap ide terdengar masuk akal</td></tr>
+<tr><td><b>3. Lingkup</b></td><td>Apa yang dibuat, ditunda, dan di luar?</td><td>Permintaan lama muncul lagi sebagai kejutan</td></tr>
+<tr><td><b>4. Isi per pekerjaan</b></td><td>Alur, aturan, layar, dan tanda selesainya di mana?</td><td>Developer merangkainya sendiri</td></tr>
+<tr><td><b>5. Asumsi dan batasan</b></td><td>Apa yang kita anggap benar, dan apa yang tidak bisa diubah?</td><td>Dugaan dibaca sebagai fakta</td></tr>
+<tr><td><b>6. Pertanyaan terbuka</b></td><td>Apa yang belum dijawab, oleh siapa, sampai kapan?</td><td>Jawabannya ditebak saat coding</td></tr>
+<tr><td><b>7. Riwayat dan persetujuan</b></td><td>Apa yang berubah, dan siapa yang setuju?</td><td>Perdebatan lama diulang</td></tr>
+</table></div>
+<p>Dokumen sistem yang lebih besar menambah bagian lain, misalnya <a href="../index.html#p13">glosarium</a>, <a href="../index.html#p14">model data</a>, dan <a href="../index.html#p18">kebutuhan nonfungsional</a>, yaitu seberapa cepat, aman, dan andal sistemnya. Tulis bagian itu saat dibutuhkan. Judul kosong berisi "akan diisi" hanya menambah halaman.</p>
+
+<h3 id="k-rangkai">Merangkai tanpa menyalin</h3>
+<p>Setiap hal punya <b>satu tempat resmi</b>. Spesifikasi menunjuk tempat itu, dengan nomor dan tautan:</p>
+<div class="scroll"><svg width="328" height="402" viewBox="0 0 328 402" role="img" aria-label="Diagram rangkaian dokumen. SP-01 Spesifikasi menunjuk tujuh dokumen bernomor. Isinya ada di bawah gambar." fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="1" width="76" height="400" rx="6" fill="var(--tint)" stroke-width="2"/><text x="39" y="196" font-size="15" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">SP-01</text><text x="39" y="215" font-size="11.5" text-anchor="middle" fill="currentColor" stroke="none">Spesifikasi</text>
+<path d="M77 25H107M101 20L107 25L101 30"/><rect x="109" y="1" width="218" height="48" rx="6" fill="var(--card)"/><circle cx="127" cy="25" r="10.5" fill="var(--blue)" stroke="none"/><text x="127" y="29.5" font-size="12.5" font-weight="700" text-anchor="middle" fill="var(--bg)" stroke="none">1</text><text x="146" y="21" font-size="14" font-weight="700" fill="currentColor" stroke="none">C-01</text><text x="146" y="39" font-size="12.5" fill="currentColor" stroke="none">Mengapa dibuat?</text>
+<path d="M77 84H107M101 79L107 84L101 89"/><rect x="109" y="60" width="218" height="48" rx="6" fill="var(--card)"/><circle cx="127" cy="84" r="10.5" fill="var(--blue)" stroke="none"/><text x="127" y="88.5" font-size="12.5" font-weight="700" text-anchor="middle" fill="var(--bg)" stroke="none">2</text><text x="146" y="80" font-size="14" font-weight="700" fill="currentColor" stroke="none">B-01</text><text x="146" y="98" font-size="12.5" fill="currentColor" stroke="none">Apa yang masuk dan tidak?</text>
+<path d="M77 143H107M101 138L107 143L101 148"/><rect x="109" y="119" width="218" height="48" rx="6" fill="var(--card)"/><circle cx="127" cy="143" r="10.5" fill="var(--blue)" stroke="none"/><text x="127" y="147.5" font-size="12.5" font-weight="700" text-anchor="middle" fill="var(--bg)" stroke="none">3</text><text x="146" y="139" font-size="14" font-weight="700" fill="currentColor" stroke="none">P-01</text><text x="146" y="157" font-size="12.5" fill="currentColor" stroke="none">Bagaimana orang bekerja?</text>
+<path d="M77 202H107M101 197L107 202L101 207"/><rect x="109" y="178" width="218" height="48" rx="6" fill="var(--card)"/><circle cx="127" cy="202" r="10.5" fill="var(--blue)" stroke="none"/><text x="127" y="206.5" font-size="12.5" font-weight="700" text-anchor="middle" fill="var(--bg)" stroke="none">4</text><text x="146" y="198" font-size="14" font-weight="700" fill="currentColor" stroke="none">UC-01 sampai UC-06</text><text x="146" y="216" font-size="12.5" fill="currentColor" stroke="none">Apa langkah di POS?</text>
+<path d="M77 261H107M101 256L107 261L101 266"/><rect x="109" y="237" width="218" height="48" rx="6" fill="var(--card)"/><circle cx="127" cy="261" r="10.5" fill="var(--blue)" stroke="none"/><text x="127" y="265.5" font-size="12.5" font-weight="700" text-anchor="middle" fill="var(--bg)" stroke="none">5</text><text x="146" y="257" font-size="14" font-weight="700" fill="currentColor" stroke="none">BR-01 sampai BR-21</text><text x="146" y="275" font-size="12.5" fill="currentColor" stroke="none">Apa ketentuannya?</text>
+<path d="M77 320H107M101 315L107 320L101 325"/><rect x="109" y="296" width="218" height="48" rx="6" fill="var(--card)"/><circle cx="127" cy="320" r="10.5" fill="var(--blue)" stroke="none"/><text x="127" y="324.5" font-size="12.5" font-weight="700" text-anchor="middle" fill="var(--bg)" stroke="none">6</text><text x="146" y="316" font-size="14" font-weight="700" fill="currentColor" stroke="none">W-01</text><text x="146" y="334" font-size="12.5" fill="currentColor" stroke="none">Seperti apa layarnya?</text>
+<path d="M77 377H107M101 372L107 377L101 382"/><rect x="109" y="353" width="218" height="48" rx="6" fill="var(--card)"/><circle cx="127" cy="377" r="10.5" fill="var(--blue)" stroke="none"/><text x="127" y="381.5" font-size="12.5" font-weight="700" text-anchor="middle" fill="var(--bg)" stroke="none">7</text><text x="146" y="373" font-size="14" font-weight="700" fill="currentColor" stroke="none">US-01 sampai US-10</text><text x="146" y="391" font-size="12.5" fill="currentColor" stroke="none">Kapan disebut selesai?</text></svg></div>
+<details class="ref"><summary>Rangkaiannya dalam kalimat</summary><p>Kotak berarti dokumen. Panah berarti "menunjuk ke". SP-01 menunjuk ke:</p><ol class="steps"><li><b>C-01 Catatan kebutuhan:</b> mengapa POS dibuat.</li><li><b>B-01 Batas POS:</b> apa yang masuk dan tidak.</li><li><b>P-01 Tutup kas:</b> bagaimana orang bekerja, termasuk di luar POS.</li><li><b>UC-01 sampai UC-06:</b> langkah pemakai dan POS.</li><li><b>BR-01 sampai BR-21:</b> ketentuan yang harus diikuti.</li><li><b>W-01:</b> susunan layar kasir.</li><li><b>US-01 sampai US-10:</b> tanda selesai setiap pekerjaan.</li></ol></details>
+<p>Mengapa tidak disalin saja supaya praktis? Bandingkan:</p>
+<div class="scroll"><table>
+<tr><th>Cara menulis</th><th>Saat persen diskonnya berubah</th></tr>
+<tr><td>"POS menghitung diskon 20% per buku, lalu membulatkannya ke bawah ke Rp500"</td><td>Spesifikasi, aturan, dan layar harus diubah. Satu tertinggal, lalu ada dua kebenaran.</td></tr>
+<tr><td><b>"POS menghitung harga diskon menurut BR-01 sampai BR-04"</b></td><td><b>Hanya BR-01 yang diubah. Spesifikasinya tetap benar.</b></td></tr>
+</table></div>
+<p>Menunjuk juga ada batasnya. Kalimat "lihat BR-15, UC-03 langkah 3, dan L5 bagian 8" memaksa pembaca membuka tiga halaman hanya untuk tahu topiknya. Beri nama singkat di samping nomornya: "Setujui tutup kas (BR-15, L5)". <b>Nama membantu pembaca, nomor menunjuk isinya.</b></p>
+<p>Lalu, bagaimana jika dua dokumen bertentangan? Jangan menulis "yang benar adalah..." hanya di spesifikasi. Tanyakan kepada pemiliknya, perbaiki di tempat resminya, lalu catat perubahannya.</p>
+
+<h3 id="k-lacak">Kebutuhan bernomor dan bisa dilacak</h3>
+<p><b>Bisa dilacak</b> (<i>traceable</i>) berarti setiap isi bisa diikuti ke dua arah: ke belakang menuju alasannya, dan ke depan menuju bukti selesainya. Satu contoh utuh, tentang siapa yang menyetujui tutup kas:</p>
+<div class="scroll"><table>
+<tr><th>Pertanyaan</th><th>Nomor</th><th>Isi singkat</th></tr>
+<tr><td>Mengapa ada?</td><td>C-01 nomor 4</td><td>Penjualan diketahui sebelum buka besoknya</td></tr>
+<tr><td>Di proses mana?</td><td>P-01 langkah 7</td><td>Tutup kas disetujui</td></tr>
+<tr><td>Masuk versi ini?</td><td>B-01 nomor 3</td><td>Ya, di dalam</td></tr>
+<tr><td>Langkahnya?</td><td>UC-03 langkah 3</td><td>Periksa, lalu setujui</td></tr>
+<tr><td>Siapa yang boleh?</td><td>BR-15, BR-17</td><td>Wulan atau penggantinya</td></tr>
+<tr><td>Di layar mana?</td><td>L5 bagian 6 dan 8</td><td>Nama, lalu Setujui</td></tr>
+<tr><td>Kapan selesai?</td><td>US-07</td><td>Kriteria US-07.1 dan seterusnya</td></tr>
+</table></div>
+<p>Kumpulan hubungan seperti ini sering disebut <b>traceability matrix</b>. Untuk sistem kecil, satu tabel cukup. Gunanya terasa saat kamu menelusuri dari dua arah:</p>
+<ol>
+<li><b>Dari kebutuhan ke kriteria.</b> Kebutuhan yang tidak sampai ke kriteria mungkin terlupa.</li>
+<li><b>Dari kriteria ke kebutuhan.</b> Kriteria yang tidak punya alasan mungkin tidak perlu dibuat.</li>
+</ol>
+<p>Rabu siang, penelusuran ini menemukan satu hal yang hilang. C-01 nomor 14 berisi asumsi 40 pembeli per jam, dan kamu berjanji memeriksanya paling lambat Rabu minggu lalu. Hasilnya tidak tertulis di mana pun. Kamu menelepon pihak kampus hari itu juga. Jawabannya: sekitar 40 orang per jam saat ramai, menurut acara mereka tahun lalu. Asumsinya ditutup, dan target 2 menit tetap berlaku.</p>
+<p>Patokan memberi nomor: satu nomor untuk satu hal, nomor yang dicabut tidak dipakai lagi, dan nomor tidak diurutkan ulang supaya rapi. Chat dan tiket lama sudah menunjuk nomor itu.</p>
+
+<h3 id="k-kalimat">Kalimat yang jelas dan satu arti</h3>
+<p>Kembali ke pesan Yusuf: "Uangnya ditahan dulu ya, tunggu tercatat." Uang yang mana? Siapa yang menahan? Apa yang tercatat? Kalimat yang lengkap menjawabnya tanpa bantuan penulisnya.</p>
+<p>Pola sederhana ini membantu. Bagian yang tidak diperlukan boleh dihilangkan:</p>
+<p class="note"><b>Selama</b> [keadaan], <b>ketika</b> [kejadian], <b>[siapa]</b> harus [melakukan apa].</p>
+<div class="scroll"><table>
+<tr><th>Jenisnya</th><th>Polanya</th><th>Contoh di POS</th></tr>
+<tr><td>Selalu berlaku</td><td>[Siapa] harus...</td><td>POS harus menampilkan nomor meja di setiap layar kasir</td></tr>
+<tr><td>Ada kejadian</td><td>Ketika..., [siapa] harus...</td><td>Ketika pembatalan tercatat, POS harus menampilkan uang yang dikembalikan</td></tr>
+<tr><td>Selama suatu keadaan</td><td>Selama..., [siapa] harus...</td><td>Selama daftar belanja kosong, POS harus mematikan kedua tombol bayar</td></tr>
+<tr><td>Hal yang tidak diinginkan</td><td>Jika..., maka [siapa] harus...</td><td>Jika pembatalan gagal dicatat, maka POS harus menyuruh kasir menahan uangnya</td></tr>
+</table></div>
+<p>Pola ini mengikuti EARS, cara menulis kebutuhan yang dipakai di banyak perusahaan teknik. Kamu tidak harus memakai katanya persis. Yang penting, setiap keadaan, kejadian, pelaku, dan hasilnya terlihat.</p>
+<div class="scroll"><table>
+<tr><th>Yang membuat artinya ganda</th><th>Contoh</th><th>Perbaikannya</th></tr>
+<tr><td><b>Pelakunya hilang</b></td><td>"Selisih dicatat"</td><td>"Wulan menulis dugaan selisih di L5"</td></tr>
+<tr><td><b>"Itu", "-nya", "tersebut"</b></td><td>"Setelah disetujui, datanya dikunci"</td><td>"Setelah tutup kas disetujui, hasil tutup kas meja itu tidak bisa diubah"</td></tr>
+<tr><td><b>Dua nama untuk satu hal</b></td><td>"harga jual", "harga promo", "harga diskon"</td><td>Pakai satu nama, yaitu harga diskon, dan tunjuk artinya di BR-03</td></tr>
+<tr><td><b>Dua kebutuhan dalam satu kalimat</b></td><td>"POS menolak pembatalan dan memberi tahu Yusuf"</td><td>Pecah. Ternyata kasirlah yang menghubungi Yusuf, bukan POS.</td></tr>
+<tr><td><b>"Dan/atau"</b></td><td>"Wulan dan/atau pengganti menyetujui"</td><td>"Wulan menyetujui. Jika Wulan tidak ada, penggantinya."</td></tr>
+<tr><td><b>Cara membuatnya ikut ditulis</b></td><td>"Simpan PIN di tabel pengguna"</td><td>Tulis hasil yang dibutuhkan. Tempat menyimpannya urusan Raka.</td></tr>
+</table></div>
+<p>Bedakan juga kekuatan katanya. <b>Harus</b> berarti hasilnya diperiksa. <b>Sebaiknya</b> berarti boleh tidak dipenuhi dengan alasan. <b>Boleh</b> berarti pilihan. Jika semuanya ditulis "harus", pembaca tidak tahu mana yang bisa dilepas.</p>
+<p>Kata seperti "cepat" dan "mudah" sudah dibahas di <a href="09-user-story-dan-acceptance-criteria.html#k-kata">Kata yang tidak bisa diuji</a>. Aturan yang sama berlaku di sini.</p>
+<div class="quote"><b>Yusuf <span>Keuangan</span></b>Jadi kalimat saya kurang tiga kata: "kalau gagal dicatat". Tiga kata, dan dua orang mengerjakan hal yang salah.</div>
+
+<h3 id="k-luar">Hal di luar lingkup</h3>
+<p>Menulis apa yang <b>tidak</b> dibuat sama pentingnya dengan menulis yang dibuat. Tanpa itu, pembaca mengisi sendiri ruang kosongnya. Kasir mengira akan ada struk, dan Raka mengira tidak.</p>
+<p>Setiap barisnya memuat tiga hal: apa yang tidak dibuat, apa gantinya, dan kapan dibahas lagi. Kamu sudah punya daftarnya di <a href="06-batas-sistem-dan-use-case.html#d-tidak">B-01 nomor 7 sampai 11</a>, jadi spesifikasi cukup menunjuknya.</p>
+<p>Tambahkan juga hal kecil yang sering disangka ada. Dari tinjauan Rabu sore muncul dua: membatalkan sebagian penjualan (BR-10) dan memperbaiki tutup kas yang sudah disetujui (BR-19). Keduanya memang tidak dibuat, jadi ditulis.</p>
+
+<h3 id="k-asumsi">Asumsi dan pertanyaan terbuka</h3>
+<div class="scroll"><table>
+<tr><th></th><th>Asumsi</th><th>Pertanyaan terbuka</th></tr>
+<tr><td><b>Artinya</b></td><td>Dianggap benar, tetapi belum dibuktikan</td><td>Belum ada jawabannya</td></tr>
+<tr><td><b>Pekerjaannya</b></td><td>Jalan terus, sambil diperiksa</td><td>Bagian yang terhalang ditahan dulu</td></tr>
+<tr><td><b>Yang harus ditulis</b></td><td>Siapa memeriksa, kapan, dan akibatnya jika salah</td><td>Siapa menjawab, kapan, dan apa yang terhalang</td></tr>
+<tr><td><b>Contoh</b></td><td>Ke-300 judul sudah punya harga sebelum buka</td><td>T4: bagaimana POS memastikan penyetujunya?</td></tr>
+</table></div>
+<p>Spesifikasi boleh disetujui dengan pertanyaan terbuka, asalkan pertanyaannya terlihat dan tidak mengubah pekerjaan yang sedang dibuat. T4 tidak lolos syarat itu, karena US-07 menunggu jawabannya.</p>
+
+<h3 id="k-t4">Menjawab T4: siapa yang menekan Setujui?</h3>
+<p>BR-15 mengizinkan hanya Wulan dan penggantinya. Di L5, siapa pun yang duduk di depan laptop bisa memilih nama Wulan. Aturannya jelas dan layarnya jelas, tetapi tidak ada yang menyambungkan keduanya. Rabu siang kamu membawa pilihannya kepada Wulan dan Raka:</p>
+<div class="scroll"><table>
+<tr><th>Pilihan</th><th>Kelebihan</th><th>Kekurangan</th></tr>
+<tr><td>Percaya pada nama yang dipilih</td><td>Tidak ada yang dibuat</td><td>Kasir bisa menyetujui hitungannya sendiri, tanpa sengaja atau sengaja</td></tr>
+<tr><td>Setiap orang masuk dengan akun dan password</td><td>Semua tindakan punya nama</td><td>Kasir harus keluar dan Wulan masuk di laptop yang sama. Perkiraan Raka, dua hari.</td></tr>
+<tr class="ideal"><td><b>PIN pribadi, diminta saat Setujui ditekan</b></td><td>Selesai dalam beberapa detik, tanpa berganti akun</td><td>PIN bisa terlihat orang lain atau terlupa</td></tr>
+</table></div>
+<p><b>PIN</b> adalah angka rahasia pendek, seperti di kartu ATM. Mereka memilih yang ketiga:</p>
+<ul>
+<li>Wulan dan pengganti hari itu masing-masing punya PIN sendiri, yang dibuat sebelum pameran buka.</li>
+<li>POS memintanya setiap kali Setujui ditekan. PIN-nya harus milik orang yang dipilih di L5.</li>
+<li>PIN yang lupa direset Raka, lalu pemiliknya membuat yang baru. Raka tidak bisa melihat PIN lama.</li>
+<li>Jika Raka tidak bisa dihubungi, hasilnya tetap "belum disetujui", dan BR-18 berlaku.</li>
+</ul>
+<p>Jawaban satu pertanyaan sering menyelesaikan pertanyaan lain. BR-07 berkata hanya Wulan yang menambah buku dan mengubah harga label, dan layarnya punya celah yang sama. Jadi POS juga meminta PIN saat daftar buku disimpan. Bedanya, di sini <b>hanya PIN Wulan</b> yang diterima. BR-07 tidak menyebut pengganti.</p>
+<p>Sekarang US-07.7 bisa diuji:</p>
+<div class="scroll"><table>
+<tr><th></th><th>US-07.7</th></tr>
+<tr><td><b>Kemarin</b></td><td>Terhalang T4. Hasil yang harus terlihat belum bisa ditulis.</td></tr>
+<tr><td><b>Diketahui</b></td><td>Hasil tutup kas Meja 1 belum disetujui, dan Wulan dipilih sebagai penyetuju</td></tr>
+<tr><td><b>Ketika</b></td><td>Seseorang menekan Setujui, lalu mengisi PIN yang bukan milik Wulan</td></tr>
+<tr><td><b>Maka</b></td><td>Layar menulis "PIN tidak cocok. Tutup kas ini belum disetujui.", dan hasilnya tetap belum disetujui</td></tr>
+</table></div>
+<p>Raka memperkirakan seperempat hari, untuk kedua tempat. Dari 10 hari kerjanya, yang terpakai menjadi 9,75. Karena isi B-01 bertambah, Pak Hendra yang harus menyetujuinya.</p>
+<p>PIN bukan jaminan mutlak. Ia tidak berguna jika ditulis di kertas di samping laptop, atau disebutkan kepada kasir. Karena itu Yusuf tetap memeriksa uangnya besok pagi sebagai orang kedua.</p>
+<div class="quote"><b>Wulan <span>Kepala operasional</span></b>Empat angka, lima angka, terserah Raka. Yang penting kasir saya tidak harus keluar masuk akun saat orang-orang sudah mau pulang.</div>
+
+<h3 id="k-rinci">Seberapa rinci cukup</h3>
+<p>Terlalu sedikit membuat orang menebak. Terlalu banyak membuat orang berhenti membaca. Untuk setiap hal, tanyakan: <b>jika Raka memilih sendiri, apakah ada yang dirugikan atau terkejut?</b></p>
+<div class="scroll"><table>
+<tr><th>Jawabannya</th><th>Yang dilakukan</th><th>Contoh</th></tr>
+<tr><td>Ya, menyangkut uang, izin, atau data</td><td>Tulis pasti, dengan contoh</td><td>PIN siapa yang diterima</td></tr>
+<tr><td>Ya, tetapi sudah ditulis di tempat lain</td><td>Tunjuk nomornya</td><td>Pembulatan harga, BR-03</td></tr>
+<tr><td>Tidak, semua pilihannya sama baiknya</td><td>Serahkan kepada developer</td><td>Panjang PIN, tempat menyimpannya</td></tr>
+<tr><td>Belum tahu</td><td>Catat sebagai pertanyaan</td><td>T5 di bagian Dokumen</td></tr>
+</table></div>
+<p>Kebutuhan akan rincian bertambah jika developernya belum kenal bidangnya, timnya berjauhan, pekerjaannya dikontrakkan, atau kesalahannya mahal. Ia berkurang jika Raka duduk di sebelahmu dan hasilnya mudah diubah.</p>
+<p>Jumlah halaman bukan ukuran mutu. SP-01 di bawah hanya beberapa tabel, karena rinciannya sudah punya tempat.</p>
+
+<h3 id="k-mutu">Daftar periksa mutu</h3>
+<p>Periksa sendiri sebelum meminta waktu orang lain. Yang pertama untuk setiap kebutuhan, yang kedua untuk dokumennya:</p>
+<div class="scroll"><table>
+<tr><th>No</th><th>Setiap kebutuhan</th><th>Cara memeriksanya</th></tr>
+<tr><td>1</td><td><b>Perlu</b></td><td>Apa yang rusak jika baris ini dihapus?</td></tr>
+<tr><td>2</td><td><b>Satu arti</b></td><td>Minta dua orang menceritakannya kembali</td></tr>
+<tr><td>3</td><td><b>Satu hal</b></td><td>Cari kata "dan" yang menyambung dua hasil</td></tr>
+<tr><td>4</td><td><b>Bisa diuji</b></td><td>Sebutkan hasil yang harus terlihat</td></tr>
+<tr><td>5</td><td><b>Bisa dibuat</b></td><td>Tanyakan kepada Raka</td></tr>
+<tr><td>6</td><td><b>Punya asal dan pemilik</b></td><td>Ikuti nomornya ke belakang</td></tr>
+</table></div>
+<div class="scroll"><table>
+<tr><th>No</th><th>Seluruh dokumen</th><th>Cara memeriksanya</th></tr>
+<tr><td>7</td><td><b>Tidak bertentangan</b></td><td>Bandingkan aturan, layar, dan kriteria untuk satu kejadian</td></tr>
+<tr><td>8</td><td><b>Lengkap</b></td><td>Setiap isi B-01 punya alur, aturan, dan kriteria. Jalur gagalnya ada.</td></tr>
+<tr><td>9</td><td><b>Tidak berulang</b></td><td>Cari angka aturan yang tertulis di luar tempat resminya</td></tr>
+<tr><td>10</td><td><b>Batasnya jelas</b></td><td>Yang tidak dibuat disebutkan</td></tr>
+<tr><td>11</td><td><b>Yang belum pasti terlihat</b></td><td>Asumsi dan pertanyaan punya nama dan tenggat</td></tr>
+<tr><td>12</td><td><b>Bisa ditemukan</b></td><td>Semua tautan terbuka, dan istilahnya sama</td></tr>
+</table></div>
+<p>Nomor 7 menunjukkan celah T4 antara aturan dan layar. Nomor 11 menemukan asumsi kampus yang terlewat. Tidak setiap baris harus sempurna. Makin besar akibat sebuah kebutuhan, makin teliti pemeriksaannya.</p>
+
+<h3 id="k-tinjau">Meninjau bersama developer dan pengguna</h3>
+<p>Mengirim dokumen lalu bertanya "ada komentar?" biasanya dijawab "aman". Orang sibuk membaca cepat, dan yang <b>hilang</b> sulit terlihat. Rabu sore kamu duduk bersama Raka, Wulan, dan Yusuf selama 45 menit:</p>
+<ol>
+<li><b>Bagi bagian sebelum rapat.</b> Setiap orang membaca bagian yang ia pakai, bukan semuanya.</li>
+<li><b>Jalankan kejadian nyata.</b> "Sabtu malam, uang kurang Rp15.000, Wulan sudah pulang." Setiap orang menunjuk nomor yang ia ikuti.</li>
+<li><b>Minta Raka menceritakan kembali.</b> Dengarkan kata yang berbeda dari dokumennya.</li>
+<li><b>Tanyakan "apa yang kamu kira ada, tetapi tidak tertulis?"</b></li>
+<li><b>Catat temuan, jangan memperbaikinya di tempat.</b> Kalau tidak, rapatnya habis untuk memilih kata.</li>
+<li><b>Tentukan siapa menutup setiap temuan, dan kapan.</b></li>
+</ol>
+<div class="scroll"><table>
+<tr><th>Ditemukan oleh</th><th>Temuan</th><th>Ditutup dengan</th></tr>
+<tr><td>Wulan</td><td>Pengganti hari Jumat masih tahu PIN-nya hari Sabtu. Masih bisa menyetujui?</td><td>Tidak. Menjadi US-07.8.</td></tr>
+<tr><td>Yusuf</td><td>PIN untuk tutup kas ada. Untuk mengubah harga label?</td><td>PIN Wulan. Menjadi US-08.4.</td></tr>
+<tr><td>Raka</td><td>Tanda "menunggu Yusuf" yang kemarin saya tambahkan, dihapus?</td><td>Ya. US-04.6 yang berlaku.</td></tr>
+<tr><td>Wulan</td><td>Dua meja, 150 transaksi sehari. Tutup kas malam itu sempat?</td><td>Belum tahu. Ia sudah menanyakannya di pelajaran 5, dan baru sekarang diberi nomor: T5.</td></tr>
+</table></div>
+<p>Pengguna dan developer menemukan hal yang berbeda. Wulan melihat hari kerjanya, Raka melihat yang akan dibuat. Karena itu keduanya perlu hadir. Jika hanya developer yang meninjau, dokumennya bisa dibuat dengan rapi untuk kebutuhan yang salah.</p>
+
+<h3 id="k-versi">Versi, riwayat, dan persetujuan</h3>
+<p>Supaya semua orang membaca isi yang sama, dokumen butuh tiga hal:</p>
+<div class="scroll"><table>
+<tr><th>Yang dibutuhkan</th><th>Caranya</th><th>Yang sering terjadi</th></tr>
+<tr><td><b>Nomor versi</b></td><td>0.1, 0.2, dan seterusnya selama draf. 1.0 setelah disetujui.</td><td>"spesifikasi final revisi 2 BARU"</td></tr>
+<tr><td><b>Riwayat</b></td><td>Satu baris per versi: apa yang berubah, mengapa, dan oleh siapa</td><td>"Perbaikan kecil", tanpa menyebut bagian mana</td></tr>
+<tr><td><b>Satu tempat</b></td><td>Satu tautan tetap. Chat membagikan tautannya, bukan berkasnya.</td><td>Lima lampiran dengan isi berbeda</td></tr>
+</table></div>
+<p>Dokumen yang ditunjuk juga bisa berubah. Karena itu SP-01 mencatat perubahan mana yang ikut berlaku. Tanpa catatan itu, versi 1.0 bisa diam-diam berubah arti.</p>
+<p><b>Persetujuan</b> berarti "saya sudah membaca bagian saya, dan pekerjaannya boleh berjalan dengan isi ini". Bukan "tidak akan ada perubahan", dan bukan cara memindahkan kesalahan. Mintalah kepada pemilik keputusannya:</p>
+<ul>
+<li>Setiap orang menyetujui bagian yang ia kuasai. Yusuf tidak menyetujui susunan layar.</li>
+<li>Sebut versinya: "setuju SP-01 versi 1.0", bukan "oke".</li>
+<li>Diam tidak berarti setuju. Tanyakan langsung, dan beri batas waktu.</li>
+<li>Keputusan lisan dan chat dipindahkan ke tempat resminya <b>hari itu juga</b>, lalu balas chatnya dengan tautan.</li>
+</ul>
+<p>Alatnya bebas: Google Docs, Word, Confluence, atau berkas di Git. Ketiga hal di atas tetap diperlukan. Banyak alat menyimpan riwayat otomatis, tetapi alat itu hanya tahu <b>apa</b> yang berubah. <b>Mengapa</b>-nya tetap harus kamu tulis.</p>
+<p>Bagaimana menangani permintaan baru setelah versi 1.0 disetujui dibahas di <a href="../index.html#p21">Prioritas dan perubahan kebutuhan</a>.</p>
+
+<h3 id="k-waktu">Muatkah di waktu yang tersisa?</h3>
+<p>Spesifikasi yang bagus tetapi tidak selesai sebelum pameran tidak menolong siapa pun. Sebelum meminta persetujuan, hitung bersama Raka. Sejak batas POS disepakati Selasa minggu lalu, ia tidak menunggu. Ia sudah membuat bagian yang tidak bergantung pada layar kasir, yaitu <b>B-01 nomor 4 sampai 6</b>, dengan penjualan contoh. Sehari lainnya habis untuk rapat dan mencoba layar.</p>
+<div class="scroll"><table>
+<tr><th>Hitungan</th><th>Hari kerja</th></tr>
+<tr><td>Semua isi B-01, termasuk diskon (0,5) dan PIN (0,25)</td><td>9,75</td></tr>
+<tr><td>Nomor 4, 5, dan 6, selesai sampai Senin</td><td>3</td></tr>
+<tr><td><b>Sisa pekerjaan mulai Selasa kemarin</b></td><td><b>6,75</b></td></tr>
+<tr><td>Hari kerja dari Selasa kemarin sampai Kamis, sehari sebelum pameran</td><td>8</td></tr>
+<tr><td><b>Tersisa untuk uji terima dan perbaikannya</b></td><td><b>1,25</b></td></tr>
+</table></div>
+<p>Jadi jika semuanya lancar, Raka selesai Rabu siang minggu depan. Rabu sore dan Kamis dipakai untuk <a href="../index.html#p11">Uji terima</a>. Muat, tetapi sempit. Waktu 1,25 hari itu bukan tempat untuk permintaan baru.</p>
+<div class="quote"><b>Raka <span>Developer</span></b>Sekarang saya buka satu halaman dulu, baru chat. Kalau chat dan halaman itu berbeda, saya tanya.</div>
+
+<h3 id="k-lanjut">Dipakai untuk apa sesudahnya</h3>
+<div class="scroll"><table>
+<tr><th>Hasil</th><th>Dipakai oleh</th><th>Untuk</th></tr>
+<tr><td>Isi per pekerjaan</td><td>Raka</td><td>Mencari alur, aturan, layar, dan kriteria untuk satu story</td></tr>
+<tr><td>Kriteria dan pelacakannya</td><td>Wulan dan kasir</td><td>Menyusun skenario di <a href="../index.html#p11">Uji terima</a></td></tr>
+<tr><td>Lingkup yang disetujui</td><td>Pak Hendra dan kamu</td><td>Membedakan kesalahan dari <a href="../index.html#p21">permintaan baru</a></td></tr>
+<tr><td>Riwayat dan keputusan</td><td>Analis berikutnya</td><td>Mengetahui alasan sebelum mengubahnya</td></tr>
+</table></div>
+
+<h3 id="k-salah">Kesalahan umum pada spesifikasi</h3>
+<div class="scroll"><table>
+<tr><th>Kesalahan</th><th>Akibatnya</th><th>Perbaikannya</th></tr>
+<tr><td>Memulai dari template, lalu mengisi semua judulnya</td><td>Halamannya banyak, tetapi jawabannya sulit dicari</td><td>Mulai dari pertanyaan pembaca</td></tr>
+<tr><td>Menyalin aturan "supaya lengkap"</td><td>Dua versi yang lama-lama berbeda</td><td>Tulis nama singkat dan nomornya</td></tr>
+<tr><td>Keputusan di chat tidak dipindahkan</td><td>Yang dipakai adalah pesan yang terakhir terlihat</td><td>Pindahkan hari itu juga, lalu balas dengan tautan</td></tr>
+<tr><td>Pertanyaan terbuka dihapus supaya terlihat selesai</td><td>Developer menebak tanpa tahu bahwa ia menebak</td><td>Biarkan terlihat, beri nama dan tenggat</td></tr>
+<tr><td>Ditulis berminggu-minggu sebelum ditunjukkan</td><td>Salah paham di halaman pertama ikut ke semua halaman</td><td>Tunjukkan versi 0.1 secepatnya</td></tr>
+<tr><td>Disetujui oleh orang yang tidak membaca</td><td>Keberatannya baru muncul saat hasilnya dipakai</td><td>Minta ia menjalankan satu kejadian dari bagiannya</td></tr>
+</table></div>
+</section>
+
+<section id="dokumen"><h2>Dokumen: spesifikasi POS versi pertama</h2>
+<p>SP-01 adalah dokumen <b>BARU</b>. Huruf SP dari <i>spesifikasi</i>. Isinya menunjuk tujuh bagian Berkas Proyek yang sudah ada. Yang isinya ikut berubah diberi tanda <b>BARU</b>.</p>
+<h3 id="d-sp01">1. Identitas</h3>
+<div class="scroll"><table>
+<tr><th>Nama</th><td>SP-01 Spesifikasi POS versi pertama</td></tr>
+<tr><th>Versi</th><td>1.0, disetujui Kamis, delapan hari sebelum pameran kampus</td></tr>
+<tr><th>Untuk</th><td>Pameran kampus: dua meja kasir, tiga hari</td></tr>
+<tr><th>Pembaca</th><td>Pak Hendra, Wulan, Yusuf, Raka, dan penguji</td></tr>
+<tr><th>Dijaga oleh</th><td>Kamu. Perubahan isi ditulis di dokumen asalnya, lalu dicatat di bagian 8.</td></tr>
+</table></div>
+<h3 id="d-tujuan">2. Tujuan dan ukuran</h3>
+<div class="scroll"><table>
+<tr><th>Tujuan</th><th>Ukuran berhasil</th><th>Dipenuhi lewat</th></tr>
+<tr><td>Pembeli tidak pergi karena antrean (<a href="04-menggali-kebutuhan.html#d-kebutuhan">C-01 nomor 3</a>)</td><td><a href="04-menggali-kebutuhan.html#d-ukuran">C-01 nomor 9</a>, diukur di jam ramai hari pertama</td><td>US-01, US-02, US-03</td></tr>
+<tr><td>Penjualan diketahui sebelum buka besoknya (<a href="04-menggali-kebutuhan.html#d-kebutuhan">C-01 nomor 4</a>)</td><td><a href="04-menggali-kebutuhan.html#d-ukuran">C-01 nomor 10</a></td><td>US-06, US-07, US-10</td></tr>
+</table></div>
+<p>US-04 dan US-05 menjaga kedua ukuran itu tetap benar saat ada yang salah catat. US-08 menjaga daftar harganya tetap bisa dipakai. US-09 berasal dari P-01 langkah 9, catatan Yusuf di Excel.</p>
+<h3 id="d-lingkup">3. Lingkup</h3>
+<div class="scroll"><table>
+<tr><th>Lingkup</th><th>Isi</th><th>Rinciannya</th></tr>
+<tr><td><b>Di dalam</b></td><td>Jual buku, pembatalan, tutup kas, daftar buku, daftar terjual, penjualan harian, diskon</td><td><a href="06-batas-sistem-dan-use-case.html#d-dalam">B-01 nomor 1 sampai 6</a>, <a href="07-aturan-bisnis.html#d-ubah">nomor 12</a></td></tr>
+<tr><td><b>Di dalam, BARU</b></td><td>PIN untuk menyetujui tutup kas dan mengubah daftar buku</td><td>B-01 nomor 13, di <a href="#d-ubah">bagian 5</a></td></tr>
+<tr><td><b>Ditunda</b></td><td>Scan, cetak struk, data QRIS masuk sendiri</td><td><a href="06-batas-sistem-dan-use-case.html#d-tidak">B-01 nomor 7 sampai 9</a></td></tr>
+<tr><td><b>Di luar</b></td><td>Hitungan titipan, menerima pembayaran QRIS</td><td><a href="06-batas-sistem-dan-use-case.html#d-tidak">B-01 nomor 10 dan 11</a></td></tr>
+<tr><td><b>Sering disangka ada</b></td><td>Membatalkan sebagian penjualan, dan mengubah tutup kas yang sudah disetujui. Keduanya tidak dibuat.</td><td><a href="07-aturan-bisnis.html#d-batal">BR-10</a>, <a href="07-aturan-bisnis.html#d-tutup">BR-19</a></td></tr>
+</table></div>
+<h3 id="d-isi">4. Isi per pekerjaan</h3>
+<p>Satu baris untuk satu pekerjaan. Semua nomor bisa dibuka.</p>
+<div class="scroll"><table>
+<tr><th>Pekerjaan</th><th>Alur</th><th>Aturan</th><th>Layar</th><th>Selesai jika</th></tr>
+<tr><td><b>Jual buku</b></td><td><a href="06-batas-sistem-dan-use-case.html#d-uc1">UC-01</a></td><td><a href="07-aturan-bisnis.html#d-diskon">BR-01 sampai BR-06</a>, <a href="07-aturan-bisnis.html#d-harga">BR-08</a></td><td><a href="08-wireframe.html#d-l1">L1</a></td><td><a href="09-user-story-dan-acceptance-criteria.html#d-jual">US-01 sampai US-03</a></td></tr>
+<tr><td><b>Batalkan penjualan</b></td><td><a href="07-aturan-bisnis.html#d-uc2">UC-02</a></td><td><a href="07-aturan-bisnis.html#d-batal">BR-09 sampai BR-14</a></td><td><a href="08-wireframe.html#d-batal">L2, L3</a></td><td><a href="09-user-story-dan-acceptance-criteria.html#d-batal">US-04, US-05</a></td></tr>
+<tr><td><b>Tutup kas</b></td><td><a href="05-memetakan-proses.html#d-alur">P-01</a>, <a href="06-batas-sistem-dan-use-case.html#d-uc3">UC-03</a></td><td><a href="07-aturan-bisnis.html#d-tutup">BR-15 sampai BR-21</a></td><td><a href="08-wireframe.html#d-tutup">L4, L5</a></td><td><a href="09-user-story-dan-acceptance-criteria.html#d-tutup">US-06, US-07</a></td></tr>
+<tr><td><b>Perbarui daftar buku</b></td><td><a href="06-batas-sistem-dan-use-case.html#d-ringkas">UC-04</a></td><td><a href="07-aturan-bisnis.html#d-harga">BR-07, BR-08</a></td><td>Tidak digambar</td><td><a href="09-user-story-dan-acceptance-criteria.html#d-lain">US-08</a></td></tr>
+<tr><td><b>Ambil daftar buku terjual</b></td><td><a href="06-batas-sistem-dan-use-case.html#d-ringkas">UC-05</a></td><td><a href="07-aturan-bisnis.html#d-batal">BR-13</a></td><td>Tidak digambar</td><td><a href="09-user-story-dan-acceptance-criteria.html#d-lain">US-09</a></td></tr>
+<tr><td><b>Lihat penjualan harian</b></td><td><a href="06-batas-sistem-dan-use-case.html#d-ringkas">UC-06</a></td><td><a href="07-aturan-bisnis.html#d-batal">BR-13</a>, <a href="07-aturan-bisnis.html#d-tutup">BR-18</a></td><td>Tidak digambar</td><td><a href="09-user-story-dan-acceptance-criteria.html#d-lain">US-10</a></td></tr>
+</table></div>
+<p>Beberapa bagian pernah berubah setelah ditulis. Yang berlaku adalah isi awalnya ditambah perubahan ini:</p>
+<div class="scroll"><table>
+<tr><th>Bagian</th><th>Perubahan yang ikut berlaku</th></tr>
+<tr><td>B-01</td><td><a href="07-aturan-bisnis.html#d-ubah">Pelajaran 7</a>, <a href="08-wireframe.html#d-ubah">pelajaran 8</a>, dan <a href="#d-ubah">bagian 5</a></td></tr>
+<tr><td>P-01</td><td><a href="06-batas-sistem-dan-use-case.html#d-langkah">Pelajaran 6</a>, <a href="07-aturan-bisnis.html#d-ubah">pelajaran 7</a></td></tr>
+<tr><td>UC-01</td><td><a href="07-aturan-bisnis.html#d-ubah">Pelajaran 7</a>, <a href="08-wireframe.html#d-ubah">pelajaran 8</a></td></tr>
+<tr><td>UC-02</td><td><a href="09-user-story-dan-acceptance-criteria.html#d-ubah">Pelajaran 9</a>, cabang 4a</td></tr>
+<tr><td>UC-03</td><td><a href="07-aturan-bisnis.html#d-ubah">Pelajaran 7</a>, dan <a href="#d-ubah">bagian 5</a></td></tr>
+<tr><td>UC-04</td><td><a href="#d-ubah">Bagian 5</a></td></tr>
+<tr><td>W-01</td><td><a href="09-user-story-dan-acceptance-criteria.html#d-ubah">Pelajaran 9</a> untuk L3, dan <a href="#d-ubah">bagian 5</a> untuk L5</td></tr>
+<tr><td>US-07, US-08</td><td><a href="#d-kriteria">Kriteria di bagian 5</a></td></tr>
+</table></div>
+<h3 id="d-ubah">5. Jawaban T4 dan perubahannya</h3>
+<p>Diputuskan Wulan dan Raka, Rabu. Semua baris di bagian ini <b>BARU</b>.</p>
+<div class="scroll"><table>
+<tr><th>Dokumen</th><th>Perubahan</th></tr>
+<tr><td>B-01 nomor 13, di dalam</td><td>Meminta PIN saat tutup kas disetujui dan saat daftar buku disimpan. Seperempat hari kerja. Disetujui Pak Hendra, Kamis. Terpakai 9,75 dari 10.</td></tr>
+<tr><td>UC-03 kondisi awal</td><td>Wulan sudah mencatat pengganti hari itu di POS, dan keduanya sudah punya PIN</td></tr>
+<tr><td>UC-03 langkah 3</td><td>Penyetuju memeriksa hasilnya, menekan Setujui, lalu mengisi PIN miliknya</td></tr>
+<tr><td>UC-03 cabang 3b</td><td>Gagal: PIN tidak cocok. Hasilnya tetap "belum disetujui", dan penyetuju mencoba lagi. Jika PIN-nya lupa, Raka meresetnya, lalu pemiliknya membuat yang baru. Jika Raka tidak bisa dihubungi, ikuti BR-18.</td></tr>
+<tr><td>UC-04</td><td>Wulan mengisi PIN saat menyimpan buku baru atau harga label</td></tr>
+<tr><td>L5 bagian 8</td><td>Setujui membuka isian PIN untuk orang yang dipilih di bagian 6. Angkanya tidak tampil saat diketik.</td></tr>
+<tr><td>BR-07, BR-15 sampai BR-18</td><td>Tidak berubah. PIN adalah cara POS menjalankannya.</td></tr>
+</table></div>
+<p>Yang dikerjakan orang: sebelum buka, Wulan menunjuk pengganti (BR-16), lalu masing-masing memastikan PIN-nya sudah dibuat. Menyimpan dan mereset PIN dilakukan dengan cara yang tidak menampilkan PIN kepada siapa pun, termasuk Raka.</p>
+<h4 id="d-kriteria">Kriteria yang berubah</h4>
+<div class="scroll"><table>
+<tr><th>No</th><th>Ini selesai jika</th><th>Asal</th></tr>
+<tr><td>US-07.7</td><td><b>Batas.</b> Setujui ditekan, lalu diisi PIN yang bukan milik penyetuju yang dipilih: layar menulis "PIN tidak cocok. Tutup kas ini belum disetujui.", dan hasilnya tetap belum disetujui</td><td>BR-15, BR-17, UC-03 cabang 3b</td></tr>
+<tr><td>US-07.8</td><td><b>Batas.</b> Hari Sabtu, pengganti hari Jumat tidak bisa menyetujui dengan PIN-nya, kecuali Wulan menunjuknya lagi untuk hari Sabtu</td><td>BR-15, BR-16</td></tr>
+<tr><td>US-08.4</td><td><b>Batas.</b> Harga label diubah dari Rp76.000 ke Rp78.000 dengan PIN selain milik Wulan, termasuk PIN pengganti: layar menolak, dan harganya tetap Rp76.000</td><td>BR-07, UC-04</td></tr>
+</table></div>
+<p>US-07 sekarang <b>siap</b>. Sepuluh story memuat 53 kriteria. Di <a href="09-user-story-dan-acceptance-criteria.html#d-lacak">tabel pelacakan</a>, BR-07 kini juga diperiksa di US-08.4, sedangkan BR-15 dan BR-17 tidak lagi terhalang. Catatan "diperiksa lagi setelah T4 dijawab" selesai.</p>
+<h3 id="d-asumsi">6. Asumsi dan batasan</h3>
+<div class="scroll"><table>
+<tr><th>Asal</th><th>Keadaannya hari Kamis</th></tr>
+<tr><td><a href="04-menggali-kebutuhan.html#d-asumsi">C-01 nomor 14</a></td><td><b>BARU.</b> Ditutup Rabu. Pihak kampus menyebut sekitar 40 orang per jam saat ramai, dari acara tahun lalu.</td></tr>
+<tr><td><a href="04-menggali-kebutuhan.html#d-asumsi">C-01 nomor 15</a></td><td>Masih asumsi. Yusuf memeriksa harga ke-300 judul besok, Jumat. Yang belum ada harganya mengikuti BR-07 dan BR-08.</td></tr>
+<tr><td><a href="08-wireframe.html#d-w01">W-01, 101 detik per transaksi</a></td><td>Masih asumsi, karena diukur di sketsa. Kamu mengukurnya lagi di layar yang sudah jadi, saat uji terima.</td></tr>
+<tr><td><a href="04-menggali-kebutuhan.html#d-asumsi">C-01 nomor 16 dan 17</a></td><td>Batasan: tanggal pameran tetap, dan kasirnya dua orang</td></tr>
+</table></div>
+<h3 id="d-tanya">7. Pertanyaan terbuka</h3>
+<div class="scroll"><table>
+<tr><th>No</th><th>Pertanyaan dan akibatnya</th><th>Dijawab oleh</th></tr>
+<tr><td>T5, <b>BARU</b></td><td>Sempatkah dua kasir menjalankan tutup kas P-01 sesudah 150 transaksi sehari? Tidak menghalangi Raka, karena yang bisa berubah hanya cara kerja kasir.</td><td>Wulan, setelah satu hari kasir dicoba penuh di <a href="../index.html#p11">Uji terima</a>, sebelum pameran buka</td></tr>
+</table></div>
+<p>T1 sampai T3 dijawab di <a href="07-aturan-bisnis.html#dokumen">BR-09 sampai BR-21</a>, dan T4 di bagian 5.</p>
+<h3 id="d-riwayat">8. Riwayat dan persetujuan</h3>
+<div class="scroll"><table>
+<tr><th>Versi</th><th>Kapan</th><th>Perubahannya</th></tr>
+<tr><td>0.1</td><td>Rabu siang</td><td>Rangkaian pertama dari tujuh bagian. T4 dan C-01 nomor 14 ditandai belum selesai.</td></tr>
+<tr><td>0.2</td><td>Rabu sore</td><td>T4 dijawab dengan PIN. US-07.7 ditulis ulang, US-07.8 dan US-08.4 ditambahkan. T5 dicatat.</td></tr>
+<tr><td>1.0</td><td>Kamis pagi</td><td>Disetujui. B-01 nomor 13 diterima Pak Hendra.</td></tr>
+</table></div>
+<div class="scroll"><table>
+<tr><th>Nama</th><th>Menyetujui</th></tr>
+<tr><td>Pak Hendra</td><td>Tujuan, lingkup, dan 9,75 hari kerja</td></tr>
+<tr><td>Wulan</td><td>Alur kasir, layar, aturan miliknya, dan PIN</td></tr>
+<tr><td>Yusuf</td><td>Pembatalan, tutup kas, dan daftar buku terjual</td></tr>
+<tr><td>Raka</td><td>Semua kriterianya bisa dibuat dan dicoba, dalam waktu yang tersisa</td></tr>
+</table></div>
+<div class="quote"><b>Pak Hendra <span>Pemilik</span></b>Saya hanya membaca bagian dua, tiga, dan delapan. Katanya memang cukup itu untuk saya. Setuju versi 1.0.</div>
+</section>
+
+<section id="kuis"><h2>Kuis</h2>
+<script type="application/json">
+[
+["Ulangan pelajaran 7: draf spesifikasi menulis, \"Selisih besar dilaporkan kepada Pak Hendra.\" Apa perbaikan terbaik?",["Mengganti \"besar\" dengan \"sangat besar\"","Menunjuk BR-21, yang menyebut batasnya","Menyalin semua aturan tutup kas ke spesifikasi"],1,"BR-21 sudah menyebut angkanya: di atas Rp50.000 per meja per hari. Cukup ditunjuk, supaya angkanya hanya ada di satu tempat."],
+["Ulangan pelajaran 7: Wulan ingin mengubah BR-11 tentang pengembalian uang QRIS. Siapa yang harus dimintai keputusan?",["Raka, karena ia yang membuat POS","Kamu, karena kamu yang menulis dokumennya","Yusuf, karena ia pemilik aturannya"],2,"Aturan diubah oleh pemiliknya. Analis menyiapkan akibat perubahannya, lalu mencatat keputusannya."],
+["Ulangan pelajaran 8: sebuah wireframe hanya menggambar layar saat semuanya lancar. Keadaan apa yang masih harus ada?",["Kosong, memuat, dan gagal","Pagi, siang, dan malam","Warna terang dan gelap"],0,"Empat keadaan layar adalah kosong, memuat, gagal, dan berhasil. Tanpa itu, pesan gagalnya dikarang saat membuat kode."],
+["Ulangan pelajaran 8: Raka melihat kotak abu-abu di W-01 dan bertanya apakah tombolnya memang abu-abu. Apa jawabanmu?",["Ya, semua yang digambar harus diikuti persis","Warnanya belum diputuskan. Yang disepakati adalah isi, letak, dan perilakunya.","Warnanya harus disetujui Yusuf"],1,"Wireframe sengaja menunda tampilan akhir, supaya pembahasannya tentang urutan kerja."],
+["Ulangan pelajaran 9: mana yang paling tepat sebagai kriteria US-07.7?",["PIN harus aman","Hanya orang yang berhak bisa menyetujui","PIN bukan milik penyetuju yang dipilih: layar menulis bahwa PIN tidak cocok, dan hasilnya tetap belum disetujui"],2,"Orang lain bisa mencobanya dan melihat hasilnya. Dua pilihan lain belum menyebut apa yang terlihat."],
+["Ulangan pelajaran 9: mengapa US-07 belum boleh dikerjakan sebelum T4 dijawab?",["Jawabannya bisa membuat pekerjaannya diulang","Wulan sedang libur","Setiap story harus menunggu spesifikasi 1.0"],0,"Definition of Ready menahan pertanyaan yang mengubah pekerjaan. Story lain yang sudah siap tetap dikerjakan."],
+["Yusuf menulis, \"Uangnya ditahan dulu ya, tunggu tercatat.\" Apa yang paling kurang dari kalimat itu?",["Salam pembuka","Keadaan saat kalimat itu berlaku, yaitu jika pembatalan gagal dicatat","Alasan teknis mengapa POS bisa gagal"],1,"Tanpa keadaannya, Raka mengira berlaku untuk semua pembatalan. Wulan mengira uangnya ditahan sampai tutup kas."],
+["Kamu menemukan keputusan penting di grup chat. Apa langkah terbaik?",["Menyematkan pesannya supaya tidak hilang","Mengambil gambar layarnya, lalu menempelkannya di spesifikasi","Menulisnya di dokumen asalnya hari itu juga, lalu membalas chat dengan tautannya"],2,"Keputusan punya satu tempat resmi. Chat dipakai untuk memberi kabar bahwa tempat itu sudah diperbarui."],
+["Di kantor baru, atasanmu meminta FSD. Apa langkah pertama yang paling berguna?",["Meminta contoh FSD yang dianggap bagus, lalu bertanya siapa pembaca dan penyetujunya","Mengunduh template FSD dari internet dan mengisi semua judulnya","Menjelaskan bahwa nama yang benar adalah SRS"],0,"Isi FSD berbeda di tiap perusahaan. Contoh dan pembacanya memberi tahu apa yang diharapkan di tempat itu."],
+["Sebuah dokumen berisi nama tabel, susunan server, dan cara memanggil API. Dokumen ini paling dekat dengan apa?",["BRD","TSD","PRD"],1,"TSD menjelaskan bagaimana developer membuatnya. BRD menjelaskan mengapa, dan PRD menjelaskan apa yang dibuat untuk siapa."],
+["Draf spesifikasi menulis: \"Harga dihitung dengan diskon 20%, dibulatkan ke bawah ke Rp500.\" Apa risikonya?",["Kalimatnya terlalu pendek","Angkanya tidak boleh ada di dokumen mana pun","Saat aturannya berubah, salinan ini bisa tertinggal"],2,"Tempat resminya BR-01 sampai BR-04. Spesifikasi cukup menulis \"harga diskon\" dan menunjuk nomornya."],
+["Sebuah baris berbunyi, \"Lihat BR-15, UC-03 langkah 3, dan L5 bagian 8.\" Apa kritik terbaik?",["Topiknya tidak terlihat. Tambahkan nama singkat, misalnya \"Setujui tutup kas\".","Nomornya terlalu banyak, jadi hapus semuanya","Isi ketiganya harus disalin ke baris itu"],0,"Nama membantu pembaca, nomor menunjuk isinya. Keduanya dibutuhkan."],
+["US-09 punya kriteria, tetapi kamu tidak menemukan alasannya saat baru melihat C-01. Apa yang dilakukan?",["Langsung menghapus US-09","Mengarang satu kebutuhan baru di C-01","Menelusuri dokumen lain. Asalnya ada di P-01 langkah 9 lewat B-01 nomor 5."],2,"Pelacakan bisa melewati beberapa dokumen. Hapus atau pertanyakan hanya jika asalnya memang tidak ada di mana pun."],
+["\"POS menolak pembatalan dan memberi tahu Yusuf.\" Mengapa kalimat ini perlu dipecah?",["Ada dua hasil, dan yang kedua ternyata dikerjakan kasir, bukan POS","Kalimat kebutuhan tidak boleh menyebut nama orang","Pembatalan seharusnya tidak pernah ditolak"],0,"Setelah dipecah, setiap bagian bisa diperiksa. Kesalahan pelakunya baru terlihat saat itu."],
+["Mana kalimat kebutuhan yang paling jelas?",["Data tersebut dikunci setelah disetujui","Setelah tutup kas disetujui, POS harus menolak perubahan pada hasil tutup kas meja itu","Sistem sebaiknya mengamankan data jika perlu"],1,"Kejadian, pelaku, hasil, dan bendanya disebut. \"Tersebut\" dan \"jika perlu\" membuat pembaca menebak."],
+["Dalam tinjauan, kasir bertanya di mana tombol cetak struk. Spesifikasinya hanya memuat yang dibuat. Apa yang kurang?",["Gambar printernya","Kriteria untuk struk","Bagian di luar lingkup, yang menyebut struk ditunda beserta gantinya"],2,"B-01 nomor 8 sudah memutuskannya. Jika tidak ditunjuk, pembaca mengisi sendiri ruang kosongnya."],
+["\"Ke-300 judul sudah punya harga sebelum buka.\" Belum ada yang memeriksanya. Bagaimana menulisnya?",["Sebagai asumsi, dengan nama pemeriksa, tanggal, dan akibatnya jika salah","Sebagai fakta, karena kemungkinan besar benar","Tidak usah ditulis sampai pasti"],0,"Pekerjaan bisa jalan terus, tetapi semua orang tahu bahwa hal itu belum dibuktikan."],
+["Lihat bagian 7 di Dokumen. Mengapa SP-01 tetap bisa disetujui walaupun T5 terbuka?",["Karena pertanyaan terbuka tidak penting","Karena T5 tidak menghalangi yang sedang dibuat, dan punya penjawab serta tenggat","Karena Pak Hendra tidak membacanya"],1,"Bandingkan dengan T4, yang menghalangi US-07. T5 menyangkut cara kerja kasir, dan dijawab saat satu hari dicoba penuh."],
+["Pengganti hari itu mencoba mengubah harga label dengan PIN miliknya. Apa yang harus terjadi?",["Diterima, karena pengganti boleh melakukan semua pekerjaan Wulan","Diterima, lalu Wulan diberi tahu","Ditolak, karena BR-07 hanya menyebut Wulan"],2,"BR-15 memberi pengganti izin menyetujui tutup kas, bukan mengubah harga. Satu izin tidak otomatis membawa izin lain."],
+["Saat tutup kas, PIN Wulan terlupa dan Raka tidak bisa dihubungi. Apa yang berlaku?",["Hasilnya tetap belum disetujui, dan BR-18 diikuti","Kasir menyetujui dengan PIN kasir","Wulan memilih nama pengganti, lalu menebak PIN-nya"],0,"UC-03 cabang 3b menunjuk BR-18. Jalur gagalnya memakai aturan yang sudah ada."],
+["Raka bertanya, \"PIN-nya berapa angka?\" Wulan tidak keberatan dengan pilihan mana pun. Apa yang dilakukan?",["Menunda persetujuan sampai ada rapat","Menyerahkannya kepada Raka","Menulis sepuluh pilihan di spesifikasi"],1,"Tidak ada yang dirugikan atau terkejut oleh pilihannya. Yang harus pasti adalah PIN siapa yang diterima."],
+["Spesifikasi dikirim lewat chat dengan nama \"final revisi 2 BARU\". Besoknya ada berkas lain dengan nama serupa. Perbaikan mana yang paling tepat?",["Menambah tanggal di setiap nama berkas","Meminta semua orang menghapus berkas lama","Satu tautan tetap, nomor versi, dan riwayat perubahan"],2,"Dengan satu tautan, tidak ada salinan untuk dibandingkan. Versi dan riwayat menjelaskan isinya."],
+["Kamu mengirim draf, dan semua orang menjawab \"aman\" dalam dua menit. Apa langkah berikutnya?",["Menjalankan satu kejadian nyata bersama mereka, dan meminta setiap orang menunjuk nomor yang diikuti","Menandainya versi 1.0","Mengirim draf yang lebih tebal"],0,"Yang hilang sulit terlihat saat membaca cepat. Temuan US-07.8 dan US-08.4 muncul dari kejadian seperti itu."],
+["Sisa pekerjaan 6,75 hari, dan waktunya 8 hari kerja. Seseorang meminta fitur baru sebesar 1 hari, \"karena masih muat\". Apa tanggapan terbaik?",["Setuju, karena masih tersisa seperempat hari","Menjelaskan bahwa 1,25 hari itu untuk uji terima dan perbaikannya, lalu membawa permintaannya kepada Pak Hendra","Menghapus uji terima supaya lebih longgar"],1,"Hitungannya muat, tetapi pengujiannya hampir hilang. Perubahan lingkup diputuskan pemiliknya, dengan akibat yang terlihat."],
+["Lihat potongan ini: \"Tutup kas (UC-03, L4, L5). Selesai jika US-06, US-07.\" Apa yang hilang dibandingkan SP-01?",["Nama developer","Aturannya, BR-15 sampai BR-21","Ukuran layar laptop"],1,"Tanpa menunjuk aturannya, pembaca tahu langkah dan layarnya, tetapi tidak tahu siapa yang boleh menyetujui dan apa batasnya."]
+]
+</script>
+</section>
+
+<section id="sumber"><h2>Sumber dan lanjutan</h2>
+<ul>
+<li><a href="https://www.atlassian.com/agile/product-management/requirements">Atlassian, Product requirements</a> (bahasa Inggris). Mulai dari sini: susunan satu halaman yang menautkan bagian lain, termasuk asumsi, pertanyaan, dan yang tidak dikerjakan. Atlassian menjual alat dokumen, jadi ada promosi di halamannya.</li>
+<li><a href="https://alistairmavin.com/ears/">Alistair Mavin, EARS</a> (bahasa Inggris). Pola kalimat kebutuhan dari pembuatnya, dengan contoh pendek.</li>
+<li><a href="https://www.nasa.gov/reference/appendix-c-how-to-write-a-good-requirement/">NASA, How to Write a Good Requirement</a> (bahasa Inggris). Daftar periksa yang panjang. Mulai dari bagian Clarity, Completeness, Consistency, dan Traceability.</li>
+<li><a href="https://hub.ireb.org/media/pages/resources/cpre-foundation-level-syllabus/9c084b1cfd-1787039954/cpre_foundationlevel_syllabus_en_v.3.3.0.pdf">IREB, CPRE Foundation Level Syllabus</a> (bahasa Inggris, PDF). Bagian 3.6 tentang susunan dokumen, 3.8 tentang mutu, 6.3 tentang versi, dan 6.6 tentang pelacakan.</li>
+</ul>
+<p>Perbandingan BRD, PRD, SRS, FSD, dan TSD kami susun sendiri, karena tidak menemukan satu sumber baku yang membandingkan kelimanya. Susunan SP-01 dan pembagian daftar mutunya juga kami sesuaikan untuk cerita ini.</p>
+<p>Berikutnya, spesifikasinya sudah disetujui dan Raka sedang menyelesaikan POS. Sebelum pameran buka, Wulan harus memutuskan apakah hasilnya layak dipakai kasir. Lanjut ke <a href="../index.html#p11">Uji terima (UAT)</a>.</p>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+<nav class="pager" aria-label="Pindah pelajaran">
+<a href="09-user-story-dan-acceptance-criteria.html"><span>Sebelumnya</span>9. User story dan acceptance criteria</a>
+<a href="../index.html#p11"><span>Berikutnya</span>11. Uji terima (UAT)</a>
+</nav>
+</div>
+</article>
+</body>
+</html>
