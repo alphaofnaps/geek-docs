@@ -10,6 +10,7 @@ Aturan bertanda **[otomatis]** dijaga `just check`. Aturan lain diperiksa saat r
 - Tanpa font, skrip, gaya, atau gambar dari pihak lain. **[otomatis]** untuk aset yang dimuat halaman dan CSS.
 - Semua tautan internal relatif, karena GitHub Pages dapat menaruh situs di subfolder. **[otomatis]**
 - Tampilan dan perilaku diubah di satu tempat: `docs/assets/site.css` dan `docs/assets/site.js`. Tag `<style>` dan `<script>` tidak ditulis di halaman, kecuali JSON kuis. **[otomatis]**
+- Pengecualian untuk `site.js` adalah `docs/assets/moved.js`, yang hanya dimuat halaman pengarah di alamat lama. Skrip itu membawa pembaca ke alamat baru beserta bagian yang dituju, misalnya `#k-ttl`, dan halaman pengarah tidak memerlukan `site.js`. **[otomatis]**
 - Pilih cara paling sederhana yang cukup. Jangan menambah pilihan atau lapisan untuk kebutuhan yang belum ada.
 
 ## Penamaan
