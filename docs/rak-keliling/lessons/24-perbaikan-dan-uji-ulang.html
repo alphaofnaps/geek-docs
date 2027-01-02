@@ -1,0 +1,1116 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>24. Perbaikan dan uji ulang: membetulkan tanpa merusak yang sudah benar</title>
+<link rel="stylesheet" href="../../assets/site.css">
+<script src="../../assets/site.js"></script>
+</head>
+<body>
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Babak 4: Krisis · Pelajaran 24</div>
+<h1>Perbaikan dan uji ulang: membetulkan tanpa merusak yang sudah benar</h1>
+<p class="meta">Prasyarat: <a href="11-uji-terima.html">11. Uji terima (UAT)</a>, <a href="17-status-dan-state-diagram.html">17. Status dan state diagram</a>, <a href="23-mencari-akar-masalah.html">23. Mencari akar masalah</a></p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="kasus"><h2>Kasus</h2>
+<p>Senin, 24 Agustus. Sebab keempat selisih sudah disepakati di <a href="23-mencari-akar-masalah.html#d-sebab">AM-01</a>, dan keempat usulan perbaikannya sudah masuk. Rak Keliling masih harus membayar Rp29.155.000 kepada 32 penerbit. Hanya laporan Lumbung Huruf yang masih disanggah. Laporan 31 penerbit lain sudah disetujui atau dibayar, jadi isinya <a href="17-status-dan-state-diagram.html#k-kunci">terkunci</a>.</p>
+<ul class="talk">
+<li><b>Pak Hendra</b><span>Jumlahnya sudah ketahuan. Ganti saja angka di laporannya, lalu bayar minggu ini.</span></li>
+<li><b>Yusuf</b><span>Penerbit sudah menyetujui angka yang lama, dan sebagian sudah saya transfer. Kalau angkanya saya ganti, bukti transfernya tidak cocok lagi dengan laporannya.</span></li>
+<li><b>Raka</b><span>Lalu empat usulan ini. Kalau saya pasang satu per satu, siapa yang menjamin yang satu tidak merusak yang lain?</span></li>
+</ul>
+<p>Ada dua pekerjaan. Angka yang sudah telanjur salah harus dikoreksi tanpa mengubah yang sudah disetujui. Cara kerja yang membuatnya salah juga harus diperbaiki, tanpa menimbulkan kesalahan baru. Kamu diminta membawa rencana untuk keduanya hari Jumat.</p>
+</section>
+
+<section id="pilihan"><h2>Pilihan yang tersedia</h2>
+<p>Baris hijau adalah pilihan ideal untuk kasus ini.</p>
+<div class="scroll"><table>
+<tr><th>Pilihan</th><th>Alasan dipilih</th><th>Konsekuensi</th><th>Di kasus ini</th></tr>
+<tr><td><b>Mengubah laporan lama</b></td><td>Cepat, dan hanya ada satu angka di laporan</td><td>Yang disetujui penerbit tidak ada lagi. Kesalahan hari Kamis di <a href="17-status-dan-state-diagram.html#kasus">pelajaran 17</a> terulang.</td><td>Melanggar BR-36 untuk 31 laporan sekaligus</td></tr>
+<tr><td><b>Memperbaiki angka di database</b></td><td>Semua laporan berikutnya ikut benar</td><td>Tidak ada jejak siapa mengubah apa. Cara kerjanya tetap menghasilkan angka salah yang baru.</td><td>1.500 penjualan berdiskon diubah dengan satu perintah, dan pameran berikutnya mengulanginya</td></tr>
+<tr class="ideal"><td><b>Mencatat penyesuaian dan memperbaiki keempat penyebab</b></td><td>Yang lama tetap bisa dibaca, koreksinya terlihat, dan sebabnya ditutup</td><td>Butuh beberapa minggu, dan banyak dokumen berubah bersama</td><td><b>Pilihan ideal</b>: laporannya sudah terkunci, dan keempat akarnya sudah diketahui</td></tr>
+<tr><td><b>Membuat ulang sistem</b></td><td>Semua keputusan lama ditinggalkan</td><td>Lama, mahal, dan yang sekarang sudah benar ikut dibuat dari awal</td><td>118 dari 150 laporan sudah benar. Yang perlu diubah hanya beberapa aturan dan kolom.</td></tr>
+</table></div>
+<p>Untuk memilih, tanyakan: sesudah dikoreksi, bisakah orang yang menyetujui angka lama melihat apa yang berubah dan mengapa?</p>
+</section>
+
+<section id="coba"><h2>Coba yang termurah dulu</h2>
+<p>Senin sore, sebelum ada yang diubah, kamu meminta waktu 30 menit. Keempat usulan ditaruh di meja. Lalu kalian mengambil kejadian sungguhan dari <a href="23-mencari-akar-masalah.html#d-garis">garis waktu AM-01</a>, dan berjalan langkah demi langkah menurut usulannya.</p>
+<div class="scroll"><table>
+<tr><th>Usulan pertama</th><th>Kejadian yang dijalankan</th><th>Yang terlihat</th></tr>
+<tr><td><b>Kamu:</b> Yusuf memastikan semua penjualan sudah masuk, dengan membuka daftarnya di server</td><td>Laptop 12 dikemas dengan 36 transaksi di dalamnya</td><td>Lolos. Server tidak tahu bahwa 36 transaksi itu ada, jadi daftarnya terlihat lengkap.</td></tr>
+<tr><td><b>Yusuf:</b> "Belum terjelaskan" diganti menjadi "Hilang", dan dibayar</td><td>Laporan Lumbung Huruf dibuat 26 Juli</td><td>135 buku tertulis hilang. Padahal 90 di antaranya terjual, dan bisa dibayar lagi saat datanya masuk.</td></tr>
+<tr><td><b>Wulan:</b> penerbit dikabari kalau kirimannya kurang</td><td>Kiriman Lumbung Huruf, 25 Mei</td><td>Siapa yang mengabari, kepada siapa, dan kapan? Di meja itu ada tiga jawaban.</td></tr>
+<tr><td><b>Raka:</b> nilai awal yang disetujui menjadi 0, lalu Yusuf mengisinya</td><td>Satu buku berlabel Rp100.000, diskon resmi 20%</td><td>Jika terlewat diisi, haknya Rp70.000, bukan Rp56.000. Sekarang Rak Keliling yang kelebihan bayar.</td></tr>
+</table></div>
+<p>Keempatnya masuk akal saat dibaca sendiri, dan keempatnya perlu diubah. Untuk perubahan kecil di satu dokumen, percobaan seperti ini sering sudah cukup. Di sini belum. Kalian belum tahu dokumen apa saja yang ikut berubah, dan kejadian yang dicoba hanya empat.</p>
+<p class="note"><b>Angka di halaman ini</b>: jumlah buku dan uang diambil dari <a href="22-menelusuri-selisih-dengan-sql.html#coba-sendiri">file data fiktif pelajaran 22</a>. Lama pekerjaan, hasil uji, dan kejadian sesudah 10 Agustus adalah estimasi cerita.</p>
+</section>
+
+<section id="konsep"><h2>Konsep: memperbaiki dan membuktikannya</h2>
+<p>Perbaikan belum selesai saat yang salah menjadi benar. Ia selesai saat <b>yang salah sudah benar, dan yang tadinya benar tetap benar</b>. Seperti mengganti pipa yang bocor: sesudah bocornya berhenti, kamu juga membuka keran lain di rumah itu untuk memastikan airnya masih mengalir.</p>
+
+<h3 id="k-cara">Cara melakukannya: dari sebab sampai dipantau</h3>
+<ol>
+<li><b>Pisahkan</b> perbaikan data dari perbaikan sistem.</li>
+<li><b>Pilih jalan koreksi</b> menurut status setiap laporan.</li>
+<li><b>Hitung koreksinya</b>, lalu cocokkan totalnya dari arah lain.</li>
+<li><b>Telusuri dokumen yang terdampak</b>, dan ubah semuanya bersama.</li>
+<li><b>Periksa apakah perbaikannya cocok satu sama lain.</b></li>
+<li><b>Uji ulang</b> yang dulu gagal, dan <b>uji regresi</b> yang harus tetap sama.</li>
+<li><b>Minta persetujuan</b> dari yang uang dan pekerjaannya terkena.</li>
+<li><b>Rilis</b> dengan jalan mundur yang sudah disiapkan.</li>
+<li><b>Pantau</b> sampai satu putaran penuh selesai.</li>
+</ol>
+<div class="scroll"><table>
+<tr><th>Waktu</th><th>Yang dikerjakan</th></tr>
+<tr><td>24-25 Agustus</td><td>Mencoba usulan di meja, lalu menghitung koreksinya</td></tr>
+<tr><td>26-27 Agustus</td><td>Menelusuri dan mengubah dokumen</td></tr>
+<tr><td>Jumat 28 Agustus</td><td>Perubahannya diputuskan, dan koreksinya dikirim kepada penerbit</td></tr>
+<tr><td>31 Agustus-11 September</td><td>Raka mengerjakan perubahannya, 10 hari kerja</td></tr>
+<tr><td>14-16 September</td><td>Uji ulang dan uji regresi</td></tr>
+<tr><td>Kamis 17 September</td><td>Keputusan dan rilis</td></tr>
+</table></div>
+<p>Perhatikan bahwa koreksi uangnya tidak menunggu sistemnya selesai. Penerbit sudah menunggu sejak Juli.</p>
+
+<h3 id="k-dua">Perbaikan data dan perbaikan sistem</h3>
+<p>Keduanya sering disebut "perbaikan", padahal menjawab pertanyaan yang berbeda:</p>
+<div class="scroll"><table>
+<tr><th></th><th>Perbaikan data</th><th>Perbaikan sistem</th></tr>
+<tr><td><b>Pertanyaannya</b></td><td>Bagaimana membetulkan yang sudah terjadi?</td><td>Bagaimana supaya tidak terjadi lagi?</td></tr>
+<tr><td><b>Di kasus ini</b></td><td>32 penerbit mendapat koreksi, Rp29.155.000</td><td>Aturan, formulir, langkah kerja, dan kolom yang membuka keempat penyebab diubah</td></tr>
+<tr><td><b>Jika hanya ini</b></td><td>Pameran berikutnya salah lagi</td><td>Yang sudah dirugikan tetap rugi</td></tr>
+<tr><td><b>Selesai jika</b></td><td>Setiap penerbit menyetujui dan menerima jumlahnya</td><td>Kejadian yang sama diulang, dan hasilnya benar</td></tr>
+</table></div>
+<p>Di <a href="23-mencari-akar-masalah.html#k-tindakan">AM-01</a> keduanya sudah dipisah dengan nama perbaikan dan pencegahan. Jangan mencampurnya dalam satu langkah. Jika hak penerbit diubah bersamaan dengan rumus barunya, lalu hasilnya aneh, kamu tidak tahu mana yang keliru.</p>
+
+<h3 id="k-jalan">Versi baru atau penyesuaian? Lihat statusnya</h3>
+<p><b>Penyesuaian</b> sudah kamu kenal dari pelajaran 17: catatan koreksi yang menunjuk laporan terkunci, tanpa mengubahnya. Namun tidak semua laporan memerlukannya. <a href="17-status-dan-state-diagram.html#d-pindah">ST-01</a> yang menentukan jalannya:</p>
+<div class="scroll"><table>
+<tr><th>Status laporan</th><th>Jalan koreksinya</th><th>Di kasus ini</th></tr>
+<tr><td><b>Draf</b></td><td>Ubah langsung. Belum ada yang menerimanya.</td><td>Tidak ada</td></tr>
+<tr><td><b>Terkirim</b></td><td>Jangan diubah. Kabari penerbitnya, supaya ia bisa menyanggah. Jika ternyata sudah disetujui, tulis penyesuaian.</td><td>Tidak ada</td></tr>
+<tr><td><b>Disanggah</b></td><td><b>Revisi.</b> Laporan kembali menjadi Draf dengan versi baru, lalu dikirim lagi (ST-01 nomor 3 dan 1)</td><td>Lumbung Huruf: versi 2, tambahan Rp9.996.000</td></tr>
+<tr><td><b>Disetujui atau Dibayar</b></td><td><b>Penyesuaian</b> baru yang menunjuk laporan itu (BR-36)</td><td>31 penerbit: Rp19.159.000</td></tr>
+</table></div>
+<p>Jumlahnya 9.996.000 + 19.159.000 = <b>Rp29.155.000</b>, sama dengan AM-01.</p>
+<p>Mengapa Lumbung Huruf tidak memakai penyesuaian juga, supaya seragam? Penyesuaian menempel pada angka yang sudah disetujui, dan angka itu belum ada. Jika versi 1 disetujui dulu lalu dikoreksi, Bu Marlina diminta menyetujui laporan yang ia tahu salah.</p>
+<p>Perhatikan juga uang yang keluar. Laporan Lumbung Huruf belum pernah dibayar, jadi sesudah versi 2 disetujui, yang ditransfer seluruh haknya, <b>Rp644.742.000</b>. Rp9.996.000 hanyalah tambahannya dibanding versi 1. Untuk 31 penerbit lain, yang ditransfer hanya penyesuaiannya.</p>
+<p>Di sistem tagihan sungguhan, catatan koreksi juga punya dokumen sendiri. Di Stripe, misalnya, <i>credit note</i> mengurangi jumlah tagihan yang sudah final tanpa menggantikan tagihannya.</p>
+
+<h3 id="k-tangan">Menghitung satu penyesuaian dengan tangan</h3>
+<p>Selasa pagi kalian memilih Penerbit 141. Laporannya nomor 117, disetujui 3 Agustus dan dibayar 6 Agustus, sebesar Rp25.190.200. Baris "Belum terjelaskan"-nya berisi 16. Query ini memecah ke-16 buku itu menurut yang sekarang diketahui: terjual di laptop yang terlambat, atau hilang.</p>
+<pre>WITH jual AS (
+  SELECT p.label_id,
+    COUNT(*) AS buku
+  FROM penjualan AS p
+  JOIN transaksi AS t
+    ON t.id = p.transaksi_id
+  WHERE t.status = 'selesai'
+    AND t.waktu_diterima
+      &gt;= '2105-07-27'
+  GROUP BY p.label_id
+)
+SELECT l.judul_id AS judul,
+  j.harga_label AS harga,
+  r.belum_terjelaskan
+    AS baris_6,
+  COALESCE(jual.buku, 0)
+    AS terlambat,
+  r.belum_terjelaskan
+    - COALESCE(jual.buku, 0)
+    AS hilang,
+  r.belum_terjelaskan
+    * j.harga_label
+    * 80 / 100 * 70 / 100
+    AS uang
+FROM laporan_rinci AS r
+JOIN label AS l
+  ON l.id = r.label_id
+JOIN judul AS j
+  ON j.id = l.judul_id
+LEFT JOIN jual
+  ON jual.label_id = l.id
+WHERE r.laporan_id = 117
+  AND r.belum_terjelaskan &gt; 0
+ORDER BY l.judul_id;</pre>
+<p class="meta">Hasil: 12 baris</p>
+<div class="scroll"><table>
+<tr><th>judul</th><th>harga</th><th>baris_6</th><th>terlambat</th><th>hilang</th><th>uang</th></tr>
+<tr><td>14153</td><td>170000</td><td>1</td><td>0</td><td>1</td><td>95200</td></tr>
+<tr><td>14170</td><td>90000</td><td>1</td><td>1</td><td>0</td><td>50400</td></tr>
+<tr><td>14174</td><td>102500</td><td>1</td><td>0</td><td>1</td><td>57400</td></tr>
+<tr><td>14181</td><td>127500</td><td>2</td><td>2</td><td>0</td><td>142800</td></tr>
+<tr><td>14184</td><td>32500</td><td>2</td><td>2</td><td>0</td><td>36400</td></tr>
+<tr><td>14189</td><td>80000</td><td>1</td><td>1</td><td>0</td><td>44800</td></tr>
+<tr><td>14211</td><td>157500</td><td>1</td><td>1</td><td>0</td><td>88200</td></tr>
+<tr><td>14219</td><td>42500</td><td>2</td><td>0</td><td>2</td><td>47600</td></tr>
+<tr><td>14220</td><td>45000</td><td>1</td><td>0</td><td>1</td><td>25200</td></tr>
+<tr><td>14221</td><td>97500</td><td>1</td><td>0</td><td>1</td><td>54600</td></tr>
+<tr><td>14228</td><td>62500</td><td>2</td><td>2</td><td>0</td><td>70000</td></tr>
+<tr><td>14229</td><td>37500</td><td>1</td><td>1</td><td>0</td><td>21000</td></tr>
+</table></div>
+<p>Kolom <code>terlambat</code> berjumlah 10 dan <code>hilang</code> berjumlah 6, jadi 16 buku itu terjelaskan semuanya. Sekarang hitung dua baris tanpa SQL, memakai <a href="12-stakeholder-dan-kebutuhan-yang-bertentangan.html#d-aturan">BR-24</a>: diskon disetujui 20%, komisi 30%.</p>
+<div class="scroll"><table>
+<tr><th>Judul</th><th>Hitungan</th><th>Hak</th></tr>
+<tr><td>14181, 2 buku terjual</td><td>127.500 x 80% = 102.000<br>102.000 x 70% = 71.400<br>71.400 x 2</td><td>Rp142.800</td></tr>
+<tr><td>14153, 1 buku hilang</td><td>170.000 x 80% = 136.000<br>136.000 x 70%</td><td>Rp95.200</td></tr>
+</table></div>
+<p>Keduanya sama dengan hasil query. Buku yang hilang dihitung seperti terjual, menurut BR-31. Sesudah kesepuluh judul lain dihitung dengan cara yang sama:</p>
+<div class="scroll"><table>
+<tr><th>Laporan nomor 117</th><th>Buku</th><th>Hak penerbit</th></tr>
+<tr><td>Laporan yang dibayar, <b>tidak berubah</b></td><td>-</td><td>Rp25.190.200</td></tr>
+<tr><td>Penyesuaian: terjual, datanya masuk terlambat</td><td>+10</td><td>+Rp453.600</td></tr>
+<tr><td>Penyesuaian: hilang di pameran</td><td>+6</td><td>+Rp280.000</td></tr>
+<tr><td><b>Masih harus dibayar</b></td><td></td><td><b>Rp733.600</b></td></tr>
+<tr><td>Hak seluruhnya</td><td></td><td>Rp25.923.800</td></tr>
+</table></div>
+<div class="quote"><b>Yusuf <span>Keuangan</span></b>Ini bisa saya jelaskan. Transfer tanggal 6 tetap cocok dengan laporannya, dan transfer berikutnya cocok dengan penyesuaiannya.</div>
+
+<h3 id="k-total">Cocokkan totalnya dari arah lain</h3>
+<p>Satu penerbit sudah benar. Apakah semuanya benar? AM-01 menjumlahkan <b>per penyebab</b>. Jika kamu menjalankan query yang sama lagi, kesalahannya juga akan terulang. Jadi mulailah dari tempat lain: dari laporan yang terkunci itu sendiri. Berapa hak untuk semua buku yang dulu tertulis "Belum terjelaskan"?</p>
+<pre>SELECT
+  SUM(r.belum_terjelaskan)
+    AS buku,
+  SUM(r.belum_terjelaskan
+    * j.harga_label
+    * 80 / 100 * 70 / 100)
+    AS uang
+FROM laporan_rinci AS r
+JOIN label AS l
+  ON l.id = r.label_id
+JOIN judul AS j
+  ON j.id = l.judul_id;</pre>
+<p class="meta">Hasil: 1 baris</p>
+<div class="scroll"><table>
+<tr><th>buku</th><th>uang</th></tr>
+<tr><td>425</td><td>20230000</td></tr>
+</table></div>
+<p>425 buku, Rp20.230.000, dari 150 laporan. Ini menutup penyebab 1 dan 2 sekaligus. Yang belum termasuk hanya diskon, yang tidak mengubah jumlah buku:</p>
+<div class="scroll"><table>
+<tr><th>Dari laporan</th><th>Jumlah</th></tr>
+<tr><td>Hak untuk 425 buku yang belum terjelaskan</td><td>Rp20.230.000</td></tr>
+<tr><td>Diskon melebihi persetujuan: 3.570.000 + 5.355.000</td><td>Rp8.925.000</td></tr>
+<tr><td><b>Jumlah</b></td><td><b>Rp29.155.000</b></td></tr>
+</table></div>
+<p>Dua jalan yang berbeda bertemu di angka yang sama. Nanti, <a href="#k-banding">hitungan ketiga</a> dengan aturan baru juga harus sampai ke sini.</p>
+
+<h3 id="k-tempat">Tempat penyesuaian di data</h3>
+<p>Aturan tentang penyesuaian sudah ada sejak tahun ke-2, tetapi <a href="17-status-dan-state-diagram.html#d-md01">MD-01</a> tidak punya tempat untuk menulisnya. Raka membawa tiga cara:</p>
+<div class="scroll"><table>
+<tr><th>Cara</th><th>Yang ditambah</th><th>Akibatnya</th></tr>
+<tr><td>Kolom <code>koreksi</code> di <code>laporan</code></td><td>Satu kolom</td><td>Mengisi kolom itu berarti mengubah laporan yang terkunci. Hanya muat satu koreksi, tanpa rincian judul.</td></tr>
+<tr><td>Penyesuaian ditulis sebagai baris baru di <code>laporan</code></td><td>Satu kolom penunjuk</td><td>Satu baris di <code>laporan</code> tidak lagi berarti satu laporan. Semua query lama yang menjumlahkan laporan harus diperiksa.</td></tr>
+<tr class="ideal"><td><b>Tabel <code>penyesuaian</code> dan rinciannya</b></td><td>Dua tabel kecil</td><td>Tabel lama dan query lama tidak berubah. Satu laporan boleh punya lebih dari satu penyesuaian.</td></tr>
+</table></div>
+<p>Cara kedua tampak paling kecil. Tetapi ukuran perubahan bukan jumlah kolomnya, melainkan <b>berapa banyak yang artinya ikut berubah</b>. Di pelajaran 22, <code>WHERE laporan_id = (SELECT id FROM laporan WHERE penerbit_id = 6)</code> menganggap setiap penerbit punya satu baris. Dengan dua baris, SQLite akan <a href="22-menelusuri-selisih-dengan-sql.html#k-subquery">diam-diam memakai baris pertama</a>.</p>
+<p>Setiap baris rincian menunjuk satu label dan <b>satu baris laporan yang dikoreksi</b>, misalnya baris Terjual. Jumlahnya boleh minus. Bentuk lengkapnya ada di <a href="#d-md01">MD-01 versi 1.5</a>.</p>
+
+<h3 id="k-dampak">Menelusuri dokumen yang terdampak</h3>
+<p>Caranya sudah kamu kenal: satu <a href="21-prioritas-dan-perubahan-kebutuhan.html#k-permintaan">permintaan perubahan</a>, lalu <a href="21-prioritas-dan-perubahan-kebutuhan.html#k-dampak">analisis dampak</a> di lima tempat. Bedanya, kali ini titik awalnya bukan keinginan baru, tetapi dokumen asal setiap akar:</p>
+<div class="scroll"><table>
+<tr><th>Akar</th><th>Mulai dari</th><th>Ikut berubah, karena menunjuk ke sana</th></tr>
+<tr><td><b>A, B.</b> Kelengkapan data</td><td>SD-02, ST-01</td><td>BR-33, tutup kas di UC-03 dan L5, perjanjian pasal 14, masa berlaku kunci API-01</td></tr>
+<tr><td><b>C.</b> Buku hilang</td><td>LP-01</td><td><code>laporan_rinci</code>, syarat kirim di ST-01</td></tr>
+<tr><td><b>D.</b> Kiriman kurang</td><td>P-02A</td><td>P-02, <code>kiriman</code>, LP-01, perjanjian</td></tr>
+<tr><td><b>E.</b> Potongan Rak Keliling</td><td>MD-01</td><td>Hak akses dan jejak audit di NF-01</td></tr>
+</table></div>
+<p>Lihat API-01. Tidak seorang pun mengira kontrak API akan tersentuh. Kuncinya berlaku sampai 7 hari setelah tutup, karena waktu itu laporan pasti sudah diserahkan. Begitu laporan boleh menyusul sampai hari ke-14, <a href="20-kontrak-api.html#d-api01">alasan angka 7</a> itu hilang. Kamu menemukannya dengan mencari kata "7 hari" di semua dokumen, bukan dengan mengingat-ingat.</p>
+<p>Semuanya diubah dalam satu permintaan, <a href="#d-cr03">CR-03</a>, dan diberi versi baru pada hari yang sama. Jika aturannya sudah baru tetapi formulirnya masih lama, kalian mengulangi akar C.</p>
+
+<h3 id="k-lengkap">Akar A dan B: lengkap menurut siapa?</h3>
+<p>Kelengkapan tidak bisa diperiksa dari server, karena server tidak tahu apa yang belum diterimanya. Perlu catatan kedua yang <b>dibuat tanpa server</b>. Catatan itu sudah ada: tutup kas. Jumlahnya dihitung dari isi laptop malam itu, dicocokkan dengan uang di laci, lalu sampai kepada Yusuf sebagai lembar.</p>
+<p>Coba dulu pada kejadian Juli. Query ini membandingkan setiap lembar tutup kas dengan penjualan yang sudah diterima server, pada hari laporan dibuat dan sekarang. Tunai dan QRIS dibandingkan terpisah.</p>
+<pre>WITH masuk AS (
+  SELECT t.kasir,
+    date(t.waktu) AS tanggal,
+    t.cara_bayar,
+    SUM(CASE
+      WHEN t.waktu_diterima
+        &lt; '2105-07-27'
+      THEN p.harga_label
+        - p.diskon
+      ELSE 0
+    END) AS dulu,
+    SUM(p.harga_label
+      - p.diskon) AS kini
+  FROM penjualan AS p
+  JOIN transaksi AS t
+    ON t.id = p.transaksi_id
+  WHERE t.status = 'selesai'
+  GROUP BY t.kasir,
+    tanggal, t.cara_bayar
+), lembar AS (
+  SELECT kasir, tanggal,
+    'Tunai' AS cara_bayar,
+    tunai AS uang
+  FROM tutup_kas
+  UNION ALL
+  SELECT kasir, tanggal,
+    'QRIS', qris
+  FROM tutup_kas
+)
+SELECT
+  COUNT(DISTINCT s.kasir
+    || s.tanggal) AS lembar,
+  COUNT(DISTINCT CASE
+    WHEN s.uang
+      &lt;&gt; COALESCE(m.dulu, 0)
+    THEN s.kasir || s.tanggal
+  END) AS beda_26_juli,
+  COUNT(DISTINCT CASE
+    WHEN s.uang
+      &lt;&gt; COALESCE(m.kini, 0)
+    THEN s.kasir || s.tanggal
+  END) AS beda_kini
+FROM lembar AS s
+LEFT JOIN masuk AS m
+  ON m.kasir = s.kasir
+  AND m.tanggal = s.tanggal
+  AND m.cara_bayar
+    = s.cara_bayar;</pre>
+<p class="meta">Hasil: 1 baris</p>
+<div class="scroll"><table>
+<tr><th>lembar</th><th>beda_26_juli</th><th>beda_kini</th></tr>
+<tr><td>500</td><td>3</td><td>0</td></tr>
+</table></div>
+<p>Dari 500 lembar, 50 kasir selama 10 hari, tiga lembar berbeda pada 26 Juli. Dengan pemeriksaan ini, 150 laporan tidak akan terkirim hari itu. Sesudah datanya masuk, tidak ada lagi yang berbeda, jadi pemeriksaannya juga tidak menahan data yang sudah lengkap.</p>
+<p>Namun satu pemeriksaan di akhir belum cukup. Kalian menyusunnya berlapis:</p>
+<ol class="steps">
+<li><b>Sebelum laptop dikemas:</b> layar tutup kas menulis "Belum terkirim: 36". <span>Laptop baru boleh dikemas jika angkanya 0. Kiriman yang ditolak server ikut dihitung, karena isinya juga belum ada di server. Penanggung jawabnya Wulan (BR-47).</span></li>
+<li><b>Sebelum laporan dikirim:</b> semua lembar tutup kas cocok. <span>Penanggung jawabnya Yusuf (BR-46).</span></li>
+<li><b>Saat laporan dikirim:</b> angkanya disalin <b>sesudah</b> penjualan terakhir masuk. <span>Tanpa ini, draf yang dibuat kemarin lolos walaupun datanya baru lengkap hari ini (BR-48).</span></li>
+</ol>
+<p>Lalu pertanyaan Raka yang biasa, "Kalau tidak, bagaimana?" Tiga jawabannya:</p>
+<div class="scroll"><table>
+<tr><th>Kalau</th><th>Maka</th></tr>
+<tr><td>Yusuf menulis "Menunggu data 3 perangkat"</td><td>Tetap ditahan. Catatan tidak menggantikan angka. Yang diterima hanya koreksi yang menunjuk nomor transaksi, misalnya pembatalan menurut BR-14.</td></tr>
+<tr><td>Hari ke-7 sudah tiba, dan datanya belum lengkap</td><td>Penerbit dikabari hari itu juga. Laporannya menyusul paling lambat hari ke-14.</td></tr>
+<tr><td>Laptopnya rusak, dan datanya tidak akan pernah masuk</td><td>Di hari ke-14 laporan dibuat dengan data yang ada. Buku yang tidak ditemukan ditulis hilang, jadi penerbit tetap dibayar.</td></tr>
+</table></div>
+<p>Baris kedua mengubah janji kepada penerbit, jadi aturannya baru berlaku setelah perjanjiannya disetujui (<a href="#d-tambahan">PJ-01 tambahan 4</a>).</p>
+
+<h3 id="k-hilang">Akar C: baris hilang harus punya uang</h3>
+<p>Mengganti nama "Belum terjelaskan" menjadi "Hilang" tidak cukup, karena keduanya berbeda. Yang belum terjelaskan masih perlu dicari. Yang hilang sudah dicari, tidak ditemukan, dan menjadi tanggungan Rak Keliling. Jadi keduanya ditulis terpisah:</p>
+<div class="scroll"><table>
+<tr><th>Baris LP-01</th><th>Artinya</th><th>Hak penerbit</th></tr>
+<tr><td>6. Belum terjelaskan</td><td>Pekerjaan yang belum selesai. <b>Harus 0</b> sebelum laporan dikirim.</td><td>-</td></tr>
+<tr><td>7. Hilang, <b>BARU</b></td><td>Sudah dicari, dan dipindahkan dari baris 6</td><td>Seperti terjual (BR-31)</td></tr>
+</table></div>
+<p>Nomor 6 tidak dipakai ulang untuk arti lain, supaya laporan lama tetap bisa dibaca. Kalau baris 6 minus, artinya ada buku yang lebih, misalnya karena <a href="16-sql-untuk-mencocokkan-stok.html#k-asal">label tertukar</a>. Itu tidak bisa disebut hilang, dan harus dicari dulu.</p>
+<p>Yusuf lalu mencocokkan setiap baris dengan setiap aturan uang, sesuai tindakan 6 di AM-01. Ia menemukan satu hal lagi: 45 buku yang kurang saat tiba juga tidak terlihat di laporan. Maka ada dua baris lagi, Dikirim dan Tidak diterima baik. Andai keduanya sudah ada di bulan Juli, Bu Marlina langsung melihat dari mana selisih 45 buku itu.</p>
+
+<h3 id="k-kabar">Akar D: siapa mengabari siapa, dan kapan</h3>
+<p>Di <a href="15-activity-diagram.html#k-pengecualian">pelajaran 15</a> setiap pengecualian harus menjawab empat pertanyaan. Sekarang ada yang kelima: <b>siapa yang perlu tahu, dan siapa yang mengabarinya?</b> Untuk kiriman yang berbeda dari suratnya:</p>
+<div class="scroll"><table>
+<tr><th>Bagian</th><th>Jawabannya</th></tr>
+<tr><td>Dari, kepada</td><td>Wulan, kepada wakil penerbit yang tertulis di perjanjian</td></tr>
+<tr><td>Batas</td><td>Hari itu juga, begitu jumlah diterima baik diisi. Ini permintaan Bu Marlina.</td></tr>
+<tr><td>Isi</td><td>Judul, jumlah di surat, yang diterima baik, dan sebabnya: tidak ada, cacat, atau lebih</td></tr>
+<tr><td>Tandanya selesai</td><td>Waktu kabarnya dicatat di kiriman itu. Selama kosong, kirimannya tetap di daftar yang belum selesai.</td></tr>
+</table></div>
+<p>Satu kiriman mendapat satu kabar, walaupun beberapa judulnya berbeda. Karena itu langkahnya ditaruh di P-02, yang berjalan per kiriman, bukan di P-02A, yang berjalan per label. Gambarnya ada di <a href="#d-p02">P-02</a>.</p>
+
+<h3 id="k-potongan">Akar E: potongan Rak Keliling punya tempat sendiri</h3>
+<p>Masalahnya ada dua, dan keduanya perlu diselesaikan. Yang disetujui penerbit tidak boleh ditebak dari besarnya diskon. Potongan yang ditanggung Rak Keliling juga harus tercatat, supaya Yusuf tahu siapa yang memutuskannya.</p>
+<div class="scroll"><table>
+<tr><th>Yang dicatat</th><th>Dulu</th><th>Sekarang</th></tr>
+<tr><td>Yang disetujui penerbit</td><td>Sama dengan seluruh <code>diskon</code></td><td>Dihitung dari surat persetujuan yang berlaku untuk judul dan tanggal itu, paling banyak sebesar diskonnya (BR-50)</td></tr>
+<tr><td>Yang ditanggung Rak Keliling</td><td>Tidak ada tempatnya</td><td>Keputusannya dicatat di tabel <code>potongan_rk</code> sebelum berlaku: judul, persen, tanggal, dan pemutusnya (BR-51)</td></tr>
+</table></div>
+<p>Buku berlabel Rp100.000 dari <a href="22-menelusuri-selisih-dengan-sql.html#k-diskon">pelajaran 22</a>, yang dijual Rp70.000:</p>
+<div class="scroll"><table>
+<tr><th></th><th>Dulu</th><th>Sekarang</th></tr>
+<tr><td>Diskon seluruhnya</td><td>Rp30.000</td><td>Rp30.000</td></tr>
+<tr><td>Disetujui penerbit</td><td>Rp30.000</td><td>Rp20.000</td></tr>
+<tr><td>Ditanggung Rak Keliling</td><td>-</td><td>Rp10.000</td></tr>
+<tr><td>Hak penerbit</td><td>Rp49.000</td><td><b>Rp56.000</b></td></tr>
+</table></div>
+<p>Mengapa Rp10.000 itu tidak disimpan di kolom sendiri pada setiap penjualan? Karena bisa dihitung: diskon dikurangi yang disetujui. Menyimpannya lagi memberi dua angka yang bisa bertentangan, seperti di <a href="14-model-data.html#k-normal">normalisasi</a>. Yang <b>tidak</b> bisa dihitung adalah siapa yang memutuskannya, dan itulah yang mendapat tempat.</p>
+<p>Query ini mencobanya pada penjualan Juli:</p>
+<pre>SELECT COUNT(*) AS buku,
+  SUM(p.diskon) AS potongan,
+  SUM(p.harga_label
+    * s.persen / 100)
+    AS disetujui,
+  SUM(p.diskon - p.harga_label
+    * s.persen / 100)
+    AS rak_keliling
+FROM penjualan AS p
+JOIN transaksi AS t
+  ON t.id = p.transaksi_id
+JOIN label AS l
+  ON l.id = p.label_id
+JOIN judul AS j
+  ON j.id = l.judul_id
+JOIN persetujuan_diskon AS s
+  ON s.penerbit_id
+    = j.penerbit_id
+WHERE t.status = 'selesai'
+  AND l.asal_stok = 'titipan'
+  AND p.diskon &gt; p.harga_label
+    * s.persen / 100;</pre>
+<p class="meta">Hasil: 1 baris</p>
+<div class="scroll"><table>
+<tr><th>buku</th><th>potongan</th><th>disetujui</th><th>rak_keliling</th></tr>
+<tr><td>1500</td><td>38250000</td><td>25500000</td><td>12750000</td></tr>
+</table></div>
+<p>Rak Keliling seharusnya menanggung seluruh Rp12.750.000 itu. Laporan Juli membebankan 70% darinya, Rp8.925.000, kepada 13 penerbit. Angkanya sama dengan temuan diskon tadi.</p>
+<p>Kasir tetap mengisi potongan tambahan seperti sekarang, dan layarnya tidak berubah. Jika yang diisi kasir keliru, hak penerbit tetap benar, karena tidak lagi dihitung dari isian itu. Rak Keliling yang menanggung kelebihannya, dan Yusuf melihatnya di daftar besok paginya. Menjaga supaya kasir tidak keliru adalah pekerjaan lain, dan dibahas di <a href="../index.html#p25">Panduan pengguna dan serah terima</a>.</p>
+
+<h3 id="k-bersama">Keempatnya harus cocok satu sama lain</h3>
+<p>Ini jawaban untuk pertanyaan Raka. Pasangkan setiap perbaikan dengan yang lain, lalu tanyakan: jika keduanya berjalan, apa yang bisa salah?</p>
+<div class="scroll"><table>
+<tr><th>Pasangan</th><th>Yang bisa salah</th><th>Yang disepakati</th></tr>
+<tr><td>Data lengkap dan baris hilang</td><td>Data belum lengkap, lalu 90 penjualan ditulis hilang. Uangnya benar, sebabnya salah.</td><td>Urutannya tetap: lengkapi dulu, cari, baru tulis hilang</td></tr>
+<tr><td>Baris hilang dan penyesuaian</td><td>Datanya masuk sesudah laporan terkunci, lalu buku yang sama dibayar dua kali</td><td>Penyesuaiannya <b>memindahkan</b>: baris 7 berkurang, baris 2 bertambah, uangnya Rp0</td></tr>
+<tr><td>Kiriman kurang dan baris hilang</td><td>45 buku yang tidak pernah sampai ikut dibayar sebagai hilang</td><td>Baris 7 dihitung dari yang diterima baik. Yang kurang punya baris 9, tanpa uang.</td></tr>
+<tr><td>Data lengkap dan batas 7 hari</td><td>Yusuf mengirim laporan yang belum lengkap supaya tidak terlambat</td><td>Ada jalan resmi sampai hari ke-14, dengan kabar</td></tr>
+<tr><td>Potongan dan persetujuan lama</td><td>Penerbit yang memberi potongan sendiri tidak lagi ikut menanggung</td><td>Semua surat yang berlaku dijumlahkan, bukan hanya yang 20%</td></tr>
+</table></div>
+<p>Baris kedua mudah diuji dengan angka Juli. Andai laptop 12 tidak pernah menyala sampai hari ke-14, 27 buku Lumbung Huruf di dalamnya tertulis hilang dan dibayar Rp1.218.000. Jika datanya akhirnya masuk, penyesuaiannya:</p>
+<div class="scroll"><table>
+<tr><th>Baris laporan</th><th>Buku</th><th>Hak penerbit</th></tr>
+<tr><td>7. Hilang</td><td>-27</td><td>-Rp1.218.000</td></tr>
+<tr><td>2. Terjual</td><td>+27</td><td>+Rp1.218.000</td></tr>
+<tr><td><b>Jumlah</b></td><td>0</td><td><b>Rp0</b></td></tr>
+</table></div>
+<p>Uangnya nol karena yang hilang dihitung dengan rumus yang sama seperti yang terjual. Catatannya tetap perlu, karena sekarang diketahui bahwa bukunya tidak hilang.</p>
+
+<h3 id="k-uji">Uji ulang dan uji regresi</h3>
+<p>Sesudah perbaikan ada dua pertanyaan, dan masing-masing punya ujinya sendiri:</p>
+<div class="scroll"><table>
+<tr><th></th><th>Uji ulang</th><th>Uji regresi</th></tr>
+<tr><td><b>Nama lain</b></td><td><i>Confirmation testing</i>, <i>retest</i></td><td><i>Regression testing</i></td></tr>
+<tr><td><b>Pertanyaannya</b></td><td>Apakah yang dulu salah sekarang benar?</td><td>Apakah yang dulu benar tetap benar?</td></tr>
+<tr><td><b>Dipilih dari</b></td><td>Langkah yang dulu gagal</td><td>Bagian yang memakai hal yang sama dengan yang diubah</td></tr>
+<tr><td><b>Di kasus ini</b></td><td>Laporan yang datanya belum lengkap ditolak</td><td>118 laporan yang sudah benar menghasilkan angka yang sama</td></tr>
+</table></div>
+<p>Di <a href="11-uji-terima.html#k-putusan">pelajaran 11</a> kamu sudah melakukan keduanya tanpa menyebut namanya. Sesudah BUG-01 diperbaiki, pembatalan QRIS dicoba lagi: uji ulang. Pembatalan tunai di dekatnya juga dicoba: uji regresi.</p>
+<p>Kalian tidak mungkin mengulang semuanya. Untuk memilih regresinya, buka <a href="#d-dampak3">analisis dampak</a> dan tanyakan di setiap baris:</p>
+<ul>
+<li><b>Siapa lagi yang memakai ini?</b> <code>diskon_disetujui</code> dipakai semua penjualan titipan, bukan hanya yang 1.500 tadi.</li>
+<li><b>Keadaan sah apa yang mirip dengan yang dilarang?</b> Potongan tambahan dari penerbit sendiri terlihat seperti potongan Rak Keliling.</li>
+<li><b>Apa yang tidak boleh ikut melambat atau berhenti?</b> Kasir harus tetap bisa berjualan dan tutup kas tanpa internet.</li>
+<li><b>Aturan khusus mana yang jarang muncul?</b> Komisi 25%, pembulatan, dan Stok Internal.</li>
+</ul>
+
+<h3 id="k-data">Data uji dari kejadian Krisis</h3>
+<p>Kejadian nyata adalah data uji yang sangat baik. Jawaban salahnya sudah diketahui, jawaban benarnya sudah disepakati dengan penerbit, dan tidak ada yang bisa berkata, "Ah, itu tidak akan terjadi."</p>
+<div class="scroll"><table>
+<tr><th>Kejadian di AM-01</th><th>Menjadi data uji</th><th>Hasil yang benar</th></tr>
+<tr><td>19 Juli: 36 transaksi tertinggal di laptop 12</td><td>Laptop uji dengan 36 transaksi yang belum terkirim</td><td>"Belum terkirim: 36"</td></tr>
+<tr><td>26 Juli: laporan dibuat</td><td>Salinan database tanpa penjualan yang diterima sesudah 26 Juli</td><td>Ditolak, dengan menyebut kasir K12, K27, dan K41</td></tr>
+<tr><td>18 Juli: potongan tambahan 10%</td><td>Satu buku berlabel Rp100.000, dijual Rp70.000</td><td>Hak Rp56.000</td></tr>
+<tr><td>25 Mei: kiriman nomor 31</td><td>Tiga label: surat 142, diterima baik 136</td><td>Kabar berisi ketiga label, kurang 6</td></tr>
+</table></div>
+<p>Aturannya sama seperti di <a href="11-uji-terima.html#k-data">pelajaran 11</a>: pakai salinan, jangan database yang sedang dipakai, dan tulis hasil yang diharapkan sebelum mencoba.</p>
+<p>Kejadian nyata juga punya batas. Ia hanya memuat yang <b>pernah terjadi</b> di pameran itu. Di Jakarta tidak ada penerbit yang memberi potongan sendiri, tidak ada komisi 25%, dan tidak ada label yang tertukar. Keadaan seperti itu harus kalian tambahkan sendiri.</p>
+
+<h3 id="k-banding">Membandingkan sebelum dan sesudah</h3>
+<p>Uji regresi terkuat di kasus ini tidak memakai contoh buatan. Hitung ulang hak <b>semua</b> 150 penerbit dari awal dengan aturan baru, lalu bandingkan dengan laporan lama. Sebelum menjalankannya, tulis dugaannya: 118 penerbit tetap, 32 bertambah, dan tidak ada yang berkurang.</p>
+<p>Bagian <code>baru</code> memakai surat persetujuan, bukan isi <code>diskon_disetujui</code>. Buku rusak dan hilang dihitung bersama, karena haknya sama (BR-31).</p>
+<pre>WITH terima AS (
+  SELECT label_id,
+    SUM(diterima_baik) AS baik
+  FROM kiriman_rinci
+  GROUP BY label_id
+), jual AS (
+  SELECT p.label_id,
+    COUNT(*) AS buku,
+    SUM((p.harga_label
+      - CASE
+        WHEN p.diskon
+          &lt; p.harga_label
+            * s.persen / 100
+        THEN p.diskon
+        ELSE p.harga_label
+          * s.persen / 100
+      END)
+      * (100
+        - p.komisi_persen)
+      / 100) AS hak
+  FROM penjualan AS p
+  JOIN transaksi AS t
+    ON t.id = p.transaksi_id
+  JOIN label AS l
+    ON l.id = p.label_id
+  JOIN judul AS j
+    ON j.id = l.judul_id
+  JOIN persetujuan_diskon AS s
+    ON s.penerbit_id
+      = j.penerbit_id
+  WHERE t.status = 'selesai'
+    AND l.asal_stok
+      = 'titipan'
+  GROUP BY p.label_id
+), baru AS (
+  SELECT j.penerbit_id,
+    SUM(COALESCE(jual.hak, 0)
+      + (terima.baik
+        - COALESCE(
+          jual.buku, 0)
+        - h.sisa
+        - h.contoh_baca)
+      * j.harga_label
+        * (100 - s.persen)
+        / 100
+        * (100
+          - b.komisi_persen)
+        / 100) AS hak
+  FROM label AS l
+  JOIN judul AS j
+    ON j.id = l.judul_id
+  JOIN penerbit AS b
+    ON b.id = j.penerbit_id
+  JOIN persetujuan_diskon AS s
+    ON s.penerbit_id = b.id
+  JOIN terima
+    ON terima.label_id = l.id
+  JOIN hitung_fisik AS h
+    ON h.label_id = l.id
+  LEFT JOIN jual
+    ON jual.label_id = l.id
+  WHERE l.asal_stok
+    = 'titipan'
+  GROUP BY j.penerbit_id
+), lama AS (
+  SELECT l.penerbit_id,
+    SUM(r.hak_penerbit) AS hak
+  FROM laporan AS l
+  JOIN laporan_rinci AS r
+    ON r.laporan_id = l.id
+  GROUP BY l.penerbit_id
+)
+SELECT
+  CASE
+    WHEN baru.hak = lama.hak
+      THEN '1 tetap'
+    WHEN baru.hak &lt; lama.hak
+      THEN '2 berkurang'
+    WHEN baru.penerbit_id = 6
+      THEN '4 versi 2'
+    ELSE '3 penyesuaian'
+  END AS hasil,
+  COUNT(*) AS penerbit,
+  SUM(lama.hak) AS lama,
+  SUM(baru.hak) AS baru,
+  SUM(baru.hak - lama.hak)
+    AS tambahan
+FROM baru
+JOIN lama
+  ON lama.penerbit_id
+    = baru.penerbit_id
+GROUP BY hasil
+ORDER BY hasil;</pre>
+<p class="meta">Hasil: 3 baris</p>
+<div class="scroll"><table>
+<tr><th>hasil</th><th>penerbit</th><th>lama</th><th>baru</th><th>tambahan</th></tr>
+<tr><td>1 tetap</td><td>118</td><td>3297436800</td><td>3297436800</td><td>0</td></tr>
+<tr><td>3 penyesuaian</td><td>31</td><td>902241200</td><td>921400200</td><td>19159000</td></tr>
+<tr><td>4 versi 2</td><td>1</td><td>634746000</td><td>644742000</td><td>9996000</td></tr>
+</table></div>
+<div class="scroll"><table>
+<tr><th>Yang dilihat</th><th>Artinya</th></tr>
+<tr><td>118 penerbit, tambahan 0</td><td>Yang benar tetap benar, sampai rupiah terakhir. Jumlahnya 112 yang bersih ditambah 6 yang hanya perlu diberi tahu.</td></tr>
+<tr><td>Tidak ada baris "2 berkurang"</td><td>Tidak ada penerbit yang dirugikan perbaikan ini</td></tr>
+<tr><td>19.159.000 + 9.996.000</td><td>Rp29.155.000, untuk ketiga kalinya, dengan cara yang berbeda</td></tr>
+</table></div>
+<p>Mengapa dihitung per penerbit, bukan cukup totalnya? Total yang cocok bisa menutupi satu penerbit yang kelebihan dan satu yang kekurangan. Pilih tingkat yang dilihat orangnya: setiap penerbit hanya membaca laporannya sendiri.</p>
+
+<h3 id="k-bug">Lulus uji ulang, gagal uji regresi</h3>
+<p>Senin 14 September, kedelapan skenario uji ulang lulus. Buku Rp100.000 menghasilkan Rp56.000, tepat seperti tanda selesai yang ditulis di AM-01. Raka sudah bersiap memasangnya. Lalu Yusuf menjalankan skenario 12: judul yang penerbitnya sendiri menyetujui potongan tambahan 10%, seperti di <a href="14-model-data.html#k-developer">tahun ke-2</a>.</p>
+<div class="scroll"><table>
+<tr><th>Label Rp100.000, dijual Rp70.000</th><th>Diharapkan</th><th>Hasil nyata</th></tr>
+<tr><td>Surat 1: semua judul, 20%</td><td>Rp20.000</td><td>Rp20.000</td></tr>
+<tr><td>Surat 2: judul ini, 10%</td><td>Rp10.000</td><td>Diabaikan</td></tr>
+<tr><td>Hak penerbit</td><td>Rp49.000</td><td><b>Rp56.000</b></td></tr>
+</table></div>
+<p>Programnya hanya membaca surat pertama yang ditemukan. Hasilnya angka yang benar di skenario 5 dan salah di sini, padahal bukunya sama-sama Rp100.000. Yang membedakan adalah <b>siapa yang menyetujui</b>. Kalian mencatatnya sebagai <a href="#d-bug">BUG-04</a>.</p>
+<p>Perhitungan 150 penerbit tadi tidak menemukannya, karena di Jakarta setiap penerbit hanya punya satu surat. Itulah gunanya keadaan tambahan. Selasa Raka memperbaikinya, lalu kalian mengulang skenario 12 <b>dan</b> semua skenario lain yang memakai <code>diskon_disetujui</code>. Perbaikan atas perbaikan juga bisa merusak sesuatu.</p>
+<div class="quote"><b>Raka <span>Developer</span></b>Contoh Rp100.000 itu saya jadikan patokan, dan memang lulus. Satu contoh yang benar ternyata hanya membuktikan satu contoh.</div>
+
+<h3 id="k-setuju">Persetujuan penerbit dan keuangan</h3>
+<p>Uji membuktikan hitungannya. Ia tidak membuktikan bahwa orang yang uangnya terkena sudah setuju. Siapa menyetujui apa:</p>
+<div class="scroll"><table>
+<tr><th>Yang disetujui</th><th>Oleh</th><th>Mengapa bukan orang lain</th></tr>
+<tr><td>Jumlah setiap penyesuaian dan versi 2</td><td>Yusuf menyusun, Wulan memeriksa</td><td>Penyusun tidak memeriksa hasilnya sendiri (BR-37)</td></tr>
+<tr><td>Koreksi untuk satu penerbit</td><td>Wakil penerbit itu sendiri</td><td>Hanya ia yang berhak menyetujui laporannya (BR-37)</td></tr>
+<tr><td>Perubahan perjanjian</td><td>Pak Hendra dan setiap penerbit</td><td>PJ-01 pasal 8: tertulis, oleh kedua pihak</td></tr>
+<tr><td>Hitungan uang di sistem baru</td><td>Yusuf</td><td>Ia yang akan membayar berdasarkan angka itu</td></tr>
+<tr><td>Cara kerja kasir dan gudang</td><td>Wulan</td><td>Timnya yang menjalankannya</td></tr>
+</table></div>
+<p>Penyesuaian yang <b>mengurangi</b> hak penerbit butuh satu penjagaan lagi. Diam selama 14 hari tidak dianggap setuju, jadi harus ada jawaban tertulis. Kali ini semuanya menambah, tetapi aturannya ditulis sekarang, selagi tidak ada yang berkepentingan.</p>
+<p>Setiap penerbit hanya menerima rinciannya sendiri. Batasnya masih sama dengan <a href="22-menelusuri-selisih-dengan-sql.html#k-bagikan">pelajaran 22</a>.</p>
+
+<h3 id="k-rilis">Rencana rilis dari sisi analis</h3>
+<p><b>Rilis</b> berarti perubahannya mulai dipakai untuk pekerjaan sungguhan. Raka yang memasangnya. Bagianmu adalah memastikan orang, aturan, dan datanya siap pada saat yang sama. Empat pertanyaan yang kamu jawab:</p>
+<ul>
+<li><b>Kapan?</b> Di antara dua pameran, bukan di tengahnya. Sebagian kasir yang memakai aturan lama dan sebagian aturan baru menghasilkan satu laporan dengan dua rumus.</li>
+<li><b>Apa yang harus ada lebih dulu?</b> Misalnya surat persetujuan semua penerbit. Jika sistem barunya berjalan sebelum surat dimasukkan, semua diskon dianggap tanggungan Rak Keliling.</li>
+<li><b>Mulai berlaku untuk apa?</b> Pameran yang dibuka sesudah rilis. Laporan Jakarta tidak dihitung ulang oleh sistem.</li>
+<li><b>Siapa yang perlu tahu, dan apa yang berubah untuknya?</b></li>
+</ul>
+<p>Urutan lengkapnya ada di <a href="#d-rilis">rencana rilis</a>.</p>
+
+<h3 id="k-mundur">Jalan mundur</h3>
+<p>Raka bisa mengembalikan versi sebelumnya dalam 10 menit (<a href="18-kebutuhan-nonfungsional.html#d-nf01">NF-01 nomor 16</a>). Itu jalan mundur programnya. Dari sisi analis masih ada pertanyaan yang tidak bisa dijawab Raka: <b>sesudah mundur, orang bekerja dengan cara apa?</b></p>
+<p>Versi lama membawa kesalahan lama. Jika kalian mundur tanpa menyiapkan apa pun, setiap potongan kembali tertulis disetujui. Jadi jalan mundur untuk setiap bagian selalu berpasangan dengan cara manual, yaitu tindakan sementara seperti di <a href="23-mencari-akar-masalah.html#d-tindakan">AM-01 nomor 1</a>.</p>
+<div class="scroll"><table>
+<tr><th>Yang ditentukan sebelum rilis</th><th>Di kasus ini</th></tr>
+<tr><td><b>Tanda untuk mundur</b>, dalam angka</td><td>Ada penjualan yang tidak tercatat, atau hak satu buku berbeda dari hitungan tangan</td></tr>
+<tr><td><b>Siapa yang memutuskan</b></td><td>Wulan untuk kasir, Yusuf untuk uang. Satu orang cukup untuk berkata mundur.</td></tr>
+<tr><td><b>Cara kerja sementara</b></td><td>Lembar untuk setiap bagian, dicoba sekali sebelum rilis</td></tr>
+<tr><td><b>Nasib data yang telanjur masuk</b></td><td>Tetap disimpan. Kolom dan tabel baru tidak dihapus, hanya tidak dipakai.</td></tr>
+<tr><td><b>Sampai kapan boleh mundur</b></td><td>Sampai laporan pertama dengan formulir baru dikirim</td></tr>
+</table></div>
+<p>Baris terakhir sering terlupa. Begitu seorang penerbit menerima laporan baru, kalian tidak bisa berpura-pura laporan itu tidak ada. Sesudahnya, jalannya bukan mundur, tetapi maju: revisi atau penyesuaian.</p>
+
+<h3 id="k-pantau">Memantau sesudah rilis</h3>
+<p>Uji dilakukan di salinan, oleh orang yang sudah tahu apa yang dicari. Pemantauan menjawab apakah hal yang sama terjadi di pekerjaan sungguhan. Tulis lebih dulu <b>apa yang dilihat, kapan, oleh siapa, dan angka berapa yang membuat kalian bertindak</b>.</p>
+<p>Jangan memakai "tidak ada yang mengeluh" sebagai ukuran. Di bulan Juli, 31 penerbit dibayar kurang tanpa satu pun mengeluh. Ukuran yang baik mencari masalahnya sendiri, misalnya "lembar tutup kas yang tidak cocok: 0".</p>
+<p>Pantau juga hal yang seharusnya tidak berubah. Jika satu transaksi sekarang butuh 150 detik, perbaikannya membuat antrean. Pemantauan selesai sesudah satu putaran penuh, dari hari pertama pameran sampai semua laporannya dibayar. Daftarnya ada di <a href="#d-pantau">rencana pemantauan</a>.</p>
+
+<h3 id="k-periksa">Memeriksa sebelum dinyatakan selesai</h3>
+<ol>
+<li>Setiap akar di AM-01 punya perubahan, dan setiap perubahan menunjuk akarnya.</li>
+<li>Laporan yang terkunci tidak berubah satu angka pun.</li>
+<li>Jumlah koreksi cocok dari dua arah, dan satu contoh dihitung dengan tangan.</li>
+<li>Semua dokumen yang terdampak punya versi baru, dengan tanggal yang sama.</li>
+<li>Setiap pasangan perbaikan sudah ditanyakan: jika keduanya berjalan, apa yang bisa salah?</li>
+<li>Yang harus tetap sama sudah diuji, termasuk keadaan yang tidak ada di kejadian nyatanya.</li>
+<li>Yang uangnya terkena sudah menyetujui, tertulis.</li>
+<li>Jalan mundur punya tanda, pemutus, cara kerja sementara, dan batas waktu.</li>
+<li>Pemantauan punya angka, nama, dan tanggal selesai.</li>
+</ol>
+
+<h3 id="k-lanjut">Dipakai untuk apa sesudahnya</h3>
+<div class="scroll"><table>
+<tr><th>Hasil</th><th>Dipakai oleh</th><th>Untuk</th></tr>
+<tr><td>Dokumen versi baru dan CR-03</td><td>Raka</td><td>Mengerjakan dan merawat perubahannya</td></tr>
+<tr><td>UT-02, terutama regresinya</td><td>Penguji berikutnya</td><td>Dijalankan lagi setiap kali hitungan hak atau laporan berubah</td></tr>
+<tr><td>Daftar yang berubah untuk kasir, gudang, dan Yusuf</td><td>Kamu</td><td>Menulis panduan dan catatan rilis di <a href="../index.html#p25">Panduan pengguna dan serah terima</a></td></tr>
+<tr><td>T10 dan T14 yang masih terbuka</td><td>Yang melanjutkan pekerjaanmu</td><td>Diserahterimakan di pelajaran yang sama</td></tr>
+</table></div>
+
+<h3 id="k-salah">Kesalahan umum pada perbaikan</h3>
+<div class="scroll"><table>
+<tr><th>Kesalahan</th><th>Akibatnya</th><th>Perbaikannya</th></tr>
+<tr><td>Mengganti angka di laporan yang sudah disetujui</td><td>Persetujuannya tidak lagi berarti apa-apa</td><td>Penyesuaian yang menunjuk laporannya</td></tr>
+<tr><td>Memeriksa kelengkapan data dengan data yang sama</td><td>Yang hilang tetap tidak terlihat</td><td>Pakai sumber yang dibuat dengan cara lain</td></tr>
+<tr><td>Hanya mengubah satu dokumen</td><td>Aturan dan formulir kembali tidak cocok</td><td>Cari semua yang menunjuk ke sana</td></tr>
+<tr><td>Hanya menguji yang diperbaiki</td><td>Kesalahan barunya ditemukan penerbit</td><td>Uji regresi, dipilih dari analisis dampak</td></tr>
+<tr><td>Jalan mundur hanya "pasang versi lama"</td><td>Kesalahan lama ikut kembali</td><td>Siapkan cara kerja sementaranya</td></tr>
+<tr><td>Menganggap sepi sebagai berhasil</td><td>Yang terkena tetapi tidak tahu tidak pernah terhitung</td><td>Ukuran yang mencari masalahnya sendiri</td></tr>
+</table></div>
+</section>
+
+<section id="dokumen"><h2>Dokumen: koreksi, perubahan, dan uji ulang</h2>
+<p>CR-03, KL-01, dan UT-02 <b>BARU</b>. KL dari <i>koreksi laporan</i>. Dokumen lain diberi tanda DIUBAH atau BARU di bagian yang berubah, dan isi lainnya tetap.</p>
+
+<h3 id="d-cr03">CR-03 Perbaikan keempat penyebab</h3>
+<div class="scroll"><table>
+<tr><th>Bagian</th><th>Isinya</th></tr>
+<tr><td>Diminta</td><td>Kamu, atas nama tim, Senin 24 Agustus. Dasarnya AM-01 akar A sampai E.</td></tr>
+<tr><td>Masalah</td><td>32 penerbit dibayar kurang Rp29.155.000 di pameran Jakarta, dan cara kerjanya masih bisa mengulanginya</td></tr>
+<tr><td>Yang berubah</td><td>Syarat mengirim laporan, isi formulirnya, kabar untuk kiriman yang berbeda, dan cara menghitung diskon yang disetujui</td></tr>
+<tr><td>Cara sementara</td><td>AM-01 tindakan 1, dan lembar di <a href="#d-mundur">jalan mundur</a></td></tr>
+<tr><td>Estimasi Raka</td><td>10 hari kerja: kelengkapan data 3, formulir dan syarat kirim 2, penyesuaian 2, diskon 2, kabar kiriman 0,5, dan menyiapkan salinan untuk uji 0,5</td></tr>
+<tr><td>Keputusan</td><td>Diterima utuh, Pak Hendra, Jumat 28 Agustus. Keempatnya dirilis bersama, karena saling bergantung.</td></tr>
+<tr><td>Syarat</td><td>Bagian yang mengubah janji kepada penerbit baru berlaku setelah penerbitnya menyetujui PJ-01 tambahan 4</td></tr>
+</table></div>
+
+<h3 id="d-dampak3">CR-03, analisis dampak</h3>
+<div class="scroll"><table>
+<tr><th>Tempat</th><th>Hasil</th></tr>
+<tr><td><b>1. Aturan</b></td><td><b>Baru:</b> BR-46 sampai BR-53. <b>Diubah:</b> BR-33. BR-24, BR-25, BR-31, dan BR-36 <b>tidak berubah</b>: aturannya sudah benar, yang salah pelaksanaannya.</td></tr>
+<tr><td><b>2. Layar</b></td><td><b>Diubah:</b> L5 menampilkan "Belum terkirim". Laporan menampilkan alasan jika ditahan. L1 <b>tidak berubah</b>, jadi kasir tetap berjualan dengan cara yang sama.</td></tr>
+<tr><td><b>3. Data</b></td><td>MD-01 versi 1.5: <b>baru</b> <code>penyesuaian</code>, <code>penyesuaian_rinci</code>, dan <code>potongan_rk</code>; <b>diubah</b> lima tabel lama</td></tr>
+<tr><td><b>4. API</b></td><td><b>Diubah:</b> masa berlaku kunci API-01. Isi jawaban API-01 dan API-02 <b>tidak berubah</b>. POS tetap mengirim seluruh <code>diskon</code>, dan server yang menghitung bagian yang disetujui.</td></tr>
+<tr><td><b>5. Uji</b></td><td><b>Baru:</b> UT-02 skenario 1 sampai 8. <b>Diulang:</b> skenario 9 sampai 15.</td></tr>
+</table></div>
+<div class="scroll"><table>
+<tr><th>Dokumen</th><th>Versi sekarang</th><th>Akar</th></tr>
+<tr><td><a href="#d-aturan">Aturan bisnis</a></td><td>BR-33 diubah, BR-46 sampai BR-53 baru</td><td>A sampai E</td></tr>
+<tr><td><a href="#d-md01">MD-01</a></td><td>1.5</td><td>A sampai E</td></tr>
+<tr><td><a href="#d-lp01">LP-01</a></td><td>1.1</td><td>C, D</td></tr>
+<tr><td><a href="#d-st01">ST-01</a></td><td>1.1</td><td>B, C</td></tr>
+<tr><td><a href="#d-p02">P-02 dan P-02A</a></td><td>1.1</td><td>D</td></tr>
+<tr><td><a href="#d-sd02">SD-02</a></td><td>1.1</td><td>A</td></tr>
+<tr><td><a href="#d-ubah">NF-01, API-01, GL-01, UC-03, L5</a></td><td>Lihat tabelnya</td><td>A, B, E</td></tr>
+<tr><td><a href="#d-tambahan">PJ-01</a></td><td>Tambahan 4</td><td>A, B, C, D</td></tr>
+<tr><td><a href="#d-kriteria">User story</a></td><td>US-11 sampai US-16</td><td>A sampai E</td></tr>
+</table></div>
+<p>Dokumen yang dulu belum bernomor versi dianggap versi 1.0.</p>
+
+<h3 id="d-kl01">KL-01 Koreksi laporan pameran Jakarta</h3>
+<div class="scroll"><table>
+<tr><th>Jalan</th><th>Tambahan hak</th></tr>
+<tr><td>Laporan versi 2, Lumbung Huruf</td><td>Rp9.996.000</td></tr>
+<tr><td>Penyesuaian, 31 penerbit lain</td><td>Rp19.159.000</td></tr>
+<tr><td><b>Jumlah, 32 penerbit</b></td><td><b>Rp29.155.000</b></td></tr>
+</table></div>
+<p>Semuanya dikirim 28 Agustus. Tanpa sanggahan sampai 11 September, penyesuaiannya disetujui 12 September, lalu dibayar paling lambat 19 September. Yang menjawab lebih cepat dibayar lebih cepat. Enam penerbit yang hanya terkena kiriman kurang tidak mendapat penyesuaian, karena uangnya sudah benar. Sampai tabelnya jadi, Yusuf memakai lembar dengan kolom yang sama seperti <a href="#d-md01">tabel penyesuaian</a>.</p>
+<p><b>Terpisah, di luar Rp29.155.000:</b> 24 buku yang hilang di tahun ke-2, Rp1.222.200 untuk 11 penerbit. Laporan tahun ke-2 juga sudah terkunci, jadi dicatat sebagai penyesuaian yang menunjuk laporan tahun itu. Yusuf mengabari dan membayarnya paling lambat 28 Agustus, menurut AM-01 tindakan 10. Bagian Lumbung Huruf, Rp105.000, tidak dimasukkan ke versi 2, karena pamerannya berbeda.</p>
+
+<h3 id="d-daftar">KL-01, daftar 31 penyesuaian</h3>
+<p>Kolom <code>terjual</code> berarti penjualan yang masuk terlambat, dan <code>diskon</code> berarti buku yang haknya terpotong terlalu banyak. Syarat terakhir memilih laporan yang terkunci, jadi Lumbung Huruf tidak ikut.</p>
+<details class="ref"><summary>Query dan ke-31 barisnya</summary>
+<pre>WITH telat AS (
+  SELECT p.label_id,
+    COUNT(*) AS buku
+  FROM penjualan AS p
+  JOIN transaksi AS t
+    ON t.id = p.transaksi_id
+  WHERE t.status = 'selesai'
+    AND t.waktu_diterima
+      &gt;= '2105-07-27'
+  GROUP BY p.label_id
+), lebih AS (
+  SELECT p.label_id,
+    COUNT(*) AS buku,
+    SUM(p.diskon_disetujui
+      - p.harga_label
+        * 20 / 100)
+      * 70 / 100 AS uang
+  FROM penjualan AS p
+  JOIN transaksi AS t
+    ON t.id = p.transaksi_id
+  WHERE t.status = 'selesai'
+    AND p.diskon_disetujui
+      &gt; p.harga_label
+        * 20 / 100
+  GROUP BY p.label_id
+)
+SELECT b.nama AS penerbit,
+  SUM(COALESCE(telat.buku, 0))
+    AS terjual,
+  SUM(r.belum_terjelaskan
+    - COALESCE(telat.buku, 0))
+    AS hilang,
+  SUM(COALESCE(lebih.buku, 0))
+    AS diskon,
+  SUM(r.belum_terjelaskan
+    * j.harga_label
+    * 80 / 100 * 70 / 100
+    + COALESCE(lebih.uang, 0))
+    AS jumlah
+FROM laporan AS a
+JOIN penerbit AS b
+  ON b.id = a.penerbit_id
+JOIN laporan_rinci AS r
+  ON r.laporan_id = a.id
+JOIN label AS l
+  ON l.id = r.label_id
+JOIN judul AS j
+  ON j.id = l.judul_id
+LEFT JOIN telat
+  ON telat.label_id = l.id
+LEFT JOIN lebih
+  ON lebih.label_id = l.id
+WHERE a.status
+  IN ('disetujui', 'dibayar')
+GROUP BY b.id, b.nama
+HAVING jumlah &gt; 0
+ORDER BY b.nama;</pre>
+<p class="meta">Hasil: 31 baris</p>
+<div class="scroll"><table>
+<tr><th>penerbit</th><th>terjual</th><th>hilang</th><th>diskon</th><th>jumlah</th></tr>
+<tr><td>Penerbit 003</td><td>10</td><td>0</td><td>0</td><td>401800</td></tr>
+<tr><td>Penerbit 007</td><td>0</td><td>6</td><td>0</td><td>306600</td></tr>
+<tr><td>Penerbit 008</td><td>10</td><td>7</td><td>0</td><td>816200</td></tr>
+<tr><td>Penerbit 024</td><td>0</td><td>6</td><td>102</td><td>944300</td></tr>
+<tr><td>Penerbit 030</td><td>10</td><td>0</td><td>0</td><td>400400</td></tr>
+<tr><td>Penerbit 038</td><td>0</td><td>8</td><td>0</td><td>337400</td></tr>
+<tr><td>Penerbit 044</td><td>0</td><td>7</td><td>83</td><td>997500</td></tr>
+<tr><td>Penerbit 057</td><td>10</td><td>7</td><td>0</td><td>711200</td></tr>
+<tr><td>Penerbit 061</td><td>8</td><td>0</td><td>0</td><td>380800</td></tr>
+<tr><td>Penerbit 067</td><td>0</td><td>7</td><td>0</td><td>361200</td></tr>
+<tr><td>Penerbit 069</td><td>0</td><td>0</td><td>52</td><td>300300</td></tr>
+<tr><td>Penerbit 072</td><td>0</td><td>7</td><td>102</td><td>992250</td></tr>
+<tr><td>Penerbit 077</td><td>8</td><td>6</td><td>0</td><td>772800</td></tr>
+<tr><td>Penerbit 078</td><td>0</td><td>0</td><td>78</td><td>458500</td></tr>
+<tr><td>Penerbit 087</td><td>15</td><td>10</td><td>0</td><td>1048600</td></tr>
+<tr><td>Penerbit 088</td><td>0</td><td>0</td><td>55</td><td>301700</td></tr>
+<tr><td>Penerbit 095</td><td>0</td><td>7</td><td>52</td><td>756000</td></tr>
+<tr><td>Penerbit 096</td><td>0</td><td>0</td><td>63</td><td>323400</td></tr>
+<tr><td>Penerbit 098</td><td>0</td><td>7</td><td>76</td><td>766850</td></tr>
+<tr><td>Penerbit 101</td><td>11</td><td>0</td><td>0</td><td>578200</td></tr>
+<tr><td>Penerbit 103</td><td>16</td><td>0</td><td>0</td><td>672000</td></tr>
+<tr><td>Penerbit 122</td><td>17</td><td>0</td><td>0</td><td>980000</td></tr>
+<tr><td>Penerbit 132</td><td>14</td><td>0</td><td>0</td><td>593600</td></tr>
+<tr><td>Penerbit 134</td><td>0</td><td>8</td><td>48</td><td>673050</td></tr>
+<tr><td>Penerbit 136</td><td>10</td><td>0</td><td>0</td><td>515200</td></tr>
+<tr><td>Penerbit 137</td><td>11</td><td>0</td><td>0</td><td>683200</td></tr>
+<tr><td>Penerbit 139</td><td>0</td><td>8</td><td>88</td><td>836850</td></tr>
+<tr><td>Penerbit 140</td><td>0</td><td>5</td><td>0</td><td>119000</td></tr>
+<tr><td>Penerbit 141</td><td>10</td><td>6</td><td>0</td><td>733600</td></tr>
+<tr><td>Penerbit 142</td><td>0</td><td>9</td><td>0</td><td>348600</td></tr>
+<tr><td>Penerbit 148</td><td>0</td><td>9</td><td>101</td><td>1047900</td></tr>
+</table></div>
+</details>
+<p>Jumlah kolom terakhir Rp19.159.000. Semua laporan yang ditunjuk tetap seperti saat disetujui.</p>
+
+<h3 id="d-v2">KL-01, laporan Lumbung Huruf versi 2</h3>
+<p>Memakai <a href="#d-lp01">LP-01 versi 1.1</a>.</p>
+<div class="scroll"><table>
+<tr><th>Stok Titipan</th><th>Versi 1</th><th>Versi 2</th><th>Hak, versi 2</th></tr>
+<tr><td>1. Diterima baik</td><td>41.955</td><td>41.955</td><td>-</td></tr>
+<tr><td>2. Terjual</td><td>13.410</td><td>13.500</td><td>Rp642.600.000</td></tr>
+<tr><td>3. Rusak</td><td>0</td><td>0</td><td>Rp0</td></tr>
+<tr><td>4. Contoh baca</td><td>60</td><td>60</td><td>Rp0</td></tr>
+<tr><td>5. Sisa</td><td>28.350</td><td>28.350</td><td>Rp0</td></tr>
+<tr><td>6. Belum terjelaskan</td><td>135</td><td>0</td><td>-</td></tr>
+<tr><td>7. Hilang</td><td>-</td><td>45</td><td>Rp2.142.000</td></tr>
+<tr><td>8. Dikirim</td><td>-</td><td>42.000</td><td>-</td></tr>
+<tr><td>9. Tidak diterima baik</td><td>-</td><td>45</td><td>-</td></tr>
+<tr><td><b>Total</b></td><td></td><td></td><td><b>Rp644.742.000</b></td></tr>
+</table></div>
+<p>Versi 1 berjumlah Rp634.746.000. Baris 2 naik Rp7.854.000, yaitu 90 buku yang terlambat (4.284.000) dan diskon 600 buku (3.570.000). Baris 7 menambah Rp2.142.000. Bersama-sama Rp9.996.000.</p>
+<div class="scroll"><table>
+<tr><th>Riwayat laporan 148</th><th>Dari, ke</th><th>Oleh</th><th>Keterangan</th></tr>
+<tr><td>26 Juli, 17.17</td><td>Draf, Terkirim</td><td>Yusuf</td><td>Versi 1, Rp634.746.000</td></tr>
+<tr><td>7 Agustus, 10.20</td><td>Terkirim, Disanggah</td><td>Lumbung Huruf</td><td>13.590 menurut catatannya</td></tr>
+<tr><td>28 Agustus, 09.30</td><td>Disanggah, Draf</td><td>Yusuf</td><td>Versi 2, dasarnya TS-01</td></tr>
+<tr><td>28 Agustus, 14.00</td><td>Draf, Terkirim</td><td>Yusuf</td><td>Diperiksa Wulan, Rp644.742.000</td></tr>
+<tr><td>1 September, 10.00</td><td>Terkirim, Disetujui</td><td>Lumbung Huruf</td><td>Email persetujuan disimpan</td></tr>
+<tr><td>4 September, 14.00</td><td>Disetujui, Dibayar</td><td>Yusuf</td><td>Batasnya 8 September</td></tr>
+</table></div>
+<div class="quote"><b>Bu Marlina <span>Wakil penerbit</span></b>Sekarang yang dikirim dan yang tidak diterima baik ada di laporannya. Saya tidak perlu menebak selisihnya dari mana.</div>
+
+<h3 id="d-aturan">Aturan bisnis</h3>
+<div class="scroll"><table>
+<tr><th>No</th><th>Aturan</th><th>Pemilik</th></tr>
+<tr><td>BR-33<br>DIUBAH</td><td><b>Batas.</b> Retur diserahkan paling lambat 7 hari setelah tutup. Laporan juga, kecuali datanya belum lengkap: penerbit dikabari paling lambat hari ke-7, dan laporannya diserahkan paling lambat hari ke-14. Tetap satu laporan untuk satu penerbit.<br>Contoh: Tutup 19 Juli: 26 Juli, atau 2 Agustus dengan kabar.</td><td>Pak Hendra, bersama penerbit</td></tr>
+<tr><td>BR-46<br>BARU</td><td><b>Syarat.</b> Data penjualan disebut lengkap jika setiap meja yang buka punya lembar tutup kas untuk setiap hari, dan jumlah tunai serta QRIS di setiap lembar sama dengan yang diterima server. Perbedaan hanya boleh berasal dari koreksi menurut BR-19, dengan nomor transaksinya.<br>Contoh: 500 lembar, 0 berbeda.</td><td>Yusuf</td></tr>
+<tr><td>BR-47<br>BARU</td><td><b>Syarat.</b> Laptop kasir baru boleh dikemas atau dipasang ulang jika "Belum terkirim" berisi 0. Jika di gedung tidak bisa tersambung, laptop itu diberi tanda dan dinyalakan di gudang paling lambat pukul 12.00 sehari setelah tutup.<br>Contoh: Laptop 12: 36, belum boleh.</td><td>Wulan</td></tr>
+<tr><td>BR-48<br>BARU</td><td><b>Syarat.</b> Laporan hanya boleh dikirim jika datanya lengkap, angkanya disalin sesudah penjualan atau pembatalan terakhir masuk, dan baris "Belum terjelaskan" 0 untuk setiap label. Di hari ke-14 syarat data lengkap tidak berlaku lagi.<br>Contoh: Draf 26 Juli: ditolak.</td><td>Pak Hendra, bersama penerbit</td></tr>
+<tr><td>BR-49<br>BARU</td><td><b>Syarat.</b> Yang belum terjelaskan dicari dulu. Yang tetap tidak ditemukan ditulis hilang oleh Yusuf, diperiksa Wulan, dan haknya mengikuti BR-31. Jumlah yang minus tidak boleh ditulis hilang.<br>Contoh: 45 buku, Rp2.142.000.</td><td>Yusuf</td></tr>
+<tr><td>BR-50<br>BARU</td><td><b>Hitungan.</b> Diskon yang disetujui = harga label x jumlah persen dari semua surat persetujuan yang berlaku untuk judul dan tanggal itu, paling banyak sebesar diskonnya. Tanpa surat, 0. Sisanya ditanggung Rak Keliling.<br>Contoh: Label Rp100.000, diskon Rp30.000, surat 20%: Rp20.000.</td><td>Pak Hendra, bersama penerbit</td></tr>
+<tr><td>BR-51<br>BARU</td><td><b>Syarat.</b> Potongan yang ditanggung Rak Keliling dicatat Yusuf sebelum berlaku, atas keputusan tertulis Pak Hendra. Penjualan dengan potongan yang tidak tercatat muncul di daftar Yusuf besok paginya. Selisih pembulatan BR-03 tidak ikut.<br>Contoh: 10%, 18-19 Juli.</td><td>Pak Hendra</td></tr>
+<tr><td>BR-52<br>BARU</td><td><b>Batas.</b> Jika jumlah diterima baik berbeda dari surat kiriman, Wulan mengabari wakil penerbit secara tertulis pada hari jumlah itu diisi.<br>Contoh: Kiriman 31: surat 142, baik 136.</td><td>Wulan, batasnya disetujui penerbit</td></tr>
+<tr><td>BR-53<br>BARU</td><td><b>Syarat.</b> Penyesuaian hanya untuk laporan yang terkunci, dan mengikuti status, batas, dan izin yang sama dengan laporan (ST-01, BR-34, BR-35, BR-37). Yang mengurangi hak penerbit hanya disetujui secara tertulis, tidak karena lewat 14 hari.<br>Contoh: Laporan 117: +Rp733.600.</td><td>Pak Hendra, bersama penerbit</td></tr>
+</table></div>
+
+<h3 id="d-md01">MD-01 versi 1.5</h3>
+<p>Tabel yang tidak disebut di sini tetap. <code>persetujuan_diskon</code> dan <code>tutup_kas</code> sudah ada di database Jakarta, tetapi belum pernah ditulis di MD-01 dan belum dibaca saat laporan dibuat.</p>
+<p><b>Kolom yang berubah atau bertambah</b></p>
+<div class="scroll"><table>
+<tr><th>Kolom</th><th>Arti</th><th>Tipe</th><th>Wajib</th><th>Nilai awal</th></tr>
+<tr><td><code>penjualan.</code><br><code>diskon_disetujui</code><br>DIUBAH</td><td>Artinya tetap: bagian diskon yang disetujui penerbit</td><td>INTEGER</td><td>Untuk titipan</td><td><b>Dihitung server menurut BR-50</b>, bukan lagi sama dengan <code>diskon</code></td></tr>
+<tr><td><code>kiriman.</code><br><code>waktu_dikabari</code><br>BARU</td><td>Saat penerbit dikabari tentang jumlah yang berbeda. Kosong berarti belum dikabari, atau tidak ada yang berbeda.</td><td>TEXT</td><td>Tidak</td><td>Kosong</td></tr>
+<tr><td><code>laporan_rinci.</code><br><code>hilang</code><br>BARU</td><td>Eksemplar hilang, LP-01 baris 7. Kosong di laporan yang memakai LP-01 versi 1.0.</td><td>INTEGER</td><td>Di LP-01 1.1</td><td>Kosong</td></tr>
+<tr><td><code>laporan_rinci.</code><br><code>dikirim</code><br>BARU</td><td>Jumlah menurut surat kiriman, LP-01 baris 8. Kosong seperti di atas.</td><td>INTEGER</td><td>Di LP-01 1.1</td><td>Kosong</td></tr>
+</table></div>
+<p><b><code>penyesuaian</code>, BARU:</b> satu baris berarti satu koreksi untuk satu laporan terkunci</p>
+<div class="scroll"><table>
+<tr><th>Kolom</th><th>Arti</th><th>Tipe</th><th>Wajib</th><th>Nilai awal</th></tr>
+<tr><td><code>id</code> PK</td><td>Tanda pengenal penyesuaian</td><td>INTEGER</td><td>Ya</td><td>Nomor berikutnya</td></tr>
+<tr><td><code>laporan_id</code> FK</td><td>Laporan yang dikoreksi. Satu laporan boleh punya beberapa.</td><td>INTEGER</td><td>Ya</td><td>-</td></tr>
+<tr><td><code>versi</code></td><td>Naik jika direvisi sesudah disanggah</td><td>INTEGER</td><td>Ya</td><td>1</td></tr>
+<tr><td><code>status</code></td><td>Lima nilai yang sama dengan <code>laporan</code></td><td>TEXT</td><td>Ya</td><td><code>draf</code></td></tr>
+<tr><td><code>waktu_dibuat</code></td><td>Saat angkanya disalin</td><td>TEXT</td><td>Ya</td><td>Waktu sekarang</td></tr>
+<tr><td><code>tanggal_diterima</code>, <code>tanggal_disetujui</code>, <code>tanggal_dibayar</code></td><td>Kosong jika belum terjadi</td><td>TEXT</td><td>Tidak</td><td>Kosong</td></tr>
+</table></div>
+<p><b><code>penyesuaian_rinci</code>, BARU:</b> satu baris berarti koreksi satu label di satu baris laporan</p>
+<div class="scroll"><table>
+<tr><th>Kolom</th><th>Arti</th><th>Tipe</th><th>Wajib</th><th>Nilai awal</th></tr>
+<tr><td><code>penyesuaian_id</code> PK, FK</td><td>Penyesuaian yang dirinci</td><td>INTEGER</td><td>Ya</td><td>-</td></tr>
+<tr><td><code>label_id</code> PK, FK</td><td>Label yang dikoreksi</td><td>INTEGER</td><td>Ya</td><td>-</td></tr>
+<tr><td><code>baris</code> PK</td><td>Baris LP-01 yang dikoreksi: 2 terjual, 3 rusak, atau 7 hilang</td><td>INTEGER</td><td>Ya</td><td>-</td></tr>
+<tr><td><code>buku</code></td><td>Tambahan eksemplar. Boleh minus, dan 0 jika hanya uangnya yang berubah.</td><td>INTEGER</td><td>Ya</td><td>-</td></tr>
+<tr><td><code>hak_penerbit</code></td><td>Tambahan hak dalam rupiah. Boleh minus.</td><td>INTEGER</td><td>Ya</td><td>-</td></tr>
+<tr><td><code>sebab</code></td><td>Penjelasan singkat untuk penerbit</td><td>TEXT</td><td>Ya</td><td>-</td></tr>
+</table></div>
+<p><b><code>potongan_rk</code>, BARU:</b> satu baris berarti satu judul yang potongan tambahannya ditanggung Rak Keliling</p>
+<div class="scroll"><table>
+<tr><th>Kolom</th><th>Arti</th><th>Tipe</th><th>Wajib</th><th>Nilai awal</th></tr>
+<tr><td><code>id</code> PK</td><td>Tanda pengenal keputusan</td><td>INTEGER</td><td>Ya</td><td>Nomor berikutnya</td></tr>
+<tr><td><code>judul_id</code> FK</td><td>Judul yang mendapat potongan</td><td>INTEGER</td><td>Ya</td><td>-</td></tr>
+<tr><td><code>persen</code></td><td>Potongan tambahan, di luar diskon yang disetujui</td><td>INTEGER</td><td>Ya</td><td>-</td></tr>
+<tr><td><code>mulai</code>, <code>sampai</code></td><td>Tanggal berlakunya, keduanya ikut dihitung</td><td>TEXT</td><td>Ya</td><td>-</td></tr>
+<tr><td><code>diputuskan_oleh</code></td><td>Yang memutuskan (BR-06)</td><td>TEXT</td><td>Ya</td><td>-</td></tr>
+<tr><td><code>waktu_dicatat</code></td><td>Harus sebelum <code>mulai</code></td><td>TEXT</td><td>Ya</td><td>Waktu sekarang</td></tr>
+</table></div>
+<p><b>Masuk MD-01, sebelumnya hanya di database</b></p>
+<div class="scroll"><table>
+<tr><th>Tabel</th><th>Satu baris berarti</th><th>Kolomnya</th></tr>
+<tr><td><code>persetujuan_diskon</code></td><td>Satu surat persetujuan penerbit</td><td><code>id</code>, <code>penerbit_id</code>, <code>persen</code>, <code>mulai</code>, <code>sampai</code>, <code>tanggal_disetujui</code>. <b>BARU:</b> <code>judul_id</code>, kosong berarti semua judul penerbit itu.</td></tr>
+<tr><td><code>tutup_kas</code></td><td>Satu kasir dalam satu hari</td><td><code>kasir</code>, <code>tanggal</code>, <code>tunai</code>, <code>qris</code>, <code>catatan</code>. <b>BARU:</b> <code>koreksi_tunai</code> dan <code>koreksi_qris</code>, nilai awal 0, untuk koreksi menurut BR-19.</td></tr>
+</table></div>
+<p><code>tunai</code> dan <code>qris</code> berarti <b>jumlah penjualan menurut laptop</b> di lembar tutup kas. Yusuf mengetiknya dari lembar itu. Jika diambil dari server, pemeriksaannya membandingkan server dengan dirinya sendiri.</p>
+
+<h3 id="d-lp01">LP-01 versi 1.1</h3>
+<div class="scroll"><table>
+<tr><th>No</th><th>Baris</th><th>Dari mana</th><th>Hak penerbit</th></tr>
+<tr><td>1 sampai 5</td><td>Diterima baik, terjual, rusak, contoh baca, sisa</td><td>Tidak berubah</td><td>Tidak berubah</td></tr>
+<tr><td>6<br>DIUBAH</td><td>Belum terjelaskan</td><td>Baris 1 dikurangi baris 2 sampai 5 <b>dan baris 7</b>. Harus 0 sebelum dikirim (BR-48).</td><td>-</td></tr>
+<tr><td>7<br>BARU</td><td>Hilang, ditanggung Rak Keliling</td><td>Dipindahkan dari baris 6 sesudah dicari (BR-49)</td><td>Seperti terjual (BR-31)</td></tr>
+<tr><td>8<br>BARU</td><td>Dikirim</td><td>Surat kiriman</td><td>-</td></tr>
+<tr><td>9<br>BARU</td><td>Tidak diterima baik</td><td>Baris 8 dikurangi baris 1. Ditanggung penerbit (BR-27), dan sudah dikabarkan (BR-52).</td><td>-</td></tr>
+</table></div>
+<p>Setiap aturan uang sekarang punya baris: BR-24 di baris 2, BR-31 di baris 3 dan 7, BR-32 di baris 4, dan BR-27 di baris 9.</p>
+
+<h3 id="d-st01">ST-01 versi 1.1</h3>
+<p>Berlaku untuk laporan, dan sekarang juga untuk penyesuaian. Yang DIUBAH syarat perpindahan nomor 1. Nomor 5 tidak berlaku untuk penyesuaian yang mengurangi hak (BR-53). Yang lain tetap.</p>
+<div class="scroll"><svg width="312" height="584" viewBox="0 0 312 584" role="img" aria-label="State diagram ST-01 versi 1.1, status laporan dan penyesuaian: lima status, tujuh perpindahan bernomor, awal, dan akhir. Kalimatnya ada di bawah gambar." fill="none" stroke="currentColor" stroke-width="1.5"><rect x="4" y="318" width="304" height="210" rx="14" fill="var(--tint)"/><path d="M4 344H308"/><text x="210" y="336" font-size="14" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">Terkunci</text><circle cx="100" cy="12" r="8" fill="currentColor"/><path d="M100 20L100 44"/><path d="M95 36L100 44L105 36"/><rect x="36" y="44" width="124" height="36" rx="12" fill="var(--bg)"/><text x="98.0" y="67.0" font-size="14" font-weight="600" text-anchor="middle" fill="currentColor" stroke="none">Draf</text><path d="M100 80L100 150"/><path d="M95 142L100 150L105 142"/><text x="108" y="96" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--blue)" stroke="none">1. kirim, DIUBAH</text><text x="108" y="110" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--blue)" stroke="none">[data lengkap, baris</text><text x="108" y="124" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--blue)" stroke="none">6 nol, diperiksa]</text><text x="108" y="138" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--blue)" stroke="none">/ catat tgl diterima</text><rect x="36" y="150" width="124" height="36" rx="12" fill="var(--bg)"/><text x="98.0" y="173.0" font-size="14" font-weight="600" text-anchor="middle" fill="currentColor" stroke="none">Terkirim</text><path d="M160 168L222 168L222 214"/><path d="M217 206L222 214L227 206"/><text x="166" y="161" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--blue)" stroke="none">2. sanggah</text><rect x="196" y="214" width="110" height="36" rx="12" fill="var(--bg)"/><text x="251.0" y="237.0" font-size="14" font-weight="600" text-anchor="middle" fill="currentColor" stroke="none">Disanggah</text><path d="M290 214L290 62L160 62"/><path d="M168 57L160 62L168 67"/><text x="170" y="40" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--blue)" stroke="none">3. revisi</text><text x="170" y="55" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--blue)" stroke="none">/ naikkan versi</text><path d="M52 186L52 372"/><path d="M47 364L52 372L57 364"/><text x="59" y="214" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--blue)" stroke="none">4. setujui</text><text x="59" y="229" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--blue)" stroke="none">/ kunci isi</text><path d="M140 186L140 372"/><path d="M135 364L140 372L145 364"/><text x="147" y="276" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--blue)" stroke="none">5. after 14 hari</text><text x="147" y="291" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--blue)" stroke="none">/ kunci isi</text><path d="M284 250L284 392L160 392"/><path d="M168 387L160 392L168 397"/><text x="170" y="370" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--blue)" stroke="none">6. setujui</text><text x="170" y="385" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--blue)" stroke="none">/ kunci isi</text><rect x="36" y="372" width="124" height="38" rx="12" fill="var(--bg)"/><text x="98.0" y="396.0" font-size="14" font-weight="600" text-anchor="middle" fill="currentColor" stroke="none">Disetujui</text><path d="M100 410L100 472"/><path d="M95 464L100 472L105 464"/><text x="108" y="436" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--blue)" stroke="none">7. bayar</text><text x="108" y="451" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--blue)" stroke="none">/ simpan bukti transfer</text><rect x="36" y="472" width="124" height="36" rx="12" fill="var(--bg)"/><text x="98.0" y="495.0" font-size="14" font-weight="600" text-anchor="middle" fill="currentColor" stroke="none">Dibayar</text><path d="M100 508L100 556"/><path d="M95 548L100 556L105 548"/><circle cx="100" cy="567" r="11" fill="var(--bg)"/><circle cx="100" cy="567" r="6" fill="currentColor"/></svg></div>
+<details class="ref"><summary>Perpindahannya dalam kalimat</summary><p>Laporan dimulai sebagai Draf.</p><ol class="steps"><li><b>Draf ke Terkirim, DIUBAH:</b> saat dikirim, jika datanya lengkap, tidak ada yang belum terjelaskan, dan sudah diperiksa. <span>Tanggal diterima dicatat.</span></li><li><b>Terkirim ke Disanggah:</b> saat penerbit menyanggah.</li><li><b>Disanggah ke Draf:</b> saat direvisi. <span>Nomor versinya naik.</span></li><li><b>Terkirim ke Disetujui:</b> saat penerbit menyetujui. <span>Isinya dikunci.</span></li><li><b>Terkirim ke Disetujui:</b> setelah 14 hari tanpa jawaban. <span>Isinya dikunci. Tidak berlaku untuk penyesuaian yang mengurangi hak (BR-53).</span></li><li><b>Disanggah ke Disetujui:</b> saat penerbit menyetujui. <span>Isinya dikunci.</span></li><li><b>Disetujui ke Dibayar:</b> saat dibayar. <span>Bukti transfernya disimpan.</span></li></ol></details>
+<p>Yang ditolak, ditambah empat pesan <b>BARU</b>:</p>
+<div class="scroll"><table>
+<tr><th>Yang dicoba</th><th>Pesannya</th></tr>
+<tr><td>Mengirim saat datanya belum lengkap</td><td>"Data belum lengkap. Kasir K12, 19 Juli: tutup kas dan server berbeda Rp6.184.000."</td></tr>
+<tr><td>Mengirim draf yang dibuat sebelum data terakhir masuk</td><td>"Ada penjualan yang masuk sesudah draf ini dibuat. Salin ulang angkanya."</td></tr>
+<tr><td>Mengirim saat baris 6 belum 0</td><td>"Masih ada 45 buku yang belum terjelaskan."</td></tr>
+<tr><td>Membuat penyesuaian untuk laporan yang belum terkunci</td><td>"Laporan ini belum terkunci. Koreksinya lewat revisi."</td></tr>
+</table></div>
+
+<h3 id="d-p02">P-02 dan P-02A versi 1.1</h3>
+<p>P-02 mendapat langkah 9, <b>BARU</b>. Gambar ini hanya bagian akhirnya, mulai dari langkah 7. Di P-02A langkah 3, yang DIUBAH kalimat penutupnya: selisih dan sebabnya <b>dibawa ke kabar di P-02 langkah 9</b>, baru kembali ke P-02 langkah 7.</p>
+<div class="scroll"><svg width="312" height="436" viewBox="0 0 312 436" role="img" aria-label="Activity diagram P-02 Terima kiriman, bagian akhir mulai langkah 7. Pelaku: Tim gudang dan Wulan. Langkahnya ada di bawah gambar." fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="1" width="155" height="434" fill="var(--tint)"/><path d="M1 31h155"/><text x="78.5" y="21" font-size="14" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">Tim gudang</text><rect x="156" y="1" width="155" height="434" fill="var(--card)"/><path d="M156 31h155"/><text x="233.5" y="21" font-size="14" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">Wulan</text><path d="M234 31L234 56"/><path d="M229 48L234 56L239 48"/><text x="242" y="48" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--blue)" stroke="none">dari 5, 6</text><rect x="166" y="56" width="136" height="48" rx="12" fill="var(--bg)"/><text x="234" y="76.5" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">7. Isi diterima baik,</text><text x="234" y="92.5" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">cetak labelnya</text><path d="M234 104L234 126"/><path d="M229 118L234 126L239 118"/><path d="M40 128H290" stroke-width="5"/><path d="M78 130L78 210"/><path d="M73 202L78 210L83 202"/><rect x="10" y="210" width="136" height="48" rx="12" fill="var(--bg)"/><text x="78" y="230.5" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">8. Tempel label,</text><text x="78" y="246.5" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">simpan di rak</text><path d="M234 130L234 150"/><path d="M229 142L234 150L239 142"/><path d="M220 164L234 150L248 164L234 178Z" fill="var(--bg)"/><path d="M234 178L234 210"/><path d="M229 202L234 210L239 202"/><text x="228" y="198" font-size="12.5" font-weight="600" text-anchor="end" fill="var(--blue)" stroke="none">[berbeda]</text><rect x="166" y="210" width="136" height="48" rx="12" fill="var(--tint)"/><text x="234" y="230.5" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">9. BARU: kabari</text><text x="234" y="246.5" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">wakil penerbit</text><path d="M234 258L234 290"/><path d="M229 282L234 290L239 282"/><path d="M220 304L234 290L248 304L234 318Z" fill="var(--bg)"/><path d="M248 164L308 164L308 304L248 304"/><path d="M256 299L248 304L256 309"/><text x="252" y="157" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--blue)" stroke="none">[sama]</text><path d="M234 318L234 346"/><path d="M229 338L234 346L239 338"/><path d="M78 258L78 346"/><path d="M73 338L78 346L83 338"/><path d="M40 349H290" stroke-width="5"/><path d="M156 351L156 400"/><path d="M151 392L156 400L161 392"/><circle cx="156" cy="411" r="11" fill="var(--bg)"/><circle cx="156" cy="411" r="6" fill="currentColor"/></svg></div>
+<details class="ref"><summary>Langkahnya dalam kalimat</summary><ol class="steps" start="7"><li><b>Wulan:</b> isi diterima baik, cetak labelnya. <span>Fork: langkah 8 dan pemeriksaan untuk langkah 9 boleh bersamaan. Ada yang berbeda dari surat: ke langkah 9. Semua sama: langkah 9 dilewati.</span></li><li><b>Tim gudang:</b> tempel label, simpan di rak.</li><li><b>Wulan, BARU:</b> kabari wakil penerbit, hari itu juga. <span>Selesai setelah langkah 8 dan jalan ini sama-sama selesai.</span></li></ol></details>
+<p>Langkah 9 mengisi <code>waktu_dikabari</code>. Kiriman yang berbeda tetapi kolomnya masih kosong tampil di daftar yang belum selesai.</p>
+
+<h3 id="d-sd02">SD-02 versi 1.1, keputusannya</h3>
+<p>Kelima pesan di <a href="19-sequence-diagram.html#d-sd02">gambarnya</a> tidak berubah. Yang berubah <a href="19-sequence-diagram.html#d-putus">keputusan</a> di sekitarnya:</p>
+<div class="scroll"><table>
+<tr><th>No</th><th>Keputusan</th><th>Oleh</th></tr>
+<tr><td>2<br>DIUBAH</td><td>Penjualan yang tersimpan masuk sendiri <b>selama POS terbuka dan tersambung</b>. Kasir tidak perlu menekan apa pun, tetapi Wulan memastikan semuanya sudah masuk sebelum laptop dikemas (BR-47).</td><td>Wulan, Yusuf, dan Raka</td></tr>
+<tr><td>9<br>BARU</td><td>Layar tutup kas menampilkan "Belum terkirim", berisi semua transaksi dan pembatalan yang belum dijawab "Diterima", termasuk yang ditolak. Angka ini tidak menghalangi tutup kas.</td><td>Wulan dan Raka</td></tr>
+<tr><td>10<br>BARU</td><td>Yang ditolak diselesaikan Raka sebelum laptopnya dikemas, atau paling lambat sebelum laporan dibuat</td><td>Raka</td></tr>
+</table></div>
+
+<h3 id="d-ubah">Akibatnya di dokumen lain</h3>
+<div class="scroll"><table>
+<tr><th>Dokumen</th><th>Isinya sekarang</th><th>Disetujui</th></tr>
+<tr><td><a href="18-kebutuhan-nonfungsional.html#d-akses">NF-01</a> versi 1.4, hak akses<br>DIUBAH</td><td><b>Yusuf</b> juga mencatat surat persetujuan dan <code>potongan_rk</code>, serta menyusun dan mengirim penyesuaian. Tidak boleh: mengubah laporan terkunci.<br><b>Wulan</b> juga memeriksa penyesuaian.<br><b>Pak Hendra</b> tetap tidak mengubah data. Keputusannya dicatat Yusuf.</td><td>Pak Hendra, Jumat</td></tr>
+<tr><td><a href="18-kebutuhan-nonfungsional.html#d-jejak">NF-01</a> versi 1.4, jejak audit<br>DIUBAH</td><td>Ditambah: mencatat atau mengubah surat persetujuan dan <code>potongan_rk</code> (nilai lama dan baru), serta memindahkan status penyesuaian</td><td>Yusuf, Jumat</td></tr>
+<tr><td><a href="20-kontrak-api.html#d-api01">API-01</a>, masa berlaku<br>DIUBAH</td><td>Kunci berlaku sampai laporan penyelesaian penerbit itu diserahkan, paling lambat 14 hari setelah tutup. Isi jawabannya sama, jadi tetap versi 1.</td><td>Pak Hendra, Jumat</td></tr>
+<tr><td><a href="06-batas-sistem-dan-use-case.html#d-uc3">UC-03</a> dan <a href="08-wireframe.html#d-tutup">L5</a><br>DIUBAH</td><td>L5 mendapat bagian 9, "Belum terkirim". Sesudah kasir menutup kas di hari terakhir, laptop dibiarkan terbuka sampai angkanya 0.</td><td>Wulan, Jumat</td></tr>
+<tr><td><a href="13-glosarium.html">GL-01</a> versi 1.3<br>DIUBAH</td><td>Nomor 17, <b>Penyesuaian</b>: koreksi yang menunjuk laporan terkunci, tanpa mengubahnya. Hindari: ralat, revisi.<br>Nomor 18, <b>Data lengkap</b>: keadaan menurut BR-46. Hindari: sudah masuk semua.</td><td>Pak Hendra, Wulan, dan Yusuf, Jumat</td></tr>
+<tr><td><a href="15-activity-diagram.html#k-pengecualian">Daftar pertanyaan pengecualian</a><br>DIUBAH</td><td>Ditambah pertanyaan kelima: siapa yang perlu tahu, dan siapa yang mengabarinya?</td><td>Kamu, Senin</td></tr>
+</table></div>
+
+<h3 id="d-tambahan">PJ-01, tambahan 4</h3>
+<div class="scroll"><table>
+<tr><th>Mengubah</th><td>Pasal 14, tentang laporan. Menambah pasal 19 sampai 22. Pasal lain tetap.</td></tr>
+<tr><th>Pasal 14<br>DIUBAH</th><td>Retur diserahkan paling lambat 7 hari setelah setiap pameran tutup, begitu juga satu laporan penyelesaian. Jika data penjualannya belum lengkap, Rak Keliling mengabari penerbit paling lambat hari ke-7, dan menyerahkan laporannya paling lambat hari ke-14. Ongkos retur dibayar Rak Keliling.</td></tr>
+<tr><th>Pasal 19<br>BARU</th><td>Sebelum laporan dikirim, data penjualannya dicocokkan dengan tutup kas setiap meja. Jika di hari ke-14 masih ada yang belum masuk, buku yang tidak ditemukan ditulis hilang dan dibayar.</td></tr>
+<tr><th>Pasal 20<br>BARU</th><td>Jika jumlah yang diterima baik berbeda dari surat kiriman, Rak Keliling mengabari penerbit secara tertulis pada hari yang sama dengan pemeriksaannya.</td></tr>
+<tr><th>Pasal 21<br>BARU</th><td>Laporan menyebut yang dikirim, yang tidak diterima baik, dan yang hilang, masing-masing di barisnya sendiri. Yang hilang ditulis beserta haknya.</td></tr>
+<tr><th>Pasal 22<br>BARU</th><td>Pasal 15 dan 16 juga berlaku untuk penyesuaian. Penyesuaian yang mengurangi hak penerbit hanya berlaku setelah disetujui tertulis.</td></tr>
+<tr><th>Arti kata</th><td>Penyesuaian dan data lengkap mengikuti GL-01 versi 1.3. Kata lain tetap mengikuti versi 1.0.</td></tr>
+<tr><th>Disetujui</th><td>Pak Hendra dan Bu Marlina, tertulis, Jumat 28 Agustus, mengikuti pasal 8</td></tr>
+</table></div>
+<p>Isi yang sama dikirim kepada penerbit lain hari itu juga, dan berlaku setelah masing-masing menyetujuinya. Sampai itu terjadi, perjanjian lamanya tetap berlaku: laporan paling lambat hari ke-7, dan penyesuaian dicatat menurut pasal 17 lalu dibayar setelah penerbitnya menjawab tertulis. Pajaknya perlu dicek konsultan pajak.</p>
+
+<h3 id="d-kriteria">US-11 sampai US-16</h3>
+<p>Semuanya <b>BARU</b>. Datanya dari pameran Jakarta, kecuali yang diberi tanda "buatan".</p>
+<div class="scroll"><table>
+<tr><th>No</th><th>Ini selesai jika</th><th>Asal</th></tr>
+<tr><td><b>US-11</b></td><td>Sebagai Wulan, saya ingin tahu apakah sebuah laptop masih menyimpan penjualan, agar tidak ada yang ikut dikemas.</td><td>Akar A</td></tr>
+<tr><td>US-11.1</td><td><b>Normal.</b> Laptop menyimpan 36 transaksi: L5 menulis "Belum terkirim: 36". Sesudah semuanya dijawab "Diterima", angkanya 0.</td><td>BR-47</td></tr>
+<tr><td>US-11.2</td><td><b>Batas.</b> Selama angkanya 36, tutup kas tetap bisa disetujui</td><td>SD-02 keputusan 9</td></tr>
+<tr><td>US-11.3</td><td><b>Batas.</b> Satu transaksi ditolak server, sisanya diterima: "Belum terkirim: 1" (buatan)</td><td>SD-02 keputusan 9</td></tr>
+<tr><td>US-11.4</td><td><b>Gagal.</b> Memasang ulang POS saat angkanya bukan 0 ditolak</td><td>BR-47</td></tr>
+<tr><td><b>US-12</b></td><td>Sebagai Yusuf, saya ingin laporan ditahan selama datanya belum lengkap, agar saya tidak bergantung pada ingatan.</td><td>Akar A, B</td></tr>
+<tr><td>US-12.1</td><td><b>Normal.</b> 500 lembar cocok, draf disalin sesudahnya, dan baris 6 berisi 0: laporan bisa dikirim</td><td>BR-46, BR-48</td></tr>
+<tr><td>US-12.2</td><td><b>Gagal.</b> Dengan data 26 Juli, pengiriman ditolak. Pesannya menyebut K12, K27, dan K41, tanggal 19 Juli, dan selisihnya.</td><td>BR-46</td></tr>
+<tr><td>US-12.3</td><td><b>Batas.</b> Kolom catatan berisi "Menunggu data 3 perangkat": tetap ditolak</td><td>BR-46</td></tr>
+<tr><td>US-12.4</td><td><b>Batas.</b> Data sudah lengkap, tetapi drafnya dibuat 26 Juli: ditolak sampai angkanya disalin ulang</td><td>BR-48</td></tr>
+<tr><td><b>US-13</b></td><td>Sebagai Yusuf, saya ingin buku hilang punya baris dan uangnya sendiri, agar penerbit dibayar menurut BR-31.</td><td>Akar C</td></tr>
+<tr><td>US-13.1</td><td><b>Gagal.</b> Lumbung Huruf dengan 45 belum terjelaskan: laporan tidak bisa dikirim</td><td>BR-48</td></tr>
+<tr><td>US-13.2</td><td><b>Normal.</b> Ke-45 buku dipindahkan ke baris 7: haknya Rp2.142.000, dan laporan bisa dikirim</td><td>BR-49, BR-31</td></tr>
+<tr><td>US-13.3</td><td><b>Batas.</b> Satu label belum terjelaskan -1: tidak bisa ditulis hilang (buatan)</td><td>BR-49</td></tr>
+<tr><td><b>US-14</b></td><td>Sebagai Yusuf, saya ingin potongan dibagi menurut surat persetujuan, agar penerbit tidak ikut menanggung keputusan kami.</td><td>Akar E</td></tr>
+<tr><td>US-14.1</td><td><b>Normal.</b> Label Rp100.000, diskon Rp30.000, surat 20%: disetujui Rp20.000, hak Rp56.000</td><td>BR-50</td></tr>
+<tr><td>US-14.2</td><td><b>Batas.</b> Sama, tetapi penerbitnya juga menyetujui 10% untuk judul itu: disetujui Rp30.000, hak Rp49.000 (buatan)</td><td>BR-50</td></tr>
+<tr><td>US-14.3</td><td><b>Batas.</b> Label Rp62.000, diskon Rp12.500 karena pembulatan: disetujui Rp12.400, hak Rp34.720, dan tidak muncul di daftar Yusuf (buatan)</td><td>BR-50, BR-51</td></tr>
+<tr><td>US-14.4</td><td><b>Gagal.</b> Potongan tambahan tanpa catatan di <code>potongan_rk</code>: hak tetap Rp56.000, dan penjualannya muncul di daftar Yusuf besok paginya</td><td>BR-51</td></tr>
+<tr><td><b>US-15</b></td><td>Sebagai Wulan, saya ingin tahu kiriman mana yang penerbitnya belum dikabari, agar semuanya selesai hari itu.</td><td>Akar D</td></tr>
+<tr><td>US-15.1</td><td><b>Normal.</b> Kiriman 31: kabarnya memuat tiga label, surat 142, diterima baik 136, kurang 6</td><td>BR-52</td></tr>
+<tr><td>US-15.2</td><td><b>Gagal.</b> Selama <code>waktu_dikabari</code> kosong, kiriman itu tetap di daftar yang belum selesai</td><td>BR-52</td></tr>
+<tr><td>US-15.3</td><td><b>Batas.</b> Kiriman yang jumlahnya sama persis tidak masuk daftar itu</td><td>BR-52</td></tr>
+<tr><td><b>US-16</b></td><td>Sebagai Yusuf, saya ingin mengoreksi laporan terkunci tanpa mengubahnya, agar persetujuan lama tetap punya arti.</td><td>BR-36</td></tr>
+<tr><td>US-16.1</td><td><b>Normal.</b> Penyesuaian untuk laporan 117 berisi 16 buku dan Rp733.600. Laporannya tetap Rp25.190.200.</td><td>BR-53</td></tr>
+<tr><td>US-16.2</td><td><b>Gagal.</b> Laporan Disanggah tidak bisa diberi penyesuaian</td><td>BR-53</td></tr>
+<tr><td>US-16.3</td><td><b>Batas.</b> 27 buku dipindahkan dari hilang ke terjual: jumlah uangnya Rp0</td><td>BR-31, BR-53</td></tr>
+<tr><td>US-16.4</td><td><b>Batas.</b> Penyesuaian yang mengurangi hak tetap Terkirim sesudah 14 hari tanpa jawaban (buatan)</td><td>BR-53</td></tr>
+</table></div>
+
+<h3 id="d-ut02">UT-02 Uji ulang dan uji regresi</h3>
+<div class="scroll"><table>
+<tr><th>Yang diuji</th><td>Perubahan dari CR-03, di salinan database pameran Jakarta dan tiga laptop kasir</td></tr>
+<tr><th>Dibandingkan dengan</th><td>Dokumen di halaman ini, 22 kriteria di US-11 sampai US-16</td></tr>
+<tr><th>Waktu</th><td>Senin 14 sampai Rabu 16 September</td></tr>
+<tr><th>Penguji</th><td>Yusuf, Wulan, dua kasir, dan satu orang dari tim gudang</td></tr>
+<tr><th>Yang memutuskan</th><td>Yusuf untuk uang, Wulan untuk kasir dan gudang</td></tr>
+<tr><th>Cukup jika</th><td>Semua skenario lulus, termasuk regresinya. Tidak ada penerbit yang haknya berubah di luar 32 yang sudah diketahui.</td></tr>
+</table></div>
+
+<h3 id="d-ulang">UT-02, uji ulang</h3>
+<p>Kolom "Dulu" berisi hasil di bulan Juli, yaitu kesalahan yang harus hilang. Kedelapannya lulus pada Senin, 14 September.</p>
+<div class="scroll"><table>
+<tr><th>No</th><th>Skenario</th><th>Dulu</th><th>Diharapkan</th></tr>
+<tr><td>1</td><td>Tutup kas di laptop yang menyimpan 36 transaksi, lalu coba pasang ulang. Ulangi dengan satu kiriman yang ditolak. (US-11.1 sampai US-11.4)</td><td>Tidak ada tanda apa pun</td><td>Angkanya tampil, tutup kas tetap jalan, pasang ulang ditolak</td></tr>
+<tr><td>2</td><td>Kirim laporan dengan data 26 Juli, dengan catatan "Menunggu data 3 perangkat" (US-12.2, US-12.3)</td><td>150 laporan terkirim</td><td>Ditolak, tiga kasir disebut</td></tr>
+<tr><td>3</td><td>Masukkan data ketiga laptop, lalu kirim draf lama. Salin ulang, lalu kirim lagi. (US-12.1, US-12.4)</td><td>Selisih 250 buku titipan</td><td>Ditolak, lalu terkirim</td></tr>
+<tr><td>4</td><td>Laporan Lumbung Huruf dengan 45 buku belum terjelaskan (US-13.1, US-13.2)</td><td>Rp0</td><td>Ditolak, lalu Rp2.142.000 di baris 7</td></tr>
+<tr><td>5</td><td>Buku Rp100.000 dengan potongan Rak Keliling, dengan dan tanpa catatan (US-14.1, US-14.4)</td><td>Hak Rp49.000</td><td>Hak Rp56.000, yang tanpa catatan masuk daftar</td></tr>
+<tr><td>6</td><td>Terima kiriman 31 (US-15.1, US-15.2)</td><td>Penerbit tidak dikabari</td><td>Ada di daftar sampai dikabari</td></tr>
+<tr><td>7</td><td>Penyesuaian untuk laporan 117, dan coba juga untuk laporan Disanggah (US-16.1, US-16.2)</td><td>Tidak ada tempatnya</td><td>Rp733.600, lalu ditolak</td></tr>
+<tr><td>8</td><td>Laptop 12 baru menyala sesudah laporan hari ke-14 terkunci (US-16.3)</td><td>Tidak pernah dipikirkan</td><td>Penyesuaian Rp0</td></tr>
+</table></div>
+
+<h3 id="d-regresi">UT-02, uji regresi</h3>
+<div class="scroll"><table>
+<tr><th>No</th><th>Yang harus tetap sama</th><th>Diharapkan</th><th>Hasil</th></tr>
+<tr><td>9</td><td>Hak 150 penerbit, dihitung ulang dengan aturan baru</td><td>118 tetap, 32 bertambah Rp29.155.000, 0 berkurang</td><td>Lulus</td></tr>
+<tr><td>10</td><td>Isi laporan yang terkunci, sebelum dan sesudah perubahan dipasang</td><td>149 laporan sama persis</td><td>Lulus</td></tr>
+<tr><td>11</td><td>Stok Internal dengan potongan tambahan, dan label yang berbeda -1 (US-13.3)</td><td>Tidak ada hak penerbit, dan -1 tidak menjadi hilang</td><td>Lulus</td></tr>
+<tr><td>12</td><td>Potongan 10% dari penerbitnya sendiri (US-14.2)</td><td>Hak Rp49.000</td><td><b>Gagal</b>, Rp56.000. BUG-04.</td></tr>
+<tr><td>13</td><td>Komisi 25%: label Rp85.000, diskon disetujui Rp17.000 (<a href="21-prioritas-dan-perubahan-kebutuhan.html#d-uji">skenario CR-01</a>)</td><td>Hak Rp51.000</td><td>Lulus</td></tr>
+<tr><td>14</td><td>Berjualan dan tutup kas tanpa internet, lalu kiriman ulang dengan nomor yang sama</td><td>Tercatat satu kali, rata-rata paling lama 120 detik</td><td>Lulus, 109 detik</td></tr>
+<tr><td>15</td><td>Pembulatan, kiriman yang sama persis, dan penyesuaian yang mengurangi (US-14.3, US-15.3, US-16.4)</td><td>Hak Rp34.720, tidak ada kabar, tetap Terkirim</td><td>Lulus</td></tr>
+</table></div>
+
+<h3 id="d-bug">BUG-04</h3>
+<div class="scroll"><table>
+<tr><th>Judul</th><td>Surat persetujuan kedua untuk judul yang sama diabaikan</td></tr>
+<tr><th>Keparahan</th><td>Kritis. Hak penerbit salah tanpa tanda di layar.</td></tr>
+<tr><th>Keadaan awal</th><td>Penerbit punya dua surat yang berlaku: 20% untuk semua judul, dan 10% untuk satu judul</td></tr>
+<tr><th>Langkah</th><td>1. Jual judul itu, label Rp100.000, diskon Rp30.000.<br>2. Buka draf laporannya.</td></tr>
+<tr><th>Diharapkan</th><td>Disetujui Rp30.000, hak Rp49.000 (US-14.2, BR-50)</td></tr>
+<tr><th>Hasil nyata</th><td>Disetujui Rp20.000, hak Rp56.000</td></tr>
+<tr><th>Keadaan</th><td>Diperbaiki Selasa. Rabu, skenario 12 lulus, dan skenario 5, 9, 11, 13, dan 15 yang memakai hitungan sama diulang dan tetap lulus.</td></tr>
+</table></div>
+
+<h3 id="d-putusan">UT-02, keputusan</h3>
+<div class="scroll"><table>
+<tr><th>Keputusan</th><td><b>Layak bersyarat</b>, Kamis 17 September, pukul 10.00</td></tr>
+<tr><th>Hasil akhir</th><td>15 dari 15 skenario dan 22 dari 22 kriteria lulus, sesudah BUG-04 diperbaiki</td></tr>
+<tr><th>Disetujui</th><td>Yusuf untuk hitungan uang, Wulan untuk kasir dan gudang. Diketahui Pak Hendra dan Raka.</td></tr>
+<tr><th>Yang tidak dibuktikan</th><td>Pemakaian oleh kasir baru, dan pameran sungguhan dengan 50 laptop</td></tr>
+</table></div>
+<div class="scroll"><table>
+<tr><th>Syarat sebelum pameran berikutnya dibuka</th><th>Oleh</th><th>Jika tidak terpenuhi</th></tr>
+<tr><td>1. Setiap penerbit yang ikut sudah menjawab PJ-01 tambahan 4</td><td>Pak Hendra</td><td>Untuk penerbit itu, laporan tetap diserahkan paling lambat hari ke-7</td></tr>
+<tr><td>2. Surat persetujuan diskon semua penerbit sudah dimasukkan, dan diperiksa orang kedua</td><td>Yusuf</td><td>Diskonnya belum boleh dipasang</td></tr>
+<tr><td>3. Kasir dan tim gudang sudah mendapat panduan dan latihan</td><td>Wulan dan kamu</td><td>Cara lama dengan lembar sementara</td></tr>
+</table></div>
+
+<h3 id="d-rilis">Rencana rilis</h3>
+<div class="scroll"><table>
+<tr><th>No</th><th>Langkah</th><th>Oleh</th><th>Selesai jika</th></tr>
+<tr><td>1</td><td>Simpan salinan database dan jumlah hak 149 laporan yang terkunci, sebelum apa pun dipasang</td><td>Raka, diperiksa Yusuf</td><td>Rp4.199.678.000 tercatat</td></tr>
+<tr><td>2</td><td>Pasang versi baru, Kamis 17 September pukul 13.00. Tidak ada pameran yang sedang buka.</td><td>Raka</td><td>Versinya terlihat di semua laptop</td></tr>
+<tr><td>3</td><td>Jalankan skenario 5, 9, dan 10 di tempat yang baru, dengan data latihan yang kemudian dihapus</td><td>Yusuf</td><td>Hasilnya sama dengan UT-02</td></tr>
+<tr><td>4</td><td>Masukkan ke-31 penyesuaian dan versi 2 Lumbung Huruf dari lembar ke sistem</td><td>Yusuf, diperiksa Wulan</td><td>Penyesuaiannya berjumlah Rp19.159.000, dan 149 laporan lama tetap Rp4.199.678.000</td></tr>
+<tr><td>5</td><td>Kabari yang cara kerjanya berubah, sesuai tabel di bawah</td><td>Kamu</td><td>Semua nama sudah membalas</td></tr>
+</table></div>
+<p>Rp4.199.678.000 adalah jumlah kolom <code>lama</code> untuk 118 dan 31 penerbit di <a href="#k-banding">perbandingan sebelum dan sesudah</a>. Jika angka itu berubah, ada laporan terkunci yang tersentuh.</p>
+<div class="scroll"><table>
+<tr><th>Siapa</th><th>Yang berubah untuknya</th></tr>
+<tr><td>Kasir</td><td>Ada angka "Belum terkirim" di layar tutup kas. Berjualan tetap sama.</td></tr>
+<tr><td>Tim gudang</td><td>Laptop hanya dikemas jika angkanya 0. Yang bertanda dinyalakan paling lambat pukul 12.00 besoknya.</td></tr>
+<tr><td>Wulan</td><td>Memeriksa angka itu di semua laptop, dan mengabari penerbit pada hari kirimannya diperiksa</td></tr>
+<tr><td>Yusuf</td><td>Mencatat surat persetujuan dan potongan. Laporan ditahan sistem sampai syaratnya terpenuhi.</td></tr>
+<tr><td>Pak Hendra</td><td>Potongan tambahan diputuskan tertulis kepada Yusuf <b>sebelum</b> berlaku. AM-01 tindakan 1 yang tadinya sementara sekarang menjadi BR-51.</td></tr>
+</table></div>
+<p>Tabel ini baru daftar perubahannya. Panduan untuk setiap peran dan catatan rilisnya dikerjakan di <a href="../index.html#p25">pelajaran berikutnya</a>.</p>
+
+<h3 id="d-mundur">Jalan mundur</h3>
+<div class="scroll"><table>
+<tr><th>Bagian</th><th>Mundur jika</th><th>Cara kerja sementara</th></tr>
+<tr><td>Belum terkirim</td><td>Angkanya tidak pernah menjadi 0 walaupun server sudah menerima semuanya</td><td>Wulan mencocokkan jumlah transaksi di laptop dan di server, satu laptop demi satu</td></tr>
+<tr><td>Pemeriksaan tutup kas</td><td>Laporan ditahan, padahal semua lembar cocok saat dihitung tangan</td><td>Yusuf mencocokkan 500 lembar dengan <a href="#k-lengkap">query di halaman ini</a>, lalu menandatangani hasilnya</td></tr>
+<tr><td>Formulir baru</td><td>Jumlah satu baris berbeda dari hitungan tangan</td><td>LP-01 versi 1.1 diisi di lembar. Jangan kembali ke versi 1.0, karena buku hilang tidak akan dibayar.</td></tr>
+<tr><td>Diskon yang disetujui</td><td>Hak satu buku berbeda dari hitungan tangan</td><td>Tidak ada potongan tambahan sampai diperbaiki. Dengan diskon dari surat saja, versi lama hanya meleset sebesar pembulatan, dan Yusuf menghitungnya ulang dengan query.</td></tr>
+<tr><td>Kabar kiriman</td><td>Daftarnya tidak tampil</td><td>Wulan menulis waktunya di lembar hitung. Batasnya tetap hari itu juga.</td></tr>
+</table></div>
+<p>Wulan atau Yusuf boleh memutuskan mundur tanpa menunggu rapat, lalu mengabari yang lain. Sesudah laporan pertama dengan formulir baru dikirim, kesalahan dibetulkan lewat revisi atau penyesuaian, bukan dengan mundur.</p>
+
+<h3 id="d-pantau">Rencana pemantauan</h3>
+<p>Untuk pameran pertama sesudah rilis. H berarti hari pameran tutup.</p>
+<div class="scroll"><table>
+<tr><th>Kapan</th><th>Yang dilihat</th><th>Oleh</th><th>Bertindak jika</th></tr>
+<tr><td>Setiap kiriman tiba</td><td>Kiriman berbeda yang belum dikabarkan saat gudang tutup</td><td>Wulan</td><td>Lebih dari 0</td></tr>
+<tr><td>Setiap pagi pameran</td><td>Potongan yang tidak tercatat di <code>potongan_rk</code></td><td>Yusuf</td><td>Lebih dari 0. Tanyakan kepada Wulan hari itu juga.</td></tr>
+<tr><td>Hari pertama, jam ramai</td><td>Lama satu transaksi</td><td>Kamu</td><td>Rata-rata lebih dari 120 detik</td></tr>
+<tr><td>H, malam</td><td>Laptop dengan "Belum terkirim" bukan 0</td><td>Wulan</td><td>Lebih dari 0. Beri tanda, nyalakan di gudang.</td></tr>
+<tr><td>H+1, pukul 12.00</td><td>Lembar tutup kas yang tidak cocok</td><td>Yusuf</td><td>Lebih dari 0. Cari sebelum H+3.</td></tr>
+<tr><td>Sebelum laporan dikirim</td><td>Tiga laporan dihitung tangan, satu di antaranya punya buku hilang</td><td>Yusuf, diperiksa Wulan</td><td>Berbeda satu rupiah pun</td></tr>
+<tr><td>H+7</td><td>Penerbit yang belum menerima laporan atau kabar</td><td>Yusuf</td><td>Lebih dari 0</td></tr>
+<tr><td>Sampai semua dibayar</td><td>Sanggahan dan penyesuaian, beserta sebabnya</td><td>Kamu</td><td>Sebabnya salah satu dari akar A sampai E</td></tr>
+</table></div>
+<p>Jika sesudah semua laporan dibayar tidak ada yang bersumber dari kelima akar itu, CR-03 ditutup. Hasilnya dikabarkan kepada Pak Hendra, termasuk jika ada sebab baru.</p>
+
+<h3 id="d-pesan">Surat pengantar penyesuaian</h3>
+<div class="quote"><b>Yusuf <span>Jumat 28 Agustus, kepada Penerbit 141</span></b>Laporan pameran Jakarta nomor 117 yang Bapak dan Ibu setujui pada 3 Agustus kurang Rp733.600. Laporannya tidak kami ubah. Terlampir penyesuaiannya, dengan rincian 12 judul.<br><br>Ada dua sebab. 10 buku terjual pada 19 Juli, tetapi datanya baru kami terima sesudah laporan dibuat: Rp453.600. 6 buku hilang saat kami jaga, dan seharusnya kami bayar seperti terjual: Rp280.000.<br><br>Jika ada yang tidak cocok dengan catatan Bapak dan Ibu, mohon sampaikan tertulis paling lambat 11 September. Kami membayarnya paling lambat 7 hari setelah disetujui. Bersama surat ini kami kirim usulan perubahan perjanjian, supaya hal yang sama tidak terulang.</div>
+
+<h3 id="d-tanya">Pertanyaan yang masih terbuka</h3>
+<div class="scroll"><table>
+<tr><th>No</th><th>Pertanyaan</th><th>Keadaannya</th></tr>
+<tr><td>T10</td><td>Siapa yang menanggung buku titipan jika terjadi bencana?</td><td>Tetap terbuka. Tidak ada yang berubah di halaman ini.</td></tr>
+<tr><td>T14</td><td>Apakah pameran lain terkena hal yang sama: keempatnya di tahun ke-4, dan kiriman kurang di tahun ke-2?</td><td>Belum terjawab, dan jumlahnya tidak ditebak. Kabar yang dijanjikan kepada Bu Marlina tetap dikirim, termasuk jika isinya baru "ini yang sudah dan yang belum kami periksa". Jika nanti ditemukan, jalannya sudah ada: penyesuaian yang menunjuk laporan tahun itu.</td></tr>
+</table></div>
+<p>Keduanya dibawa ke serah terima di <a href="../index.html#p25">Panduan pengguna dan serah terima</a>.</p>
+</section>
+
+<section id="kuis"><h2>Kuis</h2>
+<script type="application/json">
+[
+["Ulangan pelajaran 11: kamu menulis hasil yang diharapkan setelah melihat layarnya. Apa risikonya?", ["Angka di layar mudah dianggap benar", "Skenarionya sulit diulang", "Pengujinya tidak mengetahui langkah berikutnya"], 0, "Harapan ditulis lebih dulu, dan angkanya diambil dari aturan. Kalau tidak, sistem memeriksa dirinya sendiri."],
+["Ulangan pelajaran 11: sebuah bug kritis tersisa sehari sebelum sistem dipakai, tanpa jalan sementara. Keputusan mana yang sesuai patokannya?", ["Layak bersyarat, dengan nama dan tanggal perbaikannya", "Layak, karena hanya tersisa satu bug", "Tunda"], 2, "Layak bersyarat hanya untuk bug yang bukan kritis atau tinggi, dan setiap bug tersisa harus punya jalan sementara."],
+["Ulangan pelajaran 17: laporan dikirim, lalu 14 hari lewat tanpa jawaban dari penerbit. Apa yang terjadi?", ["Laporannya kembali menjadi Draf", "Laporannya disetujui dan isinya terkunci", "Laporannya tetap Terkirim sampai penerbitnya menjawab"], 1, "Waktu menjadi pemicunya (ST-01 nomor 5). Karena itu 149 laporan Juli terkunci walaupun sebagian penerbit tidak pernah menjawab."],
+["Ulangan pelajaran 17: laporan yang Disanggah ternyata memang keliru. Jalan mana yang dipakai?", ["Penyesuaian yang menunjuk versi 1", "Langsung disetujui, lalu selisihnya dibayar", "Revisi, dengan nomor versi baru"], 2, "Dari Disanggah ada panah kembali ke Draf. Penyesuaian baru dipakai sesudah laporannya disetujui."],
+["Ulangan pelajaran 23: apa bedanya perbaikan dan pencegahan di daftar tindakan?", ["Perbaikan membereskan yang sudah terjadi, pencegahan mengubah yang membuatnya terjadi", "Perbaikan dikerjakan developer, pencegahan dikerjakan analis dan keuangan", "Perbaikan bersifat sementara, pencegahan bersifat tetap"], 0, "Rp29.155.000 yang dibayar adalah perbaikan. Syarat data lengkap adalah pencegahan."],
+["Ulangan pelajaran 23: mengapa pemeriksaan Wulan di bulan Juli tidak menemukan 90 buku itu?", ["Ia tidak diberi cukup waktu untuk memeriksa", "Angkanya berubah sesudah ia memeriksanya", "Angka pembandingnya dari server yang sama"], 2, "Yang belum masuk tidak terlihat di kedua sisi. Pelajaran ini memakai tutup kas, yang dibuat tanpa server."],
+["Toko menemukan 40 pesanan dikenai ongkir dua kali. Uangnya dikembalikan hari itu, lalu masalahnya dianggap selesai. Apa yang belum ada?", ["Perbaikan sistem supaya tidak terulang", "Perbaikan data", "Bukti transfer"], 0, "Pengembalian uang membetulkan yang sudah terjadi. Cara kerja yang membuat ongkir dihitung dua kali masih sama."],
+["Empat laporan perlu dikoreksi: A Draf, B Disanggah, C Disetujui, D Dibayar. Mana yang memakai penyesuaian?", ["D saja, karena uangnya sudah keluar", "B, C, dan D", "C dan D"], 2, "Keduanya terkunci. A diubah langsung, dan B direvisi menjadi versi baru."],
+["Versi 2 Lumbung Huruf menambah Rp9.996.000. Mengapa yang ditransfer Rp644.742.000?", ["Jumlahnya termasuk hak tahun ke-2", "Versi 1 belum pernah dibayar, jadi seluruh haknya ditransfer", "Penyesuaian selalu dibayar bersama laporan berikutnya"], 1, "Laporan yang disanggah tidak bisa dibayar. Rp9.996.000 adalah bedanya dengan versi 1, bukan jumlah transfernya."],
+["Label Rp60.000, diskon disetujui 20%, komisi 30%. Dua buku hilang di pameran, dan laporannya sudah dibayar. Apa isi penyesuaiannya?", ["Hilang +2, Rp84.000", "Hilang +2, Rp67.200", "Hilang +2, Rp0, karena bukunya tidak terjual"], 1, "60.000 x 80% x 70% = 33.600 per buku, dikali dua. Buku hilang dihitung seperti terjual (BR-31)."],
+["Raka mengusulkan menulis penyesuaian sebagai baris baru di tabel laporan. Hanya satu kolom yang ditambah. Mengapa itu bukan perubahan terkecil?", ["Tabel laporan tidak bisa menampung baris baru", "Satu kolom tidak cukup untuk menulis angka minus", "Arti satu baris di tabel itu ikut berubah"], 2, "Semua query yang menganggap satu baris sama dengan satu laporan harus diperiksa lagi. Dua tabel baru tidak mengubah arti yang lama."],
+["Kamu menjalankan query yang sama dua kali, dan jumlahnya sama. Apa yang dibuktikannya?", ["Semua penerbit yang terkena sudah ditemukan", "Query-nya memberi hasil yang tetap", "Hitungan haknya sesuai dengan aturan"], 1, "Jika ada syarat yang keliru, kesalahannya terulang. Hitung dari arah lain, seperti dari 425 buku yang belum terjelaskan."],
+["Kunci API-01 ikut berubah di CR-03. Bagaimana kaitannya ditemukan?", ["Raka kebetulan mengingatnya saat rapat", "Angka 7 hari dicari di semua dokumen", "Penerbit mengeluh kuncinya terlalu cepat berakhir"], 1, "Masa berlakunya mengikuti batas penyerahan laporan. Begitu batas itu berubah, semua yang menunjuk ke sana perlu dibuka."],
+["Usulan: \"Sebelum laporan dibuat, Yusuf mengambil jumlah tutup kas dari server, lalu membandingkannya dengan penjualan di server.\" Apa kelemahannya?", ["Kedua angkanya berasal dari tempat yang sama", "Yusuf tidak berhak melihat hasil tutup kas", "Tutup kas hanya memuat penjualan tunai"], 0, "Pemeriksaan kelengkapan butuh catatan yang dibuat tanpa server. Karena itu angkanya diketik dari lembar."],
+["Data lengkap Kamis pukul 10.00. Draf laporannya dibuat Rabu, dan dikirim Kamis siang. Apa kata BR-48?", ["Boleh, karena datanya sudah lengkap saat dikirim", "Ditolak sampai hari ke-14", "Ditolak sampai angkanya disalin ulang"], 2, "Laporan menyalin angka saat dibuat. Draf hari Rabu masih berisi data hari Rabu."],
+["Baris 6 sebuah laporan berisi 12. Yusuf ingin mengirimnya hari ini dan langsung menulis ke-12 buku itu hilang. Apa yang terlewat?", ["Persetujuan penerbit", "Mencari dulu apakah bukunya masih ada", "Mengurangi baris 1 dengan 12"], 1, "Belum terjelaskan berarti masih perlu dicari. Baru yang tetap tidak ditemukan dipindahkan ke baris 7 (BR-49)."],
+["Kabar mana yang memenuhi BR-52?", ["Kepada wakil penerbit, hari itu: judul X, surat 50, diterima baik 47, 3 cacat", "Kepada sopir, hari itu: ada 3 buku cacat di kardus nomor 2", "Kepada wakil penerbit, seminggu kemudian: rekap semua kiriman yang jumlahnya kurang"], 0, "Penerimanya tepat, harinya sama, dan isinya bisa dicocokkan. Sopir bukan wakil penerbit, dan rekap mingguan melewati batasnya."],
+["Kasir salah mengetik potongan tambahan Rp20.000, seharusnya Rp10.000. Labelnya Rp100.000 dan suratnya 20%. Siapa yang menanggung kelebihannya menurut BR-50?", ["Rak Keliling", "Penerbit dan Rak Keliling, menurut komisinya", "Kasir yang mengetiknya"], 0, "Yang disetujui tetap Rp20.000, jadi haknya tetap Rp56.000. Sisa diskonnya ditanggung Rak Keliling, dan terlihat di daftar Yusuf."],
+["Buku dibayar sebagai hilang di laporan hari ke-14. Sebulan kemudian penjualannya masuk. Apa yang dicatat?", ["Penyesuaian: terjual +1, beserta haknya", "Tidak ada, karena uangnya sudah benar", "Penyesuaian: hilang -1, terjual +1, Rp0"], 2, "Menambah terjual saja membayar buku yang sama dua kali. Tanpa catatan, bukunya selamanya tertulis hilang."],
+["Setelah rumus diskon diperbaiki, skenario yang dulu gagal dijalankan lagi dan lulus. Uji apa itu?", ["Uji regresi", "Uji terima", "Uji ulang"], 2, "Uji ulang memastikan yang dulu salah sekarang benar. Uji regresi memeriksa apakah yang dulu benar tetap benar."],
+["Yang diubah hanya cara mengisi diskon_disetujui. Uji regresi mana yang paling perlu?", ["Mengganti warna tombol di layar kasir", "Judul yang potongannya disetujui penerbit sendiri", "Mengulang penjualan yang dulu salah dihitung"], 1, "Keadaan itu sah, memakai kolom yang sama, dan mirip dengan yang diperbaiki. Pilihan ketiga adalah uji ulang."],
+["Perbandingan 150 penerbit menunjukkan 118 tetap dan 32 bertambah. Mengapa BUG-04 tetap tidak terlihat di sana?", ["Jumlah totalnya dibulatkan ke ribuan terdekat", "Penerbit yang berkurang tidak ditampilkan", "Keadaannya tidak ada di data itu"], 2, "Di Jakarta setiap penerbit hanya punya satu surat. Data dari kejadian nyata perlu ditambah keadaan yang belum terjadi."],
+["Rencana rilis menulis: \"Jika bermasalah, Raka memasang versi lama dalam 10 menit.\" Apa yang paling perlu ditambahkan?", ["Nama orang yang menyebabkan masalahnya", "Cara orang bekerja setelah mundur", "Cara mempercepatnya menjadi 5 menit"], 1, "Versi lama membawa kesalahan lama. Tanpa cara kerja sementara, potongan kembali tertulis disetujui."],
+["Laporan dengan formulir baru sudah diterima 20 penerbit, lalu ditemukan salah hitung. Apa langkahnya?", ["Mundur ke versi lama", "Menunggu sampai ada yang menyanggah", "Membetulkannya lewat revisi atau penyesuaian"], 2, "Batas untuk mundur sudah lewat begitu ada penerbit yang menerimanya. Statusnya menentukan jalan yang dipakai."],
+["Ukuran pemantauan mana yang akan menemukan masalah bulan Juli paling cepat?", ["Lembar tutup kas yang tidak cocok", "Jumlah laporan yang terkirim tepat waktu", "Jumlah sanggahan dari penerbit"], 0, "Tiga lembar sudah berbeda sejak 20 Juli. Semua laporan terkirim tepat waktu, dan hanya satu dari 32 penerbit yang menyanggah."]
+]
+</script>
+</section>
+
+<section id="sumber"><h2>Sumber dan lanjutan</h2>
+<ul>
+<li><a href="https://istqb.org/wp-content/uploads/2024/11/ISTQB_CTFL_Syllabus_v4.0.1.pdf">ISTQB, silabus tingkat dasar</a> (PDF, bahasa Inggris). Mulai dari sini, bagian 2.2.3 di halaman 30: uji ulang (<i>confirmation testing</i>) dan uji regresi, termasuk bahwa perbaikan yang sudah lulus uji ulang masih bisa merusak bagian lain.</li>
+<li><a href="https://docs.stripe.com/invoicing/dashboard/credit-notes">Stripe, Issue credit notes</a> (bahasa Inggris). Mengurangi jumlah tagihan yang sudah final tanpa menggantikan tagihannya. Bedanya, penyesuaian di halaman ini juga bisa menambah.</li>
+<li><a href="https://learn.microsoft.com/id-id/dynamics365/business-central/finance-how-reverse-journal-posting">Microsoft, membatalkan catatan keuangan dengan catatan balik</a> (isinya bahasa Inggris saat kami buka). Cara bagian keuangan mengoreksi: catatan lawan dengan tanda sebaliknya, lalu catatan yang benar. Mirip dengan memindahkan buku dari hilang ke terjual.</li>
+<li><a href="https://learn.microsoft.com/id-id/dynamics365/guidance/implementation-guide/prepare-to-go-live">Microsoft, persiapan mulai dipakai</a> (isinya bahasa Inggris saat kami buka). Yang harus selesai sebelum rilis: uji terima, persetujuan, pelatihan pengguna, dan rencana bantuan sesudahnya. Lewati bagian tentang produknya.</li>
+<li><a href="https://learn.microsoft.com/id-id/azure/well-architected/operational-excellence/safe-deployments">Microsoft, penyebaran yang aman</a> (bahasa Indonesia, hasil terjemahan, teknis). Mendeteksi masalah, mundur atau memperbaiki sambil maju, dan mengapa perubahan data paling sulit dikembalikan.</li>
+</ul>
+<p>Kami tidak menemukan sumber yang membahas jalan mundur dari sisi analis, atau yang mengubah aturan, data, status, dan kriteria bersama-sama. Kedua bagian itu, aturan penyesuaiannya, dan bentuk KL-01 kami susun sendiri untuk cerita ini.</p>
+<p>Berikutnya, sistemnya sudah benar, tetapi orang yang memakainya belum tentu tahu apa yang berubah. Menulis panduan, catatan rilis, dan menyerahkan semua pekerjaan ini dibahas di <a href="../index.html#p25">Panduan pengguna dan serah terima</a>.</p>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+<nav class="pager" aria-label="Pindah pelajaran">
+<a href="23-mencari-akar-masalah.html"><span>Sebelumnya</span>23. Mencari akar masalah</a>
+<a href="../index.html#p25"><span>Berikutnya</span>25. Panduan pengguna dan serah terima</a>
+</nav>
+</div>
+</article>
+</body>
+</html>
