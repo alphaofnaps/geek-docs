@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SQL untuk analis · Lembar Ringkasan</title>
+<link rel="stylesheet" href="../../assets/site.css">
+<script src="../../assets/site.js"></script>
+</head>
+<body class="sheet">
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Lembar Ringkasan · Dari pelajaran <a href="../lessons/03-tabel-dan-sql-dasar.html">3. Tabel dan SQL dasar</a>, <a href="../lessons/16-sql-untuk-mencocokkan-stok.html">16. SQL untuk mencocokkan stok</a>, dan <a href="../lessons/22-menelusuri-selisih-dengan-sql.html">22. Menelusuri selisih dengan SQL</a></div>
+<h1>SQL untuk analis</h1>
+<p class="meta">Semua contoh memakai tiga tabel klinik fiktif di bagian 1; ganti dengan milikmu. Query-nya berjalan di SQLite dan PostgreSQL, kecuali disebutkan lain. Klik judul bagian untuk membuka penjelasannya.</p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="tabel"><h2><span class="number">1.</span> <a href="../lessons/03-tabel-dan-sql-dasar.html#k-baris">Tanyakan dulu: satu baris berarti satu apa?</a></h2>
+<div class="side-by-side">
+<div class="scroll"><table>
+<tr><th>id</th><th>pasien_<wbr>id</th><th>tanggal</th><th>poli</th><th>status</th><th>biaya</th></tr>
+<tr><td>71</td><td>1</td><td>2104-03-02</td><td>Gigi</td><td>selesai</td><td>95000</td></tr>
+<tr><td>72</td><td>2</td><td>2104-03-02</td><td>Umum</td><td>selesai</td><td>80000</td></tr>
+<tr><td>73</td><td>1</td><td>2104-03-03</td><td>Umum</td><td>selesai</td><td>80000</td></tr>
+<tr><td>74</td><td>3</td><td>2104-03-04</td><td>Umum</td><td>selesai</td><td>NULL</td></tr>
+<tr><td>75</td><td>2</td><td>2104-03-04</td><td>Gigi</td><td>batal</td><td>95000</td></tr>
+</table></div>
+<table>
+<tr><td><code>kunjungan</code></td><td>Satu baris satu kunjungan, bukan satu pasien. Ini isinya.</td></tr>
+<tr><td><code>pasien</code></td><td>Satu baris satu orang, <code>id</code> dan <code>nama</code>: 1 Ana, 2 Budi, 3 Cici, 4 Dedi (belum pernah datang).</td></tr>
+<tr><td><code>pembayaran</code></td><td>Satu baris satu kali bayar, <code>kunjungan_id</code>, <code>waktu</code>, <code>jumlah</code>: 71 membayar 50000 lalu 45000, 72 membayar 80000.</td></tr>
+</table>
+</div>
+</section>
+
+<section id="saring"><h2><span class="number">2.</span> <a href="../lessons/03-tabel-dan-sql-dasar.html#k-select">Membaca</a> dan <a href="../lessons/03-tabel-dan-sql-dasar.html#k-where">menyaring</a></h2>
+<table class="commands">
+<tr><td><code>SELECT id, poli FROM kunjungan LIMIT 3;</code></td><td>Kolom yang diminta, 3 baris mana saja. <code>*</code> berarti semua kolom.</td></tr>
+<tr><td><code>SELECT DISTINCT poli FROM kunjungan;</code></td><td><a href="../lessons/03-tabel-dan-sql-dasar.html#k-distinct">Nilai apa saja yang ada</a>. Jalankan sebelum menyaring.</td></tr>
+<tr><td><code>WHERE biaya &gt;= 80000</code></td><td>"Mulai dari" adalah <code>&gt;=</code>, "di atas" adalah <code>&gt;</code>. Tidak sama: <code>&lt;&gt;</code>.</td></tr>
+<tr><td><code>WHERE (poli = 'Gigi' OR biaya &lt; 90000) AND status = 'selesai'</code></td><td><a href="../lessons/03-tabel-dan-sql-dasar.html#k-and">Pakai kurung</a> jika <code>AND</code> dan <code>OR</code> bercampur. Teks memakai kutip satu, angka tidak.</td></tr>
+<tr><td><code>WHERE poli IN ('Gigi', 'Umum')</code></td><td><a href="../lessons/03-tabel-dan-sql-dasar.html#k-in">Salah satu dari daftar</a></td></tr>
+<tr><td><code>WHERE poli LIKE 'U%'</code></td><td>Diawali U. <code>'%mu%'</code> memuat "mu", <code>_</code> tepat satu huruf.</td></tr>
+<tr><td><code>WHERE biaya IS NULL</code></td><td><a href="../lessons/03-tabel-dan-sql-dasar.html#k-null">Yang belum diisi</a>. Terisi: <code>IS NOT NULL</code>. <code>= NULL</code> selalu kosong.</td></tr>
+<tr><td><code>ORDER BY tanggal DESC, id</code></td><td><a href="../lessons/03-tabel-dan-sql-dasar.html#k-order">Terbaru dulu</a>, lalu menurut <code>id</code>. Tanpa ini, urutannya tidak pasti.</td></tr>
+</table>
+</section>
+
+<section id="hitung"><h2><span class="number">3.</span> <a href="../lessons/03-tabel-dan-sql-dasar.html#k-hitung">Menghitung</a> dan <a href="../lessons/03-tabel-dan-sql-dasar.html#k-group">mengelompokkan</a></h2>
+<div class="side-by-side">
+<div>
+<pre>SELECT poli,
+  COUNT(*) AS kunjungan,
+  SUM(biaya) AS biaya
+FROM kunjungan
+WHERE status = 'selesai'
+GROUP BY poli
+HAVING COUNT(*) &gt;= 2
+ORDER BY poli;</pre>
+<p class="meta">Hasil: Umum, 3, 160000. Gigi tersaring, hanya 1.</p>
+</div>
+<table>
+<tr><td><b>Urutan baca</b></td><td><code>FROM</code>, <code>WHERE</code>, <code>GROUP BY</code>, <code>HAVING</code>, <code>SELECT</code>, <code>ORDER BY</code>, <code>LIMIT</code></td></tr>
+<tr><td><code>COUNT(biaya)</code></td><td>Hanya yang terisi, di Umum 2. <code>COUNT(*)</code>: semua baris, 3.</td></tr>
+<tr><td><code>SUM</code> <code>AVG</code> <code>MIN</code> <code>MAX</code></td><td>Melewati <code>NULL</code>. <code>SUM</code> dari nol baris adalah <code>NULL</code>, bukan 0.</td></tr>
+<tr><td><code>GROUP BY</code></td><td>Kata "per". Kolom lain harus di dalam fungsi. Jika tidak, PostgreSQL menolak, SQLite memilih satu nilai.</td></tr>
+<tr><td><code>HAVING</code></td><td><a href="../lessons/03-tabel-dan-sql-dasar.html#k-having">Saring kelompok</a>; <code>WHERE</code> saring baris</td></tr>
+</table>
+</div>
+</section>
+
+<section id="gabung"><h2><span class="number">4.</span> <a href="../lessons/16-sql-untuk-mencocokkan-stok.html#k-inner">Menggabungkan tabel</a></h2>
+<div class="side-by-side">
+<div>
+<pre>SELECT p.nama,
+  COUNT(k.id) AS selesai
+FROM pasien AS p
+LEFT JOIN kunjungan AS k
+  ON k.pasien_id = p.id
+  AND k.status = 'selesai'
+GROUP BY p.id, p.nama
+ORDER BY p.id;</pre>
+<p class="meta">Hasil: Ana 2, Budi 1, Cici 1, Dedi 0.</p>
+</div>
+<table>
+<tr><td><code>JOIN</code></td><td>Hanya yang berpasangan, tanpa Dedi</td></tr>
+<tr><td><code>LEFT JOIN</code></td><td><a href="../lessons/16-sql-untuk-mencocokkan-stok.html#k-left">Semua baris tabel kiri</a>. Tanpa pasangan, kolom kanan <code>NULL</code>.</td></tr>
+<tr><td><code>ON</code></td><td>Kolom yang sama, dan <a href="../lessons/16-sql-untuk-mencocokkan-stok.html#k-batal">syarat tabel kanan</a>. Jika ditulis di <code>WHERE</code>, Dedi hilang.</td></tr>
+<tr><td><code>COUNT(k.id)</code></td><td>Bukan <code>COUNT(*)</code>, yang memberi Dedi 1</td></tr>
+<tr><td><code>k.id IS NULL</code></td><td><a href="../lessons/16-sql-untuk-mencocokkan-stok.html#k-tanpa">Hanya yang tanpa pasangan</a>, di <code>WHERE</code></td></tr>
+</table>
+</div>
+</section>
+
+<section id="subquery"><h2><span class="number">5.</span> <a href="../lessons/22-menelusuri-selisih-dengan-sql.html#k-subquery">Subquery</a> dan <a href="../lessons/22-menelusuri-selisih-dengan-sql.html#k-union">menumpuk hasil</a></h2>
+<table class="commands">
+<tr><td><code>SELECT id FROM kunjungan WHERE biaya = (SELECT MAX(biaya) FROM kunjungan);</code></td><td>Sesudah <code>=</code>: isi kurung tepat satu nilai. Hasilnya 71 dan 75. <a href="../lessons/22-menelusuri-selisih-dengan-sql.html#k-lain">Jika dua baris</a>, PostgreSQL menolak, SQLite memakai yang pertama.</td></tr>
+<tr><td><code>SELECT id FROM kunjungan WHERE id NOT IN (SELECT kunjungan_id FROM pembayaran);</code></td><td>Sesudah <code>IN</code> atau <code>NOT IN</code>: boleh banyak baris. Hasilnya 73, 74, 75, tetapi kosong jika isi kurung memuat <code>NULL</code>. <a href="../lessons/22-menelusuri-selisih-dengan-sql.html#k-dua-arah">Cari dari dua arah</a>.</td></tr>
+<tr><td><code>SELECT 'biaya' AS angka, SUM(biaya) AS jumlah FROM kunjungan UNION ALL SELECT 'dibayar', SUM(jumlah) FROM pembayaran;</code></td><td>Dua baris: biaya 350000, dibayar 175000. Jumlah dan jenis kolomnya harus sama. <code>UNION</code> tanpa <code>ALL</code> membuang baris yang kembar.</td></tr>
+</table>
+</section>
+
+<section id="with"><h2><span class="number">6.</span> <a href="../lessons/22-menelusuri-selisih-dengan-sql.html#k-with"><code>WITH</code></a>: <a href="../lessons/16-sql-untuk-mencocokkan-stok.html#k-dulu">ringkas dulu, baru gabung</a></h2>
+<div class="side-by-side">
+<div>
+<pre>WITH bayar AS (
+  SELECT kunjungan_id,
+    SUM(jumlah) AS uang
+  FROM pembayaran
+  GROUP BY kunjungan_id
+)
+SELECT k.id, k.biaya,
+  COALESCE(b.uang, 0) AS dibayar,
+  CASE WHEN b.uang IS NULL
+    THEN 'belum' ELSE 'ada'
+  END AS bayar
+FROM kunjungan AS k
+LEFT JOIN bayar AS b
+  ON b.kunjungan_id = k.id
+WHERE k.status = 'selesai'
+ORDER BY k.id;</pre>
+</div>
+<div>
+<table>
+<tr><th>id</th><th>biaya</th><th>dibayar</th><th>bayar</th></tr>
+<tr><td>71</td><td>95000</td><td>95000</td><td>ada</td></tr>
+<tr><td>72</td><td>80000</td><td>80000</td><td>ada</td></tr>
+<tr><td>73</td><td>80000</td><td>0</td><td>belum</td></tr>
+<tr><td>74</td><td>NULL</td><td>0</td><td>belum</td></tr>
+</table>
+<table>
+<tr><td><code>WITH</code></td><td>Nama untuk satu langkah. Langkah lain dipisahkan koma. Uji isi kurungnya dulu.</td></tr>
+<tr><td><code>COALESCE</code></td><td><a href="../lessons/16-sql-untuk-mencocokkan-stok.html#k-coalesce">Nilai pertama yang tidak <code>NULL</code></a>. Hanya jika kosong memang berarti nol.</td></tr>
+<tr><td><code>CASE</code></td><td><a href="../lessons/16-sql-untuk-mencocokkan-stok.html#k-case">Syarat pertama yang benar dipakai</a>. Selalu tulis <code>ELSE</code>.</td></tr>
+</table>
+</div>
+</div>
+</section>
+
+<section id="tanggal"><h2><span class="number">7.</span> <a href="../lessons/03-tabel-dan-sql-dasar.html#k-tanggal">Tanggal dan perbedaan lain: SQLite atau PostgreSQL</a></h2>
+<table class="commands">
+<tr><td><code>WHERE tanggal &gt;= '2104-03-03'</code></td><td>Tahun lebih dulu. Di SQLite, tanggal hanya teks.</td></tr>
+<tr><td><code>WHERE waktu &gt;= '2104-03-02' AND waktu &lt; '2104-03-03'</code></td><td>Satu hari penuh jika kolomnya memuat jam. <code>&lt;= '2104-03-02'</code> membuang hampir seluruh hari itu.</td></tr>
+</table>
+<table>
+<tr><th>Hal</th><th>SQLite</th><th>PostgreSQL</th></tr>
+<tr><td>Hari ini</td><td><code>date('now')</code>, menurut UTC</td><td><code>CURRENT_DATE</code></td></tr>
+<tr><td>Tampil hari dulu</td><td><code>strftime( '%d-%m-%Y', tanggal)</code></td><td><code>to_char( tanggal, 'DD-MM-YYYY')</code></td></tr>
+<tr><td>30 Februari, atau teks di kolom angka</td><td>Tersimpan tanpa peringatan</td><td>Ditolak</td></tr>
+<tr><td><code>LIKE 'u%'</code></td><td>Menemukan "Umum"</td><td>Tidak. Pakai <code>ILIKE</code>.</td></tr>
+<tr><td><a href="../lessons/16-sql-untuk-mencocokkan-stok.html#k-lain">Nama hasil di <code>WHERE</code></a></td><td>Boleh</td><td>Ditolak. Tulis lagi rumusnya.</td></tr>
+</table>
+</section>
+
+<section id="jebakan"><h2><span class="number">8.</span> <a href="../lessons/03-tabel-dan-sql-dasar.html#k-salah">Jebakan: hasilnya salah, tetapi tidak ada error</a></h2>
+<table>
+<tr><th>Yang ditulis</th><th>Akibatnya</th><th>Perbaikannya</th></tr>
+<tr><td><code>poli = 'umum'</code></td><td>Kosong, karena tertulis "Umum"</td><td><code>SELECT DISTINCT</code> dulu</td></tr>
+<tr><td><code>biaya &lt;&gt; 80000</code></td><td>Kunjungan 74 tidak ikut, karena <code>NULL</code></td><td>Periksa juga <code>IS NULL</code></td></tr>
+<tr><td><a href="../lessons/16-sql-untuk-mencocokkan-stok.html#k-bengkak"><code>JOIN</code> lalu <code>SUM</code></a></td><td>Biaya 71 menjadi 190000, karena dibayar dua kali</td><td>Ringkas dulu, bukan <code>DISTINCT</code></td></tr>
+</table>
+</section>
+
+<section id="periksa"><h2><span class="number">9.</span> <a href="../lessons/16-sql-untuk-mencocokkan-stok.html#k-periksa">Periksa sebelum menyampaikan angka</a></h2>
+<ul class="checklist">
+<li>Satu contoh cocok dengan hitungan tangan. Jumlah bagian kembali ke total. Jumlah baris wajar sesudah <code>JOIN</code>.</li>
+<li>Dicocokkan pada <a href="../lessons/16-sql-untuk-mencocokkan-stok.html#k-asal">baris paling rinci</a>, baru diringkas. Kurang dan lebih bisa saling menutupi.</li>
+<li><a href="../lessons/16-sql-untuk-mencocokkan-stok.html#k-catat">Tercatat</a>: pertanyaan, sumber, waktu data diambil, query lengkap, arti dan aturan yang dipakai, hasil.</li>
+<li><a href="../lessons/22-menelusuri-selisih-dengan-sql.html#k-bagikan">Yang dikirim</a> hanya data yang dibutuhkan penerimanya, disaring dengan <code>WHERE</code>.</li>
+<li><a href="../lessons/03-tabel-dan-sql-dasar.html#k-ubah">Akses baca saja</a>. Jangan jalankan query yang memuat <code>INSERT</code>, <code>UPDATE</code>, <code>DELETE</code>, <code>ALTER</code>, <code>DROP</code>, atau <code>TRUNCATE</code>.</li>
+</ul>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+</div>
+</article>
+</body>
+</html>
