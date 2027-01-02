@@ -1,0 +1,578 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>20. Kontrak API: apa yang boleh diminta, dan apa jawabannya</title>
+<link rel="stylesheet" href="../../assets/site.css">
+<script src="../../assets/site.js"></script>
+</head>
+<body>
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Babak 3: Beberapa kota serentak · Pelajaran 20</div>
+<h1>Kontrak API: apa yang boleh diminta, dan apa jawabannya</h1>
+<p class="meta">Prasyarat: <a href="02-cara-kerja-aplikasi-dan-api.html">2. Cara kerja aplikasi dan API</a> · <a href="19-sequence-diagram.html">19. Sequence diagram</a></p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="kasus"><h2>Kasus</h2>
+<p>Senin, enam minggu sebelum pameran di Yogyakarta, Solo, dan Malang. Bu Marlina datang ke kantor dengan satu permintaan untuk penerbitnya, Lumbung Huruf.</p>
+<ul class="talk">
+<li><b>Bu Marlina</b><span>Setiap pagi saya ingin tahu judul apa yang laku di tiap kota, supaya bisa memutuskan cetak ulang. Programmer kami bisa mengambilnya langsung dari sistem Anda.</span></li>
+<li><b>Pak Hendra</b><span>Bisa. Raka, beri saja akses ke datanya. Penerbit lain pasti mau juga.</span></li>
+<li><b>Raka</b><span>Kalau saya buka databasenya, 60 penerbit bisa melihat penjualan satu sama lain. Terus, kalau nanti nama kolomnya saya ubah, program siapa yang rusak?</span></li>
+</ul>
+<p>"Data penjualan" terdengar jelas, tetapi belum ada yang menyebut isinya. Apakah penjualan yang dibatalkan ikut? Harganya yang mana? "Langsung" itu secepat apa? Programmer Lumbung Huruf bekerja di kantor lain, dan tidak bisa bertanya kepada Raka setiap kali ragu.</p>
+<p>Kamu diminta menulis kesepakatan yang bisa dipakai kedua programmer itu tanpa menebak. Waktunya sampai Jumat.</p>
+</section>
+
+<section id="pilihan"><h2>Pilihan yang tersedia</h2>
+<p>Ada beberapa cara memberikan data kepada pihak lain. Baris hijau adalah pilihan ideal untuk kasus ini.</p>
+<div class="scroll"><table>
+<tr><th>Pilihan</th><th>Alasan dipilih</th><th>Konsekuensi</th><th>Di kasus ini</th></tr>
+<tr><td><b>File Excel lewat email</b></td><td>Semua orang bisa membukanya, tanpa membuat program</td><td>Dikerjakan berulang, mudah salah kirim, dan harus disalin lagi oleh penerimanya</td><td>6 menit per penerbit. Untuk 22 penerbit, lebih dari dua jam setiap malam.</td></tr>
+<tr><td><b>Akses langsung ke database</b></td><td>Cepat disiapkan, dan semua data tersedia</td><td>Data pihak lain ikut terbuka. Nama tabel tidak bisa diubah tanpa merusak program orang.</td><td>60 penerbit memakai tabel yang sama dengan kasir</td></tr>
+<tr class="ideal"><td><b>API baca saja, per penerbit</b></td><td>Program mengambil sendiri, hanya yang menjadi haknya, dengan susunan yang tetap</td><td>Penerimanya harus punya programmer, dan perubahannya harus dijaga</td><td><b>Pilihan ideal</b>: program Lumbung Huruf butuh data harian, dan cukup membaca</td></tr>
+<tr><td><b>Halaman laporan untuk penerbit</b></td><td>Bisa dibuka siapa pun lewat browser</td><td>Perlu layar dan akun. Angkanya tetap disalin dengan tangan ke program penerbit.</td><td>Cocok untuk penerbit tanpa programmer. Dicatat sebagai permintaan berikutnya.</td></tr>
+<tr><td><b>Webhook</b></td><td>Server memberi kabar begitu ada kejadian, tanpa ditanya</td><td>Program penerima harus selalu siap, dan mengurus kabar yang terlambat atau ganda</td><td>Cetak ulang diputuskan setiap pagi, bukan di setiap penjualan</td></tr>
+</table></div>
+<p>Untuk memilih, tanyakan: siapa yang membacanya, orang atau program? Seberapa sering ia memerlukannya? Apakah ia juga perlu mengubah sesuatu?</p>
+<p>Kamu bertanya kepada ke-60 penerbit. Ada 22 yang menginginkan data harian, dan 9 di antaranya punya program yang bisa memanggil API. API dibuat lebih dulu, karena halaman laporan nanti bisa mengambil data dari API yang sama.</p>
+</section>
+
+<section id="coba"><h2>Coba yang termurah dulu</h2>
+<p>Selasa pagi kamu belum membahas API. Kamu membuat satu file Excel dari data pameran Yogyakarta tahun ke-2, khusus hari terakhir, lalu mengirimkannya kepada Bu Marlina dan programmernya. Permintaanmu hanya satu: "Tulis semua hal yang harus Anda tebak."</p>
+<p>Salah satu barisnya berbunyi: Statistik untuk Pemula, 85000, 4. Inilah yang mereka tanyakan:</p>
+<div class="scroll"><table>
+<tr><th>Pertanyaan mereka</th><th>Jawaban setelah diperiksa</th></tr>
+<tr><td>Empat itu semuanya buku kami?</td><td>Bukan. Satu milik <a href="14-model-data.html">Stok Internal</a>, satu lagi penjualannya dibatalkan. Yang benar <b>2</b>.</td></tr>
+<tr><td>85000 itu harga sebelum atau sesudah diskon?</td><td>Sebelum, yaitu harga label</td></tr>
+<tr><td>Ini penjualan sampai jam berapa?</td><td>Tidak tertulis di file</td></tr>
+<tr><td>Judul yang tidak ada di daftar berarti tidak laku, atau datanya belum masuk?</td><td>Tidak tertulis di file</td></tr>
+<tr><td>Nanti kotanya ditulis di mana?</td><td>Belum ada tempatnya, karena pameran itu hanya di satu kota</td></tr>
+</table></div>
+<p>Satu baris Excel menghasilkan lima lubang. Semuanya akan muncul juga di API, hanya lebih sulit ditemukan, karena program tidak bertanya. Ia langsung memakai angka 4.</p>
+<p>Untuk dua atau tiga penerbit, file seperti ini yang dikirim seminggu sekali mungkin sudah cukup. Di sini ada 22 peminat dan datanya harian, jadi kesepakatannya perlu ditulis untuk program.</p>
+<p class="note"><b>Angka di halaman ini</b>: isi baris Statistik untuk Pemula dihitung dari <a href="16-sql-untuk-mencocokkan-stok.html#coba-sendiri">file data fiktif pelajaran 16</a>. Jumlah peminat, lama kerja, batas pemakaian, dan data tahun ke-4 adalah estimasi cerita.</p>
+</section>
+
+<section id="konsep"><h2>Konsep: kontrak API</h2>
+<p>Di pelajaran 2, API diibaratkan <a href="02-cara-kerja-aplikasi-dan-api.html#k-api">loket</a> dengan formulir yang sudah ditentukan. <b>Kontrak API</b> adalah kesepakatan tentang formulir itu: apa yang boleh diminta, oleh siapa, bagaimana memintanya, apa jawabannya, dan apa yang terjadi jika ditolak.</p>
+<p>Ia seperti daftar menu beserta aturannya. Tamu tahu apa yang bisa dipesan dan apa yang akan datang, tanpa melihat dapurnya. Dapur boleh ditata ulang, asalkan menunya tetap berlaku.</p>
+
+<h3 id="k-cara">Cara membuatnya: dari pemakai sampai disepakati</h3>
+<ol>
+<li><b>Tanyakan pemakai dan tujuannya.</b> Keputusan apa yang dibuat dengan data ini?</li>
+<li><b>Tulis satu contoh jawaban</b> dengan data yang masuk akal.</li>
+<li><b>Jelaskan setiap field:</b> arti, tipe, dan kapan boleh kosong.</li>
+<li><b>Tentukan siapa boleh melihat apa.</b></li>
+<li><b>Tulis semua cara gagal</b> beserta jawabannya.</li>
+<li><b>Tentukan batasnya:</b> jumlah per halaman, banyak permintaan, dan kebaruan data.</li>
+<li><b>Sepakati cara mengubahnya</b> sebelum ada yang memakainya.</li>
+<li><b>Coba dengan server contoh</b>, perbaiki, lalu setujui.</li>
+</ol>
+<p>Di kasus ini: Selasa mengirim file contoh, Rabu membahas tujuan dengan Bu Marlina dan programmernya, Kamis menulis bentuknya bersama Raka lalu mencobanya, dan Jumat disetujui. Kontraknya bisa ditulis di Confluence atau dokumen bersama. Yang dibaca program ditulis sebagai <a href="#k-openapi">OpenAPI</a>.</p>
+<p>Pembagian kerjanya: kamu dan pemilik data menentukan arti, hak, dan kebaruan. Developer menentukan alamat, method, dan caranya. Bentuk kesalahannya dibahas bersama.</p>
+
+<h3 id="k-pakai">Pemakai dan tujuan</h3>
+<p>Mulailah dari keputusan yang akan dibuat, bukan dari tabel yang tersedia. Rabu, Bu Marlina merinci kalimatnya:</p>
+<div class="scroll"><table>
+<tr><th>Pertanyaan</th><th>Jawaban</th><th>Akibatnya di kontrak</th></tr>
+<tr><td>Siapa yang memanggil?</td><td>Program milik penerbit, setiap pagi</td><td>Tidak perlu layar. Butuh tanda pengenal untuk program.</td></tr>
+<tr><td>Untuk keputusan apa?</td><td>Judul mana yang dicetak ulang</td><td>Cukup jumlah terjual per judul, kota, dan tanggal</td></tr>
+<tr><td>Perlu tahu siapa yang membeli atau kasirnya?</td><td>Tidak</td><td>Keduanya tidak dikirim</td></tr>
+<tr><td>Dipakai untuk menagih?</td><td>Tidak, uangnya mengikuti laporan penyelesaian</td><td>Hak penerbit tidak dikirim</td></tr>
+</table></div>
+<p>Setiap field yang dikirim harus dijaga bertahun-tahun, dan menghapusnya merusak program orang. Jadi mulailah dari yang sedikit. Menambah field nanti jauh lebih mudah.</p>
+
+<h3 id="k-alamat">Bagian sebuah permintaan</h3>
+<p>Permintaan ke API ditulis dalam beberapa bagian yang tetap. Ini permintaan penjualan di Malang untuk satu hari:</p>
+<pre>GET /v1/penjualan
+  ?dari=2104-07-15
+  &amp;sampai=2104-07-15
+  &amp;kota=Malang
+Host: api.example.com
+Authorization: Bearer KUNCI</pre>
+<div class="scroll"><table>
+<tr><th>Bagian</th><th>Di contoh</th><th>Artinya</th></tr>
+<tr><td><b>Method</b></td><td><code>GET</code></td><td>Jenis pekerjaannya, di sini membaca</td></tr>
+<tr><td><b>Alamat</b><br><i>endpoint</i></td><td><code>api.<wbr>example.com</code> dan <code>/v1/penjualan</code></td><td>Server yang dituju, lalu data yang diminta</td></tr>
+<tr><td><b>Parameter</b><br><i>query parameter</i></td><td><code>dari</code>, <code>sampai</code>, <code>kota</code></td><td>Saringan. Dimulai dengan <code>?</code> dan dipisahkan dengan <code>&amp;</code>.</td></tr>
+<tr><td><b>Header</b></td><td><code>Authorization</code></td><td>Keterangan tentang permintaannya, misalnya siapa yang meminta</td></tr>
+<tr><td><b>Isi</b><br><i>body</i></td><td>Tidak ada</td><td>Data yang dikirim ke server. Dipakai saat membuat atau mengubah sesuatu.</td></tr>
+</table></div>
+<p>Di contoh ini parameternya ditulis per baris supaya mudah dibaca. Aslinya semuanya bersambung dalam satu baris. <code>KUNCI</code> adalah pengganti, karena kunci asli tidak pernah ditulis di dokumen.</p>
+<p>Parameter juga bisa berada di dalam alamatnya. Di <code>/v1/transaksi/2400118</code>, angka terakhir menunjuk satu transaksi. Kebiasaannya: satu benda tertentu ditunjuk di alamat, dan saringan ditulis sebagai query parameter.</p>
+
+<h3 id="k-method">Method: membaca, membuat, atau mengubah</h3>
+<div class="scroll"><table>
+<tr><th>Method</th><th>Dipakai untuk</th><th>Aman diulang?</th></tr>
+<tr><td><code>GET</code></td><td>Membaca, tanpa mengubah apa pun</td><td>Ya</td></tr>
+<tr><td><code>POST</code></td><td>Mengirim data baru</td><td>Tidak dijamin. Mengulang bisa membuat dua.</td></tr>
+<tr><td><code>PUT</code></td><td>Menyimpan satu benda secara utuh di alamat itu, atau menggantinya</td><td>Ya, hasil akhirnya sama</td></tr>
+<tr><td><code>PATCH</code></td><td>Mengubah sebagian</td><td>Tidak dijamin</td></tr>
+<tr><td><code>DELETE</code></td><td>Menghapus</td><td>Ya, sesudahnya tetap terhapus</td></tr>
+</table></div>
+<p>"Aman diulang" adalah <a href="19-sequence-diagram.html#k-ganda">idempoten</a> dari pelajaran 19. Method hanya kebiasaan yang disepakati dunia, jadi program di server tetap harus dibuat mengikutinya. Sebaliknya, kontrak boleh menjanjikan lebih. Kiriman penjualan dari POS memakai <code>POST</code>, dan kontraknya menjamin nomor yang sama hanya disimpan satu kali.</p>
+<p>Untuk penerbit hanya tersedia <code>GET</code>. Itulah arti "baca saja": bukan tombolnya yang disembunyikan, melainkan servernya tidak menerima method lain dari penerbit.</p>
+
+<h3 id="k-status">Status code: hasilnya dalam tiga angka</h3>
+<p>Setiap jawaban membawa <b>status code</b>. Program membacanya lebih dulu, sebelum isinya. Angka pertama menunjukkan golongannya:</p>
+<div class="scroll"><table>
+<tr><th>Kode</th><th>Artinya</th><th>Tindakan pemanggil</th></tr>
+<tr><td><b>200</b> OK</td><td>Berhasil</td><td>Pakai isinya</td></tr>
+<tr><td><b>201</b> Created</td><td>Berhasil, dan data baru dibuat</td><td>Lanjut</td></tr>
+<tr><td><b>400</b> Bad Request</td><td>Permintaannya tidak bisa dipakai</td><td>Perbaiki dulu</td></tr>
+<tr><td><b>401</b> Unauthorized</td><td>Server belum tahu siapa kamu</td><td>Periksa kuncinya</td></tr>
+<tr><td><b>403</b> Forbidden</td><td>Server tahu siapa kamu, tetapi itu bukan hakmu</td><td>Berhenti, lalu tanyakan haknya</td></tr>
+<tr><td><b>404</b> Not Found</td><td>Alamat atau bendanya tidak ada</td><td>Periksa alamatnya</td></tr>
+<tr><td><b>409</b> Conflict</td><td>Bertentangan dengan yang sudah ada</td><td>Periksa data yang sudah ada</td></tr>
+<tr><td><b>422</b> Unprocessable Content</td><td>Bentuknya benar, isinya tidak masuk akal</td><td>Perbaiki isinya</td></tr>
+<tr><td><b>429</b> Too Many Requests</td><td>Terlalu sering meminta</td><td>Tunggu, lalu coba lagi</td></tr>
+<tr><td><b>500</b> Internal Server Error</td><td>Ada yang rusak di server</td><td>Coba lagi nanti. Jika berulang, laporkan.</td></tr>
+<tr><td><b>503</b> Service Unavailable</td><td>Server sedang sibuk atau dirawat</td><td>Tunggu, lalu coba lagi</td></tr>
+</table></div>
+<p>Ringkasnya: <b>2xx</b> berhasil, <b>4xx</b> yang meminta harus memperbaiki, dan <b>5xx</b> servernya yang bermasalah. Kecuali 429, mengulang permintaan 4xx yang sama akan ditolak lagi.</p>
+<p>Ada satu hasil yang tidak punya kode: <b>tidak ada balasan</b>. Seperti di <a href="19-sequence-diagram.html#k-tunggu">pelajaran 19</a>, itu berarti belum ada kabar, bukan ditolak.</p>
+
+<h3 id="k-field">Field: arti, tipe, wajib, uang, dan waktu</h3>
+<p><b>Field</b> adalah satu pasang nama dan nilai di dalam JSON. Ini satu baris jawaban untuk permintaan tadi:</p>
+<pre>{
+  "tanggal": "2104-07-15",
+  "kota": "Malang",
+  "isbn": "9990000000421",
+  "judul":
+    "Statistik untuk Pemula",
+  "harga_label": 85000,
+  "terjual": 4
+}</pre>
+<p>Contohnya terlihat jelas, tetapi contoh bukan penjelasan. Untuk setiap field, jawab empat hal:</p>
+<div class="scroll"><table>
+<tr><th>Yang dijawab</th><th>Mengapa</th><th>Contoh: <code>terjual</code></th></tr>
+<tr><td><b>Arti</b></td><td>Nama yang sama bisa dibaca berbeda</td><td>Jumlah eksemplar Stok Titipan yang terjual, tanpa yang dibatalkan</td></tr>
+<tr><td><b>Tipe</b></td><td>Program membaca teks dan angka dengan cara berbeda</td><td>Bilangan bulat</td></tr>
+<tr><td><b>Wajib atau boleh tidak ada</b></td><td>Pembaca harus siap jika kosong</td><td>Selalu ada</td></tr>
+<tr><td><b>Nilai yang mungkin</b></td><td>Batasnya bisa diuji</td><td>1 atau lebih. Judul tanpa penjualan tidak muncul.</td></tr>
+</table></div>
+<p>Baris terakhir menjawab pertanyaan programmer hari Selasa. "Tidak muncul berarti belum ada penjualannya di data itu" harus tertulis, karena tidak bisa ditebak dari contoh.</p>
+<p>Lima kebiasaan yang mencegah banyak salah paham:</p>
+<div class="scroll"><table>
+<tr><th>Jenis</th><th>Tulis begini</th><th>Alasannya</th></tr>
+<tr><td><b>Uang</b></td><td><code>85000</code><br>bukan <code>"Rp85.000"</code></td><td>Bilangan bulat rupiah bisa langsung dihitung. Artinya dan satuannya ditulis di kontrak.</td></tr>
+<tr><td><b>Tanggal</b></td><td><code>"2104-07-15"</code><br>bukan <code>"15/07/04"</code></td><td>Tahun, bulan, lalu hari. Tidak ada yang tertukar.</td></tr>
+<tr><td><b>Waktu</b></td><td><code>"2104-07-15<wbr>T20:50:12<wbr>+07:00"</code><br>bukan <code>"20.50"</code></td><td>Lengkap dengan selisih jamnya dari UTC, jam acuan dunia. WIB adalah <code>+07:00</code>.</td></tr>
+<tr><td><b>Nomor</b></td><td><code>"999000<wbr>0000421"</code><br>dengan tanda kutip</td><td>ISBN tidak pernah dijumlahkan. Sebagai teks, semua angkanya tetap utuh.</td></tr>
+<tr><td><b>Pilihan</b></td><td><code>"Malang"</code><br>bukan <code>"malang"</code> atau <code>"MLG"</code></td><td>Pemakai perlu tahu semua nilai yang mungkin, dari daftar yang tetap</td></tr>
+</table></div>
+<p>Bentuk tanggal dan waktu itu mengikuti RFC 3339, bagian dari standar ISO 8601. Di database, <code>waktu</code> tetap ditulis seperti di MD-01. Server yang menambahkan <code>+07:00</code> saat mengirimkannya.</p>
+<p>Nama field memakai kata dari <a href="13-glosarium.html#k-sama">glosarium</a>. <code>terjual</code> di API berarti sama dengan "terjual" di layar dan di laporan.</p>
+
+<h3 id="k-kesalahan">Format kesalahan</h3>
+<p>Permintaan yang gagal juga perlu susunan yang tetap. Jika hanya tertulis "Error", programmer penerbit akan menelepon Raka. Ada bentuk umum untuk ini, yaitu <b>problem details</b> dari RFC 9457:</p>
+<pre>{
+  "type":
+    "https://api.example.com/masalah/parameter",
+  "title":
+    "Parameter tidak bisa dipakai",
+  "status": 400,
+  "detail":
+    "dari melewati sampai",
+  "parameter": "dari"
+}</pre>
+<div class="scroll"><table>
+<tr><th>Field</th><th>Isinya</th><th>Dibaca oleh</th></tr>
+<tr><td><code>type</code></td><td>Tanda pengenal jenis kesalahan. Bentuknya alamat, dan nilainya tetap.</td><td>Program</td></tr>
+<tr><td><code>title</code></td><td>Nama kesalahannya, selalu sama untuk jenis yang sama</td><td>Orang</td></tr>
+<tr><td><code>status</code></td><td>Sama dengan status code jawabannya</td><td>Program</td></tr>
+<tr><td><code>detail</code></td><td>Yang salah kali ini, dan petunjuk memperbaikinya</td><td>Orang</td></tr>
+<tr><td><code>parameter</code></td><td>Tambahan kalian sendiri: parameter yang salah</td><td>Program</td></tr>
+</table></div>
+<p>Program tidak boleh mencari kata di dalam <code>detail</code>, karena kalimatnya bisa diperbaiki kapan saja. Ia memakai <code>type</code>. Jangan pula memasukkan isi database, kunci, atau data penerbit lain ke dalam pesannya.</p>
+
+<h3 id="k-halaman">Filter dan paginasi</h3>
+<p><b>Filter</b> membuat server mengirim hanya yang dibutuhkan, misalnya satu kota atau tiga hari terakhir. Tulis juga batasnya: apakah tanggal <code>sampai</code> ikut dihitung? Di kontrak ini, ya.</p>
+<p><b>Paginasi</b> membagi hasil yang panjang menjadi beberapa halaman, supaya satu jawaban tidak terlalu besar. Hitung dulu dari keadaan terberat:</p>
+<div class="scroll"><table>
+<tr><th>Yang dihitung, untuk Lumbung Huruf</th><th>Hasil</th></tr>
+<tr><td>150 judul x 3 kota x 8 hari, jika semuanya laku setiap hari</td><td>3.600 baris</td></tr>
+<tr><td>Dibagi 100 baris per halaman</td><td>36 halaman</td></tr>
+</table></div>
+<p>Jawabannya menyebut <code>halaman</code> dan <code>jumlah_halaman</code>. Program meminta halaman 1, lalu berikutnya, sampai habis. Kesalahan yang sering terjadi: program hanya membaca halaman 1, dan semua orang mengira jumlahnya memang segitu.</p>
+<p>Selain nomor halaman, ada API yang memberi penanda "lanjutkan dari sini", yang disebut <i>cursor</i>. Cara itu lebih tahan jika datanya terus bertambah. Di sini nomor halaman cukup, karena semua halaman diambil dari ringkasan yang sama.</p>
+
+<h3 id="k-akses">Setiap penerbit hanya melihat datanya sendiri</h3>
+<p>Rancangan pertama Raka punya parameter <code>penerbit=6</code>. Lumbung Huruf memang nomor 6. Lalu apa yang terjadi jika programnya menulis 12?</p>
+<p>Jika server hanya mengikuti angka itu, penjualan Penerbit 012 terbuka. Tidak ada password yang dibobol, cukup satu angka yang diganti. Kesalahan ini sangat umum, dan disebut <b>IDOR</b> (<i>insecure direct object reference</i>). Jalan keluarnya punya dua lapis:</p>
+<ol>
+<li><b>Penerbit ditentukan dari kuncinya</b>, bukan dari isi permintaan. Parameter <code>penerbit</code> dihapus.</li>
+<li><b>Server memeriksa pemilik di setiap permintaan</b>: hanya Stok Titipan, dan hanya judul dari penerbit pemegang kunci.</li>
+</ol>
+<div class="scroll"><table>
+<tr><th>Permintaan yang sama, 15 Juli di Malang</th><th>Yang diterima</th></tr>
+<tr><td>Dengan kunci Lumbung Huruf</td><td>Statistik untuk Pemula, 4</td></tr>
+<tr><td>Dengan kunci Penerbit 012</td><td>Judul 00901, 7</td></tr>
+<tr><td>Dengan kunci Lumbung Huruf, ditambah <code>penerbit=12</code></td><td>400, parameter tidak dikenal</td></tr>
+</table></div>
+<p>Tabel itu sekaligus cara mengujinya: kirim permintaan yang sama dengan dua kunci, lalu cari baris yang tidak seharusnya ada. Ini kelanjutan "tindakan apa, dan data siapa" dari <a href="18-kebutuhan-nonfungsional.html#k-akses">pelajaran 18</a>.</p>
+<div class="quote"><b>Bu Marlina <span>Wakil penerbit</span></b>Saya tidak ingin melihat angka penerbit lain. Saya ingin yakin mereka juga tidak melihat angka saya.</div>
+
+<h3 id="k-kunci">API key dan token</h3>
+<p>Program tidak mengetik password. Ia membawa tanda pengenal di header setiap permintaan. Ada dua jenis yang akan sering kamu baca:</p>
+<div class="scroll"><table>
+<tr><th></th><th>API key</th><th>Token</th></tr>
+<tr><td><b>Mengenali</b></td><td>Sebuah program</td><td>Biasanya orang atau program yang baru saja masuk</td></tr>
+<tr><td><b>Didapat</b></td><td>Diberikan sekali oleh pemilik API</td><td>Diminta lewat login, atau ditukar dengan tanda pengenal lain</td></tr>
+<tr><td><b>Masa berlaku</b></td><td>Biasanya panjang, sampai dicabut atau berakhir</td><td>Biasanya pendek, lalu diperbarui</td></tr>
+<tr><td><b>Jika bocor</b></td><td>Bisa dipakai siapa pun sampai dicabut</td><td>Bisa dipakai sampai habis atau dicabut</td></tr>
+</table></div>
+<p>Kata <code>Bearer</code> berarti "pembawa": siapa pun yang membawa tanda itu dianggap berhak. Karena itu aturannya sama untuk keduanya:</p>
+<ul>
+<li>Kirim hanya lewat alamat <code>https</code>, di header. Jangan di alamat, karena alamat sering ikut tersimpan di log.</li>
+<li>Satu kunci untuk satu penerbit, supaya bisa dicabut tanpa mengganggu yang lain.</li>
+<li>Jangan dikirim lewat grup chat, dan jangan ditulis di tiket atau tangkapan layar.</li>
+<li>Siapkan cara menggantinya. Kunci baru dibuat dulu, program diganti, baru kunci lama dicabut.</li>
+</ul>
+<p>Kunci menjawab "siapa kamu". Ia tidak otomatis menjawab "apa yang boleh". Keduanya tetap harus diperiksa, seperti <a href="02-cara-kerja-aplikasi-dan-api.html#k-login">login dan hak akses</a>.</p>
+
+<h3 id="k-batas">Batas pemakaian</h3>
+<p>Program yang salah tulis bisa meminta data ribuan kali dalam satu menit. <b>Batas pemakaian</b> (<i>rate limit</i>) menjaga supaya satu pemakai tidak mengganggu yang lain, termasuk kasir.</p>
+<p>Ambil kebutuhan terberatnya, lalu beri ruang. Mengambil semua data membutuhkan paling banyak 36 permintaan, jadi batasnya <b>60 permintaan dalam satu jam untuk setiap kunci</b>. Jika lewat, server menjawab 429 dengan header <code>Retry-After: 120</code>, artinya coba lagi 120 detik kemudian.</p>
+<p>Batas harus tertulis di kontrak, bukan baru diketahui saat ditolak. Pemakai perlu merancang programnya dari awal.</p>
+
+<h3 id="k-baru">Kebaruan data: data ini sampai kapan?</h3>
+<p>Pak Hendra menjanjikan "langsung". Rabu kamu bertanya kepada Bu Marlina, "Kalau datanya terlambat 15 menit, keputusan apa yang berubah?" Jawabannya: tidak ada, karena cetak ulang diputuskan sekali setiap pagi. Jadi server membuat ringkasan penjualan <b>setiap 15 menit</b>, dan API membaca ringkasan itu. Permintaan penerbit tidak ikut membebani pekerjaan kasir.</p>
+<p>Kebaruan punya dua bagian, dan keduanya perlu ditulis:</p>
+<ol>
+<li><b>Kapan data ini dibuat.</b> Setiap jawaban membawa <code>data_per</code>, yaitu waktu ringkasannya dibuat. Waktu program meminta bisa beberapa menit sesudahnya.</li>
+<li><b>Apa yang masih bisa berubah.</b> Penjualan yang terjadi saat internet gedung mati masuk setelah tersambung, lalu dihitung di hari kejadiannya (<a href="19-sequence-diagram.html#d-aturan">BR-39</a>). Jadi jumlah kemarin masih bisa bertambah hari ini.</li>
+</ol>
+<p>Ini contohnya, untuk Statistik untuk Pemula di Malang tanggal 15 Juli:</p>
+<div class="scroll"><svg width="312" height="150" viewBox="0 0 312 150" role="img" aria-label="Garis waktu kebaruan data dengan empat kejadian bernomor: buku terjual, ringkasan pertama, penjualan masuk, dan ringkasan kedua. Kalimatnya ada di bawah gambar." fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6 58H306M298 53L306 58L298 63"/><path d="M36 40V30H196V40"/><g fill="var(--blue)" stroke="none"><circle cx="36" cy="58" r="11"/><circle cx="116" cy="58" r="11"/><circle cx="196" cy="58" r="11"/><circle cx="276" cy="58" r="11"/></g><g font-size="12.5" font-weight="700" text-anchor="middle" fill="var(--bg)" stroke="none"><text x="36" y="62.5">1</text><text x="116" y="62.5">2</text><text x="196" y="62.5">3</text><text x="276" y="62.5">4</text></g><g font-size="12.5" text-anchor="middle" fill="currentColor" stroke="none"><text x="36" y="88">15 Juli</text><text x="36" y="104">20.50</text><text x="36" y="120">Terjual</text><text x="116" y="88">16 Juli</text><text x="116" y="104">07.00</text><text x="116" y="120">Ringkasan</text><text x="116" y="136">4 buku</text><text x="196" y="88">16 Juli</text><text x="196" y="104">09.40</text><text x="196" y="120">Masuk</text><text x="276" y="88">16 Juli</text><text x="276" y="104">09.45</text><text x="276" y="120">Ringkasan</text><text x="276" y="136">5 buku</text></g><text x="116" y="20" font-size="12.5" font-weight="600" text-anchor="middle" fill="currentColor" stroke="none">Tersimpan di laptop</text></svg></div>
+<details class="ref"><summary>Kejadiannya dalam kalimat</summary><ol class="steps"><li><b>15 Juli, 20.50:</b> satu buku terjual di Malang, selama internet gedung mati.</li><li><b>16 Juli, 07.00:</b> ringkasan dibuat. <span>API menjawab 4 untuk tanggal 15, dengan <code>data_per</code> pukul 07.00.</span></li><li><b>16 Juli, 09.40:</b> laptop dibuka lagi dan tersambung, lalu penjualan itu diterima server.</li><li><b>16 Juli, 09.45:</b> ringkasan berikutnya dibuat. <span>API menjawab 5 untuk tanggal 15.</span></li></ol></details>
+<p>Kedua jawaban itu benar untuk waktunya masing-masing. Jumlah juga bisa berkurang pada hari yang sama, jika penjualannya dibatalkan. Dari sini muncul dua aturan untuk program penerbit:</p>
+<ul>
+<li><b>Minta lagi semua hari</b>, dari hari pertama pameran, bukan hanya hari kemarin.</li>
+<li><b>Ganti angka lama, jangan menambahkannya.</b> Jika 4 ditambah 5, programnya mencatat 9 buku, padahal hanya 5.</li>
+</ul>
+<div class="quote"><b>Bu Marlina <span>Wakil penerbit</span></b>Kalau pagi ini 4 dan besok 5 untuk hari yang sama, sekarang saya tahu sebabnya. Saya tidak perlu menelepon Yusuf.</div>
+
+<h3 id="k-versi">Perubahan yang merusak pemakai, dan versi</h3>
+<p>Di dalam satu tim, Raka bisa mengubah server dan POS bersamaan. Program penerbit tidak bisa ia ubah. Karena itu setiap perubahan dinilai dari satu pertanyaan: <b>apakah program yang sudah berjalan tetap benar tanpa diubah?</b></p>
+<div class="scroll"><table>
+<tr><th>Perubahan</th><th>Merusak?</th><th>Alasannya</th></tr>
+<tr><td>Menambah field baru di jawaban</td><td>Tidak</td><td>Program mengabaikan field yang tidak ia kenal. Syarat ini ditulis di kontrak.</td></tr>
+<tr><td>Menambah parameter yang boleh tidak diisi</td><td>Tidak</td><td>Permintaan lama tetap berlaku</td></tr>
+<tr><td>Mengganti nama <code>terjual</code> menjadi <code>jumlah</code></td><td><b>Ya</b></td><td>Program mencari nama yang sudah tidak ada</td></tr>
+<tr><td>Mengubah <code>85000</code> menjadi <code>"85000"</code></td><td><b>Ya</b></td><td>Tipenya berubah, dari angka menjadi teks</td></tr>
+<tr><td>Menjadikan <code>kota</code> wajib diisi</td><td><b>Ya</b></td><td>Permintaan lama mulai ditolak</td></tr>
+<tr><td>Mengubah arti <code>harga_label</code> menjadi harga sesudah diskon</td><td><b>Ya</b></td><td>Tidak ada error, tetapi semua hasilnya keliru</td></tr>
+<tr><td>Menambah nilai baru, misalnya kota keempat</td><td>Tergantung</td><td>Program yang hanya mengenal tiga kota bisa gagal. Kabarkan lebih dulu.</td></tr>
+</table></div>
+<p>Yang paling berbahaya adalah perubahan arti. Nama dan tipenya sama, jadi tidak ada program yang berhenti dan tidak ada yang sadar.</p>
+<p>Jika perubahan yang merusak memang diperlukan, buat <b>versi</b> baru. Itulah gunanya <code>/v1/</code> di alamat. <code>/v2/</code> dibuka di sampingnya, pemakai diberi waktu pindah, baru <code>/v1/</code> ditutup pada tanggal yang sudah diumumkan. Ada juga API yang menaruh versinya di header. Lama waktu pindahnya tergantung pemakainya: GitHub menyediakan paling sedikit 24 bulan, sedangkan di sini 30 hari cukup untuk sembilan program.</p>
+
+<h3 id="k-openapi">OpenAPI: kontrak yang bisa dibaca program</h3>
+<p><b>OpenAPI</b> adalah cara baku menulis kontrak API dalam satu file, biasanya dengan format YAML. Susunannya ditunjukkan oleh baris yang menjorok. Kamu cukup bisa membacanya:</p>
+<pre>openapi: 3.1.0
+info:
+  title: Penjualan penerbit
+  version: 1.0.0
+paths:
+  /v1/penjualan:
+    get:
+      parameters:
+        - name: dari
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Berhasil
+        "401":
+          description: Kunci ditolak</pre>
+<div class="scroll"><table>
+<tr><th>Bagian</th><th>Yang dibaca</th></tr>
+<tr><td><code>paths</code>, lalu <code>get</code></td><td>Alamat dan method yang tersedia</td></tr>
+<tr><td><code>parameters</code></td><td><code>dari</code> ditulis di query, wajib, dan berupa tanggal</td></tr>
+<tr><td><code>responses</code></td><td>Status code yang mungkin diterima</td></tr>
+<tr><td><code>schema</code></td><td>Tipe dan bentuk isinya</td></tr>
+</table></div>
+<p>Ini hanya potongan. File lengkapnya juga memuat parameter lain, isi jawaban, dan cara memakai kunci. Dari file itu, alat seperti Swagger UI membuat halaman dokumentasi, dan alat lain membuat server contoh.</p>
+<p>OpenAPI menjaga <b>bentuk</b>. Arti, alasan, dan kebaruan hanya ada jika kalian menuliskannya di <code>description</code> atau di dokumen kontrak. File yang lolos pemeriksaan alat tetap bisa menjelaskan hal yang salah.</p>
+
+<h3 id="k-coba">Mencoba API</h3>
+<p>Kamis sore Raka menyalakan <b>server contoh</b> (<i>mock server</i>) yang berisi sedikit data latihan. Programmer penerbit bisa mulai bekerja sebelum server aslinya jadi. Ada tiga alat yang lazim dipakai:</p>
+<div class="scroll"><table>
+<tr><th>Alat</th><th>Cocok untuk</th></tr>
+<tr><td>Browser</td><td>Membaca API terbuka tanpa kunci, seperti Wikipedia di <a href="02-cara-kerja-aplikasi-dan-api.html#coba">pelajaran 2</a></td></tr>
+<tr><td>Postman dan sejenisnya</td><td>Mengisi method, header, dan isi lewat formulir, lalu menyimpannya</td></tr>
+<tr><td><code>curl</code></td><td>Satu perintah teks yang mudah disalin ke tiket, tanpa kuncinya</td></tr>
+</table></div>
+<p>Ini percobaan kalian dengan <code>curl</code>. Kamu tidak perlu menjalankannya, cukup cocokkan dengan <a href="#k-alamat">bagian permintaan</a> di atas:</p>
+<pre>$ curl -G "$ALAMAT/v1/penjualan" \
+  -H "Authorization: Bearer $KUNCI" \
+  -d dari=2104-07-15 \
+  -d sampai=2104-07-15 \
+  -d kota=Malang
+{
+  "data_per":
+    "2104-07-16T07:00:00+07:00",
+  "halaman": 1,
+  "jumlah_halaman": 1,
+  "penjualan": [
+    {
+      "tanggal": "2104-07-15",
+      "kota": "Malang",
+      "isbn": "9990000000421",
+      "judul":
+        "Statistik untuk Pemula",
+      "harga_label": 85000,
+      "terjual": 4
+    }
+  ]
+}</pre>
+<p><code>-G</code> berarti GET dengan parameter dari <code>-d</code>, dan <code>-H</code> mengisi header. <code>$ALAMAT</code> dan <code>$KUNCI</code> disimpan terpisah, supaya kuncinya tidak ikut tersalin. Dua barisnya dipecah supaya muat di layar.</p>
+<p>Jangan berhenti setelah yang berhasil. Kalian juga mencoba tanggal terbalik (400), kunci yang salah (401), dan hari yang belum ada penjualannya. Yang terakhir menjawab <b>200</b> dengan daftar kosong <code>[]</code>, karena permintaannya benar dan hasilnya memang belum ada.</p>
+
+<h3 id="k-periksa">Memeriksa kontrak sebelum disetujui</h3>
+<div class="scroll"><table>
+<tr><th>No</th><th>Periksa</th><th>Tanda ada yang kurang</th></tr>
+<tr><td>1</td><td><b>Pemakai dan keputusannya jelas</b></td><td>"Kirim saja semua datanya"</td></tr>
+<tr><td>2</td><td><b>Setiap field punya arti, tipe, dan wajibnya</b></td><td>Hanya ada contoh JSON</td></tr>
+<tr><td>3</td><td><b>Uang punya satuan, waktu punya selisih jam</b></td><td><code>85000</code> atau <code>20.50</code> tanpa penjelasan</td></tr>
+<tr><td>4</td><td><b>Kosong dan nol dijelaskan</b></td><td>Pemakai bertanya mengapa sebuah judul tidak muncul</td></tr>
+<tr><td>5</td><td><b>Setiap kesalahan punya kode dan tindakan</b></td><td>Hanya jawaban 200 yang ditulis</td></tr>
+<tr><td>6</td><td><b>Server menentukan data siapa</b></td><td>Nomor pemilik dikirim oleh yang meminta</td></tr>
+<tr><td>7</td><td><b>Batas dan kebaruan tertulis</b></td><td>"Langsung", "secukupnya"</td></tr>
+<tr><td>8</td><td><b>Cara mengubahnya disepakati</b></td><td>Tidak ada versi, dan tidak ada orang yang dikabari</td></tr>
+</table></div>
+
+<h3 id="k-lanjut">Dipakai untuk apa sesudahnya</h3>
+<div class="scroll"><table>
+<tr><th>Hasil</th><th>Dipakai oleh</th><th>Untuk</th></tr>
+<tr><td>Kontrak dan file OpenAPI</td><td>Raka dan programmer penerbit</td><td>Membuat kedua sisi bersamaan, tanpa saling menunggu</td></tr>
+<tr><td>Setiap status code</td><td>Penguji</td><td>Skenario <a href="11-uji-terima.html">uji terima</a>, termasuk dua kunci yang meminta hal yang sama</td></tr>
+<tr><td>Arti field</td><td>Kamu</td><td>Menjaga <a href="13-glosarium.html">glosarium</a> dan model data tetap sejalan</td></tr>
+<tr><td>Permintaan yang belum masuk</td><td>Pak Hendra</td><td>Dibandingkan dengan permintaan lain di <a href="../index.html#p21">Prioritas dan perubahan kebutuhan</a></td></tr>
+</table></div>
+
+<h3 id="k-salah">Kesalahan umum pada kontrak API</h3>
+<div class="scroll"><table>
+<tr><th>Kesalahan</th><th>Akibatnya</th><th>Perbaikannya</th></tr>
+<tr><td>Menyalin semua kolom tabel ke jawaban</td><td>Data yang tidak perlu terbuka, dan tabelnya sulit diubah</td><td>Mulai dari keputusan pemakainya</td></tr>
+<tr><td>Hanya menulis contoh yang berhasil</td><td>Setiap programmer menebak cara menangani kegagalan</td><td>Tulis kode, bentuk, dan tindakan untuk setiap kesalahan</td></tr>
+<tr><td>Menjawab 200 dengan isi "gagal"</td><td>Program mengira permintaannya berhasil</td><td>Pakai status code yang sesuai</td></tr>
+<tr><td>Menaruh kunci di alamat</td><td>Kuncinya ikut tersimpan di log</td><td>Kirim di header</td></tr>
+<tr><td>Menulis "real time" tanpa angka</td><td>Dua pihak menunggu hal yang berbeda</td><td>Tulis jaraknya, dan kirim <code>data_per</code></td></tr>
+<tr><td>Mengubah arti field tanpa mengganti namanya</td><td>Semua program berjalan, dan hasilnya salah</td><td>Anggap sebagai perubahan yang merusak</td></tr>
+</table></div>
+</section>
+
+<section id="dokumen"><h2>Dokumen: kontrak API tiga kota</h2>
+<p>Semua di bawah ini <b>BARU</b>, kecuali yang diberi tanda DIUBAH. API-01 untuk program penerbit, dan API-02 untuk kiriman POS yang urutannya sudah disepakati di SD-01 dan SD-02. Disetujui hari Jumat oleh Pak Hendra, Yusuf, Raka, dan Bu Marlina. Bu Marlina hanya menyetujui API-01.</p>
+
+<h3 id="d-api01">API-01 Penjualan untuk penerbit, versi 1</h3>
+<div class="scroll"><table>
+<tr><th>Bagian</th><th>Isinya</th></tr>
+<tr><td><b>Pemakai</b></td><td>Program milik penerbit</td></tr>
+<tr><td><b>Tujuan</b></td><td>Mengetahui judul yang laku di setiap kota, untuk memutuskan cetak ulang</td></tr>
+<tr><td><b>Alamat</b></td><td><code>GET /v1/penjualan</code> di server <code>https://<wbr>api.example.com</code></td></tr>
+<tr><td><b>Pengenal</b></td><td>API key di header <code>Authorization</code>, satu untuk setiap penerbit</td></tr>
+<tr><td><b>Berisi</b></td><td>Stok Titipan milik penerbit pemegang kunci. Penjualan yang dibatalkan tidak dihitung.</td></tr>
+<tr><td><b>Satu baris berarti</b></td><td>Satu judul, di satu kota, pada satu tanggal, dengan satu harga label</td></tr>
+<tr><td><b>Kebaruan</b></td><td>Ringkasan dibuat setiap 15 menit. Waktunya ada di <code>data_per</code>.</td></tr>
+<tr><td><b>Batas</b></td><td>60 permintaan dalam satu jam untuk setiap kunci, 100 baris per halaman</td></tr>
+<tr><td><b>Masa berlaku</b></td><td>Sejak kuncinya diberikan sampai 7 hari setelah pameran tutup, yaitu batas penyerahan laporan penyelesaian</td></tr>
+</table></div>
+
+<h3 id="d-param">API-01, parameter</h3>
+<div class="scroll"><table>
+<tr><th>Nama</th><th>Wajib</th><th>Tipe</th><th>Artinya</th></tr>
+<tr><td><code>dari</code></td><td>Ya</td><td>Tanggal</td><td>Hari pertama, ikut dihitung</td></tr>
+<tr><td><code>sampai</code></td><td>Ya</td><td>Tanggal</td><td>Hari terakhir, ikut dihitung</td></tr>
+<tr><td><code>kota</code></td><td>Tidak</td><td>Teks</td><td><code>Yogyakarta</code>, <code>Solo</code>, atau <code>Malang</code>. Jika tidak ditulis, semua kota.</td></tr>
+<tr><td><code>halaman</code></td><td>Tidak</td><td>Bilangan bulat</td><td>Dimulai dari 1. Jika tidak ditulis, 1.</td></tr>
+</table></div>
+<p>Parameter lain dijawab 400.</p>
+
+<h3 id="d-field">API-01, isi jawaban</h3>
+<p>Semua field selalu ada, dan tidak ada yang <code>null</code>.</p>
+<div class="scroll"><table>
+<tr><th>Field</th><th>Tipe</th><th>Artinya</th></tr>
+<tr><td><code>data_per</code></td><td>Waktu</td><td>Saat ringkasannya dibuat, dengan selisih jam</td></tr>
+<tr><td><code>halaman</code></td><td>Bilangan bulat</td><td>Nomor halaman ini</td></tr>
+<tr><td><code>jumlah_halaman</code></td><td>Bilangan bulat</td><td>Paling sedikit 1, juga jika daftarnya kosong</td></tr>
+<tr><td><code>penjualan</code></td><td>Daftar</td><td>Baris-baris di bawah ini, urut menurut tanggal, kota, lalu ISBN. Boleh kosong.</td></tr>
+<tr><td><code>tanggal</code></td><td>Tanggal</td><td>Hari kejadian penjualannya, WIB (BR-39)</td></tr>
+<tr><td><code>kota</code></td><td>Teks</td><td>Kota tempat buku terjual</td></tr>
+<tr><td><code>isbn</code></td><td>Teks</td><td>ISBN judulnya, tanpa tanda hubung</td></tr>
+<tr><td><code>judul</code></td><td>Teks</td><td>Judul lengkap seperti di sampul</td></tr>
+<tr><td><code>harga_label</code></td><td>Bilangan bulat</td><td>Harga label satu eksemplar saat dijual, dalam rupiah, sebelum diskon. Bukan hak penerbit.</td></tr>
+<tr><td><code>terjual</code></td><td>Bilangan bulat</td><td>Jumlah eksemplar yang terjual (<a href="13-glosarium.html">GL-01</a> nomor 6)</td></tr>
+</table></div>
+<p>Judul tanpa penjualan tidak muncul. Artinya belum ada penjualannya di ringkasan itu. Contoh yang berhasil ada di <a href="#k-coba">Mencoba API</a>, dan contoh yang gagal di <a href="#k-kesalahan">Format kesalahan</a>.</p>
+
+<h3 id="d-kode">API-01, kesalahan</h3>
+<p>Semuanya memakai problem details. <code>type</code> dimulai dengan <code>https://api.example.com/masalah/</code>, lalu kata di kolom kedua.</p>
+<div class="scroll"><table>
+<tr><th>Kode</th><th>Jenis</th><th>Kapan</th><th>Tindakan program</th></tr>
+<tr><td>400</td><td><code>parameter</code></td><td>Parameter wajib tidak ada, bentuknya salah, atau tidak dikenal</td><td>Berhenti, perbaiki dulu</td></tr>
+<tr><td>401</td><td><code>kunci</code></td><td>Kunci tidak ada, salah, dicabut, atau sudah berakhir</td><td>Berhenti, hubungi Raka</td></tr>
+<tr><td>403</td><td><code>hak</code></td><td>Kunci penerbit dipakai untuk alamat lain, misalnya API-02</td><td>Berhenti</td></tr>
+<tr><td>404</td><td><code>alamat</code></td><td>Alamatnya tidak ada</td><td>Berhenti, periksa alamatnya</td></tr>
+<tr><td>429</td><td><code>terlalu-sering</code></td><td>Lebih dari 60 permintaan dalam satu jam</td><td>Tunggu menurut <code>Retry-After</code></td></tr>
+<tr><td>500, 503</td><td><code>server</code></td><td>Server bermasalah atau sibuk</td><td>Coba lagi sesudah 5 menit, paling banyak 3 kali, lalu kabari Raka</td></tr>
+</table></div>
+
+<h3 id="d-pakai">API-01, syarat pemakaian</h3>
+<p>Penerbit menyetujuinya lewat email sebelum menerima kunci.</p>
+<div class="scroll"><table>
+<tr><th>No</th><th>Syarat</th></tr>
+<tr><td>1</td><td>Setiap kali mengambil data, program meminta semua hari sejak pameran dibuka, lalu mengganti angka lamanya. Penjualan yang masuk kemudian dihitung di hari kejadiannya.</td></tr>
+<tr><td>2</td><td>Semua halaman dalam satu pengambilan harus punya <code>data_per</code> yang sama. Jika berubah di tengah jalan, program mulai lagi dari halaman 1.</td></tr>
+<tr><td>3</td><td>Program mengabaikan field yang tidak dikenalnya.</td></tr>
+<tr><td>4</td><td>Kunci hanya disimpan di server penerbit. Jika bocor, penerbit segera mengabari Raka, lalu kuncinya dicabut dan diganti.</td></tr>
+<tr><td>5</td><td>Angka API adalah informasi. Uang, sanggahan, dan pembayaran mengikuti laporan penyelesaian menurut <a href="17-status-dan-state-diagram.html#d-tambahan">PJ-01 pasal 14 sampai 17</a>.</td></tr>
+<tr><td>6</td><td>Perubahan yang merusak hanya dibuat di versi baru. Versi lama tetap dibuka paling sedikit 30 hari setelah diumumkan, dan tidak ditutup selama pameran.</td></tr>
+</table></div>
+
+<h3 id="d-api02">API-02 Kiriman dari POS, versi 1</h3>
+<p>Dipakai laptop kasir untuk mengirim penjualan. Ini isi pesan nomor 4 di <a href="19-sequence-diagram.html#d-sd01">SD-01</a> dan nomor 1 di <a href="19-sequence-diagram.html#d-sd02">SD-02</a>.</p>
+<div class="scroll"><table>
+<tr><th>Alamat</th><th>Untuk</th></tr>
+<tr><td><code>POST /v1/transaksi</code></td><td>Mengirim satu transaksi utuh bersama semua bukunya</td></tr>
+<tr><td><code>PUT /v1/transaksi/<wbr>{id}/pembatalan</code></td><td>Mengirim pembatalannya, sesudah penjualannya. Isinya hanya <code>waktu_batal</code>.</td></tr>
+</table></div>
+<p><code>{id}</code> diganti nomor transaksinya. Ini contoh satu kiriman:</p>
+<pre>{
+  "id": 2400118,
+  "kasir": "K27",
+  "waktu":
+    "2104-07-15T20:50:12+07:00",
+  "cara_bayar": "Tunai",
+  "penjualan": [
+    {
+      "label_id": 1041,
+      "harga_label": 85000,
+      "diskon": 17000
+    }
+  ]
+}</pre>
+<div class="scroll"><table>
+<tr><th>Field</th><th>Tipe</th><th>Artinya, semuanya wajib</th></tr>
+<tr><td><code>id</code></td><td>Bilangan bulat</td><td>Nomor transaksi yang dibuat laptop, sama di setiap kiriman ulang</td></tr>
+<tr><td><code>kasir</code></td><td>Teks</td><td>Kode kasir, bukan namanya</td></tr>
+<tr><td><code>waktu</code></td><td>Waktu</td><td>Waktu kejadian menurut jam laptop</td></tr>
+<tr><td><code>cara_bayar</code></td><td>Teks</td><td><code>Tunai</code> atau <code>QRIS</code></td></tr>
+<tr><td><code>penjualan</code></td><td>Daftar</td><td>Satu baris untuk setiap eksemplar, paling sedikit satu</td></tr>
+<tr><td><code>label_id</code></td><td>Bilangan bulat</td><td>Nomor label yang dipindai</td></tr>
+<tr><td><code>harga_label</code></td><td>Bilangan bulat</td><td>Harga label saat dijual, dalam rupiah</td></tr>
+<tr><td><code>diskon</code></td><td>Bilangan bulat</td><td>Semua potongan untuk eksemplar itu, dalam rupiah. Tanpa diskon ditulis 0.</td></tr>
+</table></div>
+<p>Kolom lain diisi server menurut <a href="14-model-data.html#d-kamus">MD-01</a>, termasuk <code>waktu_diterima</code>.</p>
+<div class="scroll"><table>
+<tr><th>Kode</th><th>Kapan</th><th>Di SD-01 dan SD-02</th></tr>
+<tr><td>201</td><td>Nomornya belum ada, lalu disimpan</td><td>"Diterima"</td></tr>
+<tr><td>200</td><td>Nomor dan isinya sudah ada, tidak disimpan lagi. Juga untuk pembatalan yang berhasil.</td><td>"Diterima"</td></tr>
+<tr><td>400, 401, 403, 404</td><td>Bentuknya tidak bisa dibaca, pengirimnya tidak dikenal atau tidak berhak, atau alamat dan nomornya tidak ada</td><td>"Ditolak"</td></tr>
+<tr><td>409</td><td>Nomornya sudah ada dengan isi berbeda</td><td>"Ditolak"</td></tr>
+<tr><td>422</td><td>Isinya tidak masuk akal, misalnya label tidak dikenal</td><td>"Ditolak"</td></tr>
+<tr><td>429, 500, 503</td><td>Server sibuk atau bermasalah</td><td>Dicoba lagi sesudah jeda, seperti saat tidak ada balasan</td></tr>
+</table></div>
+
+<h3 id="d-aturan">Aturan bisnis</h3>
+<div class="scroll"><table>
+<tr><th>No</th><th>Aturan</th><th>Jenis</th><th>Pemilik</th></tr>
+<tr><td>BR-40</td><td>Program penerbit hanya boleh membaca penjualan Stok Titipan milik penerbitnya sendiri. Penerbitnya ditentukan dari kunci, bukan dari isi permintaan.</td><td>Izin</td><td>Pak Hendra</td></tr>
+<tr><td>BR-41</td><td>Angka dari API adalah informasi, bukan laporan penyelesaian. Mengambilnya tidak memulai batas waktu sanggahan.</td><td>Syarat</td><td>Yusuf</td></tr>
+</table></div>
+
+<h3 id="d-md01">MD-01 versi 1.3, tabel <code>laptop</code></h3>
+<p>Penjualan per kota membutuhkan kotanya, sedangkan MD-01 belum menyimpannya. Nomor transaksi sudah memuat nomor laptop, jadi cukup mencatat laptop itu berada di kota mana. Tabel lain tidak berubah.</p>
+<div class="scroll"><table>
+<tr><th>Kolom</th><th>Arti</th><th>Tipe</th><th>Wajib</th><th>Nilai awal</th></tr>
+<tr><td><code>id</code> <b>PK</b></td><td>Nomor laptop, yaitu angka di depan lima angka terakhir nomor transaksi</td><td>INTEGER</td><td>Ya</td><td>-</td></tr>
+<tr><td><code>kota</code></td><td><code>Yogyakarta</code>, <code>Solo</code>, atau <code>Malang</code></td><td>TEXT</td><td>Ya</td><td>-</td></tr>
+</table></div>
+<p>Satu baris berarti satu laptop kasir. Transaksi <code>2400118</code> berasal dari laptop 24, dan laptop 24 berada di Malang. Jika sebuah laptop dipindahkan ke kota lain, ia dipasang ulang dengan nomor baru. Penjualan lamanya tetap di kota semula.</p>
+
+<h3 id="d-ubah">Akibatnya di dokumen lain</h3>
+<div class="scroll"><table>
+<tr><th>Dokumen</th><th>Isinya sekarang</th><th>Disetujui</th></tr>
+<tr><td><a href="18-kebutuhan-nonfungsional.html#d-akses">NF-01, hak akses</a><br>DIUBAH</td><td>Peran baru, <b>Program penerbit</b>. Boleh: membaca API-01 untuk penerbitnya sendiri. Tidak boleh, misalnya: melihat penerbit lain, melihat Stok Internal, atau mengirim data.<br><b>Raka</b> juga membuat dan mencabut kunci API, atas permintaan Yusuf.</td><td>Pak Hendra, Jumat</td></tr>
+<tr><td><a href="18-kebutuhan-nonfungsional.html#d-pribadi">NF-01, data pribadi</a><br>DIUBAH</td><td>Ditambah nama dan email kontak teknis penerbit, untuk mengabari gangguan dan perubahan API. Dibuka Yusuf dan Raka. Dihapus 90 hari setelah pameran tutup.</td><td>Pak Hendra, Jumat</td></tr>
+<tr><td><a href="18-kebutuhan-nonfungsional.html#d-jejak">NF-01, jejak audit</a><br>DIUBAH</td><td>Ditambah tindakan membuat dan mencabut kunci API. Yang dicatat: penerbitnya, tanpa isi kuncinya.</td><td>Yusuf, Jumat</td></tr>
+<tr><td><a href="12-stakeholder-dan-kebutuhan-yang-bertentangan.html">PJ-01</a></td><td>Tidak berubah. Syarat pemakaian nomor 5 menunjuk pasal yang sudah ada.</td><td>-</td></tr>
+</table></div>
+<p>API-01 tidak memuat data pribadi. Kode kasir pun tidak dikirim kepada penerbit.</p>
+
+<h3 id="d-tidak">Yang tidak dijanjikan</h3>
+<div class="scroll"><table>
+<tr><th>Hal</th><th>Gantinya</th></tr>
+<tr><td>Data pada detik yang sama</td><td>Ringkasan setiap 15 menit. Pak Hendra memakai kalimat ini saat menjawab penerbit.</td></tr>
+<tr><td>Halaman laporan untuk 13 penerbit tanpa program</td><td>Dicatat sebagai permintaan. Perkiraan Raka 6 hari kerja, sedangkan API-01 3 hari.</td></tr>
+<tr><td>Kabar otomatis untuk setiap penjualan</td><td>Program penerbit yang meminta, kapan pun ia perlu</td></tr>
+<tr><td>Hak penerbit lewat API</td><td>Laporan penyelesaian</td></tr>
+</table></div>
+</section>
+
+<section id="kuis"><h2>Kuis</h2>
+<script type="application/json">
+[
+["Ulangan pelajaran 2: sebuah jawaban API berisi \"catatan\": null. Apa artinya?",["Nilainya nol dan boleh dijumlahkan","Server gagal membaca catatannya","Field itu sengaja tidak ada isinya"],2,"null berarti tidak ada isi. Apakah itu sama dengan nol harus dijelaskan oleh pembuatnya."],
+["Ulangan pelajaran 2: mengapa layar atau program lain tidak langsung membuka database?",["Karena aturan dan hak aksesnya dijaga di server","Karena database hanya bisa dibaca saat malam hari","Karena database tidak bisa menyimpan data dari dua program"],0,"Server menjadi satu tempat yang memeriksa aturan. Dengan akses langsung, setiap program bisa melewatinya."],
+["Ulangan pelajaran 19: POS mengirim lagi transaksi 2400118 dengan isi yang sama. Apa yang seharusnya terjadi?",["Transaksi dijawab \"Diterima\" tanpa disimpan lagi","Transaksi disimpan dengan nomor yang baru","Transaksi ditolak karena nomornya sudah dipakai"],0,"Nomor yang sama hanya disimpan satu kali. Di API-02, jawabannya 200."],
+["Ulangan pelajaran 19: buku terjual 15 Juli pukul 20.50 dan diterima server 16 Juli pukul 09.40. Di tanggal mana API-01 menghitungnya?",["16 Juli","Di kedua tanggal, masing-masing satu","15 Juli"],2,"Penjualan dihitung di hari kejadiannya menurut BR-39. Field tanggal mengikuti aturan yang sama."],
+["Seorang penerbit meminta \"semua data penjualan\". Apa pertanyaan pertama yang paling berguna?",["Format file apa yang biasa dipakai programmernya?","Berapa banyak tabel yang ingin dibukanya?","Keputusan apa yang akan dibuat dengan data itu?"],2,"Keputusannya menentukan field, rincian, dan kebaruan yang dibutuhkan. Format bisa dipilih sesudahnya."],
+["Mengapa webhook tidak dipilih untuk kasus ini?",["Keputusannya diambil sekali sehari, bukan per penjualan","Webhook hanya bisa dipakai di dalam satu perusahaan","Webhook tidak bisa mengirim data berbentuk JSON"],0,"Webhook berguna jika setiap kejadian harus segera diketahui. Di sini ia menambah pekerjaan penerima tanpa mengubah keputusannya."],
+["Lihat permintaan GET /v1/penjualan?dari=2104-07-13&sampai=2104-07-14. Apa yang diminta?",["Penjualan satu hari, karena tanggal sampai tidak ikut","Penjualan dua hari di kota tempat programnya berada","Penjualan dua hari di semua kota"],2,"Kedua tanggal ikut dihitung, dan tanpa parameter kota berarti semua kota."],
+["Sebuah kontrak berisi satu contoh JSON yang lengkap, tanpa penjelasan lain. Apa risiko terbesarnya?",["Contohnya terlalu panjang untuk layar HP","Arti, satuan, dan kapan kosong harus ditebak","Programmer tidak bisa menyalin contohnya"],1,"Contoh menunjukkan bentuk. File Excel hari Selasa juga terlihat jelas, tetapi menghasilkan lima pertanyaan."],
+["Field harga berisi \"Rp85.000\". Apa saran terbaik?",["Menulisnya \"85.000\" supaya lebih singkat","Menulis 85000 dan menjelaskan satuannya di kontrak","Menulis dua field, satu untuk \"Rp\" dan satu untuk angkanya"],1,"Bilangan bulat bisa langsung dihitung program. Satuan dan artinya dijelaskan sekali di kontrak."],
+["Dua sistem mencatat waktu \"2104-07-15 20:50\". Satu di WIB, satu lagi di WITA. Apa yang kurang dari penulisannya?",["Nama hari dalam seminggu","Detik dan nama bulannya","Selisih jam dari UTC"],2,"Tanpa +07:00 atau +08:00, kedua waktu itu terlihat sama padahal berbeda satu jam."],
+["Program penerbit mendapat 403 untuk alamat API-02. Apa yang sebaiknya dilakukan?",["Berhenti, karena kunci itu tidak berhak","Mengulangnya setiap menit sampai diterima","Mengganti kuncinya dengan yang baru"],0,"403 berarti server mengenali pemanggilnya dan menolaknya. Kunci baru untuk penerbit yang sama akan ditolak juga."],
+["Jawaban mana yang boleh dicoba lagi dengan permintaan yang sama, setelah menunggu?",["400 dan 404","429 dan 503","401 dan 422"],1,"Keduanya soal keadaan sementara. Yang lain baru berhasil jika permintaan atau kuncinya diperbaiki."],
+["Sebuah API menjawab 200 dengan isi {\"hasil\": \"gagal, tanggal salah\"}. Apa masalahnya?",["Pesannya seharusnya ditulis dalam bahasa Inggris","Jawaban dengan 200 tidak boleh punya isi","Program yang membaca status code mengira berhasil"],2,"Program memeriksa status code lebih dulu. Tanggal yang salah seharusnya dijawab 400 dengan bentuk kesalahan yang tetap."],
+["Seorang programmer menulis: jika detail memuat kata \"akhir\", tampilkan pesan tanggal. Apa yang perlu diubah?",["Memakai type, karena kalimat detail bisa berubah","Mencari kata itu di title, karena lebih pendek","Mencari beberapa kata sekaligus supaya lebih pasti"],0,"detail ditulis untuk orang. type adalah tanda pengenal yang dijanjikan tetap."],
+["Sebuah program melaporkan tepat 100 baris setiap pagi, padahal jumlah judul yang laku terus bertambah. Apa dugaan pertamamu?",["Server membatasi penjualan menjadi 100 buku","Kuncinya hanya berlaku untuk 100 judul","Program hanya membaca halaman pertama"],2,"Seratus adalah isi satu halaman. Periksa jumlah_halaman di jawabannya."],
+["Sebuah rancangan berbunyi: GET /v1/penjualan?penerbit=6, dan server mengirim data penerbit 6. Apa yang paling perlu diperbaiki?",["Penerbit ditentukan dari kunci, bukan dari parameter","Nomor penerbit diganti nama, supaya lebih jelas dibaca","Method diganti POST, supaya nomornya tidak terlihat"],0,"Siapa pun bisa mengganti 6 menjadi 12. Menyembunyikan atau mengganti bentuk nomornya tidak memeriksa haknya."],
+["Bagaimana cara paling meyakinkan untuk menguji bahwa data antarpenerbit terpisah?",["Mengirim permintaan yang sama dengan kunci dua penerbit","Meminta Raka menyatakan bahwa datanya sudah dipisah","Mengirim permintaan tanpa kunci, lalu melihat 401"],0,"Permintaan tanpa kunci hanya menguji pengenalnya. Dua kunci menunjukkan apakah setiap penerbit menerima barisnya sendiri."],
+["Seorang programmer mengirim tangkapan layar error ke grup chat. API key-nya terlihat. Apa langkah pertama?",["Menghapus gambarnya, lalu melanjutkan pekerjaan","Meminta semua anggota grup berjanji tidak memakainya","Mengganti kuncinya dan mencabut yang lama"],2,"Siapa pun yang membawa kunci dianggap berhak. Menghapus gambar tidak membatalkan kunci yang sudah terlihat."],
+["Program Lumbung Huruf meminta data pukul 07.10 dan menerima data_per pukul 07.00. Apa artinya?",["Jam server terlambat 10 menit dan harus disetel","Angkanya dari ringkasan pukul 07.00","Permintaannya menunggu 10 menit di server"],1,"Ringkasan dibuat setiap 15 menit. data_per memberi tahu umur datanya, bukan waktu permintaannya."],
+["Kemarin program mencatat 4 buku untuk 15 Juli. Hari ini API menjawab 5 untuk tanggal yang sama. Apa yang dicatat program?",["5, menggantikan angka lama","9, hasil menambahkan keduanya","4, karena jawaban pertama lebih dekat dengan harinya"],0,"Setiap jawaban memuat seluruh jumlah hari itu, bukan tambahannya. Yang terbaru menggantikan yang lama."],
+["Bu Marlina meminta data \"real time\". Setelah ditanya, ia memutuskan cetak ulang setiap pagi. Apa yang sebaiknya ditulis di kontrak?",["Data real time, sesuai kata yang dipakai Bu Marlina","Ringkasan setiap 15 menit, dengan waktu pembuatannya","Data secepat mungkin, tergantung kesibukan server"],1,"Kebaruan ditulis sebagai angka yang bisa diperiksa, dan dipilih dari keputusan yang memakainya."],
+["Mana perubahan yang tidak merusak program penerbit di API-01?",["Mengganti nama field kota menjadi lokasi","Menambah field penulis di setiap baris","Mewajibkan parameter kota di setiap permintaan"],1,"Syarat nomor 3 meminta program mengabaikan field yang tidak dikenal. Dua yang lain membuat program lama gagal."],
+["Raka ingin harga_label berisi harga sesudah diskon, dengan nama yang sama. Mengapa ini berbahaya?",["Program tetap berjalan, tetapi angkanya berarti lain","Program langsung berhenti dengan error 400","Nama field tidak boleh memakai garis bawah"],0,"Tidak ada yang gagal, jadi tidak ada yang sadar. Perubahan arti diperlakukan sebagai perubahan yang merusak."],
+["File OpenAPI lolos pemeriksaan alat tanpa satu pun kesalahan. Apa yang masih harus diperiksa orang?",["Apakah semua barisnya menjorok dengan benar","Apakah arti setiap field sesuai dengan kesepakatan","Apakah method yang ditulis dikenal oleh alatnya"],1,"Alat memeriksa bentuk. Hanya orang yang tahu apakah \"terjual\" memang berarti tanpa yang dibatalkan."],
+["Kontrak menulis: \"Jika ada masalah, server mengirim pesan error.\" Bagian daftar periksa mana yang belum terpenuhi?",["Nomor 3, satuan uang dan selisih jam","Nomor 5, kode dan tindakan setiap kesalahan","Nomor 8, cara mengubah kontraknya"],1,"Kalimat itu tidak menyebut kode, bentuk, atau yang harus dilakukan pemanggil."]
+]
+</script>
+</section>
+
+<section id="sumber"><h2>Sumber dan lanjutan</h2>
+<ul>
+<li><a href="https://learn.openapis.org/">OpenAPI Initiative, panduan OpenAPI</a> (bahasa Inggris). Mulai dari sini: manfaat kontrak yang bisa dibaca program, lalu susunannya selangkah demi selangkah.</li>
+<li>MDN, <a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Methods">method HTTP</a> dan <a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status">status code</a> (bahasa Inggris). Daftar lengkapnya, termasuk method mana yang idempoten.</li>
+<li><a href="https://learn.microsoft.com/id-id/azure/architecture/best-practices/api-design">Microsoft, desain API web</a> (bahasa Indonesia, agak teknis). Paginasi, filter, dan empat cara menulis versi.</li>
+<li><a href="https://www.rfc-editor.org/rfc/rfc9457.html">RFC 9457, problem details</a> dan <a href="https://www.rfc-editor.org/rfc/rfc3339.html">RFC 3339, tanggal dan waktu</a> (bahasa Inggris, dokumen standar). Bentuk kesalahan dan bentuk waktu di halaman ini.</li>
+<li><a href="https://www.gov.uk/guidance/gds-api-technical-and-data-standards">GOV.UK, standar API pemerintah Inggris</a> (bahasa Inggris). Contoh aturan satu organisasi besar, termasuk menulis OpenAPI sebagai hasil pertama.</li>
+<li>OWASP, <a href="https://cheatsheetseries.owasp.org/cheatsheets/Insecure_Direct_Object_Reference_Prevention_Cheat_Sheet.html">mencegah orang melihat data pihak lain</a> dan <a href="https://cheatsheetseries.owasp.org/cheatsheets/REST_Security_Cheat_Sheet.html">keamanan REST</a> (bahasa Inggris, untuk developer). IDOR, serta alasan kunci tidak ditaruh di alamat.</li>
+<li><a href="https://learn.microsoft.com/id-id/azure/architecture/patterns/rate-limiting-pattern">Microsoft, pembatasan laju</a> (bahasa Indonesia, teknis). Dari sisi pemanggil: cara tetap berada di dalam batas layanan.</li>
+<li>GitHub, <a href="https://docs.github.com/en/webhooks/about-webhooks">webhook atau API</a> dan <a href="https://docs.github.com/en/rest/about-the-rest-api/breaking-changes">perubahan yang merusak</a> (bahasa Inggris). Daftar nyata dari API yang dipakai banyak program. GitHub memasukkan nilai baru sebagai perubahan yang tidak merusak, jadi pembagiannya bisa berbeda di setiap API.</li>
+</ul>
+<p>Cara menulis kebaruan data, yaitu <code>data_per</code> ditambah penjelasan tentang yang masih bisa berubah, kami susun sendiri. Angka batas dan ringkasannya milik cerita ini, jadi hitung lagi untuk sistemmu.</p>
+<p>Kontraknya selesai, tetapi permintaan lain terus berdatangan, termasuk halaman laporan untuk penerbit. Waktu Raka tidak cukup untuk semuanya. Lanjut ke <a href="../index.html#p21">Prioritas dan perubahan kebutuhan</a>.</p>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+<nav class="pager" aria-label="Pindah pelajaran">
+<a href="19-sequence-diagram.html"><span>Sebelumnya</span>19. Sequence diagram</a>
+<a href="../index.html#p21"><span>Berikutnya</span>21. Prioritas dan perubahan kebutuhan</a>
+</nav>
+</div>
+</article>
+</body>
+</html>
