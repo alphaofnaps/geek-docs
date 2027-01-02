@@ -1,0 +1,538 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>21. Prioritas dan perubahan kebutuhan: memilih saat semuanya diminta</title>
+<link rel="stylesheet" href="../../assets/site.css">
+<script src="../../assets/site.js"></script>
+</head>
+<body>
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Babak 3: Beberapa kota serentak · Pelajaran 21</div>
+<h1>Prioritas dan perubahan kebutuhan: memilih saat semuanya diminta</h1>
+<p class="meta">Prasyarat: <a href="10-menulis-spesifikasi.html">10. Menulis spesifikasi</a> · <a href="12-stakeholder-dan-kebutuhan-yang-bertentangan.html">12. Stakeholder dan kebutuhan yang bertentangan</a></p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="kasus"><h2>Kasus</h2>
+<p>Senin, empat minggu sebelum pameran di Yogyakarta, Solo, dan Malang. Spesifikasinya sudah disetujui, dan Raka sedang mengerjakannya. Lalu dua permintaan datang dalam satu rapat.</p>
+<ul class="talk">
+<li><b>Pak Hendra</b><span>Empat penerbit mau ikut tiga kota kalau komisinya 25%. Sudah saya iyakan. Di sistem tinggal ganti angka, kan?</span></li>
+<li><b>Wulan</b><span>Buku yang habis di Solo harus bisa diambil dari Malang. Itu perlu dicatat di sistem. Cuma memindahkan buku, mestinya sebentar.</span></li>
+<li><b>Raka</b><span>Yang satu bisa berarti membongkar hitungan uang. Yang satu lagi saya belum tahu. Kalau dua-duanya masuk, mana yang tidak jadi?</span></li>
+</ul>
+<p>Kamu juga masih menyimpan permintaan lama, misalnya <a href="20-kontrak-api.html#d-tidak">halaman laporan untuk penerbit</a>. Tanggal pamerannya tidak bisa mundur, dan developernya hanya satu.</p>
+<p>Kamu diminta menyiapkan pilihan untuk diputuskan hari Jumat: apa yang dikerjakan, apa yang menunggu, dan apa saja yang ikut berubah.</p>
+</section>
+
+<section id="pilihan"><h2>Pilihan yang tersedia</h2>
+<p>Ada beberapa cara menghadapi permintaan yang lebih banyak daripada waktunya. Baris hijau adalah pilihan ideal untuk kasus ini.</p>
+<div class="scroll"><table>
+<tr><th>Pilihan</th><th>Alasan dipilih</th><th>Konsekuensi</th><th>Di kasus ini</th></tr>
+<tr><td><b>Yang terakhir meminta didahulukan</b></td><td>Peminta merasa langsung dilayani</td><td>Pekerjaan yang setengah jadi ditinggalkan, dan urutannya ditentukan oleh siapa yang paling sering datang</td><td>Uji beban yang sudah dijadwalkan bisa terlewat</td></tr>
+<tr><td><b>Semuanya dikerjakan</b></td><td>Tidak ada yang kecewa hari ini</td><td>Tidak ada yang selesai dengan baik, dan waktu uji yang pertama dikorbankan</td><td>Permintaannya 21 hari kerja, waktunya 6</td></tr>
+<tr class="ideal"><td><b>MoSCoW, analisis dampak, dan tenggat pameran</b></td><td>Yang wajib terlihat, dan akibat setiap perubahan diketahui sebelum diputuskan</td><td>Perlu beberapa hari, dan pemutusnya harus berani menunda</td><td><b>Pilihan ideal</b>: tanggalnya tetap, jadi yang bisa diatur adalah isinya</td></tr>
+<tr><td><b>Skor berbobot</b></td><td>Banyak permintaan bisa dibandingkan dengan satu angka</td><td>Angkanya terlihat pasti, padahal bobot dan nilainya perkiraan</td><td>Hanya ada delapan permintaan. Membahasnya langsung lebih cepat.</td></tr>
+<tr><td><b>Membekukan semua perubahan</b></td><td>Pekerjaan yang berjalan tidak terganggu</td><td>Kebutuhan yang benar-benar wajib ikut tertolak</td><td>Cocok untuk minggu terakhir, belum untuk minggu ini</td></tr>
+</table></div>
+<p>Untuk memilih, tanyakan: apa yang tidak bisa bergeser, tanggalnya atau isinya? Jika tanggalnya tetap, sepakati isi yang wajib dulu, lalu tambah selama masih muat.</p>
+</section>
+
+<section id="coba"><h2>Coba yang termurah dulu</h2>
+<p>Selasa pagi kamu menulis semua permintaan yang belum dikerjakan di kartu, satu kartu satu permintaan. Ada delapan. Lalu setiap peminta mendapat dua pertanyaan: "Seberapa penting?" dan "Apa yang terjadi di hari pertama pameran kalau ini belum ada?"</p>
+<div class="scroll"><table>
+<tr><th>Kartu</th><th>Seberapa penting?</th><th>Kalau belum ada di hari pertama</th></tr>
+<tr><td>1. Komisi 25% untuk empat penerbit</td><td>Wajib</td><td>Hak mereka dihitung dengan komisi yang salah</td></tr>
+<tr><td>2. Cara mencatat buku yang pindah kota</td><td>Wajib</td><td>Buku tidak bisa dibawa tanpa tahu siapa yang menjaganya</td></tr>
+<tr><td>3. Form pindah kota di sistem</td><td>Wajib</td><td>Tim gudang menulis di kertas</td></tr>
+<tr><td>4. POS menghitung uang kembalian</td><td>Enak kalau ada</td><td>Kasir menghitung sendiri, seperti sekarang</td></tr>
+<tr><td>5. Layar untuk mengisi komisi</td><td>Wajib</td><td>Raka yang mengisinya</td></tr>
+<tr><td>6. Stok setiap kota terlihat di layar</td><td>Wajib</td><td>Gudang saling menelepon setiap pagi</td></tr>
+<tr><td>7. Halaman laporan untuk 13 penerbit</td><td>Wajib</td><td>Mereka menerima file, tidak setiap hari</td></tr>
+<tr><td>8. Layar judul terlaris di pintu masuk</td><td>Enak kalau ada</td><td>Tidak ada yang terhenti</td></tr>
+</table></div>
+<p>Di kolom kedua ada enam "wajib". Di kolom ketiga hanya dua yang tidak punya jalan lain: kartu 1 dan 2. Satu pertanyaan lanjutan sudah mengubah percakapannya.</p>
+<p>Untuk daftar kecil dengan satu pemutus, kartu seperti ini mungkin sudah cukup. Di sini masih ada yang kurang. Pak Hendra, Wulan, dan Raka masing-masing menebak besar pekerjaannya, dan belum ada yang memeriksa apa saja yang ikut berubah.</p>
+<p class="note"><b>Angka di halaman ini</b>: lama pekerjaan, jumlah buku yang pindah, dan uang empat penerbit adalah estimasi cerita, bukan patokan untuk proyek lain.</p>
+</section>
+
+<section id="konsep"><h2>Konsep: memilih dan mengubah</h2>
+<p><b>Prioritas</b> adalah urutan yang dipilih karena tidak semuanya bisa dikerjakan. <b>Perubahan kebutuhan</b> adalah permintaan yang mengubah sesuatu yang sudah disepakati. Keduanya dibahas bersama, karena setiap perubahan memakai waktu yang tadinya untuk hal lain.</p>
+<p>Seperti mengisi koper yang ukurannya tetap. Barang baru boleh masuk, asalkan kamu tahu ukurannya dan barang mana yang keluar. Koper yang dipaksa menutup biasanya robek di jalan.</p>
+<p>Perubahan itu wajar. Pemakai baru mengerti kebutuhannya setelah melihat sistemnya, dan usahanya sendiri juga bergerak. Persetujuan di <a href="10-menulis-spesifikasi.html#k-versi">pelajaran 10</a> tidak berarti "tidak boleh berubah", melainkan "perubahannya terlihat dan diputuskan".</p>
+
+<h3 id="k-cara">Cara melakukannya: dari permintaan sampai dikabarkan</h3>
+<ol>
+<li><b>Catat permintaannya</b> di satu tempat, beserta masalah di baliknya.</li>
+<li><b>Periksa yang sudah ada.</b> Mungkin sebagian sudah terjawab.</li>
+<li><b>Telusuri dampaknya</b> ke aturan, layar, data, API, dan uji.</li>
+<li><b>Minta estimasi</b> dari orang yang akan mengerjakannya.</li>
+<li><b>Bandingkan</b> dengan permintaan lain dan waktu yang tersisa.</li>
+<li><b>Bawa ke pemutusnya:</b> terima, tunda, atau tolak, beserta alasannya.</li>
+<li><b>Perbarui dokumen</b> yang berubah, dan naikkan versinya.</li>
+<li><b>Kabari yang terdampak</b>, termasuk yang permintaannya ditunda.</li>
+</ol>
+<p>Di kasus ini: Selasa kartu, Rabu menelusuri dampak bersama Raka dan Yusuf, Kamis estimasi dan perbandingan, lalu Jumat diputuskan dan dikabarkan. Daftarnya bisa disimpan di Jira, Trello, atau spreadsheet. Yang penting hanya ada satu daftar.</p>
+
+<h3 id="k-empat">Empat hal yang ditimbang</h3>
+<div class="scroll"><table>
+<tr><th>Hal</th><th>Pertanyaannya</th><th>Dijawab oleh</th></tr>
+<tr><td><b>Nilai</b></td><td>Siapa yang tertolong, dan seberapa besar? Sebutkan orang, buku, atau uangnya.</td><td>Peminta dan pemilik usaha</td></tr>
+<tr><td><b>Biaya</b></td><td>Berapa hari kerja untuk membuat, menguji, dan melatih orangnya?</td><td>Developer, penguji, dan pemakainya</td></tr>
+<tr><td><b>Risiko</b></td><td>Apa yang bisa salah jika dikerjakan? Apa yang bisa salah jika tidak?</td><td>Semuanya</td></tr>
+<tr><td><b>Tenggat</b></td><td>Kapan mulai berguna, dan kapan sudah terlambat?</td><td>Pemakainya</td></tr>
+</table></div>
+<p>"Nilainya besar" belum bisa dibandingkan. Ubah menjadi angka kasar. Untuk komisi khusus, kamu dan Yusuf menghitung satu buku berlabel Rp85.000 dengan diskon 20% yang disetujui penerbit, jadi harganya Rp68.000:</p>
+<div class="scroll"><table>
+<tr><th>Komisi</th><th>Hak penerbit per buku</th><th>Untuk Rak Keliling</th></tr>
+<tr><td>30%</td><td>70% x 68.000 = Rp47.600</td><td>Rp20.400</td></tr>
+<tr><td>25%</td><td>75% x 68.000 = Rp51.000</td><td>Rp17.000</td></tr>
+<tr><td>Selisih</td><td>Rp3.400</td><td>-Rp3.400</td></tr>
+</table></div>
+<p>Jika keempat penerbit menjual sekitar 4.000 buku seperti itu, selisihnya 4.000 x Rp3.400 = <b>Rp13,6 juta</b>. Angka ini punya dua arti. Itulah harga janji Pak Hendra, dan itu juga uang yang kurang dibayar jika sistem tetap memakai 30%.</p>
+<p>Tenggat juga perlu dibaca teliti. Semua orang menyebut "sebelum pameran", padahal kebutuhannya berbeda. Komisi harus benar sebelum buku pertama terjual. Stok per kota baru berguna saat ada judul yang hampir habis.</p>
+
+<h3 id="k-backlog">Backlog: satu daftar yang berurutan</h3>
+<p><b>Backlog</b> adalah daftar semua hal yang mungkin dikerjakan, diurutkan dari yang paling perlu. Di <a href="01-pekerjaan-system-analyst-dan-sdlc.html">pelajaran 1</a> kamu mengenalnya sebagai Product Backlog di Scrum. Tim yang tidak memakai Scrum tetap membutuhkan daftar seperti ini.</p>
+<p>Setiap baris memuat permintaannya, peminta, alasan, estimasi, dan keadaannya. Yang paling atas dirinci sampai bisa dikerjakan. Yang di bawah cukup satu kalimat, karena mungkin berubah atau tidak jadi.</p>
+<div class="scroll"><table>
+<tr><th>Ini backlog</th><th>Ini bukan</th></tr>
+<tr><td>Urutannya jelas: nomor 1, lalu nomor 2</td><td>Lima baris dengan tanda "paling penting"</td></tr>
+<tr><td>Ditinjau lagi setiap minggu, atau saat ada permintaan baru</td><td>Ditulis sekali, lalu dilupakan</td></tr>
+<tr><td>Masuk daftar berarti dicatat</td><td>Masuk daftar dianggap janji</td></tr>
+</table></div>
+<p>Urutannya diputuskan satu orang, di sini Pak Hendra. Kamu menyiapkan bahannya, seperti di <a href="12-stakeholder-dan-kebutuhan-yang-bertentangan.html">rapat keputusan pelajaran 12</a>.</p>
+
+<h3 id="k-taksir">Estimasi datang dari developer</h3>
+<p>Hari Senin setiap orang menebak. Rabu kalian menelusuri dampaknya, dan Kamis Raka menghitung lagi:</p>
+<div class="scroll"><table>
+<tr><th>Permintaan</th><th>Tebakan hari Senin</th><th>Estimasi hari Kamis</th></tr>
+<tr><td>Komisi khusus</td><td>Pak Hendra: lima menit. Raka: 5 hari.</td><td><b>1 hari</b></td></tr>
+<tr><td>Form pindah kota</td><td>Wulan: 1 hari</td><td><b>3 hari</b></td></tr>
+</table></div>
+<p>Tidak ada yang berbohong. Mereka menaksir hal yang berbeda. Komisi ternyata sudah punya tempat di data, jadi jauh lebih kecil daripada dugaan Raka. Memindahkan buku terdengar sederhana, tetapi belum punya tabel, layar, atau aturan.</p>
+<p>Ini pembagian kerjanya:</p>
+<ul>
+<li><b>Kamu tidak menaksir untuk developer.</b> Kamu menjelaskan hasil yang dibutuhkan, lalu bertanya.</li>
+<li><b>Minta rinciannya.</b> Form pindah kota: tabel dan layar 1,5 hari, hak akses per kota 0,5 hari, uji dan perbaikannya 1 hari.</li>
+<li><b>Tanyakan yang membuatnya ragu.</b> Jika jawabannya "antara 2 dan 6 hari", cari dulu hal yang belum jelas.</li>
+<li><b>Estimasi bukan janji.</b> Jangan menawarnya menjadi lebih kecil. Kecilkan isinya.</li>
+</ul>
+<p>Lalu hitung waktu yang benar-benar tersedia. Mulai Senin depan ada tiga minggu kerja:</p>
+<div class="scroll"><table>
+<tr><th>Hitungan waktu Raka</th><th>Hari kerja</th></tr>
+<tr><td>Tiga minggu sampai sebelum pameran</td><td>15</td></tr>
+<tr><td>Pekerjaan yang sudah disepakati, termasuk uji beban dan latihan pemulihan</td><td>-4</td></tr>
+<tr><td>Minggu terakhir: uji terima dan perbaikannya, tanpa fitur baru</td><td>-5</td></tr>
+<tr><td><b>Tersedia untuk permintaan baru</b></td><td><b>6</b></td></tr>
+</table></div>
+<p>Delapan kartu itu berjumlah 21 hari. Sekarang semua orang melihat bahwa "semuanya wajib" tidak mungkin.</p>
+
+<h3 id="k-matriks">Matriks nilai dan usaha</h3>
+<p>Matriks ini membagi permintaan menjadi empat kotak. Gunanya melihat semuanya sekaligus sebelum membahas satu per satu. Nomornya sama dengan nomor kartu.</p>
+<div class="scroll"><svg width="312" height="312" viewBox="0 0 312 312" role="img" aria-label="Matriks nilai dan usaha dengan empat kotak dan delapan permintaan bernomor. Kalimatnya ada di bawah gambar." fill="none" stroke="currentColor" stroke-width="1.5"><path d="M30 8V270H308"/><path d="M182 8V270M30 139H308" stroke-dasharray="4 4"/><g font-size="12.5" font-weight="700" fill="currentColor" stroke="none" text-anchor="middle"><text x="106" y="26">Kerjakan dulu</text><text x="245" y="26">Rencanakan</text><text x="106" y="158">Jika sempat</text><text x="245" y="158">Lewati</text></g><g fill="var(--blue)" stroke="none"><circle cx="86" cy="60" r="11"/><circle cx="48" cy="88" r="11"/><circle cx="162" cy="106" r="11"/><circle cx="58" cy="194" r="11"/><circle cx="108" cy="224" r="11"/><circle cx="254" cy="72" r="11"/><circle cx="292" cy="106" r="11"/><circle cx="214" cy="224" r="11"/></g><g font-size="12.5" font-weight="700" text-anchor="middle" fill="var(--bg)" stroke="none"><text x="86" y="64.5">1</text><text x="48" y="92.5">2</text><text x="162" y="110.5">3</text><text x="58" y="198.5">4</text><text x="108" y="228.5">5</text><text x="254" y="76.5">6</text><text x="292" y="110.5">7</text><text x="214" y="228.5">8</text></g><g font-size="12.5" fill="currentColor" stroke="none" text-anchor="middle"><text x="106" y="289">0-3 hari</text><text x="245" y="289">Lebih dari 3 hari</text><text x="169" y="308" font-weight="600">Usaha</text><text x="18" y="74" transform="rotate(-90 18 74)">Nilai tinggi</text><text x="18" y="205" transform="rotate(-90 18 205)">Nilai rendah</text></g></svg></div>
+<details class="ref"><summary>Isi matriks dalam kalimat</summary><ol class="steps"><li><b>Komisi khusus:</b> nilai tinggi, 1 hari. <span>Kerjakan dulu.</span></li><li><b>Aturan dan surat pindah kota:</b> nilai tinggi, 0 hari untuk Raka. <span>Kerjakan dulu.</span></li><li><b>Form pindah kota:</b> nilai tinggi, 3 hari. <span>Kerjakan dulu.</span></li><li><b>Uang kembalian:</b> nilai rendah, 0,5 hari. <span>Jika sempat.</span></li><li><b>Layar komisi:</b> nilai rendah, 1,5 hari. <span>Jika sempat.</span></li><li><b>Stok setiap kota:</b> nilai tinggi, 5 hari. <span>Rencanakan.</span></li><li><b>Halaman laporan penerbit:</b> nilai tinggi, 6 hari. <span>Rencanakan.</span></li><li><b>Layar judul terlaris:</b> nilai rendah, 4 hari. <span>Lewati.</span></li></ol></details>
+<p>Cara membuatnya:</p>
+<ol>
+<li><b>Sepakati arti setiap sisi dulu.</b> Di sini usaha kecil berarti paling lama 3 hari, setengah dari waktu yang ada. Nilai tinggi berarti menyangkut uang, janji, atau buku selama pameran.</li>
+<li><b>Nilai ditentukan pemilik usaha dan pemakainya, usaha ditentukan Raka.</b> Masing-masing hanya menilai yang ia kuasai.</li>
+<li><b>Bahas yang tempatnya diperdebatkan.</b> Di situlah informasi yang hilang biasanya muncul.</li>
+</ol>
+<p>Dalam bahasa Inggris keempat kotaknya sering disebut <i>quick wins</i>, <i>big bets</i>, <i>fill-ins</i>, dan <i>money pits</i>. Matriks ini tidak memperlihatkan tenggat dan ketergantungan. Jadi ia alat untuk mulai berdiskusi, belum keputusannya.</p>
+
+<h3 id="k-moscow">MoSCoW: wajib untuk tanggal ini</h3>
+<p><b>MoSCoW</b> membagi kebutuhan untuk satu batas waktu tertentu. Huruf besarnya berasal dari empat golongan:</p>
+<div class="scroll"><table>
+<tr><th>Golongan</th><th>Artinya</th><th>Pertanyaan penguji</th></tr>
+<tr><td><b>Must</b><br>wajib</td><td>Tanpa ini, hasilnya tidak layak dipakai, melanggar perjanjian, atau tidak aman</td><td>Kalau malam sebelum buka ini belum jadi, apakah tetap dipakai? Jika ya, bukan Must.</td></tr>
+<tr><td><b>Should</b><br>penting</td><td>Terasa berat jika tidak ada, tetapi masih ada jalan lain</td><td>Adakah cara sementara, walaupun dengan tangan?</td></tr>
+<tr><td><b>Could</b><br>boleh ada</td><td>Berguna, dan akibatnya kecil jika tidak ada</td><td>Siapa yang akan mengeluh jika ini hilang?</td></tr>
+<tr><td><b>Won't this time</b><br>tidak kali ini</td><td>Disepakati tidak dikerjakan untuk tanggal ini</td><td>Kapan dibahas lagi?</td></tr>
+</table></div>
+<p>Kata "kali ini" penting. Golongannya berlaku untuk pameran ini. Yang hari ini Won't bisa menjadi Must di pameran berikutnya.</p>
+<p>Sekarang pakai pertanyaan pengujinya. Form pindah kota ditaruh Wulan di Must. Malam sebelum buka, kalau form itu belum jadi, apakah pemindahan buku dibatalkan? Tidak, karena tim gudang bisa memakai surat kertas. Jadi form itu <b>Should</b>, sedangkan aturan dan suratnya <b>Must</b>.</p>
+<p>Komisi 25% tetap Must. Yusuf bisa menghitung ulang ribuan buku dengan tangan, tetapi selama itu sistem menyimpan angka yang bertentangan dengan perjanjian yang sudah ditandatangani.</p>
+<p>Jangan mengisi semua waktu dengan Must. Jika satu estimasi meleset, tidak ada yang bisa dilepas. DSDM, metode asal MoSCoW, menyarankan paling banyak sekitar 60% usaha untuk Must. Di sini Must hanya 1 dari 6 hari, jadi ruangnya lega.</p>
+<div class="quote"><b>Wulan <span>Kepala operasional</span></b>Saya tadinya tersinggung form saya turun ke Should. Setelah tahu kertasnya tetap jalan kalau Raka terlambat, saya malah lebih tenang.</div>
+
+<h3 id="k-gantung">Ketergantungan: apa yang harus lebih dulu?</h3>
+<p>Nilai yang tinggi tidak berguna jika bahannya belum ada. Untuk setiap baris, tanyakan: <b>apa yang harus selesai sebelum ini bisa dimulai, atau bisa dipakai?</b></p>
+<div class="scroll"><table>
+<tr><th>Yang dikerjakan</th><th>Menunggu</th></tr>
+<tr><td>1. Komisi 25%</td><td>Tambahan perjanjian yang ditandatangani setiap penerbit</td></tr>
+<tr><td>3. Form pindah kota</td><td>Nomor 2, karena isi form mengikuti suratnya</td></tr>
+<tr><td>6. Stok setiap kota di layar</td><td>Nomor 3. Tanpa catatan pindah, angkanya pasti keliru.</td></tr>
+<tr><td>7. Halaman laporan penerbit</td><td>API-01, karena datanya diambil dari sana</td></tr>
+</table></div>
+<p>Perhatikan nomor 1. Yang ditunggu bukan pekerjaan Raka, melainkan tanda tangan empat orang di luar perusahaan. Ketergantungan seperti itu paling sering terlambat, jadi mulai paling awal.</p>
+<p>Ketergantungan bisa mengubah urutan. Hal bernilai sedang yang dibutuhkan tiga pekerjaan lain sering layak didahulukan.</p>
+
+<h3 id="k-terkecil">Versi terkecil yang berguna</h3>
+<p>Permintaan jarang harus diterima utuh. Carilah bagian terkecil yang sudah menyelesaikan masalahnya. Mulai dari hasil yang dibutuhkan, bukan dari daftar fiturnya.</p>
+<p>Wulan memperkirakan tiga kali pemindahan selama pameran, masing-masing sekitar 200 eksemplar. Yang ia butuhkan: tahu berapa yang berangkat, berapa yang tiba, dan siapa yang menghitung.</p>
+<div class="scroll"><table>
+<tr><th>Versi</th><th>Isinya</th><th>Hari kerja Raka</th></tr>
+<tr><td><b>A</b></td><td>Aturan dan surat pindah kertas, dihitung di kedua kota</td><td>0</td></tr>
+<tr><td><b>B</b></td><td>A, ditambah form sederhana supaya catatan ketiga kota ada di satu tempat</td><td>3</td></tr>
+<tr><td><b>C</b></td><td>B, ditambah stok setiap kota yang selalu terlihat</td><td>8</td></tr>
+</table></div>
+<p>Versi A sudah berguna sendiri, dan menjadi cadangan jika B terlambat. Setiap versi menambah yang sebelumnya, jadi tidak ada pekerjaan yang terbuang.</p>
+<p>Komisi juga dikecilkan. Yang wajib adalah angka yang benar untuk empat penerbit. Layar pengisiannya hanya akan dipakai empat kali, jadi kali ini Raka yang mengisinya atas permintaan tertulis Yusuf.</p>
+<p>"Terkecil" bukan berarti asal jadi. Ujinya tetap lengkap. Versi yang dikecilkan dengan membuang uji hanya memindahkan pekerjaannya ke hari pameran.</p>
+
+<h3 id="k-permintaan">Permintaan perubahan</h3>
+<p>Selama belum disetujui, mengubah kebutuhan cukup dengan memperbaiki drafnya. Sesudah disetujui, orang lain sudah bekerja dengan isinya. Maka perubahan dicatat sebagai <b>permintaan perubahan</b> (<i>change request</i>, sering disingkat CR). Isinya pendek:</p>
+<div class="scroll"><table>
+<tr><th>Bagian</th><th>Jika tidak ditulis</th></tr>
+<tr><td>Siapa yang meminta, dan kapan</td><td>Tidak ada yang bisa ditanya lagi</td></tr>
+<tr><td>Masalah dan alasannya</td><td>Solusi yang disebut pertama kali diterima begitu saja</td></tr>
+<tr><td>Yang berubah dari kesepakatan sekarang</td><td>Developer menebak bagian mana yang diganti</td></tr>
+<tr><td>Cara sementara yang ada</td><td>Semuanya terlihat mendesak</td></tr>
+<tr><td>Dampak dan estimasi</td><td>Pemutusnya menyetujui tanpa tahu harganya</td></tr>
+<tr><td>Keputusan, pemutus, dan alasannya</td><td>Permintaan yang sama dibuka lagi bulan depan</td></tr>
+</table></div>
+<p>Semua perubahan perlu dicatat, tetapi tidak semuanya perlu formulir. Di tim kecil, CR bisa berupa satu tiket. Perusahaan besar sering punya kelompok pemutus tersendiri, yang disebut <i>change control board</i>. Di tim Scrum, permintaannya masuk ke backlog dan diurutkan oleh Product Owner.</p>
+<p>Bedakan juga dari bug. Jika sistem tidak mengikuti kesepakatan, itu <a href="11-uji-terima.html">bug</a>. Jika sistem sudah sesuai dan orang menginginkan hal lain, itu perubahan.</p>
+
+<h3 id="k-dampak">Analisis dampak: apa saja yang ikut berubah?</h3>
+<p><b>Analisis dampak</b> menelusuri semua yang tersentuh sebelum perubahannya diputuskan. Lima tempat selalu diperiksa:</p>
+<div class="scroll"><table>
+<tr><th>Tempat</th><th>Pertanyaannya</th><th>Dicari di</th></tr>
+<tr><td><b>1. Aturan</b></td><td>Aturan atau perjanjian mana yang berubah, bertambah, atau sudah menjawabnya?</td><td>BR dan PJ</td></tr>
+<tr><td><b>2. Layar</b></td><td>Siapa mengisi dan melihatnya? Siapa yang tidak boleh?</td><td>UC, layar, dan hak akses NF-01</td></tr>
+<tr><td><b>3. Data</b></td><td>Apakah tempatnya sudah ada? Data lama bagaimana?</td><td>MD-01 dan GL-01</td></tr>
+<tr><td><b>4. API</b></td><td>Apakah isi atau arti field berubah bagi pemakainya?</td><td>API-01 dan API-02</td></tr>
+<tr><td><b>5. Uji</b></td><td>Skenario mana yang baru, dan mana yang harus diulang?</td><td>Kriteria dan skenario uji</td></tr>
+</table></div>
+<p>Cara mengerjakannya:</p>
+<ol>
+<li><b>Tulis perubahannya dalam satu kalimat</b>, dengan istilah dari glosarium.</li>
+<li><b>Cari kata dan nomornya</b> di semua dokumen. Di sinilah <a href="10-menulis-spesifikasi.html#k-lacak">pelacakan</a> dari pelajaran 10 terpakai: dari aturan ke kolom, lalu ke kriterianya.</li>
+<li><b>Tanyakan kelima tempat.</b> Tulis juga "tidak berubah" beserta alasannya, supaya pembaca tahu tempat itu sudah diperiksa.</li>
+<li><b>Ikuti satu contoh</b> dari awal sampai akhir, dengan angka.</li>
+<li><b>Periksa bersama orang yang menguasai bagiannya.</b> Kamu tidak akan mengetahui semuanya sendirian.</li>
+</ol>
+
+<h3 id="k-komisi">Contoh 1: komisi khusus, lebih kecil dari dugaan</h3>
+<p>Kalimatnya: <b>"Empat penerbit memakai komisi 25%, hanya untuk pameran tiga kota."</b> Rabu kamu mencari kata "komisi" di semua dokumen, lalu menemukan bahwa sebagian jawabannya sudah ada:</p>
+<div class="scroll"><table>
+<tr><th>Yang sudah ada</th><th>Artinya untuk permintaan ini</th></tr>
+<tr><td><a href="12-stakeholder-dan-kebutuhan-yang-bertentangan.html">BR-22</a>: komisi memakai persentase di perjanjian penerbit itu</td><td>Aturannya tidak pernah mengunci angka 30</td></tr>
+<tr><td><a href="14-model-data.html#d-kamus">MD-01</a>: setiap penerbit punya <code>komisi_persen</code></td><td>Tempat angkanya sudah ada</td></tr>
+<tr><td>MD-01: setiap penjualan menyalin <code>komisi_persen</code> saat dijual</td><td>Angkanya harus benar <b>sebelum</b> buku pertama terjual</td></tr>
+</table></div>
+<p>Lalu apa yang benar-benar baru? Sampai sekarang semua penerbit memakai 30%. Ini pertama kalinya angkanya berbeda, dan hal-hal ini belum pernah dibutuhkan:</p>
+<ul>
+<li><b>Kesepakatannya baru lisan.</b> Perjanjian keempat penerbit masih menulis 30%.</li>
+<li><b>Belum ada aturan kapan angkanya boleh diganti.</b> Jika diubah di hari ke-3, satu penerbit punya dua komisi di satu pameran.</li>
+<li><b>Belum ada yang berhak mengisinya</b> menurut tabel hak akses, dan perubahannya tidak masuk jejak audit.</li>
+<li><b>Ujinya belum cukup.</b> Semua data uji memakai 30%. Jika ada hitungan yang keliru menulis 30 sebagai angka tetap, semua uji lama tetap lulus.</li>
+</ul>
+<p>Hal terakhir tidak akan muncul dari pertanyaan "kolomnya sudah ada?". Memeriksa kelima tempat yang menemukannya.</p>
+<div class="quote"><b>Raka <span>Developer</span></b>Saya mengira harus membongkar hitungan uang. Ternyata dua tahun lalu kita sudah menaruh komisinya di tempat yang benar. Yang kurang uji dengan angka lain.</div>
+
+<h3 id="k-pindah">Contoh 2: pindah kota, lebih besar dari dugaan</h3>
+<p>Kalimatnya: <b>"Eksemplar dibawa dari satu kota pameran ke kota lain selama pameran."</b> Pertanyaan pertama soal uang: siapa yang menanggung jika ada yang hilang atau rusak di jalan?</p>
+<p>Aturannya: <b>Rak Keliling</b>. Penerbit dibayar seperti buku itu terjual. Alasannya sama dengan di dalam gedung pameran: bukunya sedang dijaga Rak Keliling. <a href="17-status-dan-state-diagram.html#d-tambahan">PJ-01 pasal 12</a> dan BR-31 sudah mencakupnya, karena buku itu sudah diterima baik. Yusuf tetap meminta kalimatnya ditulis jelas, supaya tidak ada yang mengira sopir atau penerbit yang menanggung.</p>
+<p>Lalu soal data. Wulan mengusulkan jalan pintas: catat saja sebagai <code>kiriman</code> baru di Solo. Kamu mengikuti satu contoh dengan angka:</p>
+<div class="scroll"><table>
+<tr><th>Satu judul titipan</th><th>Dicatat sebagai kiriman</th><th>Dicatat sebagai pindah kota</th></tr>
+<tr><td>Diterima baik dari penerbit</td><td>120</td><td>120</td></tr>
+<tr><td>Dibawa dari Malang ke Solo</td><td>+40 diterima baik</td><td>40 berpindah tempat</td></tr>
+<tr><td>Jumlah diterima baik sekarang</td><td><b>160</b></td><td><b>120</b></td></tr>
+<tr><td>Yang benar-benar ada</td><td>120</td><td>120</td></tr>
+</table></div>
+<p>Di kolom tengah, 40 eksemplar yang tidak pernah ada akan dicari saat hitung fisik. Jika dianggap hilang, Rak Keliling membayar 40 x Rp47.600 = Rp1.904.000 untuk buku khayalan. Jadi pindah kota butuh tabelnya sendiri. Kiriman hanya untuk buku yang datang dari penerbit.</p>
+<p>Ada juga yang ternyata tidak berubah. Kasir di Solo memindai label yang sama, karena <a href="14-model-data.html">label</a> menunjuk judul dan asal stok, bukan kota. Kota penjualannya tetap diambil dari laptop. Maka API-01 dan API-02 aman.</p>
+<p>Terakhir, Raka bertanya, "Kalau mobilnya kena banjir?" Itu bukan kehilangan biasa. Sampai sekarang kalian belum punya kesepakatan dengan penerbit tentang bencana, jadi kamu tidak mengarangnya. Pertanyaannya ditulis sebagai <a href="#d-tanya">T10</a>.</p>
+
+<h3 id="k-putus">Menerima, menunda, atau menolak</h3>
+<div class="scroll"><table>
+<tr><th>Keputusan</th><th>Dipilih jika</th><th>Yang harus ditulis</th></tr>
+<tr><td><b>Terima</b></td><td>Nilainya jelas, dampaknya sudah diperiksa, dan waktunya muat</td><td>Apa yang bergeser, siapa mengerjakan, dan paling lambat kapan</td></tr>
+<tr><td><b>Tunda</b></td><td>Berguna, tetapi tidak muat atau bahannya belum ada</td><td>Cara sementaranya, dan kapan dibahas lagi</td></tr>
+<tr><td><b>Tolak</b></td><td>Tidak membantu tujuan, atau bertentangan dengan aturan</td><td>Alasannya, dan jalan lain untuk kebutuhan di baliknya</td></tr>
+</table></div>
+<p>"Nanti dilihat" bukan salah satunya. Bagi peminta itu terdengar seperti ya, dan bagi developer seperti tidak.</p>
+<p>Menolak permintaan bukan menolak orangnya. Bandingkan dua jawaban untuk layar judul terlaris:</p>
+<ul>
+<li>"Tidak bisa, Raka sibuk."</li>
+<li>"Layarnya 4 hari, dan tidak ada penjualan yang terhenti tanpanya. Kalau tujuannya menarik pengunjung, daftar judul kemarin bisa dicetak dan ditempel setiap pagi."</li>
+</ul>
+<p>Jawaban kedua menyebut harganya, alasannya, dan jalan lain. Pak Hendra langsung setuju.</p>
+<p>Ada satu hal lagi untuk Pak Hendra. Ia menjanjikan 25% sebelum bertanya. Kamu menyampaikan angkanya tanpa menyalahkan: janjinya bernilai sekitar Rp13,6 juta, dan berlaku setelah ditandatangani. Ia tetap menerimanya, karena tanpa itu keempat penerbit tidak ikut tiga kota. Itu keputusan usaha, dan ia yang berwenang.</p>
+
+<h3 id="k-melebar">Lingkup yang melebar</h3>
+<p><b>Lingkup melebar</b> (<i>scope creep</i>) terjadi jika isi pekerjaan bertambah tanpa keputusan, sementara waktu dan orangnya tetap. Biasanya ia datang dalam potongan kecil yang masuk akal.</p>
+<p>Kamis siang Wulan melihat sketsa form pindah kota. "Sekalian tampilkan stok setiap kota, ya. Kan datanya sudah ada." Kata "sekalian" itu bernilai 5 hari. Form 3 hari akan menjadi 8, lebih dari seluruh waktu yang tersedia.</p>
+<div class="scroll"><table>
+<tr><th>Tandanya</th><th>Yang kamu lakukan</th></tr>
+<tr><td>"Sekalian", "sedikit lagi", "kan tinggal"</td><td>Tulis sebagai baris baru di backlog, dengan estimasinya sendiri</td></tr>
+<tr><td>Permintaan langsung kepada developer lewat chat</td><td>Sepakati satu pintu. Raka menjawab, "Tolong masukkan ke daftar."</td></tr>
+<tr><td>Developer menambah hal yang tidak diminta</td><td>Tanyakan kebutuhan mana yang dibantunya</td></tr>
+<tr><td>Yang masuk bertambah, tetapi tidak ada yang keluar</td><td>Tanyakan, "Boleh. Ditukar dengan yang mana?"</td></tr>
+</table></div>
+<p>Pertanyaan terakhir adalah yang paling berguna. Ia tidak menolak, dan membuat harganya terlihat. Wulan memilih tetap dengan form sederhana.</p>
+<p>Membekukan perubahan tetap punya tempat. Di minggu terakhir tidak ada fitur baru, hanya perbaikan bug yang menghalangi penjualan atau membuat uang salah. Kalian menyepakatinya sekarang, selagi tidak ada yang mendesak.</p>
+
+<h3 id="k-kabar">Memperbarui dokumen dan mengabari</h3>
+<p>Keputusan hari Jumat belum selesai saat rapatnya bubar. Selama dokumennya belum diperbarui, orang yang membuka MD-01 masih membaca isi lama. Lakukan hari itu juga:</p>
+<ol>
+<li><b>Ubah di tempat resminya</b>, bukan di catatan rapat. Nomor lama tidak dipakai ulang.</li>
+<li><b>Naikkan versinya</b>, dan tulis permintaan perubahan mana yang menyebabkannya.</li>
+<li><b>Cocokkan</b> setiap baris analisis dampak dengan dokumen yang berubah.</li>
+<li><b>Kabari orangnya dengan isi yang ia perlukan</b>, bukan meneruskan semua dokumen.</li>
+</ol>
+<div class="scroll"><table>
+<tr><th>Kabar yang kurang</th><th>Kabar yang bisa dipakai</th></tr>
+<tr><td>"MD-01 sudah diperbarui, silakan dicek."</td><td>"Raka, MD-01 versi 1.4 menambah tabel <code>pindah</code> dan <code>pindah_rinci</code>, dari CR-02. Tabel lain tetap."</td></tr>
+<tr><td>"Halaman laporannya belum bisa."</td><td>"Halaman laporan belum dibuat untuk pameran ini. Gantinya file penjualan, dikirim di hari ke-3 dan ke-6. Halamannya dibahas lagi setelah pameran tutup."</td></tr>
+</table></div>
+<p>Yang permintaannya ditunda paling sering lupa dikabari. Mereka lalu mengira permintaannya sedang dikerjakan.</p>
+
+<h3 id="k-periksa">Memeriksa sebelum diputuskan</h3>
+<div class="scroll"><table>
+<tr><th>No</th><th>Periksa</th><th>Tanda ada yang kurang</th></tr>
+<tr><td>1</td><td><b>Masalahnya tertulis, bukan hanya solusinya</b></td><td>"Tambah layar komisi"</td></tr>
+<tr><td>2</td><td><b>Yang sudah ada sudah dicari</b></td><td>Estimasi besar untuk hal yang kolomnya sudah ada</td></tr>
+<tr><td>3</td><td><b>Kelima tempat sudah diperiksa</b></td><td>Hanya layar yang dibahas</td></tr>
+<tr><td>4</td><td><b>Estimasinya dari yang mengerjakan</b></td><td>"Mestinya sebentar"</td></tr>
+<tr><td>5</td><td><b>Must lolos pertanyaan pengujinya</b></td><td>Lebih dari setengah daftar berisi Must</td></tr>
+<tr><td>6</td><td><b>Ketergantungannya terlihat</b></td><td>Pekerjaan dijadwalkan sebelum bahannya ada</td></tr>
+<tr><td>7</td><td><b>Jumlahnya muat, dengan cadangan</b></td><td>Semua hari terisi penuh</td></tr>
+<tr><td>8</td><td><b>Yang ditunda punya cara sementara</b></td><td>"Nanti saja"</td></tr>
+</table></div>
+
+<h3 id="k-lanjut">Dipakai untuk apa sesudahnya</h3>
+<div class="scroll"><table>
+<tr><th>Hasil</th><th>Dipakai oleh</th><th>Untuk</th></tr>
+<tr><td>Backlog yang sudah diurutkan</td><td>Raka</td><td>Mengetahui pekerjaan berikutnya tanpa bertanya</td></tr>
+<tr><td>Analisis dampak</td><td>Kamu, Raka, dan penguji</td><td>Memperbarui dokumen, membuat, lalu menyusun <a href="11-uji-terima.html">skenario uji</a></td></tr>
+<tr><td>Aturan dan surat pindah kota</td><td>Wulan</td><td>Melatih tim gudang di tiga kota</td></tr>
+<tr><td>Daftar yang ditunda</td><td>Pak Hendra</td><td>Merencanakan pameran berikutnya</td></tr>
+</table></div>
+
+<h3 id="k-salah">Kesalahan umum pada prioritas dan perubahan</h3>
+<div class="scroll"><table>
+<tr><th>Kesalahan</th><th>Akibatnya</th><th>Perbaikannya</th></tr>
+<tr><td>Semua permintaan diberi tanda "tinggi"</td><td>Developer yang akhirnya memilih sendiri</td><td>Urutkan, atau pakai pertanyaan penguji MoSCoW</td></tr>
+<tr><td>Memutuskan dulu, menelusuri dampak kemudian</td><td>Dampaknya ditemukan di hari uji</td><td>Telusuri kelima tempat sebelum rapat keputusan</td></tr>
+<tr><td>Hanya mencatat yang berubah</td><td>Tidak jelas apakah bagian lain sudah diperiksa</td><td>Tulis juga "tidak berubah", beserta alasannya</td></tr>
+<tr><td>Memotong waktu uji supaya muat</td><td>Kesalahannya ditemukan pembeli</td><td>Kecilkan isinya, pertahankan ujinya</td></tr>
+<tr><td>Menawar estimasi</td><td>Angkanya mengecil, pekerjaannya tidak</td><td>Cari versi yang lebih kecil</td></tr>
+<tr><td>Kode berubah, dokumennya tidak</td><td>Orang berikutnya membuat keputusan dari isi lama</td><td>Anggap belum selesai sampai dokumennya diperbarui</td></tr>
+</table></div>
+</section>
+
+<section id="dokumen"><h2>Dokumen: permintaan perubahan dan backlog</h2>
+<p>Semua di bawah ini <b>BARU</b>, kecuali yang diberi tanda DIUBAH. CR dari <i>change request</i>, BL dari backlog. Diputuskan hari Jumat oleh Pak Hendra, bersama Wulan, Yusuf, dan Raka.</p>
+
+<h3 id="d-cr01">CR-01 Komisi khusus untuk empat penerbit</h3>
+<div class="scroll"><table>
+<tr><th>Bagian</th><th>Isinya</th></tr>
+<tr><td><b>Diminta</b></td><td>Pak Hendra, Senin, empat minggu sebelum buka</td></tr>
+<tr><td><b>Masalah</b></td><td>Empat penerbit hanya ikut pameran tiga kota jika komisinya 25%. Lumbung Huruf tidak termasuk.</td></tr>
+<tr><td><b>Yang berubah</b></td><td>Komisi keempatnya dari 30% menjadi 25%, hanya untuk pameran ini</td></tr>
+<tr><td><b>Akibat uang</b></td><td>Sekitar Rp13,6 juta berpindah dari Rak Keliling ke keempat penerbit, untuk perkiraan 4.000 buku</td></tr>
+<tr><td><b>Estimasi</b></td><td>1 hari kerja, setengahnya untuk uji</td></tr>
+<tr><td><b>Keputusan</b></td><td><b>Diterima</b>, Pak Hendra. Layar pengisiannya ditunda.</td></tr>
+<tr><td><b>Syarat</b></td><td>Setiap penerbit menandatangani tambahan perjanjian paling lambat Jumat depan. Yang belum menandatangani tetap 30%.</td></tr>
+</table></div>
+
+<h3 id="d-dampak1">CR-01, analisis dampak</h3>
+<div class="scroll"><table>
+<tr><th>Tempat</th><th>Hasil</th></tr>
+<tr><td><b>1. Aturan</b></td><td>BR-22 dan BR-24 tidak berubah, karena sudah memakai komisi di perjanjian.<br><b>Baru:</b> BR-42 dan BR-43.<br><b>Diubah:</b> pasal 2 di perjanjian keempat penerbit. PJ-01 milik Lumbung Huruf tetap.</td></tr>
+<tr><td><b>2. Layar</b></td><td>Tidak berubah. Kasir tidak melihat komisi, dan pengisiannya belum memakai layar.<br><b>Diubah:</b> hak akses dan jejak audit NF-01.</td></tr>
+<tr><td><b>3. Data</b></td><td>Tidak ada kolom baru. <code>penerbit.<wbr>komisi_persen</code> diisi 25 untuk empat baris, sebelum pameran dibuka. <code>penjualan.<wbr>komisi_persen</code> menyalinnya saat buku terjual.</td></tr>
+<tr><td><b>4. API</b></td><td>Tidak berubah. API-01 tidak mengirim komisi atau hak penerbit. Di API-02, komisi diisi server, bukan dikirim POS.</td></tr>
+<tr><td><b>5. Uji</b></td><td><b>Baru:</b> skenario 1 sampai 4. Hitungan hak penerbit dengan 30% diulang.</td></tr>
+</table></div>
+
+<h3 id="d-cr02">CR-02 Buku pindah kota selama pameran</h3>
+<div class="scroll"><table>
+<tr><th>Bagian</th><th>Isinya</th></tr>
+<tr><td><b>Diminta</b></td><td>Wulan, Senin, empat minggu sebelum buka</td></tr>
+<tr><td><b>Masalah</b></td><td>Sebuah judul bisa habis di satu kota, sementara di kota lain masih banyak. Belum ada cara membawanya dengan catatan yang jelas.</td></tr>
+<tr><td><b>Yang berubah</b></td><td>Eksemplar boleh dibawa antarkota, dihitung saat berangkat dan saat tiba</td></tr>
+<tr><td><b>Perkiraan</b></td><td>Tiga kali selama pameran, sekitar 600 eksemplar</td></tr>
+<tr><td><b>Estimasi</b></td><td>Aturan dan surat: 0 hari untuk Raka, setengah hari untuk Wulan. Form: 3 hari kerja.</td></tr>
+<tr><td><b>Keputusan</b></td><td><b>Diterima</b> sampai versi B, Pak Hendra. Stok setiap kota di layar ditunda.</td></tr>
+<tr><td><b>Syarat</b></td><td>Surat kertas siap lebih dulu. Jika form belum lulus uji di minggu terakhir, pameran memakai surat itu.</td></tr>
+</table></div>
+
+<h3 id="d-dampak2">CR-02, analisis dampak</h3>
+<div class="scroll"><table>
+<tr><th>Tempat</th><th>Hasil</th></tr>
+<tr><td><b>1. Aturan</b></td><td>PJ-01 pasal 12 dan BR-31 tidak berubah.<br><b>Baru:</b> BR-44 dan BR-45, serta istilah "pindah kota" di GL-01.</td></tr>
+<tr><td><b>2. Layar</b></td><td><b>Baru:</b> UC-07 Catat pindah kota, dengan layar L6.<br><b>Diubah:</b> hak akses tim gudang di NF-01. Layar kasir L1 tidak berubah, karena labelnya sama.</td></tr>
+<tr><td><b>3. Data</b></td><td><b>Baru:</b> tabel <code>pindah</code> dan <code>pindah_rinci</code>, MD-01 versi 1.4. <code>kiriman</code> tidak dipakai, supaya jumlah diterima baik tidak terhitung dua kali.</td></tr>
+<tr><td><b>4. API</b></td><td>Tidak berubah. Di API-01, <code>kota</code> berarti tempat buku terjual. Di API-02, POS mengirim label yang sama.</td></tr>
+<tr><td><b>5. Uji</b></td><td><b>Baru:</b> skenario 5 sampai 9. <a href="16-sql-untuk-mencocokkan-stok.html">Rumus pencocokan stok</a> dijalankan lagi dengan data yang berisi pindah kota.</td></tr>
+</table></div>
+
+<h3 id="d-bl01">BL-01 Backlog sebelum pameran tiga kota</h3>
+<p>Waktu yang tersedia 6 hari kerja Raka. Diurutkan dari yang dikerjakan lebih dulu.</p>
+<div class="scroll"><table>
+<tr><th>No</th><th>Permintaan, peminta</th><th>Hari</th><th>Golongan</th><th>Keputusan</th></tr>
+<tr><td>1</td><td>Komisi 25% untuk empat penerbit (CR-01), Pak Hendra</td><td>1</td><td>Must</td><td>Terima</td></tr>
+<tr><td>2</td><td>Aturan dan surat pindah kota (CR-02), Wulan</td><td>0</td><td>Must</td><td>Terima</td></tr>
+<tr><td>3</td><td>Form pindah kota (CR-02), Wulan</td><td>3</td><td>Should</td><td>Terima</td></tr>
+<tr><td>4</td><td>POS menghitung uang kembalian, kasir</td><td>0,5</td><td>Could</td><td>Terima, paling akhir</td></tr>
+<tr><td>5</td><td>Layar untuk mengisi komisi, Yusuf</td><td>1,5</td><td>Won't</td><td>Tunda</td></tr>
+<tr><td>6</td><td>Stok setiap kota di layar, Wulan</td><td>5</td><td>Won't</td><td>Tunda</td></tr>
+<tr><td>7</td><td>Halaman laporan untuk 13 penerbit, penerbit</td><td>6</td><td>Won't</td><td>Tunda</td></tr>
+<tr><td>8</td><td>Layar judul terlaris di pintu masuk, Pak Hendra</td><td>4</td><td>Won't</td><td>Tolak</td></tr>
+</table></div>
+<p>Yang diterima 4,5 hari, jadi tersisa <b>1,5 hari cadangan</b>. Nomor 5 sebenarnya pas mengisinya, tetapi cadangan itu untuk estimasi yang meleset. Jika waktunya kurang, nomor 4 dilepas lebih dulu, lalu nomor 3.</p>
+
+<h3 id="d-tidak">BL-01, yang ditunda dan ditolak</h3>
+<div class="scroll"><table>
+<tr><th>No</th><th>Alasan</th><th>Gantinya</th><th>Dibahas lagi</th></tr>
+<tr><td>5</td><td>Hanya empat isian</td><td>Raka mengisi atas permintaan tertulis Yusuf</td><td>Jika komisi khusus dipakai lagi</td></tr>
+<tr><td>6</td><td>5 hari, dan menunggu nomor 3</td><td>Gudang ketiga kota saling menelepon pukul 09.00</td><td>Setelah pameran tutup</td></tr>
+<tr><td>7</td><td>6 hari, seluruh waktu yang tersedia</td><td>File penjualan di hari ke-3 dan ke-6, 13 x 6 = 78 menit setiap kali kirim</td><td>Setelah pameran tutup</td></tr>
+<tr><td>8</td><td>Tidak ada penjualan yang terhenti tanpanya</td><td>Daftar judul kemarin dicetak setiap pagi</td><td>Tidak dijadwalkan</td></tr>
+</table></div>
+
+<h3 id="d-aturan">Aturan bisnis</h3>
+<div class="scroll"><table>
+<tr><th>No</th><th>Aturan</th><th>Jenis</th><th>Pemilik</th></tr>
+<tr><td>BR-42</td><td>Komisi boleh berbeda untuk setiap penerbit. Yang berlaku di satu pameran adalah persentase yang disepakati tertulis sebelum pameran dibuka, dan tidak berubah sampai pameran tutup.</td><td>Syarat</td><td>Pak Hendra, diubah bersama penerbit</td></tr>
+<tr><td>BR-43</td><td>Persentase komisi di sistem hanya diisi atas permintaan tertulis Yusuf, yang menunjuk perjanjian yang sudah ditandatangani.</td><td>Izin</td><td>Yusuf</td></tr>
+<tr><td>BR-44</td><td>Eksemplar titipan yang hilang atau rusak saat pindah kota ditanggung Rak Keliling. Hak penerbitnya dihitung seperti terjual, menurut BR-31. Yang rusak tetap dikembalikan.</td><td>Hitungan</td><td>Pak Hendra, diubah bersama penerbit</td></tr>
+<tr><td>BR-45</td><td>Setiap pindah kota dihitung di kota asal sebelum berangkat, dan di kota tujuan saat tiba. Jika berbeda, kota tujuan menghitung ulang satu kali, dengan orang kedua.</td><td>Syarat</td><td>Wulan</td></tr>
+</table></div>
+
+<h3 id="d-tambahan">Tambahan perjanjian keempat penerbit</h3>
+<div class="scroll"><table>
+<tr><th>Bagian</th><th>Isinya</th></tr>
+<tr><td><b>Mengubah</b></td><td>Pasal 2, hanya untuk pameran Yogyakarta, Solo, dan Malang</td></tr>
+<tr><td><b>Pasal 2</b></td><td>Komisi Rak Keliling 25%. Untuk pameran lain tetap 30%.</td></tr>
+<tr><td><b>Disetujui</b></td><td>Pak Hendra dan masing-masing penerbit, tertulis, paling lambat Jumat depan</td></tr>
+</table></div>
+
+<h3 id="d-layar">UC-07 dan layar L6, Catat pindah kota</h3>
+<p>Dipakai tim gudang. Isi surat kertasnya sama, jadi keduanya bisa saling menggantikan.</p>
+<div class="scroll"><table>
+<tr><th>Langkah</th><th>Siapa</th><th>Yang diisi</th></tr>
+<tr><td>1</td><td>Gudang kota asal</td><td>Kota tujuan, lalu label dan jumlah yang berangkat, sesudah dihitung</td></tr>
+<tr><td>2</td><td>Gudang kota asal</td><td>Waktu berangkat. Suratnya ikut bersama buku.</td></tr>
+<tr><td>3</td><td>Gudang kota tujuan</td><td>Jumlah yang tiba per label, sesudah dihitung</td></tr>
+<tr><td>4</td><td>Gudang kota tujuan</td><td>Waktu tiba. Jika ada jumlah yang berbeda, layar menandainya dan meminta hitung ulang (BR-45).</td></tr>
+</table></div>
+
+<h3 id="d-md01">MD-01 versi 1.4, tabel <code>pindah</code> dan <code>pindah_rinci</code></h3>
+<p>Satu baris <code>pindah</code> berarti satu perjalanan. Satu baris <code>pindah_rinci</code> berarti satu label dalam perjalanan itu. Tabel lain tidak berubah.</p>
+<div class="scroll"><table>
+<tr><th>Kolom</th><th>Arti</th><th>Tipe</th><th>Wajib</th><th>Nilai awal</th></tr>
+<tr><td><code>pindah.id</code> <b>PK</b></td><td>Tanda pengenal perjalanan</td><td>INTEGER</td><td>Ya</td><td>Nomor berikutnya</td></tr>
+<tr><td><code>pindah.dari</code></td><td>Kota asal</td><td>TEXT</td><td>Ya</td><td>-</td></tr>
+<tr><td><code>pindah.ke</code></td><td>Kota tujuan, tidak boleh sama dengan kota asal</td><td>TEXT</td><td>Ya</td><td>-</td></tr>
+<tr><td><code>pindah.<wbr>waktu_berangkat</code></td><td>Saat buku meninggalkan kota asal</td><td>TEXT</td><td>Ya</td><td>-</td></tr>
+<tr><td><code>pindah.<wbr>waktu_tiba</code></td><td>Saat buku tiba. Kosong berarti masih di jalan.</td><td>TEXT</td><td>Tidak</td><td>Kosong</td></tr>
+<tr><td><code>pindah_rinci.<wbr>pindah_id</code> <b>PK, FK</b></td><td>Perjalanan yang dirinci</td><td>INTEGER</td><td>Ya</td><td>-</td></tr>
+<tr><td><code>pindah_rinci.<wbr>label_id</code> <b>PK, FK</b></td><td>Label yang dibawa</td><td>INTEGER</td><td>Ya</td><td>-</td></tr>
+<tr><td><code>pindah_rinci.<wbr>berangkat</code></td><td>Jumlah eksemplar menurut hitungan kota asal</td><td>INTEGER</td><td>Ya</td><td>-</td></tr>
+<tr><td><code>pindah_rinci.<wbr>tiba</code></td><td>Jumlah eksemplar menurut hitungan kota tujuan, termasuk yang rusak. Kosong berarti belum dihitung.</td><td>INTEGER</td><td>Tidak</td><td>Kosong</td></tr>
+</table></div>
+
+<h3 id="d-uji">Skenario uji baru</h3>
+<div class="scroll"><table>
+<tr><th>No</th><th>Yang dicoba</th><th>Hasil yang diharapkan</th></tr>
+<tr><td>1</td><td>Jual satu titipan dari penerbit berkomisi 25%: label Rp85.000, diskon disetujui Rp17.000</td><td>Hak penerbit Rp51.000</td></tr>
+<tr><td>2</td><td>Jual buku yang sama harganya, dari penerbit berkomisi 30%</td><td>Hak penerbit Rp47.600</td></tr>
+<tr><td>3</td><td>Jual Stok Internal yang judulnya dari penerbit berkomisi 25%</td><td>Tidak ada hak penerbit</td></tr>
+<tr><td>4</td><td>Ubah komisi setelah pameran dibuka</td><td>Ditolak (BR-42)</td></tr>
+<tr><td>5</td><td>Pindahkan 40 dari 120 eksemplar, tiba 40</td><td>Diterima baik tetap 120</td></tr>
+<tr><td>6</td><td>Berangkat 40, tiba 38</td><td>Layar menandai selisih 2 dan meminta hitung ulang</td></tr>
+<tr><td>7</td><td>Buka perjalanan yang belum tiba</td><td>Jumlah tiba kosong, bukan 0</td></tr>
+<tr><td>8</td><td>Gudang Solo mengisi keberangkatan dari Malang</td><td>Ditolak</td></tr>
+<tr><td>9</td><td>Jual di Solo satu eksemplar yang datang dari Malang</td><td>Penjualan tercatat di Solo</td></tr>
+</table></div>
+
+<h3 id="d-ubah">Akibatnya di dokumen lain</h3>
+<div class="scroll"><table>
+<tr><th>Dokumen</th><th>Isinya sekarang</th><th>Disetujui</th></tr>
+<tr><td><a href="18-kebutuhan-nonfungsional.html#d-akses">NF-01, hak akses</a><br>DIUBAH</td><td><b>Tim gudang</b> juga mencatat pindah kota, hanya untuk kotanya sendiri.<br><b>Raka</b> juga mengisi persentase komisi, atas permintaan tertulis Yusuf.</td><td>Wulan dan Yusuf, Jumat</td></tr>
+<tr><td><a href="18-kebutuhan-nonfungsional.html#d-jejak">NF-01, jejak audit</a><br>DIUBAH</td><td>Ditambah tindakan mengubah persentase komisi. Yang dicatat: penerbitnya, nilai lama, dan nilai baru.</td><td>Yusuf, Jumat</td></tr>
+<tr><td><a href="14-model-data.html">GL-01</a> versi 1.2<br>DIUBAH</td><td>Nomor 16, <b>Pindah kota</b>: eksemplar dibawa dari satu kota pameran ke kota lain. Hindari: kiriman, retur. Pemilik: Wulan.</td><td>Pak Hendra, Wulan, dan Yusuf, Jumat</td></tr>
+</table></div>
+
+<h3 id="d-kabar">Siapa dikabari tentang keputusan ini</h3>
+<div class="scroll"><table>
+<tr><th>Siapa</th><th>Isinya</th><th>Oleh, paling lambat</th></tr>
+<tr><td>Empat penerbit dengan komisi khusus</td><td>Tambahan perjanjian, dan batas tanda tangannya</td><td>Pak Hendra, Senin</td></tr>
+<tr><td>13 penerbit yang menunggu halaman laporan</td><td>Halamannya ditunda. File penjualan dikirim di hari ke-3 dan ke-6.</td><td>Kamu, Senin</td></tr>
+<tr><td>Tim gudang di tiga kota</td><td>Surat pindah kota, dan cara menghitungnya di kedua kota</td><td>Wulan, seminggu sebelum buka</td></tr>
+<tr><td>Raka</td><td>Urutan BL-01, MD-01 versi 1.4, dan skenario ujinya</td><td>Kamu, Jumat ini</td></tr>
+<tr><td>Kasir yang meminta uang kembalian</td><td>Dikerjakan paling akhir, dan bisa dilepas jika waktunya kurang</td><td>Wulan, Senin</td></tr>
+</table></div>
+
+<h3 id="d-tanya">Pertanyaan terbuka</h3>
+<div class="scroll"><table>
+<tr><th>No</th><th>Pertanyaan</th><th>Yang memutuskan</th><th>Sampai dijawab</th></tr>
+<tr><td>T10</td><td>Siapa yang menanggung buku titipan yang rusak atau hilang karena bencana di luar kendali, misalnya banjir?</td><td>Pak Hendra, bersama penerbit</td><td>Dirundingkan jika terjadi, tidak dihitung otomatis</td></tr>
+</table></div>
+<p>T10 tidak menghalangi CR-02, jadi pekerjaannya boleh berjalan.</p>
+</section>
+
+<section id="kuis"><h2>Kuis</h2>
+<script type="application/json">
+[
+["Ulangan pelajaran 10: spesifikasi versi 1.0 sudah disetujui. Apa arti persetujuan itu?",["Isinya tidak akan berubah sampai sistemnya selesai dibuat","Bagiannya sudah dibaca, dan pekerjaannya boleh berjalan","Kesalahan di dalamnya menjadi tanggung jawab pemberi persetujuan"],1,"Persetujuan memberi dasar yang sama untuk bekerja. Perubahan tetap mungkin, asalkan terlihat dan diputuskan."],
+["Ulangan pelajaran 10: sebuah aturan berubah. Di mana isinya diperbarui?",["Di setiap dokumen yang pernah menyebutnya","Di tempat resminya, lalu versinya dinaikkan","Di catatan rapat hari itu, supaya mudah dicari"],1,"Dokumen lain hanya menunjuk tempat resminya. Menyalin isinya ke banyak tempat membuat salinannya berbeda."],
+["Ulangan pelajaran 12: dua orang meminta hal yang tidak bisa dikerjakan bersamaan. Apa tugas analis?",["Menyiapkan pilihan dan akibatnya untuk pemutusnya","Memilih yang paling adil menurut penilaiannya","Mengikuti permintaan yang didukung lebih banyak orang"],0,"Analis membuat akibatnya terlihat. Keputusan diambil orang yang berwenang."],
+["Ulangan pelajaran 12: perjanjian seorang penerbit menulis komisi 30%. Pak Hendra sudah mengiyakan 25% lewat telepon. Angka mana yang dipakai sekarang?",["25%, karena itu kesepakatan yang paling baru","Rata-rata keduanya sampai ada kepastian","30%, sampai perubahannya disetujui tertulis"],2,"Perjanjian diubah tertulis oleh kedua pihak. Karena itu CR-01 mensyaratkan tambahan yang ditandatangani."],
+["Tanggal pameran tidak bisa mundur, dan pekerjaannya tidak muat. Apa yang paling tepat diatur?",["Isi yang dikerjakan","Lama waktu untuk uji","Estimasi dari developer"],0,"Mengecilkan estimasi tidak mengecilkan pekerjaannya, dan memotong uji memindahkan kesalahan ke hari pameran."],
+["Seorang peminta berkata permintaannya \"wajib\". Pertanyaan mana yang paling membantu mengujinya?",["Apakah developer setuju bahwa ini penting?","Berapa orang lain yang juga menginginkannya?","Apa yang terjadi jika ini belum ada di hari pertama?"],2,"Jawabannya menunjukkan apakah pekerjaan terhenti atau masih ada jalan lain."],
+["Lihat kartu hari Selasa. Mengapa nomor 3 tidak masuk Must, padahal Wulan menyebutnya wajib?",["Estimasinya lebih besar daripada nomor 1","Tim gudang bisa memakai surat kertas","Permintaannya datang sesudah spesifikasi disetujui"],1,"Yang masih punya cara sementara, walaupun dengan tangan, bukan Must. Besar estimasi tidak menentukan golongannya."],
+["Sebuah daftar MoSCoW berisi 12 Must, 1 Should, dan tidak ada Won't. Semua waktu terisi. Apa masalah terbesarnya?",["Tidak ada ruang jika estimasinya meleset","Jumlah Must seharusnya sama dengan jumlah Should","Daftarnya terlalu pendek untuk pameran di tiga kota"],0,"Should dan Could menjadi ruang saat pekerjaan lebih lama dari perkiraan. Tanpa ruang itu, tanggalnya yang terancam."],
+["Apa arti Won't di MoSCoW?",["Permintaannya ditolak untuk seterusnya","Permintaannya menunggu estimasi developer","Disepakati tidak dikerjakan untuk tanggal ini"],2,"Golongannya berlaku untuk satu batas waktu. Di pameran berikutnya ia boleh dibahas lagi."],
+["Di matriks nilai dan usaha, sebuah permintaan bernilai tinggi dan butuh 10 hari. Waktu yang ada 6 hari. Langkah mana yang paling tepat?",["Mengerjakannya dulu, karena nilainya yang paling tinggi","Menolaknya, karena tidak akan pernah muat","Mencari versi kecilnya, atau merencanakannya"],2,"Nilai tinggi dengan usaha besar perlu rencana. Bagian kecil yang sudah berguna mungkin muat sekarang."],
+["Siapa yang sebaiknya menilai sisi usaha di matriks?",["Pemilik usaha, karena ia yang membayar","Developer, karena ia yang mengerjakan","Analis, karena ia tidak memihak siapa pun"],1,"Setiap orang menilai yang ia kuasai. Pemilik usaha dan pemakai menilai sisi nilainya."],
+["Raka menaksir sebuah pekerjaan \"antara 2 dan 10 hari\". Apa langkahmu?",["Mencari hal yang belum jelas bersama Raka","Memakai angka tengahnya, yaitu 6 hari","Meminta Raka memilih satu angka saja"],0,"Rentang selebar itu berarti ada yang belum diketahui. Angka tengah hanya menyembunyikannya."],
+["BL-01 nomor 6 bernilai tinggi. Mengapa tidak bisa dikerjakan sebelum nomor 3?",["Nomor 3 diminta oleh orang yang lebih berwenang","Stok setiap kota membutuhkan catatan pindah kota","Nomor 6 tidak pernah diminta oleh pemakainya"],1,"Itu ketergantungan. Tanpa catatan buku yang pindah, angka stok setiap kota akan keliru."],
+["Yang diterima di BL-01 berjumlah 4,5 dari 6 hari. Seseorang mengusulkan nomor 5 untuk mengisi 1,5 hari sisanya. Apa keberatan utamanya?",["Layar komisi belum punya peminta","Nomor 5 menunggu nomor 7 selesai","Waktu cadangannya menjadi habis"],2,"Nomor 5 memang pas, tetapi sesudahnya tidak ada ruang. Pekerjaannya juga masih bisa dilakukan Raka dengan empat isian."],
+["Mana versi terkecil yang berguna untuk pindah kota?",["Layar tanpa tombol simpan, supaya bentuknya terlihat","Surat kertas yang dihitung di kedua kota","Form lengkap yang ujinya dikerjakan sesudah pameran"],1,"Surat itu sudah menjawab berapa yang berangkat, tiba, dan siapa yang menghitung. Dua lainnya belum bisa dipakai dengan aman."],
+["Analisis dampak sebuah perubahan hanya menulis: \"Layar: tambah satu isian.\" Apa yang paling perlu ditambahkan?",["Gambar isiannya dengan warna dan ukuran yang tepat","Nama orang yang akan membuat layarnya","Hasil pemeriksaan aturan, data, API, dan uji"],2,"Kelima tempat diperiksa, dan yang tidak berubah pun ditulis. Tanpa itu, tidak jelas apakah sudah diperiksa."],
+["Mengapa baris \"API: tidak berubah\" tetap ditulis di CR-01?",["Pembaca tahu tempat itu sudah diperiksa, dan alasannya","Setiap tabel analisis dampak harus punya lima baris yang terisi","Programmer penerbit harus menyetujui setiap perubahan"],0,"Kotak kosong bisa berarti aman atau terlupa. Alasannya juga bisa diperiksa orang lain."],
+["Semua data uji memakai komisi 30%, dan semuanya lulus. Mengapa itu belum cukup untuk CR-01?",["Data uji yang sudah pernah lulus tidak boleh dipakai lagi","Hitungan yang keliru juga akan lulus","Komisi 25% harus diuji oleh penerbitnya sendiri"],1,"Kesalahan baru terlihat jika ada data dengan angka lain. Karena itu skenario 1 dan 2 memakai dua persentase."],
+["Komisi seorang penerbit diubah dari 30 menjadi 25 di hari ke-3 pameran. Apa yang terjadi pada catatan penjualannya?",["Semua penjualan dihitung ulang menjadi 25","Semua penjualan tetap 30 sampai pameran tutup","Penjualan hari ke-1 dan ke-2 menyimpan 30, sesudahnya 25"],2,"Setiap penjualan menyalin komisi saat dijual. BR-42 mencegah satu penerbit punya dua komisi di satu pameran."],
+["Satu judul diterima baik 200 eksemplar. Lalu 50 dibawa dari Yogyakarta ke Malang dan dicatat sebagai kiriman baru. Berapa jumlah diterima baik di sistem, dan berapa yang benar?",["250, seharusnya 200","150, seharusnya 200","200, seharusnya 250"],0,"Bukunya hanya berpindah tempat. Kiriman baru menambah 50 eksemplar yang tidak pernah datang dari penerbit."],
+["Empat eksemplar titipan hilang di mobil antara Solo dan Malang. Siapa yang menanggungnya?",["Penerbit, karena bukunya belum terjual","Rak Keliling, seperti buku di pameran","Gudang Malang, karena bukunya menuju ke sana"],1,"BR-44 memperlakukan buku di jalan seperti buku di pameran: keduanya sedang dijaga Rak Keliling."],
+["Seorang penerbit meminta data kartu pembeli. Nilainya besar baginya, tetapi bertentangan dengan aturan data pribadi. Keputusan mana yang tepat?",["Tunda, lalu kerjakan setelah pameran tutup","Terima sebagai Could, asalkan waktunya masih ada","Tolak, jelaskan alasannya, lalu cari kebutuhan di baliknya"],2,"Menunda memberi harapan untuk hal yang tidak akan disetujui. Kebutuhan di baliknya mungkin punya jalan lain."],
+["\"Permintaan Bapak kami catat, nanti dilihat.\" Apa yang paling kurang dari jawaban ini?",["Keputusan, cara sementara, dan kapan dibahas lagi","Ucapan terima kasih dan salam di akhir pesan","Nama semua orang yang hadir di rapat"],0,"Peminta bisa mendengarnya sebagai ya, dan developer sebagai tidak. Permintaan yang ditunda butuh kabar yang jelas."],
+["Form pindah kota sedang dibuat. Wulan berkata, \"Sekalian tampilkan stok setiap kota, ya.\" Tanggapan mana yang terbaik?",["\"Baik, nanti Raka selipkan kalau pekerjaannya cepat selesai.\"","\"Tidak bisa, karena semua perubahan sudah dibekukan.\"","\"Itu 5 hari. Kalau masuk, ditukar dengan yang mana?\""],2,"Permintaannya dicatat dengan harganya, dan Wulan ikut memilih. Jawaban pertama membuat lingkup melebar diam-diam."],
+["Di uji terima, hak penerbit berkomisi 25% tampil Rp47.600, seharusnya Rp51.000. Apakah ini bug atau permintaan perubahan?",["Permintaan perubahan, karena komisinya baru saja diubah","Bug, karena hasilnya tidak mengikuti kesepakatan","Bukan keduanya, karena selisihnya hanya Rp3.400"],1,"CR-01 sudah disetujui dan skenario 1 menyebut Rp51.000. Sistem yang tidak mengikutinya berarti salah."],
+["CR-02 disetujui dan kodenya selesai, tetapi MD-01 masih versi 1.3. Apa akibat yang paling mungkin?",["Kode yang sudah selesai akan berhenti bekerja","Orang berikutnya tidak tahu ada tabel pindah","Permintaan perubahannya otomatis menjadi batal"],1,"Dokumen dipakai untuk mengambil keputusan berikutnya. Perubahan belum selesai sebelum tempat resminya diperbarui."]
+]
+</script>
+</section>
+
+<section id="sumber"><h2>Sumber dan lanjutan</h2>
+<ul>
+<li><a href="https://www.agilebusiness.org/resource/what-is-moscow-prioritization/">Agile Business Consortium, MoSCoW</a> (bahasa Inggris). Mulai dari sini: arti keempat golongan, pertanyaan pengujinya, dan saran paling banyak 60% untuk Must, dari pengelola DSDM.</li>
+<li>Nielsen Norman Group, <a href="https://www.nngroup.com/articles/prioritization-matrices/">membuat matriks prioritas</a> dan <a href="https://www.nngroup.com/articles/prioritization-methods/">lima cara menentukan prioritas</a> (bahasa Inggris). Langkah memberi suara bersama tim, nama keempat kotak, dan cara skor.</li>
+<li><a href="https://www.gov.uk/service-manual/agile-delivery/deciding-on-priorities">GOV.UK, menentukan prioritas</a> (bahasa Inggris). Siapa yang ikut, seberapa sering ditinjau, dan mengapa backlog tidak hanya berisi fitur baru.</li>
+<li><a href="https://scrumguides.org/scrum-guide.html">Scrum Guide</a> (bahasa Inggris). Product Backlog sebagai daftar berurutan. Ukuran pekerjaan ditentukan Developers, dan urutannya menjadi tanggung jawab Product Owner.</li>
+<li><a href="https://www.atlassian.com/work-management/project-management/scope-creep">Atlassian, lingkup yang melebar</a> (bahasa Inggris). Penyebabnya, dan cara membuat tukar-menukarnya terlihat.</li>
+<li><a href="https://www.capmf.cdt.ca.gov/files/CA-PMF_Planning_Templates_with_Instructions/Change_Request_Form_Template_with_Instructions.docx">Negara bagian California, formulir permintaan perubahan</a> (bahasa Inggris, file Word). Contoh lengkap untuk proyek besar: lima langkah, dari pengajuan sampai penutupan.</li>
+<li><a href="https://hub.ireb.org/media/pages/resources/cpre-foundation-level-syllabus/9c084b1cfd-1787039954/cpre_foundationlevel_syllabus_en_v.3.3.0.pdf">IREB, silabus tingkat dasar</a> (bahasa Inggris, PDF). Bagian 6.7 dan 6.8: menangani perubahan dan menentukan prioritas.</li>
+</ul>
+<p>Kami tidak menemukan satu sumber yang menelusuri dampak dari aturan sampai uji dengan contoh seperti ini, jadi kelima tempat dan kedua contohnya kami susun sendiri. Di tempat kerjamu, tambahkan tempat lain yang selalu ikut berubah, misalnya bahan pelatihan atau isi email otomatis.</p>
+<p>Daftarnya sudah dipilih, dan Raka tahu apa yang dikerjakan hari Senin. Berikutnya kamu kembali memakai SQL di <a href="../index.html#p22">Menelusuri selisih dengan SQL</a>.</p>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+<nav class="pager" aria-label="Pindah pelajaran">
+<a href="20-kontrak-api.html"><span>Sebelumnya</span>20. Kontrak API</a>
+<a href="../index.html#p22"><span>Berikutnya</span>22. Menelusuri selisih dengan SQL</a>
+</nav>
+</div>
+</article>
+</body>
+</html>
