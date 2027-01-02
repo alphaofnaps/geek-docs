@@ -1,0 +1,1048 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>22. Menelusuri selisih dengan SQL: sampai setiap buku dan rupiah punya penjelasan</title>
+<link rel="stylesheet" href="../../assets/site.css">
+<script src="../../assets/site.js"></script>
+</head>
+<body>
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Babak 4: Krisis · Pelajaran 22</div>
+<h1>Menelusuri selisih dengan SQL: sampai setiap buku dan rupiah punya penjelasan</h1>
+<p class="meta">Prasyarat: <a href="16-sql-untuk-mencocokkan-stok.html">16. SQL untuk mencocokkan stok</a>, <a href="17-status-dan-state-diagram.html">17. Status dan state diagram</a></p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="kasus"><h2>Kasus</h2>
+<p>Tahun ke-5. Pameran nasional di Jakarta berlangsung sepuluh hari dan tutup Minggu, 19 Juli. Ada 150 penerbit dan 112.500 eksemplar terjual. Seminggu kemudian, 26 Juli, semua laporan penyelesaian dikirim tepat waktu. Lalu, Jumat 7 Agustus, Bu Marlina menolak laporan untuk Lumbung Huruf.</p>
+<div class="scroll"><table>
+<tr><th>Lumbung Huruf</th><th>Buku yang harus dibayar</th><th>Hak penerbit</th></tr>
+<tr><td>Catatan Bu Marlina</td><td>13.590</td><td>Rp646.884.000</td></tr>
+<tr><td>Laporan Rak Keliling</td><td>13.410</td><td>Rp634.746.000</td></tr>
+<tr><td><b>Selisih</b></td><td><b>180</b></td><td><b>Rp12.138.000</b></td></tr>
+</table></div>
+<ul class="talk">
+<li><b>Bu Marlina</b><span>Saya punya surat kirimannya, dan saya hitung sendiri buku yang kembali. Yang tidak kembali harus dibayar. Kenapa laporannya kurang 180 buku?</span></li>
+<li><b>Pak Hendra</b><span>Lumbung Huruf itu 12% penjualan kita. Bagi dua saja selisihnya, supaya cepat selesai.</span></li>
+<li><b>Yusuf</b><span>Saya tidak bisa membayar angka yang tidak bisa saya jelaskan. Waktu laporan dibuat, Stok Internal juga kurang 20 buku. Jangan-jangan ada yang tertukar dengan titipan.</span></li>
+</ul>
+<p>Menurut <a href="17-status-dan-state-diagram.html#d-st01">ST-01</a>, laporannya sekarang berstatus Disanggah. Isinya belum terkunci, dan belum ada yang dibayar. Kali ini kamu yang memimpin penelusurannya: buku mana yang berbeda, apa yang terjadi padanya, dan berapa yang masih harus dibayar.</p>
+</section>
+
+<section id="pilihan"><h2>Pilihan yang tersedia</h2>
+<p>Baris hijau adalah pilihan ideal untuk kasus ini.</p>
+<div class="scroll"><table>
+<tr><th>Pilihan</th><th>Alasan dipilih</th><th>Konsekuensi</th><th>Di kasus ini</th></tr>
+<tr><td><b>Mengikuti angka penerbit</b></td><td>Selesai hari itu juga, dan hubungan baik terjaga</td><td>Jika catatannya keliru, kelebihan bayar tidak pernah diketahui</td><td>Yusuf membayar Rp12.138.000 tanpa bisa menyebut untuk buku apa</td></tr>
+<tr><td><b>Mempertahankan laporan sendiri</b></td><td>Laporannya dibuat sistem dan sudah diperiksa</td><td>Jika laporannya keliru, penerbit dirugikan dan berhenti percaya</td><td>Lumbung Huruf menjual 12% dari semua buku</td></tr>
+<tr class="ideal"><td><b>Mencocokkan kedua catatan dan menjelaskan setiap selisih</b></td><td>Setiap buku dan rupiah bisa ditunjuk asalnya, siapa pun yang keliru</td><td>Butuh beberapa hari, dan hasilnya bisa tidak enak bagi kedua pihak</td><td><b>Pilihan ideal</b>: kedua catatan punya rincian per judul, jadi bisa dicocokkan</td></tr>
+<tr><td><b>Membagi dua selisihnya</b></td><td>Terasa adil dan cepat</td><td>Angkanya tidak cocok dengan kejadian apa pun, dan masalahnya bisa terulang</td><td>Rp6.069.000, dan tidak ada yang bisa menjelaskan dari mana</td></tr>
+<tr><td><b>Menghitung ulang semua fisik</b></td><td>Melihat bukunya langsung</td><td>Mahal, dan hanya menjawab berapa yang ada, bukan berapa yang terjual</td><td>28.410 buku sudah kembali ke gudang Lumbung Huruf, dan jumlah itu tidak diperdebatkan</td></tr>
+</table></div>
+<p>Untuk memilih, tanyakan: apakah kedua pihak punya catatan yang cukup rinci untuk dicocokkan satu per satu?</p>
+</section>
+
+<section id="coba"><h2>Coba yang termurah dulu</h2>
+<p>Jumat sore, sebelum membuka database, kamu dan Yusuf menaruh dua lembar bersebelahan: laporan Lumbung Huruf menurut <a href="17-status-dan-state-diagram.html#d-lp01">LP-01</a>, dan ringkasan catatan Bu Marlina. Sepuluh menit, dengan kalkulator.</p>
+<div class="scroll"><table>
+<tr><th>Laporan Rak Keliling</th><th>Eksemplar</th><th>Catatan Bu Marlina</th><th>Eksemplar</th></tr>
+<tr><td>1. Diterima baik</td><td>41.955</td><td>Dikirim</td><td>42.000</td></tr>
+<tr><td>2. Terjual</td><td>13.410</td><td>Harus dibayar</td><td>13.590</td></tr>
+<tr><td>3 sampai 5. Rusak 0, contoh baca 60, sisa 28.350</td><td>28.410</td><td>Kembali</td><td>28.410</td></tr>
+<tr><td>6. Belum terjelaskan</td><td>135</td><td>-</td><td>-</td></tr>
+</table></div>
+<p>Tiga hal langsung terlihat:</p>
+<ul>
+<li>Jumlah buku yang kembali sama. Bagian itu tidak perlu diperdebatkan.</li>
+<li>Laporan sendiri sudah mengakui 135 buku yang belum terjelaskan.</li>
+<li>Yang dikirim dan yang diterima baik berbeda 45. Dan 135 + 45 = <b>180</b>.</li>
+</ul>
+<p>Jumlahnya pas. Selesai? Belum. Angka yang pas baru petunjuk, bukan bukti. Kertas ini tidak bisa menjawab judul mana saja yang berbeda, apa yang terjadi pada 135 buku itu, dan mengapa uangnya berbeda Rp12.138.000.</p>
+<p>Untuk selisih beberapa buku dari satu penerbit kecil, dua lembar seperti ini sering sudah cukup. Di sini ada 600 judul, jadi sisanya dikerjakan SQL.</p>
+<p class="note"><b>Angka di halaman ini</b>: lama pekerjaan adalah estimasi cerita. Jumlah buku dan uang diambil dari <a href="#coba-sendiri">file data fiktif</a> yang bisa kamu unduh.</p>
+</section>
+
+<section id="konsep"><h2>Konsep: dari satu selisih menjadi beberapa penjelasan</h2>
+<p><b>Menelusuri selisih</b> berarti memecah satu angka yang tidak cocok menjadi bagian-bagian kecil, lalu membuktikan apa yang terjadi pada setiap bagian. Seperti mencari uang belanja yang kurang: kamu tidak menebak totalnya, tetapi mencocokkan struk satu per satu sampai tidak ada sisa.</p>
+<p>Di <a href="16-sql-untuk-mencocokkan-stok.html">pelajaran 16</a> yang dibandingkan adalah catatan sendiri dengan hitung fisik. Sekarang yang dibandingkan adalah catatan dua pihak, dan keduanya bisa keliru.</p>
+
+<h3 id="k-cara">Cara melakukannya: dari sanggahan sampai laporan temuan</h3>
+<ol>
+<li><b>Samakan</b> istilah, periode, dan satuan kedua catatan.</li>
+<li><b>Pisahkan</b> selisih buku dari selisih uang.</li>
+<li><b>Pecah</b> selisihnya: per judul, lalu per status, hari, dan kota.</li>
+<li><b>Tulis dugaan</b> beserta hal yang harus terlihat jika dugaan itu benar.</li>
+<li><b>Buktikan atau gugurkan</b> satu dugaan dengan satu query.</li>
+<li><b>Jumlahkan</b> semua yang terbukti sampai tepat sama dengan selisihnya.</li>
+<li><b>Periksa</b> dengan sumber lain dan dari arah sebaliknya.</li>
+<li><b>Tulis temuannya</b> supaya orang lain bisa mengulanginya, lalu bagikan seperlunya.</li>
+</ol>
+<p>Alatnya tetap aplikasi database dengan akses baca saja, memakai salinan. Di kasus ini, salinannya diambil Senin 10 Agustus. File Bu Marlina, satu baris per judul, dimuat ke salinan itu sebagai tabel <code>catatan_penerbit</code>.</p>
+
+<h3 id="k-samakan">Samakan istilah, periode, dan satuan</h3>
+<p>Dua angka hanya boleh dibandingkan jika menghitung hal yang sama. Tanyakan dulu kepada pemilik catatannya, jangan menebak dari nama kolom.</p>
+<div class="scroll"><table>
+<tr><th>Yang disamakan</th><th>Bu Marlina</th><th>Rak Keliling</th><th>Akibatnya</th></tr>
+<tr><td><b>Istilah:</b> "harus dibayar"</td><td>Dikirim - kembali</td><td>Terjual + rusak, menurut LP-01</td><td>Rumusnya berbeda, jadi hasilnya bisa berbeda walaupun tidak ada yang salah hitung</td></tr>
+<tr><td><b>Istilah:</b> "kembali"</td><td>Semua yang ia terima lagi</td><td>Sisa + rusak + contoh baca, yaitu retur (<a href="13-glosarium.html#d-gl01">GL-01</a> nomor 11)</td><td>Artinya sama</td></tr>
+<tr><td><b>Periode</b></td><td>Semua kiriman untuk pameran Jakarta, sampai buku terakhir kembali</td><td>Data yang ada saat laporan dibuat, 26 Juli pukul 15.24</td><td>Yang masuk ke sistem sesudah jam itu tidak ada di laporan</td></tr>
+<tr><td><b>Satuan</b></td><td>Eksemplar per judul</td><td>Eksemplar per label</td><td>Ambil label titipannya saja, supaya satu judul bertemu satu label</td></tr>
+<tr><td><b>Uang</b></td><td>80% harga label, lalu dikurangi komisi 30%</td><td>Harga label - <code>diskon_disetujui</code>, lalu dikurangi komisi</td><td>Keduanya hak penerbit dalam rupiah, bukan uang dari pembeli</td></tr>
+</table></div>
+<p>Pastikan dulu angka di email Bu Marlina memang berasal dari filenya:</p>
+<pre>SELECT
+  SUM(dikirim) AS dikirim,
+  SUM(kembali) AS kembali,
+  SUM(dikirim - kembali)
+    AS dibayar
+FROM catatan_penerbit;</pre>
+<p class="meta">Hasil: 1 baris</p>
+<div class="scroll"><table>
+<tr><th>dikirim</th><th>kembali</th><th>dibayar</th></tr>
+<tr><td>42000</td><td>28410</td><td>13590</td></tr>
+</table></div>
+<p>13.590, sama. Perhatikan rumusnya. Bagi Bu Marlina, setiap buku yang dikirim dan tidak kembali harus dibayar. Rumus itu masuk akal dari tempatnya berdiri, karena hanya itu yang bisa ia lihat.</p>
+
+<h3 id="k-buku-uang">Pisahkan selisih buku dari selisih uang</h3>
+<p>Selisih uang punya dua asal: <b>jumlah bukunya</b> berbeda, atau <b>uang per bukunya</b> berbeda. Jika dicampur, satu penjelasan terlihat cukup padahal belum. Hitungan kecil ini memeriksanya:</p>
+<div class="scroll"><table>
+<tr><th>Catatan</th><th>Hak penerbit dibagi buku</th><th>Rata-rata per buku</th></tr>
+<tr><td>Bu Marlina</td><td>646.884.000 / 13.590</td><td>Rp47.600</td></tr>
+<tr><td>Laporan</td><td>634.746.000 / 13.410</td><td>sekitar Rp47.334</td></tr>
+</table></div>
+<p>Rata-ratanya tidak sama. Selisih 180 buku dikali Rp47.600 hanya Rp8.568.000, padahal selisih uangnya Rp12.138.000. Jadi masih ada <b>Rp3.570.000</b> yang mungkin tidak berasal dari jumlah buku. Rata-rata bukan bukti, karena harga setiap judul berbeda. Namun ini cukup untuk membuat dua daftar: satu untuk buku, satu untuk uang.</p>
+
+<h3 id="k-subquery">Subquery: query di dalam query</h3>
+<p>Mulai dari laporannya. Nomor laporan untuk Lumbung Huruf dicari lewat namanya:</p>
+<pre>SELECT p.id AS penerbit,
+  l.id AS laporan,
+  l.status, l.waktu_dibuat
+FROM laporan AS l
+JOIN penerbit AS p
+  ON p.id = l.penerbit_id
+WHERE p.nama
+  = 'Lumbung Huruf';</pre>
+<p class="meta">Hasil: 1 baris</p>
+<div class="scroll"><table>
+<tr><th>penerbit</th><th>laporan</th><th>status</th><th>waktu_dibuat</th></tr>
+<tr><td>6</td><td>148</td><td>disanggah</td><td>2105-07-26 15:24:00</td></tr>
+</table></div>
+<p>Kamu bisa menyalin angka 148 ke query berikutnya. Cara lainnya, biarkan database yang mencarinya. <b>Subquery</b> adalah query lengkap di dalam kurung, yang hasilnya dipakai oleh query di luarnya:</p>
+<pre>SELECT
+  SUM(terjual) AS terjual,
+  SUM(sisa + rusak
+      + contoh_baca)
+    AS kembali,
+  SUM(belum_terjelaskan)
+    AS belum_jelas,
+  SUM(hak_penerbit) AS hak
+FROM laporan_rinci
+WHERE laporan_id = (
+  SELECT id FROM laporan
+  WHERE penerbit_id = 6
+);</pre>
+<p class="meta">Hasil: 1 baris</p>
+<div class="scroll"><table>
+<tr><th>terjual</th><th>kembali</th><th>belum_jelas</th><th>hak</th></tr>
+<tr><td>13410</td><td>28410</td><td>135</td><td>634746000</td></tr>
+</table></div>
+<p>Bacalah dari dalam ke luar. Kurungnya menghasilkan 148, lalu query luar berjalan seolah-olah kamu menulis <code>laporan_id = 148</code>. Keempat angkanya sama dengan laporan di kertas.</p>
+<p>Subquery bisa menempati tiga tempat:</p>
+<div class="scroll"><table>
+<tr><th>Tempat</th><th>Yang harus dihasilkan</th><th>Contoh</th></tr>
+<tr><td>Sesudah <code>=</code>, <code>&gt;</code>, atau <code>&lt;</code></td><td>Tepat satu nilai</td><td>Query di atas</td></tr>
+<tr><td>Sesudah <code>IN</code> atau <code>NOT IN</code></td><td>Satu kolom, boleh banyak baris</td><td>Di <a href="#k-dua-arah">perbandingan dua arah</a></td></tr>
+<tr><td>Sesudah <code>FROM</code> atau <code>JOIN</code></td><td>Sebuah tabel kecil</td><td><a href="16-sql-untuk-mencocokkan-stok.html#k-dulu">Hitung dulu, baru gabung</a> di pelajaran 16</td></tr>
+</table></div>
+<p>Hati-hati dengan yang pertama. Jika kurungnya menghasilkan dua baris, PostgreSQL berhenti dengan error, tetapi SQLite diam-diam memakai baris pertama. Jalankan isi kurungnya sendiri dulu, dan pastikan hasilnya satu baris.</p>
+
+<h3 id="k-pecah">Pecah per judul: di mana selisihnya</h3>
+<p>Sekarang sambungkan kedua catatan pada tingkat paling rinci yang dimiliki keduanya, yaitu judul. Enam selisih terbesar:</p>
+<pre>SELECT c.judul_id AS judul,
+  c.dikirim - c.kembali
+    AS catatan,
+  r.terjual AS laporan,
+  r.belum_terjelaskan
+    AS belum_jelas
+FROM catatan_penerbit AS c
+JOIN label AS l
+  ON l.judul_id = c.judul_id
+JOIN laporan_rinci AS r
+  ON r.label_id = l.id
+WHERE c.dikirim - c.kembali
+  &lt;&gt; r.terjual
+ORDER BY c.dikirim - c.kembali
+  - r.terjual DESC, c.judul_id
+LIMIT 6;</pre>
+<p class="meta">Hasil: 6 baris</p>
+<div class="scroll"><table>
+<tr><th>judul</th><th>catatan</th><th>laporan</th><th>belum_jelas</th></tr>
+<tr><td>409</td><td>16</td><td>12</td><td>0</td></tr>
+<tr><td>507</td><td>22</td><td>18</td><td>0</td></tr>
+<tr><td>644</td><td>7</td><td>3</td><td>0</td></tr>
+<tr><td>781</td><td>15</td><td>11</td><td>0</td></tr>
+<tr><td>410</td><td>82</td><td>79</td><td>0</td></tr>
+<tr><td>441</td><td>23</td><td>20</td><td>3</td></tr>
+</table></div>
+<p><code>laporan_rinci</code> hanya memuat label titipan, jadi label internal untuk judul yang sama tersaring dengan sendirinya. Tanpa <code>LIMIT</code>, ada 115 judul. Tidak ada satu judul yang menjelaskan semuanya, karena yang terbesar pun hanya berbeda 4.</p>
+<p>Lihat kolom terakhir. Judul 441 berbeda 3, dan laporannya menulis 3 belum terjelaskan. Judul 409 berbeda 4, tetapi laporannya merasa tidak ada masalah. Kelompokkan menurut perbedaan itu:</p>
+<pre>SELECT
+  CASE
+    WHEN
+      r.belum_terjelaskan &gt; 0
+      THEN 'ada' ELSE 'tidak'
+  END AS belum_jelas,
+  COUNT(*) AS judul,
+  SUM(c.dikirim - c.kembali
+      - r.terjual) AS selisih
+FROM catatan_penerbit AS c
+JOIN label AS l
+  ON l.judul_id = c.judul_id
+JOIN laporan_rinci AS r
+  ON r.label_id = l.id
+WHERE c.dikirim - c.kembali
+  &lt;&gt; r.terjual
+GROUP BY belum_jelas
+ORDER BY belum_jelas;</pre>
+<p class="meta">Hasil: 2 baris</p>
+<div class="scroll"><table>
+<tr><th>belum_jelas</th><th>judul</th><th>selisih</th></tr>
+<tr><td>ada</td><td>94</td><td>135</td></tr>
+<tr><td>tidak</td><td>21</td><td>45</td></tr>
+</table></div>
+<p>Satu masalah baru saja menjadi dua: 135 buku di 94 judul, dan 45 buku di 21 judul <b>lain</b>. Dugaan dari kertas Jumat sore kini punya daftar judulnya.</p>
+
+<h3 id="k-status">Pecah per status, hari, dan kota</h3>
+<p>Judul menunjukkan <b>di mana</b>. Potongan lain menunjukkan <b>kapan</b> dan <b>dalam keadaan apa</b>. Mulai dari status penjualan, karena laporan seharusnya hanya memuat yang selesai:</p>
+<pre>SELECT t.status,
+  COUNT(*) AS buku
+FROM penjualan AS p
+JOIN transaksi AS t
+  ON t.id = p.transaksi_id
+JOIN label AS l
+  ON l.id = p.label_id
+JOIN judul AS j
+  ON j.id = l.judul_id
+WHERE j.penerbit_id = 6
+  AND l.asal_stok = 'titipan'
+GROUP BY t.status
+ORDER BY t.status;</pre>
+<p class="meta">Hasil: 2 baris</p>
+<div class="scroll"><table>
+<tr><th>status</th><th>buku</th></tr>
+<tr><td>batal</td><td>11</td></tr>
+<tr><td>selesai</td><td>13500</td></tr>
+</table></div>
+<p>Ini petunjuk besar. Database hari ini berisi <b>13.500</b> buku terjual, sedangkan laporan dari database yang sama menulis 13.410. Yang batal hanya 11, jadi bukan itu sebabnya. Ada 90 penjualan yang tidak ikut saat laporan dibuat.</p>
+<div class="scroll"><table>
+<tr><th>Dipecah per</th><th>Pertanyaannya</th><th>Hasil di kasus ini</th></tr>
+<tr><td>Judul</td><td>Apakah menumpuk di beberapa buku?</td><td>Tidak, tersebar di 115 judul</td></tr>
+<tr><td>Status</td><td>Apakah yang batal ikut terhitung?</td><td>Tidak, tetapi jumlah yang selesai berubah sesudah laporan</td></tr>
+<tr><td>Hari</td><td>Apakah menumpuk di hari tertentu?</td><td>Ya, dijawab di <a href="#k-terlambat">bagian berikutnya</a></td></tr>
+<tr><td>Kota</td><td>Apakah menumpuk di satu tempat?</td><td>Tidak berguna di sini. Pameran Jakarta hanya di satu kota, jadi hasilnya satu kelompok.</td></tr>
+</table></div>
+<p>Di pameran tiga kota, potongan per kota justru termasuk yang pertama dicoba. Kotanya dicari lewat tabel <a href="20-kontrak-api.html#d-md01"><code>laptop</code></a>, yang tidak ada di file ini. Potongan yang tidak berguna cukup dicatat, tidak perlu dipaksakan.</p>
+
+<h3 id="k-dugaan">Dugaan, query, dan bukti</h3>
+<p>Sebelum menulis query berikutnya, tulis dugaannya dulu. Setiap dugaan harus bisa <b>salah</b>: sebutkan apa yang akan terlihat di data jika ia benar. Tanpa itu, hampir semua hasil bisa terasa mendukung.</p>
+<div class="scroll"><table>
+<tr><th>No</th><th>Dugaan</th><th>Jika benar, data menunjukkan</th><th>Hasil</th></tr>
+<tr><td>1</td><td>Ada penjualan yang masuk setelah laporan dibuat</td><td>Waktu diterimanya lebih baru daripada waktu laporan</td><td><a href="#k-terlambat">Terbukti</a></td></tr>
+<tr><td>2</td><td>Ada buku yang hilang di pameran</td><td>Diterima baik, tidak terjual, dan tidak ditemukan, juga di data terbaru</td><td><a href="#k-hilang">Terbukti</a></td></tr>
+<tr><td>3</td><td>Titipan tertukar dengan Stok Internal</td><td>Ada label yang kurang, dan label pasangannya lebih</td><td><a href="#k-internal">Terbukti salah</a></td></tr>
+<tr><td>4</td><td>Yang dikirim tidak semuanya diterima baik</td><td><code>dikirim</code> lebih besar daripada <code>diterima_baik</code></td><td><a href="#k-kurang">Terbukti</a></td></tr>
+<tr><td>5</td><td>Hak per buku dihitung terlalu kecil</td><td>Diskon yang tertulis disetujui melebihi surat persetujuannya</td><td><a href="#k-diskon">Terbukti</a></td></tr>
+</table></div>
+<p>Kolom terakhir diisi belakangan. Dugaan yang terbukti salah tetap ditulis, supaya orang berikutnya tidak memeriksanya dari awal.</p>
+
+<h3 id="k-terlambat">Penjualan yang masuk setelah laporan dibuat</h3>
+<p>Dari <a href="19-sequence-diagram.html#k-waktu">pelajaran 19</a>, satu penjualan punya dua waktu: <code>waktu</code> saat terjadi, dan <code>waktu_diterima</code> saat server menyimpannya. Bandingkan yang kedua dengan waktu laporan. Nomor laptop ada di depan lima angka terakhir nomor transaksi, jadi bisa diambil dengan membaginya 100000:</p>
+<pre>SELECT
+  t.id / 100000 AS laptop,
+  MIN(t.waktu)
+    AS terjual_dari,
+  MIN(t.waktu_diterima)
+    AS diterima,
+  COUNT(*) AS buku
+FROM penjualan AS p
+JOIN transaksi AS t
+  ON t.id = p.transaksi_id
+JOIN label AS l
+  ON l.id = p.label_id
+JOIN judul AS j
+  ON j.id = l.judul_id
+WHERE j.penerbit_id = 6
+  AND l.asal_stok = 'titipan'
+  AND t.status = 'selesai'
+  AND t.waktu_diterima &gt; (
+    SELECT waktu_dibuat
+    FROM laporan
+    WHERE penerbit_id = 6
+  )
+GROUP BY laptop
+ORDER BY laptop;</pre>
+<p class="meta">Hasil: 3 baris</p>
+<div class="scroll"><table>
+<tr><th>laptop</th><th>terjual_dari</th><th>diterima</th><th>buku</th></tr>
+<tr><td>12</td><td>2105-07-19 17:01:36</td><td>2105-07-28 09:12:02</td><td>27</td></tr>
+<tr><td>27</td><td>2105-07-19 17:06:41</td><td>2105-07-28 09:20:03</td><td>29</td></tr>
+<tr><td>41</td><td>2105-07-19 17:05:22</td><td>2105-07-28 09:31:01</td><td>34</td></tr>
+</table></div>
+<p>27 + 29 + 34 = <b>90</b> buku. Semuanya dari tiga laptop, terjual di sore dan malam hari terakhir, 19 Juli. Datanya baru diterima 28 Juli, dua hari sesudah laporan dibuat.</p>
+<p>Hak untuk 90 buku itu Rp4.284.000 (dihitung di <a href="#d-query">TS-01</a>), dan belum pernah dilaporkan. Penerbit juga tidak bisa melihatnya lewat <a href="20-kontrak-api.html#d-api01">API-01</a>, karena kunci mereka sudah berakhir 26 Juli, tujuh hari setelah pameran tutup.</p>
+<p>Tertulis di data: kapan dan dari laptop mana. Tidak tertulis: mengapa laporan dibuat sebelum data ketiga laptop itu lengkap. Pertanyaan itu disimpan untuk pelajaran berikutnya.</p>
+
+<h3 id="k-with">WITH: memberi nama pada setiap langkah</h3>
+<p>90 dari 135 sudah jelas. Untuk sisanya, kamu perlu menghitung ulang stok seperti di PS-01: yang diterima, yang terjual, lalu yang ditemukan. Subquery di dalam <code>JOIN</code> bisa melakukannya, tetapi semakin banyak kurungnya, semakin sulit dibaca.</p>
+<p><code>WITH</code> memindahkan subquery ke atas dan memberinya nama. Sesudah itu, namanya dipakai seperti tabel biasa:</p>
+<pre>WITH jual AS (
+  SELECT p.label_id,
+    COUNT(*) AS buku
+  FROM penjualan AS p
+  JOIN transaksi AS t
+    ON t.id = p.transaksi_id
+  WHERE t.status = 'selesai'
+  GROUP BY p.label_id
+)
+SELECT l.judul_id AS judul,
+  r.terjual AS laporan,
+  jual.buku AS sekarang,
+  r.belum_terjelaskan
+    AS belum_jelas
+FROM laporan_rinci AS r
+JOIN label AS l
+  ON l.id = r.label_id
+JOIN jual
+  ON jual.label_id = l.id
+WHERE l.judul_id
+  IN (402, 441, 478)
+ORDER BY l.judul_id;</pre>
+<p class="meta">Hasil: 3 baris</p>
+<div class="scroll"><table>
+<tr><th>judul</th><th>laporan</th><th>sekarang</th><th>belum_jelas</th></tr>
+<tr><td>402</td><td>36</td><td>38</td><td>2</td></tr>
+<tr><td>441</td><td>20</td><td>20</td><td>3</td></tr>
+<tr><td>478</td><td>14</td><td>16</td><td>2</td></tr>
+</table></div>
+<p>Judul 402 dan 478 sekarang terjual dua lebih banyak daripada di laporan, jadi dua buku yang belum terjelaskan sudah ditemukan. Judul 441 tidak berubah. Tiga bukunya tetap belum jelas, jadi sebabnya lain. Baca dari atas: buat ringkasan bernama <code>jual</code>, lalu sambungkan.</p>
+<ul>
+<li>Nama <code>jual</code> hanya ada selama satu query ini. Tidak ada tabel baru yang dibuat, jadi aman dengan akses baca saja.</li>
+<li>Setiap bagian bisa diperiksa sendiri: salin isi kurungnya, lalu jalankan.</li>
+<li>Beberapa bagian dipisahkan koma, dan <code>WITH</code> cukup ditulis sekali. Bagian bawah boleh memakai bagian di atasnya.</li>
+</ul>
+<p>Istilah resminya <b>common table expression</b>, atau CTE. Untuk satu subquery pendek, kurung biasa sudah cukup. Pakai <code>WITH</code> jika ada dua langkah atau lebih.</p>
+
+<h3 id="k-hilang">Yang tetap tidak ada sesudah data lengkap</h3>
+<p>Sekarang rangkai tiga langkah. Rumusnya sama dengan <a href="16-sql-untuk-mencocokkan-stok.html#k-rumus">pelajaran 16</a>: selisih = ditemukan - tercatat, dan negatif berarti kurang.</p>
+<pre>WITH terima AS (
+  SELECT label_id,
+    SUM(diterima_baik) AS buku
+  FROM kiriman_rinci
+  GROUP BY label_id
+), jual AS (
+  SELECT p.label_id,
+    COUNT(*) AS buku
+  FROM penjualan AS p
+  JOIN transaksi AS t
+    ON t.id = p.transaksi_id
+  WHERE t.status = 'selesai'
+  GROUP BY p.label_id
+), stok AS (
+  SELECT l.judul_id,
+    l.asal_stok,
+    h.sisa + h.rusak
+      + h.contoh_baca
+      - terima.buku
+      + COALESCE(jual.buku, 0)
+      AS selisih
+  FROM label AS l
+  JOIN hitung_fisik AS h
+    ON h.label_id = l.id
+  JOIN terima
+    ON terima.label_id = l.id
+  LEFT JOIN jual
+    ON jual.label_id = l.id
+)
+SELECT COUNT(*) AS judul,
+  SUM(s.selisih) AS selisih
+FROM stok AS s
+JOIN judul AS j
+  ON j.id = s.judul_id
+WHERE j.penerbit_id = 6
+  AND s.asal_stok = 'titipan'
+  AND s.selisih &lt;&gt; 0;</pre>
+<p class="meta">Hasil: 1 baris</p>
+<div class="scroll"><table>
+<tr><th>judul</th><th>selisih</th></tr>
+<tr><td>29</td><td>-45</td></tr>
+</table></div>
+<ol class="steps">
+<li><code>terima</code>: satu baris per label, berisi yang diterima baik dari semua kiriman.</li>
+<li><code>jual</code>: satu baris per label yang terjual. <span>Isinya data hari ini, jadi 90 penjualan tadi sudah ikut.</span></li>
+<li><code>stok</code>: menyambung keduanya dengan hitung fisik, lalu menghitung selisihnya.</li>
+<li>Query terakhir hanya mengambil titipan Lumbung Huruf yang berselisih.</li>
+</ol>
+<p>Kurang <b>45</b> buku di 29 judul, dan 90 + 45 = 135. Buku ini diterima baik, tidak terjual, dan tidak ditemukan. Menurut GL-01 nomor 8 ini <b>hilang</b>.</p>
+<p>Query menghitung bukunya, tetapi bukan query yang menentukan siapa yang menanggung. Itu sudah tertulis di <a href="17-status-dan-state-diagram.html#d-aturan">BR-31</a>: buku titipan yang hilang dibayar seperti terjual. Di laporan, ke-45 buku ini ada di baris "Belum terjelaskan", tanpa uang. Haknya Rp2.142.000.</p>
+
+<h3 id="k-internal">Dugaan yang terbukti salah: Stok Internal</h3>
+<p>Dugaan Yusuf masuk akal. Lima puluh judul Lumbung Huruf juga ada sebagai Stok Internal. Jika sebuah buku titipan tercatat di label internal, titipannya kurang satu dan internalnya lebih satu. Jadi carilah label yang <b>lebih</b>. Bagian <code>WITH</code>-nya sama dengan tadi, dan hanya <code>SELECT</code> terakhirnya yang berubah:</p>
+<pre>WITH terima AS (
+  SELECT label_id,
+    SUM(diterima_baik) AS buku
+  FROM kiriman_rinci
+  GROUP BY label_id
+), jual AS (
+  SELECT p.label_id,
+    COUNT(*) AS buku
+  FROM penjualan AS p
+  JOIN transaksi AS t
+    ON t.id = p.transaksi_id
+  WHERE t.status = 'selesai'
+  GROUP BY p.label_id
+), stok AS (
+  SELECT l.judul_id,
+    l.asal_stok,
+    h.sisa + h.rusak
+      + h.contoh_baca
+      - terima.buku
+      + COALESCE(jual.buku, 0)
+      AS selisih
+  FROM label AS l
+  JOIN hitung_fisik AS h
+    ON h.label_id = l.id
+  JOIN terima
+    ON terima.label_id = l.id
+  LEFT JOIN jual
+    ON jual.label_id = l.id
+)
+SELECT s.asal_stok,
+  COUNT(*) AS label,
+  SUM(CASE WHEN s.selisih &lt; 0
+    THEN 1 ELSE 0 END)
+    AS kurang,
+  SUM(CASE WHEN s.selisih &gt; 0
+    THEN 1 ELSE 0 END)
+    AS lebih
+FROM stok AS s
+JOIN judul AS j
+  ON j.id = s.judul_id
+WHERE j.penerbit_id = 6
+GROUP BY s.asal_stok
+ORDER BY s.asal_stok;</pre>
+<p class="meta">Hasil: 2 baris</p>
+<div class="scroll"><table>
+<tr><th>asal_stok</th><th>label</th><th>kurang</th><th>lebih</th></tr>
+<tr><td>internal</td><td>50</td><td>0</td><td>0</td></tr>
+<tr><td>titipan</td><td>600</td><td>29</td><td>0</td></tr>
+</table></div>
+<p>Tidak ada satu pun label yang lebih, dan semua label internal cocok. Dugaannya gugur. Di <a href="#c-internal">Coba sendiri</a> hal yang sama berlaku untuk semua 1.500 label internal di pameran itu.</p>
+<p>Lalu 20 buku internal yang dilihat Yusuf? Periksa dengan waktu yang sama seperti tadi:</p>
+<pre>SELECT l.asal_stok,
+  COUNT(*) AS buku
+FROM penjualan AS p
+JOIN transaksi AS t
+  ON t.id = p.transaksi_id
+JOIN label AS l
+  ON l.id = p.label_id
+WHERE l.asal_stok = 'internal'
+  AND t.status = 'selesai'
+  AND t.waktu_diterima
+    &gt; '2105-07-26 15:24:00'
+GROUP BY l.asal_stok;</pre>
+<p class="meta">Hasil: 1 baris</p>
+<div class="scroll"><table>
+<tr><th>asal_stok</th><th>buku</th></tr>
+<tr><td>internal</td><td>20</td></tr>
+</table></div>
+<p>Kedua puluh buku itu juga terjual di laptop yang datanya terlambat. Pengamatan Yusuf benar, tetapi kesimpulannya tidak: Stok Internal ikut <b>terkena</b> kejadian yang sama, bukan menjadi sebabnya.</p>
+<div class="quote"><b>Yusuf <span>Keuangan</span></b>Saya lebih senang dugaan saya salah dengan bukti daripada benar karena kebetulan. Coret saja, tetapi catat alasannya.</div>
+
+<h3 id="k-menutupi">Selisih yang saling menutupi</h3>
+<p>Mengapa query tadi menghitung label yang kurang dan yang lebih, bukan cukup menjumlahkan selisihnya? Ingat Statistik untuk Pemula di <a href="16-sql-untuk-mencocokkan-stok.html#k-asal">pelajaran 16</a>, pameran tahun ke-2:</p>
+<div class="scroll"><table>
+<tr><th>Label</th><th>Asal stok</th><th>Selisih</th></tr>
+<tr><td>1041</td><td>titipan</td><td>-1</td></tr>
+<tr><td>1042</td><td>internal</td><td>+1</td></tr>
+<tr><td></td><td><b>Jumlah per judul</b></td><td><b>0</b></td></tr>
+</table></div>
+<p>Jumlahnya nol, padahal ada dua label yang salah. Kali ini kita beruntung, karena pasangan seperti itu tidak ada. Namun kamu baru boleh mengatakannya <b>setelah</b> memeriksa. Hal yang sama berlaku untuk uang: kelebihan di satu judul bisa menutupi kekurangan di judul lain. Karena itu total nol saja belum berarti cocok. Hitung juga berapa baris yang berbeda.</p>
+
+<h3 id="k-union">UNION ALL: menumpuk hasil beberapa query</h3>
+<p><code>JOIN</code> menyambung tabel ke <b>samping</b>, sehingga kolomnya bertambah. <code>UNION ALL</code> menumpuk hasil ke <b>bawah</b>, sehingga barisnya bertambah. Misalnya, untuk menaruh kedua catatan dalam satu tabel:</p>
+<pre>SELECT
+  'Bu Marlina' AS catatan,
+  SUM(dikirim - kembali)
+    AS buku
+FROM catatan_penerbit
+UNION ALL
+SELECT 'Laporan',
+  SUM(terjual)
+FROM laporan_rinci
+WHERE laporan_id = 148;</pre>
+<p class="meta">Hasil: 2 baris</p>
+<div class="scroll"><table>
+<tr><th>catatan</th><th>buku</th></tr>
+<tr><td>Bu Marlina</td><td>13590</td></tr>
+<tr><td>Laporan</td><td>13410</td></tr>
+</table></div>
+<p>Syaratnya: jumlah kolom sama, urutannya sama, dan jenis isinya cocok. Nama kolom mengikuti query pertama. Beri setiap baris nama, seperti <code>'Laporan'</code>, supaya asalnya tetap diketahui.</p>
+<p><code>UNION</code> tanpa <code>ALL</code> membuang baris yang kembar. Untuk menjumlahkan temuan, ini berbahaya. Coba dengan angka kasus ini, 90, 45, dan 45:</p>
+<pre>SELECT SUM(buku) AS jumlah
+FROM (
+  SELECT 90 AS buku
+  UNION
+  SELECT 45
+  UNION
+  SELECT 45
+) AS temuan;</pre>
+<p class="meta">Hasil: 1 baris</p>
+<div class="scroll"><table>
+<tr><th>jumlah</th></tr>
+<tr><td>135</td></tr>
+</table></div>
+<p>Hasilnya 135, bukan 180. Dua temuan berbeda yang kebetulan sama-sama 45 dianggap satu. Tidak ada error. Patokannya: pakai <code>UNION ALL</code>, kecuali kamu memang ingin membuang yang kembar.</p>
+
+<h3 id="k-dua-arah">Membandingkan dua sumber dari dua arah</h3>
+<p>Query di <a href="#k-pecah">bagian per judul</a> hanya menampilkan judul yang ada di <b>kedua</b> catatan. Bagaimana jika ada judul yang hanya dicatat Bu Marlina, atau hanya ada di laporan? Periksa dari dua arah:</p>
+<pre>SELECT
+  'hanya di catatan' AS letak,
+  COUNT(*) AS judul
+FROM catatan_penerbit
+WHERE judul_id NOT IN (
+  SELECT l.judul_id
+  FROM laporan_rinci AS r
+  JOIN label AS l
+    ON l.id = r.label_id
+  WHERE r.laporan_id = 148
+)
+UNION ALL
+SELECT 'hanya di laporan',
+  COUNT(*)
+FROM laporan_rinci AS r
+JOIN label AS l
+  ON l.id = r.label_id
+WHERE r.laporan_id = 148
+  AND l.judul_id NOT IN (
+    SELECT judul_id
+    FROM catatan_penerbit
+  );</pre>
+<p class="meta">Hasil: 2 baris</p>
+<div class="scroll"><table>
+<tr><th>letak</th><th>judul</th></tr>
+<tr><td>hanya di catatan</td><td>0</td></tr>
+<tr><td>hanya di laporan</td><td>0</td></tr>
+</table></div>
+<p>Keduanya nol, jadi daftar 600 judulnya sama. Semua selisih berasal dari jumlahnya, bukan dari judul yang tertinggal. Satu arah saja tidak cukup: <code>LEFT JOIN</code> dari catatan Bu Marlina tidak akan pernah menunjukkan judul yang hanya ada di laporan.</p>
+<p>Hindari <code>NOT IN</code> jika isi kurungnya bisa memuat <code>NULL</code>, karena hasilnya selalu kosong. Di sini aman, karena kedua kolomnya wajib diisi. Jika ragu, pakai <code>LEFT JOIN</code> dan <code>IS NULL</code> dari <a href="16-sql-untuk-mencocokkan-stok.html#k-tanpa">pelajaran 16</a>, sekali untuk setiap arah. PostgreSQL dan SQLite juga punya <code>EXCEPT</code>, yaitu baris di hasil pertama yang tidak ada di hasil kedua.</p>
+
+<h3 id="k-kurang">45 buku yang dikirim, tetapi tidak diterima baik</h3>
+<p>Tinggal 21 judul yang menurut laporan tidak bermasalah. Bu Marlina mulai dari yang <b>dikirim</b>, laporan mulai dari yang <b>diterima baik</b>. Bandingkan keduanya untuk judul yang berbeda saja:</p>
+<pre>WITH terima AS (
+  SELECT label_id,
+    SUM(dikirim) AS dikirim,
+    SUM(diterima_baik) AS baik
+  FROM kiriman_rinci
+  GROUP BY label_id
+)
+SELECT COUNT(*) AS judul,
+  SUM(c.dikirim) AS catatan,
+  SUM(terima.dikirim)
+    AS surat,
+  SUM(terima.baik) AS baik
+FROM catatan_penerbit AS c
+JOIN label AS l
+  ON l.judul_id = c.judul_id
+  AND l.asal_stok = 'titipan'
+JOIN terima
+  ON terima.label_id = l.id
+WHERE terima.dikirim
+  &lt;&gt; terima.baik;</pre>
+<p class="meta">Hasil: 1 baris</p>
+<div class="scroll"><table>
+<tr><th>judul</th><th>catatan</th><th>surat</th><th>baik</th></tr>
+<tr><td>21</td><td>1506</td><td>1506</td><td>1461</td></tr>
+</table></div>
+<p>Catatan Bu Marlina sama persis dengan surat kiriman: 1.506. Yang diterima baik 1.461, jadi kurang <b>45</b>. Buku itu tidak ada atau cacat saat kirimannya diperiksa. Datanya tidak membedakan keduanya.</p>
+<p>Menurut <a href="15-activity-diagram.html#d-aturan">BR-27</a>, yang kurang atau cacat saat tiba tidak menambah hak penerbit. Jadi di bagian ini catatan Bu Marlina yang terlalu tinggi, sebesar Rp2.142.000.</p>
+<p class="note"><b>Dua kali 45, dua hal berbeda.</b> 45 buku yang hilang ada di 29 judul. 45 buku yang tidak diterima baik ada di 21 judul lain. Uangnya pun kebetulan sama, Rp2.142.000. Hanya rincian per judul yang menunjukkan bahwa keduanya bukan buku yang sama.</p>
+
+<h3 id="k-diskon">Selisih uang tanpa selisih buku</h3>
+<p>Semua 180 buku sudah punya tempat. Sekarang daftar kedua: uang per buku. Menurut <a href="12-stakeholder-dan-kebutuhan-yang-bertentangan.html#d-aturan">BR-23</a>, diskon disetujui jika ada persetujuan tertulis. Isi suratnya ada di <code>persetujuan_diskon</code>. Bandingkan dengan yang tertulis di setiap penjualan:</p>
+<pre>SELECT date(t.waktu) AS hari,
+  COUNT(*) AS buku,
+  SUM(p.diskon_disetujui)
+    AS tertulis,
+  SUM(p.harga_label
+    * s.persen / 100) AS surat
+FROM penjualan AS p
+JOIN transaksi AS t
+  ON t.id = p.transaksi_id
+JOIN label AS l
+  ON l.id = p.label_id
+JOIN judul AS j
+  ON j.id = l.judul_id
+JOIN persetujuan_diskon AS s
+  ON s.penerbit_id
+    = j.penerbit_id
+WHERE j.penerbit_id = 6
+  AND t.status = 'selesai'
+  AND p.diskon_disetujui
+    &gt; p.harga_label
+      * s.persen / 100
+GROUP BY hari
+ORDER BY hari;</pre>
+<p class="meta">Hasil: 2 baris</p>
+<div class="scroll"><table>
+<tr><th>hari</th><th>buku</th><th>tertulis</th><th>surat</th></tr>
+<tr><td>2105-07-18</td><td>320</td><td>8133000</td><td>5422000</td></tr>
+<tr><td>2105-07-19</td><td>280</td><td>7167000</td><td>4778000</td></tr>
+</table></div>
+<p>Ada 320 + 280 = <b>600</b> buku, semuanya di dua hari terakhir. Yang tertulis disetujui Rp15.300.000, sedangkan menurut suratnya hanya Rp10.200.000. Kelebihannya Rp5.100.000. Stok Internal tidak ikut, karena kolom <code>diskon_disetujui</code>-nya <code>NULL</code> dan tidak lolos syarat.</p>
+<p>Contohnya satu buku berlabel Rp100.000:</p>
+<div class="scroll"><table>
+<tr><th></th><th>Menurut surat, 20%</th><th>Yang tertulis, 30%</th></tr>
+<tr><td>Diskon yang disetujui</td><td>Rp20.000</td><td>Rp30.000</td></tr>
+<tr><td>Hak penerbit, 70% dari sisanya</td><td>Rp56.000</td><td>Rp49.000</td></tr>
+</table></div>
+<p>Selisihnya Rp7.000 untuk buku itu. Untuk 600 buku, 70% x Rp5.100.000 = <b>Rp3.570.000</b>, sama dengan sisa yang muncul di <a href="#k-buku-uang">hitungan awal</a>. Menurut <a href="12-stakeholder-dan-kebutuhan-yang-bertentangan.html#d-aturan">BR-25</a>, bagian diskon yang tidak disetujui tidak mengurangi hak penerbit.</p>
+<p>Ke-600 buku itu dihitung dengan benar sebagai buku. Jika kamu hanya mencocokkan jumlah buku, temuan ini tidak akan pernah terlihat. Siapa yang memutuskan potongan tambahan 10% itu juga tidak tertulis di data.</p>
+
+<h3 id="k-jumlah">Jumlahkan sampai tepat</h3>
+<p>Setiap temuan sekarang punya jumlah buku dan uang. Query di <a href="#d-query">TS-01</a> menumpuk keempatnya dengan <code>UNION ALL</code>, dan hasilnya:</p>
+<div class="scroll"><table>
+<tr><th>Temuan</th><th>Buku</th><th>Selisih (Rp)</th><th>Harus dibayar (Rp)</th></tr>
+<tr><td>1. Penjualan masuk setelah laporan dibuat</td><td>90</td><td>4.284.000</td><td>4.284.000</td></tr>
+<tr><td>2. Hilang di pameran</td><td>45</td><td>2.142.000</td><td>2.142.000</td></tr>
+<tr><td>3. Dikirim, tidak diterima baik</td><td>45</td><td>2.142.000</td><td>0</td></tr>
+<tr><td>4. Diskon melebihi persetujuan, 600 buku</td><td>0</td><td>3.570.000</td><td>3.570.000</td></tr>
+<tr><td><b>Jumlah</b></td><td><b>180</b></td><td><b>12.138.000</b></td><td><b>9.996.000</b></td></tr>
+</table></div>
+<p>Jumlah bukunya tepat 180, dan uangnya tepat Rp12.138.000. Jangan berhenti di "hampir pas". Sisa satu buku bisa berasal dari dua kesalahan besar yang hampir saling menutupi.</p>
+<p>Cara memeriksa yang paling meyakinkan adalah berjalan dari kedua ujung. Keduanya harus bertemu:</p>
+<div class="scroll"><table>
+<tr><th>Mulai dari</th><th>Buku</th><th>Hak penerbit</th></tr>
+<tr><td>Laporan, ditambah temuan 1, 2, dan 4</td><td>13.410 + 90 + 45 = <b>13.545</b></td><td>634.746.000 + 9.996.000 = <b>Rp644.742.000</b></td></tr>
+<tr><td>Catatan Bu Marlina, dikurangi temuan 3</td><td>13.590 - 45 = <b>13.545</b></td><td>646.884.000 - 2.142.000 = <b>Rp644.742.000</b></td></tr>
+</table></div>
+<p>Kedua pihak benar sebagian. Laporan kurang Rp9.996.000, dan catatan Bu Marlina lebih Rp2.142.000. Angka bagi dua dari Pak Hendra, Rp6.069.000, tidak cocok dengan keduanya.</p>
+
+<h3 id="k-silang">Bukti dari sumber yang berbeda</h3>
+<p>Bukti menjadi lebih kuat jika sumber lain, yang dicatat dengan cara lain, mengatakan hal yang sama. Uang di meja kasir dihitung pada malam 19 Juli, tanpa menunggu server. Bandingkan dengan penjualan hari itu yang sudah ada di server saat laporan dibuat:</p>
+<pre>WITH masuk AS (
+  SELECT t.kasir,
+    SUM(p.harga_label
+        - p.diskon)
+      AS uang
+  FROM penjualan AS p
+  JOIN transaksi AS t
+    ON t.id = p.transaksi_id
+  WHERE t.status = 'selesai'
+    AND date(t.waktu)
+      = '2105-07-19'
+    AND t.waktu_diterima
+      &lt; '2105-07-26 15:24:00'
+  GROUP BY t.kasir
+)
+SELECT k.kasir,
+  k.tunai + k.qris
+    AS tutup_kas,
+  masuk.uang AS di_server,
+  k.catatan
+FROM tutup_kas AS k
+JOIN masuk
+  ON masuk.kasir = k.kasir
+WHERE k.tanggal = '2105-07-19'
+  AND k.tunai + k.qris
+    &lt;&gt; masuk.uang
+ORDER BY k.kasir;</pre>
+<p class="meta">Hasil: 3 baris</p>
+<div class="scroll"><table>
+<tr><th>kasir</th><th>tutup_kas</th><th>di_server</th><th>catatan</th></tr>
+<tr><td>K12</td><td>17648500</td><td>11464500</td><td>Menunggu data 3 perangkat: laptop 12, 27, 41</td></tr>
+<tr><td>K27</td><td>21611500</td><td>15585500</td><td>Menunggu data 3 perangkat: laptop 12, 27, 41</td></tr>
+<tr><td>K41</td><td>15895500</td><td>9745500</td><td>Menunggu data 3 perangkat: laptop 12, 27, 41</td></tr>
+</table></div>
+<p>Dari 50 kasir, hanya tiga yang berbeda, dan laptopnya sama dengan yang ditemukan tadi: 12, 27, dan 41. Uangnya sudah diterima sejak hari terakhir, dan hanya data penjualannya yang belum sampai. Kolom <code>catatan</code> bahkan menyebut ketiga laptop itu. Mengapa keterangan itu tidak sampai ke laporan tidak bisa dijawab query, jadi kamu mencatatnya untuk nanti.</p>
+
+<h3 id="k-periksa">Memeriksa penelusurannya sendiri</h3>
+<ol>
+<li><b>Jumlahnya tepat</b>, untuk buku dan untuk uang, secara terpisah.</li>
+<li><b>Cocok per judul</b>, bukan hanya totalnya. Di kasus ini, ke-600 judul cocok sesudah temuan 1 sampai 3 dihitung. Query-nya ada di <a href="#c-judul">Coba sendiri</a>.</li>
+<li><b>Tidak ada yang dihitung dua kali.</b> 65 + 29 + 21 = 115 judul, sama dengan jumlah judul yang berbeda. Jadi tidak ada judul yang masuk dua temuan buku.</li>
+<li><b>Dugaan lain sudah dicoba</b>, dan yang gugur ditulis.</li>
+<li><b>Satu contoh dihitung dengan tangan</b> untuk setiap temuan, seperti buku Rp100.000 tadi.</li>
+<li><b>Waktu datanya dicatat.</b> Sebelum 28 Juli, query yang sama memberi jawaban yang berbeda.</li>
+</ol>
+
+<h3 id="k-bagikan">Membatasi data yang dibagikan</h3>
+<p>Bukti yang kuat bukan alasan untuk mengirim semuanya. Salinan database ini memuat penjualan 150 penerbit. Mengirim filenya kepada Bu Marlina berarti membuka angka 149 penerbit lain. Untuk setiap penerima, kirim yang ia butuhkan untuk memeriksa, tidak lebih:</p>
+<div class="scroll"><table>
+<tr><th>Penerima</th><th>Mendapat</th><th>Tidak mendapat</th></tr>
+<tr><td>Bu Marlina</td><td>Keempat temuan, dan 115 judul miliknya dengan jumlah dari kedua catatan. Untuk temuan 4, daftar 600 penjualan: judul, tanggal, harga, dan diskon.</td><td>Judul penerbit lain, Stok Internal, kode kasir, dan hasil tutup kas</td></tr>
+<tr><td>Yusuf</td><td>Semua query dan hasilnya, termasuk tutup kas</td><td>-</td></tr>
+<tr><td>Pak Hendra</td><td>Ringkasan dan jumlah yang harus dibayar</td><td>Rincian per transaksi, kecuali ia memintanya</td></tr>
+</table></div>
+<ul>
+<li>Saring di query dengan <code>WHERE</code>, bukan dengan menyembunyikan baris di spreadsheet. Baris yang disembunyikan tetap ikut terkirim.</li>
+<li>Buka hasil akhirnya sekali lagi sebelum dikirim, dan cari nama penerbit lain.</li>
+<li>Tutup kas berguna sebagai bukti di dalam. Kepada Bu Marlina cukup disebut tanggal dan jamnya.</li>
+</ul>
+
+<h3 id="k-laporan">Laporan temuan yang bisa diulang</h3>
+<p>Di pelajaran 16 kamu <a href="16-sql-untuk-mencocokkan-stok.html#k-catat">mencatat query dan waktunya</a>. Untuk sanggahan, pembacanya mungkin tidak percaya. Jadi tambahkan empat hal:</p>
+<ul>
+<li><b>Kedua angka awal</b>, beserta rumus masing-masing pihak.</li>
+<li><b>Untuk setiap temuan:</b> apa yang terlihat, buktinya, aturan yang menentukan penanggungnya, dan jumlahnya.</li>
+<li><b>Dugaan yang gugur</b>, dan alasannya.</li>
+<li><b>Yang tidak bisa dijawab data.</b> Tulis terpisah, supaya tidak dibaca sebagai temuan.</li>
+</ul>
+<p>Ujiannya sederhana: orang lain menjalankan query yang sama pada salinan yang sama, tanpa bertanya kepadamu, lalu mendapat angka yang sama. Bentuk jadinya ada di <a href="#d-ts01">TS-01</a>.</p>
+
+<h3 id="k-lain">Jika databasenya bukan SQLite</h3>
+<p>Semua query di halaman ini juga kami jalankan di PostgreSQL 18, dan hasilnya sama. Yang berbeda adalah subquery sesudah <code>=</code> yang menghasilkan lebih dari satu baris: PostgreSQL menolaknya, SQLite tidak. Di PostgreSQL, waktu juga biasanya disimpan sebagai tipe waktu, bukan teks seperti di file ini.</p>
+<p>Satu hal berlaku di semua database. Subquery yang menyebut kolom dari query luar dihitung ulang <b>untuk setiap baris</b>. Saat kami mencoba menghitung penjualan dengan cara itu untuk setiap label, query-nya dihentikan sesudah 25 detik tanpa hasil. Dengan <code>WITH</code>, semua query di halaman ini selesai kurang dari satu detik (diukur di container di laptop kami). Ringkas dulu, baru sambungkan.</p>
+
+<h3 id="k-lanjut">Dipakai untuk apa sesudahnya</h3>
+<div class="scroll"><table>
+<tr><th>Hasil</th><th>Dipakai oleh</th><th>Untuk</th></tr>
+<tr><td>Keempat temuan dan buktinya</td><td>Kamu dan tim</td><td>Mencari mengapa semuanya bisa terjadi, di <a href="../index.html#p23">Mencari akar masalah</a></td></tr>
+<tr><td>Jumlah Rp9.996.000</td><td>Yusuf</td><td>Menyiapkan koreksinya. Caranya dibahas di <a href="../index.html#p24">Perbaikan dan uji ulang</a>.</td></tr>
+<tr><td>Query TS-01</td><td>Kamu</td><td>Memeriksa 149 laporan lain dengan cara yang sama</td></tr>
+<tr><td>Daftar 115 judul</td><td>Bu Marlina</td><td>Mencocokkan dengan catatannya sendiri</td></tr>
+</table></div>
+
+<h3 id="k-salah">Kesalahan umum saat menelusuri selisih</h3>
+<div class="scroll"><table>
+<tr><th>Kesalahan</th><th>Akibatnya</th><th>Perbaikannya</th></tr>
+<tr><td>Membandingkan angka sebelum menyamakan artinya</td><td>Beda rumus terlihat seperti salah hitung</td><td>Tulis rumus kedua pihak lebih dulu</td></tr>
+<tr><td>Berhenti begitu jumlah bukunya pas</td><td>Selisih uang Rp3.570.000 tidak ditemukan</td><td>Cocokkan buku dan uang secara terpisah</td></tr>
+<tr><td>Menganggap angka yang sama sebagai hal yang sama</td><td>45 hilang dan 45 kiriman kurang dianggap satu</td><td>Cocokkan per judul</td></tr>
+<tr><td>Hanya mencari bukti yang mendukung</td><td>Dugaan yang salah bertahan lama</td><td>Tulis dulu apa yang akan membuatnya gugur</td></tr>
+<tr><td>Hanya memeriksa dari catatan sendiri</td><td>Yang hanya ada di catatan lain tidak terlihat</td><td>Bandingkan dari dua arah</td></tr>
+<tr><td>Memakai <code>UNION</code> untuk menjumlahkan</td><td>Temuan yang kembar hilang</td><td><code>UNION ALL</code>, dengan nama di setiap baris</td></tr>
+<tr><td>Menulis "mengapa" dari data yang hanya menunjukkan "apa"</td><td>Orang disalahkan tanpa bukti</td><td>Pisahkan temuan dari pertanyaan yang masih terbuka</td></tr>
+</table></div>
+</section>
+
+<section id="dokumen"><h2>Dokumen: temuan selisih</h2>
+<p>Dokumen ini <b>BARU</b>. TS dari <i>temuan selisih</i>.</p>
+<h3 id="d-ts01">TS-01 Temuan selisih laporan Lumbung Huruf</h3>
+<div class="scroll"><table>
+<tr><th>Pertanyaan</th><td>Mengapa catatan Bu Marlina dan laporan berbeda 180 buku dan Rp12.138.000, dan berapa yang masih harus dibayar?</td></tr>
+<tr><th>Berlaku untuk</th><td>Stok Titipan Lumbung Huruf, pameran nasional di Jakarta, tahun ke-5</td></tr>
+<tr><th>Sumber</th><td>Salinan baca saja dari database pameran, dan file catatan Bu Marlina, 600 judul</td></tr>
+<tr><th>Data diambil</th><td>Senin 10 Agustus. Laporan yang diperiksa: nomor 148, versi 1, dibuat 26 Juli pukul 15.24.</td></tr>
+<tr><th>Rumus Bu Marlina</th><td>Harus dibayar = dikirim - kembali. Hak = 80% harga label, dikurangi komisi 30%.</td></tr>
+<tr><th>Rumus laporan</th><td>LP-01: yang dibayar terjual dan rusak. Hak menurut BR-24.</td></tr>
+<tr><th>Dibuat; diperiksa</th><td>Kamu, Senin; Yusuf menjalankan ulang query-nya, Selasa</td></tr>
+</table></div>
+
+<h3 id="d-temuan">TS-01, temuan dan buktinya</h3>
+<div class="scroll"><table>
+<tr><th>No</th><th>Temuan</th><th>Akibatnya</th><th>Aturan</th><th>Bukti</th></tr>
+<tr><td>1</td><td>90 buku di 65 judul terjual 19 Juli, tetapi diterima server 28 Juli, sesudah laporan dibuat</td><td>Laporan kurang Rp4.284.000</td><td>BR-24, BR-39</td><td><code>waktu_diterima</code> dari laptop 12, 27, dan 41; tutup kas ketiga kasirnya</td></tr>
+<tr><td>2</td><td>45 buku di 29 judul diterima baik, tidak terjual, dan tidak ditemukan</td><td>Laporan kurang Rp2.142.000</td><td>BR-31</td><td>Kiriman, penjualan, dan hitung fisik, dengan data terbaru</td></tr>
+<tr><td>3</td><td>45 buku di 21 judul ada di surat kiriman, tetapi tidak diterima baik</td><td>Catatan Bu Marlina lebih Rp2.142.000</td><td>BR-26, BR-27</td><td><code>dikirim</code> dan <code>diterima_baik</code></td></tr>
+<tr><td>4</td><td>600 buku, 18 dan 19 Juli, tertulis berdiskon disetujui 30%, sedangkan suratnya 20%</td><td>Laporan kurang Rp3.570.000</td><td>BR-23, BR-25</td><td><code>penjualan</code> dan <code>persetujuan_diskon</code></td></tr>
+<tr><td>5</td><td><b>Gugur:</b> titipan tertukar dengan Stok Internal</td><td>Tidak ada</td><td>-</td><td>Tidak ada label yang lebih, dan semua label internal cocok</td></tr>
+</table></div>
+<p><b>Masih harus dibayar: Rp9.996.000.</b> Jumlah yang benar 13.545 buku dan Rp644.742.000.</p>
+
+<h3 id="d-query">TS-01, query penjumlahan</h3>
+<p>Bagian <code>rinci</code> membuat satu baris per judul titipan Lumbung Huruf, dengan tiga kolom jumlah. Sesudahnya, setiap temuan menjadi satu baris. Hak per buku adalah 80% lalu 70% dari harga label, karena diskon yang disetujui 20% dan komisinya 30%.</p>
+<pre>WITH terima AS (
+  SELECT label_id,
+    SUM(dikirim) AS dikirim,
+    SUM(diterima_baik) AS baik
+  FROM kiriman_rinci
+  GROUP BY label_id
+), jual AS (
+  SELECT p.label_id,
+    COUNT(*) AS buku,
+    SUM(CASE
+      WHEN t.waktu_diterima
+       &gt; '2105-07-26 15:24:00'
+      THEN 1 ELSE 0
+    END) AS terlambat
+  FROM penjualan AS p
+  JOIN transaksi AS t
+    ON t.id = p.transaksi_id
+  WHERE t.status = 'selesai'
+  GROUP BY p.label_id
+), rinci AS (
+  SELECT j.harga_label
+      * 80 / 100 * 70 / 100
+      AS hak,
+    COALESCE(
+      jual.terlambat, 0)
+      AS terlambat,
+    terima.baik
+      - COALESCE(jual.buku, 0)
+      - h.sisa - h.rusak
+      - h.contoh_baca
+      AS hilang,
+    terima.dikirim
+      - terima.baik AS kurang
+  FROM label AS l
+  JOIN judul AS j
+    ON j.id = l.judul_id
+  JOIN terima
+    ON terima.label_id = l.id
+  JOIN hitung_fisik AS h
+    ON h.label_id = l.id
+  LEFT JOIN jual
+    ON jual.label_id = l.id
+  WHERE j.penerbit_id = 6
+    AND l.asal_stok
+      = 'titipan'
+)
+SELECT
+  '1 terlambat' AS temuan,
+  COUNT(*) AS judul,
+  SUM(terlambat) AS buku,
+  SUM(terlambat * hak) AS uang
+FROM rinci
+WHERE terlambat &lt;&gt; 0
+UNION ALL
+SELECT '2 hilang', COUNT(*),
+  SUM(hilang),
+  SUM(hilang * hak)
+FROM rinci
+WHERE hilang &lt;&gt; 0
+UNION ALL
+SELECT '3 kurang', COUNT(*),
+  SUM(kurang),
+  SUM(kurang * hak)
+FROM rinci
+WHERE kurang &lt;&gt; 0
+UNION ALL
+SELECT '4 diskon',
+  COUNT(DISTINCT l.judul_id),
+  0,
+  SUM((p.diskon_disetujui
+    - p.harga_label
+      * s.persen / 100)
+    * (100 - p.komisi_persen)
+    / 100)
+FROM penjualan AS p
+JOIN transaksi AS t
+  ON t.id = p.transaksi_id
+JOIN label AS l
+  ON l.id = p.label_id
+JOIN judul AS j
+  ON j.id = l.judul_id
+JOIN persetujuan_diskon AS s
+  ON s.penerbit_id
+    = j.penerbit_id
+WHERE j.penerbit_id = 6
+  AND t.status = 'selesai'
+  AND p.diskon_disetujui
+    &gt; p.harga_label
+      * s.persen / 100
+ORDER BY temuan;</pre>
+<p class="meta">Hasil: 4 baris</p>
+<div class="scroll"><table>
+<tr><th>temuan</th><th>judul</th><th>buku</th><th>uang</th></tr>
+<tr><td>1 terlambat</td><td>65</td><td>90</td><td>4284000</td></tr>
+<tr><td>2 hilang</td><td>29</td><td>45</td><td>2142000</td></tr>
+<tr><td>3 kurang</td><td>21</td><td>45</td><td>2142000</td></tr>
+<tr><td>4 diskon</td><td>145</td><td>0</td><td>3570000</td></tr>
+</table></div>
+<p>Kolom <code>buku</code> berarti pengaruhnya pada selisih buku. Karena itu baris diskon berisi 0, walaupun menyangkut 600 buku. Jumlah kolomnya 180 dan 12138000, sama dengan selisih awal.</p>
+
+<h3 id="d-pesan">TS-01, pesan untuk Pak Hendra</h3>
+<div class="quote"><b>Kamu <span>Selasa 11 Agustus, 15.00</span></b>Pak, selisih dengan Bu Marlina sudah jelas seluruhnya, sampai buku terakhir. Kita masih harus membayar Rp9.996.000, bukan Rp12.138.000 dan bukan separuhnya. Sebabnya tiga: 90 penjualan hari terakhir masuk sesudah laporan dibuat, 45 buku hilang di pameran, dan potongan untuk 600 buku melebihi yang disetujui penerbit. Sisanya, Rp2.142.000, untuk 45 buku yang ada di surat kiriman tetapi tidak diterima baik. Stok Internal sudah diperiksa dan tidak terlibat. Mengapa semua ini bisa terjadi, dan apakah penerbit lain juga terkena, belum kami jawab. Saya usulkan itu dibahas sebelum kita menemui Bu Marlina.</div>
+<div class="quote"><b>Pak Hendra <span>Pemilik</span></b>Tadinya saya mau membayar enam juta supaya cepat selesai. Kurang hampir empat juta, dan kita tidak akan pernah tahu apa yang terjadi.</div>
+
+<h3 id="d-tanya">Pertanyaan terbuka</h3>
+<div class="scroll"><table>
+<tr><th>No</th><th>Pertanyaan</th><th>Mengapa data belum menjawabnya</th></tr>
+<tr><td>T11, <b>BARU</b></td><td>Mengapa keempat hal itu bisa terjadi, dan keputusan mana yang membukanya?</td><td>Data mencatat kejadian, bukan alasannya</td></tr>
+<tr><td>T12, <b>BARU</b></td><td>Siapa yang memutuskan potongan tambahan 10%, dan atas dasar apa?</td><td>Tidak ada kolom yang menyimpannya</td></tr>
+<tr><td>T13, <b>BARU</b></td><td>Apakah laporan 149 penerbit lain juga terkena?</td><td>Bisa dijawab dengan query yang sama, tetapi belum dijalankan</td></tr>
+</table></div>
+<p>Ketiganya dibawa ke <a href="../index.html#p23">Mencari akar masalah</a>.</p>
+</section>
+
+<section id="coba-sendiri"><h2>Coba sendiri</h2>
+<p class="note"><b>Boleh dilewati, butuh laptop.</b> Kuis bisa dijawab tanpa bagian ini. Waktunya sekitar 15 menit jika DB Browser sudah terpasang. Cara memasangnya ada di <a href="03-tabel-dan-sql-dasar.html#c-pasang">pelajaran 3</a>.</p>
+<ol class="steps">
+<li><b>Unduh datanya:</b> <a href="../data/22-menelusuri-selisih-dengan-sql.sqlite" download>22-menelusuri-selisih-dengan-sql.sqlite</a> (9,2 MB). <span>Isinya 14 tabel pameran Jakarta. Semua orang, penerbit, dan judulnya fiktif. Tahun ke-5 ditulis 2105.</span></li>
+<li><b>Buka untuk dibaca saja:</b> menu <b>File</b>, lalu <b>Open Database Read Only...</b></li>
+<li><b>Jalankan query TS-01.</b> Salin dari <a href="#d-query">query penjumlahan</a>, tempel di tab <b>Execute SQL</b>, lalu tekan <kbd>Ctrl</kbd>+<kbd>Enter</kbd>. <span>Di Mac: <kbd>⌘</kbd>+<kbd>Return</kbd>. Di bawahnya harus tertulis <code>4 rows returned</code>.</span></li>
+</ol>
+
+<h3 id="c-internal">Perubahan 1: semua Stok Internal</h3>
+<p>Ini query dugaan Stok Internal, dengan satu syarat yang diganti. Yang diperiksa bukan lagi Lumbung Huruf, tetapi semua label internal. Tebak dulu: berapa yang kurang, dan berapa yang lebih?</p>
+<pre>WITH terima AS (
+  SELECT label_id,
+    SUM(diterima_baik) AS buku
+  FROM kiriman_rinci
+  GROUP BY label_id
+), jual AS (
+  SELECT p.label_id,
+    COUNT(*) AS buku
+  FROM penjualan AS p
+  JOIN transaksi AS t
+    ON t.id = p.transaksi_id
+  WHERE t.status = 'selesai'
+  GROUP BY p.label_id
+), stok AS (
+  SELECT l.asal_stok,
+    h.sisa + h.rusak
+      + h.contoh_baca
+      - terima.buku
+      + COALESCE(jual.buku, 0)
+      AS selisih
+  FROM label AS l
+  JOIN hitung_fisik AS h
+    ON h.label_id = l.id
+  JOIN terima
+    ON terima.label_id = l.id
+  LEFT JOIN jual
+    ON jual.label_id = l.id
+)
+SELECT asal_stok,
+  COUNT(*) AS label,
+  SUM(CASE WHEN selisih &lt; 0
+    THEN 1 ELSE 0 END)
+    AS kurang,
+  SUM(CASE WHEN selisih &gt; 0
+    THEN 1 ELSE 0 END)
+    AS lebih
+FROM stok
+WHERE asal_stok = 'internal'
+GROUP BY asal_stok;</pre>
+<details class="ref"><summary>Periksa hasilnya</summary>
+<p class="meta">Hasil: 1 baris</p>
+<div class="scroll"><table>
+<tr><th>asal_stok</th><th>label</th><th>kurang</th><th>lebih</th></tr>
+<tr><td>internal</td><td>1500</td><td>0</td><td>0</td></tr>
+</table></div>
+<p>Keduanya nol untuk semua 1.500 label. Sesudah data ketiga laptop masuk, tidak ada Stok Internal yang berselisih.</p>
+</details>
+
+<h3 id="c-judul">Perubahan 2: cocok sampai setiap judul</h3>
+<p>Total yang tepat masih bisa menutupi kesalahan per judul. Query ini menghitung ketiga temuan buku untuk setiap judul, lalu membandingkannya dengan selisih judul itu. Kolom <code>sisa</code> berisi jumlah judul yang belum terjelaskan. Berapa seharusnya?</p>
+<pre>WITH terima AS (
+  SELECT label_id,
+    SUM(dikirim) AS dikirim,
+    SUM(diterima_baik) AS baik
+  FROM kiriman_rinci
+  GROUP BY label_id
+), jual AS (
+  SELECT p.label_id,
+    COUNT(*) AS buku,
+    SUM(CASE
+      WHEN t.waktu_diterima
+       &gt; '2105-07-26 15:24:00'
+      THEN 1 ELSE 0
+    END) AS terlambat
+  FROM penjualan AS p
+  JOIN transaksi AS t
+    ON t.id = p.transaksi_id
+  WHERE t.status = 'selesai'
+  GROUP BY p.label_id
+), banding AS (
+  SELECT c.dikirim - c.kembali
+      - r.terjual AS selisih,
+    COALESCE(
+      jual.terlambat, 0)
+      + terima.baik
+      - COALESCE(jual.buku, 0)
+      - h.sisa - h.rusak
+      - h.contoh_baca
+      + terima.dikirim
+      - terima.baik AS temuan
+  FROM catatan_penerbit AS c
+  JOIN label AS l
+    ON l.judul_id = c.judul_id
+  JOIN laporan_rinci AS r
+    ON r.label_id = l.id
+  JOIN terima
+    ON terima.label_id = l.id
+  JOIN hitung_fisik AS h
+    ON h.label_id = l.id
+  LEFT JOIN jual
+    ON jual.label_id = l.id
+)
+SELECT COUNT(*) AS judul,
+  SUM(CASE
+    WHEN selisih &lt;&gt; temuan
+    THEN 1 ELSE 0 END) AS sisa
+FROM banding;</pre>
+<details class="ref"><summary>Periksa hasilnya</summary>
+<p class="meta">Hasil: 1 baris</p>
+<div class="scroll"><table>
+<tr><th>judul</th><th>sisa</th></tr>
+<tr><td>600</td><td>0</td></tr>
+</table></div>
+<p>Nol. Setiap judul, bukan hanya totalnya, sudah terjelaskan.</p>
+</details>
+
+<h3 id="c-union">Perubahan 3: rusak dengan sengaja</h3>
+<p>Di <a href="#k-union">contoh 90, 45, dan 45</a>, ganti kedua <code>UNION</code> menjadi <code>UNION ALL</code>, lalu jalankan. Berapa hasilnya?</p>
+<details class="ref"><summary>Periksa hasilnya</summary>
+<p>180. Dengan <code>ALL</code>, kedua angka 45 tetap dihitung.</p>
+</details>
+<p class="note"><b>Yang sudah kami coba:</b> langkah 3 serta perubahan 1 dan 2 dengan file ini, di DB Browser 3.13 untuk Linux. Perubahan 3 kami jalankan langsung di SQLite. Cara membuka untuk dibaca saja dicoba dengan file pelajaran 3. Tombol untuk Mac diambil dari halaman resminya, jadi tampilannya bisa sedikit berbeda di Windows dan macOS.</p>
+</section>
+
+<section id="kuis"><h2>Kuis</h2>
+<script type="application/json">
+[
+["Ulangan pelajaran 16: mengapa jumlah diterima dan jumlah terjual diringkas per label dulu, baru digabung?", ["Supaya label tanpa penjualan tidak ikut tampil", "Supaya satu baris tidak berulang untuk setiap pasangannya", "Supaya transaksi yang dibatalkan tersaring dengan sendirinya"], 1, "Jika langsung digabung, setiap baris kiriman berulang untuk setiap baris penjualan, dan jumlahnya membengkak."],
+["Ulangan pelajaran 16: sebuah label tidak pernah terjual. Apa akibatnya jika COALESCE dihapus dari perhitungan selisih?", ["Selisihnya menjadi NULL, lalu labelnya hilang dari daftar", "Selisihnya menjadi 0, lalu labelnya dianggap cocok dengan catatan", "Query berhenti dengan pesan error"], 0, "Angka dikurangi NULL hasilnya NULL, dan NULL tidak lolos syarat <> 0. Tidak ada pesan error."],
+["Ulangan pelajaran 17: laporan Lumbung Huruf berstatus Disanggah. Apa artinya bagi isinya?", ["Isinya terkunci, karena laporannya sudah dikirim", "Isinya dianggap disetujui setelah 14 hari", "Isinya belum terkunci"], 2, "Terkunci berarti Disetujui atau Dibayar. Batas 14 hari hanya berlaku jika tidak ada sanggahan."],
+["Ulangan pelajaran 17: di LP-01, apa arti baris \"Belum terjelaskan\"?", ["Buku yang hilang dan sudah dihitung haknya", "Jumlah di surat kiriman dikurangi yang diterima baik", "Diterima baik dikurangi semua yang sudah jelas"], 2, "Baris itu hasil pengurangan, tanpa menebak sebabnya dan tanpa uang. Di kasus ini isinya 135: 90 penjualan terlambat dan 45 hilang."],
+["Dua toko membandingkan \"penjualan Juli\". Toko A memakai tanggal dibayar, toko B tanggal dikirim. Apa langkah pertamamu?", ["Menyamakan arti tanggalnya", "Membagi dua selisihnya", "Mencari transaksi yang hilang di toko B"], 0, "Selama periodenya punya arti berbeda, selisihnya bisa muncul walaupun semua catatan benar."],
+["Rata-rata hak per buku di catatan A Rp47.600, di catatan B Rp47.334. Apa yang bisa disimpulkan?", ["Catatan B pasti salah menghitung jumlah bukunya, bukan uangnya", "Selisihnya seluruhnya karena pembulatan", "Mungkin ada selisih uang yang tidak berasal dari jumlah buku"], 2, "Rata-rata yang berbeda adalah petunjuk, bukan bukti. Ini alasan untuk mencocokkan uang secara terpisah dari buku."],
+["WHERE laporan_id = (SELECT id FROM laporan WHERE status = 'dibayar'). Ada 77 laporan yang dibayar. Apa yang terjadi di SQLite?", ["Query berhenti dan menampilkan pesan error", "Hanya satu laporan yang dipakai, tanpa peringatan", "Semua 77 laporan dijumlahkan"], 1, "SQLite memakai baris pertama saja. PostgreSQL berhenti dengan error. Untuk banyak baris, pakai IN."],
+["Selisih dipecah per judul: 94 judul punya \"belum terjelaskan\", 21 judul tidak. Mengapa ini temuan yang berguna?", ["21 judul itu pasti salah dicatat oleh penerbit, bukan oleh laporan", "Selisihnya mungkin berasal dari dua kejadian berbeda", "94 judul itu bisa langsung dinyatakan hilang"], 1, "Pola yang berbeda menunjukkan sebab yang mungkin berbeda. Kesimpulannya tetap menunggu query berikutnya."],
+["Pameran Jakarta hanya di satu kota. Apa yang sebaiknya dilakukan dengan pecahan per kota?", ["Dicatat bahwa pecahan itu tidak berguna di kasus ini", "Kota penerbitnya dipakai sebagai pengganti", "Query-nya diulang sampai muncul dua kelompok"], 0, "Satu kelompok tidak memisahkan apa pun. Mengganti artinya hanya supaya ada hasil membuat angkanya menyesatkan."],
+["Dugaan mana yang ditulis supaya bisa terbukti salah?", ["Ada sesuatu yang tidak beres di data hari terakhir", "Jika titipan tertukar, ada label internal yang lebih", "Kasir kurang teliti di hari ramai, sehingga jumlahnya berbeda"], 1, "Dugaan itu menyebut apa yang harus terlihat. Jika tidak ada label yang lebih, dugaannya gugur."],
+["Sebuah penjualan terjadi 19 Juli dan diterima server 28 Juli. Laporan dibuat 26 Juli. Apa akibatnya?", ["Penjualannya dihitung sebagai penjualan 28 Juli", "Penjualannya tidak ikut di laporan", "Penjualannya ditolak server, karena laporannya sudah dibuat"], 1, "Laporan menyalin data yang ada saat itu. Menurut BR-39, penjualannya tetap dihitung pada 19 Juli."],
+["Di mana WITH paling membantu?", ["Query dengan beberapa langkah ringkasan", "Menyimpan hasil supaya bisa dipakai besok", "Mengubah isi tabel yang salah"], 0, "WITH memberi nama pada setiap langkah selama satu query. Ia tidak menyimpan hasil dan tidak mengubah tabel."],
+["Stok Internal kurang 20 saat laporan dibuat, lalu 0 sesudah data ketiga laptop masuk. Apa arti yang paling tepat?", ["Stok Internal terkena kejadian yang sama, bukan sebabnya", "Stok Internal yang menyebabkan selisih titipan", "Dua puluh buku internal ditemukan lagi di gudang"], 0, "Kedua puluh buku itu terjual di laptop yang datanya terlambat. Muncul bersamaan tidak berarti menjadi sebab."],
+["Label titipan -1, label internal untuk judul yang sama +1. Laporan hanya menulis jumlah per judul. Apa yang terlihat?", ["Selisih 2", "Selisih 1", "Selisih 0"], 2, "Kedua selisih saling menutupi. Karena itu hitung juga berapa label yang kurang dan berapa yang lebih."],
+["Tiga temuan berjumlah 30, 30, dan 12 buku. Digabung dengan UNION tanpa nama di setiap baris, lalu dijumlahkan. Hasilnya?", ["42", "72", "30"], 0, "UNION membuang baris yang kembar, jadi satu angka 30 hilang. UNION ALL memberi 72."],
+["Kamu memakai LEFT JOIN dari catatan penerbit ke laporan. Judul mana yang tidak akan pernah terlihat?", ["Judul yang jumlahnya berbeda di kedua catatan", "Judul yang hanya ada di catatan penerbit", "Judul yang hanya ada di laporan"], 2, "LEFT JOIN mempertahankan semua baris di kiri saja. Untuk yang hanya ada di kanan, periksa dari arah sebaliknya."],
+["45 buku hilang dan 45 buku tidak diterima baik. Bagaimana memastikan keduanya bukan buku yang sama?", ["Membandingkan jumlah uangnya", "Membandingkan tanggal laporannya", "Membandingkan judulnya"], 2, "Yang hilang ada di 29 judul, yang tidak diterima baik di 21 judul lain. Uangnya justru kebetulan sama."],
+["Lihat TS-01 temuan 3. Mengapa laporan tidak perlu ditambah untuk 45 buku ini?", ["Bukunya sudah dikembalikan bersama sisa yang lain saat retur", "Yang kurang saat tiba tidak menambah hak penerbit", "Jumlahnya terlalu kecil dibandingkan 42.000 buku"], 1, "Itu isi BR-27. Query menghitung jumlahnya, dan aturan yang menentukan siapa yang menanggung."],
+["Satu buku berlabel Rp50.000. Suratnya menyetujui 20%, sistem menulis disetujui 30%, komisi 30%. Berapa hak penerbit yang benar?", ["Rp24.500", "Rp35.000", "Rp28.000"], 2, "Diskon yang disetujui Rp10.000. 70% x 40.000 = Rp28.000. Dengan 30%, sistem menghasilkan Rp24.500."],
+["Jumlah buku sudah cocok tepat. Rekanmu mengusulkan penelusuran ditutup. Apa yang belum terjamin?", ["Uangnya juga cocok", "Jumlah judulnya sama", "Periode datanya sama"], 0, "Di kasus ini 600 buku tidak mengubah jumlah buku, tetapi mengubah hak penerbit Rp3.570.000."],
+["Dari laporan kamu mendapat 13.545 buku, dan dari catatan penerbit juga 13.545. Mengapa ini pemeriksaan yang baik?", ["Dua titik awal berbeda bertemu di satu angka", "Kedua angka awalnya terbukti benar sejak semula", "Query-nya tidak perlu diperiksa orang lain lagi"], 0, "Laporan ditambah yang terlewat, dan catatan dikurangi yang berlebih. Keduanya semula keliru, lalu bertemu."],
+["Bu Marlina meminta bukti. Apa yang paling tepat dikirim?", ["File database, supaya ia bisa menjalankan query sendiri", "Spreadsheet semua penerbit, dengan baris lain disembunyikan", "Temuan dan rincian untuk judul Lumbung Huruf saja"], 2, "Ia bisa memeriksa bagiannya, dan data 149 penerbit lain tidak terbuka. Baris yang disembunyikan tetap ikut terkirim."],
+["Pak Hendra bertanya siapa yang memutuskan potongan tambahan 10%. Jawaban mana yang sesuai bukti?", ["Kasir, karena potongannya tercatat di laptop mereka", "Datanya tidak menyimpannya, jadi perlu ditanyakan", "Bu Marlina, karena tertulis \"disetujui\" di sistem"], 1, "Data menunjukkan potongannya ada dan melebihi surat. Siapa dan mengapa dicatat sebagai pertanyaan terbuka."],
+["Seminggu kemudian Yusuf mendapat angka berbeda dari query yang sama. Bagian TS-01 mana yang pertama diperiksa?", ["Urutan temuan dari yang paling besar", "Waktu data dan salinannya", "Nama orang yang menerima pesannya"], 1, "Query yang sama pada data yang berbeda memberi hasil berbeda. Itulah yang terjadi di antara 26 dan 28 Juli."]
+]
+</script>
+</section>
+
+<section id="sumber"><h2>Sumber dan lanjutan</h2>
+<ul>
+<li><a href="https://sqlbolt.com/topic/subqueries">SQLBolt, Subqueries</a> (bahasa Inggris). Mulai dari sini: subquery yang dihitung sekali, yang dihitung untuk setiap baris, dan yang dipakai dengan <code>IN</code>.</li>
+<li><a href="https://sqlite.org/lang_with.html">SQLite, The WITH Clause</a> (bahasa Inggris, teknis). Bagian 1 dan 2 cukup. Bagian 3 tentang WITH yang berulang bisa dilewati.</li>
+<li><a href="https://sqlbolt.com/topic/set_operations">SQLBolt, Unions, Intersections &amp; Exceptions</a> (bahasa Inggris). Penjelasan singkat <code>UNION</code>, <code>UNION ALL</code>, dan <code>EXCEPT</code>.</li>
+<li><a href="https://www.postgresql.org/docs/current/queries-union.html">PostgreSQL, Combining Queries</a> (bahasa Inggris, teknis). Rujukan resminya, termasuk syarat jumlah dan jenis kolom.</li>
+<li><a href="https://learn.microsoft.com/id-id/dynamics365/business-central/bank-how-reconcile-bank-accounts-separately">Microsoft, mencocokkan rekening bank</a> (isinya bahasa Inggris saat kami buka). Cara yang sama di bagian keuangan: mencocokkan per baris dari dua catatan, termasuk contoh selisih 20 dan -20 yang saling menutupi.</li>
+<li><a href="https://pgexercises.com/">PGExercises</a> (bahasa Inggris). Latihan menulis query PostgreSQL, termasuk <code>JOIN</code> dan subquery, untuk kamu yang melamar ke tempat yang meminta SQL.</li>
+</ul>
+<p>Kami tidak menemukan sumber yang menggabungkan buku titipan, selisih, dan SQL seperti ini, jadi cara memecah selisih dan isi TS-01 kami susun sendiri.</p>
+<p>Berikutnya, semua orang sudah tahu apa yang terjadi, lalu mulai bertanya salah siapa. Mengapa keempatnya bisa terjadi, dan keputusan lama mana yang membukanya, dibahas di <a href="../index.html#p23">Mencari akar masalah</a>.</p>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+<nav class="pager" aria-label="Pindah pelajaran">
+<a href="21-prioritas-dan-perubahan-kebutuhan.html"><span>Sebelumnya</span>21. Prioritas dan perubahan kebutuhan</a>
+<a href="../index.html#p23"><span>Berikutnya</span>23. Mencari akar masalah</a>
+</nav>
+</div>
+</article>
+</body>
+</html>
