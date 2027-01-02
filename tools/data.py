@@ -14,6 +14,7 @@ import sys
 import tempfile
 from contextlib import closing
 from datetime import date, datetime, timedelta
+from itertools import cycle
 from pathlib import Path
 
 from check import ROOT, Syllabus, data_problems
@@ -175,14 +176,29 @@ SWAPPED = [1, 1, -1]  # lebihnya label internal, selain judul 421 yang juga lebi
 
 def share(total, weights, limits=None):
     """Membagi total menjadi bilangan bulat menurut bobotnya, tanpa melewati batas tiap bagian."""
-    parts = [int(total * weight / sum(weights)) for weight in weights]
+    whole = sum(weights)
+    parts = [int(total * weight / whole) for weight in weights]
     if limits:
         parts = [min(pair) for pair in zip(parts, limits)]
-    while sum(parts) < total:
+    rest = total - sum(parts)
+    while rest > 0:
         for index, weight in enumerate(weights):
-            if sum(parts) < total and weight and not (limits and parts[index] >= limits[index]):
+            if rest > 0 and weight and not (limits and parts[index] >= limits[index]):
                 parts[index] += 1
+                rest -= 1
     return parts
+
+
+def settle(prices, copies, titles, total, step=2500):
+    """Menggeser harga judul sebesar step, mulai dari yang paling laku, sampai jumlah uangnya tepat total."""
+    titles = sorted(titles, key=lambda title: -copies[title])
+    gap = (total - sum(prices[title] * copies[title] for title in titles)) // step
+    while gap:
+        for title in titles:
+            direction = 1 if gap > 0 else -1
+            if copies[title] <= abs(gap) and 30000 <= prices[title] + step * direction <= 200000:
+                prices[title] += step * direction
+                gap -= copies[title] * direction
 
 
 def build_stock(connection):
@@ -277,14 +293,8 @@ def build_stock(connection):
         copies[labels[label][0]] += count
     prices = {title: 30000 + 2500 * int(68 * min(chance(), chance())) for title in titles}
     prices.update({title: price for title, (_, price) in NAMED.items()})
-    gap = (PAID * 5 // 4 - sum(prices[title] * count for title, count in copies.items())) // 2500
-    adjustable = sorted(scramble(title for title, count in copies.items() if count and title not in NAMED), key=lambda title: -copies[title])
-    while gap:
-        for title in adjustable:
-            step = 1 if gap > 0 else -1
-            if copies[title] <= abs(gap) and 30000 <= prices[title] + 2500 * step <= 200000:
-                prices[title] += 2500 * step
-                gap -= copies[title] * step
+    settle(prices, copies, scramble(title for title, count in copies.items() if count and title not in NAMED),
+           PAID * 5 // 4 - sum(prices[title] * copies[title] for title in NAMED))
 
     # Transaksi: 6.300 selesai dan 40 batal, tujuh hari, sepuluh kasir
     basket = scramble(label for label, count in sold.items() for _ in range(count))
@@ -321,11 +331,318 @@ def build_stock(connection):
         connection.executemany(f'INSERT INTO {table} VALUES ({", ".join("?" * len(rows[0]))})', rows)
 
 
+# --- Rak Keliling, file Krisis: pameran nasional di Jakarta, tahun ke-5 -------
+
+CRISIS_TABLES = STOCK_TABLES.replace('waktu TEXT NOT NULL,', 'waktu TEXT NOT NULL,\n        waktu_diterima TEXT NOT NULL,') + '''
+    CREATE TABLE laporan (
+        id INTEGER PRIMARY KEY,
+        penerbit_id INTEGER NOT NULL UNIQUE REFERENCES penerbit (id),
+        versi INTEGER NOT NULL,
+        status TEXT NOT NULL DEFAULT 'draf',
+        waktu_dibuat TEXT NOT NULL,
+        tanggal_diterima TEXT,
+        tanggal_disetujui TEXT,
+        tanggal_dibayar TEXT
+    );
+    CREATE TABLE laporan_rinci (
+        laporan_id INTEGER NOT NULL REFERENCES laporan (id),
+        label_id INTEGER NOT NULL REFERENCES label (id),
+        terjual INTEGER NOT NULL,
+        rusak INTEGER NOT NULL,
+        contoh_baca INTEGER NOT NULL,
+        sisa INTEGER NOT NULL,
+        belum_terjelaskan INTEGER NOT NULL,
+        hak_penerbit INTEGER NOT NULL,
+        PRIMARY KEY (laporan_id, label_id)
+    );
+    CREATE TABLE laporan_riwayat (
+        laporan_id INTEGER NOT NULL REFERENCES laporan (id),
+        waktu TEXT NOT NULL,
+        dari TEXT,
+        ke TEXT NOT NULL,
+        oleh TEXT NOT NULL,
+        keterangan TEXT,
+        PRIMARY KEY (laporan_id, waktu)
+    );
+    CREATE TABLE persetujuan_diskon (
+        id INTEGER PRIMARY KEY,
+        penerbit_id INTEGER NOT NULL REFERENCES penerbit (id),
+        persen INTEGER NOT NULL,
+        mulai TEXT NOT NULL,
+        sampai TEXT NOT NULL,
+        tanggal_disetujui TEXT NOT NULL
+    );
+    CREATE TABLE catatan_penerbit (
+        judul_id INTEGER PRIMARY KEY REFERENCES judul (id),
+        dikirim INTEGER NOT NULL,
+        kembali INTEGER NOT NULL
+    );
+    CREATE TABLE tutup_kas (
+        kasir TEXT NOT NULL,
+        tanggal TEXT NOT NULL,
+        tunai INTEGER NOT NULL,
+        qris INTEGER NOT NULL,
+        catatan TEXT,
+        PRIMARY KEY (kasir, tanggal)
+    );'''
+
+CRISIS_PAID = 7_650_000_000
+AVERAGE = 85_000  # rata-rata harga label di setiap kelompok buku cerita, sehingga hak penerbitnya Rp47.600
+OPENING = datetime(2105, 7, 10, 10)  # Jumat; tutup Minggu 19 Juli
+DAILY = [4100, 5300, 5200, 3700, 3700, 3800, 3900, 4200, 5500, 5600]  # transaksi selesai setiap hari
+EXTRA_DAYS = 8  # potongan tambahan 10% mulai hari dengan indeks ini, yaitu dua hari terakhir
+OFFLINE = {12: datetime(2105, 7, 28, 9, 12), 27: datetime(2105, 7, 28, 9, 20), 41: datetime(2105, 7, 28, 9, 31)}  # laptop: waktu dinyalakan
+OFFLINE_FROM = datetime(2105, 7, 19, 17)
+REPORTED = datetime(2105, 7, 26, 8)
+OTHER_CAUSES = {  # penyebab: eksemplar, letak penerbitnya di antara 37 yang terdampak
+    'late': (160, range(14)),
+    'lost': (130, range(9, 27)),
+    'extra': (900, range(19, 31)),
+    'short': (120, (2, 11, 16, 24, 29, *range(31, 37))),
+}
+LUMBUNG_CAUSES = {'late': 90, 'lost': 45, 'extra': 600, 'short': 45}
+PIECES = {'late': [1, 2, 1, 1, 2], 'lost': [1, 1, 2, 1, 3], 'extra': [1, 3, 5, 8, 4, 2, 6], 'short': [1, 2, 4, 1, 3]}  # eksemplar per label
+
+
+def workdays(start, end):
+    return [day for day in (start + timedelta(days=offset) for offset in range((end - start).days + 1)) if day.weekday() < 5]
+
+
+def build_crisis(connection):
+    """Delapan tabel stok, lalu laporan, persetujuan diskon, catatan Bu Marlina, dan tutup kas, menurut keadaan 10 Agustus."""
+    chance = random.Random(2105).random  # lihat build_stock
+
+    def scramble(items):
+        return sorted(items, key=lambda _: chance())
+
+    # Judul dan label. Lumbung Huruf mendapat judul 401-1000.
+    counts = [80] * 5 + [600] + share(14000, [0.7 + 0.6 * chance() for _ in range(144)])
+    titles, labels, of_publisher = {}, {}, {}  # judul: penerbit; label: (judul, asal); penerbit: judulnya
+    for publisher, count in enumerate(counts, 1):
+        of_publisher[publisher] = range(len(titles) + 1, len(titles) + 1 + count)
+        titles.update(dict.fromkeys(of_publisher[publisher], publisher))
+    bought = {LUMBUNG, *scramble(publisher for publisher in of_publisher if publisher != LUMBUNG)[:29]}
+    both = {421, *(title for publisher in sorted(bought) for title in scramble(t for t in of_publisher[publisher] if t != 421)[:49 if publisher == LUMBUNG else 50])}
+    for title in titles:
+        for origin in ('titipan', 'internal')[:1 + (title in both)]:
+            labels[len(labels) + 1] = (title, origin)
+    publisher_of = {label: titles[title] for label, (title, _) in labels.items()}
+    lumbung = [label for label, (_, origin) in labels.items() if origin == 'titipan' and publisher_of[label] == LUMBUNG]
+    others = [label for label, (_, origin) in labels.items() if origin == 'titipan' and publisher_of[label] != LUMBUNG]
+    owned = [label for label, (_, origin) in labels.items() if origin == 'internal']
+    accepted = {}
+    for group, total in ((lumbung, 41955), (others, 273045), (owned, 35000)):
+        accepted.update(zip(group, share(total, [6 + 18 * chance() for _ in group])))
+
+    # Keempat penyebab. Setiap judul paling banyak terkena satu, sehingga uang setiap penyebab bisa dihitung terpisah.
+    causes = {cause: {} for cause in OTHER_CAUSES}  # penyebab: {label: eksemplar}
+    free = {}
+    for label in scramble([*lumbung, *others]):
+        if labels[label][0] not in both and labels[label][0] not in NAMED and accepted[label] >= 16:
+            free.setdefault(publisher_of[label], []).append(label)
+
+    def spread(cause, copies, pool):
+        sizes = cycle(PIECES[cause])
+        while copies:
+            piece = min(copies, next(sizes))
+            causes[cause][pool.pop()] = piece
+            copies -= piece
+
+    affected = scramble(publisher for publisher in of_publisher if publisher != LUMBUNG)[:37]
+    for cause, (copies, places) in OTHER_CAUSES.items():
+        spread(cause, LUMBUNG_CAUSES[cause], free[LUMBUNG])
+        for place, part in zip(places, share(copies, [0.6 + 0.8 * chance() for _ in places])):
+            spread(cause, part, free[affected[place]])
+    spread('late', 20, scramble(label for label in owned if labels[label][0] != 421 and accepted[label] >= 16))
+    late, lost, extra, short = (causes[cause] for cause in ('late', 'lost', 'extra', 'short'))
+    involved = {label for found in causes.values() for label in found}
+
+    # Rusak dan contoh baca; Lumbung Huruf tidak punya buku rusak, karena laporannya hanya membayar yang terjual
+    shelf = [label for label in scramble(others) if label not in involved and accepted[label] >= 12]
+    damaged = dict(zip(shelf, [1, 2, 1, 1, 2] * 50))
+    samples = dict.fromkeys(shelf[200:1040] + [label for label in lumbung if label not in involved][20:80], 1)
+
+    # Penjualan per label
+    kopi = next(label for label in lumbung if labels[label][0] == 428)  # harganya bukan kelipatan Rp2.500, jadi tidak pernah terjual
+    unsold = {kopi, *shelf[1100:2600], *[label for label in scramble(owned) if label not in involved][:150]}
+    sold = {label: late.get(label, 0) + extra.get(label, 0) for label in labels}
+    for group, total in ((lumbung, 13500), (others, 87750), (owned, 11250)):
+        weights = [0 if label in unsold else accepted[label] * (0.05 + chance() ** 1.5) for label in group]
+        more = share(total - sum(sold[label] for label in group), weights, [max(0, accepted[label] - sold[label] - 7) for label in group])
+        for label, count in zip(group, more):
+            sold[label] += count
+
+    # Harga label: dulu kelompok setiap penyebab, lalu sisa Lumbung Huruf, lalu sisanya
+    prices = {title: 30000 + 2500 * int(68 * min(chance(), chance())) for title in titles}
+    prices.update({title: price for title, (_, price) in NAMED.items()})
+    copies = dict.fromkeys(titles, 0)
+    for label, count in sold.items():
+        copies[labels[label][0]] += count
+    settled = set(NAMED)
+    for found in (late, lost, extra, short):
+        for group in (lumbung, others, owned):
+            count = {labels[label][0]: found[label] for label in group if label in found}
+            if found is extra:  # diskon 30% baru habis dibagi Rp500 jika harganya kelipatan Rp5.000
+                prices.update({title: prices[title] // 5000 * 5000 for title in count})
+            settle(prices, count, count, AVERAGE * sum(count.values()), 5000 if found is extra else 2500)
+            settled.update(count)
+    mine = {labels[label][0]: sold[label] for label in lumbung}  # tanpa yang internal
+    settle(prices, mine, [title for title in mine if mine[title] and title not in settled],
+           AVERAGE * 13500 - sum(prices[title] * mine[title] for title in mine if title in settled))
+    settled.update(mine)
+    extra_money = sum(prices[labels[label][0]] // 10 * count for label, count in extra.items())
+    settle(prices, copies, scramble(title for title in titles if copies[title] and title not in settled),
+           (CRISIS_PAID + extra_money) * 5 // 4 - sum(prices[title] * copies[title] for title in settled))
+
+    # Kiriman: satu untuk Stok Internal setiap penerbitnya, lalu dua titipan per penerbit dan enam dari Lumbung Huruf
+    deliveries = []  # (tanggal, penerbit, {label: [dikirim, diterima baik]})
+    internal_days, consigned_days = workdays(date(2105, 5, 4), date(2105, 5, 22)), workdays(date(2105, 5, 25), date(2105, 7, 8))
+    for publisher in sorted(bought):
+        deliveries.append((internal_days[int(len(internal_days) * chance())], publisher,
+                           {label: [accepted[label]] * 2 for label in owned if publisher_of[label] == publisher}))
+    twice = set([label for label in scramble([*lumbung, *others]) if label not in short and accepted[label] >= 6][:1500])
+    consigned = {publisher: [] for publisher in of_publisher}
+    for label in scramble([*lumbung, *others]):
+        consigned[publisher_of[label]].append(label)
+    for publisher in of_publisher:
+        pool = consigned[publisher]
+        trips = 6 if publisher == LUMBUNG else 2
+        loads = [{} for _ in range(trips)]
+        for index, label in enumerate(pool):
+            later = accepted[label] // 3 if label in twice else 0
+            good = accepted[label] - later
+            loads[index % trips][label] = [good + short.get(label, 0), good]
+            if later:
+                loads[(index + 1) % trips][label] = [later, later]
+        deliveries += [(consigned_days[int((trip + chance()) / trips * len(consigned_days))], publisher, load) for trip, load in enumerate(loads)]
+    deliveries.sort(key=lambda delivery: delivery[:2])
+
+    # Transaksi. Yang offline: 36 dari setiap laptop, 108 transaksi dengan 270 eksemplar.
+    sizes = [1, 1, 2, 3, 3, 2, 1, 4, 5, 3]  # rata-rata 2,5 eksemplar
+    offline_sizes = scramble(sizes * 10 + [1, 2, 3, 4, 2, 3, 1, 4])
+    payments = []  # (waktu, laptop, jumlah eksemplar, status, offline)
+    for laptop in OFFLINE:
+        payments += [(OFFLINE_FROM + timedelta(seconds=int(14400 * chance())), laptop, offline_sizes.pop(), 'selesai', True) for _ in range(36)]
+    online = [(day, size, 'selesai') for day, size in zip([day for day, count in enumerate(DAILY) for _ in range(count - 108 * (day == 9))],
+                                                          scramble(sizes * 4489 + [2, 3]))]
+    online += [(int(10 * chance()), size, 'batal') for size in [1, 2, 3, 2] * 75]
+    connected = [laptop for laptop in range(1, 51) if laptop not in OFFLINE]
+    for day, size, status in online:
+        moment = OPENING + timedelta(days=day, seconds=int(39600 * chance()))
+        laptops = connected if moment >= OFFLINE_FROM else range(1, 51)
+        payments.append((moment, laptops[int(len(laptops) * chance())], size, status, False))
+    payments.sort()
+
+    # Isi setiap transaksi. Label berpotongan tambahan hanya terjual dengan potongan itu di dua hari terakhir.
+    first_extra = OPENING + timedelta(days=EXTRA_DAYS, hours=-1)
+    later_slots = sum(size for moment, _, size, status, offline in payments if moment >= first_extra and status == 'selesai' and not offline)
+    ordinary = scramble(label for label, count in sold.items() if label not in extra for _ in range(count - late.get(label, 0)))
+    discounted = [label for label, count in extra.items() for _ in range(count)]
+    split = later_slots - len(discounted)
+    baskets = {
+        'offline': scramble(label for label, count in late.items() for _ in range(count)),
+        'later': scramble(discounted + ordinary[:split]),
+        'earlier': scramble(ordinary[split:] + [label for label in extra for _ in range(sold[label] - extra[label])]),
+        'batal': [label for label in scramble(labels) if label not in extra and label != kopi][:600],
+    }
+    sequence, switched_on, payment_rows, lines = {}, dict(OFFLINE), [], {}
+    for moment, laptop, size, status, offline in payments:
+        sequence[laptop] = sequence.get(laptop, 0) + 1
+        number = laptop * 100000 + sequence[laptop]
+        if offline:
+            switched_on[laptop] += timedelta(seconds=1 + int(2 * chance()))
+            received = switched_on[laptop]
+        else:
+            received = moment + timedelta(seconds=int(2 * chance()) if chance() < 0.95 else 5 + int(70 * chance()))
+        cancelled = str(moment + timedelta(seconds=120 + int(1200 * chance()))) if status == 'batal' else None
+        payment_rows.append((number, f'K{laptop:02}', str(moment), str(received), 'Tunai' if chance() < 0.45 else 'QRIS', status, cancelled))
+        basket = baskets['offline' if offline else status if status == 'batal' else 'later' if moment >= first_extra else 'earlier']
+        for _ in range(size):
+            label = basket.pop()
+            title, origin = labels[label]
+            discount = prices[title] * (3 if label in extra and moment >= first_extra else 2) // 10
+            # diskon_disetujui memakai nilai awalnya, yaitu sama dengan diskon
+            approved = (discount, COMMISSION) if origin == 'titipan' else (None, None)
+            lines.setdefault(number, []).append((label, prices[title], discount, *approved))
+    sale_rows = []  # nomor baris mengikuti urutan diterima server
+    for number, *_ in sorted(payment_rows, key=lambda row: (row[3], row[0])):
+        sale_rows += [(len(sale_rows) + index, number, *line) for index, line in enumerate(lines[number], 1)]
+
+    # Hitung fisik, lalu laporan dari yang sudah diterima server saat laporan dibuat
+    counted = {label: (accepted[label] - sold[label] - lost.get(label, 0) - damaged.get(label, 0) - samples.get(label, 0),
+                       damaged.get(label, 0), samples.get(label, 0)) for label in labels}
+    known = {label: [0, 0] for label in labels}  # terjual, hak penerbit
+    finished = {number: received < str(REPORTED) for number, _, _, received, _, status, _ in payment_rows if status == 'selesai'}
+    drawer = {}  # (tanggal, kasir): [tunai, qris]
+    cashier_day = {number: (moment[:10], cashier, method == 'QRIS') for number, cashier, moment, _, method, _, _ in payment_rows}
+    for _, number, label, price, discount, approved, commission in sale_rows:
+        if number not in finished:
+            continue
+        day, cashier, qris = cashier_day[number]
+        drawer.setdefault((day, cashier), [0, 0])[qris] += price - discount
+        if finished[number] and approved is not None:
+            known[label][0] += 1
+            known[label][1] += (price - approved) * (100 - commission) // 100
+    names = {publisher: 'Lumbung Huruf' if publisher == LUMBUNG else f'Penerbit {publisher:03}' for publisher in of_publisher}
+    order = scramble(of_publisher)
+    details = {publisher: [] for publisher in of_publisher}
+    for label in sorted([*lumbung, *others]):
+        good, broken, sample = counted[label]
+        copies_sold, rights = known[label]
+        rights += broken * (prices[labels[label][0]] * 4 // 5) * (100 - COMMISSION) // 100
+        details[publisher_of[label]].append((label, copies_sold, broken, sample, good, accepted[label] - copies_sold - broken - sample - good, rights))
+    silent = set(scramble(publisher for publisher in of_publisher if publisher != LUMBUNG)[:30])  # tidak menjawab sampai 14 hari
+    answer_days = workdays(date(2105, 7, 27), date(2105, 8, 7))
+    report_rows, history = [], []
+    for number, publisher in enumerate(order, 1):
+        made = REPORTED + timedelta(minutes=3 * number)
+        sent = made + timedelta(minutes=60 + int(60 * chance()))
+        answered = datetime(2105, 8, 7, 10, 20) if publisher == LUMBUNG else datetime(2105, 8, 10) if publisher in silent else \
+            datetime.combine(answer_days[int(len(answer_days) * chance())], datetime.min.time()) + timedelta(minutes=540 + int(420 * chance()))
+        paid = answered.replace(hour=14, minute=0) + timedelta(days=3)
+        while paid.weekday() > 4:
+            paid += timedelta(days=1)
+        status = 'disanggah' if publisher == LUMBUNG else 'dibayar' if paid < datetime(2105, 8, 10) else 'disetujui'
+        money = f'{sum(line[-1] for line in details[publisher]):,}'.replace(',', '.')
+        history += [(number, str(made), None, 'draf', 'Yusuf', 'Versi 1'),
+                    (number, str(sent), 'draf', 'terkirim', 'Yusuf', f'Diperiksa Wulan, Rp{money}'),
+                    (number, str(answered), 'terkirim', 'disanggah' if publisher == LUMBUNG else 'disetujui', 'Sistem' if publisher in silent else names[publisher],
+                     'Menurut catatannya 13.590 eksemplar harus dibayar; laporan menulis 13.410' if publisher == LUMBUNG
+                     else '14 hari tanpa sanggahan' if publisher in silent else 'Email persetujuan disimpan')]
+        if status == 'dibayar':
+            history.append((number, str(paid), 'disetujui', 'dibayar', 'Yusuf', 'Bukti transfer disimpan'))
+        report_rows.append((number, publisher, 1, status, str(made), str(sent.date()), None if publisher == LUMBUNG else str(answered.date()),
+                            str(paid.date()) if status == 'dibayar' else None))
+
+    connection.executescript(CRISIS_TABLES)
+    approval_days = workdays(date(2105, 6, 1), date(2105, 6, 19))
+    waiting = f'Menunggu data 3 perangkat: laptop {", ".join(map(str, OFFLINE))}'
+    for table, rows in {
+        'penerbit': [(publisher, name, COMMISSION) for publisher, name in names.items()],
+        'judul': [(title, publisher, f'99900000{title:05}', NAMED.get(title, (f'Judul {title:05}',))[0], prices[title]) for title, publisher in titles.items()],
+        'label': [(label, *pair) for label, pair in labels.items()],
+        'kiriman': [(number, publisher, str(day)) for number, (day, publisher, _) in enumerate(deliveries, 1)],
+        'kiriman_rinci': [(number, label, *load[label]) for number, (_, _, load) in enumerate(deliveries, 1) for label in sorted(load)],
+        'hitung_fisik': [(label, *counts) for label, counts in counted.items()],
+        'transaksi': sorted(payment_rows),
+        'penjualan': sale_rows,
+        'laporan': report_rows,
+        'laporan_rinci': [(number, *line) for number, publisher in enumerate(order, 1) for line in details[publisher]],
+        'laporan_riwayat': history,
+        'persetujuan_diskon': [(publisher, publisher, 20, '2105-07-10', '2105-07-19', str(approval_days[int(len(approval_days) * chance())])) for publisher in of_publisher],
+        'catatan_penerbit': [(labels[label][0], accepted[label] + short.get(label, 0), sum(counted[label])) for label in lumbung],
+        'tutup_kas': [(cashier, day, *money, waiting if day == '2105-07-19' and int(cashier[1:]) in OFFLINE else None)
+                      for (day, cashier), money in sorted(drawer.items())],
+    }.items():
+        connection.executemany(f'INSERT INTO {table} VALUES ({", ".join("?" * len(rows[0]))})', rows)
+
+
 # --- Menulis file -----------------------------------------------------------
 
 BUILDERS = {  # file data: pembuat tabelnya
     'rak-keliling/data/03-tabel-dan-sql-dasar.sqlite': build_basic,
     'rak-keliling/data/16-sql-untuk-mencocokkan-stok.sqlite': build_stock,
+    'rak-keliling/data/22-menelusuri-selisih-dengan-sql.sqlite': build_crisis,
 }
 
 

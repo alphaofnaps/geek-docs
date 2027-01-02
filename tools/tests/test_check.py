@@ -642,6 +642,16 @@ class DataFiles(MiniSite):
         (self.site / self.DATA_FILE).unlink()
         self.fails(self.DATA_FILE, 'belum ada')
 
+    def test_file_published_before_its_lesson(self):
+        """Pelajaran 6 belum ditulis, tetapi file datanya sudah terbit, jadi isinya tetap diperiksa."""
+        path = self.site / 'sudut-dapur/data/06-grpc.sqlite'
+        for values, check in (('(1)', self.passes), ('(1), (2)', lambda: self.fails('sudut-dapur/data/06-grpc.sqlite', 'tabel pesan berisi 2 baris, seharusnya 1'))):
+            path.unlink(missing_ok=True)
+            connection = sqlite3.connect(path)
+            connection.executescript(f'CREATE TABLE pesan (id INTEGER); INSERT INTO pesan VALUES {values};')
+            connection.close()
+            check()
+
     def test_file_unknown_to_syllabus(self):
         self.write('sudut-dapur/data/99-lama.sqlite', '')
         self.fails('sudut-dapur/data/99-lama.sqlite', 'tidak ada di silabus')
@@ -692,6 +702,16 @@ class DataBuilder(unittest.TestCase):
         self.assertEqual(code, 1, output)
         self.assertIn('menghasilkan 856800000, seharusnya 857000000', output)
         self.assertNotIn('16-sql-untuk-mencocokkan-stok.sqlite', files)
+
+    def test_crisis_file_with_wrong_total_is_not_written(self):
+        syllabus = (ROOT / 'tools/syllabus.json').read_text(encoding='utf-8')
+        self.assertIn('29155000', syllabus)
+        changed = self.folder / 'silabus.json'
+        changed.write_text(syllabus.replace('29155000', '29155001'), encoding='utf-8')
+        code, output, files = self.build('situs', '--silabus', changed)
+        self.assertEqual(code, 1, output)
+        self.assertIn('menghasilkan 29155000, seharusnya 29155001', output)
+        self.assertNotIn('22-menelusuri-selisih-dengan-sql.sqlite', files)
 
 
 class StockFile(unittest.TestCase):
@@ -751,6 +771,175 @@ class StockFile(unittest.TestCase):
         self.assertGreater(self.rows('SELECT COUNT(*) FROM label WHERE id NOT IN (SELECT label_id FROM penjualan)')[0][0], 100)
         unsold = {label for label, in self.rows("SELECT id FROM label WHERE id NOT IN (SELECT label_id FROM penjualan)")}
         self.assertTrue(unsold & set(self.differences()), 'tanpa label selisih yang tidak terjual, lupa COALESCE tidak terlihat')
+
+
+class CrisisFile(unittest.TestCase):
+    """File Krisis yang terbit: pameran Jakarta 10-19 Juli 2105, dengan jejak keempat penyebabnya saja."""
+    @classmethod
+    def setUpClass(cls):
+        path = ROOT / 'docs/rak-keliling/data/22-menelusuri-selisih-dengan-sql.sqlite'
+        if not path.exists():
+            raise AssertionError('file Krisis belum ada; jalankan just data')
+        connection = sqlite3.connect(f'{path.as_uri()}?mode=ro', uri=True)
+        cls.addClassCleanup(connection.close)
+        cls.rows = staticmethod(lambda query: connection.execute(query).fetchall())
+        cls.publishers = dict(cls.rows('SELECT id, nama FROM penerbit'))
+        cls.lumbung = next(number for number, name in cls.publishers.items() if name == 'Lumbung Huruf')
+        titles = {title: (publisher, price) for title, publisher, price in cls.rows('SELECT id, penerbit_id, harga_label FROM judul')}
+        cls.labels = {label: (title, origin, *titles[title]) for label, title, origin in cls.rows('SELECT id, judul_id, asal_stok FROM label')}
+
+    def findings(self):
+        """{penyebab: {label: [buku, hak penerbit]}}, dihitung tanpa join supaya tidak meniru query di silabus."""
+        causes = {cause: {} for cause in ('terlambat', 'hilang', 'diskon', 'kurang')}
+
+        def add(cause, label, copies, money):
+            total = causes[cause].setdefault(label, [0, 0])
+            total[0] += copies
+            total[1] += money
+
+        missing = {label: -good - damaged - sample for label, good, damaged, sample in self.rows('SELECT * FROM hitung_fisik')}
+        for label, sent, accepted in self.rows('SELECT label_id, dikirim, diterima_baik FROM kiriman_rinci'):
+            missing[label] += accepted
+            if sent != accepted:
+                add('kurang', label, sent - accepted, 0)
+        received = {number: moment for number, moment in self.rows("SELECT id, waktu_diterima FROM transaksi WHERE status = 'selesai'")}
+        for payment, label, price, approved in self.rows('SELECT transaksi_id, label_id, harga_label, diskon_disetujui FROM penjualan'):
+            if payment not in received:
+                continue
+            missing[label] -= 1
+            if received[payment] > '2105-07-27':
+                add('terlambat', label, 1, price * 56 // 100)
+            if approved is not None and approved != price // 5:
+                add('diskon', label, 1, (approved - price // 5) * 7 // 10)
+        for label, copies in missing.items():
+            if copies:
+                add('hilang', label, copies, copies * self.labels[label][3] * 56 // 100)
+        return causes
+
+    def test_four_causes_add_up_to_the_story(self):
+        lumbung, others, owned = {}, {}, {}
+        money, told = set(), set()
+        for cause, found in self.findings().items():
+            groups = {'lumbung': [], 'others': [], 'owned': []}
+            publishers = set()
+            for label, (copies, rights) in found.items():
+                _, origin, publisher, _ = self.labels[label]
+                group = 'owned' if origin == 'internal' else 'lumbung' if publisher == self.lumbung else 'others'
+                groups[group].append((copies, rights))
+                if group == 'others':
+                    publishers.add(publisher)
+            lumbung[cause], others[cause], owned[cause] = (tuple(map(sum, zip(*groups[name]))) or (0, 0) for name in groups)
+            others[cause] = (len(publishers), *others[cause])
+            (told if cause == 'kurang' else money).update(publishers)
+        self.assertEqual(lumbung, {'terlambat': (90, 4284000), 'hilang': (45, 2142000), 'diskon': (600, 3570000), 'kurang': (45, 0)})
+        self.assertEqual(others, {'terlambat': (14, 160, 7616000), 'hilang': (18, 130, 6188000), 'diskon': (12, 900, 5355000), 'kurang': (11, 120, 0)})
+        self.assertEqual((owned['terlambat'][0], owned['hilang'], owned['diskon'], owned['kurang']), (20, (0, 0), (0, 0), (0, 0)))
+        self.assertEqual((len(money), len(told - money), 149 - len(money | told)), (31, 6, 112))
+
+    def test_reports_say_what_was_known_when_they_were_made(self):
+        """Baris laporan mengikuti LP-01: yang hilang dan terlambat hanya terlihat sebagai belum terjelaskan."""
+        made = {number: (publisher, moment) for number, publisher, moment in self.rows('SELECT id, penerbit_id, waktu_dibuat FROM laporan')}
+        known = {publisher: moment for publisher, moment in made.values()}
+        expected = {label: [0, damaged, sample, good, -good - damaged - sample, damaged * self.labels[label][3] * 56 // 100]
+                    for label, good, damaged, sample in self.rows('SELECT * FROM hitung_fisik') if self.labels[label][1] == 'titipan'}
+        for label, accepted in self.rows('SELECT label_id, diterima_baik FROM kiriman_rinci'):
+            if label in expected:
+                expected[label][4] += accepted
+        received = dict(self.rows("SELECT id, waktu_diterima FROM transaksi WHERE status = 'selesai'"))
+        for payment, label, price, approved in self.rows('SELECT transaksi_id, label_id, harga_label, diskon_disetujui FROM penjualan'):
+            if label in expected and payment in received and received[payment] < known[self.labels[label][2]]:
+                expected[label][0] += 1
+                expected[label][4] -= 1
+                expected[label][5] += (price - approved) * 7 // 10
+        lines = self.rows('SELECT laporan_id, label_id, terjual, rusak, contoh_baca, sisa, belum_terjelaskan, hak_penerbit FROM laporan_rinci')
+        self.assertEqual({label: list(line) for _, label, *line in lines}, expected)
+        self.assertTrue(all(made[report][0] == self.labels[label][2] for report, label, *_ in lines))
+        mine = [line for _, label, *line in lines if self.labels[label][2] == self.lumbung]
+        sold, damaged, samples, left, unexplained, rights = map(sum, zip(*mine))
+        self.assertEqual((sold, damaged, samples + left, unexplained, rights), (13410, 0, 28410, 135, 634746000))
+
+    def test_notes_of_bu_marlina(self):
+        """Catatannya memakai jumlah di surat kiriman dan buku yang kembali, sehingga 180 lebih banyak dari laporan."""
+        notes = {title: (sent, back) for title, sent, back in self.rows('SELECT judul_id, dikirim, kembali FROM catatan_penerbit')}
+        mine = {label: title for label, (title, origin, publisher, _) in self.labels.items() if origin == 'titipan' and publisher == self.lumbung}
+        sent, back = dict.fromkeys(mine.values(), 0), {}
+        for label, copies in self.rows('SELECT label_id, dikirim FROM kiriman_rinci'):
+            if label in mine:
+                sent[mine[label]] += copies
+        for label, good, damaged, sample in self.rows('SELECT * FROM hitung_fisik'):
+            if label in mine:
+                back[mine[label]] = good + damaged + sample
+        self.assertEqual(notes, {title: (sent[title], back[title]) for title in sent})
+        prices = {title: price for title, _, _, price in self.labels.values()}
+        self.assertEqual(sum(sent for sent, _ in notes.values()), 42000)
+        self.assertEqual(sum(sent - back for sent, back in notes.values()), 13410 + 180)
+        self.assertEqual(sum((sent - back) * prices[title] * 56 // 100 for title, (sent, back) in notes.items()), 646884000)
+
+    def test_offline_sales_arrive_after_the_reports(self):
+        """Tiga laptop menjual 4 jam terakhir tanpa internet, dan baru dinyalakan pada hari ke-9 sesudah tutup."""
+        late = self.rows("SELECT id / 100000, kasir, COUNT(*), MIN(waktu), MAX(waktu), MIN(waktu_diterima), MAX(waktu_diterima), SUM(status <> 'selesai') "
+                         "FROM transaksi WHERE waktu_diterima >= '2105-07-20' GROUP BY kasir")
+        self.assertEqual([(kasir, count, cancelled) for _, kasir, count, *_, cancelled in late],
+                         [(f'K{laptop:02}', 36, 0) for laptop, *_ in late])
+        self.assertEqual(len(late), 3)
+        for laptop, _, _, first, last, received, received_last, _ in late:
+            self.assertTrue('2105-07-19 17:00:00' <= first < last < '2105-07-19 21:00:00', (first, last))
+            self.assertTrue('2105-07-28 08:00:00' <= received < received_last < '2105-07-28 12:00:00', (received, received_last))
+            self.assertEqual(self.rows(f"SELECT COUNT(*) FROM transaksi WHERE id / 100000 = {laptop} AND waktu >= '2105-07-19 17:00:00'"), [(36,)])
+        self.assertEqual(self.rows("SELECT COUNT(*) FROM transaksi WHERE waktu_diterima < waktu OR (waktu_diterima < '2105-07-20' "
+                                   "AND julianday(waktu_diterima) - julianday(waktu) > 2 / 1440.0)"), [(0,)])
+
+    def test_cash_was_complete_from_the_start(self):
+        """Tutup kas memuat uang penjualan offline, dan hanya ketiga laptop itu yang diberi catatan."""
+        counted = {}
+        payments = {number: (cashier, moment[:10], method == 'QRIS') for number, cashier, moment, method
+                    in self.rows("SELECT id, kasir, waktu, cara_bayar FROM transaksi WHERE status = 'selesai'")}
+        for payment, price, discount in self.rows('SELECT transaksi_id, harga_label, diskon FROM penjualan'):
+            if payment in payments:
+                cashier, day, qris = payments[payment]
+                counted.setdefault((cashier, day), [0, 0])[qris] += price - discount
+        self.assertEqual({(cashier, day): [cash, qris] for cashier, day, cash, qris in self.rows('SELECT kasir, tanggal, tunai, qris FROM tutup_kas')}, counted)
+        late = self.rows("SELECT DISTINCT kasir, date(waktu) FROM transaksi WHERE waktu_diterima >= '2105-07-20' ORDER BY kasir")
+        self.assertEqual(self.rows("SELECT kasir, tanggal FROM tutup_kas WHERE catatan LIKE 'Menunggu data 3 perangkat%' ORDER BY kasir"), late)
+        self.assertEqual(self.rows('SELECT COUNT(catatan) FROM tutup_kas'), [(3,)])
+
+    def test_report_calendar_follows_st01(self):
+        """Laporan hari ke-7; sanggahan sampai 9 Agustus; dibayar paling lambat 7 hari; hanya Lumbung Huruf menyanggah."""
+        self.assertEqual(self.rows("SELECT DISTINCT versi, date(waktu_dibuat), tanggal_diterima FROM laporan"), [(1, '2105-07-26', '2105-07-26')])
+        self.assertEqual(self.rows("SELECT penerbit_id FROM laporan WHERE status NOT IN ('disetujui', 'dibayar')"), [(self.lumbung,)])
+        self.assertEqual(self.rows("""SELECT COUNT(*) FROM laporan WHERE (status = 'disanggah') <> (tanggal_disetujui IS NULL) OR (status = 'dibayar') <> (tanggal_dibayar IS NOT NULL)
+            OR tanggal_disetujui NOT BETWEEN '2105-07-27' AND '2105-08-10' OR julianday(tanggal_dibayar) - julianday(tanggal_disetujui) NOT BETWEEN 0 AND 7
+            OR strftime('%w', tanggal_dibayar) IN ('0', '6')"""), [(0,)])
+        steps = {}
+        for report, moment, before, after, actor in self.rows('SELECT laporan_id, waktu, dari, ke, oleh FROM laporan_riwayat ORDER BY laporan_id, waktu'):
+            steps.setdefault(report, []).append((moment, before, after, actor))
+        for report, publisher, status, made, received, agreed, paid in self.rows(
+                'SELECT id, penerbit_id, status, waktu_dibuat, tanggal_diterima, tanggal_disetujui, tanggal_dibayar FROM laporan'):
+            name, history = self.publishers[publisher], steps[report]
+            answer = 'disanggah' if status == 'disanggah' else 'disetujui'
+            path = [(None, 'draf'), ('draf', 'terkirim'), ('terkirim', answer), ('disetujui', 'dibayar')][:4 if status == 'dibayar' else 3]
+            self.assertEqual([step[1:3] for step in history], path)
+            self.assertEqual(history[0][0], made)
+            self.assertEqual([step[0][:10] for step in history[1:]], [received, agreed or history[2][0][:10], paid][:len(path) - 1])
+            self.assertEqual([step[3] for step in history], ['Yusuf', 'Yusuf', 'Sistem' if agreed == '2105-08-10' else name, 'Yusuf'][:len(path)])
+
+    def test_sales_follow_the_rules(self):
+        """Potongan 20%, atau 30% di dua hari terakhir; nilai awal diskon_disetujui selalu sama dengan diskon."""
+        self.assertEqual(self.rows("""SELECT COUNT(*) FROM penjualan p JOIN label l ON l.id = p.label_id JOIN judul j ON j.id = l.judul_id
+            WHERE p.harga_label <> j.harga_label OR p.harga_label % 2500 <> 0 OR p.harga_label NOT BETWEEN 30000 AND 200000 OR (p.harga_label - p.diskon) % 500 <> 0
+            OR p.diskon * 10 NOT IN (p.harga_label * 2, p.harga_label * 3) OR p.diskon_disetujui IS NOT CASE asal_stok WHEN 'titipan' THEN p.diskon END
+            OR p.komisi_persen IS NOT CASE asal_stok WHEN 'titipan' THEN 30 END"""), [(0,)])
+        extra = self.rows("""SELECT p.label_id, date(MIN(waktu)) FROM penjualan p JOIN transaksi t ON t.id = p.transaksi_id WHERE p.diskon * 5 > p.harga_label GROUP BY p.label_id""")
+        self.assertEqual({day for _, day in extra} - {'2105-07-18', '2105-07-19'}, set())
+        labels = ', '.join(str(label) for label, _ in extra)
+        self.assertEqual(self.rows(f"""SELECT COUNT(*) FROM penjualan p JOIN transaksi t ON t.id = p.transaksi_id
+            WHERE p.label_id IN ({labels}) AND p.diskon * 5 = p.harga_label AND waktu >= '2105-07-18'"""), [(0,)])
+        self.assertEqual(self.rows('SELECT COUNT(DISTINCT penerbit_id), MIN(persen), MAX(persen), MIN(mulai), MAX(sampai) FROM persetujuan_diskon'),
+                         [(150, 20, 20, '2105-07-10', '2105-07-19')])
+        self.assertEqual(self.rows("""SELECT COUNT(*) FROM transaksi WHERE (status = 'batal') <> (waktu_batal IS NOT NULL) OR date(waktu_batal) <> date(waktu)
+            OR waktu_batal <= waktu OR status NOT IN ('selesai', 'batal') OR cara_bayar NOT IN ('Tunai', 'QRIS') OR time(waktu) NOT BETWEEN '10:00:00' AND '20:59:59'
+            OR kasir <> printf('K%02d', id / 100000) OR id % 100000 = 0"""), [(0,)])
+        self.assertEqual(self.rows('SELECT COUNT(DISTINCT date(waktu)), COUNT(DISTINCT kasir) FROM transaksi'), [(10, 50)])
 
 
 class SharedAssets(MiniSite):
