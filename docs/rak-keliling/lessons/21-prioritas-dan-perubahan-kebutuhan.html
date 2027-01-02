@@ -165,7 +165,7 @@
 <tr><th>Yang dikerjakan</th><th>Menunggu</th></tr>
 <tr><td>1. Komisi 25%</td><td>Tambahan perjanjian yang ditandatangani setiap penerbit</td></tr>
 <tr><td>3. Form pindah kota</td><td>Nomor 2, karena isi form mengikuti suratnya</td></tr>
-<tr><td>6. Stok setiap kota di layar</td><td>Nomor 3. Tanpa catatan pindah, angkanya pasti keliru.</td></tr>
+<tr><td>6. Stok setiap kota di layar</td><td>Nomor 3, serta kota di catatan kiriman dan hitung fisik. Tanpa catatan pindah, angkanya pasti keliru.</td></tr>
 <tr><td>7. Halaman laporan penerbit</td><td>API-01, karena datanya diambil dari sana</td></tr>
 </table></div>
 <p>Perhatikan nomor 1. Yang ditunggu bukan pekerjaan Raka, melainkan tanda tangan empat orang di luar perusahaan. Ketergantungan seperti itu paling sering terlambat, jadi mulai paling awal.</p>
@@ -370,7 +370,7 @@
 <tr><th>Tempat</th><th>Hasil</th></tr>
 <tr><td><b>1. Aturan</b></td><td>PJ-01 pasal 12 dan BR-31 tidak berubah.<br><b>Baru:</b> BR-44 dan BR-45, serta istilah "pindah kota" di GL-01.</td></tr>
 <tr><td><b>2. Layar</b></td><td><b>Baru:</b> UC-07 Catat pindah kota, dengan layar L6.<br><b>Diubah:</b> hak akses tim gudang di NF-01. Layar kasir L1 tidak berubah, karena labelnya sama.</td></tr>
-<tr><td><b>3. Data</b></td><td><b>Baru:</b> tabel <code>pindah</code> dan <code>pindah_rinci</code>, MD-01 versi 1.4. <code>kiriman</code> tidak dipakai, supaya jumlah diterima baik tidak terhitung dua kali.</td></tr>
+<tr><td><b>3. Data</b></td><td><b>Baru:</b> tabel <code>pindah</code> dan <code>pindah_rinci</code>, MD-01 versi 1.4. <code>kiriman</code> tidak dipakai, supaya jumlah diterima baik tidak terhitung dua kali. Jumlah di <code>kiriman</code> dan <code>hitung_fisik</code> tetap gabungan ketiga kota.</td></tr>
 <tr><td><b>4. API</b></td><td>Tidak berubah. Di API-01, <code>kota</code> berarti tempat buku terjual. Di API-02, POS mengirim label yang sama.</td></tr>
 <tr><td><b>5. Uji</b></td><td><b>Baru:</b> skenario 5 sampai 9. <a href="16-sql-untuk-mencocokkan-stok.html">Rumus pencocokan stok</a> dijalankan lagi dengan data yang berisi pindah kota.</td></tr>
 </table></div>
@@ -395,7 +395,7 @@
 <div class="scroll"><table>
 <tr><th>No</th><th>Alasan</th><th>Gantinya</th><th>Dibahas lagi</th></tr>
 <tr><td>5</td><td>Hanya empat isian</td><td>Raka mengisi atas permintaan tertulis Yusuf</td><td>Jika komisi khusus dipakai lagi</td></tr>
-<tr><td>6</td><td>5 hari, dan menunggu nomor 3</td><td>Gudang ketiga kota saling menelepon pukul 09.00</td><td>Setelah pameran tutup</td></tr>
+<tr><td>6</td><td>5 hari. Menunggu nomor 3, serta kota di catatan kiriman dan hitung fisik</td><td>Gudang ketiga kota saling menelepon pukul 09.00</td><td>Setelah pameran tutup</td></tr>
 <tr><td>7</td><td>6 hari, seluruh waktu yang tersedia</td><td>File penjualan di hari ke-3 dan ke-6, 13 x 6 = 78 menit setiap kali kirim</td><td>Setelah pameran tutup</td></tr>
 <tr><td>8</td><td>Tidak ada penjualan yang terhenti tanpanya</td><td>Daftar judul kemarin dicetak setiap pagi</td><td>Tidak dijadwalkan</td></tr>
 </table></div>
@@ -428,7 +428,7 @@
 </table></div>
 
 <h3 id="d-md01">MD-01 versi 1.4, tabel <code>pindah</code> dan <code>pindah_rinci</code></h3>
-<p>Satu baris <code>pindah</code> berarti satu perjalanan. Satu baris <code>pindah_rinci</code> berarti satu label dalam perjalanan itu. Tabel lain tidak berubah.</p>
+<p>Satu baris <code>pindah</code> berarti satu perjalanan. Satu baris <code>pindah_rinci</code> berarti satu label dalam perjalanan itu. Tabel lain tidak berubah, jadi jumlah di <code>kiriman</code> dan <code>hitung_fisik</code> tetap gabungan ketiga kota. Stok per kota juga membutuhkan kota di kedua catatan itu.</p>
 <div class="scroll"><table>
 <tr><th>Kolom</th><th>Arti</th><th>Tipe</th><th>Wajib</th><th>Nilai awal</th></tr>
 <tr><td><code>pindah.id</code> <b>PK</b></td><td>Tanda pengenal perjalanan</td><td>INTEGER</td><td>Ya</td><td>Nomor berikutnya</td></tr>
