@@ -1,0 +1,756 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>23. Mencari akar masalah: dari "salah siapa" ke "apa yang membukanya"</title>
+<link rel="stylesheet" href="../../assets/site.css">
+<script src="../../assets/site.js"></script>
+</head>
+<body>
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Babak 4: Krisis · Pelajaran 23</div>
+<h1>Mencari akar masalah: dari "salah siapa" ke "apa yang membukanya"</h1>
+<p class="meta">Prasyarat: <a href="19-sequence-diagram.html">19. Sequence diagram</a>, <a href="22-menelusuri-selisih-dengan-sql.html">22. Menelusuri selisih dengan SQL</a></p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="kasus"><h2>Kasus</h2>
+<p>Rabu, 12 Agustus, pukul 09.00. Semua orang sudah membaca <a href="22-menelusuri-selisih-dengan-sql.html#d-ts01">TS-01</a>: apa yang terjadi pada 180 buku dan Rp12.138.000 yang berbeda antara catatan Bu Marlina dan laporan kalian. Rak Keliling masih harus membayar Rp9.996.000. Lalu Pak Hendra mengajukan satu pertanyaan, dan rapatnya berubah.</p>
+<ul class="talk">
+<li><b>Pak Hendra</b><span>Jadi ini salah siapa?</span></li>
+<li><b>Yusuf</b><span>Saya sudah menulis "Menunggu data 3 perangkat". Laptopnya yang baru dinyalakan sembilan hari sesudah tutup.</span></li>
+<li><b>Wulan</b><span>Tim saya tidak pernah diminta memeriksa laptop. Katanya penjualan masuk sendiri. Dan laporannya Yusuf yang membuat, bukan kasir.</span></li>
+</ul>
+<p>Setiap kalimat itu benar, tetapi tidak satu pun menjelaskan keempat temuannya. Jika rapat berhenti di sini, satu orang akan ditegur, angkanya ditambal, dan pameran berikutnya berjalan dengan cara yang sama.</p>
+<p>Ada tiga pertanyaan yang belum terjawab: mengapa semua ini bisa terjadi (T11), siapa yang memutuskan potongan tambahan 10% (T12), dan apakah laporan 149 penerbit lain juga terkena (T13). Kamu diminta membawa jawabannya hari Jumat.</p>
+</section>
+
+<section id="pilihan"><h2>Pilihan yang tersedia</h2>
+<p>Baris hijau adalah pilihan ideal untuk kasus ini.</p>
+<div class="scroll"><table>
+<tr><th>Pilihan</th><th>Alasan dipilih</th><th>Konsekuensi</th><th>Di kasus ini</th></tr>
+<tr><td><b>Mencari siapa yang salah</b></td><td>Cepat, dan terasa tegas</td><td>Orang mulai menutupi yang mereka tahu. Keadaan yang membuat kesalahannya mudah terjadi tetap ada.</td><td>Yusuf dan Wulan sudah mulai membela diri, padahal kamu membutuhkan keterangan keduanya</td></tr>
+<tr><td><b>Menambal angkanya</b></td><td>Penerbitnya puas hari itu juga</td><td>Sebabnya tetap ada, dan yang terkena tetapi tidak bertanya tidak pernah tahu</td><td>Rp9.996.000 dibayar. Penerbit lain tidak diperiksa, karena tidak ada yang menyanggah.</td></tr>
+<tr class="ideal"><td><b>Garis waktu dan 5 Whys berdasarkan bukti</b></td><td>Setiap sebab bisa ditunjuk asalnya, dan hasilnya berupa tindakan</td><td>Butuh beberapa hari, dan semua yang terlibat harus mau bercerita</td><td><b>Pilihan ideal</b>: data, diagram, dan keputusannya masih tersimpan, dan orangnya masih ada</td></tr>
+<tr><td><b>Audit dari luar</b></td><td>Orang luar tidak punya kepentingan di dalam tim</td><td>Mahal, lama, dan ia harus mempelajari semuanya dari awal</td><td>Layak dipertimbangkan jika ada dugaan kecurangan. Sejauh ini buktinya tidak menunjukkan itu.</td></tr>
+</table></div>
+<p>Untuk memilih, tanyakan: jika orangnya diganti besok, apakah hal yang sama masih bisa terjadi? Jika ya, yang perlu dicari bukan orangnya.</p>
+</section>
+
+<section id="coba"><h2>Coba yang termurah dulu</h2>
+<p>Rabu itu juga kamu meminta waktu 15 menit dan satu lembar kertas. Aturannya satu: tulis hanya yang terjadi, kapan, dan dari mana kalian tahu. Kalian mulai dari satu temuan saja, yaitu 90 buku yang masuk terlambat.</p>
+<div class="scroll"><table>
+<tr><th>Waktu</th><th>Yang terjadi</th><th>Dari mana kalian tahu</th></tr>
+<tr><td>19 Juli, mulai 17.01</td><td>Laptop 12, 27, dan 41 mencatat penjualan, tetapi server belum menerimanya</td><td><code>waktu</code> dan <code>waktu_diterima</code></td></tr>
+<tr><td>19 Juli, malam</td><td>Uang di ketiga meja dihitung, lalu laptopnya dikemas</td><td>Tutup kas; keterangan Wulan</td></tr>
+<tr><td>20 Juli, pagi</td><td>Yusuf memasukkan tutup kas, dan menulis "Menunggu data 3 perangkat"</td><td>Kolom <code>catatan</code>; keterangan Yusuf</td></tr>
+<tr><td>26 Juli</td><td>150 laporan dibuat dan dikirim</td><td><code>laporan_riwayat</code></td></tr>
+<tr><td>28 Juli, 09.12</td><td>Laptop pertama dinyalakan di gudang, dan datanya mulai masuk</td><td><code>waktu_diterima</code>; keterangan tim gudang</td></tr>
+</table></div>
+<p>Nadanya langsung berubah. Yusuf memang sudah menulis catatan, dan tim Wulan memang tidak pernah diminta memeriksa. Keduanya benar <b>sekaligus</b>. Di antara 20 dan 26 Juli tidak ada langkah yang mempertemukan catatan itu dengan laporannya.</p>
+<p>Untuk satu kejadian kecil dengan satu sebab, lembar seperti ini sering sudah cukup. Di sini belum: baru satu dari empat temuan yang tergambar, dan kertasnya menunjukkan <b>apa</b> yang tidak ada, bukan <b>mengapa</b> tidak ada.</p>
+<p class="note"><b>Angka di halaman ini</b>: lama rapat adalah estimasi cerita. Jumlah buku dan uang diambil dari <a href="22-menelusuri-selisih-dengan-sql.html#coba-sendiri">file data fiktif pelajaran 22</a>, dan satu bagian dari <a href="16-sql-untuk-mencocokkan-stok.html#coba-sendiri">file pelajaran 16</a>.</p>
+</section>
+
+<section id="konsep"><h2>Konsep: mencari yang membuat masalah bisa terjadi</h2>
+<p><b>Mencari akar masalah</b> (<i>root cause analysis</i>) berarti menelusuri sebuah kejadian ke belakang, sampai menemukan hal yang jika diperbaiki akan mencegahnya terulang. Seperti lantai yang basah: mengepelnya perlu, tetapi besok basah lagi jika atapnya masih bocor.</p>
+
+<h3 id="k-cara">Cara melakukannya: dari temuan sampai disampaikan</h3>
+<ol>
+<li><b>Tulis masalahnya</b> dalam satu kalimat berisi angka, tanpa nama orang dan tanpa dugaan sebab.</li>
+<li><b>Susun garis waktu</b> dari data, dokumen, dan keterangan orang.</li>
+<li><b>Kumpulkan semua kemungkinan sebab</b>, misalnya dengan fishbone.</li>
+<li><b>Tanyakan "mengapa" berulang kali</b> untuk setiap temuan, secara terpisah.</li>
+<li><b>Cari bukti</b> untuk setiap jawaban, dan cari juga yang bisa membantahnya.</li>
+<li><b>Telusuri ke keputusan dan dokumen asalnya</b>, termasuk yang kamu buat sendiri.</li>
+<li><b>Periksa sejauh mana akibatnya</b>, di luar pihak yang mengeluh.</li>
+<li><b>Sepakati tindakan</b>, masing-masing dengan satu penanggung jawab dan satu tanggal.</li>
+<li><b>Sampaikan temuannya</b> kepada yang terkena.</li>
+</ol>
+<p>Di kasus ini: Rabu garis waktu, Kamis mengumpulkan dokumen dan memeriksa penerbit lain, Jumat 14 Agustus rapat 90 menit, lalu Selasa 18 Agustus bertemu Bu Marlina. Kertas tempel atau papan tulis sudah cukup untuk rapatnya. Hasilnya dirapikan di alat yang dipakai tim, misalnya Confluence, Google Docs, atau Notion, dan tindakannya dicatat sebagai tiket.</p>
+<p>Undang orang yang mengerjakannya langsung. Yang tahu mengapa laptop dikemas malam itu adalah tim gudang, bukan kamu.</p>
+
+<h3 id="k-tiga">Gejala, penyebab langsung, dan akar masalah</h3>
+<div class="scroll"><table>
+<tr><th>Tingkat</th><th>Artinya</th><th>Atap bocor</th><th>Temuan 1</th></tr>
+<tr><td><b>Gejala</b></td><td>Yang pertama terlihat</td><td>Lantai basah</td><td>Laporan kurang 90 buku</td></tr>
+<tr><td><b>Penyebab langsung</b></td><td>Kejadian yang tepat mendahuluinya</td><td>Semalam hujan, dan air menetes</td><td>Data ketiga laptop masuk sesudah laporan dibuat</td></tr>
+<tr><td><b>Akar masalah</b></td><td>Keadaan yang membuatnya bisa terjadi, dan bisa kalian ubah</td><td>Genteng retak, dan atap tidak pernah diperiksa</td><td>Tidak ada yang menetapkan kapan data harus lengkap, dan siapa yang memastikannya</td></tr>
+</table></div>
+<p>Menindak <b>gejala</b> berarti membayar 90 buku itu. Menindak <b>penyebab langsung</b> berarti menyalakan ketiga laptopnya. Keduanya perlu, tetapi keduanya tidak mencegah laptop keempat di pameran berikutnya.</p>
+<p>TS-01 sudah memberi gejala dan penyebab langsung untuk keempat temuan. Yang dicari di halaman ini adalah tingkat ketiganya.</p>
+
+<h3 id="k-garis">Garis waktu: susun dulu, tafsirkan belakangan</h3>
+<p><b>Garis waktu</b> adalah daftar kejadian menurut urutannya, beserta sumbernya. Ia dibuat lebih dulu karena ingatan orang cenderung dimulai dari bagian yang mereka alami sendiri.</p>
+<ul>
+<li><b>Satu baris satu kejadian</b>, dengan waktu dan sumber.</li>
+<li><b>Mulai dari keputusan yang membukanya</b>, bukan dari saat masalahnya terlihat. Garis waktu kasus ini dimulai tiga tahun sebelum Jakarta.</li>
+<li><b>Tulis juga yang tidak terjadi</b>, jika seharusnya ada. "Tidak ada yang memeriksa catatan tutup kas" adalah fakta penting.</li>
+<li><b>Bedakan yang tertulis dari yang diceritakan.</b> Data dan dokumen bisa dibuka lagi. Keterangan orang dicocokkan dengan sumber lain jika bisa.</li>
+<li><b>Tanpa kata penilaian.</b> "Terlambat dinyalakan" sudah menilai. "Dinyalakan 28 Juli, 09.12" belum.</li>
+</ul>
+<p>Jangan memakai yang baru diketahui sekarang untuk menilai keputusan lama. Pada 26 Juli belum ada yang tahu bahwa 90 buku itu ada. Tulis di garis waktu apa yang <b>diketahui saat itu</b>. Garis waktu lengkapnya ada di <a href="#d-garis">AM-01</a>.</p>
+
+<h3 id="k-fishbone">Fishbone: mengumpulkan kemungkinan sebab</h3>
+<p><b>Fishbone</b>, atau diagram tulang ikan, mengelompokkan kemungkinan sebab supaya kalian tidak hanya melihat satu arah. Masalahnya ditulis di kepala, kelompoknya menjadi tulang besar, dan setiap sebab menjadi tulang kecil. Kelompoknya boleh dipilih sendiri. Di kasus ini: aturan dan proses, dokumen, sistem dan data, serta komunikasi.</p>
+<div class="scroll"><svg width="640" height="330" viewBox="0 0 640 330" role="img" aria-label="Diagram fishbone. Kepala: selisih 180 buku dan Rp12.138.000. Empat tulang besar: aturan dan proses, dokumen, sistem dan data, serta komunikasi. Kedelapan sebabnya ada di bawah gambar." fill="none" stroke="currentColor" stroke-width="1.5"><path d="M10 165H512"/><path d="M512 165L503 170L503 160Z" fill="currentColor" stroke="none"/><rect x="512" y="133" width="126" height="64" fill="var(--card)"/><text x="575" y="153" font-size="13" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">Selisih</text><text x="575" y="170" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">180 buku dan</text><text x="575" y="187" font-size="13" font-weight="400" text-anchor="middle" fill="currentColor" stroke="none">Rp12.138.000</text><path d="M150 35L225 165"/><rect x="75" y="9" width="150" height="26" fill="var(--tint)"/><text x="150" y="27" font-size="13" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">Aturan dan proses</text><path d="M18 75H173"/><text x="18" y="55" font-size="13" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">1. Tidak ada batas</text><text x="18" y="70" font-size="13" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">waktu kirim</text><path d="M18 125H202"/><text x="18" y="105" font-size="13" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">2. Yang kurang tidak</text><text x="18" y="120" font-size="13" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">dikabarkan</text><path d="M400 35L475 165"/><rect x="325" y="9" width="150" height="26" fill="var(--tint)"/><text x="400" y="27" font-size="13" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">Dokumen</text><path d="M268 75H423"/><text x="268" y="55" font-size="13" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">3. Tanpa baris</text><text x="268" y="70" font-size="13" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">buku hilang</text><path d="M268 125H452"/><text x="268" y="105" font-size="13" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">4. Catatan kas</text><text x="268" y="120" font-size="13" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">tanpa tujuan</text><path d="M150 295L225 165"/><rect x="75" y="295" width="150" height="26" fill="var(--tint)"/><text x="150" y="313" font-size="13" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">Sistem dan data</text><path d="M18 205H202"/><text x="18" y="185" font-size="13" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">5. Nilai awal</text><text x="18" y="200" font-size="13" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">"disetujui"</text><path d="M18 255H173"/><text x="18" y="235" font-size="13" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">6. Kirim hanya saat</text><text x="18" y="250" font-size="13" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">POS buka</text><path d="M400 295L475 165"/><rect x="325" y="295" width="150" height="26" fill="var(--tint)"/><text x="400" y="313" font-size="13" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">Komunikasi</text><path d="M268 205H452"/><text x="268" y="185" font-size="13" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">7. Potongan tidak</text><text x="268" y="200" font-size="13" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">dikabarkan</text><path d="M268 255H423"/><text x="268" y="235" font-size="13" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">8. Arti "masuk sendiri"</text><text x="268" y="250" font-size="13" font-weight="400" text-anchor="start" fill="currentColor" stroke="none">berbeda</text></svg></div>
+<details class="ref"><summary>Isi fishbone dalam kalimat</summary><p>Kepala: laporan dan catatan Bu Marlina berbeda 180 buku dan Rp12.138.000.</p><ol class="steps"><li><b>Aturan dan proses:</b> tidak ada batas waktu kirim. <span>Penjualan di laptop boleh masuk kapan saja. Temuan 1.</span></li><li><b>Aturan dan proses:</b> yang kurang tidak dikabarkan. <span>P-02A selesai setelah selisihnya ditulis. Temuan 3.</span></li><li><b>Dokumen:</b> tanpa baris buku hilang. <span>LP-01 hanya punya "Belum terjelaskan", tanpa uang. Temuan 2.</span></li><li><b>Dokumen:</b> catatan kas tanpa tujuan. <span>Tidak ada langkah yang membacanya sebelum laporan dibuat. Temuan 1.</span></li><li><b>Sistem dan data:</b> nilai awal "disetujui". <span>Setiap potongan langsung tertulis disetujui penerbit. Temuan 4.</span></li><li><b>Sistem dan data:</b> kirim hanya saat POS buka. <span>Laptop yang dikemas tidak mengirim apa pun. Temuan 1.</span></li><li><b>Komunikasi:</b> potongan tidak dikabarkan. <span>Yusuf tidak tahu ada potongan tambahan dari Rak Keliling. Temuan 4.</span></li><li><b>Komunikasi:</b> arti "masuk sendiri" berbeda. <span>Bagi sebagian orang artinya "pasti sudah masuk". Temuan 1.</span></li></ol></details>
+<p>Fishbone adalah daftar <b>dugaan</b>, bukan kesimpulan. Tulang yang paling ramai belum tentu yang paling penting. Di sini kedelapannya kemudian mendapat bukti, tetapi satu usulan lain dicoret hari Kamis: "jam ketiga laptop salah". Waktu kejadiannya sesuai dengan jam buka, dan uangnya cocok dengan tutup kas malam itu.</p>
+
+<h3 id="k-why">5 Whys: bertanya mengapa sampai bisa dicegah</h3>
+<p><b>5 Whys</b> berarti menanyakan "mengapa", lalu menanyakan "mengapa" lagi pada jawabannya. Angka lima hanya kebiasaan. Kadang tiga sudah cukup, kadang perlu tujuh. Ini untuk temuan 1:</p>
+<div class="scroll"><table>
+<tr><th>No</th><th>Mengapa?</th><th>Jawaban</th><th>Bukti</th></tr>
+<tr><td>1</td><td>Mengapa 90 buku tidak ada di laporan?</td><td>Datanya belum ada di server saat laporan dibuat</td><td>Dibuat 26 Juli, diterima 28 Juli</td></tr>
+<tr><td>2</td><td>Mengapa belum ada di server?</td><td>Ketiga laptop dikemas sebelum sempat mengirim, dan baru dinyalakan 28 Juli</td><td><a href="19-sequence-diagram.html#d-sd02">SD-02</a> hanya berjalan selama POS terbuka; keterangan tim gudang</td></tr>
+<tr><td>3</td><td>Mengapa dikemas?</td><td>Tidak ada langkah yang meminta memeriksa isinya. Layar kasir sudah menulis "Tercatat".</td><td><a href="19-sequence-diagram.html#d-sd01">SD-01</a>: "Tercatat" berarti tersimpan di laptop, bukan di server</td></tr>
+<tr><td>4</td><td>Mengapa langkah itu tidak ada?</td><td>Kalian memutuskan penjualan "masuk sendiri", dan berhenti di situ</td><td><a href="19-sequence-diagram.html#d-putus">Keputusan nomor 2</a> di pelajaran 19</td></tr>
+<tr><td>5</td><td>Mengapa berhenti di situ?</td><td>Kalian memeriksa data ganda dan jam kejadian. Tidak ada yang bertanya kapan semuanya harus sudah masuk, dan siapa yang memastikannya.</td><td><a href="19-sequence-diagram.html#k-periksa">Enam kejadian</a> yang diperiksa waktu itu; tidak satu pun berakhir dengan laptop yang tidak dibuka lagi</td></tr>
+</table></div>
+<p>Kapan berhenti? Uji jawaban terakhirnya dengan dua pertanyaan:</p>
+<ul>
+<li><b>Jika ini diperbaiki, apakah masalahnya masih mungkin terulang?</b> Jika ya, tanyakan "mengapa" lagi. Menyalakan laptop lebih cepat (jawaban 2) masih bergantung pada orang yang ingat. Menetapkan kapan data harus lengkap (jawaban 5) tidak.</li>
+<li><b>Apakah kalian bisa mengubahnya?</b> "Karena internet gedung bisa putus" benar, tetapi kalian tidak bisa mengubahnya. Jawaban seperti itu terlalu jauh.</li>
+</ul>
+
+<h3 id="k-batas">Batas 5 Whys</h3>
+<p>Tabel tadi tampak rapi, tetapi menyembunyikan satu cabang. Jawaban 1 punya dua pertanyaan lanjutan: mengapa datanya terlambat, <b>dan</b> mengapa laporannya tetap dibuat. Cabang kedua:</p>
+<div class="scroll"><table>
+<tr><th>No</th><th>Mengapa?</th><th>Jawaban</th><th>Bukti</th></tr>
+<tr><td>1b</td><td>Mengapa laporannya tetap dibuat?</td><td>Tidak ada yang menghentikannya. Syarat kirimnya hanya "sudah diperiksa Wulan".</td><td><a href="17-status-dan-state-diagram.html#d-pindah">ST-01 nomor 1</a></td></tr>
+<tr><td>2b</td><td>Mengapa pemeriksaan Wulan tidak menemukannya?</td><td>Yang ia cocokkan berasal dari server yang sama, jadi yang belum masuk tidak terlihat oleh siapa pun</td><td>Riwayat 150 laporan: semuanya "Diperiksa Wulan"</td></tr>
+<tr><td>3b</td><td>Mengapa catatan Yusuf tidak dipakai?</td><td>Tidak ada langkah yang membacanya. Dibahas di <a href="#k-catatan">bagian tersendiri</a>.</td><td>ST-01 dan LP-01 tidak menyebut tutup kas</td></tr>
+</table></div>
+<p>Andai kalian hanya memperbaiki cabang pertama, laporan berikutnya masih bisa dibuat dari data yang belum lengkap karena sebab lain, misalnya server yang sedang bermasalah. Batas lain yang perlu diingat:</p>
+<div class="scroll"><table>
+<tr><th>Batasnya</th><th>Cara mengatasinya</th></tr>
+<tr><td>Hanya mengikuti satu jalur</td><td>Di setiap jawaban, tanyakan "ada sebab lain?" dan buat cabang</td></tr>
+<tr><td>Jawabannya bergantung pada siapa yang hadir</td><td>Ajak yang mengerjakannya, dan pakai fishbone lebih dulu</td></tr>
+<tr><td>Jawaban yang masuk akal terasa seperti bukti</td><td>Tambahkan kolom Bukti. Yang kosong berarti dugaan.</td></tr>
+<tr><td>Mudah berhenti di orang: "karena kasir lupa"</td><td>Tanya lagi: apa yang membuat lupa itu tidak ketahuan?</td></tr>
+</table></div>
+
+<h3 id="k-banyak">Beberapa penyebab sekaligus</h3>
+<p>Pak Hendra berharap ada satu akar masalah. Tidak ada. Keempat temuan punya jalannya sendiri, jadi setiap temuan ditanyakan terpisah. Versi pendek untuk tiga temuan lain:</p>
+<div class="scroll"><table>
+<tr><th>Temuan</th><th>Mengapa?</th><th>Mengapa lagi?</th><th>Akarnya</th></tr>
+<tr><td><b>2.</b> 45 buku hilang, tidak dibayar</td><td>Laporan menulisnya "Belum terjelaskan", dan baris itu tidak punya uang</td><td>Formulirnya tidak punya baris untuk buku hilang, walaupun BR-31 mewajibkan pembayarannya</td><td>Aturan dan formulir disepakati di hari yang sama, tetapi tidak dicocokkan satu per satu</td></tr>
+<tr><td><b>3.</b> 45 buku tidak diterima baik, dan Bu Marlina tidak tahu</td><td>Jumlahnya dicatat di gudang, tetapi tidak dikabarkan</td><td>P-02A selesai saat selisihnya tertulis</td><td>Daftar periksa pengecualian tidak bertanya siapa yang perlu tahu</td></tr>
+<tr><td><b>4.</b> Diskon 600 buku tertulis disetujui 30%</td><td>Sistem mengisi yang disetujui sama dengan semua potongan</td><td>Waktu ditetapkan, potongan tambahan hanya datang dari penerbit. Di Jakarta tidak lagi.</td><td>Nilai awalnya bergantung pada sebuah anggapan, dan tidak ada yang memeriksa saat anggapan itu berubah</td></tr>
+</table></div>
+<p>Setelah keempatnya selesai, baru cari kesamaannya. Di setiap temuan, <b>ada orang atau tabel di Rak Keliling yang sudah menyimpan faktanya</b>. Catatan Yusuf menyebut ketiga laptop. Laporan menulis 135 buku belum terjelaskan. Gudang menyimpan 1.506 dan 1.461. Surat persetujuan menulis 20%. Faktanya ada, tetapi tidak ada yang bertugas membawanya kepada orang yang membutuhkannya.</p>
+<p>Kesamaan ini berguna untuk mencegah masalah kelima. Namun ia tidak menggantikan keempat akar tadi, karena masing-masing tetap perlu diperbaiki sendiri.</p>
+
+<h3 id="k-bukti">Bukti untuk setiap penyebab</h3>
+<p>Seperti dugaan di <a href="22-menelusuri-selisih-dengan-sql.html#k-dugaan">pelajaran 22</a>, sebab juga harus bisa salah. Untuk temuan 4 dugaannya: "sistem <b>selalu</b> mengisi <code>diskon_disetujui</code> sama dengan <code>diskon</code>, dan tidak ada yang mengubahnya". Jika ada satu baris saja yang berbeda, berarti ada orang yang memeriksanya, dan dugaannya perlu ditulis ulang.</p>
+<pre>SELECT COUNT(*) AS baris,
+  SUM(CASE
+    WHEN p.diskon_disetujui
+      &lt;&gt; p.diskon
+    THEN 1 ELSE 0
+  END) AS berbeda
+FROM penjualan AS p
+JOIN label AS l
+  ON l.id = p.label_id
+WHERE l.asal_stok
+  = 'titipan';</pre>
+<p class="meta">Hasil: 1 baris</p>
+<div class="scroll"><table>
+<tr><th>baris</th><th>berbeda</th></tr>
+<tr><td>101790</td><td>0</td></tr>
+</table></div>
+<p>Nol dari 101.790 baris titipan, termasuk yang dibatalkan. Tidak ada yang pernah menilai kolom itu di Jakarta. Jadi "disetujui" di sana adalah isian otomatis, bukan pernyataan seseorang.</p>
+<p>Tidak semua bukti sama kuatnya. Dari yang paling kuat:</p>
+<ol>
+<li><b>Data dan dokumen</b> yang dibuat saat kejadian, misalnya <code>waktu_diterima</code> dan SD-02.</li>
+<li><b>Keterangan dua orang</b> yang tidak saling menyalin, atau satu keterangan yang cocok dengan data.</li>
+<li><b>Keterangan satu orang.</b> Tetap dipakai, dan ditulis sebagai keterangan.</li>
+<li><b>Tebakan yang masuk akal.</b> Ditulis sebagai dugaan, atau tidak dipakai.</li>
+</ol>
+
+<h3 id="k-asal">Menelusuri ke keputusan dan dokumen asalnya</h3>
+<p>Kamis kamu membuka Berkas Proyek dan mencari kalimat yang membuat setiap temuan mungkin terjadi. Semuanya ada, ditulis dengan rapi, dan disetujui:</p>
+<div class="scroll"><table>
+<tr><th>Temuan</th><th>Dokumen</th><th>Yang tertulis waktu itu</th><th>Mengapa masuk akal waktu itu</th></tr>
+<tr><td><b>1.</b> Masuk sesudah laporan</td><td>Tahun ke-4, <a href="19-sequence-diagram.html#d-putus">SD-02, keputusan nomor 2</a></td><td>"Penjualan yang tersimpan masuk sendiri begitu POS tersambung. Kasir tidak perlu menekan apa pun."</td><td>Kasir tidak dibebani, data ganda sudah dijaga, dan tutup kas tidak menunggu internet</td></tr>
+<tr><td><b>2.</b> Hilang, tidak dibayar</td><td>Tahun ke-2, <a href="17-status-dan-state-diagram.html#d-lp01">LP-01 baris 6</a></td><td>"Belum terjelaskan", hak penerbit "-". "Laporan tidak menebak sebabnya."</td><td>Jujur: kalian memang tidak tahu sebabnya. Contoh yang dipakai pun berisi 0.</td></tr>
+<tr><td><b>3.</b> Penerbit tidak dikabari</td><td>Tahun ke-2, <a href="15-activity-diagram.html#d-p02a">P-02A langkah 3</a></td><td>"tulis selisih dan sebabnya di lembar", lalu "Selesai, kembali ke P-02 langkah 7"</td><td>Hak penerbit dihitung dari yang diterima baik, dan kedua angkanya tersimpan</td></tr>
+<tr><td><b>4.</b> Diskon tertulis disetujui</td><td>Tahun ke-2, <a href="14-model-data.html#d-kamus">MD-01, kolom <code>diskon_disetujui</code></a></td><td>Nilai awal: "Sama dengan <code>diskon</code>". <a href="14-model-data.html#k-developer">Alasannya</a>: "potongan tambahan datang dari penerbitnya sendiri".</td><td>Waktu itu benar. Hanya penerbit yang meminta potongan tambahan, dan kasir tidak perlu ditanya.</td></tr>
+</table></div>
+<p>Cara menelusurinya: mulai dari kolom atau langkah yang terlihat di temuan, cari dokumen yang menetapkannya, lalu baca <b>alasannya</b>, bukan hanya isinya. Alasan yang tertulis adalah bagian yang paling berguna. Tanpa baris di pelajaran 14 itu, kalian tidak akan tahu bahwa nilai awalnya bergantung pada sebuah anggapan.</p>
+<p>Perhatikan juga temuan 2. Tidak ada aturan yang hilang. <a href="17-status-dan-state-diagram.html#d-aturan">BR-31</a> dan LP-01 disepakati pada Jumat yang sama, dan keduanya ada di halaman yang sama. Yang satu berkata buku hilang dibayar, yang lain tidak punya tempat untuk menulis uangnya.</p>
+
+<h3 id="k-potongan">Siapa yang memutuskan potongan 10%</h3>
+<p>T12 tidak bisa dijawab data, jadi kamu bertanya. Kamis pagi, Pak Hendra membuka HP-nya. Jumat 17 Juli, pukul 20.30, ia mengirim pesan kepada Wulan:</p>
+<div class="quote"><b>Pak Hendra <span>Jumat 17 Juli, 20.30</span></b>Besok dan Minggu, judul di daftar ini tambah potongan 10%. Sisanya masih banyak, sayang kalau dikirim balik semua. Potongan yang ini kita yang tanggung.</div>
+<p>Wulan mencetak daftarnya untuk setiap meja. Kasir mengisi potongan tambahan, persis seperti cara kerja yang disepakati di <a href="14-model-data.html#k-developer">pelajaran 14</a>. Lalu sistem menyalin seluruh potongan ke <code>diskon_disetujui</code>.</p>
+<div class="scroll"><table>
+<tr><th>Siapa</th><th>Yang ia tahu</th><th>Yang tidak ia tahu</th></tr>
+<tr><td>Pak Hendra</td><td>Menurut <a href="12-stakeholder-dan-kebutuhan-yang-bertentangan.html#d-pj01">PJ-01 pasal 4</a>, potongan tanpa persetujuan boleh diberikan, asal Rak Keliling yang menanggung</td><td>Sistem akan mencatatnya sebagai disetujui penerbit</td></tr>
+<tr><td>Wulan dan kasir</td><td>Judulnya, persennya, dan tanggalnya</td><td>Ada kolom "disetujui". Layar kasir tidak menampilkannya.</td></tr>
+<tr><td>Yusuf</td><td>Persetujuan penerbit 20%, yang ia simpan sendiri</td><td>Ada potongan tambahan, dan Rak Keliling yang menanggungnya</td></tr>
+</table></div>
+<p>Jadi sistem menulis "disetujui" tanpa ada yang berbohong. Keputusan Pak Hendra sah: hanya ia yang menentukan persen dan tanggal diskon (<a href="07-aturan-bisnis.html#dokumen">BR-06</a>). Ia bahkan sudah menyebut penanggungnya dengan benar. Yang putus adalah perjalanan kalimat "kita yang tanggung", dari HP Wulan ke laporan Yusuf.</p>
+<p>Akibatnya, bagian penerbit ikut terpotong. Pak Hendra bermaksud menanggung seluruh potongan itu, dan laporannya membebankan 70% kepada penerbit: Rp3.570.000 untuk Lumbung Huruf.</p>
+
+<h3 id="k-catatan">Mengapa catatan Yusuf tidak sampai ke laporan</h3>
+<p>Ini bagian yang paling mudah menjadi tuduhan. Yusuf yang menulis "Menunggu data 3 perangkat: laptop 12, 27, 41". Yusuf juga yang membuat laporannya enam hari kemudian. Mengapa ia tidak ingat?</p>
+<p>Ubah dulu pertanyaannya: apa yang membuat pekerjaan ini <b>bergantung pada ingatan</b>?</p>
+<div class="scroll"><table>
+<tr><th>Yang dilihat Yusuf</th><th>Mengapa tidak menjadi tanda bahaya</th></tr>
+<tr><td>20 Juli: ia menulis catatan di tutup kas</td><td>Kolomnya bebas, tanpa tanggal tagih dan tanpa penerima. Tidak ada yang akan menagihnya.</td></tr>
+<tr><td>Uang di ketiga meja cocok dengan catatan laptopnya</td><td>Tutup kas dijumlahkan dari isi laptop, jadi uangnya beres sejak malam pertama</td></tr>
+<tr><td>Keputusan "masuk sendiri"</td><td>Wajar mengira datanya sudah masuk dalam enam hari. Biasanya memang begitu.</td></tr>
+<tr><td>26 Juli: 150 laporan dibuat dari 08.03 sampai 15.30</td><td>Tidak satu pun langkahnya membuka tutup kas</td></tr>
+<tr><td>Laporan Lumbung Huruf: 135 belum terjelaskan</td><td>Formulirnya membolehkan laporan dikirim dengan angka berapa pun di baris itu</td></tr>
+</table></div>
+<p>Orang lain di kursi yang sama, dengan langkah yang sama, kemungkinan besar akan mengirim laporan yang sama. Itulah ujiannya. Yusuf justru satu-satunya orang yang mencatat bahwa ada data yang kurang, dan tanpa catatannya penelusuran di pelajaran 22 akan lebih lama.</p>
+<div class="quote"><b>Yusuf <span>Keuangan</span></b>Saya sempat merasa paling bersalah, karena tulisannya tulisan saya. Kalau cara mencegahnya hanya "lain kali diingat", tahun depan saya akan lupa lagi.</div>
+
+<h3 id="k-tanpa">Membahas tanpa menyalahkan orang</h3>
+<p>Pembahasan seperti ini biasa disebut <i>blameless</i>: anggap semua orang berniat baik, dan memilih yang masuk akal dengan keterangan yang mereka punya saat itu. Alasannya praktis. Orang yang takut dihukum tidak akan bercerita, dan tanpa ceritanya kalian kehilangan bukti.</p>
+<p>Jumat kamu membuka rapat dengan menuliskan aturan itu di papan. Setiap kali kalimatnya menunjuk orang, kalian menulisnya ulang:</p>
+<div class="scroll"><table>
+<tr><th>Kalimat yang menunjuk orang</th><th>Ditulis ulang</th></tr>
+<tr><td>Tim Wulan lupa menyalakan laptop</td><td>Tidak ada langkah yang meminta memeriksa apakah laptop masih menyimpan penjualan</td></tr>
+<tr><td>Yusuf mengabaikan catatannya sendiri</td><td>Catatan tutup kas tidak dibaca di langkah mana pun sebelum laporan dibuat</td></tr>
+<tr><td>Pak Hendra memberi potongan tanpa izin</td><td>Potongan yang ditanggung Rak Keliling tidak punya tempat di sistem, jadi tercatat sebagai disetujui penerbit</td></tr>
+<tr><td>Raka salah membuat kolomnya</td><td>Nilai awalnya sesuai MD-01, dan anggapan di baliknya tidak diperiksa lagi sebelum Jakarta</td></tr>
+</table></div>
+<p>Kalimat di kanan lebih berguna karena menunjuk sesuatu yang bisa diubah. Dua salah paham yang sering muncul:</p>
+<ul>
+<li><b>Tanpa menyalahkan bukan berarti tanpa tanggung jawab.</b> Setiap tindakan sesudahnya tetap punya satu nama.</li>
+<li><b>Bukan berarti menyembunyikan peran.</b> Bahwa Pak Hendra yang memutuskan potongan itu tetap ditulis, karena itu fakta. Yang tidak ditulis adalah penilaian tentang orangnya.</li>
+</ul>
+<p>Jika buktinya menunjukkan kesengajaan, misalnya angka yang diubah diam-diam, itu bukan lagi pembahasan seperti ini. Hentikan, lalu serahkan kepada pemilik atau bagian yang berwenang.</p>
+
+<h3 id="k-mengakui">Mengakui keputusan sendiri</h3>
+<p>Lihat lagi keempat dokumen asalnya. Ada satu orang yang ikut membuat semuanya: kamu.</p>
+<div class="scroll"><table>
+<tr><th>Dokumen</th><th>Bagianmu</th><th>Yang tidak kamu tanyakan</th></tr>
+<tr><td>MD-01, pelajaran 14</td><td>Kamu bertanggung jawab atas <b>arti</b> datanya, dan membahas nilai awalnya bersama Wulan dan Raka</td><td>Bagaimana jika potongan tambahannya bukan dari penerbit?</td></tr>
+<tr><td>P-02A, pelajaran 15</td><td>Kamu menyusun cara kerja untuk semua kiriman</td><td>Siapa yang perlu tahu tentang selisih ini?</td></tr>
+<tr><td>LP-01, pelajaran 17</td><td>Kamu membereskan laporan dan aturannya sebelum dikirim</td><td>Di baris mana uang untuk buku hilang ditulis?</td></tr>
+<tr><td>SD-02, pelajaran 19</td><td>Kamu menggambar urutannya</td><td>Kapan semuanya harus sudah masuk, dan siapa yang memastikannya?</td></tr>
+</table></div>
+<p>Mungkin kamu membaca keempat halaman itu tanpa merasa ada yang kurang. Begitulah biasanya. Keputusan seperti ini tidak tampak sebagai kesalahan saat dibuat, dan semua orang di ruangan menyetujuinya.</p>
+<p>Analis yang menyembunyikan bagiannya akan kehilangan hal yang paling ia butuhkan, yaitu kejujuran orang lain. Karena itu kamu bicara lebih dulu, sebelum meminta siapa pun bercerita. Empat bagiannya:</p>
+<ol>
+<li><b>Apa yang kamu putuskan</b>, tanpa diperhalus.</li>
+<li><b>Apa yang kamu ketahui saat itu</b>, sebagai keterangan, bukan pembelaan.</li>
+<li><b>Apa yang terlewat.</b></li>
+<li><b>Apa yang akan kamu kerjakan</b>, dan kapan.</li>
+</ol>
+<div class="quote"><b>Kamu <span>Jumat 14 Agustus, membuka rapat</span></b>Sebelum mulai, bagian saya dulu. SD-02 saya yang menggambar. Saya menulis kapan pengiriman dimulai, tetapi tidak menulis kapan semuanya harus sudah masuk. Waktu itu yang kami khawatirkan data ganda, dan itu terjawab. Pertanyaan tentang kelengkapannya tidak saya ajukan. Tiga dokumen lain yang terkait juga saya ikut menyusun. Usulan perbaikan untuk SD-02 saya bawa paling lambat Jumat depan.</div>
+<p>Hindari dua ujungnya. "Ini semua salah saya" menutup pembahasan, dan juga tidak benar karena keempatnya diputuskan bersama. "Kita semua ikut salah" terdengar adil, tetapi tidak menyebut apa pun yang bisa diperbaiki.</p>
+<div class="quote"><b>Wulan <span>Kepala operasional</span></b>Kalau kamu mulai dari bagianmu sendiri, saya juga lebih mudah bilang: laptop itu langsung kami kemas malam itu juga, karena truknya sudah menunggu.</div>
+
+<h3 id="k-149">Seberapa jauh akibatnya: 149 penerbit lain</h3>
+<p>Akar masalahnya tidak mengenal nama penerbit. Jika nilai awal, formulir, dan cara kirimnya dipakai semua laporan, 149 laporan lain juga bisa terkena. Tidak satu pun dari mereka menyanggah, tetapi itu hanya berarti mereka belum melihatnya. Bu Marlina menemukannya karena punya catatan sendiri.</p>
+<p>Pendekatan TS-01 dipakai ulang, dengan dua perbedaan. Tabel <code>catatan_penerbit</code> hanya berisi Lumbung Huruf, jadi yang dicari langsung keempat jejaknya. Syarat <code>penerbit_id = 6</code> juga dibalik. TS-01 menghitung hak dengan diskon 20% dan komisi 30%, jadi periksa dulu apakah kedua angka itu berlaku untuk semua:</p>
+<pre>SELECT s.persen,
+  p.komisi_persen AS komisi,
+  COUNT(*) AS penerbit
+FROM penerbit AS p
+JOIN persetujuan_diskon AS s
+  ON s.penerbit_id = p.id
+GROUP BY s.persen,
+  p.komisi_persen;</pre>
+<p class="meta">Hasil: 1 baris</p>
+<div class="scroll"><table>
+<tr><th>persen</th><th>komisi</th><th>penerbit</th></tr>
+<tr><td>20</td><td>30</td><td>150</td></tr>
+</table></div>
+<p>Satu kelompok, 150 penerbit. Hitungannya aman dipakai ulang. Jika ada yang komisinya berbeda, seperti di pameran tiga kota, angka 70 harus diganti dengan kolom komisinya.</p>
+<p>Query lengkapnya ada di <a href="#d-149">AM-01</a>. Hasilnya per penyebab:</p>
+<div class="scroll"><table>
+<tr><th>Penyebab</th><th>Penerbit</th><th>Buku</th><th>Masih harus dibayar</th></tr>
+<tr><td>1. Masuk sesudah laporan dibuat</td><td>14</td><td>160</td><td>Rp7.616.000</td></tr>
+<tr><td>2. Hilang, tidak dibayar</td><td>18</td><td>130</td><td>Rp6.188.000</td></tr>
+<tr><td>3. Tidak diterima baik, tidak dikabarkan</td><td>11</td><td>120</td><td>Rp0</td></tr>
+<tr><td>4. Diskon melebihi persetujuan</td><td>12</td><td>900</td><td>Rp5.355.000</td></tr>
+<tr><td><b>Jumlah</b></td><td></td><td></td><td><b>Rp19.159.000</b></td></tr>
+</table></div>
+<p>Kolom penerbit sengaja tidak dijumlahkan. 14 + 18 + 11 + 12 = 55, padahal satu penerbit bisa terkena beberapa penyebab. Untuk menghitung penerbitnya, kelompokkan per penerbit dulu:</p>
+<div class="scroll"><table>
+<tr><th>Golongan</th><th>Penerbit</th><th>Artinya</th></tr>
+<tr><td>Uangnya perlu dikoreksi</td><td><b>31</b></td><td>Terkena penyebab 1, 2, atau 4. Lima di antaranya juga terkena penyebab 3.</td></tr>
+<tr><td>Cukup diberi tahu</td><td><b>6</b></td><td>Hanya terkena penyebab 3. Uangnya sudah benar, tetapi catatan mereka mungkin tidak.</td></tr>
+<tr><td>Bersih</td><td><b>112</b></td><td>Tidak ada jejak keempat penyebab</td></tr>
+</table></div>
+<p>Jadi 37 penerbit lain terkena. Bersama Lumbung Huruf, yang masih harus dibayar adalah 19.159.000 + 9.996.000 = <b>Rp29.155.000</b>. T13 terjawab, dan pilihan "menambal angkanya" sekarang terlihat harganya: hampir dua pertiga dari jumlah itu tidak akan pernah ditemukan.</p>
+
+<h3 id="k-dulu">Temuan terpisah: 24 buku dari tahun ke-2</h3>
+<p>Jika sebuah formulir bermasalah, tanyakan sejak kapan ia dipakai. LP-01 pertama kali dipakai di pameran tahun ke-2. Di <a href="16-sql-untuk-mencocokkan-stok.html#d-pesan">PS-01</a>, 24 buku titipan hilang. Semuanya masuk baris "Belum terjelaskan", jadi tidak pernah dibayar.</p>
+<p>Query yang sama dijalankan pada file pelajaran 16. Judul yang labelnya diduga <a href="16-sql-untuk-mencocokkan-stok.html#k-asal">tertukar</a> tidak dihitung, karena jumlah selisih per judulnya nol:</p>
+<pre>-- file data pelajaran 16
+WITH terima AS (
+  SELECT label_id,
+    SUM(diterima_baik) AS baik
+  FROM kiriman_rinci
+  GROUP BY label_id
+), jual AS (
+  SELECT p.label_id,
+    COUNT(*) AS buku
+  FROM penjualan AS p
+  JOIN transaksi AS t
+    ON t.id = p.transaksi_id
+  WHERE t.status = 'selesai'
+  GROUP BY p.label_id
+), stok AS (
+  SELECT l.judul_id,
+    l.asal_stok,
+    h.sisa + h.rusak
+      + h.contoh_baca
+      - terima.baik
+      + COALESCE(jual.buku, 0)
+      AS selisih
+  FROM label AS l
+  JOIN hitung_fisik AS h
+    ON h.label_id = l.id
+  JOIN terima
+    ON terima.label_id = l.id
+  LEFT JOIN jual
+    ON jual.label_id = l.id
+), per_judul AS (
+  SELECT judul_id,
+    SUM(selisih) AS bersih
+  FROM stok
+  GROUP BY judul_id
+)
+SELECT
+  CASE
+    WHEN j.penerbit_id = 6
+    THEN 'Lumbung Huruf'
+    ELSE 'Penerbit lain'
+  END AS milik,
+  COUNT(DISTINCT
+    j.penerbit_id)
+    AS penerbit,
+  SUM(-s.selisih) AS buku,
+  SUM(-s.selisih
+    * j.harga_label
+    * 80 / 100 * 70 / 100)
+    AS uang
+FROM stok AS s
+JOIN per_judul AS b
+  ON b.judul_id = s.judul_id
+JOIN judul AS j
+  ON j.id = s.judul_id
+WHERE s.asal_stok = 'titipan'
+  AND s.selisih &lt; 0
+  AND b.bersih &lt; 0
+GROUP BY milik
+ORDER BY milik;</pre>
+<p class="meta">Hasil: 2 baris</p>
+<div class="scroll"><table>
+<tr><th>milik</th><th>penerbit</th><th>buku</th><th>uang</th></tr>
+<tr><td>Lumbung Huruf</td><td>1</td><td>3</td><td>105000</td></tr>
+<tr><td>Penerbit lain</td><td>10</td><td>21</td><td>1117200</td></tr>
+</table></div>
+<p>24 buku dari 11 penerbit, <b>Rp1.222.200</b>. Kesepakatan bahwa buku hilang dibayar sudah berlaku saat laporan tahun ke-2 dikirim. Jumlah ini dicatat terpisah, <b>di luar</b> Rp29.155.000, karena pameran, laporan, dan datanya berbeda.</p>
+<p>Mengapa Bu Marlina tidak bertanya waktu itu? Bukunya hanya tiga, dan laporannya menulis "Belum terjelaskan". Tulisan itu jujur, tetapi terbaca seperti "masih kami cari". Padahal tidak ada yang bertugas mencarinya, dan tidak ada tanggalnya.</p>
+<p>Pelajarannya: masalah yang sama sudah muncul sekali dalam ukuran kecil. Tiga buku tidak cukup untuk membuat orang bertanya, 180 buku cukup. Pameran tiga kota di tahun ke-4 memakai formulir yang sama, dan datanya belum diperiksa. Kiriman kurang di tahun ke-2 juga belum. Keduanya dicatat sebagai <a href="#d-tanya">T14</a>.</p>
+
+<h3 id="k-tindakan">Dari sebab ke tindakan</h3>
+<p>Akar masalah yang hanya ditulis tidak mengubah apa pun. Ada dua jenis tindakan, dan keduanya diperlukan:</p>
+<div class="scroll"><table>
+<tr><th>Jenis</th><th>Menjawab</th><th>Contoh</th></tr>
+<tr><td><b>Perbaikan</b></td><td>Bagaimana yang sudah terjadi dibereskan?</td><td>Yang masih harus dibayar dihitung untuk setiap penerbit, dan mereka dikabari</td></tr>
+<tr><td><b>Pencegahan</b></td><td>Apa yang berubah supaya tidak terulang?</td><td>Ada usulan tertulis tentang kapan data dianggap lengkap sebelum laporan dibuat</td></tr>
+</table></div>
+<p>Tindakan yang baik menjawab <b>siapa, apa, kapan</b>, dan <b>apa tandanya selesai</b>:</p>
+<div class="scroll"><table>
+<tr><th>Ditulis begini</th><th>Masalahnya</th><th>Lebih baik</th></tr>
+<tr><td>"Tim lebih teliti memeriksa laptop"</td><td>Tidak bisa diperiksa, dan kembali bergantung pada ingatan</td><td>Kamu mengusulkan syarat data lengkap sebelum laporan dibuat, paling lambat 21 Agustus</td></tr>
+<tr><td>"Yusuf, Wulan, dan Raka memperbaiki laporan"</td><td>Tiga nama berarti saling menunggu</td><td>Satu penanggung jawab. Yang lain ditulis sebagai yang membantu.</td></tr>
+<tr><td>"Secepatnya"</td><td>Tidak pernah terlambat, jadi tidak pernah ditagih</td><td>Satu tanggal</td></tr>
+</table></div>
+<p>Pasangkan setiap akar dengan paling sedikit satu pencegahan, lalu periksa arah sebaliknya: tindakan yang tidak menunjuk akar mana pun mungkin tidak diperlukan. Jika pencegahannya butuh waktu, tambahkan <b>tindakan sementara</b>. Daftar lengkapnya ada di <a href="#d-tindakan">AM-01</a>.</p>
+<p>Di sini kalian berhenti pada siapa yang mengusulkan apa. Bentuk aturan, formulir, dan kolom barunya, serta cara mencatat koreksi laporannya, dikerjakan di <a href="../index.html#p24">Perbaikan dan uji ulang</a>. Merancang perbaikan dalam rapat yang sama membuat orang membela rancangannya sebelum sebabnya disepakati.</p>
+
+<h3 id="k-sampaikan">Menyampaikan temuan kepada penerbit</h3>
+<p>Selasa kamu dan Pak Hendra menemui Bu Marlina. Ia akan mendengar dua hal: laporan kalian kurang, dan catatannya sendiri lebih. Urutannya menentukan apakah yang kedua terdengar sebagai keterangan atau serangan.</p>
+<ol>
+<li><b>Jawabannya dulu:</b> berapa yang masih harus dibayar.</li>
+<li><b>Bagian kalian</b>, lengkap, sebelum menyebut bagiannya.</li>
+<li><b>Bagian di catatannya</b>, beserta buktinya, dan mengapa ia tidak mungkin tahu.</li>
+<li><b>Sebabnya</b>, satu kalimat untuk setiap temuan, tanpa nama orang.</li>
+<li><b>Yang berubah</b>, dan kapan ia mendengar kabar berikutnya.</li>
+<li><b>Yang belum kalian ketahui.</b></li>
+</ol>
+<div class="scroll"><table>
+<tr><th>Hindari</th><th>Mengapa</th><th>Katakan</th></tr>
+<tr><td>"Ada kesalahan sistem"</td><td>Terdengar mengelak, dan tidak menjelaskan apa pun</td><td>"Laporannya kami buat sebelum data tiga laptop masuk"</td></tr>
+<tr><td>"Catatan Ibu juga salah"</td><td>Membandingkan kesalahan</td><td>"45 buku ada di surat kiriman, tetapi tidak kami terima baik. Seharusnya kami mengabari Ibu waktu itu."</td></tr>
+<tr><td>"Tidak akan terjadi lagi"</td><td>Janji yang belum bisa dibuktikan</td><td>"Ini yang kami ubah, dan ini tanggalnya"</td></tr>
+<tr><td>"Ada 37 penerbit lain yang terkena"</td><td>Itu urusan penerbit lain</td><td>"Laporan penerbit lain juga kami periksa, dan mereka kami kabari sendiri"</td></tr>
+</table></div>
+<p>Yang dikirim tetap mengikuti <a href="22-menelusuri-selisih-dengan-sql.html#k-bagikan">batas di pelajaran 22</a>: hanya data Lumbung Huruf. Pesan lengkapnya ada di <a href="#d-penerbit">AM-01</a>.</p>
+
+<h3 id="k-periksa">Memeriksa hasilnya sebelum rapat ditutup</h3>
+<ol>
+<li>Setiap temuan punya akar sendiri, dan setiap akar punya bukti.</li>
+<li>Tidak ada nama orang di kolom akar masalah.</li>
+<li>Jika akarnya diperbaiki, masalahnya memang tercegah. Baca rantainya dari bawah ke atas dengan kata "karena itu".</li>
+<li>Setiap akar menunjuk keputusan atau dokumen asalnya.</li>
+<li>Akibatnya sudah diperiksa di luar pihak yang mengeluh, dan di masa sebelumnya.</li>
+<li>Setiap tindakan punya satu nama, satu tanggal, dan tanda selesai.</li>
+<li>Orang yang disebut di dalamnya sudah membaca dan membenarkan bagiannya.</li>
+</ol>
+
+<h3 id="k-lanjut">Dipakai untuk apa sesudahnya</h3>
+<div class="scroll"><table>
+<tr><th>Hasil</th><th>Dipakai oleh</th><th>Untuk</th></tr>
+<tr><td>Keempat akar dan dokumen asalnya</td><td>Kamu dan Raka</td><td>Menentukan aturan, formulir, diagram, dan kolom mana yang diubah, di <a href="../index.html#p24">Perbaikan dan uji ulang</a></td></tr>
+<tr><td>Daftar 31 dan 6 penerbit</td><td>Yusuf dan Pak Hendra</td><td>Menyiapkan koreksi dan kabarnya</td></tr>
+<tr><td>Garis waktu</td><td>Kamu dan penguji</td><td>Menjadi data uji: kejadian yang sama harus ditangani dengan benar</td></tr>
+<tr><td>Daftar tindakan</td><td>Pak Hendra</td><td>Menagih menurut tanggalnya</td></tr>
+</table></div>
+
+<h3 id="k-salah">Kesalahan umum saat mencari akar masalah</h3>
+<div class="scroll"><table>
+<tr><th>Kesalahan</th><th>Akibatnya</th><th>Perbaikannya</th></tr>
+<tr><td>Berhenti di "kesalahan manusia"</td><td>Orangnya diganti, masalahnya tetap</td><td>Tanya apa yang membuatnya mudah terjadi dan sulit ketahuan</td></tr>
+<tr><td>Mencari satu akar untuk semuanya</td><td>Tiga penyebab lain lolos</td><td>Satu rantai untuk setiap temuan</td></tr>
+<tr><td>Mengisi 5 Whys dari ingatan</td><td>Ceritanya rapi, tetapi tidak benar</td><td>Kolom bukti, dan dugaan yang bisa gugur</td></tr>
+<tr><td>Menilai keputusan lama dengan pengetahuan sekarang</td><td>Orang merasa diadili, lalu diam</td><td>Tulis apa yang diketahui saat itu</td></tr>
+<tr><td>Hanya memeriksa yang mengeluh</td><td>31 penerbit dibayar kurang tanpa tahu</td><td>Jalankan query yang sama untuk semua</td></tr>
+<tr><td>Analis menulis bagian semua orang, kecuali bagiannya sendiri</td><td>Kehilangan kepercayaan tim</td><td>Mulai dari keputusanmu sendiri</td></tr>
+</table></div>
+</section>
+
+<section id="dokumen"><h2>Dokumen: akar masalah</h2>
+<p>Dokumen ini <b>BARU</b>. AM dari <i>akar masalah</i>.</p>
+<h3 id="d-am01">AM-01 Akar masalah selisih pameran Jakarta</h3>
+<div class="scroll"><table>
+<tr><th>Masalah</th><td>Catatan Bu Marlina dan laporan Lumbung Huruf berbeda 180 buku dan Rp12.138.000. Yang masih harus dibayar Rp9.996.000.</td></tr>
+<tr><th>Dasar</th><td><a href="22-menelusuri-selisih-dengan-sql.html#d-temuan">TS-01</a>, temuan 1 sampai 4</td></tr>
+<tr><th>Sumber</th><td>Salinan database pameran Jakarta, 10 Agustus; salinan database tahun ke-2; Berkas Proyek; keterangan Pak Hendra, Wulan, Yusuf, Raka, dan tim gudang</td></tr>
+<tr><th>Dibahas</th><td>Jumat 14 Agustus, 90 menit. Setiap orang membenarkan bagian yang menyebut pekerjaannya.</td></tr>
+<tr><th>Dipimpin</th><td>Kamu, yang juga ikut menyusun keempat dokumen asalnya</td></tr>
+</table></div>
+
+<h3 id="d-garis">AM-01, garis waktu</h3>
+<p>Kolom terakhir menunjuk nomor temuan. "Keterangan" berarti diceritakan, tidak tertulis di data.</p>
+<div class="scroll"><table>
+<tr><th>Waktu</th><th>Yang terjadi</th><th>Sumber</th><th>Temuan</th></tr>
+<tr><td>Tahun ke-2, enam minggu sebelum pameran</td><td>Nilai awal <code>diskon_disetujui</code> ditetapkan sama dengan <code>diskon</code></td><td><a href="14-model-data.html#d-kamus">MD-01</a></td><td>4</td></tr>
+<tr><td>Tahun ke-2, lima minggu sebelum pameran</td><td>P-02A disepakati: selisih kiriman ditulis di lembar, lalu selesai</td><td><a href="15-activity-diagram.html#d-p02a">P-02A</a></td><td>3</td></tr>
+<tr><td>Tahun ke-2, 21 Juli</td><td>LP-01 dan BR-31 disepakati di hari yang sama</td><td><a href="17-status-dan-state-diagram.html#d-lp01">LP-01</a></td><td>2</td></tr>
+<tr><td>Tahun ke-4, tujuh minggu sebelum pameran</td><td>Diputuskan penjualan yang tersimpan masuk sendiri</td><td><a href="19-sequence-diagram.html#d-putus">SD-02</a></td><td>1</td></tr>
+<tr><td>Tahun ke-5, 25 Mei-7 Juli</td><td>Enam kiriman Lumbung Huruf kurang, seluruhnya 45 buku. Penerbit tidak dikabari.</td><td><code>kiriman_rinci</code>; keterangan Wulan</td><td>3</td></tr>
+<tr><td>17 Juli, 20.30</td><td>Potongan tambahan 10% diputuskan, ditanggung Rak Keliling</td><td>Pesan Pak Hendra</td><td>4</td></tr>
+<tr><td>18-19 Juli</td><td>600 buku Lumbung Huruf dijual dengan potongan itu, dan tertulis disetujui</td><td><code>penjualan</code></td><td>4</td></tr>
+<tr><td>19 Juli, 17.01-20.59</td><td>Laptop 12, 27, dan 41 mencatat 108 transaksi yang belum sampai ke server. Mengapa sambungannya putus tidak tercatat.</td><td><code>transaksi</code></td><td>1</td></tr>
+<tr><td>19 Juli, malam</td><td>Pameran tutup. Laptop dikemas tanpa diperiksa isinya.</td><td>Keterangan tim gudang</td><td>1</td></tr>
+<tr><td>20 Juli</td><td>Yusuf menulis "Menunggu data 3 perangkat" di tutup kas</td><td><code>tutup_kas</code>; harinya dari keterangan Yusuf</td><td>1</td></tr>
+<tr><td>20 Juli</td><td>Hitung fisik. 45 buku Lumbung Huruf tidak ada di catatan penjualan dan tidak ada di rak.</td><td><code>hitung_fisik</code></td><td>2</td></tr>
+<tr><td>26 Juli, 08.03-15.30</td><td>150 laporan dibuat, diperiksa, lalu dikirim hari itu. Tutup kas tidak dibuka.</td><td><code>laporan_riwayat</code>; keterangan Yusuf</td><td>1, 2, 4</td></tr>
+<tr><td>28 Juli, 09.12-09.31</td><td>Ketiga laptop dinyalakan di gudang. 108 transaksi masuk.</td><td><code>waktu_diterima</code></td><td>1</td></tr>
+<tr><td>7 Agustus, 10.20</td><td>Lumbung Huruf menyanggah</td><td><code>laporan_riwayat</code></td><td>Semua</td></tr>
+</table></div>
+
+<h3 id="d-sebab">AM-01, akar masalah</h3>
+<div class="scroll"><table>
+<tr><th>Temuan</th><th>Penyebab langsung</th><th>Akar masalah</th><th>Asal</th></tr>
+<tr><td>1. 90 buku, Rp4.284.000</td><td>Datanya masuk dua hari sesudah laporan dibuat</td><td><b>A.</b> Tidak ditetapkan kapan semua penjualan harus sudah masuk, dan siapa yang memastikannya. <b>B.</b> Laporan bisa dibuat tanpa memeriksa kelengkapan datanya, sehingga catatan tutup kas tidak terbaca.</td><td>SD-02 keputusan 2; ST-01 nomor 1</td></tr>
+<tr><td>2. 45 buku, Rp2.142.000</td><td>Buku hilang masuk baris "Belum terjelaskan", tanpa uang</td><td><b>C.</b> Formulir tidak dicocokkan dengan aturan yang harus dijalankannya</td><td>LP-01 baris 6; BR-31</td></tr>
+<tr><td>3. 45 buku, Rp0</td><td>Penerbit tidak dikabari bahwa kirimannya kurang</td><td><b>D.</b> Cara menangani pengecualian tidak menanyakan siapa yang perlu tahu</td><td>P-02A langkah 3</td></tr>
+<tr><td>4. 600 buku, Rp3.570.000</td><td>Semua potongan otomatis tertulis disetujui</td><td><b>E.</b> Nilai awal bergantung pada anggapan bahwa potongan tambahan selalu dari penerbit, dan potongan dari Rak Keliling tidak punya tempat</td><td>MD-01, <code>diskon_disetujui</code></td></tr>
+</table></div>
+<p><b>Yang tetap tidak diketahui:</b> mengapa 45 buku itu hilang secara fisik, dan mengapa sambungan ketiga laptop putus. Keduanya ditulis apa adanya. Akar C menjawab mengapa bukunya <b>tidak dibayar</b>, bukan mengapa hilang.</p>
+
+<h3 id="d-149">AM-01, penerbit lain yang terkena</h3>
+<p>Bagian <code>rinci</code> membuat satu baris per label titipan, seperti di TS-01. Semua laporan dibuat 26 Juli, jadi yang diterima mulai 27 Juli pasti terlambat.</p>
+<pre>WITH terima AS (
+  SELECT label_id,
+    SUM(dikirim) AS dikirim,
+    SUM(diterima_baik) AS baik
+  FROM kiriman_rinci
+  GROUP BY label_id
+), jual AS (
+  SELECT p.label_id,
+    COUNT(*) AS buku,
+    SUM(CASE
+      WHEN t.waktu_diterima
+        &gt;= '2105-07-27'
+      THEN 1 ELSE 0
+    END) AS terlambat,
+    SUM(CASE
+      WHEN p.diskon_disetujui
+        &gt; p.harga_label
+          * 20 / 100
+      THEN 1 ELSE 0
+    END) AS lebih,
+    SUM(p.diskon_disetujui
+      - p.harga_label
+        * 20 / 100)
+      * 70 / 100 AS uang_lebih
+  FROM penjualan AS p
+  JOIN transaksi AS t
+    ON t.id = p.transaksi_id
+  WHERE t.status = 'selesai'
+  GROUP BY p.label_id
+), rinci AS (
+  SELECT j.penerbit_id,
+    j.harga_label
+      * 80 / 100 * 70 / 100
+      AS hak,
+    COALESCE(
+      jual.terlambat, 0)
+      AS terlambat,
+    terima.baik
+      - COALESCE(jual.buku, 0)
+      - h.sisa - h.rusak
+      - h.contoh_baca
+      AS hilang,
+    terima.dikirim
+      - terima.baik AS kurang,
+    COALESCE(jual.lebih, 0)
+      AS lebih,
+    COALESCE(
+      jual.uang_lebih, 0)
+      AS uang_lebih
+  FROM label AS l
+  JOIN judul AS j
+    ON j.id = l.judul_id
+  JOIN terima
+    ON terima.label_id = l.id
+  JOIN hitung_fisik AS h
+    ON h.label_id = l.id
+  LEFT JOIN jual
+    ON jual.label_id = l.id
+  WHERE j.penerbit_id &lt;&gt; 6
+    AND l.asal_stok
+      = 'titipan'
+)
+SELECT
+  '1 terlambat' AS sebab,
+  COUNT(DISTINCT penerbit_id)
+    AS penerbit,
+  SUM(terlambat) AS buku,
+  SUM(terlambat * hak) AS uang
+FROM rinci
+WHERE terlambat &lt;&gt; 0
+UNION ALL
+SELECT '2 hilang',
+  COUNT(DISTINCT penerbit_id),
+  SUM(hilang),
+  SUM(hilang * hak)
+FROM rinci
+WHERE hilang &lt;&gt; 0
+UNION ALL
+SELECT '3 kurang',
+  COUNT(DISTINCT penerbit_id),
+  SUM(kurang), 0
+FROM rinci
+WHERE kurang &lt;&gt; 0
+UNION ALL
+SELECT '4 diskon',
+  COUNT(DISTINCT penerbit_id),
+  SUM(lebih),
+  SUM(uang_lebih)
+FROM rinci
+WHERE lebih &lt;&gt; 0
+ORDER BY sebab;</pre>
+<p class="meta">Hasil: 4 baris</p>
+<div class="scroll"><table>
+<tr><th>sebab</th><th>penerbit</th><th>buku</th><th>uang</th></tr>
+<tr><td>1 terlambat</td><td>14</td><td>160</td><td>7616000</td></tr>
+<tr><td>2 hilang</td><td>18</td><td>130</td><td>6188000</td></tr>
+<tr><td>3 kurang</td><td>11</td><td>120</td><td>0</td></tr>
+<tr><td>4 diskon</td><td>12</td><td>900</td><td>5355000</td></tr>
+</table></div>
+<p>Di sini kolom <code>buku</code> berarti buku yang terkena, jadi baris diskon berisi 900. Berbeda dari TS-01, kolom <code>uang</code> berisi yang masih harus dibayar, jadi baris kiriman kurang berisi 0.</p>
+<p>Query kedua memakai <code>rinci</code> yang sama, tetapi meringkasnya per penerbit sebelum menggolongkannya:</p>
+<pre>WITH terima AS (
+  SELECT label_id,
+    SUM(dikirim) AS dikirim,
+    SUM(diterima_baik) AS baik
+  FROM kiriman_rinci
+  GROUP BY label_id
+), jual AS (
+  SELECT p.label_id,
+    COUNT(*) AS buku,
+    SUM(CASE
+      WHEN t.waktu_diterima
+        &gt;= '2105-07-27'
+      THEN 1 ELSE 0
+    END) AS terlambat,
+    SUM(CASE
+      WHEN p.diskon_disetujui
+        &gt; p.harga_label
+          * 20 / 100
+      THEN 1 ELSE 0
+    END) AS lebih,
+    SUM(p.diskon_disetujui
+      - p.harga_label
+        * 20 / 100)
+      * 70 / 100 AS uang_lebih
+  FROM penjualan AS p
+  JOIN transaksi AS t
+    ON t.id = p.transaksi_id
+  WHERE t.status = 'selesai'
+  GROUP BY p.label_id
+), rinci AS (
+  SELECT j.penerbit_id,
+    j.harga_label
+      * 80 / 100 * 70 / 100
+      AS hak,
+    COALESCE(
+      jual.terlambat, 0)
+      AS terlambat,
+    terima.baik
+      - COALESCE(jual.buku, 0)
+      - h.sisa - h.rusak
+      - h.contoh_baca
+      AS hilang,
+    terima.dikirim
+      - terima.baik AS kurang,
+    COALESCE(jual.lebih, 0)
+      AS lebih,
+    COALESCE(
+      jual.uang_lebih, 0)
+      AS uang_lebih
+  FROM label AS l
+  JOIN judul AS j
+    ON j.id = l.judul_id
+  JOIN terima
+    ON terima.label_id = l.id
+  JOIN hitung_fisik AS h
+    ON h.label_id = l.id
+  LEFT JOIN jual
+    ON jual.label_id = l.id
+  WHERE j.penerbit_id &lt;&gt; 6
+    AND l.asal_stok
+      = 'titipan'
+), per_penerbit AS (
+  SELECT penerbit_id,
+    SUM((terlambat + hilang)
+      * hak + uang_lebih)
+      AS uang,
+    SUM(kurang) AS kurang
+  FROM rinci
+  GROUP BY penerbit_id
+)
+SELECT
+  CASE
+    WHEN uang &gt; 0
+      THEN '1 koreksi uang'
+    WHEN kurang &gt; 0
+      THEN '2 beri tahu'
+    ELSE '3 bersih'
+  END AS golongan,
+  COUNT(*) AS penerbit,
+  SUM(uang) AS uang
+FROM per_penerbit
+GROUP BY golongan
+ORDER BY golongan;</pre>
+<p class="meta">Hasil: 3 baris</p>
+<div class="scroll"><table>
+<tr><th>golongan</th><th>penerbit</th><th>uang</th></tr>
+<tr><td>1 koreksi uang</td><td>31</td><td>19159000</td></tr>
+<tr><td>2 beri tahu</td><td>6</td><td>0</td></tr>
+<tr><td>3 bersih</td><td>112</td><td>0</td></tr>
+</table></div>
+<p>31 + 6 + 112 = 149, dan kedua query memberi jumlah uang yang sama, Rp19.159.000.</p>
+<div class="scroll"><table>
+<tr><th>Pameran Jakarta</th><th>Penerbit</th><th>Masih harus dibayar</th></tr>
+<tr><td>Lumbung Huruf</td><td>1</td><td>Rp9.996.000</td></tr>
+<tr><td>Penerbit lain</td><td>31</td><td>Rp19.159.000</td></tr>
+<tr><td><b>Jumlah</b></td><td><b>32</b></td><td><b>Rp29.155.000</b></td></tr>
+<tr><td>Terpisah: buku hilang tahun ke-2</td><td>11</td><td>Rp1.222.200</td></tr>
+</table></div>
+
+<h3 id="d-tindakan">AM-01, tindakan</h3>
+<p>Huruf di kolom Akar menunjuk <a href="#d-sebab">tabel akar masalah</a>.</p>
+<div class="scroll"><table>
+<tr><th>No</th><th>Tindakan</th><th>Penanggung jawab</th><th>Paling lambat</th><th>Selesai jika</th><th>Akar</th></tr>
+<tr><td>1</td><td><b>Sementara.</b> Setiap potongan tambahan dikabarkan tertulis kepada Yusuf sebelum berlaku, beserta siapa yang menanggung</td><td>Pak Hendra</td><td>Mulai 14 Agustus</td><td>Kabarnya ada sebelum tanggal potongannya</td><td>E</td></tr>
+<tr><td>2</td><td><b>Perbaikan.</b> Menyampaikan temuan kepada Bu Marlina</td><td>Pak Hendra, dibantu kamu</td><td>18 Agustus</td><td>Jumlahnya dijawab tertulis oleh Bu Marlina</td><td>-</td></tr>
+<tr><td>3</td><td><b>Perbaikan.</b> Mengabari 37 penerbit lain, masing-masing dengan datanya sendiri</td><td>Yusuf</td><td>21 Agustus</td><td>37 kabar terkirim, dan setiap isinya sudah diperiksa orang kedua</td><td>-</td></tr>
+<tr><td>4</td><td><b>Perbaikan.</b> Menyiapkan rincian Rp29.155.000 per penerbit dan per judul</td><td>Yusuf</td><td>20 Agustus</td><td>Jumlahnya sama dengan hasil query AM-01</td><td>-</td></tr>
+<tr><td>5</td><td><b>Pencegahan.</b> Mengusulkan kapan data penjualan dianggap lengkap, dan siapa yang memastikannya sebelum laporan dibuat</td><td>Kamu</td><td>21 Agustus</td><td>Usulannya dibaca Wulan, Yusuf, dan Raka</td><td>A, B</td></tr>
+<tr><td>6</td><td><b>Pencegahan.</b> Mencocokkan setiap baris LP-01 dengan BR-24 dan BR-31 sampai BR-37, lalu mengusulkan perubahannya</td><td>Yusuf</td><td>21 Agustus</td><td>Setiap aturan uang punya baris di formulir</td><td>C</td></tr>
+<tr><td>7</td><td><b>Pencegahan.</b> Mengusulkan cara dan waktu mengabari penerbit jika kirimannya kurang</td><td>Wulan</td><td>21 Agustus</td><td>Usulannya dicoba dengan satu kiriman lama</td><td>D</td></tr>
+<tr><td>8</td><td><b>Pencegahan.</b> Mengusulkan cara mencatat potongan yang ditanggung Rak Keliling</td><td>Raka, dibantu kamu</td><td>21 Agustus</td><td>Contoh Rp100.000 di pelajaran 22 menghasilkan hak Rp56.000</td><td>E</td></tr>
+<tr><td>9</td><td><b>Pencegahan.</b> Menambah pertanyaan kelima di <a href="15-activity-diagram.html#k-pengecualian">daftar pengecualian</a>: "Siapa yang perlu tahu, dan siapa yang mengabarinya?"</td><td>Kamu</td><td>24 Agustus</td><td>Dipakai untuk memeriksa P-02A dan SD-02</td><td>A, D</td></tr>
+<tr><td>10</td><td><b>Perbaikan.</b> Mengabari 11 penerbit tentang 24 buku tahun ke-2, dan membayar Rp1.222.200</td><td>Yusuf</td><td>28 Agustus</td><td>Setiap penerbit menerima judul, jumlah, dan haknya</td><td>C</td></tr>
+<tr><td>11</td><td><b>Perbaikan.</b> Memeriksa pameran lain: keempat jejak di tahun ke-4, dan kiriman kurang di tahun ke-2 (T14)</td><td>Kamu</td><td>28 Agustus</td><td>Jumlahnya tertulis, termasuk jika nol</td><td>A sampai E</td></tr>
+</table></div>
+<p>Bentuk perubahan dari nomor 5 sampai 8, dan cara mencatat koreksi laporannya, belum diputuskan di sini.</p>
+<div class="quote"><b>Pak Hendra <span>Pemilik</span></b>Nomor 1 itu untuk saya. Saya kira cukup bilang ke Wulan. Ternyata yang paling perlu tahu malah tidak dengar.</div>
+<div class="quote"><b>Raka <span>Developer</span></b>Kolom itu saya buat persis seperti di kamus data. Sekarang saya tahu harus bertanya juga: nilai awal ini benar selama apa?</div>
+
+<h3 id="d-penerbit">AM-01, pesan untuk Bu Marlina</h3>
+<p>Disampaikan langsung hari Selasa, lalu dikirim tertulis.</p>
+<div class="quote"><b>Kamu <span>Selasa 18 Agustus, 11.30</span></b>Bu Marlina, terima kasih sudah menyanggah laporan kami. Laporannya memang kurang. Yang masih harus kami bayar Rp9.996.000, sehingga hak Lumbung Huruf seluruhnya Rp644.742.000 untuk 13.545 buku.<br><br>Bagian kami ada tiga. 90 buku terjual di sore dan malam hari terakhir, tetapi laporan kami buat sebelum datanya lengkap: Rp4.284.000. 45 buku hilang saat kami jaga, dan seharusnya kami bayar: Rp2.142.000. Untuk 600 buku, potongan tambahan yang menjadi tanggungan kami ikut mengurangi hak Ibu: Rp3.570.000.<br><br>Sisa selisihnya Rp2.142.000, dari 45 buku yang ada di surat kiriman tetapi tidak kami terima baik. Itu dicatat di gudang sejak 25 Mei, dan kami tidak mengabari Ibu. Dari catatan Ibu sendiri, hal itu tidak mungkin terlihat.<br><br>Saat memeriksa ulang, kami juga menemukan tiga buku Lumbung Huruf yang hilang di pameran tahun ke-2 dan belum dibayar: Rp105.000, di luar jumlah tadi. Pameran tahun ke-4 masih kami periksa, dan kabarnya kami kirim paling lambat 28 Agustus.<br><br>Terlampir daftar judulnya. Jika ada yang tidak cocok dengan catatan Ibu, tolong tunjukkan judulnya. Cara koreksinya dan perubahan cara kerja kami akan kami sampaikan menyusul, sebelum dijalankan.</div>
+<div class="quote"><b>Bu Marlina <span>Wakil penerbit</span></b>Saya sudah mencocokkan 21 judul yang kurang itu. Benar, saya mencatat dari surat kiriman, jadi Rp2.142.000 itu saya coret. Yang tiga buku dulu saya lihat juga, tetapi cuma tiga, dan tulisannya "belum terjelaskan". Saya kira masih dicari. Lain kali, kalau kiriman saya kurang, kabari hari itu juga.</div>
+
+<h3 id="d-tanya">Pertanyaan terbuka</h3>
+<div class="scroll"><table>
+<tr><th>No</th><th>Pertanyaan</th><th>Jawaban</th></tr>
+<tr><td>T11, <b>DIJAWAB</b></td><td>Mengapa keempat hal itu bisa terjadi?</td><td>Akar A sampai E, dari keputusan di tahun ke-2 dan ke-4</td></tr>
+<tr><td>T12, <b>DIJAWAB</b></td><td>Siapa yang memutuskan potongan tambahan 10%?</td><td>Pak Hendra, 17 Juli, ditanggung Rak Keliling menurut PJ-01 pasal 4</td></tr>
+<tr><td>T13, <b>DIJAWAB</b></td><td>Apakah 149 penerbit lain juga terkena?</td><td>37 terkena: 31 perlu koreksi uang, 6 cukup diberi tahu. 112 bersih.</td></tr>
+<tr><td>T14, <b>BARU</b></td><td>Apakah pameran lain terkena hal yang sama: keempatnya di tahun ke-4, dan kiriman kurang di tahun ke-2?</td><td>Belum diperiksa. Kamu, paling lambat 28 Agustus.</td></tr>
+</table></div>
+</section>
+
+<section id="kuis"><h2>Kuis</h2>
+<script type="application/json">
+[
+["Ulangan pelajaran 19: layar kasir menulis \"Tercatat\". Apa yang sudah pasti?", ["Server sudah menyimpan penjualannya", "Penjualannya tersimpan di laptop itu", "Uangnya sudah dicocokkan dengan tutup kas"], 1, "POS selalu menyimpan di laptop dulu. Pengiriman ke server berjalan sesudahnya, dan bisa tertunda."],
+["Ulangan pelajaran 19: laptop ditutup lalu dikemas saat masih menyimpan penjualan. Apa yang terjadi menurut SD-02?", ["Server mengambil datanya dari laptop pada malam hari", "Penjualannya dihapus setelah batas tunggu lima detik", "Pengirimannya berhenti sampai POS dibuka lagi"], 2, "SD-02 berjalan selama POS terbuka, dan server tidak bisa memulai. Datanya tetap ada, tetapi tidak bergerak."],
+["Ulangan pelajaran 22: jumlah buku di kedua catatan sudah cocok tepat. Mengapa uangnya tetap diperiksa terpisah?", ["Hak per buku bisa berbeda walaupun jumlah bukunya sama", "Jumlah bukunya mungkin berubah setelah laporannya dikirim", "Uang selalu lebih mudah dicocokkan daripada buku"], 0, "600 buku berdiskon tidak mengubah jumlah buku sama sekali, tetapi mengubah hak penerbit Rp3.570.000."],
+["Ulangan pelajaran 22: apa yang membuat sebuah dugaan layak diperiksa dengan query?", ["Semua orang di rapat menyetujuinya", "Ada hasil yang akan membuatnya gugur", "Jumlah bukunya mendekati selisihnya"], 1, "Dugaan yang cocok dengan hasil apa pun tidak bisa dibuktikan. Tulis dulu apa yang harus terlihat jika ia benar."],
+["Toko online: 40 pesanan tidak terkirim karena printer label mati sejak pukul 10, dan tidak ada yang tahu sampai sore. Mana gejalanya?", ["Tidak ada peringatan saat printer mati", "Printer label mati sejak pukul 10", "40 pesanan tidak terkirim"], 2, "Gejala adalah yang pertama terlihat. Printer mati adalah penyebab langsung, dan tidak adanya peringatan lebih dekat ke akar masalah."],
+["Tiga laptop sudah dinyalakan, dan datanya masuk. Mengapa temuan 1 belum selesai dicegah?", ["Datanya masih bisa terkirim dua kali", "Pameran berikutnya bisa mengulanginya", "Waktu kejadian penjualannya belum diketahui"], 1, "Menyalakan laptop menindak penyebab langsung. Tanpa batas waktu dan orang yang memastikan, laptop lain bisa terlewat lagi."],
+["Kalimat masalah mana yang paling baik untuk memulai?", ["Laporan kurang karena data laptop terlambat masuk", "Yusuf mengirim laporan yang tidak lengkap kepada penerbit", "Laporan dan catatan penerbit berbeda 180 buku dan Rp12.138.000"], 2, "Berisi angka, tanpa nama dan tanpa sebab. Dua yang lain sudah memutuskan jawabannya sebelum dicari."],
+["Baris garis waktu mana yang perlu ditulis ulang?", ["20 Juli: Yusuf ceroboh, hanya menulis catatan", "26 Juli, 15.24: laporan nomor 148 dibuat", "28 Juli, 09.12: transaksi pertama dari laptop 12 diterima server"], 0, "\"Ceroboh\" adalah penilaian. Yang terjadi: 20 Juli, Yusuf menulis catatan di tutup kas."],
+["Seseorang berkata, \"Seharusnya kita tahu tanggal 26 bahwa datanya belum lengkap.\" Apa tanggapan terbaik?", ["Catat sebagai kesalahan tim pada tanggal itu", "Periksa apa yang terlihat oleh tim pada tanggal itu", "Hapus kejadian 26 Juli, karena sudah lewat"], 1, "Pengetahuan hari ini membuat keputusan lama tampak bodoh. Yang berguna adalah keterangan apa yang ada, dan siapa yang melihatnya."],
+["Di fishbone, tulang \"Komunikasi\" punya enam sebab, tulang lain masing-masing satu. Apa artinya?", ["Kemungkinan di sana paling banyak terpikir, belum tentu paling penting", "Akar masalahnya pasti ada di komunikasi antaranggota tim", "Tulang lain bisa dihapus supaya gambarnya ringkas"], 0, "Fishbone mengumpulkan dugaan. Banyaknya usulan bergantung pada siapa yang hadir, dan setiap usulan masih butuh bukti."],
+["5 Whys berakhir di \"karena kasir lupa\". Apa langkah berikutnya?", ["Menutup rantainya, karena sudah menemukan orangnya", "Mengganti kasir itu di pameran berikutnya", "Bertanya mengapa sekali lagi"], 2, "Orang akan selalu bisa lupa. Yang bisa diubah adalah cara kerja yang tidak menangkapnya."],
+["Rantai lain berakhir di \"karena internet bisa putus\". Mengapa itu akar masalah yang lemah?", ["Internet putus tidak pernah benar-benar terjadi di gedung itu", "Tim tidak bisa mengubahnya, jadi tidak menghasilkan tindakan", "Jawabannya belum sampai pertanyaan kelima"], 1, "Jawabannya benar, tetapi terlalu jauh. Berhentilah di hal yang bisa kalian ubah, misalnya apa yang dilakukan setelah internet putus."],
+["Lihat cabang 1b sampai 3b. Apa yang terlewat jika hanya cabang pertama yang diperbaiki?", ["Laporan bisa dibuat dari data tak lengkap", "Penjualan offline tidak lagi bisa dicatat oleh kasir", "Hak penerbit dihitung dengan komisi yang salah"], 0, "Data bisa belum lengkap karena sebab lain. Cabang kedua menunjukkan bahwa tidak ada yang menahan laporannya."],
+["Wulan sudah memeriksa semua draf laporan. Mengapa 90 buku itu tidak ia temukan?", ["Ia hanya memeriksa uang, bukan jumlah bukunya", "Ia memeriksa sesudah laporannya dikirim kepada penerbit", "Yang ia cocokkan berasal dari server yang sama"], 2, "Pemeriksaan dengan sumber yang sama mengulangi kekurangan yang sama. Tutup kas adalah sumber lain, tetapi tidak dipakai."],
+["Query menemukan 0 dari 101.790 baris titipan dengan diskon_disetujui berbeda dari diskon. Apa yang didukungnya?", ["Semua potongan memang sudah disetujui penerbit", "Kolomnya terisi otomatis", "Kasir menekan tombol \"disetujui\" di setiap penjualan"], 1, "Jika ada orang yang menilai, sebagian barisnya akan berbeda. Suratnya hanya menyetujui 20%, jadi isi kolom itu bukan bukti persetujuan."],
+["Mengapa alasan di dokumen lama sama pentingnya dengan isi keputusannya?", ["Alasan menunjukkan kapan keputusan itu berhenti berlaku", "Alasan membuktikan bahwa keputusannya sudah benar", "Alasan menunjukkan siapa yang harus ditegur"], 0, "\"Potongan tambahan datang dari penerbitnya sendiri\" benar di tahun ke-2. Begitu itu berubah, nilai awalnya ikut keliru."],
+["Pak Hendra memberi potongan tanpa meminta persetujuan penerbit. Menurut PJ-01, apa yang salah?", ["Potongannya, karena setiap potongan wajib disetujui penerbit", "Persennya, karena paling banyak 20%", "Pencatatannya, karena tertulis disetujui penerbit"], 2, "Pasal 4 membolehkan potongan tanpa persetujuan, asal ditanggung Rak Keliling. Sistem membebankan sebagiannya kepada penerbit."],
+["Mana penjelasan terbaik tentang catatan \"Menunggu data 3 perangkat\"?", ["Catatannya tidak punya penerima, tanggal, atau langkah yang membacanya", "Yusuf menulisnya di tempat yang salah, lalu melupakannya", "Kasir seharusnya membaca tutup kas sebelum pulang"], 0, "Penjelasan ini menunjuk hal yang bisa diubah. Orang lain dengan langkah yang sama kemungkinan akan mengirim laporan yang sama."],
+["Apa arti membahas tanpa menyalahkan?", ["Nama orang tidak boleh muncul di dokumen mana pun", "Setiap tindakan ditanggung bersama oleh seluruh tim", "Yang dicari keadaan, bukan orangnya"], 2, "Peran tetap ditulis sebagai fakta, dan setiap tindakan tetap punya satu penanggung jawab."],
+["Kamu ikut menyusun SD-02. Pembukaan rapat mana yang paling baik?", ["\"Ini semua salah saya, jadi tidak perlu dibahas lebih jauh.\"", "\"Saya tidak menulis kapan data harus lengkap. Usulannya saya bawa Jumat.\"", "\"Kita semua ikut menyetujui SD-02, jadi kita semua ikut salah.\""], 1, "Menyebut keputusan, yang terlewat, dan tindakannya. Dua yang lain menutup pembahasan tanpa menunjukkan apa yang bisa diperbaiki."],
+["Empat penyebab mengenai 14, 18, 11, dan 12 penerbit. Mengapa yang terkena 37, bukan 55?", ["18 penerbit tidak punya selisih uang", "Lumbung Huruf ikut terhitung di setiap penyebab", "Satu penerbit bisa terkena beberapa penyebab"], 2, "Menjumlahkan per penyebab menghitung penerbit yang sama lebih dari sekali. Kelompokkan per penerbit dulu."],
+["Enam penerbit hanya terkena kiriman kurang, dan uangnya sudah benar. Mengapa tetap dikabari?", ["Mereka masih harus menerima pembayaran tambahan", "Catatan mereka mungkin masih memakai surat kiriman", "Mereka harus menyetujui ulang seluruh laporannya"], 1, "Itulah yang membuat catatan Bu Marlina lebih 45 buku. Kabar sekarang mencegah selisih yang sama muncul nanti."],
+["Tidak satu pun dari 149 penerbit lain menyanggah. Apa kesimpulan yang tepat?", ["Laporan mereka sudah terbukti benar semuanya", "Mereka setuju menanggung selisihnya", "Belum ada yang diketahui tentang laporan mereka"], 2, "Diam bukan bukti. Setelah diperiksa, 31 di antaranya ternyata dibayar kurang."],
+["Tindakan mana yang siap dijalankan?", ["Wulan mengusulkan cara mengabari kiriman kurang, 21 Agustus, dicoba dengan satu kiriman lama", "Tim gudang dan Yusuf lebih sering berkomunikasi tentang kiriman yang kurang", "Semua laporan diperiksa lebih teliti mulai pameran berikutnya"], 0, "Ada satu nama, satu tanggal, dan tanda selesai. Dua yang lain tidak bisa ditagih."],
+["Dalam pertemuan dengan Bu Marlina, kapan 45 buku yang lebih di catatannya disampaikan?", ["Paling awal, supaya jumlah yang harus dibayar terlihat kecil", "Setelah bagian Rak Keliling disebut lengkap", "Tidak disampaikan, karena bisa menyinggungnya"], 1, "Akui bagian sendiri dulu, lalu tunjukkan buktinya. Menyembunyikannya membuat hitungannya tidak bisa diperiksa."]
+]
+</script>
+</section>
+
+<section id="sumber"><h2>Sumber dan lanjutan</h2>
+<ul>
+<li><a href="https://www.cms.gov/medicare/provider-enrollment-and-certification/qapi/downloads/fivewhys.pdf">CMS, Five Whys Tool</a> (PDF, bahasa Inggris). Mulai dari sini: singkat, dengan contoh ban kempis. Pertanyaan "apakah masih mungkin terulang?" berasal dari sini. CMS adalah lembaga kesehatan pemerintah Amerika Serikat.</li>
+<li><a href="https://www.cms.gov/medicare/provider-enrollment-and-certification/qapi/downloads/fishbonerevised.pdf">CMS, Fishbone Tool</a> (PDF, bahasa Inggris). Langkah membuat fishbone. Contohnya pasien yang jatuh, dan hasilnya dua akar masalah, bukan satu.</li>
+<li><a href="https://www.atlassian.com/incident-management/postmortem/5-whys">Atlassian, The power of 5 Whys</a> (bahasa Inggris, dari pembuat alat). Lima keberatan terhadap 5 Whys dan jawabannya, termasuk mengapa orang tidak pernah boleh menjadi akar masalah.</li>
+<li><a href="https://sre.google/sre-book/postmortem-culture/">Google, Postmortem Culture</a> (bahasa Inggris). Membahas tanpa menyalahkan, dengan anggapan semua orang berniat baik. Contohnya gangguan server, tetapi caranya sama.</li>
+<li><a href="https://sre.google/workbook/postmortem-culture/">Google, contoh laporan yang buruk dan yang baik</a> (bahasa Inggris). Bandingkan bagian tindakannya: yang buruk tidak punya penanggung jawab yang jelas.</li>
+</ul>
+<p>Kami tidak menemukan sumber yang menelusuri sebab kembali ke keputusan analis, atau yang membahas cara menyampaikannya kepada penerbit. Kedua bagian itu dan bentuk AM-01 kami susun sendiri.</p>
+<p>Berikutnya, sebabnya sudah disepakati, dan perbaikannya harus masuk tanpa menimbulkan kesalahan baru. Bagaimana laporan dikoreksi, apa yang diubah di setiap dokumen, dan bagaimana mengujinya ulang dibahas di <a href="../index.html#p24">Perbaikan dan uji ulang</a>.</p>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+<nav class="pager" aria-label="Pindah pelajaran">
+<a href="22-menelusuri-selisih-dengan-sql.html"><span>Sebelumnya</span>22. Menelusuri selisih dengan SQL</a>
+<a href="../index.html#p24"><span>Berikutnya</span>24. Perbaikan dan uji ulang</a>
+</nav>
+</div>
+</article>
+</body>
+</html>
