@@ -1,0 +1,420 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>18. Kebutuhan nonfungsional: seberapa cepat, aman, dan andal</title>
+<link rel="stylesheet" href="../../assets/site.css">
+<script src="../../assets/site.js"></script>
+</head>
+<body>
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Babak 3: Beberapa kota serentak · Pelajaran 18</div>
+<h1>Kebutuhan nonfungsional: seberapa cepat, aman, dan andal</h1>
+<p class="meta">Prasyarat: <a href="10-menulis-spesifikasi.html">10. Menulis spesifikasi</a></p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="kasus"><h2>Kasus</h2>
+<p>Tahun ke-4, Senin, delapan minggu sebelum pameran berikutnya. Kali ini Rak Keliling membuka pameran di Yogyakarta, Solo, dan Malang pada hari yang sama: delapan hari, 60 penerbit, dan 30 kasir. Semuanya memakai satu sistem yang servernya dijangkau lewat internet gedung.</p>
+<ul class="talk">
+<li><b>Pak Hendra</b><span>Saya sudah bilang ke penerbit: POS-nya cepat, aman, dan tidak pernah mati.</span></li>
+<li><b>Wulan</b><span>Kata pengelola gedung di Malang, internetnya pernah mati hampir dua jam. Kalau terjadi lagi, 10 kasir saya harus apa?</span></li>
+<li><b>Raka</b><span>"Tidak pernah mati" itu berapa menit? Saya bisa membuat yang murah atau yang sangat mahal. Dua-duanya bisa disebut cepat dan aman.</span></li>
+</ul>
+<p>Daftar fungsinya tidak diperdebatkan. Kasir memindai, POS menghitung, dan penjualan tercatat. Yang belum disepakati adalah <b>seberapa baik</b> semua itu harus berjalan, dan apa yang terjadi saat keadaannya buruk.</p>
+<p>Kamu diminta mengubah kalimat Pak Hendra menjadi kebutuhan yang bisa dibuat Raka dan diperiksa Wulan. Waktunya sampai Jumat.</p>
+</section>
+
+<section id="pilihan"><h2>Pilihan yang tersedia</h2>
+<p>Ada beberapa cara menentukan seberapa baik sebuah sistem harus bekerja. Baris hijau adalah pilihan ideal untuk kasus ini.</p>
+<div class="scroll"><table>
+<tr><th>Pilihan</th><th>Alasan dipilih</th><th>Konsekuensi</th><th>Di kasus ini</th></tr>
+<tr><td><b>Menulis "harus cepat dan aman"</b></td><td>Semua orang langsung setuju</td><td>Setiap orang membayangkan hal yang berbeda, dan hasilnya tidak bisa diuji</td><td>Sudah terjadi di Kasus</td></tr>
+<tr><td><b>Menyalin angka perusahaan besar</b></td><td>Angkanya sudah ada dan terdengar meyakinkan</td><td>Biayanya mengikuti kebutuhan mereka, bukan kebutuhanmu</td><td>Layanan yang buka setiap saat sepanjang tahun berbeda dari pameran delapan hari</td></tr>
+<tr class="ideal"><td><b>Angka dari jam ramai dan akibat gagalnya</b></td><td>Setiap angka punya alasan dan bisa diperiksa</td><td>Perlu data, wawancara, dan perkiraan biaya</td><td><b>Pilihan ideal</b>: data pameran lalu sudah ada, dan Wulan tahu akibatnya di meja kasir</td></tr>
+<tr><td><b>Semuanya setinggi mungkin</b></td><td>Terasa paling aman</td><td>Mahal, lama, dan sebagian targetnya saling bertentangan</td><td>Hari kerja Raka habis untuk hal yang tidak dirasakan pembeli</td></tr>
+</table></div>
+<p>Untuk memilih, tanyakan: apa yang terjadi pada orang dan uang jika angka ini tidak tercapai? Jika tidak ada yang bisa menjawab, angkanya belum punya alasan.</p>
+</section>
+
+<section id="coba"><h2>Coba yang termurah dulu</h2>
+<p>Selasa pagi kamu melakukan dua percobaan kecil. Yang pertama hanya satu pertanyaan kepada tiga orang: "Kalau POS-nya cepat, aman, dan tidak pernah mati, apa yang kamu lihat?"</p>
+<div class="scroll"><table>
+<tr><th>Kata</th><th>Pak Hendra</th><th>Wulan</th><th>Raka</th></tr>
+<tr><td><b>Cepat</b></td><td>Antreannya pendek</td><td>Satu pembeli selesai dalam 2 menit</td><td>Server menjawab dalam 1 detik</td></tr>
+<tr><td><b>Aman</b></td><td>Datanya tidak dicuri</td><td>Kasir tidak bisa mengubah harga</td><td>PIN tidak tersimpan apa adanya</td></tr>
+<tr><td><b>Tidak pernah mati</b></td><td>Tidak terasa sama sekali</td><td>Kasir tetap bisa melayani</td><td>Server hidup 24 jam</td></tr>
+</table></div>
+<p>Tidak ada yang keliru. Tiga kata itu ternyata berisi sembilan kebutuhan.</p>
+<p>Percobaan kedua: kamu mematikan Wi-Fi satu laptop POS di kantor, lalu seorang kasir melayani "pembeli" dengan nota kertas dan daftar harga cetak, seperti yang disepakati sejak <a href="06-batas-sistem-dan-use-case.html#d-uc1">UC-01</a>. Rata-ratanya 4 menit untuk satu pembeli, sama seperti di bazar tahun pertama. Artinya, 10 kasir hanya melayani 25 pembeli dalam 10 menit.</p>
+<p>Kedua percobaan selesai sebelum makan siang, tanpa satu baris kode. Untuk bazar dengan satu meja, mungkin ini sudah cukup. Di sini masih kurang dua hal: berapa pembeli yang sebenarnya datang saat ramai, dan hal penting yang <b>tidak disebut siapa pun</b>, misalnya cadangan data.</p>
+<p class="note"><b>Angka di halaman ini</b>: jumlah transaksi pameran tahun ke-2 dihitung dari <a href="16-sql-untuk-mencocokkan-stok.html#coba-sendiri">file data fiktif pelajaran 16</a>. Hasil percobaan, catatan internet gedung, biaya, dan semua target adalah estimasi cerita, bukan patokan untuk sistem lain.</p>
+</section>
+
+<section id="konsep"><h2>Konsep: kebutuhan nonfungsional</h2>
+<p><b>Kebutuhan fungsional</b> menjawab apa yang dilakukan sistem. <b>Kebutuhan nonfungsional</b> menjawab seberapa baik ia melakukannya, dan dalam keadaan apa. Nama lainnya sifat mutu, atau <i>quality attributes</i>. Di tempat kerja sering disingkat <b>NFR</b>, dari <i>non-functional requirements</i>.</p>
+<p>Seperti menyewa bus. "Mengantar 40 orang ke Solo" adalah fungsinya. "Tiba sebelum pukul 08.00, semua mendapat kursi, dan ada bus pengganti jika mogok" adalah mutunya. Dua bus bisa punya fungsi yang sama, tetapi harga dan hasilnya jauh berbeda.</p>
+
+<div class="scroll"><table>
+<tr><th>Fungsional</th><th>Nonfungsional</th></tr>
+<tr><td>POS menampilkan harga saat label dipindai</td><td>Harganya tampil paling lama 1 detik, juga saat 30 kasir bekerja bersama</td></tr>
+<tr><td>POS mencatat penjualan</td><td>Tidak ada penjualan yang hilang atau tercatat dua kali</td></tr>
+<tr><td>Wulan mengubah harga label</td><td>Percobaan dari orang lain selalu ditolak</td></tr>
+</table></div>
+<p>Batasnya tidak selalu tajam. Isian PIN adalah fungsi, tetapi alasannya keamanan. Jangan habiskan waktu memperdebatkan golongannya. Yang penting kebutuhannya tertulis dan bisa diperiksa.</p>
+
+<h3 id="k-cara">Cara melakukannya: dari kata samar sampai disepakati</h3>
+<ol>
+<li><b>Pilih pekerjaan yang paling penting</b>, di sini melayani pembeli di kasir.</li>
+<li><b>Cari jam ramainya</b> dari data atau pengamatan.</li>
+<li><b>Tanyakan akibat gagalnya</b>, menurut lamanya.</li>
+<li><b>Periksa ketujuh sifat</b>, supaya yang tidak disebut orang ikut terlihat.</li>
+<li><b>Tulis angka dan cara mengukurnya.</b></li>
+<li><b>Minta biaya beberapa tingkat</b> kepada developer.</li>
+<li><b>Selesaikan yang bertentangan</b> bersama pemutusnya.</li>
+<li><b>Sepakati</b>, masukkan ke spesifikasi, lalu uji.</li>
+</ol>
+<p>Di kasus ini: Selasa mencoba dan membaca data, Rabu berbicara dengan Wulan, Yusuf, dan pengelola gedung, Kamis membahas biaya dengan Raka dan Pak Hendra, lalu Jumat disepakati. Kumpulkan angkanya di spreadsheet. Hasil akhirnya ditaruh di tempat spesifikasi, misalnya Confluence atau dokumen bersama.</p>
+
+<h3 id="k-tujuh">Tujuh sifat yang diperiksa</h3>
+<div class="scroll"><table>
+<tr><th>Sifat</th><th>Pertanyaannya</th><th>Di Rak Keliling</th></tr>
+<tr><td><b>Kecepatan</b><br><i>performance</i></td><td>Berapa lama orang menunggu?</td><td>Kasir menunggu harga setelah memindai</td></tr>
+<tr><td><b>Kapasitas</b><br><i>capacity</i></td><td>Berapa banyak yang bisa dilayani bersama?</td><td>30 kasir di tiga kota</td></tr>
+<tr><td><b>Ketersediaan</b><br><i>availability</i></td><td>Berapa lama boleh tidak bisa dipakai?</td><td>Server selama jam buka</td></tr>
+<tr><td><b>Keandalan</b><br><i>reliability</i></td><td>Apakah hasilnya tetap benar, juga saat ada gangguan?</td><td>Setiap penjualan tercatat tepat satu kali</td></tr>
+<tr><td><b>Keamanan</b><br><i>security</i></td><td>Siapa boleh melihat dan mengubah apa?</td><td>Harga, persetujuan, dan data orang</td></tr>
+<tr><td><b>Kemudahan pakai</b><br><i>usability</i></td><td>Seberapa cepat orang baru bisa memakainya dengan benar?</td><td>Kasir harian yang baru pertama kali memegang POS</td></tr>
+<tr><td><b>Kemudahan dirawat</b><br><i>maintainability</i></td><td>Seberapa mudah diperbaiki?</td><td>Raka sendirian, sedangkan laptopnya ada di tiga kota</td></tr>
+</table></div>
+<p>Ketersediaan dan keandalan sering tertukar. Server yang selalu hidup tetapi mencatat satu penjualan dua kali itu <b>tersedia, tetapi tidak andal</b>. Sebaliknya, server yang mati 10 menit tanpa merusak catatan apa pun sempat tidak tersedia, tetapi datanya tetap bisa dipercaya.</p>
+<p>Daftar internasionalnya bernama ISO/IEC 25010. Versi 2023 memuat sembilan sifat, dengan pembagian yang sedikit berbeda. Misalnya, ketersediaan dimasukkan sebagai bagian dari keandalan. Pakai daftar seperti ini untuk mencari yang terlewat, bukan untuk mengisi semua judulnya.</p>
+
+<h3 id="k-ramai">Menggali dari jam ramai</h3>
+<p>Rata-rata sehari menyembunyikan saat yang paling sulit. Selasa siang kamu menghitung transaksi pameran Yogyakarta tahun ke-2, yang memakai 10 kasir:</p>
+<div class="scroll"><table>
+<tr><th>Yang dihitung</th><th>Transaksi</th><th>Waktu untuk satu pembeli, jika 10 kasir membagi rata</th></tr>
+<tr><td>Rata-rata satu jam</td><td>82</td><td>439 detik</td></tr>
+<tr><td>Satu jam tersibuk</td><td>114</td><td>316 detik</td></tr>
+<tr><td>Sepuluh menit tersibuk</td><td>29</td><td>207 detik</td></tr>
+</table></div>
+<p>Baris terakhir dihitung begini: 10 kasir x 600 detik, dibagi 29 pembeli, hasilnya sekitar 207 detik. Kalau satu pembeli butuh lebih lama dari itu, antreannya memanjang.</p>
+<p>Sekarang hasil percobaan tadi punya arti. Nota kertas butuh 240 detik, jadi dalam sepuluh menit tersibuk datang 29 pembeli dan hanya 25 yang terlayani. Target lama, <a href="04-menggali-kebutuhan.html#d-ukuran">C-01 nomor 9</a>, adalah 120 detik. Dengan angka itu 10 kasir bisa melayani 50 pembeli, sehingga masih ada ruang.</p>
+<p>Lalu berapa untuk tiga kota? Perkiraannya 2.700 transaksi sehari. Jika dibagi rata, setiap kota kira-kira sebesar pameran itu: 900 transaksi dan 10 kasir.</p>
+<div class="scroll"><table>
+<tr><th>Pertanyaan</th><th>Hitungan</th><th>Dalam 10 menit</th></tr>
+<tr><td>Ketiga kota ramai bersamaan</td><td>3 x 29</td><td>87 transaksi</td></tr>
+<tr><td>Ke-30 kasir melayani tanpa henti</td><td>30 x 600 detik : 120 detik</td><td>150 transaksi</td></tr>
+</table></div>
+<p>Kamu memilih <b>150</b>. Dengan target 120 detik, itulah yang paling banyak bisa dikerjakan 30 kasir, betapa pun panjang antreannya. Angkanya punya ruang di atas 87, dan alasannya mudah dijelaskan. Kalau jumlah kasir bertambah, hitung lagi.</p>
+
+<h3 id="k-akibat">Menggali dari akibat gagal</h3>
+<p>Jangan bertanya, "Boleh mati berapa lama?" Jawabannya hampir selalu "tidak boleh". Sebutkan lamanya satu per satu, lalu tanyakan apa yang terjadi. Rabu, Wulan menjawab untuk satu kota di jam ramai:</p>
+<div class="scroll"><table>
+<tr><th>Kasir berhenti</th><th>Yang terjadi</th><th>Yang dilakukan orang</th></tr>
+<tr><td>1 menit</td><td>Pembeli menunggu sebentar</td><td>Kasir meminta maaf</td></tr>
+<tr><td>10 menit</td><td>Sekitar 29 pembeli tertahan</td><td>Sebagian menaruh bukunya lagi</td></tr>
+<tr><td>1 jam</td><td>Sekitar 114 transaksi, senilai Rp15,5 juta, tertahan</td><td>Orang pulang, dan penerbit menelepon Pak Hendra</td></tr>
+</table></div>
+<p>Uangnya dari 114 x Rp136.000, yaitu rata-rata satu transaksi di data yang sama. Itu batas atas kerugian, karena sebagian orang akan menunggu atau kembali besok.</p>
+<p>Tanyakan juga hal yang tidak terlihat di antrean. Yusuf menjawab cepat: "Layar laporan saya mati satu jam? Saya minum kopi dulu. Satu penjualan hilang? Saya mencarinya semalaman." Jadi laporan boleh berhenti lebih lama daripada kasir, tetapi catatannya tidak boleh salah. <b>Target yang berbeda untuk pekerjaan yang berbeda</b> itu wajar, dan biasanya lebih murah.</p>
+
+<h3 id="k-ukur">Mengubah kata samar menjadi angka</h3>
+<p>Kebutuhan nonfungsional yang bisa diuji menjawab empat hal. Polanya melanjutkan pola kalimat di <a href="10-menulis-spesifikasi.html#k-kalimat">pelajaran 10</a>:</p>
+<p class="note"><b>Selama</b> [keadaan], <b>[bagian sistem]</b> harus [hasil] <b>[angka]</b>, diperiksa dengan <b>[cara]</b>.</p>
+<div class="scroll"><table>
+<tr><th>Kata samar</th><th>Yang ditanyakan</th><th>Hasilnya</th></tr>
+<tr><td>Cepat</td><td>Apa yang ditunggu, saat apa, dan berapa lama?</td><td>Selama 30 kasir bekerja bersama, harga tampil paling lama 1 detik di 95 dari 100 pemindaian</td></tr>
+<tr><td>Kuat</td><td>Berapa orang, dalam berapa menit?</td><td>150 transaksi dalam 10 menit dari 30 laptop</td></tr>
+<tr><td>Tidak pernah mati</td><td>Bagian mana, di jam apa, dan boleh berapa menit?</td><td>Server mati paling lama 52 menit dari 88 jam buka</td></tr>
+<tr><td>Aman</td><td>Siapa yang dilarang melakukan apa?</td><td>Harga label hanya berubah dengan PIN Wulan</td></tr>
+<tr><td>Mudah dipakai</td><td>Oleh siapa, setelah belajar berapa lama?</td><td>Kasir baru, setelah latihan 30 menit, menyelesaikan 10 transaksi latihan tanpa salah catat</td></tr>
+<tr><td>Mudah dirawat</td><td>Mengubah apa, di berapa tempat, selama berapa lama?</td><td>Perbaikan terpasang di 30 laptop dalam 30 menit</td></tr>
+</table></div>
+<p><b>Mengapa "95 dari 100", bukan rata-rata?</b> Bayangkan 20 pemindaian. Delapan belas selesai dalam 0,5 detik, dan dua selesai dalam 5,5 detik. Rata-ratanya tepat 1 detik dan terlihat baik, padahal dua pembeli menunggu lama. Dengan ukuran "95 dari 100", hasil ini gagal, karena hanya 18 dari 20 yang cukup cepat. Di dokumen teknis, ukuran itu ditulis <b>p95</b>.</p>
+<p><b>Mengapa 1 detik?</b> Menurut Nielsen Norman Group, sampai sekitar 1 detik alur pikir orang belum terputus. Sampai sekitar 10 detik perhatiannya masih bertahan. Kasir memindai berkali-kali, jadi kamu memakai batas yang pertama. Saat menyimpan penjualan, 2 detik masih bisa diterima, karena kasir sedang mengambil kantong. Lamanya sama seperti yang sudah diukur di <a href="11-uji-terima.html">uji terima pertama</a>.</p>
+<p>Perhatikan juga <b>dari mana sampai mana</b> waktunya diukur. "Server menjawab 1 detik" belum tentu berarti kasir melihat harga dalam 1 detik, karena pesannya masih melewati internet gedung. Ukur dari sisi orangnya: sejak label dipindai sampai harganya terlihat.</p>
+
+<h3 id="k-tersedia">Ketersediaan: persen dari waktu yang mana?</h3>
+<p>Persen terdengar tinggi sampai diubah menjadi menit. Pameran buka 11 jam sehari selama 8 hari, jadi 88 jam atau 5.280 menit.</p>
+<div class="scroll"><table>
+<tr><th>Target</th><th>Boleh mati selama jam buka</th></tr>
+<tr><td>99%</td><td>sekitar 52 menit</td></tr>
+<tr><td>99,5%</td><td>sekitar 26 menit</td></tr>
+<tr><td>99,9%</td><td>sekitar 5 menit</td></tr>
+<tr><td>99,99%</td><td>sekitar 32 detik</td></tr>
+<tr><td>100%</td><td>Tidak pernah. Tidak ada yang bisa menjaminnya.</td></tr>
+</table></div>
+<p>Hitungannya untuk 99%: 1% x 5.280 = 52,8 menit. Persen tanpa jangka waktu tidak berarti banyak. "99% setahun" membolehkan server mati lebih dari tiga hari, dan tiga hari itu bisa jatuh tepat di hari pameran.</p>
+<p>Di tempat kerja, target yang dipegang tim sendiri disebut <b>SLO</b>. Janji di dalam kontrak dengan pelanggan, biasanya dengan ganti rugi, disebut <b>SLA</b>. Kalimat Pak Hendra kepada penerbit terdengar seperti SLA, padahal belum ada SLO-nya.</p>
+
+<h3 id="k-offline">Tetap bekerja saat internet mati</h3>
+<p>Ketersediaan server tidak menolong jika internet gedungnya yang mati. Kamu meminta catatan tiga bulan terakhir kepada pengelola ketiga gedung:</p>
+<div class="scroll"><table>
+<tr><th>Gedung</th><th>Internet mati</th><th>Paling lama</th></tr>
+<tr><td>Yogyakarta</td><td>1 kali</td><td>10 menit</td></tr>
+<tr><td>Solo</td><td>3 kali</td><td>35 menit</td></tr>
+<tr><td>Malang</td><td>5 kali</td><td>1 jam 50 menit</td></tr>
+</table></div>
+<p>Jadi kejadiannya wajar diharapkan, bukan nasib buruk. Targetnya diambil dari yang terlama, dikali dua, lalu dibulatkan ke atas: 110 x 2 = 220 menit, menjadi <b>4 jam</b>. Selama itu kasir tetap melayani dengan batas yang sama, rata-rata 120 detik.</p>
+<p>"Harus bisa offline" belum cukup jelas. Rinci pekerjaan mana yang harus tetap berjalan:</p>
+<div class="scroll"><table>
+<tr><th>Pekerjaan</th><th>Saat internet gedung mati</th></tr>
+<tr><td>Memindai, menghitung, dan mencatat penjualan tunai</td><td>Harus tetap bisa, sampai 4 jam</td></tr>
+<tr><td>Menerima QRIS</td><td>Belum diputuskan, ditulis sebagai <a href="#d-tanya">T9</a></td></tr>
+<tr><td>Mengubah harga label dan hak akses</td><td>Boleh menunggu</td></tr>
+<tr><td>Membuat laporan</td><td>Boleh menunggu</td></tr>
+</table></div>
+<p>QRIS tidak bisa dilewati begitu saja. Di data tahun ke-2, 56 dari 100 pembeli memakainya. Kasir harus bisa memastikan uangnya masuk, dan belum ada yang tahu caranya tanpa internet. Kamu menulisnya sebagai pertanyaan, bukan menebaknya.</p>
+<p>Kebutuhan ini sengaja tidak menyebut cara membuatnya. Ia hanya menyebut hasil yang harus dicapai. Nota kertas, misalnya, tidak lolos dari angka 120 detik. Pilihan caranya, dan perjalanan datanya sampai ke server, dibahas di <a href="../index.html#p19">Sequence diagram</a>.</p>
+<div class="quote"><b>Wulan <span>Kepala operasional</span></b>Empat jam bisa saya jelaskan ke kasir di Malang. "Tidak pernah mati" tidak bisa.</div>
+
+<h3 id="k-pulih">Cadangan data dan lama pulih</h3>
+<p>Ini yang tidak disebut siapa pun hari Senin. Bagaimana jika servernya rusak dan isinya hilang? <b>Cadangan</b> (<i>backup</i>) adalah salinan data yang disimpan terpisah. Ada dua pertanyaan yang berbeda:</p>
+<div class="scroll"><svg width="312" height="176" viewBox="0 0 312 176" role="img" aria-label="Garis waktu kerusakan server dengan tiga kejadian bernomor: salinan terakhir, server rusak, dan server kembali. Kalimatnya ada di bawah gambar." fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6 88H306M298 83L306 88L298 93"/><g fill="var(--blue)" stroke="none"><circle cx="36" cy="88" r="11"/><circle cx="116" cy="88" r="11"/><circle cx="260" cy="88" r="11"/></g><g font-size="12.5" font-weight="700" text-anchor="middle" fill="var(--bg)" stroke="none"><text x="36" y="92.5">1</text><text x="116" y="92.5">2</text><text x="260" y="92.5">3</text></g><g font-size="12.5" text-anchor="middle" fill="currentColor" stroke="none"><text x="36" y="118">14.00</text><text x="36" y="134">Salinan</text><text x="36" y="150">terakhir</text><text x="116" y="118">14.04</text><text x="116" y="134">Server</text><text x="116" y="150">rusak</text><text x="260" y="118">14.30</text><text x="260" y="134">Server</text><text x="260" y="150">kembali</text></g><path d="M36 62V52H114V62M118 62V52H260V62"/><g font-size="12.5" font-weight="600" text-anchor="middle" fill="currentColor" stroke="none"><text x="75" y="26">Data hilang</text><text x="75" y="43">4 menit</text><text x="189" y="26">Tidak bisa dipakai</text><text x="189" y="43">26 menit</text></g></svg></div>
+<details class="ref"><summary>Kejadiannya dalam kalimat</summary><ol class="steps"><li><b>14.00:</b> salinan terakhir dibuat.</li><li><b>14.04:</b> server rusak. <span>Data selama 4 menit sejak salinan terakhir hilang.</span></li><li><b>14.30:</b> server kembali bisa dipakai. <span>Lama pulihnya 26 menit.</span></li></ol></details>
+<div class="scroll"><table>
+<tr><th>Pertanyaan</th><th>Istilah</th><th>Ditentukan oleh</th></tr>
+<tr><td>Data selama berapa menit boleh hilang?</td><td><b>RPO</b>, <i>recovery point objective</i></td><td>Seberapa sering salinan dibuat</td></tr>
+<tr><td>Paling lama berapa menit sampai bisa dipakai lagi?</td><td><b>RTO</b>, <i>recovery time objective</i></td><td>Seberapa siap penggantinya</td></tr>
+</table></div>
+<p>Salinan setiap malam berarti penjualan sehari penuh bisa hilang. Di tiga kota itu sekitar 2.700 transaksi, dan Yusuf tidak mungkin menyusunnya lagi. Dengan salinan setiap 5 menit, yang hilang paling banyak sekitar 44 transaksi pada saat tersibuk. Jumlah itu masih bisa ditelusuri dari data QRIS dan uang di laci. Ia tetap berat, tetapi sanggup.</p>
+<p>Cadangan yang tidak pernah dicoba belum bisa dianggap ada. Karena itu, cara memeriksanya bukan "salinannya sudah dibuat", melainkan <b>mencoba memulihkannya sambil melihat jam</b>.</p>
+
+<h3 id="k-akses">Hak akses per peran</h3>
+<p>Dengan satu kota, Wulan mengenal setiap kasir. Dengan tiga kota, sistem yang harus menjaga batasnya. Mulailah dari tidak ada yang boleh, lalu beri setiap peran hanya yang ia butuhkan. Prinsip ini disebut <b>least privilege</b>.</p>
+<p>Hak akses punya dua sisi: <b>tindakan apa</b>, dan <b>data siapa</b>. Pengganti Wulan di Solo boleh menyetujui tutup kas, tetapi hanya di Solo. Sisi kedua inilah yang sering terlupa saat sistem bertambah besar.</p>
+<p>Di sini ada satu aturan lama yang tidak cukup lagi. <a href="07-aturan-bisnis.html#dokumen">BR-16</a> meminta Wulan menunjuk <b>satu</b> pengganti sebelum buka. Ia tidak bisa berada di tiga kota, jadi sekarang ia menunjuk satu pengganti <b>di setiap kota</b>. Daftar lengkapnya ada di <a href="#d-akses">tabel hak akses</a>.</p>
+<p>Seperti di <a href="02-cara-kerja-aplikasi-dan-api.html#k-login">pelajaran 2</a>, menyembunyikan tombol saja tidak cukup. Server yang harus menolak. Akses penerbit ke datanya sendiri belum ada di tabel itu, dan dibahas di <a href="../index.html#p20">Kontrak API</a>.</p>
+
+<h3 id="k-pribadi">Data pribadi dan UU PDP</h3>
+<p><b>Data pribadi</b> adalah data tentang seseorang yang bisa dikenali, langsung atau setelah digabung dengan data lain. Di Indonesia pengolahannya diatur Undang-Undang Nomor 27 Tahun 2022 tentang Pelindungan Data Pribadi, atau <b>UU PDP</b>. Untuk analis, ringkasannya menjadi lima pertanyaan:</p>
+<div class="scroll"><table>
+<tr><th>Pertanyaan</th><th>Yang diminta undang-undang, secara ringkas</th></tr>
+<tr><td>Data apa, dan untuk tujuan apa?</td><td>Dikumpulkan terbatas dan dipakai sesuai tujuannya (pasal 16, 27, dan 28)</td></tr>
+<tr><td>Apa dasarnya?</td><td>Harus ada dasar yang sah, misalnya persetujuan atau perjanjian (pasal 20)</td></tr>
+<tr><td>Apakah termasuk data spesifik?</td><td>Data seperti kesehatan, biometrik, anak, dan keuangan pribadi digolongkan spesifik (pasal 4)</td></tr>
+<tr><td>Siapa yang bisa membukanya?</td><td>Harus dijaga dari akses yang tidak sah (pasal 35 dan 39)</td></tr>
+<tr><td>Kapan dihapus, dan apa yang dilakukan jika bocor?</td><td>Dihapus antara lain jika tidak diperlukan lagi (pasal 43). Jika pelindungannya gagal, orangnya dan lembaga yang berwenang diberi tahu tertulis paling lambat 3 x 24 jam (pasal 46).</td></tr>
+</table></div>
+<p>Rabu, Pak Hendra menambahkan, "Sekalian simpan nomor HP pembeli, siapa tahu berguna." "Siapa tahu" bukan tujuan. Nomor itu tidak dibutuhkan untuk menjual buku, jadi POS tidak memintanya. Data yang tidak disimpan juga tidak bisa bocor.</p>
+<p>Ini ringkasan untuk mengenali pertanyaannya, bukan nasihat hukum. Kewajiban perusahaanmu perlu diperiksa orang yang memahami hukumnya.</p>
+
+<h3 id="k-jejak">Jejak audit</h3>
+<p><b>Jejak audit</b> (<i>audit trail</i>) adalah catatan siapa melakukan apa, kapan, dan di mana. Yusuf sudah lama meminta hal yang sama dengan kalimat lain: "Buktinya mana?"</p>
+<div class="scroll"><table>
+<tr><th>Bagian</th><th>Contoh</th></tr>
+<tr><td><b>Kapan</b></td><td>Hari ke-3, 09.12</td></tr>
+<tr><td><b>Siapa</b></td><td>Wulan</td></tr>
+<tr><td><b>Di mana</b></td><td>Laptop kantor</td></tr>
+<tr><td><b>Apa</b></td><td>Mengubah harga label judul 421</td></tr>
+<tr><td><b>Dari, menjadi</b></td><td>Rp85.000, menjadi Rp90.000</td></tr>
+</table></div>
+<p>Jangan mencatat semuanya. Pilih tindakan yang menyangkut uang, izin, dan data orang. Jangan pernah menulis PIN di dalamnya. Jejak itu juga tidak boleh bisa diubah oleh orang yang tindakannya dicatat, karena bukti yang bisa dihapus bukan bukti.</p>
+<p>Jejak audit tidak mencegah kesalahan. Hak akses yang mencegah, sedangkan jejak audit membantu menjelaskan apa yang sudah terjadi.</p>
+
+<h3 id="k-biaya">Biaya setiap tingkat</h3>
+<p>Kamis, kamu tidak bertanya kepada Raka, "Bisa 99,99%?" Kamu meminta tiga tingkat beserta biayanya, lalu membawanya ke Pak Hendra:</p>
+<div class="scroll"><table>
+<tr><th>Tingkat server</th><th>Jika server rusak</th><th>Biaya</th></tr>
+<tr><td><b>A.</b> Satu server, disalin setiap malam</td><td>Pulih 4 jam. Data sejak malam sebelumnya bisa hilang.</td><td>1 hari kerja, Rp500 ribu sebulan</td></tr>
+<tr class="ideal"><td><b>B.</b> Disalin setiap 5 menit, dan server pengganti sudah disiapkan</td><td>Pulih 30 menit. Data 5 menit terakhir bisa hilang.</td><td>4 hari kerja, Rp1,5 juta sebulan</td></tr>
+<tr><td><b>C.</b> Dua server di tempat berbeda, berjalan bersama</td><td>Pulih sekitar 1 menit. Hampir tidak ada data yang hilang.</td><td>20 hari kerja, Rp6 juta sebulan</td></tr>
+</table></div>
+<p>Pak Hendra memilih <b>B</b>. Alasannya ada di kebutuhan yang lain. Bagi kasir, "server mati" dan "internet mati" terasa sama: POS tidak bisa menghubungi server. Kalau kasir bisa bekerja 4 jam tanpa internet, server yang mati 30 menit tidak menghentikan antrean tunai. Membayar tingkat C berarti melindungi hal yang sebagian besar sudah terlindungi.</p>
+<p>Lalu persennya mengikuti. Satu kerusakan selama 30 menit sudah melewati batas 99,5%, yaitu 26 menit, tetapi masih di dalam batas 99%. Jadi target yang jujur adalah <b>99%</b>.</p>
+<div class="quote"><b>Raka <span>Developer</span></b>Enam belas hari bedanya antara B dan C. Lebih baik waktunya saya pakai supaya kasir tetap jalan tanpa internet.</div>
+
+<h3 id="k-tentang">Kebutuhan yang saling bertentangan</h3>
+<p>Menaikkan satu sifat sering menurunkan sifat lain. Tulis pertentangannya, supaya yang memutuskan tahu apa yang ia lepas:</p>
+<div class="scroll"><table>
+<tr><th>Di satu sisi</th><th>Di sisi lain</th><th>Keputusannya</th></tr>
+<tr><td><b>Aman:</b> PIN untuk setiap penjualan</td><td><b>Cepat:</b> menambah beberapa detik untuk setiap pembeli</td><td>PIN hanya saat menyetujui dan mengubah daftar buku. Laptop terkunci setelah 5 menit tidak dipakai.</td></tr>
+<tr><td><b>Mudah dirawat:</b> perbaikan dipasang begitu selesai</td><td><b>Andal:</b> perbaikan baru bisa membawa masalah baru saat ramai</td><td>Dipasang hanya di luar jam buka</td></tr>
+<tr><td><b>Jejak audit:</b> catat sebanyak mungkin</td><td><b>Data pribadi:</b> simpan sesedikit mungkin</td><td>Catat tindakannya, tanpa PIN dan tanpa nomor HP</td></tr>
+<tr><td><b>Tersedia:</b> dua server</td><td><b>Biaya:</b> 16 hari kerja lebih lama</td><td>Tingkat B</td></tr>
+</table></div>
+<p>Jika dua orang masih berbeda pendapat, pakai cara di <a href="12-stakeholder-dan-kebutuhan-yang-bertentangan.html">pelajaran 12</a>: cari kepentingan di balik angkanya, lalu bawa ke pemutusnya. Developer memberi biaya, dan pemilik usaha memilih risikonya.</p>
+
+<h3 id="k-periksa">Memeriksa daftarnya sebelum disepakati</h3>
+<div class="scroll"><table>
+<tr><th>No</th><th>Periksa</th><th>Tanda ada yang kurang</th></tr>
+<tr><td>1</td><td><b>Ada angkanya</b></td><td>"Cepat", "aman", "segera", "sebanyak mungkin"</td></tr>
+<tr><td>2</td><td><b>Ada keadaannya</b></td><td>Tidak jelas berlaku di jam ramai atau saat sepi</td></tr>
+<tr><td>3</td><td><b>Ada cara memeriksanya</b></td><td>Tidak ada yang tahu siapa yang mengukur, dan di mana</td></tr>
+<tr><td>4</td><td><b>Ada asal angkanya</b></td><td>"Biasanya memang segitu"</td></tr>
+<tr><td>5</td><td><b>Biayanya diketahui</b></td><td>Developer belum ditanya</td></tr>
+<tr><td>6</td><td><b>Tidak saling bertentangan</b></td><td>Pulih 30 menit, tetapi hanya boleh mati 5 menit</td></tr>
+<tr><td>7</td><td><b>Ketujuh sifat sudah ditanyakan</b></td><td>Hanya kecepatan dan keamanan yang dibahas</td></tr>
+</table></div>
+<p>Sifat yang tidak perlu target boleh tidak ditulis, asalkan kamu memang sudah menanyakannya. Sedikit angka yang dijaga lebih berguna daripada 50 angka yang tidak pernah diukur.</p>
+
+<h3 id="k-lanjut">Dipakai untuk apa sesudahnya</h3>
+<div class="scroll"><table>
+<tr><th>Hasil</th><th>Dipakai oleh</th><th>Untuk</th></tr>
+<tr><td>Kecepatan dan kapasitas</td><td>Raka dan penguji</td><td>Uji beban: program yang berpura-pura menjadi 30 kasir, misalnya k6 atau JMeter</td></tr>
+<tr><td>Batas 4 jam dan 120 detik</td><td>Kamu dan Raka</td><td>Memilih cara berjualan tanpa internet di <a href="../index.html#p19">pelajaran berikutnya</a></td></tr>
+<tr><td>Tabel hak akses</td><td>Raka dan Wulan</td><td>Membuat akun, lalu mencoba yang dilarang</td></tr>
+<tr><td>Target yang tidak dipilih</td><td>Pak Hendra</td><td>Mengoreksi janjinya kepada penerbit</td></tr>
+<tr><td>Semua baris</td><td>Kamu</td><td>Menjadi satu bagian di spesifikasi, lalu skenario <a href="11-uji-terima.html">uji terima</a></td></tr>
+</table></div>
+
+<h3 id="k-salah">Kesalahan umum pada kebutuhan nonfungsional</h3>
+<div class="scroll"><table>
+<tr><th>Kesalahan</th><th>Akibatnya</th><th>Perbaikannya</th></tr>
+<tr><td>Baru dibahas setelah sistemnya jadi</td><td>Mengubahnya bisa berarti membuat ulang</td><td>Tanyakan sebelum developer memilih caranya</td></tr>
+<tr><td>Satu target untuk semua layar</td><td>Laporan yang jarang dibuka dibuat semahal kasir</td><td>Bedakan menurut akibat gagalnya</td></tr>
+<tr><td>Memakai rata-rata saja</td><td>Yang lambat tidak terlihat</td><td>Pakai "95 dari 100", di jam ramai</td></tr>
+<tr><td>Menulis teknologinya, misalnya "pakai dua server"</td><td>Developer tidak bisa mencari cara yang lebih murah</td><td>Tulis hasil dan angkanya</td></tr>
+<tr><td>Target tanpa pengukuran</td><td>Semua orang mengira sudah tercapai</td><td>Tulis siapa mengukur, kapan, dan dengan apa</td></tr>
+</table></div>
+</section>
+
+<section id="dokumen"><h2>Dokumen: kebutuhan nonfungsional POS tiga kota</h2>
+<p>Semua di bawah ini <b>BARU</b>. NF dari nonfungsional. Disepakati hari Jumat oleh Pak Hendra, Wulan, Yusuf, dan Raka, dan menjadi bagian dari spesifikasi POS untuk pameran tiga kota.</p>
+<h3 id="d-nf01">NF-01 Kebutuhan nonfungsional</h3>
+<p>Berlaku selama pameran di Yogyakarta, Solo, dan Malang: 8 hari, pukul 10.00 sampai 21.00, 30 laptop kasir.</p>
+<div class="scroll"><table>
+<tr><th>No</th><th>Kebutuhan</th><th>Cara memeriksa</th></tr>
+<tr><td>1</td><td><b>Kecepatan.</b> Setelah label dipindai, judul dan harga tampil paling lama 1 detik, di 95 dari 100 pemindaian</td><td>Uji beban nomor 3, diukur di layar kasir</td></tr>
+<tr><td>2</td><td><b>Kecepatan.</b> Setelah cara bayar ditekan, penjualan tercatat paling lama 2 detik, di 95 dari 100 penjualan</td><td>Uji beban nomor 3</td></tr>
+<tr><td>3</td><td><b>Kapasitas.</b> 150 transaksi dalam 10 menit dari 30 laptop, dengan 4.000 judul, sambil tetap memenuhi nomor 1 dan 2</td><td>Uji beban 10 menit oleh Raka, dua minggu sebelum buka</td></tr>
+<tr><td>4</td><td><b>Ketersediaan.</b> Server bisa dihubungi 99% dari 88 jam buka, jadi mati paling lama 52 menit seluruhnya</td><td>Pemantau dari luar memanggil server setiap menit</td></tr>
+<tr><td>5</td><td><b>Tanpa internet.</b> Selama internet gedung mati, sampai 4 jam, kasir tetap menyelesaikan penjualan tunai, rata-rata paling lama 120 detik</td><td>Putuskan internet satu laptop selama 4 jam. Layani 10 pembeli latihan di jam pertama dan 10 di jam terakhir.</td></tr>
+<tr><td>6</td><td><b>Keandalan.</b> Setiap penjualan tercatat tepat satu kali, dengan isi dan jumlah uang yang benar, termasuk yang terjadi di nomor 5</td><td>Bandingkan kartu belanja latihan dengan catatan POS: 0 hilang, 0 ganda, 0 salah</td></tr>
+<tr><td>7</td><td><b>Lama pulih.</b> Jika server rusak, penggantinya bisa dipakai paling lama 30 menit kemudian</td><td>Latihan pemulihan dengan jam, dua minggu sebelum buka</td></tr>
+<tr><td>8</td><td><b>Cadangan.</b> Jika server rusak, data yang hilang paling banyak dari 5 menit terakhir</td><td>Di latihan yang sama, cari penjualan terakhir yang selamat</td></tr>
+<tr><td>9</td><td><b>Keamanan.</b> Server menolak setiap tindakan di luar <a href="#d-akses">tabel hak akses</a></td><td>Coba setiap isi kolom "Tidak boleh" dengan akun perannya</td></tr>
+<tr><td>10</td><td><b>Keamanan.</b> Layar kasir terkunci setelah 5 menit tidak dipakai</td><td>Diamkan satu laptop, lihat jam</td></tr>
+<tr><td>11</td><td><b>Keamanan.</b> Akses laptop yang hilang dicabut paling lama 15 menit setelah dilaporkan</td><td>Latihan: laporkan satu laptop, lalu coba pakai</td></tr>
+<tr><td>12</td><td><b>Data pribadi.</b> Yang disimpan hanya isi <a href="#d-pribadi">daftar data pribadi</a>, dan dihapus menurut waktunya</td><td>Bandingkan kolom database dengan daftarnya</td></tr>
+<tr><td>13</td><td><b>Jejak audit.</b> Setiap tindakan di <a href="#d-jejak">daftar jejak audit</a> tercatat, dan tidak bisa diubah atau dihapus lewat aplikasi</td><td>Lakukan setiap tindakan sekali, lalu cari catatannya</td></tr>
+<tr><td>14</td><td><b>Kemudahan pakai.</b> Setelah latihan 30 menit, kasir baru menyelesaikan 10 transaksi latihan, rata-rata paling lama 120 detik, tanpa salah catat</td><td>Lima kasir baru mencoba, paling sedikit empat berhasil</td></tr>
+<tr><td>15</td><td><b>Kemudahan dirawat.</b> Perbaikan terpasang di 30 laptop paling lama 30 menit, tanpa datang ke kotanya, di luar jam buka</td><td>Raka memasang satu perubahan kecil sambil melihat jam</td></tr>
+<tr><td>16</td><td><b>Kemudahan dirawat.</b> Jika perbaikannya bermasalah, versi sebelumnya kembali paling lama 10 menit</td><td>Kembalikan perubahan dari nomor 15</td></tr>
+</table></div>
+
+<h3 id="d-asal">NF-01, asal setiap angka</h3>
+<div class="scroll"><table>
+<tr><th>No</th><th>Dari mana</th><th>Pemilik</th></tr>
+<tr><td>1, 2</td><td>Batas perhatian sekitar 1 detik, dan 2 detik yang sudah diukur di uji terima pertama</td><td>Wulan</td></tr>
+<tr><td>3</td><td>30 kasir x 600 detik : 120 detik</td><td>Wulan</td></tr>
+<tr><td>4, 7, 8</td><td>Tingkat B dari <a href="#k-biaya">tiga tingkat biaya</a></td><td>Pak Hendra</td></tr>
+<tr><td>5</td><td>Internet mati terlama 110 menit, dikali dua, dibulatkan ke atas. 120 detik dari C-01 nomor 9.</td><td>Wulan</td></tr>
+<tr><td>6, 13</td><td>Kebutuhan Yusuf: setiap rupiah bisa dijelaskan</td><td>Yusuf</td></tr>
+<tr><td>9, 10, 11</td><td>BR-06, BR-07, BR-15 sampai BR-17, dan BR-37. Waktunya usulan Raka.</td><td>Wulan</td></tr>
+<tr><td>12</td><td>UU PDP, dan tujuan setiap data</td><td>Pak Hendra</td></tr>
+<tr><td>14</td><td>Waktu latihan yang tersedia sehari sebelum buka</td><td>Wulan</td></tr>
+<tr><td>15, 16</td><td>Satu developer, tiga kota, dan waktu sebelum buka</td><td>Raka</td></tr>
+</table></div>
+
+<h3 id="d-akses">NF-01, hak akses per peran</h3>
+<p>Yang tidak tertulis di kolom "Boleh" berarti ditolak. Kolom terakhir memuat contoh yang wajib dicoba.</p>
+<div class="scroll"><table>
+<tr><th>Peran</th><th>Boleh</th><th>Tidak boleh, misalnya</th></tr>
+<tr><td><b>Kasir</b></td><td>Mencatat dan membatalkan penjualan di mejanya sendiri, serta mengisi tutup kasnya</td><td>Menyetujui tutup kas, atau melihat meja lain</td></tr>
+<tr><td><b>Pengganti di satu kota</b></td><td>Menyetujui tutup kas di kotanya, pada hari ia ditunjuk</td><td>Menyetujui tutup kas kota lain, atau mengubah harga</td></tr>
+<tr><td><b>Wulan</b></td><td>Menyetujui tutup kas di semua kota, mengubah daftar buku dan persen diskon, mencatat kiriman, menunjuk pengganti, serta memeriksa draf laporan penyelesaian</td><td>Mengirim laporan penyelesaian</td></tr>
+<tr><td><b>Tim gudang</b></td><td>Mengisi hasil hitung fisik</td><td>Mengubah catatan penjualan</td></tr>
+<tr><td><b>Yusuf</b></td><td>Melihat penjualan dan tutup kas semua kota, mencatat pembatalan di luar batas kasir (BR-14), serta menyusun dan mengirim laporan penyelesaian</td><td>Menyetujui tutup kas, atau mengubah harga</td></tr>
+<tr><td><b>Pak Hendra</b></td><td>Melihat penjualan semua kota</td><td>Mengubah data apa pun di POS</td></tr>
+<tr><td><b>Raka</b></td><td>Merawat sistem, mereset PIN, dan mencabut akses laptop</td><td>Melihat PIN, atau menyetujui tutup kas</td></tr>
+</table></div>
+<div class="scroll"><table>
+<tr><th>Diubah</th><th>Isinya sekarang</th><th>Disetujui</th></tr>
+<tr><td>BR-16</td><td>Sebelum buka, Wulan menunjuk satu pengganti <b>di setiap kota</b>. Syarat pengganti di BR-17 tetap.</td><td>Wulan, Jumat</td></tr>
+</table></div>
+
+<h3 id="d-pribadi">NF-01, data pribadi yang disimpan</h3>
+<div class="scroll"><table>
+<tr><th>Data</th><th>Tujuan</th><th>Dibuka oleh, dan dihapus kapan</th></tr>
+<tr><td>Nama dan nomor HP kasir</td><td>Jadwal kerja dan menanyakan tutup kas</td><td>Wulan dan pengganti di kotanya. Dihapus 90 hari setelah pameran tutup.</td></tr>
+<tr><td>Nama, email, dan nomor HP wakil penerbit</td><td>Perjanjian dan laporan penyelesaian</td><td>Wulan dan Yusuf. Dihapus setelah kerja samanya berakhir dan tidak ada kewajiban yang tersisa.</td></tr>
+<tr><td>Data pembeli</td><td>Tidak ada</td><td>Tidak dikumpulkan</td></tr>
+</table></div>
+<p>Catatan penjualan memakai kode kasir, bukan namanya, seperti di <a href="14-model-data.html#d-kamus">MD-01</a>. Lama penyimpanannya masih perlu diperiksa penasihat hukum.</p>
+
+<h3 id="d-jejak">NF-01, jejak audit</h3>
+<div class="scroll"><table>
+<tr><th>Tindakan</th><th>Yang dicatat selain siapa, kapan, dan di mana</th></tr>
+<tr><td>Membatalkan penjualan</td><td>Nomor transaksinya</td></tr>
+<tr><td>Menyetujui tutup kas</td><td>Kota, meja, dan selisihnya</td></tr>
+<tr><td>Mengubah harga label atau persen diskon</td><td>Nilai lama dan nilai baru</td></tr>
+<tr><td>Menunjuk pengganti, mereset PIN, atau mencabut akses</td><td>Orang atau laptop yang terkena, tanpa PIN-nya</td></tr>
+<tr><td>Memindahkan status laporan</td><td>Sudah ada di <a href="17-status-dan-state-diagram.html#d-riwayat">riwayat laporan</a></td></tr>
+</table></div>
+<p>Disimpan satu tahun. Yusuf dan Pak Hendra boleh membacanya.</p>
+
+<h3 id="d-tidak">Yang tidak dijanjikan</h3>
+<div class="scroll"><table>
+<tr><th>Hal</th><th>Gantinya</th></tr>
+<tr><td>POS yang tidak pernah mati</td><td>NF-01 nomor 4, 5, dan 7. Pak Hendra mengoreksi kalimatnya kepada penerbit.</td></tr>
+<tr><td>Berjualan dengan POS lebih dari 4 jam tanpa internet</td><td>Nota kertas dan daftar harga cetak, seperti di UC-01</td></tr>
+<tr><td>Dua server yang berjalan bersama</td><td>Tingkat B. Dibahas lagi jika pamerannya bertambah besar.</td></tr>
+<tr><td>Menyimpan nomor HP pembeli</td><td>Tidak dikumpulkan</td></tr>
+</table></div>
+
+<h3 id="d-tanya">Pertanyaan terbuka</h3>
+<div class="scroll"><table>
+<tr><th>No</th><th>Pertanyaan</th><th>Yang menjawab</th><th>Paling lambat</th></tr>
+<tr><td>T9</td><td>Bagaimana kasir memastikan uang QRIS sudah masuk selama internet gedung mati?</td><td>Yusuf, setelah bertanya kepada Penyedia QRIS</td><td>Rabu minggu depan</td></tr>
+</table></div>
+<p>Sampai T9 dijawab, NF-01 nomor 5 hanya berlaku untuk pembayaran tunai.</p>
+</section>
+
+<section id="kuis"><h2>Kuis</h2>
+<script type="application/json">
+[
+["Ulangan pelajaran 10: spesifikasi lama menulis \"POS harus menolak harga baru tanpa PIN Wulan\". Mengapa kata \"harus\" dipakai di sana?",["Karena hasilnya akan diperiksa","Karena Wulan yang menulis kalimatnya","Karena pekerjaannya boleh ditunda ke versi berikutnya"],0,"Harus berarti wajib dan diperiksa, sebaiknya berarti boleh tidak dipenuhi dengan alasan, dan boleh berarti pilihan."],
+["Ulangan pelajaran 10: NF-01 menulis angka 120 detik, lalu menunjuk C-01 nomor 9. Untuk apa penunjuk itu?",["Supaya dokumennya terlihat lengkap bagi Pak Hendra","Supaya C-01 tidak perlu dibuka lagi oleh siapa pun","Supaya alasan angkanya bisa dilacak"],2,"Kebutuhan yang bisa dilacak menunjukkan dari mana ia datang. Jika C-01 berubah, kamu tahu baris mana yang ikut diperiksa."],
+["Ulangan pelajaran 10: spesifikasi akan disetujui, tetapi T9 belum dijawab. Kapan itu masih boleh?",["Jika T9 terlihat dan tidak menghalangi pekerjaan","Jika semua pihak berjanji tidak menanyakannya lagi","Jika analis sudah menulis jawaban yang paling mungkin"],0,"Pertanyaan terbuka harus punya penjawab dan tenggat. Jika jawabannya mengubah pekerjaan yang sedang dibuat, pekerjaan itu ditahan dulu."],
+["Mana yang merupakan kebutuhan nonfungsional?",["Kasir membatalkan satu penjualan utuh","Daftar buku terjual tampil dalam 5 detik","Yusuf mengambil daftar buku yang terjual kemarin"],1,"Dua yang lain menyebut apa yang bisa dilakukan. Yang ini menyebut seberapa baik salah satunya dikerjakan."],
+["Sebuah POS selalu hidup selama pameran, tetapi 12 penjualan tercatat dua kali. Sifat mana yang gagal?",["Ketersediaan","Keandalan","Kapasitas"],1,"Sistemnya bisa dipakai sepanjang waktu, jadi tersedia. Hasilnya yang tidak bisa dipercaya."],
+["Empat kalimat diusulkan sebagai kebutuhan. Mana yang paling siap diuji?",["Harga tampil secepat mungkin, terutama di akhir pekan dan di jam ramai saat antreannya panjang","Harga tampil dengan cepat memakai server dengan memori yang besar","Selama 30 kasir bekerja, harga tampil dalam 1 detik di 95 dari 100 pemindaian","Rata-rata kecepatan POS lebih baik daripada pameran tahun ke-2"],2,"Kalimat itu menyebut keadaan, hasil, dan angkanya. Yang lain belum menyebut batas, atau malah menyebut teknologinya."],
+["Sepuluh pemindaian memakan 0,5 detik sebanyak delapan kali dan 4 detik sebanyak dua kali. Targetnya 1 detik di 95 dari 100. Apa hasilnya?",["Gagal, karena hanya 8 dari 10 yang cukup cepat","Lulus, karena sebagian besar selesai dalam setengah detik","Belum bisa dinilai sebelum rata-ratanya dihitung"],0,"Delapan dari sepuluh adalah 80%, di bawah 95%. Rata-rata tidak dibutuhkan, dan justru bisa menutupi dua yang lambat."],
+["Dalam 10 menit tersibuk datang 40 pembeli, dan ada 10 kasir. Satu transaksi memakan 180 detik. Apa yang terjadi?",["Semua terlayani, karena setiap kasir hanya mendapat empat pembeli","Kasirnya menganggur sebagian waktu","Antreannya memanjang"],2,"Satu kasir punya 600 detik, jadi melayani sekitar 3 pembeli. Sepuluh kasir melayani 33, sedangkan yang datang 40."],
+["Mengapa target kapasitasnya 150 transaksi dalam 10 menit, bukan 87?",["150 adalah jumlah pembeli tersibuk di pameran tahun ke-2","150 adalah batas yang dijamin penyedia servernya","150 adalah batas kerja 30 kasir pada 120 detik"],2,"Dengan antrean sepanjang apa pun, 30 kasir tidak bisa mengirim lebih banyak pada kecepatan itu. Angka 87 hanya perkiraan kedatangan."],
+["Kamu ingin tahu berapa lama layar laporan boleh mati. Pertanyaan mana yang paling berguna untuk Yusuf?",["Apakah layar laporan ini penting bagi pekerjaanmu?","Kalau mati satu jam, apa yang kamu lakukan?","Apakah 99,9% sudah cukup untuk layar laporan?"],1,"Lama dan keadaan yang konkret menghasilkan cerita tentang akibatnya. Dua lainnya hampir selalu dijawab \"ya\"."],
+["Sebuah bazar buka 10 jam sehari selama 5 hari. Targetnya 99%. Berapa lama server boleh mati?",["30 menit","5 jam","3 hari lebih"],0,"5 x 10 jam = 3.000 menit, dan 1% darinya 30 menit. Angka tiga hari lebih berlaku jika jangka waktunya setahun."],
+["Seseorang mengusulkan \"99,9%, sama seperti layanan cloud terkenal\". Apa tanggapan pertamamu?",["Menerimanya, karena perusahaan besar sudah mengujinya","Menanyakan akibat gagalnya di sini dan biaya mencapainya","Menaikkannya sedikit, supaya ada ruang jika meleset"],1,"Angka itu lahir dari kebutuhan dan anggaran orang lain. Di NF-01, 99% cukup karena kasir punya cara bekerja tanpa server."],
+["Dokumen menulis \"server boleh mati 5 menit selama pameran\" dan \"server rusak harus pulih dalam 30 menit\". Apa masalahnya?",["Satuan waktunya seharusnya persen di kedua baris itu","Satu kerusakan saja sudah melanggar baris pertama","Tidak ada masalah, karena keduanya punya angka"],1,"Pemulihan yang memenuhi targetnya sendiri tetap melewati batas 5 menit. Salah satunya harus diubah, dan biayanya dihitung lagi."],
+["Lihat NF-01 nomor 5. Mengapa batasnya 4 jam?",["Internet pernah mati 110 menit, lalu diberi ruang","Baterai laptop kasir bertahan sekitar 4 jam","Raka perlu waktu 4 jam untuk tiba di kota yang terjauh"],0,"Angkanya berasal dari catatan gedung di Malang, ditambah ruang. Jika catatannya berubah, batasnya dihitung lagi."],
+["Kebutuhan tertulis \"Kasir memakai dua sambungan internet di setiap meja\". Apa yang sebaiknya diperbaiki?",["Jumlah sambungannya ditambah menjadi tiga","Nama penyedia internetnya ditambahkan","Ditulis hasilnya: kasir tetap melayani saat internet mati"],2,"Kalimat itu sudah memilih caranya. Dengan menulis hasil dan angkanya, beberapa cara bisa dibandingkan."],
+["Salinan data dibuat pukul 02.00. Server rusak pukul 16.00 dan kembali pukul 17.00. Berapa lama data yang hilang?",["1 jam","14 jam","15 jam"],1,"Yang hilang adalah data sejak salinan terakhir sampai server rusak. Satu jam sesudahnya adalah lama pulihnya."],
+["Yusuf berkata, \"Saya sanggup menunggu dua jam, asal tidak ada satu pun catatan yang hilang.\" Apa artinya untuk targetnya?",["Lama pulih boleh longgar, data hilang harus mendekati nol","Lama pulih harus ketat, data hilang boleh longgar","Keduanya harus ketat, karena Yusuf memegang uangnya"],0,"RTO dan RPO adalah dua pertanyaan berbeda, jadi jawabannya boleh berbeda. Biayanya juga dihitung terpisah."],
+["Raka melaporkan, \"Salinan data berjalan setiap 5 menit, sudah tiga minggu tanpa gagal.\" Apa yang masih perlu dilihat?",["Hasil latihan memulihkannya","Ukuran file salinan terakhirnya","Jadwal salinannya untuk bulan depan"],0,"Salinan yang dibuat belum tentu bisa dipakai. Latihan membuktikan isinya dan lama pulihnya sekaligus."],
+["Pengganti di Solo mencoba menyetujui tutup kas di Malang dengan PIN miliknya yang benar. Apa yang harus terjadi?",["Diterima, karena ia memang berhak menyetujui tutup kas","Diterima, lalu dicatat di jejak audit","Ditolak, karena haknya hanya untuk kotanya"],2,"Hak akses menyangkut tindakan dan data siapa. PIN yang benar hanya membuktikan siapa dia."],
+["Pak Hendra ingin menyimpan tanggal lahir pembeli, \"siapa tahu nanti ada promo\". Apa langkah analis?",["Menyimpannya, asalkan kolomnya boleh kosong","Menanyakan tujuannya, dan tidak mengumpulkan sebelum jelas","Menyimpannya, lalu membatasi siapa yang bisa membuka"],1,"Data pribadi dikumpulkan terbatas dan untuk tujuan tertentu. Membatasi akses tetap perlu, tetapi tidak menggantikan tujuan."],
+["Catatan jejak audit berbunyi: \"09.12, laptop kantor, harga label judul 421 diubah menjadi Rp90.000\". Apa yang kurang?",["Alasan judul 421 masih dijual di pameran","Nama penerbit dan jumlah stok judul itu","Siapa yang mengubah, dan harga sebelumnya"],2,"Tanpa pelaku dan nilai lama, perubahannya tidak bisa dijelaskan atau dikembalikan."],
+["Mengapa Pak Hendra memilih tingkat B, bukan C?",["Kasir tetap bisa berjualan 4 jam tanpa server","Tingkat C tidak bisa dibuat untuk tiga kota","Tingkat B menjamin server tidak pernah mati selama pameran"],0,"Selisihnya 16 hari kerja dan Rp4,5 juta sebulan, untuk melindungi antrean yang sebagian besar sudah dilindungi NF-01 nomor 5."],
+["Keamanan meminta PIN untuk setiap penjualan. Wulan menolak, karena antrean bertambah panjang. Apa langkah yang paling tepat?",["Memilih tindakan yang benar-benar perlu dijaga PIN","Mengikuti keamanan, karena risikonya selalu lebih besar","Mengikuti Wulan, karena ia yang memimpin kasir"],0,"Keduanya punya kepentingan yang sah. PIN di tempat yang berisiko, ditambah kunci layar otomatis, menjaga keduanya."],
+["Sebuah daftar kebutuhan memuat kecepatan, kapasitas, dan keamanan, semuanya dengan angka. Apa langkah berikutnya?",["Menyetujuinya, karena semuanya sudah bisa diukur","Menanyakan sifat lain, misalnya pemulihan dan perawatan","Menambah angka kecepatan untuk setiap layar yang tersisa"],1,"Yang tidak disebut siapa pun paling mudah terlewat. Ketujuh sifat dipakai sebagai daftar pertanyaan, walaupun tidak semuanya akan punya target."]
+]
+</script>
+</section>
+
+<section id="sumber"><h2>Sumber dan lanjutan</h2>
+<ul>
+<li><a href="https://quality.arc42.org/standards/iso-25010">arc42, ISO/IEC 25010</a> (bahasa Inggris). Mulai dari sini: kesembilan sifat mutu versi 2023, masing-masing dengan rinciannya.</li>
+<li><a href="https://www.nngroup.com/articles/response-times-3-important-limits/">Nielsen Norman Group, Response Times: The 3 Important Limits</a> (bahasa Inggris). Asal batas 0,1 detik, 1 detik, dan 10 detik.</li>
+<li><a href="https://sre.google/sre-book/service-level-objectives/">Google, Service Level Objectives</a> (bahasa Inggris, teknis). Cara memilih target, dan mengapa 100% bukan target yang baik.</li>
+<li><a href="https://learn.microsoft.com/id-id/azure/well-architected/reliability/metrics">Microsoft, menentukan target keandalan</a> dan <a href="https://learn.microsoft.com/id-id/azure/well-architected/reliability/disaster-recovery">pemulihan bencana</a> (bahasa Indonesia, agak teknis). Arti SLO, SLA, RTO, dan RPO, serta latihan pemulihan.</li>
+<li><a href="https://jdih.komdigi.go.id/produk_hukum/view/id/832/t/undangundang+nomor+27+tahun+2022">UU Nomor 27 Tahun 2022</a> (bahasa Indonesia, teks lengkap). <a href="https://peraturan.bpk.go.id/Details/229798/uu-no-27-tahun-2022">Halaman BPK</a> memuat ringkasannya dan putusan pengadilan yang terkait.</li>
+<li>OWASP, <a href="https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html">hak akses</a> dan <a href="https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html">catatan kejadian</a> (bahasa Inggris, untuk developer). Dasar <i>least privilege</i>, dan isi sebuah jejak audit.</li>
+</ul>
+<p>Cara menentukan angka dari jam ramai dan akibat gagal kami susun sendiri untuk usaha kecil. Angkanya milik cerita ini, jadi hitung lagi untuk sistemmu.</p>
+<p>Sekarang Raka tahu apa yang harus dicapai saat internet mati, tetapi belum tahu caranya. Lanjut ke <a href="../index.html#p19">Sequence diagram</a>.</p>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+<nav class="pager" aria-label="Pindah pelajaran">
+<a href="17-status-dan-state-diagram.html"><span>Sebelumnya</span>17. Status dan state diagram</a>
+<a href="../index.html#p19"><span>Berikutnya</span>19. Sequence diagram</a>
+</nav>
+</div>
+</article>
+</body>
+</html>
