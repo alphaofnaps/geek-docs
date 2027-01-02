@@ -1,0 +1,415 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>19. Sequence diagram: siapa mengirim apa, dan kapan</title>
+<link rel="stylesheet" href="../../assets/site.css">
+<script src="../../assets/site.js"></script>
+</head>
+<body>
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Babak 3: Beberapa kota serentak · Pelajaran 19</div>
+<h1>Sequence diagram: siapa mengirim apa, dan kapan</h1>
+<p class="meta">Prasyarat: <a href="02-cara-kerja-aplikasi-dan-api.html">2. Cara kerja aplikasi dan API</a> · <a href="18-kebutuhan-nonfungsional.html">18. Kebutuhan nonfungsional</a></p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="kasus"><h2>Kasus</h2>
+<p>Senin, tujuh minggu sebelum pameran di Yogyakarta, Solo, dan Malang. Jumat lalu kalian sepakat: saat internet gedung mati, kasir tetap berjualan sampai 4 jam, dan setiap penjualan tercatat tepat satu kali. Hari ini kalian membahas caranya.</p>
+<ul class="talk">
+<li><b>Raka</b><span>Kalau internetnya mati, penjualannya disimpan dulu di laptop kasir. Begitu tersambung lagi, nanti masuk sendiri.</span></li>
+<li><b>Wulan</b><span>Jadi kasir tidak perlu melakukan apa-apa? Saya suka.</span></li>
+<li><b>Yusuf</b><span>Kalau terkirim dua kali, bagaimana? Lalu penjualan jam 2 yang masuk jam 4 itu dicatat jam berapa?</span></li>
+</ul>
+<p>Semua menyukai idenya, tetapi masing-masing membayangkan urutan yang berbeda. Wulan mengira kasir menunggu server dulu. Raka mengira kasir tidak pernah menunggu. Kalimat "disimpan, lalu dikirim" cocok untuk keduanya.</p>
+<p>Kamu diminta menggambar urutannya sampai Jumat: siapa mengirim pesan kepada siapa, apa yang terjadi jika tidak dijawab, dan bagaimana pertanyaan Yusuf terjawab.</p>
+</section>
+
+<section id="pilihan"><h2>Pilihan yang tersedia</h2>
+<p>Ada beberapa cara menghadapi internet yang mati. Baris hijau adalah pilihan ideal untuk kasus ini.</p>
+<div class="scroll"><table>
+<tr><th>Pilihan</th><th>Alasan dipilih</th><th>Konsekuensi</th><th>Di kasus ini</th></tr>
+<tr><td><b>Menghentikan penjualan</b></td><td>Semua catatan selalu langsung ada di server</td><td>Pembeli menunggu atau pulang</td><td>Satu jam tersibuk di satu kota berisi sekitar 114 transaksi, senilai Rp15,5 juta</td></tr>
+<tr><td><b>Mencatat di kertas</b></td><td>Tidak bergantung pada alat apa pun</td><td>Lambat, dan harus diketik lagi sesudahnya</td><td>Satu pembeli butuh 4 menit, sedangkan batasnya 120 detik. Tetap disiapkan jika laptopnya yang rusak.</td></tr>
+<tr class="ideal"><td><b>Menyimpan di perangkat, lalu mengirim saat tersambung</b></td><td>Kasir bekerja dengan cara yang sama, ada atau tidak ada internet</td><td>Pengiriman, catatan ganda, dan waktunya harus diatur, dan isi laptop harus tahan dimatikan</td><td><b>Pilihan ideal</b>: memenuhi NF-01 nomor 5 dan 6 tanpa alat tambahan di setiap meja</td></tr>
+<tr><td><b>Internet cadangan di setiap kasir</b></td><td>Semua tetap tersambung, termasuk QRIS</td><td>Membeli, memasang, dan merawat satu alat per meja, dan jaringan cadangannya juga bisa mati</td><td>30 alat dan 30 paket data untuk gangguan yang paling lama 110 menit</td></tr>
+</table></div>
+<p>Dua pilihan boleh digabung. Yang perlu dijawab: pekerjaan mana yang harus tetap berjalan, dan apa yang benar-benar membutuhkan sambungan saat itu juga?</p>
+</section>
+
+<section id="coba"><h2>Coba yang termurah dulu</h2>
+<p>Selasa pagi kalian bermain kartu selama 15 menit. Raka menjadi laptop kasir, dan Yusuf menjadi server. Setiap penjualan ditulis di satu kartu. Kamu menjadi internet: semua kartu lewat tanganmu, dan kamu boleh membuang kartu mana pun tanpa memberi tahu. Jika Raka tidak menerima jawaban dalam hitungan kelima, ia menulis kartu yang sama lagi.</p>
+<div class="scroll"><table>
+<tr><th>Yang kamu lakukan</th><th>Kartu</th><th>Yang dilihat Raka</th><th>Kartu di tangan Yusuf</th></tr>
+<tr><td>Meneruskan kartu dan jawabannya</td><td>7</td><td>Dijawab</td><td>7</td></tr>
+<tr><td>Membuang kartunya</td><td>2</td><td>Tidak dijawab, lalu mengirim lagi</td><td>2</td></tr>
+<tr><td>Meneruskan kartu, tetapi membuang jawabannya</td><td>1</td><td>Tidak dijawab, lalu mengirim lagi</td><td>2</td></tr>
+<tr><td><b>Jumlah</b></td><td><b>10</b></td><td></td><td><b>11</b></td></tr>
+</table></div>
+<p>Sepuluh penjualan menjadi sebelas. Raka tidak berbuat salah, karena dari tempatnya baris kedua dan ketiga <b>terlihat sama</b>. Pertanyaan Yusuf hari Senin ternyata tepat.</p>
+<p>Untuk pertukaran pesan yang pendek, permainan seperti ini ditambah daftar bernomor mungkin sudah cukup. Di sini belum. Ada yang menunggu dan ada yang tidak, ada tiga kemungkinan di setiap kiriman, dan Raka harus membuatnya persis sama dengan yang dibayangkan Wulan dan Yusuf.</p>
+<p class="note"><b>Angka di halaman ini</b>: jumlah transaksi berasal dari <a href="18-kebutuhan-nonfungsional.html#k-ramai">pelajaran 18</a>. Hasil permainan, lama menunggu, nomor transaksi, dan percobaan QRIS adalah estimasi cerita, bukan patokan untuk sistem lain.</p>
+</section>
+
+<section id="konsep"><h2>Konsep: sequence diagram</h2>
+<p><b>Sequence diagram</b> menggambarkan pesan yang berpindah di antara beberapa pihak, menurut urutan waktunya. Ia bagian dari UML, seperti <a href="15-activity-diagram.html">activity diagram</a> dan <a href="17-status-dan-state-diagram.html">state diagram</a>.</p>
+<p>Seperti membaca percakapan grup, dengan satu kolom untuk setiap orang. Kamu melihat siapa berbicara kepada siapa, siapa yang menunggu jawaban, dan pesan mana yang tidak pernah dijawab.</p>
+
+<h3 id="k-cara">Cara membuatnya: dari satu kejadian sampai disepakati</h3>
+<ol>
+<li><b>Pilih satu kejadian</b>, misalnya "kasir menerima uang tunai". Satu diagram untuk satu kejadian.</li>
+<li><b>Tulis pesertanya</b>, dimulai dari yang memulai, di paling kiri.</li>
+<li><b>Gambar jalur normal</b> dari atas ke bawah, lalu beri nomor.</li>
+<li><b>Tanyakan setiap pesan:</b> apakah pengirimnya menunggu?</li>
+<li><b>Tanyakan lagi setiap pesan:</b> bagaimana jika tidak sampai, ditolak, atau datang dua kali?</li>
+<li><b>Tambahkan cabang dan pengulangan</b> yang mengubah hasilnya.</li>
+<li><b>Jalankan beberapa kejadian</b> di atas gambar, bersama developer dan pemakainya.</li>
+<li><b>Sepakati</b>, lalu perbarui dokumen lain yang ikut berubah.</li>
+</ol>
+<p>Di kasus ini: Selasa bermain kartu, Rabu Yusuf membawa jawaban dari Penyedia QRIS, Kamis menggambar bersama Raka, dan Jumat disepakati. Papan tulis cukup untuk mulai. Sesudahnya gambar bisa dirapikan di draw.io, atau ditulis sebagai teks dengan Mermaid atau PlantUML yang lalu menggambarnya untukmu.</p>
+
+<h3 id="k-simbol">Simbol yang dipakai</h3>
+<div class="scroll"><table>
+<tr><th>Simbol</th><th>Nama</th><th>Artinya</th></tr>
+<tr><td><svg width="44" height="30" viewBox="0 0 44 30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="6" y="2" width="32" height="12"/><path d="M22 14V29" stroke-dasharray="3 3"/></svg></td><td><b>Peserta dan garis hidup</b><br><i>participant, lifeline</i></td><td>Kotak menyebut pihaknya: orang, aplikasi, atau sistem lain. Garis di bawahnya adalah waktunya, dari atas ke bawah.</td></tr>
+<tr><td><svg width="44" height="30" viewBox="0 0 44 30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 15H33"/><path d="M42 15L33 10L33 20Z" fill="currentColor" stroke="none"/></svg></td><td><b>Pesan sinkron</b><br><i>synchronous message</i></td><td>Kepala panahnya terisi. Pengirim menunggu sebelum melanjutkan.</td></tr>
+<tr><td><svg width="44" height="30" viewBox="0 0 44 30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 15H42"/><path d="M33 10L42 15L33 20"/></svg></td><td><b>Pesan asinkron</b><br><i>asynchronous message</i></td><td>Kepala panahnya terbuka. Pengirim langsung melanjutkan pekerjaannya.</td></tr>
+<tr><td><svg width="44" height="30" viewBox="0 0 44 30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 15H42" stroke-dasharray="5 4"/><path d="M11 10L2 15L11 20"/></svg></td><td><b>Balasan</b><br><i>reply, return message</i></td><td>Garis putus-putus, kembali kepada yang meminta</td></tr>
+<tr><td><svg width="44" height="30" viewBox="0 0 44 30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 1V29" stroke-dasharray="3 3"/><path d="M12 8H32V22H12"/><path d="M12 22L21 17L21 27Z" fill="currentColor" stroke="none"/></svg></td><td><b>Pesan kepada diri sendiri</b><br><i>self message</i></td><td>Pekerjaan di dalam satu peserta yang penting untuk ceritanya</td></tr>
+<tr><td><svg width="44" height="30" viewBox="0 0 44 30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 15H24"/><path d="M31 15L22 10L22 20Z" fill="currentColor" stroke="none"/><circle cx="37" cy="15" r="5" fill="currentColor"/></svg></td><td><b>Pesan hilang</b><br><i>lost message</i></td><td>Berakhir di titik hitam, tidak sampai ke tujuannya</td></tr>
+<tr><td><svg width="44" height="30" viewBox="0 0 44 30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="40" height="26" stroke="var(--blue)"/><path d="M2 12H15L19 8V2" stroke="var(--blue)"/></svg></td><td><b>Bingkai</b><br><i>combined fragment</i></td><td>Mengurung pesan yang bercabang, hanya kadang terjadi, atau diulang. Jenisnya ditulis di sudut kiri atas.</td></tr>
+<tr><td><svg width="44" height="30" viewBox="0 0 44 30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M22 1V29" stroke-dasharray="3 3"/><rect x="18" y="7" width="8" height="17" fill="var(--card)"/></svg></td><td><b>Batang aktif</b><br><i>execution, activation</i></td><td>Peserta itu sedang bekerja atau menunggu jawaban. Tidak dipakai di halaman ini, tetapi sering ada di diagram orang lain.</td></tr>
+</table></div>
+<p>Banyak gambar di tempat kerja memakai satu bentuk kepala panah untuk semuanya. Jika pengirimnya menunggu atau tidak itu penting, tanyakan. Jangan menebak dari gambarnya.</p>
+
+<h3 id="k-baca">Cara membacanya: dari atas ke bawah</h3>
+<p>Ini yang terjadi saat kasir memindai satu buku, selama internetnya ada, di POS yang dipakai sekarang:</p>
+<div class="scroll"><svg width="410" height="244" viewBox="0 0 410 244" role="img" aria-label="Sequence diagram memindai satu buku. Peserta: Kasir, POS, dan Server. Empat pesannya ada di bawah gambar." fill="none" stroke="currentColor" stroke-width="1.5"><path d="M44 36V242" stroke-dasharray="3 4" stroke="var(--soft)"/><rect x="10.0" y="2" width="68" height="34" fill="var(--card)"/><text x="44" y="24" font-size="13.5" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">Kasir</text><path d="M200 36V242" stroke-dasharray="3 4" stroke="var(--soft)"/><rect x="166.0" y="2" width="68" height="34" fill="var(--card)"/><text x="200" y="24" font-size="13.5" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">POS</text><path d="M366 36V242" stroke-dasharray="3 4" stroke="var(--soft)"/><rect x="332.0" y="2" width="68" height="34" fill="var(--card)"/><text x="366" y="24" font-size="13.5" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">Server</text><path d="M44 74H192"/><path d="M200 74L191 69L191 79Z" fill="currentColor" stroke="none"/><path d="M200 118H358"/><path d="M366 118L357 113L357 123Z" fill="currentColor" stroke="none"/><path d="M366 162H200" stroke-dasharray="6 4"/><path d="M209 157L200 162L209 167"/><path d="M200 206H44" stroke-dasharray="6 4"/><path d="M53 201L44 206L53 211"/><text x="122.0" y="65" font-size="12.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="var(--bg)" stroke-width="5" paint-order="stroke" stroke-linejoin="round">1. Pindai label</text><text x="283.0" y="109" font-size="12.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="var(--bg)" stroke-width="5" paint-order="stroke" stroke-linejoin="round">2. Minta harga</text><text x="283.0" y="153" font-size="12.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="var(--bg)" stroke-width="5" paint-order="stroke" stroke-linejoin="round">3. Judul dan harga</text><text x="122.0" y="197" font-size="12.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="var(--bg)" stroke-width="5" paint-order="stroke" stroke-linejoin="round">4. Tampilkan</text></svg></div>
+<details class="ref"><summary>Pesannya dalam kalimat</summary><ol class="steps"><li><b>Kasir ke POS:</b> pindai label.</li><li><b>POS ke server:</b> minta harga untuk label itu.</li><li><b>Server ke POS, balasan:</b> judul dan harga.</li><li><b>POS ke kasir, balasan:</b> tampilkan judul dan harga.</li></ol></details>
+<ul>
+<li><b>Atas lebih dulu, bawah kemudian.</b> Jaraknya tidak menunjukkan lama. Jika lamanya penting, tulis angkanya.</li>
+<li><b>Panah menunjuk dari pengirim ke penerima.</b> Panah nomor 2 berarti POS yang meminta. Server tidak pernah memulai sendiri di sini, sesuai pola <a href="02-cara-kerja-aplikasi-dan-api.html#k-request">request dan response</a>.</li>
+<li><b>Setiap permintaan punya balasan.</b> Nomor 2 dibalas nomor 3, dan nomor 1 dibalas nomor 4.</li>
+<li><b>Database tidak digambar</b>, karena tidak ada yang perlu diputuskan tentangnya. Tambahkan peserta hanya jika pembacanya memerlukannya.</li>
+</ul>
+<p>Coba tutup kotak Server dengan jari. Pesan nomor 3 tidak pernah datang, jadi harga tidak tampil. Dari sini terlihat bahwa POS juga perlu <b>menyimpan daftar harga di laptop</b>, bukan hanya menyimpan penjualan.</p>
+
+<h3 id="k-pesan">Sinkron dan asinkron: menunggu atau tidak?</h3>
+<p>Menelepon itu <b>sinkron</b>: kamu menunggu di telepon sampai dijawab. Mengirim surat itu <b>asinkron</b>: kamu memasukkannya ke kotak surat, lalu mengerjakan hal lain.</p>
+<div class="scroll"><table>
+<tr><th></th><th>Sinkron</th><th>Asinkron</th></tr>
+<tr><td><b>Dipakai jika</b></td><td>Langkah berikutnya membutuhkan jawabannya</td><td>Pekerjaannya boleh selesai nanti</td></tr>
+<tr><td><b>Contoh</b></td><td>Memindai label: kasir perlu harganya sekarang</td><td>Mengirim penjualan yang sudah dibayar ke server</td></tr>
+<tr><td><b>Yang dirasakan orang</b></td><td>Ikut lambat jika penerimanya lambat</td><td>Tidak menunggu, tetapi hasilnya belum pasti saat itu juga</td></tr>
+<tr><td><b>Yang harus dijawab</b></td><td>Berapa lama menunggu?</td><td>Apa yang dilakukan jika balasannya tiba, dan jika tidak?</td></tr>
+</table></div>
+<p>Di sinilah Wulan dan Raka berbeda bayangan. Jika pengiriman ke server dibuat sinkron bagi kasir, internet yang lambat langsung memperpanjang antrean. Jika asinkron, POS cukup menyimpan di laptop, lalu kasir melayani pembeli berikutnya. Kalian memilih yang kedua.</p>
+<p>Tulisan di layar harus mengikuti pilihan itu. "Tercatat" sekarang berarti <b>tersimpan di laptop</b>, dan tetap ada walaupun laptopnya dimatikan.</p>
+
+<h3 id="k-tunggu">Jalur gagal dan batas waktu tunggu</h3>
+<p><b>Batas waktu tunggu</b>, atau <i>timeout</i>, adalah waktu paling lama pengirim menunggu balasan. Tanpa batas, POS bisa menunggu selamanya tanpa memberi tahu siapa pun. Saat batasnya habis, pengirim hanya tahu satu hal: <b>belum ada kabar</b>. Ada dua kejadian yang bisa menyebabkannya.</p>
+<p>Yang pertama, permintaannya hilang:</p>
+<div class="scroll"><svg width="310" height="164" viewBox="0 0 310 164" role="img" aria-label="Sequence diagram permintaan yang hilang. Peserta: POS dan Server. Dua langkahnya ada di bawah gambar." fill="none" stroke="currentColor" stroke-width="1.5"><path d="M44 36V162" stroke-dasharray="3 4" stroke="var(--soft)"/><rect x="10.0" y="2" width="68" height="34" fill="var(--card)"/><text x="44" y="24" font-size="13.5" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">POS</text><path d="M250 36V162" stroke-dasharray="3 4" stroke="var(--soft)"/><rect x="216.0" y="2" width="68" height="34" fill="var(--card)"/><text x="250" y="24" font-size="13.5" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">Server</text><path d="M44 74H171.72"/><path d="M165.72 74L156.72 69L156.72 79Z" fill="currentColor" stroke="none"/><circle cx="171.72" cy="74" r="6" fill="currentColor"/><path d="M44 110H70V130H44"/><path d="M44 130L53 125L53 135Z" fill="currentColor" stroke="none"/><text x="103.86" y="64" font-size="12.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="var(--bg)" stroke-width="5" paint-order="stroke" stroke-linejoin="round">1. Kirim penjualan</text><text x="78" y="124" font-size="12.5" font-weight="400" text-anchor="start" fill="currentColor" stroke="var(--bg)" stroke-width="5" paint-order="stroke" stroke-linejoin="round">2. Batas tunggu habis</text></svg></div>
+<details class="ref"><summary>Pesannya dalam kalimat</summary><ol class="steps"><li><b>POS ke server:</b> kirim penjualan. <span>Hilang di jalan, jadi server tidak tahu apa-apa.</span></li><li><b>POS:</b> batas tunggu habis. <span>Penjualan belum ada di server.</span></li></ol></details>
+<p>Yang kedua, balasannya yang hilang:</p>
+<div class="scroll"><svg width="312" height="260" viewBox="0 0 312 260" role="img" aria-label="Sequence diagram balasan yang hilang. Peserta: POS dan Server. Empat langkahnya ada di bawah gambar." fill="none" stroke="currentColor" stroke-width="1.5"><path d="M44 36V258" stroke-dasharray="3 4" stroke="var(--soft)"/><rect x="10.0" y="2" width="68" height="34" fill="var(--card)"/><text x="44" y="24" font-size="13.5" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">POS</text><path d="M214 36V258" stroke-dasharray="3 4" stroke="var(--soft)"/><rect x="180.0" y="2" width="68" height="34" fill="var(--card)"/><text x="214" y="24" font-size="13.5" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">Server</text><path d="M44 74H206"/><path d="M214 74L205 69L205 79Z" fill="currentColor" stroke="none"/><path d="M214 110H240V130H214"/><path d="M214 130L223 125L223 135Z" fill="currentColor" stroke="none"/><path d="M214 170H108.6" stroke-dasharray="6 4"/><path d="M123.6 165L114.6 170L123.6 175"/><circle cx="108.6" cy="170" r="6" fill="currentColor"/><path d="M44 206H70V226H44"/><path d="M44 226L53 221L53 231Z" fill="currentColor" stroke="none"/><text x="129.0" y="65" font-size="12.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="var(--bg)" stroke-width="5" paint-order="stroke" stroke-linejoin="round">1. Kirim penjualan</text><text x="248" y="124" font-size="12.5" font-weight="400" text-anchor="start" fill="currentColor" stroke="var(--bg)" stroke-width="5" paint-order="stroke" stroke-linejoin="round">2. Simpan</text><text x="129.0" y="161" font-size="12.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="var(--bg)" stroke-width="5" paint-order="stroke" stroke-linejoin="round">3. Diterima</text><text x="78" y="220" font-size="12.5" font-weight="400" text-anchor="start" fill="currentColor" stroke="var(--bg)" stroke-width="5" paint-order="stroke" stroke-linejoin="round">4. Batas tunggu habis</text></svg></div>
+<details class="ref"><summary>Pesannya dalam kalimat</summary><ol class="steps"><li><b>POS ke server:</b> kirim penjualan.</li><li><b>Server:</b> simpan penjualan itu.</li><li><b>Server ke POS, balasan:</b> "Diterima". <span>Hilang di jalan.</span></li><li><b>POS:</b> batas tunggu habis. <span>Penjualan sudah ada di server, tetapi POS tidak tahu.</span></li></ol></details>
+<p>Tutup kolom Server di kedua gambar. Kolom POS yang tersisa sama persis. Karena itu, "tidak ada balasan" jangan ditulis sebagai "gagal". Setiap permintaan punya tiga hasil, dan masing-masing ditangani berbeda:</p>
+<div class="scroll"><table>
+<tr><th>Hasil</th><th>Yang diketahui pengirim</th><th>Yang dilakukan</th></tr>
+<tr><td><b>Diterima</b></td><td>Pasti berhasil</td><td>Lanjut</td></tr>
+<tr><td><b>Ditolak</b></td><td>Pasti tidak diproses, beserta alasannya</td><td>Perbaiki isinya. Mengirim hal yang sama lagi akan ditolak lagi.</td></tr>
+<tr><td><b>Tidak ada balasan</b></td><td>Tidak pasti</td><td>Coba lagi, dengan cara yang aman jika yang pertama ternyata sampai</td></tr>
+</table></div>
+<p><b>Berapa lama batasnya?</b> Terlalu pendek membuat kiriman yang sebenarnya berhasil dianggap belum ada kabar. Terlalu panjang membuat pengirimnya lama tertahan. Lihat lama yang biasa, lalu beri ruang. Server menjawab dalam 2 detik di 95 dari 100 penjualan, jadi Raka mengusulkan <b>5 detik</b>. Kasir tidak merasakannya, karena yang menunggu hanya POS.</p>
+
+<h3 id="k-ulang">Percobaan ulang</h3>
+<p><b>Percobaan ulang</b> (<i>retry</i>) cocok untuk gangguan yang mungkin hilang sendiri, misalnya internet putus atau server sedang sibuk. Tiga hal perlu diputuskan:</p>
+<div class="scroll"><table>
+<tr><th>Keputusan</th><th>Mengapa</th><th>Di POS</th></tr>
+<tr><td><b>Apa yang diulang?</b></td><td>Yang ditolak tidak akan berhasil dengan diulang</td><td>Hanya yang tidak dijawab, atau dijawab "sedang sibuk"</td></tr>
+<tr><td><b>Berapa jedanya?</b></td><td>Mengulang tanpa jeda membebani server yang sedang kesulitan. Jeda yang makin panjang disebut <i>backoff</i>.</td><td>5, 10, 20, 40, lalu 60 detik, dan tetap 60 detik sesudahnya</td></tr>
+<tr><td><b>Siapa yang menunggu?</b></td><td>Jika ada orang yang menunggu, cukup beberapa kali, lalu beri tahu dia. Di belakang layar boleh lebih lama.</td><td>Tidak ada yang menunggu, jadi POS terus mencoba selama terbuka</td></tr>
+</table></div>
+<p>Saat internet satu kota kembali, 10 laptop mencoba hampir bersamaan. Karena itu, Raka mengacak jedanya sedikit, misalnya 55 sampai 65 detik. Cara ini disebut <i>jitter</i>.</p>
+<p>Apakah servernya sanggup? Ambil keadaan terberat: internet mati 4 jam dan setiap jamnya seramai jam tersibuk. Satu kota mengumpulkan 4 x 114 = 456 penjualan, atau sekitar 46 di setiap laptop. Jika satu kiriman selesai dalam 1 detik, semuanya masuk dalam waktu kurang dari satu menit.</p>
+
+<h3 id="k-ganda">Data ganda: aman dikirim dua kali</h3>
+<p>Di permainan kartu, kartu kesebelas muncul karena Yusuf tidak bisa membedakan "penjualan baru" dari "kiriman ulang". Keduanya memang bisa berisi hal yang sama. Dua pembeli bisa membeli judul yang sama, dengan harga yang sama, di menit yang sama.</p>
+<p>Jalan keluarnya bukan berhenti mengulang, melainkan <b>memberi nomor sebelum dikirim</b>. Nomor itu dibuat sekali, saat penjualannya terjadi, dan tidak berubah di setiap pengiriman ulang. Server memeriksa nomornya dulu:</p>
+<div class="scroll"><table>
+<tr><th>Nomor yang datang</th><th>Yang dilakukan server</th><th>Balasannya</th></tr>
+<tr><td>Belum ada</td><td>Menyimpan penjualannya</td><td>"Diterima"</td></tr>
+<tr><td>Sudah ada, dengan isi yang sama</td><td>Tidak menyimpan lagi</td><td>"Diterima"</td></tr>
+<tr><td>Sudah ada, tetapi isinya berbeda</td><td>Tidak menyimpan, lalu mencatatnya untuk diperiksa Raka</td><td>"Ditolak", beserta alasannya</td></tr>
+</table></div>
+<p>Perhatikan baris kedua. Balasannya tetap "Diterima", karena dari sisi POS tujuannya sudah tercapai. Jika dijawab "ditolak, sudah ada", POS mengira ada yang salah. Pekerjaan yang aman diulang seperti ini disebut <b>idempoten</b> (<i>idempotent</i>).</p>
+<p><b>Siapa yang membuat nomornya?</b> Dulu database memberi nomor berikutnya. Tanpa internet, laptop tidak tahu nomor berikutnya, dan dua laptop bisa memilih nomor yang sama. Jadi laptop membuatnya sendiri dari dua bagian:</p>
+<p class="note"><b>24 00118</b> berarti laptop nomor 24, penjualan ke-118 di laptop itu. Ditulis tanpa spasi: <code>2400118</code>.</p>
+<p>Setiap laptop punya nomor sendiri, jadi hasilnya tidak bertabrakan. Laptop yang diganti atau dipasang ulang mendapat nomor laptop baru, supaya urutannya tidak mulai lagi dari nomor yang sudah dipakai.</p>
+<div class="quote"><b>Yusuf <span>Keuangan</span></b>Berarti nomor yang sama boleh datang sepuluh kali, dan uangnya tetap dihitung sekali. Itu yang saya butuhkan.</div>
+
+<h3 id="k-fragmen">Bingkai alt, opt, dan loop</h3>
+<p>Tiga bingkai ini menutup hampir semua kebutuhan analis. Syaratnya ditulis di dalam kurung siku, seperti <a href="15-activity-diagram.html#k-keputusan">guard</a> di activity diagram.</p>
+<div class="scroll"><table>
+<tr><th>Bingkai</th><th>Artinya</th><th>Cara membacanya</th></tr>
+<tr><td><code>alt</code><br><i>alternative</i></td><td>Pilih satu dari beberapa jalan</td><td>Garis putus-putus memisahkan jalannya. Hanya satu bagian yang terjadi.</td></tr>
+<tr><td><code>opt</code><br><i>option</i></td><td>Terjadi, atau dilewati</td><td>Hanya punya satu bagian. Jika syaratnya tidak terpenuhi, lanjut ke bawah bingkai.</td></tr>
+<tr><td><code>loop</code></td><td>Diulang</td><td>Kembali ke atas bingkai selama syaratnya masih benar</td></tr>
+</table></div>
+<p>Ini ketiganya di pekerjaan yang sudah kamu kenal, <a href="06-batas-sistem-dan-use-case.html#d-uc1">UC-01 Jual buku</a>:</p>
+<div class="scroll"><svg width="312" height="538" viewBox="0 0 312 538" role="img" aria-label="Sequence diagram menjual buku dengan tiga bingkai: loop, opt, dan alt. Peserta: Kasir dan POS. Enam pesannya ada di bawah gambar." fill="none" stroke="currentColor" stroke-width="1.5"><path d="M60 36V536" stroke-dasharray="3 4" stroke="var(--soft)"/><rect x="26.0" y="2" width="68" height="34" fill="var(--card)"/><text x="60" y="24" font-size="13.5" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">Kasir</text><path d="M244 36V536" stroke-dasharray="3 4" stroke="var(--soft)"/><rect x="210.0" y="2" width="68" height="34" fill="var(--card)"/><text x="244" y="24" font-size="13.5" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">POS</text><path d="M60 122H236"/><path d="M244 122L235 117L235 127Z" fill="currentColor" stroke="none"/><path d="M244 166H60" stroke-dasharray="6 4"/><path d="M69 161L60 166L69 171"/><rect x="8" y="68" width="296" height="122" rx="3" stroke="var(--blue)"/><path d="M60 266H236"/><path d="M244 266L235 261L235 271Z" fill="currentColor" stroke="none"/><rect x="8" y="212" width="296" height="78" rx="3" stroke="var(--blue)"/><path d="M60 366H236"/><path d="M244 366L235 361L235 371Z" fill="currentColor" stroke="none"/><path d="M8 394H304" stroke="var(--blue)" stroke-dasharray="6 4"/><path d="M60 448H236"/><path d="M244 448L235 443L235 453Z" fill="currentColor" stroke="none"/><rect x="8" y="312" width="296" height="160" rx="3" stroke="var(--blue)"/><path d="M244 500H60" stroke-dasharray="6 4"/><path d="M69 495L60 500L69 505"/><path d="M8 90H47L54 82V68H8Z" stroke="var(--blue)" fill="var(--bg)"/><text x="15" y="84" font-size="12.5" font-weight="700" text-anchor="start" fill="currentColor" stroke="none">loop</text><text x="62" y="84" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--blue)" stroke="var(--bg)" stroke-width="5" paint-order="stroke" stroke-linejoin="round">[untuk setiap buku]</text><text x="152.0" y="113" font-size="12.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="var(--bg)" stroke-width="5" paint-order="stroke" stroke-linejoin="round">1. Pindai label</text><text x="152.0" y="157" font-size="12.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="var(--bg)" stroke-width="5" paint-order="stroke" stroke-linejoin="round">2. Judul dan harga</text><path d="M8 234H39L46 226V212H8Z" stroke="var(--blue)" fill="var(--bg)"/><text x="15" y="228" font-size="12.5" font-weight="700" text-anchor="start" fill="currentColor" stroke="none">opt</text><text x="54" y="228" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--blue)" stroke="var(--bg)" stroke-width="5" paint-order="stroke" stroke-linejoin="round">[pembeli mengurangi buku]</text><text x="152.0" y="257" font-size="12.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="var(--bg)" stroke-width="5" paint-order="stroke" stroke-linejoin="round">3. Hapus buku itu</text><path d="M8 334H39L46 326V312H8Z" stroke="var(--blue)" fill="var(--bg)"/><text x="15" y="328" font-size="12.5" font-weight="700" text-anchor="start" fill="currentColor" stroke="none">alt</text><text x="54" y="328" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--blue)" stroke="var(--bg)" stroke-width="5" paint-order="stroke" stroke-linejoin="round">[tunai]</text><text x="152.0" y="357" font-size="12.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="var(--bg)" stroke-width="5" paint-order="stroke" stroke-linejoin="round">4. Tunai diterima</text><text x="20" y="412" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--blue)" stroke="var(--bg)" stroke-width="5" paint-order="stroke" stroke-linejoin="round">[QRIS]</text><text x="152.0" y="439" font-size="12.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="var(--bg)" stroke-width="5" paint-order="stroke" stroke-linejoin="round">5. QRIS masuk</text><text x="152.0" y="491" font-size="12.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="var(--bg)" stroke-width="5" paint-order="stroke" stroke-linejoin="round">6. Tercatat</text></svg></div>
+<details class="ref"><summary>Pesannya dalam kalimat</summary><ol class="steps"><li><b>Loop, untuk setiap buku. Kasir ke POS:</b> pindai label.</li><li><b>POS ke kasir, balasan:</b> judul dan harga. <span>Kembali ke pesan 1 jika masih ada buku.</span></li><li><b>Opt, jika pembeli mengurangi buku. Kasir ke POS:</b> hapus buku itu.</li><li><b>Alt, jika tunai. Kasir ke POS:</b> "Tunai diterima".</li><li><b>Alt, jika QRIS. Kasir ke POS:</b> "QRIS masuk".</li><li><b>POS ke kasir, balasan:</b> "Tercatat".</li></ol></details>
+<p>Untuk pembeli dengan dua buku yang membayar tunai dan tidak mengurangi apa pun, urutannya 1, 2, 1, 2, 4, 6. Nomor 3 dan 5 tidak terjadi.</p>
+<p>Gambar selalu memuat <b>semua</b> kemungkinan, sedangkan satu kejadian hanya melewati sebagian. Jika jalannya sudah lebih dari tiga atau bingkainya bertumpuk, pecah menjadi dua diagram, atau pindahkan syaratnya ke tabel keputusan.</p>
+
+<h3 id="k-offline">Menjual saat offline, lalu mengirim</h3>
+<p>Sekarang semua bagiannya bisa dirangkai. Kalian membaginya menjadi dua kejadian, karena keduanya dimulai oleh hal yang berbeda:</p>
+<div class="scroll"><table>
+<tr><th>Diagram</th><th>Dimulai saat</th><th>Selesai saat</th></tr>
+<tr><td><a href="#d-sd01">SD-01 Catat penjualan</a></td><td>Kasir menekan cara bayar</td><td>Kasir melihat "Tercatat". Pengirimannya berjalan di belakang layar.</td></tr>
+<tr><td><a href="#d-sd02">SD-02 Kirim yang tersimpan</a></td><td>POS terbuka, dan ada penjualan yang masih tersimpan</td><td>Semuanya sudah dijawab server</td></tr>
+</table></div>
+<p>POS <b>selalu</b> menyimpan di laptop lebih dulu, juga saat internetnya lancar. Kasir jadi hanya punya satu cara kerja, dan tidak perlu menilai apakah internetnya sedang mati. Jika laptop tiba-tiba mati di antara menyimpan dan mengirim, penjualannya masih ada.</p>
+<p>Urutan kiriman antarpenjualan tidak menjadi masalah, karena setiap penjualan membawa waktunya sendiri. Pembatalan berbeda. Ia selalu dikirim sesudah penjualan yang dibatalkannya, karena server tidak bisa membatalkan sesuatu yang belum dikenalnya.</p>
+<p>Tutup kas juga tidak perlu menunggu internet. POS menjumlahkan penjualan dari laptop itu sendiri, sehingga kasir tetap bisa mencocokkan uang di lacinya.</p>
+<div class="quote"><b>Wulan <span>Kepala operasional</span></b>Untuk tunai, kasir menekan tombol yang sama dan melihat tulisan yang sama. Itu mudah saya jelaskan saat latihan.</div>
+
+<h3 id="k-waktu">Waktu kejadian dan waktu diterima</h3>
+<p>Ini pertanyaan kedua Yusuf. Begitu data bisa terlambat, satu penjualan punya dua waktu:</p>
+<ul>
+<li><b>Waktu kejadian</b> (<i>event time</i>): saat pembayarannya dicatat di kasir, menurut jam laptop.</li>
+<li><b>Waktu diterima</b> (<i>received time</i>): saat server menyimpannya, menurut jam server.</li>
+</ul>
+<p>Contohnya empat penjualan di laptop 24, di Malang. Internet gedung mati dari 14.10 sampai 16.00:</p>
+<div class="scroll"><table>
+<tr><th>Nomor</th><th>Waktu kejadian</th><th>Waktu diterima</th></tr>
+<tr><td>2400118</td><td>14.05</td><td>14.05</td></tr>
+<tr><td>2400119</td><td>14.20</td><td>16.01</td></tr>
+<tr><td>2400120</td><td>15.10</td><td>16.01</td></tr>
+<tr><td>2400121</td><td>16.10</td><td>16.10</td></tr>
+</table></div>
+<p>Hitung penjualan per jam dengan kedua waktu itu:</p>
+<div class="scroll"><table>
+<tr><th>Jam</th><th>Menurut waktu kejadian</th><th>Menurut waktu diterima</th></tr>
+<tr><td>14.00-14.59</td><td>2</td><td>1</td></tr>
+<tr><td>15.00-15.59</td><td>1</td><td>0</td></tr>
+<tr><td>16.00-16.59</td><td>1</td><td>3</td></tr>
+</table></div>
+<p>Kolom kanan membuat jam 15 tampak tanpa pembeli, lalu jam 16 tampak paling ramai. Padahal yang ramai hanya kiriman datanya. Masalah yang sama terjadi pada hari. Penjualan hari ke-3 pukul 20.50 yang diterima hari ke-4 pukul 09.40 tetap penjualan hari ke-3. Begitu datanya tiba, jumlah hari ke-3 di layar Pak Hendra bertambah, bukan jumlah hari ke-4.</p>
+<div class="scroll"><table>
+<tr><th>Pertanyaan</th><th>Waktu yang dipakai</th></tr>
+<tr><td>Berapa penjualan hari ke-3? Jam berapa yang paling ramai?</td><td>Kejadian</td></tr>
+<tr><td>Diskon dan harga mana yang berlaku saat itu?</td><td>Kejadian</td></tr>
+<tr><td>Kapan server mengetahui penjualan ini?</td><td>Diterima</td></tr>
+<tr><td>Berapa lama data berada di perjalanan?</td><td>Selisih keduanya</td></tr>
+</table></div>
+<p>Simpan <b>keduanya</b>. Jika hanya ada satu kolom waktu dan artinya tidak ditulis, sebagian orang akan membacanya sebagai waktu kejadian, dan sebagian lagi sebagai waktu diterima.</p>
+<p>Waktu kejadian bergantung pada jam laptop, dan jam itu bisa salah. Karena itu, setiap kali tersambung, POS membandingkan jamnya dengan jam server lalu menyesuaikannya. Waktu kejadian yang lebih akhir daripada waktu diterima adalah tanda bahwa jam laptopnya terlalu cepat. Ketiga kota memakai WIB. Untuk kota di zona waktu lain, zona waktunya juga harus ditulis.</p>
+
+<h3 id="k-qris">QRIS saat internet gedung mati</h3>
+<p>Uang tunai bisa dilihat kasir. Uang QRIS hanya terlihat di Penyedia QRIS, jadi <a href="18-kebutuhan-nonfungsional.html#d-tanya">T9</a> tidak bisa dijawab dengan menyimpan di laptop. Rabu, Yusuf membawa jawaban penyedianya: uang diproses di sistem mereka, dan pembayaran yang masuk bisa dilihat di aplikasi mereka dari HP yang punya internet.</p>
+<p>Jadi yang putus hanya jalan dari gedung. Pembeli membayar dengan internet HP-nya sendiri. HP kasir memakai Wi-Fi gedung, sehingga ikut terputus. Yang dibutuhkan adalah <b>satu HP dengan data seluler</b> di setiap kota.</p>
+<div class="scroll"><table>
+<tr><th>Yang ditunjukkan</th><th>Cukup untuk menyerahkan buku?</th></tr>
+<tr><td>Layar "berhasil" di HP pembeli</td><td>Belum. Bank Indonesia mengingatkan bahwa bukti di layar HP hanyalah gambar.</td></tr>
+<tr><td>Pembayaran itu terlihat di aplikasi Penyedia QRIS milik Rak Keliling</td><td>Ya</td></tr>
+<tr><td>Aplikasinya belum menampilkan apa pun</td><td>Belum. Selama uangnya belum terlihat masuk, bukunya belum diserahkan.</td></tr>
+</table></div>
+<p>HP itu dipegang <b>pengganti Wulan</b> di kota itu, yang sudah ada sejak BR-16. Kasir menyebut jumlah, jam, dan nomor referensi dari HP pembeli. Nomor referensi membedakan dua pembayaran yang jumlahnya sama. Urutannya ada di <a href="#d-sd03">SD-03</a>.</p>
+<p>Rabu siang kalian mencobanya sepuluh kali dengan Wi-Fi dimatikan. Memeriksa satu pembayaran butuh rata-rata 30 detik, jadi satu pembeli QRIS menjadi paling lama 150 detik, bukan 120. Apakah antreannya tetap aman?</p>
+<div class="scroll"><table>
+<tr><th>Yang dihitung, satu kota dalam 10 menit tersibuk</th><th>Hasil</th></tr>
+<tr><td>Pembeli QRIS: 56% dari 29 pembeli</td><td>sekitar 16 orang</td></tr>
+<tr><td>Waktu pengganti untuk memeriksanya: 16 x 30 detik</td><td>480 dari 600 detik</td></tr>
+<tr><td>Rata-rata satu pembeli: 56% x 150 + 44% x 120</td><td>sekitar 137 detik, di bawah batas 207 detik</td></tr>
+</table></div>
+<p>Jadi satu HP cukup untuk perkiraan itu, dan paling banyak untuk 20 pembayaran dalam 10 menit. Jika lebih ramai, atau data selulernya juga mati, kasir menawarkan tunai.</p>
+<p>Perhatikan kesamaannya dengan kiriman ke server. "Belum terlihat" bukan berarti "tidak dibayar". Jika pembeli akhirnya membayar tunai, lalu uang QRIS-nya ternyata masuk, Yusuf mengembalikannya lewat Penyedia QRIS, dengan cara yang sama seperti di <a href="07-aturan-bisnis.html#dokumen">BR-11</a>.</p>
+<p class="note">Kemampuan aplikasi setiap penyedia berbeda. Di tempat kerjamu, tanyakan hal yang sama kepada penyedia yang dipakai, lalu coba sendiri sebelum hari ramai.</p>
+
+<h3 id="k-beda">Kapan diagram ini berguna?</h3>
+<div class="scroll"><table>
+<tr><th>Pertanyaanmu</th><th>Yang dipakai</th></tr>
+<tr><td>Siapa mengirim apa kepada siapa, dan siapa yang menunggu?</td><td><b>Sequence diagram</b></td></tr>
+<tr><td>Pekerjaan apa saja, siapa pelakunya, dan mana yang bisa bersamaan?</td><td><a href="15-activity-diagram.html">Activity diagram</a></td></tr>
+<tr><td>Satu benda bisa berada dalam keadaan apa saja?</td><td><a href="17-status-dan-state-diagram.html">State diagram</a></td></tr>
+<tr><td>Apa isi setiap pesan, kolom demi kolom?</td><td><a href="../index.html#p20">Kontrak API</a></td></tr>
+<tr><td>Apa yang terjadi di satu layar, tanpa sistem lain?</td><td>Alur utama use case, cukup dengan kalimat</td></tr>
+</table></div>
+<p>Gambarlah jika ada paling sedikit dua pihak yang saling menunggu, atau jika pesan yang hilang, terlambat, dan ganda mengubah hasilnya. Menambah buku ke daftar belanja tidak memerlukannya.</p>
+
+<h3 id="k-bahas">Membahasnya dengan developer</h3>
+<p>Datanglah dengan gambar yang belum selesai. Diagram adalah alat bertanya, dan developer lebih mudah menunjuk panah daripada menanggapi paragraf. Untuk setiap panah, tanyakan:</p>
+<div class="scroll"><table>
+<tr><th>No</th><th>Pertanyaan</th><th>Jawaban Raka hari Kamis</th></tr>
+<tr><td>1</td><td>Siapa yang memulai?</td><td>POS. Server tidak bisa memanggil laptop.</td></tr>
+<tr><td>2</td><td>Apakah pengirimnya menunggu?</td><td>POS menunggu server, kasir tidak</td></tr>
+<tr><td>3</td><td>Paling lama berapa, lalu apa?</td><td>5 detik, lalu dicoba lagi sesudah jeda</td></tr>
+<tr><td>4</td><td>Bagaimana jika datang dua kali?</td><td>Nomor yang sama disimpan sekali</td></tr>
+<tr><td>5</td><td>Bagaimana jika ditolak?</td><td>Tidak diulang, dan alasannya sampai kepada saya</td></tr>
+<tr><td>6</td><td>Bagaimana jika perangkatnya mati di tengah jalan?</td><td>Yang sudah tersimpan tetap ada, lalu dikirim saat POS dibuka</td></tr>
+<tr><td>7</td><td>Jam siapa yang dipakai?</td><td>Jam laptop untuk kejadian, jam server untuk diterima</td></tr>
+</table></div>
+<p>Bagi keputusannya. <b>Kamu dan pemakainya</b> menentukan yang dirasakan orang dan yang menyangkut uang: kapan kasir boleh lanjut, kapan buku diserahkan, dan waktu mana yang dipakai laporan. <b>Developer</b> menentukan caranya: program penyimpanannya, lama jeda, dan bentuk pesannya. Batas tunggu dibahas bersama, karena menyangkut keduanya.</p>
+<div class="quote"><b>Raka <span>Developer</span></b>Dulu saya yang bertanya "Kalau tidak, bagaimana?". Sekarang jawabannya sudah ada di gambar.</div>
+
+<h3 id="k-periksa">Memeriksa diagram dengan beberapa kejadian</h3>
+<p>Jumat pagi kalian menelusuri enam kejadian dengan jari, satu panah demi satu panah:</p>
+<div class="scroll"><table>
+<tr><th>Kejadian</th><th>Jalannya</th><th>Hasil</th></tr>
+<tr><td>Tunai, internet lancar</td><td>SD-01: 1 sampai 7</td><td>Tercatat satu kali</td></tr>
+<tr><td>Tunai, internet sudah mati</td><td>SD-01: 1, 2, 3, 4, 8. Setelah tersambung, SD-02: 1, 2, 3, 4.</td><td>Tercatat satu kali, waktu kejadiannya benar</td></tr>
+<tr><td>Internet putus tepat sebelum balasan tiba</td><td>SD-01: 1, 2, 3, 4, 5, 8. Lalu SD-02: 1, 2, 3, 4.</td><td>Nomornya sudah ada, jadi tetap satu kali</td></tr>
+<tr><td>Laptop dimatikan malam hari, dibuka lagi paginya</td><td>SD-02: 1, 2, 3, 4</td><td>Masuk sebagai penjualan kemarin</td></tr>
+<tr><td>QRIS, internet gedung mati</td><td>SD-03: 1 sampai 7, lalu SD-01</td><td>Buku diserahkan sesudah uangnya terlihat</td></tr>
+<tr><td>QRIS, uangnya belum terlihat</td><td>SD-03: 1, 2, 3, 4, 8, 9</td><td>Buku belum diserahkan, tidak ada yang tercatat</td></tr>
+</table></div>
+<p>Kejadian ketiga adalah kartu kesebelas dari hari Selasa. Dengan nomor yang tetap, Yusuf sekarang memegang sepuluh kartu.</p>
+
+<h3 id="k-lanjut">Dipakai untuk apa sesudahnya</h3>
+<div class="scroll"><table>
+<tr><th>Hasil</th><th>Dipakai oleh</th><th>Untuk</th></tr>
+<tr><td>SD-01 dan SD-02</td><td>Raka</td><td>Membuat penyimpanan di laptop dan penerima di server</td></tr>
+<tr><td>SD-03</td><td>Wulan</td><td>Melatih kasir dan pengganti di setiap kota</td></tr>
+<tr><td>Setiap panah antara POS dan server</td><td>Kamu dan Raka</td><td>Menulis isi pesannya. Caranya dibahas di <a href="../index.html#p20">Kontrak API</a>.</td></tr>
+<tr><td>Setiap cabang <code>alt</code></td><td>Penguji</td><td>Paling sedikit satu skenario <a href="11-uji-terima.html">uji terima</a>, termasuk memutus internet tepat di tengah pengiriman</td></tr>
+<tr><td>Kolom waktu yang baru</td><td>Yusuf</td><td>Membaca laporan dengan waktu yang benar</td></tr>
+</table></div>
+
+<h3 id="k-salah">Kesalahan umum pada sequence diagram</h3>
+<div class="scroll"><table>
+<tr><th>Kesalahan</th><th>Akibatnya</th><th>Perbaikannya</th></tr>
+<tr><td>Hanya menggambar jalur normal</td><td>Developer menebak yang terjadi saat tidak dijawab</td><td>Tanyakan tiga hasil untuk setiap permintaan</td></tr>
+<tr><td>Menulis "gagal" untuk yang tidak dijawab</td><td>Orang mengulang dari awal, dan catatannya menjadi dua</td><td>Tulis "tidak ada balasan", lalu kirim lagi dengan nomor yang sama</td></tr>
+<tr><td>Nomor baru di setiap percobaan ulang</td><td>Server mengira semuanya penjualan baru</td><td>Buat nomornya sekali, sebelum kiriman pertama</td></tr>
+<tr><td>Semua pesan digambar sinkron</td><td>Kasir ikut menunggu hal yang tidak ia butuhkan</td><td>Tanyakan apakah langkah berikutnya memerlukan jawabannya</td></tr>
+<tr><td>Satu gambar untuk semua kejadian</td><td>Bingkainya bertumpuk dan sulit diikuti</td><td>Satu diagram untuk satu pemicu</td></tr>
+<tr><td>Semua bagian dalam program ikut digambar</td><td>Wulan dan Yusuf tidak bisa memeriksanya</td><td>Pilih peserta yang dikenal pembacanya</td></tr>
+<tr><td>Satu kolom "waktu" tanpa penjelasan</td><td>Laporan per jam dan per hari dibaca berbeda</td><td>Tulis waktu kejadian atau waktu diterima</td></tr>
+</table></div>
+</section>
+
+<section id="dokumen"><h2>Dokumen: penjualan saat internet mati</h2>
+<p>Semua di bawah ini <b>BARU</b>, kecuali yang diberi tanda DIUBAH. SD dari sequence diagram. Disepakati hari Jumat oleh Wulan, Yusuf, dan Raka, dan berlaku untuk pameran di tiga kota.</p>
+
+<h3 id="d-sd01">SD-01 Catat penjualan</h3>
+<p>Dimulai saat kasir menekan cara bayar. Sama untuk keadaan dengan dan tanpa internet.</p>
+<div class="scroll"><svg width="580" height="602" viewBox="0 0 580 602" role="img" aria-label="Sequence diagram SD-01 Catat penjualan. Peserta: Kasir, POS, dan Server. Delapan pesannya ada di bawah gambar." fill="none" stroke="currentColor" stroke-width="1.5"><path d="M46 36V600" stroke-dasharray="3 4" stroke="var(--soft)"/><rect x="12.0" y="2" width="68" height="34" fill="var(--card)"/><text x="46" y="24" font-size="13.5" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">Kasir</text><path d="M214 36V600" stroke-dasharray="3 4" stroke="var(--soft)"/><rect x="180.0" y="2" width="68" height="34" fill="var(--card)"/><text x="214" y="24" font-size="13.5" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">POS</text><path d="M410 36V600" stroke-dasharray="3 4" stroke="var(--soft)"/><rect x="376.0" y="2" width="68" height="34" fill="var(--card)"/><text x="410" y="24" font-size="13.5" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">Server</text><path d="M46 74H206"/><path d="M214 74L205 69L205 79Z" fill="currentColor" stroke="none"/><path d="M214 110H240V130H214"/><path d="M214 130L223 125L223 135Z" fill="currentColor" stroke="none"/><path d="M214 170H46" stroke-dasharray="6 4"/><path d="M55 165L46 170L55 175"/><path d="M214 214H410"/><path d="M401 209L410 214L401 219"/><path d="M410 298H436V318H410"/><path d="M410 318L419 313L419 323Z" fill="currentColor" stroke="none"/><rect x="130" y="252" width="442" height="86" rx="3" stroke="var(--blue)"/><path d="M410 414H214" stroke-dasharray="6 4"/><path d="M223 409L214 414L223 419"/><path d="M214 450H240V470H214"/><path d="M214 470L223 465L223 475Z" fill="currentColor" stroke="none"/><path d="M130 494H572" stroke="var(--blue)" stroke-dasharray="6 4"/><path d="M214 540H240V560H214"/><path d="M214 560L223 555L223 565Z" fill="currentColor" stroke="none"/><rect x="130" y="360" width="442" height="220" rx="3" stroke="var(--blue)"/><text x="130.0" y="65" font-size="12.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="var(--bg)" stroke-width="5" paint-order="stroke" stroke-linejoin="round">1. Tekan cara bayar</text><text x="248" y="124" font-size="12.5" font-weight="400" text-anchor="start" fill="currentColor" stroke="var(--bg)" stroke-width="5" paint-order="stroke" stroke-linejoin="round">2. Simpan di laptop</text><text x="130.0" y="161" font-size="12.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="var(--bg)" stroke-width="5" paint-order="stroke" stroke-linejoin="round">3. Tercatat</text><text x="312.0" y="205" font-size="12.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="var(--bg)" stroke-width="5" paint-order="stroke" stroke-linejoin="round">4. Kirim penjualan</text><path d="M130 274H161L168 266V252H130Z" stroke="var(--blue)" fill="var(--bg)"/><text x="137" y="268" font-size="12.5" font-weight="700" text-anchor="start" fill="currentColor" stroke="none">opt</text><text x="176" y="268" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--blue)" stroke="var(--bg)" stroke-width="5" paint-order="stroke" stroke-linejoin="round">[pesannya sampai]</text><text x="444" y="312" font-size="12.5" font-weight="400" text-anchor="start" fill="currentColor" stroke="var(--bg)" stroke-width="5" paint-order="stroke" stroke-linejoin="round">5. Simpan jika baru</text><path d="M130 382H161L168 374V360H130Z" stroke="var(--blue)" fill="var(--bg)"/><text x="137" y="376" font-size="12.5" font-weight="700" text-anchor="start" fill="currentColor" stroke="none">alt</text><text x="176" y="376" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--blue)" stroke="var(--bg)" stroke-width="5" paint-order="stroke" stroke-linejoin="round">[balasan tiba dalam 5 detik]</text><text x="312.0" y="405" font-size="12.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="var(--bg)" stroke-width="5" paint-order="stroke" stroke-linejoin="round">6. Diterima</text><text x="248" y="464" font-size="12.5" font-weight="400" text-anchor="start" fill="currentColor" stroke="var(--bg)" stroke-width="5" paint-order="stroke" stroke-linejoin="round">7. Tandai terkirim</text><text x="142" y="512" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--blue)" stroke="var(--bg)" stroke-width="5" paint-order="stroke" stroke-linejoin="round">[tidak ada balasan]</text><text x="248" y="554" font-size="12.5" font-weight="400" text-anchor="start" fill="currentColor" stroke="var(--bg)" stroke-width="5" paint-order="stroke" stroke-linejoin="round">8. Biarkan, lanjut ke SD-02</text></svg></div>
+<details class="ref"><summary>Pesannya dalam kalimat</summary><ol class="steps"><li><b>Kasir ke POS:</b> tekan "Tunai diterima" atau "QRIS masuk".</li><li><b>POS:</b> simpan di laptop, dengan nomor transaksi dan waktu kejadian.</li><li><b>POS ke kasir, balasan:</b> "Tercatat". <span>Kasir melayani pembeli berikutnya.</span></li><li><b>POS ke server, asinkron:</b> kirim penjualan. <span>Kasir tidak ikut menunggu.</span></li><li><b>Opt, jika pesannya sampai. Server:</b> simpan jika nomornya belum ada, dengan waktu diterima.</li><li><b>Alt, jika balasan tiba dalam 5 detik. Server ke POS, balasan:</b> "Diterima".</li><li><b>POS:</b> tandai sebagai terkirim.</li><li><b>Alt, jika tidak ada balasan. POS:</b> biarkan tersimpan. <span>Dikirim lagi lewat SD-02.</span></li></ol></details>
+
+<h3 id="d-sd02">SD-02 Kirim yang tersimpan</h3>
+<p>Berjalan sendiri selama POS terbuka dan masih ada penjualan yang tersimpan, yaitu yang belum dijawab server.</p>
+<div class="scroll"><svg width="460" height="518" viewBox="0 0 460 518" role="img" aria-label="Sequence diagram SD-02 Kirim yang tersimpan. Peserta: POS dan Server. Lima pesannya ada di bawah gambar." fill="none" stroke="currentColor" stroke-width="1.5"><path d="M66 36V516" stroke-dasharray="3 4" stroke="var(--soft)"/><rect x="32.0" y="2" width="68" height="34" fill="var(--card)"/><text x="66" y="24" font-size="13.5" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">POS</text><path d="M286 36V516" stroke-dasharray="3 4" stroke="var(--soft)"/><rect x="252.0" y="2" width="68" height="34" fill="var(--card)"/><text x="286" y="24" font-size="13.5" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">Server</text><path d="M66 122H278"/><path d="M286 122L277 117L277 127Z" fill="currentColor" stroke="none"/><path d="M286 206H312V226H286"/><path d="M286 226L295 221L295 231Z" fill="currentColor" stroke="none"/><rect x="16" y="160" width="428" height="86" rx="3" stroke="var(--blue)"/><path d="M286 322H66" stroke-dasharray="6 4"/><path d="M75 317L66 322L75 327"/><path d="M66 358H92V378H66"/><path d="M66 378L75 373L75 383Z" fill="currentColor" stroke="none"/><path d="M16 402H444" stroke="var(--blue)" stroke-dasharray="6 4"/><path d="M66 448H92V468H66"/><path d="M66 468L75 463L75 473Z" fill="currentColor" stroke="none"/><rect x="16" y="268" width="428" height="220" rx="3" stroke="var(--blue)"/><rect x="6" y="68" width="448" height="428" rx="3" stroke="var(--blue)"/><path d="M6 90H45L52 82V68H6Z" stroke="var(--blue)" fill="var(--bg)"/><text x="13" y="84" font-size="12.5" font-weight="700" text-anchor="start" fill="currentColor" stroke="none">loop</text><text x="60" y="84" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--blue)" stroke="var(--bg)" stroke-width="5" paint-order="stroke" stroke-linejoin="round">[selama masih ada yang tersimpan]</text><text x="176.0" y="113" font-size="12.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="var(--bg)" stroke-width="5" paint-order="stroke" stroke-linejoin="round">1. Kirim yang tertua</text><path d="M16 182H47L54 174V160H16Z" stroke="var(--blue)" fill="var(--bg)"/><text x="23" y="176" font-size="12.5" font-weight="700" text-anchor="start" fill="currentColor" stroke="none">opt</text><text x="62" y="176" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--blue)" stroke="var(--bg)" stroke-width="5" paint-order="stroke" stroke-linejoin="round">[pesannya sampai]</text><text x="320" y="220" font-size="12.5" font-weight="400" text-anchor="start" fill="currentColor" stroke="var(--bg)" stroke-width="5" paint-order="stroke" stroke-linejoin="round">2. Simpan jika baru</text><path d="M16 290H47L54 282V268H16Z" stroke="var(--blue)" fill="var(--bg)"/><text x="23" y="284" font-size="12.5" font-weight="700" text-anchor="start" fill="currentColor" stroke="none">alt</text><text x="62" y="284" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--blue)" stroke="var(--bg)" stroke-width="5" paint-order="stroke" stroke-linejoin="round">[balasan tiba dalam 5 detik]</text><text x="176.0" y="313" font-size="12.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="var(--bg)" stroke-width="5" paint-order="stroke" stroke-linejoin="round">3. Diterima</text><text x="100" y="372" font-size="12.5" font-weight="400" text-anchor="start" fill="currentColor" stroke="var(--bg)" stroke-width="5" paint-order="stroke" stroke-linejoin="round">4. Tandai terkirim</text><text x="28" y="420" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--blue)" stroke="var(--bg)" stroke-width="5" paint-order="stroke" stroke-linejoin="round">[tidak ada balasan]</text><text x="100" y="462" font-size="12.5" font-weight="400" text-anchor="start" fill="currentColor" stroke="var(--bg)" stroke-width="5" paint-order="stroke" stroke-linejoin="round">5. Tunggu jeda, lalu ulangi</text></svg></div>
+<details class="ref"><summary>Pesannya dalam kalimat</summary><ol class="steps"><li><b>Loop, selama masih ada yang tersimpan. POS ke server:</b> kirim penjualan tertua, dengan nomor yang sama seperti semula.</li><li><b>Opt, jika pesannya sampai. Server:</b> simpan jika nomornya belum ada, dengan waktu diterima.</li><li><b>Alt, jika balasan tiba dalam 5 detik. Server ke POS, balasan:</b> "Diterima". <span>Juga jika nomornya sudah ada.</span></li><li><b>POS:</b> tandai sebagai terkirim. <span>Kembali ke pesan 1 jika masih ada.</span></li><li><b>Alt, jika tidak ada balasan. POS:</b> tunggu jeda, lalu kembali ke pesan 1.</li></ol></details>
+<p>Kiriman yang dijawab "Ditolak" mengikuti keputusan nomor 6 di bawah ini, lalu POS lanjut ke penjualan berikutnya.</p>
+
+<h3 id="d-sd03">SD-03 Terima QRIS tanpa internet gedung</h3>
+<p>Dipakai jika HP kasir tidak bisa membuka aplikasi Penyedia QRIS karena internet gedung mati. Jawaban untuk T9.</p>
+<div class="scroll"><svg width="636" height="566" viewBox="0 0 636 566" role="img" aria-label="Sequence diagram SD-03 Terima QRIS tanpa internet gedung. Peserta: Pembeli, Kasir, Pengganti, dan Penyedia QRIS. Sembilan pesannya ada di bawah gambar." fill="none" stroke="currentColor" stroke-width="1.5"><path d="M48 36V564" stroke-dasharray="3 4" stroke="var(--soft)"/><rect x="14.0" y="2" width="68" height="34" fill="var(--card)"/><text x="48" y="24" font-size="13.5" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">Pembeli</text><path d="M206 36V564" stroke-dasharray="3 4" stroke="var(--soft)"/><rect x="172.0" y="2" width="68" height="34" fill="var(--card)"/><text x="206" y="24" font-size="13.5" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">Kasir</text><path d="M388 36V564" stroke-dasharray="3 4" stroke="var(--soft)"/><rect x="346.0" y="2" width="84" height="34" fill="var(--card)"/><text x="388" y="24" font-size="13.5" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">Pengganti</text><path d="M566 36V564" stroke-dasharray="3 4" stroke="var(--soft)"/><rect x="507.5" y="2" width="117" height="34" fill="var(--card)"/><text x="566" y="24" font-size="13.5" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">Penyedia QRIS</text><path d="M48 74H558"/><path d="M566 74L557 69L557 79Z" fill="currentColor" stroke="none"/><path d="M206 118H380"/><path d="M388 118L379 113L379 123Z" fill="currentColor" stroke="none"/><path d="M388 162H558"/><path d="M566 162L557 157L557 167Z" fill="currentColor" stroke="none"/><path d="M566 206H388" stroke-dasharray="6 4"/><path d="M397 201L388 206L397 211"/><path d="M388 298H206" stroke-dasharray="6 4"/><path d="M215 293L206 298L215 303"/><path d="M206 334H232V354H206"/><path d="M206 354L215 349L215 359Z" fill="currentColor" stroke="none"/><path d="M206 394H56"/><path d="M48 394L57 389L57 399Z" fill="currentColor" stroke="none"/><path d="M6 422H630" stroke="var(--blue)" stroke-dasharray="6 4"/><path d="M388 476H206" stroke-dasharray="6 4"/><path d="M215 471L206 476L215 481"/><path d="M206 520H56"/><path d="M48 520L57 515L57 525Z" fill="currentColor" stroke="none"/><rect x="6" y="244" width="624" height="300" rx="3" stroke="var(--blue)"/><text x="307.0" y="65" font-size="12.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="var(--bg)" stroke-width="5" paint-order="stroke" stroke-linejoin="round">1. Bayar lewat HP sendiri</text><text x="297.0" y="109" font-size="12.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="var(--bg)" stroke-width="5" paint-order="stroke" stroke-linejoin="round">2. Jumlah, jam, referensi</text><text x="477.0" y="153" font-size="12.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="var(--bg)" stroke-width="5" paint-order="stroke" stroke-linejoin="round">3. Buka riwayat</text><text x="477.0" y="197" font-size="12.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="var(--bg)" stroke-width="5" paint-order="stroke" stroke-linejoin="round">4. Daftar pembayaran</text><path d="M6 266H37L44 258V244H6Z" stroke="var(--blue)" fill="var(--bg)"/><text x="13" y="260" font-size="12.5" font-weight="700" text-anchor="start" fill="currentColor" stroke="none">alt</text><text x="52" y="260" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--blue)" stroke="var(--bg)" stroke-width="5" paint-order="stroke" stroke-linejoin="round">[ada, dan ketiganya cocok]</text><text x="297.0" y="289" font-size="12.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="var(--bg)" stroke-width="5" paint-order="stroke" stroke-linejoin="round">5. Masuk</text><text x="240" y="348" font-size="12.5" font-weight="400" text-anchor="start" fill="currentColor" stroke="var(--bg)" stroke-width="5" paint-order="stroke" stroke-linejoin="round">6. Tekan QRIS masuk</text><text x="127.0" y="385" font-size="12.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="var(--bg)" stroke-width="5" paint-order="stroke" stroke-linejoin="round">7. Serahkan buku</text><text x="18" y="440" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--blue)" stroke="var(--bg)" stroke-width="5" paint-order="stroke" stroke-linejoin="round">[belum terlihat]</text><text x="297.0" y="467" font-size="12.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="var(--bg)" stroke-width="5" paint-order="stroke" stroke-linejoin="round">8. Belum terlihat</text><text x="127.0" y="511" font-size="12.5" font-weight="400" text-anchor="middle" fill="currentColor" stroke="var(--bg)" stroke-width="5" paint-order="stroke" stroke-linejoin="round">9. Tunggu, atau tunai</text></svg></div>
+<details class="ref"><summary>Pesannya dalam kalimat</summary><ol class="steps"><li><b>Pembeli ke Penyedia QRIS:</b> bayar lewat HP sendiri.</li><li><b>Kasir ke pengganti:</b> sebut jumlah, jam, dan nomor referensi pembayarannya.</li><li><b>Pengganti ke Penyedia QRIS:</b> buka riwayat transaksi di HP dengan data seluler.</li><li><b>Penyedia QRIS ke pengganti, balasan:</b> daftar pembayaran yang masuk.</li><li><b>Alt, jika ada dan ketiganya cocok. Pengganti ke kasir, balasan:</b> "Masuk".</li><li><b>Kasir:</b> tekan "QRIS masuk" di POS, lalu SD-01 berjalan.</li><li><b>Kasir ke pembeli:</b> serahkan buku.</li><li><b>Alt, jika belum terlihat. Pengganti ke kasir, balasan:</b> "Belum terlihat".</li><li><b>Kasir ke pembeli:</b> tawarkan menunggu, atau membayar tunai. <span>Buku belum diserahkan.</span></li></ol></details>
+
+<h3 id="d-putus">Yang diputuskan bersama diagramnya</h3>
+<div class="scroll"><table>
+<tr><th>No</th><th>Keputusan</th><th>Oleh</th></tr>
+<tr><td>1</td><td>POS selalu menyimpan di laptop lebih dulu. "Tercatat" tampil setelah tersimpan, dan isinya tetap ada walaupun laptop dimatikan.</td><td>Wulan dan Raka</td></tr>
+<tr><td>2</td><td>Penjualan yang tersimpan masuk sendiri begitu POS tersambung. Kasir tidak perlu menekan apa pun.</td><td>Wulan, Yusuf, dan Raka</td></tr>
+<tr><td>3</td><td>POS menunggu balasan server paling lama 5 detik. Jeda percobaan ulang 5, 10, 20, 40, lalu 60 detik, diacak sedikit.</td><td>Raka</td></tr>
+<tr><td>4</td><td>Nomor transaksi dibuat laptop satu kali: nomor laptop, lalu lima angka urutan. Nomor yang sama hanya disimpan satu kali.</td><td>Yusuf dan Raka</td></tr>
+<tr><td>5</td><td>Satu transaksi dikirim utuh bersama semua bukunya. Harganya mengikuti yang dibayar pembeli, dan tidak dihitung ulang oleh server.</td><td>Yusuf</td></tr>
+<tr><td>6</td><td>Kiriman yang ditolak tidak diulang. Isinya tetap di laptop, dan alasannya dicatat server untuk Raka.</td><td>Raka</td></tr>
+<tr><td>7</td><td>Daftar harga disalin ke laptop sebelum buka, dan diperbarui setiap kali tersambung.</td><td>Wulan dan Raka</td></tr>
+<tr><td>8</td><td>Setiap kota menyiapkan satu HP dengan data seluler dan aplikasi Penyedia QRIS, dipegang pengganti Wulan.</td><td>Wulan dan Yusuf</td></tr>
+</table></div>
+
+<h3 id="d-aturan">Aturan bisnis</h3>
+<div class="scroll"><table>
+<tr><th>No</th><th>Aturan</th><th>Jenis</th><th>Pemilik</th></tr>
+<tr><td>BR-38</td><td>Buku yang dibayar dengan QRIS baru diserahkan setelah pembayarannya terlihat di aplikasi Penyedia QRIS milik Rak Keliling. Layar HP pembeli bukan bukti.</td><td>Syarat</td><td>Yusuf</td></tr>
+<tr><td>BR-39</td><td>Penjualan dihitung pada hari dan jam kejadiannya, bukan saat diterima server</td><td>Hitungan</td><td>Yusuf</td></tr>
+</table></div>
+
+<h3 id="d-md01">MD-01 versi 1.2, tabel <code>transaksi</code></h3>
+<p>Hanya tiga kolom ini yang berubah atau bertambah. Kolom dan tabel lain tetap seperti di <a href="14-model-data.html#d-kamus">versi sebelumnya</a>.</p>
+<div class="scroll"><table>
+<tr><th>Kolom</th><th>Arti</th><th>Tipe</th><th>Wajib</th><th>Nilai awal</th></tr>
+<tr><td><code>id</code> <b>PK</b><br>DIUBAH</td><td>Nomor transaksi, misalnya <code>2400118</code></td><td>INTEGER</td><td>Ya</td><td>Dibuat laptop, bukan nomor berikutnya dari database</td></tr>
+<tr><td><code>waktu</code><br>DIUBAH</td><td><b>Waktu kejadian:</b> saat pembayaran dicatat di kasir</td><td>TEXT</td><td>Ya</td><td>Jam laptop</td></tr>
+<tr><td><code>waktu_diterima</code><br>BARU</td><td><b>Waktu diterima:</b> saat server menyimpannya pertama kali</td><td>TEXT</td><td>Ya</td><td>Jam server</td></tr>
+</table></div>
+<p>Kiriman ulang tidak mengubah <code>waktu_diterima</code>, karena server tidak menyimpannya lagi.</p>
+
+<h3 id="d-ubah">Akibatnya di dokumen lain</h3>
+<div class="scroll"><table>
+<tr><th>Dokumen</th><th>Isinya sekarang</th><th>Disetujui</th></tr>
+<tr><td><a href="18-kebutuhan-nonfungsional.html#d-nf01">NF-01</a> nomor 5<br>DIUBAH</td><td>Selama internet gedung mati, sampai 4 jam, kasir tetap menyelesaikan penjualan. Tunai rata-rata paling lama 120 detik. QRIS rata-rata paling lama 150 detik, selama HP pengganti tersambung ke data seluler.<br><b>Cara memeriksa:</b> ujinya tetap, ditambah 10 pembayaran QRIS dengan HP itu.</td><td>Wulan, Jumat</td></tr>
+<tr><td><a href="06-batas-sistem-dan-use-case.html#d-uc1">UC-01</a> cabang 6b<br>DIUBAH</td><td>Jika server tidak bisa dihubungi, penjualan tetap tercatat di laptop dan kasir melanjutkan. Nota kertas hanya dipakai jika POS tidak bisa menyimpan atau laptopnya tidak bisa dipakai.</td><td>Wulan, Jumat</td></tr>
+<tr><td>UC-01 langkah 5</td><td>Jika internet gedung mati, QRIS mengikuti SD-03</td><td>Yusuf, Jumat</td></tr>
+</table></div>
+
+<h3 id="d-tanya">Pertanyaan yang terjawab</h3>
+<div class="scroll"><table>
+<tr><th>No</th><th>Pertanyaan</th><th>Jawabannya</th></tr>
+<tr><td>T9</td><td>Bagaimana kasir memastikan uang QRIS sudah masuk selama internet gedung mati?</td><td>Pengganti melihatnya di aplikasi Penyedia QRIS, lewat HP dengan data seluler (SD-03, BR-38). Jika data selulernya juga mati, kasir hanya menerima tunai.</td></tr>
+</table></div>
+</section>
+
+<section id="kuis"><h2>Kuis</h2>
+<script type="application/json">
+[
+["Ulangan pelajaran 2: tanda Wi-Fi di laptop kasir penuh, tetapi POS tidak bisa menghubungi server. Bagaimana itu mungkin?",["Tanda Wi-Fi hanya menunjukkan kekuatan baterai laptopnya","Laptop tersambung ke Wi-Fi yang internetnya sedang mati","Server memutus laptop yang tanda Wi-Fi-nya terlalu kuat"],1,"Wi-Fi menghubungkan laptop ke alat di gedung. Jalan dari gedung ke internet adalah sambungan lain, dan bisa mati sendiri."],
+["Ulangan pelajaran 2: siapa yang memulai pada pola request dan response?",["Client","Server","Siapa pun yang datanya lebih baru"],0,"Client mengirim request, lalu server menjawab. Karena itu, di SD-02 POS yang mencoba lagi, bukan server yang menagih."],
+["Ulangan pelajaran 18: setelah internet kembali, semua penjualan tersimpan di server, tetapi tiga di antaranya tercatat dua kali. Bagian NF-01 mana yang dilanggar?",["Nomor 4, ketersediaan server","Nomor 5, batas 4 jam tanpa internet","Nomor 6, tercatat tepat satu kali"],2,"Sistemnya bisa dipakai, tetapi hasilnya tidak benar. Itu soal keandalan."],
+["Ulangan pelajaran 18: mengapa kasir harus bisa bekerja sampai 4 jam tanpa internet, bukan 10 menit?",["Internet di satu gedung pernah mati 110 menit","Pameran hanya buka 4 jam pada hari yang paling ramai","Raka membutuhkan 4 jam untuk memulihkan servernya"],0,"Angkanya diambil dari gangguan terlama di Malang, dikali dua, lalu dibulatkan ke atas."],
+["Di sequence diagram, panah nomor 5 berada tepat di bawah nomor 4, sedangkan nomor 6 jauh di bawahnya. Apa yang bisa disimpulkan?",["Nomor 6 menunggu lebih lama daripada nomor 5","Nomor 6 terjadi sesudah nomor 5, lamanya tidak diketahui","Nomor 5 dan 4 terjadi pada saat yang bersamaan"],1,"Letak ke bawah hanya menunjukkan urutan. Lama harus ditulis dengan angka."],
+["Sebuah garis putus-putus berjalan dari Server ke POS, dengan tulisan \"Judul dan harga\". Apa artinya?",["Pesan yang hilang sebelum sampai ke POS","Pesan yang hanya dikirim jika POS memintanya dua kali","Balasan untuk permintaan POS sebelumnya"],2,"Balasan digambar putus-putus dan kembali kepada yang meminta. Pesan hilang berakhir di titik hitam."],
+["Lihat SD-01. Mengapa pesan nomor 4 digambar dengan kepala panah terbuka?",["Supaya terlihat bahwa kasir tidak ikut menunggu server","Karena pesannya lebih penting daripada pesan nomor 1","Karena server tidak pernah mengirim balasan untuk pesan itu"],0,"Kepala terbuka berarti asinkron. Balasannya tetap ada di nomor 6, tetapi kasir sudah melayani pembeli berikutnya."],
+["Pekerjaan mana yang paling tepat dibuat sinkron bagi kasir?",["Mengirim salinan penjualan ke server di kantor","Memperbarui layar penjualan harian milik Pak Hendra","Menampilkan harga setelah label dipindai"],2,"Langkah berikutnya, yaitu menjumlahkan belanja, membutuhkan harganya. Dua yang lain boleh selesai di belakang layar."],
+["Lihat diagram UC-01 dengan tiga bingkai. Pembeli membawa satu buku, tidak mengurangi apa pun, dan membayar QRIS. Urutan mana yang benar?",["1, 2, 3, 5, 6","1, 2, 5, 6","1, 2, 4, 5, 6"],1,"Bingkai opt dilewati, dan di dalam alt hanya bagian QRIS yang terjadi."],
+["Seseorang memakai opt untuk \"tunai\", lalu opt lagi untuk \"QRIS\". Mengapa alt lebih tepat?",["opt hanya boleh dipakai satu kali di setiap diagram","alt menunjukkan bahwa tepat satu dari keduanya yang terjadi","opt hanya boleh berisi pesan yang diulang"],1,"Dengan dua opt, pembaca bisa mengira keduanya terjadi atau keduanya dilewati."],
+["POS mengirim penjualan, lalu 5 detik berlalu tanpa balasan. Apa yang diketahui POS?",["Belum pasti apakah server sudah menyimpannya","Server pasti belum menyimpannya","Server menolak penjualan itu karena isinya salah"],0,"Permintaannya bisa hilang, dan bisa juga hanya balasannya yang hilang. Dari sisi POS keduanya sama."],
+["Di permainan kartu, 10 penjualan menjadi 11 kartu di tangan Yusuf. Dari mana kartu kesebelas?",["Raka salah menghitung jumlah kartunya sejak awal","Kartu sudah sampai, jawabannya hilang, lalu kartunya dikirim lagi","Kartu dibuang di jalan, lalu Raka mengirim penggantinya"],1,"Kartu yang dibuang di jalan tidak pernah sampai ke Yusuf, jadi penggantinya tidak membuat jumlahnya berlebih."],
+["Seorang developer mengusulkan: \"Supaya tidak ganda, POS tidak usah mencoba lagi.\" Apa akibatnya?",["Tidak ada, karena server akan meminta sendiri yang kurang","Kasir harus menunggu dua kali lebih lama di setiap penjualan","Penjualan yang hilang di jalan tidak pernah tercatat di server"],2,"Masalah ganda berubah menjadi masalah hilang. Nomor yang tetap membuat percobaan ulang aman."],
+["Usulan lain: server menolak penjualan jika judul, harga, dan menitnya sama dengan yang sudah ada. Apa kelemahannya?",["Dua pembeli bisa membeli hal yang sama di menit yang sama","Server tidak bisa membandingkan harga dengan harga","Kasir harus mengetik menitnya sendiri"],0,"Isi yang sama belum tentu kejadian yang sama. Yang membedakan adalah nomor yang dibuat saat penjualan terjadi."],
+["Nomor 2400118 datang untuk kedua kalinya, dengan isi yang sama. Apa yang sebaiknya dijawab server?",["\"Ditolak, nomor ini sudah ada\"","\"Diterima\", tanpa menyimpan lagi","\"Diterima\", lalu menyimpannya dengan nomor baru"],1,"Tujuan POS sudah tercapai. Jawaban ditolak membuat POS mengira ada yang harus diperbaiki."],
+["Sebuah rancangan berbunyi: \"Setiap kali mengirim ulang, POS membuat nomor kiriman baru.\" Apa masalahnya?",["Nomornya akan cepat habis pada hari yang ramai","Kasir harus menghafal nomor yang terakhir","Server tidak bisa mengenali kiriman ulang"],2,"Nomor harus dibuat sekali, sebelum kiriman pertama, lalu dipakai di semua percobaan."],
+["Server menjawab \"Ditolak: label 9999 tidak dikenal\". Apa langkah yang tepat?",["Berhenti mengulang, dan alasannya diperiksa orang","Mengulang setiap 60 detik sampai server menerimanya","Mengirimnya dengan nomor laptop yang lain"],0,"Penolakan sudah pasti, dan isinya tidak berubah dengan diulang. Percobaan ulang untuk gangguan yang bisa hilang sendiri."],
+["Mengapa jeda percobaan ulang dibuat makin panjang dan sedikit diacak?",["Supaya kasir sempat menulis nota kertas di antaranya","Supaya server yang baru pulih tidak diserbu bersamaan","Supaya urutan penjualan di laporan ikut teracak"],1,"Sepuluh laptop di satu kota kehilangan internet pada saat yang sama, jadi mereka juga cenderung mencoba pada saat yang sama."],
+["Penjualan terjadi hari ke-3 pukul 20.50 dan diterima server hari ke-4 pukul 09.40. Masuk ke penjualan hari ke berapa?",["Hari ke-3, menurut waktu kejadian","Hari ke-4, menurut waktu diterima","Dibagi rata ke kedua hari itu"],0,"BR-39 memakai hari dan jam kejadiannya. Waktu diterima hanya menunjukkan kapan server mengetahuinya."],
+["Laporan per jam menunjukkan nol penjualan pukul 15 dan lonjakan pukul 16, tepat setelah internet gedung kembali. Apa dugaan pertamamu?",["Pembeli di Malang memang baru datang sesudah pukul 16","Laptop kasir menghapus semua penjualan pukul 15","Laporannya memakai waktu diterima server"],2,"Lonjakan tepat saat internet kembali adalah tanda kiriman yang menumpuk. Periksa kolom waktu mana yang dipakai."],
+["Sebuah penjualan punya waktu kejadian 14.30 dan waktu diterima 14.12. Apa penjelasan yang paling mungkin?",["Internetnya mati selama 18 menit","Jam laptopnya terlalu cepat","Penjualannya dikirim dua kali"],1,"Sesuatu tidak bisa diterima sebelum terjadi. Keduanya memakai jam yang berbeda, dan jam laptop yang lebih sering meleset."],
+["Internet gedung mati. Pembeli menunjukkan layar \"Pembayaran berhasil\" di HP-nya. Apa yang dilakukan kasir?",["Menyerahkan bukunya, lalu mencatat namanya","Meminta pembeli membayar sekali lagi supaya pasti","Meminta pengganti mencari pembayaran itu di aplikasi penyedia"],2,"Layar pembeli hanya gambar. Menurut BR-38, yang dipakai adalah pembayaran yang terlihat di aplikasi milik Rak Keliling."],
+["Dalam 10 menit ada 25 pembayaran QRIS yang harus diperiksa dengan satu HP, masing-masing 30 detik. Apa artinya?",["Cukup, karena satu HP sanggup sampai 50 pembayaran","Tidak cukup, jadi sebagian pembeli ditawari tunai","Cukup, asalkan kasir menyerahkan bukunya lebih dulu"],1,"25 x 30 = 750 detik, sedangkan 10 menit hanya 600 detik. Batasnya 20 pembayaran."],
+["Kamu ingin menunjukkan bahwa menghitung isi kardus dan mencatat surat kiriman bisa dikerjakan bersamaan oleh dua orang. Diagram mana yang paling cocok?",["Activity diagram","Sequence diagram","State diagram"],0,"Pertanyaannya tentang pekerjaan dan pelakunya. Sequence diagram dipakai jika yang penting adalah pesan dan siapa yang menunggu."],
+["Seorang analis membawa diagram 14 peserta, termasuk nama setiap bagian program, ke rapat dengan Wulan. Apa saran terbaik?",["Menambahkan warna supaya setiap peserta mudah dibedakan","Membacakan semua panahnya satu per satu kepada Wulan","Menyisakan peserta yang dikenal Wulan dan satu kejadian"],2,"Wulan harus bisa memeriksa urutannya. Rincian program bisa digambar terpisah untuk developer."]
+]
+</script>
+</section>
+
+<section id="sumber"><h2>Sumber dan lanjutan</h2>
+<ul>
+<li><a href="https://developer.ibm.com/articles/the-sequence-diagram/">IBM, The sequence diagram</a> (bahasa Inggris). Mulai dari sini: garis hidup, pesan, balasan, lalu <code>alt</code>, <code>opt</code>, dan <code>loop</code>.</li>
+<li><a href="https://mermaid.js.org/syntax/sequenceDiagram.html">Mermaid, Sequence diagrams</a> (bahasa Inggris). Menulis diagramnya sebagai teks, termasuk panah sinkron, asinkron, dan bingkai.</li>
+<li><a href="https://learn.microsoft.com/id-id/azure/architecture/patterns/retry">Microsoft, pola percobaan ulang</a> (bahasa Indonesia, agak teknis). Kapan mengulang, kapan berhenti, dan mengapa harus idempoten.</li>
+<li><a href="https://builder.aws.com/content/3EumjoZascWd1oZiEgL8ORlv3qE/timeouts-retries-and-backoff-with-jitter">AWS, Timeouts, retries, and backoff with jitter</a> (bahasa Inggris, teknis). Batas tunggu, jeda yang makin panjang, dan jeda yang diacak.</li>
+<li><a href="https://docs.stripe.com/api/idempotent_requests">Stripe, Idempotent requests</a> (bahasa Inggris, untuk developer). Contoh nyata: pengirim membuat kuncinya, dan kiriman ulang tidak membuat data kedua.</li>
+<li>web.dev, <a href="https://web.dev/articles/offline-cookbook">cara kerja offline</a> dan <a href="https://web.dev/articles/persistent-storage">penyimpanan yang tidak dihapus browser</a> (bahasa Inggris, teknis). Menyimpan dulu lalu mengirim, di aplikasi web.</li>
+<li><a href="https://www.bi.go.id/id/publikasi/ruang-media/cerita-bi/Pages/cara-memastikan-pembayaran-qris-benar-benar-masuk.aspx">Bank Indonesia, cara memastikan pembayaran QRIS benar-benar masuk</a> (bahasa Indonesia). Dasar BR-38: menunggu notifikasi, lalu memeriksa riwayat transaksi jika belum muncul.</li>
+<li><a href="https://docs.midtrans.com/docs/https-notification-webhooks">Midtrans, HTTP(S) Notification</a> (bahasa Inggris, untuk developer). Contoh satu penyedia yang mengirim kabar pembayaran ke server toko. Halaman ini juga membahas kabar yang terlambat, ganda, atau tidak berurutan.</li>
+</ul>
+<p>SD-03, lama batas tunggu, dan susunan nomor transaksi kami buat sendiri untuk cerita ini. Sumber QRIS di atas tidak membahas gedung yang internetnya mati, jadi cara memakai HP dengan data seluler perlu dicoba bersama penyedia yang dipakai.</p>
+<p>Urutan pesannya sudah disepakati, tetapi isi setiap pesan belum. Sementara itu, para penerbit mulai meminta data penjualan langsung dari sistem. Lanjut ke <a href="../index.html#p20">Kontrak API</a>.</p>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+<nav class="pager" aria-label="Pindah pelajaran">
+<a href="18-kebutuhan-nonfungsional.html"><span>Sebelumnya</span>18. Kebutuhan nonfungsional</a>
+<a href="../index.html#p20"><span>Berikutnya</span>20. Kontrak API</a>
+</nav>
+</div>
+</article>
+</body>
+</html>
