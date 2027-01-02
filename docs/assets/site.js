@@ -133,7 +133,7 @@
       toc.append(li);
     });
 
-    const wideScreen = matchMedia('(min-width:861px)');
+    const wideScreen = matchMedia('(min-width:861px) and (min-height:501px)');
     const updateOpen = () => { $('isi').open = wideScreen.matches; };
     wideScreen.addEventListener('change', updateOpen);
     updateOpen();

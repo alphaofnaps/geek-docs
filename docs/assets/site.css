@@ -191,7 +191,7 @@ tr.speaking{outline-offset:-2px}
 .bottom-bars>*{pointer-events:auto}
 .bottom-bars .speech-bar{position:relative;z-index:1}
 .reading-nav{display:none}
-@media screen and (max-width:860px){
+@media screen and (max-width:860px),screen and (orientation:landscape) and (max-height:500px){
 .has-reading-nav{scroll-padding-bottom:72px}
 .has-reading-nav body{padding-bottom:calc(56px + env(safe-area-inset-bottom))}
 .has-reading-nav.has-speech-bar body{padding-bottom:144px}
@@ -255,8 +255,8 @@ tr.speaking{outline-offset:-2px}
 .checklist li:has(>input:checked){color:var(--soft)}
 }
 
-/* Laptop: daftar isi menetap di kiri */
-@media screen and (min-width:861px){
+/* Laptop: daftar isi menetap di kiri. Syaratnya sama dengan wideScreen di site.js. */
+@media screen and (min-width:861px) and (min-height:501px){
 article{max-width:960px;display:grid;grid-template-columns:200px minmax(0,640px);gap:0 64px}
 article .topbar{grid-column:1/-1;margin-bottom:12px}
 article .topbar>a,article .search-button,.back-to-top{display:none}
@@ -275,6 +275,11 @@ header,.content{grid-column:2;min-width:0}
 #toc a:hover{color:var(--blue);text-decoration:none}
 #toc a.sub{padding-left:28px;font-size:.86rem}
 #toc a.now{border-color:var(--blue);color:var(--blue);font-weight:600}
+}
+
+/* HP yang dimiringkan: bacaan memenuhi lebar layar */
+@media screen and (orientation:landscape) and (max-height:500px){
+article{max-width:none}
 }
 
 /* HP */
