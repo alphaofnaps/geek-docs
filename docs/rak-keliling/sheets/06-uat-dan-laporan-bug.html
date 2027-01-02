@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>UAT dan laporan bug · Lembar Ringkasan</title>
+<link rel="stylesheet" href="../../assets/site.css">
+<script src="../../assets/site.js"></script>
+</head>
+<body class="sheet">
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Lembar Ringkasan · Dari pelajaran <a href="../lessons/11-uji-terima.html">11. Uji terima (UAT)</a> dan <a href="../lessons/24-perbaikan-dan-uji-ulang.html">24. Perbaikan dan uji ulang</a></div>
+<h1>UAT dan laporan bug</h1>
+<p class="meta">Contoh: klinik fiktif menguji tanda alergi obat, 13-14 Maret 2104. Klik judul untuk penjelasannya.</p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="urutan"><h2><span class="number">1.</span> <a href="../lessons/11-uji-terima.html#k-cara">Urutan kerja</a> dan <a href="../lessons/11-uji-terima.html#k-siapa">pembagian tugas</a></h2>
+<div class="side-by-side">
+<ol class="steps">
+<li><b>Sepakati</b> pemutusnya dan arti "cukup".</li>
+<li><b>Susun skenario</b>, yang terberat akibatnya dulu.</li>
+<li><b>Siapkan data uji</b> dan hasil yang diharapkan.</li>
+<li><b>Siapkan tempat uji</b> yang terpisah.</li>
+<li><b>Jalankan bersama pemakainya</b>, tanpa membantu.</li>
+<li><b>Laporkan bug</b>, pisahkan permintaan baru.</li>
+<li><b>Perbaiki</b>, lalu uji ulang dan uji regresi.</li>
+<li><b>Minta keputusan</b>, dan catat syaratnya.</li>
+</ol>
+<table>
+<tbody>
+<tr><td><b>Pemakai</b></td><td>Menjalankan skenario: Mira (pendaftaran), perawat, dan dokter</td></tr>
+<tr><td><b>Pemutus</b></td><td>Dina, kepala klinik. Ia menanggung akibatnya.</td></tr>
+<tr><td><b>Developer</b></td><td>Menyiapkan tempat uji dan memperbaiki, tanpa menuntun</td></tr>
+<tr><td><b>Analis</b></td><td>Menyiapkan skenario, mencatat, dan menjelaskan akibat setiap temuan</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<section id="skenario"><h2><span class="number">2.</span> <a href="../lessons/11-uji-terima.html#k-skenario">Skenario</a>: satu pekerjaan dari awal sampai selesai</h2>
+<table>
+<tbody>
+<tr><td><b>Tujuan dan pelaku</b></td><td>Dokter melihat alergi sebelum menulis resep. Mira, perawat, dokter gigi.</td></tr>
+<tr><td><b>Keadaan awal dan data</b></td><td>Salinan sistem. "Pasien Uji A" belum pernah datang, dan alergi penisilin.</td></tr>
+</tbody>
+</table>
+<table>
+<thead><tr><th><a href="../lessons/11-uji-terima.html#k-langkah">Langkah</a></th><th>Yang diharapkan</th><th>Hasil nyata dan nilainya</th></tr></thead>
+<tbody>
+<tr><td>1. Mira mendaftarkan pasien ke poli Gigi</td><td>Nomor antrean, tanpa alergi (kriteria 1)</td><td>Sama. <b>Lulus.</b></td></tr>
+<tr><td>2. Perawat menyimpan alergi "Penisilin"</td><td>"Alergi tersimpan" (kriteria 2)</td><td>Sama. <b>Lulus.</b></td></tr>
+<tr><td>3. Dokter gigi membuka layar resep</td><td>Tampil "Alergi: Penisilin" (kriteria 3)</td><td>"Tidak ada alergi". <b>Gagal, bug 1.</b></td></tr>
+<tr><td>4. Dokter gigi menyimpan resep</td><td>Resep tersimpan (kriteria 4)</td><td><b>Terhalang</b> oleh bug 1</td></tr>
+</tbody>
+</table>
+<ul class="checklist">
+<li>Yang diharapkan ditulis sebelum mencoba, dari aturan dan kriteria. Jangan disalin dari layar yang sedang diuji.</li>
+<li>Nilainya lulus, gagal, terhalang, atau belum dijalankan. "Belum dijalankan" bukan "lulus".</li>
+<li>Setiap kriteria menempel di sebuah langkah. Yang belum tertempel butuh langkah atau skenario baru.</li>
+</ul>
+</section>
+
+<section id="data"><h2><span class="number">3.</span> <a href="../lessons/11-uji-terima.html#k-data">Data uji</a> untuk <a href="../lessons/11-uji-terima.html#k-jalur">tiga jalur</a></h2>
+<table>
+<thead><tr><th>Jalur</th><th>Data atau keadaan yang disiapkan</th><th>Yang diharapkan</th></tr></thead>
+<tbody>
+<tr><td><b>Normal</b></td><td>Pasien dengan satu alergi</td><td>Alerginya tampil di layar resep</td></tr>
+<tr><td><b>Batas</b></td><td>Pasien tanpa alergi, dan yang belum ditanya</td><td>"Tidak ada alergi" dan "Belum ditanya"</td></tr>
+<tr><td><b>Gagal</b></td><td>Sambungan diputus saat perawat menyimpan</td><td>"Belum tersimpan", dan isiannya masih ada</td></tr>
+</tbody>
+</table>
+<ul class="checklist">
+<li>Tempatnya salinan, bukan sistem yang dipakai. Tanpa data pribadi sungguhan, dan dengan password latihan.</li>
+<li><a href="../lessons/24-perbaikan-dan-uji-ulang.html#k-data">Kejadian nyata</a> adalah data uji yang baik. Tambahkan keadaan yang mungkin, tetapi belum pernah terjadi.</li>
+</ul>
+</section>
+
+<section id="bug"><h2><span class="number">4.</span> <a href="../lessons/11-uji-terima.html#k-bug">Laporan bug yang bisa diulang</a></h2>
+<table>
+<tbody>
+<tr><td><b>Judul</b></td><td>Layar resep poli Gigi menulis "Tidak ada alergi" untuk pasien yang punya alergi</td></tr>
+<tr><td><b>Keparahan</b></td><td>Kritis. Dokter bisa memberi obat yang berbahaya, tanpa tanda apa pun di layar.</td></tr>
+<tr><td><b>Keadaan awal</b></td><td>Pasien baru, terdaftar di poli Gigi, belum punya catatan alergi</td></tr>
+<tr><td><b>Langkah</b></td><td>1. Perawat menyimpan alergi "Penisilin". 2. Dokter gigi membuka layar resep pasien itu.</td></tr>
+<tr><td><b>Diharapkan</b></td><td>Tampil "Alergi: Penisilin" (kriteria 3)</td></tr>
+<tr><td><b>Hasil nyata</b></td><td>"Tidak ada alergi". Di data pasien, "Penisilin" tersimpan.</td></tr>
+<tr><td><b>Seberapa sering</b></td><td>Selalu, 3 dari 3 kali. Di poli Umum tidak terjadi.</td></tr>
+<tr><td><b>Ditemukan</b></td><td>Kamis 13 Maret, skenario 1 langkah 3, versi uji 1, komputer poli Gigi</td></tr>
+</tbody>
+</table>
+<ul class="checklist">
+<li>Satu laporan untuk satu masalah, dan langkahnya sudah diulang dari awal. Jika tidak bisa diulang, catat jam dan keadaannya, dan tulis bahwa langkahnya belum ditemukan.</li>
+<li>Tulis yang terlihat, bukan "error". Dugaan sebab ditulis terpisah.</li>
+<li>Lampirkan gambar layar jika membantu, tanpa password dan data orang.</li>
+</ul>
+</section>
+
+<section id="keparahan"><h2><span class="number">5.</span> <a href="../lessons/11-uji-terima.html#k-parah">Tingkat keparahan</a>: seberapa besar akibatnya bagi pekerjaan</h2>
+<table>
+<thead><tr><th>Tingkat</th><th>Artinya</th><th>Contoh</th></tr></thead>
+<tbody>
+<tr><td><b>Kritis</b></td><td>Pekerjaan utama berhenti, atau uang dan catatan salah tanpa jalan yang aman</td><td>Alergi tidak tampil</td></tr>
+<tr><td><b>Tinggi</b></td><td>Pekerjaan utama terganggu atau mudah salah, tetapi ada jalan sementara</td><td>Nama kembar tertukar</td></tr>
+<tr><td><b>Sedang</b></td><td>Satu bagian tidak bekerja, pekerjaan utama tetap jalan</td><td>Surat rujukan tidak tercetak</td></tr>
+<tr><td><b>Rendah</b></td><td>Mengganggu, tanpa akibat bagi uang atau catatan</td><td>Salah ketik di sebuah pesan</td></tr>
+</tbody>
+</table>
+<ul class="checklist">
+<li>Artinya disepakati sebelum ada bug. Lama memperbaikinya tidak ikut dihitung.</li>
+<li><b>Prioritas</b> adalah urutan memperbaiki. Penguji menjelaskan akibatnya, pemilik pekerjaan menentukan urutannya.</li>
+</ul>
+</section>
+
+<section id="jenis"><h2><span class="number">6.</span> <a href="../lessons/11-uji-terima.html#k-baru">Bug atau bukan?</a> Bandingkan dulu dengan yang disepakati</h2>
+<table>
+<thead><tr><th>Jenis</th><th>Contoh</th><th>Yang dilakukan</th></tr></thead>
+<tbody>
+<tr><td><b>Bug:</b> berbeda dari yang tertulis</td><td>Alergi tidak tampil di poli Gigi</td><td>Laporkan</td></tr>
+<tr><td><b>Permintaan baru:</b> tidak pernah disepakati</td><td>"Bisa sekalian alergi makanan?"</td><td>Catat, jangan janjikan</td></tr>
+<tr><td><b>Pertanyaan:</b> dokumennya belum menjawab</td><td>Siapa boleh menghapus alergi?</td><td>Tanya pemilik aturan</td></tr>
+<tr><td><b>Kesalahan uji:</b> skenarionya yang salah</td><td>Mira diharapkan melihat alergi</td><td>Perbaiki skenarionya</td></tr>
+</tbody>
+</table>
+</section>
+
+<section id="ulang"><h2><span class="number">7.</span> <a href="../lessons/24-perbaikan-dan-uji-ulang.html#k-uji">Uji ulang dan uji regresi</a>, sesudah perbaikan</h2>
+<table>
+<thead><tr><th>Yang dijalankan</th><th>Diharapkan</th><th>Hasil</th></tr></thead>
+<tbody>
+<tr><td><b><a href="../lessons/24-perbaikan-dan-uji-ulang.html#d-ulang">Uji ulang</a>:</b> skenario 1 dari langkah 1</td><td>"Alergi: Penisilin", langkah 4 selesai</td><td>Lulus</td></tr>
+<tr><td><b><a href="../lessons/24-perbaikan-dan-uji-ulang.html#d-regresi">Regresi</a>:</b> layar resep poli Umum</td><td>Alergi tetap tampil</td><td>Lulus</td></tr>
+<tr><td><b>Regresi:</b> tanpa alergi, dan belum ditanya</td><td>Tulisannya tetap berbeda</td><td>Lulus</td></tr>
+<tr><td><b>Regresi:</b> layar pendaftaran</td><td>Alergi tetap tidak terlihat</td><td>Lulus</td></tr>
+<tr><td><b>Regresi:</b> cetak surat rujukan</td><td>Tercetak, memuat alergi</td><td><b>Gagal, bug 2</b></td></tr>
+</tbody>
+</table>
+<ul class="checklist">
+<li>Uji ulang: apakah yang dulu salah sekarang benar? Uji regresi: apakah yang dulu benar tetap benar?</li>
+<li>Pilih regresi dari analisis dampak: siapa lagi yang memakainya, apa yang mirip, aturan apa yang jarang muncul?</li>
+<li><a href="../lessons/24-perbaikan-dan-uji-ulang.html#k-bug">Lulus uji ulang belum berarti selesai.</a> Setiap perbaikan diuji ulang, beserta regresi di sekitarnya.</li>
+</ul>
+</section>
+
+<section id="putusan"><h2><span class="number">8.</span> <a href="../lessons/11-uji-terima.html#k-putusan">Keputusan layak</a></h2>
+<table>
+<thead><tr><th>Keputusan</th><th>Dipilih jika</th><th>Di klinik</th></tr></thead>
+<tbody>
+<tr><td><b>Layak</b></td><td>Semua skenario lulus, dan ukurannya tercapai</td><td>-</td></tr>
+<tr><td><b>Layak bersyarat</b></td><td>Tidak ada bug kritis atau tinggi. Setiap bug yang tersisa punya jalan sementara, penanggung jawab, dan batas waktu.</td><td>Jumat:&nbsp;bug&nbsp;2</td></tr>
+<tr><td><b>Tunda</b></td><td>Masih ada bug kritis atau tinggi, atau pekerjaan utama belum selesai dicoba</td><td>Kamis:&nbsp;bug&nbsp;1</td></tr>
+</tbody>
+</table>
+</section>
+
+<section id="setuju"><h2><span class="number">9.</span> <a href="../lessons/11-uji-terima.html#k-setuju">Sign-off</a>: <a href="../lessons/24-perbaikan-dan-uji-ulang.html#d-putusan">isi keputusan tertulis</a></h2>
+<table>
+<tbody>
+<tr><td><b>Keputusan</b></td><td>Layak bersyarat, Jumat 14 Maret pukul 16.00, oleh Dina. Dokter dan perawat menyetujui bagiannya.</td></tr>
+<tr><td><b>Yang diuji</b></td><td>Versi uji 2, dibandingkan dengan spesifikasi versi 1.1. Perubahan sesudahnya harus diuji dulu.</td></tr>
+<tr><td><b>Sisa dan syarat</b></td><td>Bug 2, sedang: surat rujukan tidak tercetak. Dokter menulisnya dengan tangan, termasuk alerginya. Mira menaruh formulirnya sebelum Senin 17 Maret. Developer memperbaikinya paling lambat 21 Maret.</td></tr>
+<tr><td><b>Belum dibuktikan</b></td><td>Pemakaian di jam ramai. <a href="../lessons/11-uji-terima.html#k-batas">UAT juga tidak menemukan</a> masalah keamanan, kejadian langka, atau kebutuhan yang tidak pernah ditanyakan.</td></tr>
+</tbody>
+</table>
+<ul class="checklist">
+<li>Syarat yang tidak terpenuhi sebelum mulai dipakai mengembalikan keputusannya menjadi tunda.</li>
+</ul>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+</div>
+</article>
+</body>
+</html>
