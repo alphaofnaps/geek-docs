@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Membaca kontrak API · Lembar Ringkasan</title>
+<link rel="stylesheet" href="../../assets/site.css">
+<script src="../../assets/site.js"></script>
+</head>
+<body class="sheet">
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Lembar Ringkasan · Dari pelajaran <a href="../lessons/02-cara-kerja-aplikasi-dan-api.html">2. Cara kerja aplikasi dan API</a> dan <a href="../lessons/20-kontrak-api.html">20. Kontrak API</a></div>
+<h1>Membaca kontrak API</h1>
+<p class="meta">Contoh: klinik fiktif dan asuransi rekanannya. Klik judul untuk penjelasannya.</p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="permintaan"><h2><span class="number">1.</span> <a href="../lessons/20-kontrak-api.html#k-alamat">Bagian sebuah permintaan</a></h2>
+<div class="side-by-side">
+<div>
+<pre>GET /v1/kunjungan
+  ?dari=2104-03-02
+  &amp;sampai=2104-03-02
+  &amp;poli=Gigi
+Host: api.example.com
+Authorization: Bearer KUNCI</pre>
+<p class="meta">Aslinya alamat dan parameternya satu baris. <code>KUNCI</code> hanya pengganti.</p>
+</div>
+<table>
+<tr><td><b>Method</b></td><td><code>GET</code>: jenis pekerjaannya</td></tr>
+<tr><td><b>Alamat</b></td><td><code>api.example.com</code> dan <code>/v1/kunjungan</code>: server, lalu data yang diminta</td></tr>
+<tr><td><b>Parameter</b></td><td>Saringan sesudah <code>?</code>, dipisahkan <code>&amp;</code></td></tr>
+<tr><td><b>Header</b></td><td>Keterangan, misalnya siapa yang meminta</td></tr>
+<tr><td><b>Isi</b></td><td>Data yang dikirim saat membuat atau mengubah. Di sini tidak ada.</td></tr>
+</table>
+</div>
+</section>
+
+<section id="method"><h2><span class="number">2.</span> <a href="../lessons/20-kontrak-api.html#k-method">Method: untuk apa, dan aman diulang atau tidak</a></h2>
+<table>
+<tr><th>Method</th><th>Dipakai untuk</th><th>Aman diulang?</th></tr>
+<tr><td><code>GET</code></td><td>Membaca, tanpa mengubah apa pun</td><td>Ya</td></tr>
+<tr><td><code>POST</code></td><td>Mengirim data baru</td><td>Tidak dijamin, bisa menjadi dua</td></tr>
+<tr><td><code>PUT</code></td><td>Menyimpan atau mengganti satu benda secara utuh</td><td>Ya, hasil akhirnya sama</td></tr>
+<tr><td><code>PATCH</code></td><td>Mengubah sebagian</td><td>Tidak dijamin</td></tr>
+<tr><td><code>DELETE</code></td><td>Menghapus</td><td>Ya, sesudahnya tetap terhapus</td></tr>
+</table>
+</section>
+
+<section id="status"><h2><span class="number">3.</span> <a href="../lessons/20-kontrak-api.html#k-status">Status code: 2xx berhasil, 4xx perbaiki permintaan, 5xx server bermasalah</a></h2>
+<table>
+<tr><th>Kode</th><th>Artinya</th><th>Tindakan pemanggil</th></tr>
+<tr><td><b>200</b> OK</td><td>Berhasil. Daftarnya boleh kosong, <code>[]</code>.</td><td>Pakai isinya</td></tr>
+<tr><td><b>201</b> Created</td><td>Berhasil, dan data baru dibuat</td><td>Lanjut</td></tr>
+<tr><td><b>400</b> Bad Request</td><td>Permintaannya tidak bisa dipakai</td><td>Perbaiki dulu</td></tr>
+<tr><td><b>401</b> Unauthorized</td><td>Server belum tahu siapa kamu</td><td>Periksa kuncinya</td></tr>
+<tr><td><b>403</b> Forbidden</td><td>Kamu dikenali, tetapi itu bukan hakmu</td><td>Berhenti, lalu tanyakan haknya</td></tr>
+<tr><td><b>404</b> Not Found</td><td>Alamat atau bendanya tidak ada</td><td>Periksa alamatnya</td></tr>
+<tr><td><b>409</b> Conflict</td><td>Bertentangan dengan yang sudah ada</td><td>Periksa data yang sudah ada</td></tr>
+<tr><td><b>422</b> Unprocessable Content</td><td>Bentuknya benar, isinya tidak masuk akal</td><td>Perbaiki isinya</td></tr>
+<tr><td><b>429</b> Too Many Requests</td><td>Terlalu sering meminta</td><td>Tunggu, lalu coba lagi</td></tr>
+<tr><td><b>500</b> Internal Server Error</td><td>Ada yang rusak di server</td><td>Coba lagi nanti. Jika berulang, laporkan.</td></tr>
+<tr><td><b>503</b> Service Unavailable</td><td>Server sedang sibuk atau dirawat</td><td>Tunggu, lalu coba lagi</td></tr>
+<tr><td><b>Tidak ada balasan</b></td><td><a href="../lessons/02-cara-kerja-aplikasi-dan-api.html#k-gagal">Belum ada kabar</a>, bukan ditolak</td><td>Periksa dulu, kecuali aman diulang</td></tr>
+</table>
+</section>
+
+<section id="kesalahan"><h2><span class="number">4.</span> <a href="../lessons/20-kontrak-api.html#k-kesalahan">Format kesalahan: susunannya juga tetap</a></h2>
+<div class="side-by-side">
+<div>
+<pre>{
+  "type":
+    "https://example.com/tanggal",
+  "title":
+    "Tanggal tidak bisa dipakai",
+  "status": 400,
+  "detail": "Tanggal terbalik",
+  "parameter": "dari"
+}</pre>
+</div>
+<table>
+<tr><td><code>type</code></td><td>Tanda pengenal jenis kesalahan, nilainya tetap. Dibaca program.</td></tr>
+<tr><td><code>title</code></td><td>Nama jenisnya, untuk orang</td></tr>
+<tr><td><code>status</code></td><td>Sama dengan status code jawabannya</td></tr>
+<tr><td><code>detail</code></td><td>Yang salah kali ini, untuk orang. Program tidak mencari kata di sini.</td></tr>
+<tr><td><code>parameter</code></td><td>Tambahan dari pembuat API ini</td></tr>
+</table>
+</div>
+</section>
+
+<section id="field"><h2><span class="number">5.</span> <a href="../lessons/20-kontrak-api.html#k-field">Field: arti, tipe, wajib, dan nilai yang mungkin</a></h2>
+<div class="side-by-side">
+<div>
+<pre>{
+  "data_per":
+    "2104-03-03T07:00:00+07:00",
+  "halaman": 1,
+  "jumlah_halaman": 1,
+  "kunjungan": [
+    {
+      "nomor": "0071",
+      "tanggal": "2104-03-02",
+      "poli": "Gigi",
+      "biaya": 150000,
+      "catatan": null
+    }
+  ]
+}</pre>
+</div>
+<table>
+<tr><td><b><a href="../lessons/02-cara-kerja-aplikasi-dan-api.html#k-json">Kurung</a></b></td><td><code>{&nbsp;}</code> satu benda, <code>[&nbsp;]</code> daftar</td></tr>
+<tr><td><code>null</code></td><td>Sengaja tidak ada isinya. Bedanya dengan <code>0</code> atau field yang tidak muncul harus dijelaskan kontrak.</td></tr>
+<tr><td><b>Uang</b></td><td><code>150000</code>, bukan <code>"Rp150.000"</code>. Satuan dan artinya ditulis di kontrak.</td></tr>
+<tr><td><b>Tanggal</b></td><td><code>"2104-03-02"</code>: tahun, bulan, hari</td></tr>
+<tr><td><b>Waktu</b></td><td>Lengkap dengan selisih jam dari UTC. WIB adalah <code>+07:00</code>.</td></tr>
+<tr><td><b>Nomor</b></td><td><code>"0071"</code>: teks, karena tidak dijumlahkan</td></tr>
+<tr><td><b>Pilihan</b></td><td><code>"Gigi"</code> atau <code>"Umum"</code>, dari daftar tetap</td></tr>
+</table>
+</div>
+<ul class="checklist">
+<li>Jelaskan setiap field: "<code>biaya</code>: pemeriksaan tanpa obat, dalam rupiah. Bilangan bulat, selalu ada, 0 atau lebih."</li>
+</ul>
+</section>
+
+<section id="akses"><h2><span class="number">6.</span> <a href="../lessons/20-kontrak-api.html#k-akses">Akses: siapa kamu, dan data siapa yang boleh dibaca</a></h2>
+<ul class="checklist">
+<li><a href="../lessons/02-cara-kerja-aplikasi-dan-api.html#k-login">Dua pemeriksaan, keduanya di server</a>: siapa yang meminta, lalu apa yang boleh ia lihat dan lakukan.</li>
+<li>Pemilik data ditentukan dari kuncinya, bukan dari isi permintaan. Angka di <code>?asuransi=12</code> bisa diganti siapa pun.</li>
+<li>Cara mengujinya: kirim permintaan yang sama dengan dua kunci, lalu cari baris yang tidak seharusnya ada.</li>
+<li><a href="../lessons/20-kontrak-api.html#k-kunci">API key</a> mengenali program dan biasanya berlaku lama. Token biasanya didapat sesudah login dan berlaku pendek.</li>
+<li>Kunci dikirim di header lewat <code>https</code>, satu untuk setiap pemakai. Jangan ditulis di alamat, chat, tiket, atau tangkapan layar. Jika bocor, ganti dan cabut.</li>
+</ul>
+</section>
+
+<section id="batas"><h2><span class="number">7.</span> <a href="../lessons/20-kontrak-api.html#k-halaman">Halaman, batas, dan kebaruan data</a></h2>
+<table>
+<tr><td><b>Filter</b></td><td>Apakah tanggal <code>sampai</code> ikut dihitung? Apa yang dikirim jika <code>poli</code> tidak ditulis?</td></tr>
+<tr><td><b>Paginasi</b></td><td>Baca <code>jumlah_halaman</code>, lalu minta semuanya. Membaca halaman 1 saja membuat jumlahnya kurang.</td></tr>
+<tr><td><b><a href="../lessons/20-kontrak-api.html#k-batas">Batas</a></b></td><td>Berapa permintaan per jam untuk setiap kunci? <code>Retry-After: 120</code>: coba lagi 120 detik kemudian.</td></tr>
+<tr><td><b><a href="../lessons/20-kontrak-api.html#k-baru">Kebaruan</a></b></td><td><code>data_per</code> adalah waktu datanya dibuat, bukan waktu diminta. Kontrak juga menyebut apa yang masih bisa berubah. Jika jumlah suatu hari diminta lagi, ganti angka lamanya, jangan ditambahkan.</td></tr>
+</table>
+</section>
+
+<section id="perubahan"><h2><span class="number">8.</span> <a href="../lessons/20-kontrak-api.html#k-versi">Perubahan yang merusak: program lama tidak lagi benar tanpa diubah</a></h2>
+<table>
+<tr><th>Perubahan</th><th>Merusak?</th><th>Alasannya</th></tr>
+<tr><td>Menambah field di jawaban</td><td>Tidak</td><td>Jika kontrak meminta program mengabaikan field asing</td></tr>
+<tr><td>Menambah parameter tidak wajib</td><td>Tidak</td><td>Permintaan lama tetap berlaku</td></tr>
+<tr><td>Menambah nilai, misalnya poli ketiga</td><td>Tergantung</td><td>Program yang mengenal dua poli bisa gagal. Kabarkan dulu.</td></tr>
+<tr><td>Mengganti nama atau tipe field</td><td><b>Ya</b></td><td>Nama lama hilang, atau angka menjadi teks</td></tr>
+<tr><td>Mewajibkan parameter</td><td><b>Ya</b></td><td>Permintaan lama mulai ditolak</td></tr>
+<tr><td>Mengubah arti: <code>biaya</code> kini termasuk obat</td><td><b>Ya</b></td><td>Paling berbahaya: tidak ada error, tetapi hasilnya keliru</td></tr>
+</table>
+<ul class="checklist">
+<li>Yang merusak dibuat di <code>/v2/</code>, di samping <code>/v1/</code>. Umumkan kapan versi lama ditutup, dan beri waktu pindah.</li>
+</ul>
+</section>
+
+<section id="periksa"><h2><span class="number">9.</span> <a href="../lessons/20-kontrak-api.html#k-periksa">Periksa sebelum menyetujui kontrak</a></h2>
+<ul class="checklist">
+<li>Pemakai dan keputusan yang dibuat dengan datanya jelas. Yang tidak diperlukan tidak dikirim.</li>
+<li>Setiap kesalahan punya kode dan tindakan. Kegagalan tidak dijawab 200.</li>
+<li>Batas dan kebaruan ditulis dengan angka, bukan "langsung" atau "secukupnya".</li>
+<li>Cara mengubahnya disepakati, termasuk siapa yang dikabari.</li>
+</ul>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+</div>
+</article>
+</body>
+</html>
