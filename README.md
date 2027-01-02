@@ -10,7 +10,7 @@ Koleksi kursus berbahasa Indonesia, masing-masing dengan jalur dan ceritanya sen
 | `docs/index.html` | Daftar kursus |
 | `docs/KURSUS/` | Satu kursus, misalnya `docs/sudut-dapur/` |
 | `docs/KURSUS/index.html` | Daftar pelajaran dan Lembar Ringkasan kursus itu |
-| `docs/assets/` | Satu stylesheet dan satu skrip untuk semua halaman |
+| `docs/assets/` | Satu stylesheet dan satu skrip, `site.js`, untuk semua halaman. Pengecualiannya `moved.js`, yang hanya dipakai halaman pengarah di alamat lama agar bagian yang dituju ikut terbawa |
 | `docs/manifest.webmanifest` | Nama, ikon, dan pintasan saat situs dipasang sebagai aplikasi |
 | `docs/sw.js` | Penyimpan halaman untuk dibaca tanpa internet |
 | `docs/KURSUS/lessons/NN-nama.html` | Satu pelajaran, misalnya `29-cache.html` |
