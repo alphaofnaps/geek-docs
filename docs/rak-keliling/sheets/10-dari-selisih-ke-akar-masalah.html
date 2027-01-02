@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dari selisih ke akar masalah · Lembar Ringkasan</title>
+<link rel="stylesheet" href="../../assets/site.css">
+<script src="../../assets/site.js"></script>
+</head>
+<body class="sheet">
+<article>
+<div class="topbar"><a href="../index.html">← Daftar pelajaran</a><button id="tema" type="button" aria-label="Ganti mode warna"></button></div>
+<header>
+<div class="meta">Lembar Ringkasan · Dari pelajaran <a href="../lessons/22-menelusuri-selisih-dengan-sql.html">22. Menelusuri selisih dengan SQL</a> dan <a href="../lessons/23-mencari-akar-masalah.html">23. Mencari akar masalah</a></div>
+<h1>Dari selisih ke akar masalah</h1>
+<p class="meta">Contoh: biaya satu hari di klinik fiktif, Senin 7 April 2104. Klik judul untuk penjelasannya.</p>
+</header>
+<nav id="daftar" aria-label="Isi halaman"><a class="home" href="../index.html">← Daftar pelajaran</a><details id="isi"><summary>Isi halaman</summary><ol id="toc"></ol></details></nav>
+<div class="content">
+
+<section id="urutan"><h2><span class="number">1.</span> Urutan kerja: <a href="../lessons/22-menelusuri-selisih-dengan-sql.html#k-cara">apa yang terjadi</a>, lalu <a href="../lessons/23-mencari-akar-masalah.html#k-cara">mengapa</a></h2>
+<div class="side-by-side">
+<ol class="steps">
+<li><b>Samakan</b> istilah, periode, dan satuan.</li>
+<li><b>Pisahkan</b> selisih jumlah dari selisih uang.</li>
+<li><b>Pecah</b> per jenis, status, hari, dan tempat.</li>
+<li><b>Tulis dugaan</b> dan tanda jika itu benar.</li>
+<li><b>Uji</b> satu dugaan dengan satu query.</li>
+<li><b>Jumlahkan</b> yang terbukti sampai tepat.</li>
+<li><b>Periksa</b> dari sumber lain dan arah sebaliknya.</li>
+<li><b>Tulis temuannya</b> supaya bisa diulang.</li>
+</ol>
+<ol class="steps" start="9">
+<li><b>Susun garis waktu</b> beserta sumbernya.</li>
+<li><b>Kumpulkan kemungkinan sebab.</b></li>
+<li><b>Tanyakan "mengapa"</b> untuk setiap temuan.</li>
+<li><b>Cari bukti</b>, juga yang bisa membantahnya.</li>
+<li><b>Telusuri</b> ke keputusan dan dokumen asalnya.</li>
+<li><b>Periksa sejauh mana</b> akibatnya.</li>
+<li><b>Sepakati tindakan:</b> satu nama, satu tanggal.</li>
+<li><b>Sampaikan</b> kepada yang terkena.</li>
+</ol>
+</div>
+</section>
+
+<section id="samakan"><h2><span class="number">2.</span> <a href="../lessons/22-menelusuri-selisih-dengan-sql.html#k-samakan">Samakan artinya</a>, lalu <a href="../lessons/22-menelusuri-selisih-dengan-sql.html#k-buku-uang">pisahkan jumlah dari uang</a></h2>
+<table>
+<thead><tr><th>Yang dibandingkan</th><th>Ringkasan dari sistem</th><th>Catatan kas Mira</th></tr></thead>
+<tbody>
+<tr><td><b>Arti "kunjungan"</b></td><td>Semua yang didaftarkan</td><td>Semua yang membayar</td></tr>
+<tr><td><b>Jumlah</b></td><td>40: Umum 28, Gigi 12</td><td>38: Umum 26, Gigi 12</td></tr>
+<tr><td><b>Uang</b></td><td>Rp3.440.000</td><td>Rp3.265.000</td></tr>
+</tbody>
+</table>
+<ul class="checklist">
+<li>Periode dan satuannya sama: satu hari, rupiah, tanpa obat. Artinya ditanyakan, tidak ditebak.</li>
+<li>Selisihnya 2 kunjungan Umum dan Rp175.000. Jumlah menjelaskan 2 x 80.000 = Rp160.000. Sisanya <b>Rp15.000</b>.</li>
+</ul>
+</section>
+
+<section id="dugaan"><h2><span class="number">3.</span> <a href="../lessons/22-menelusuri-selisih-dengan-sql.html#k-dugaan">Catatan dugaan dan bukti</a></h2>
+<table>
+<thead><tr><th>Dugaan</th><th>Jika benar, terlihat</th><th>Ditemukan</th><th>Hasil</th></tr></thead>
+<tbody>
+<tr><td>A. Yang batal ikut dihitung</td><td>Ada status <code>batal</code> di antara 40 kunjungan</td><td>2 batal, keduanya Umum</td><td><b>Terbukti</b></td></tr>
+<tr><td>B. Ada yang belum bayar</td><td>Kunjungan selesai belum dibayar</td><td>0 dari 38</td><td><b>Gugur</b></td></tr>
+<tr><td>C. Ada yang ditagih tarif lama</td><td>Ada yang bayar Gigi di bawah Rp100.000</td><td>3 dari 12, di meja 2</td><td><b>Terbukti</b></td></tr>
+</tbody>
+</table>
+<ul class="checklist">
+<li>Kolom kedua diisi sebelum query dijalankan. Dugaan yang tidak bisa salah tidak bisa diuji.</li>
+<li>Yang gugur tetap ditulis beserta alasannya, supaya tidak diperiksa lagi dari awal.</li>
+</ul>
+</section>
+
+<section id="jumlah"><h2><span class="number">4.</span> <a href="../lessons/22-menelusuri-selisih-dengan-sql.html#k-jumlah">Jumlahkan sampai tepat, dari kedua ujung</a></h2>
+<table>
+<thead><tr><th>Mulai dari</th><th>Kunjungan</th><th>Uang</th></tr></thead>
+<tbody>
+<tr><td><b>Ringkasan</b>, dikurangi temuan A</td><td>40 - 2 = <b>38</b></td><td>3.440.000 - 160.000 = <b>Rp3.280.000</b></td></tr>
+<tr><td><b>Catatan kas</b>, ditambah temuan C</td><td>38 + 0 = <b>38</b></td><td>3.265.000 + (3 x 5.000) = <b>Rp3.280.000</b></td></tr>
+</tbody>
+</table>
+<ul class="checklist">
+<li>"Hampir pas" belum selesai: dua kesalahan besar bisa <a href="../lessons/22-menelusuri-selisih-dengan-sql.html#k-menutupi">saling menutupi</a>. Cocokkan juga per baris.</li>
+<li>Periksa <a href="../lessons/22-menelusuri-selisih-dengan-sql.html#k-dua-arah">dari dua arah</a>: yang hanya ada di catatan pertama, dan yang hanya ada di catatan kedua.</li>
+<li><a href="../lessons/22-menelusuri-selisih-dengan-sql.html#k-laporan">Laporan temuan</a> memuat kedua angka dan rumusnya, waktu data diambil, query, bukti dan aturannya, dugaan yang gugur, serta yang tidak bisa dijawab data.</li>
+</ul>
+</section>
+
+<section id="waktu"><h2><span class="number">5.</span> <a href="../lessons/23-mencari-akar-masalah.html#k-garis">Garis waktu</a></h2>
+<table>
+<thead><tr><th>Waktu</th><th>Yang terjadi</th><th>Sumber</th></tr></thead>
+<tbody>
+<tr><td>28 Maret</td><td>Tarif Gigi diputuskan naik dari Rp95.000 ke Rp100.000 mulai 1 April</td><td>Catatan rapat</td></tr>
+<tr><td>31 Maret, 16.00</td><td>Tarif di sistem diubah</td><td>Riwayat perubahan tarif</td></tr>
+<tr><td>1 April, pagi</td><td>Daftar harga cetak di meja 1 diganti. Yang di meja 2 tidak diganti.</td><td>Keterangan Mira</td></tr>
+<tr><td>7 April</td><td>3 pasien Gigi di meja 2 membayar Rp95.000</td><td><code>pembayaran</code></td></tr>
+</tbody>
+</table>
+<ul class="checklist">
+<li>Mulai dari keputusan yang membukanya. Tulis juga yang tidak terjadi, dan bedakan data dari keterangan orang.</li>
+<li>Tanpa kata penilaian seperti "lalai". Jangan menilai keputusan lama dengan hal yang baru diketahui sekarang.</li>
+</ul>
+</section>
+
+<section id="mengapa"><h2><span class="number">6.</span> <a href="../lessons/23-mencari-akar-masalah.html#k-why">5 Whys</a>, dengan bukti dan cabang</h2>
+<table>
+<thead><tr><th>Mengapa?</th><th>Jawaban</th><th>Bukti</th></tr></thead>
+<tbody>
+<tr><td>1. Mengapa kas kurang Rp15.000?</td><td>3 pasien Gigi ditagih dengan tarif lama</td><td>3 pembayaran Rp95.000</td></tr>
+<tr><td>2. Mengapa tarif lama?</td><td>Petugas membaca daftar harga cetak di meja 2</td><td>Daftar itu masih menulis Rp95.000</td></tr>
+<tr><td>3. Mengapa daftarnya belum diganti?</td><td>Cara mengubah tarif hanya menyebut sistem, tidak menyebut daftar cetak</td><td>Dokumen cara mengubah tarif</td></tr>
+<tr><td>1b. Mengapa baru terlihat 7 April?</td><td>Kas dan ringkasan tidak dicocokkan setiap hari</td><td>Tidak ada catatan pencocokan 1-6 April</td></tr>
+</tbody>
+</table>
+<ul class="checklist">
+<li><b>Gejala</b> adalah yang terlihat (kas kurang), <b>penyebab langsung</b> yang tepat mendahuluinya (daftar lama dibaca), dan <b><a href="../lessons/23-mencari-akar-masalah.html#k-tiga">akar masalah</a></b> keadaan yang membuatnya bisa terjadi dan bisa kalian ubah (nomor 3 dan 1b).</li>
+<li>Tidak harus lima. Berhenti jika memperbaikinya mencegah terulang, dan kalian bisa mengubahnya.</li>
+<li><a href="../lessons/23-mencari-akar-masalah.html#k-batas">Di setiap jawaban</a>, tanyakan "ada sebab lain?" Bukti yang kosong berarti masih dugaan.</li>
+<li><a href="../lessons/23-mencari-akar-masalah.html#k-banyak">Satu rantai untuk setiap temuan</a>. Temuan A punya akarnya sendiri: arti "kunjungan" di ringkasan tidak pernah ditulis.</li>
+<li><a href="../lessons/23-mencari-akar-masalah.html#k-fishbone">Fishbone</a> mengumpulkan dugaan sebab per kelompok, misalnya aturan, dokumen, sistem, komunikasi.</li>
+</ul>
+</section>
+
+<section id="orang"><h2><span class="number">7.</span> <a href="../lessons/23-mencari-akar-masalah.html#k-tanpa">Bahas tanpa menyalahkan orang</a></h2>
+<ul class="checklist">
+<li>"Petugas meja 2 salah menagih" ditulis ulang: "Daftar harga di meja 2 tidak ikut diganti saat tarif berubah."</li>
+<li>Ajak yang mengerjakannya langsung, dan <a href="../lessons/23-mencari-akar-masalah.html#k-mengakui">mulai dari keputusanmu sendiri</a>. Fakta tentang peran tetap ditulis, penilaian tentang orang tidak.</li>
+</ul>
+</section>
+
+<section id="tindakan"><h2><span class="number">8.</span> <a href="../lessons/23-mencari-akar-masalah.html#k-tindakan">Tindakan: perbaikan dan pencegahan</a></h2>
+<table>
+<thead><tr><th>Tindakan</th><th>Siapa,&nbsp;kapan</th><th>Tanda selesai</th></tr></thead>
+<tbody>
+<tr><td><b>Perbaikan:</b> ganti daftar harga di meja 2</td><td>Mira,&nbsp;8&nbsp;April</td><td>Kedua meja menulis Rp100.000</td></tr>
+<tr><td><b>Perbaikan:</b> hitung ulang ringkasan 1-7 April tanpa yang batal</td><td>Mira,&nbsp;9&nbsp;April</td><td>Setiap selisih dengan kas dijelaskan</td></tr>
+<tr><td><b>Pencegahan, akar 3:</b> tambahkan "ganti semua daftar cetak" ke cara mengubah tarif</td><td>Dina,&nbsp;15&nbsp;April</td><td>Semua letak daftar tertulis</td></tr>
+<tr><td><b>Pencegahan, akar 1b:</b> cocokkan kas dan ringkasan setiap sore</td><td>Mira,&nbsp;8&nbsp;April</td><td>Ada catatan pencocokan setiap hari</td></tr>
+<tr><td><b>Pencegahan, akar A:</b> tulis arti "kunjungan" di ringkasan: hanya yang selesai</td><td>Dina,&nbsp;15&nbsp;April</td><td>Ringkasan mengikuti glosarium</td></tr>
+</tbody>
+</table>
+<ul class="checklist">
+<li><a href="../lessons/23-mencari-akar-masalah.html#k-149">Periksa sejauh mana akibatnya</a>, juga pada yang tidak mengeluh. Di sini: semua pembayaran Gigi sejak 1 April.</li>
+<li>Setiap akar punya paling sedikit satu pencegahan. "Lebih teliti" dan "secepatnya" tidak bisa diperiksa.</li>
+</ul>
+</section>
+
+<section id="sampaikan"><h2><span class="number">9.</span> <a href="../lessons/23-mencari-akar-masalah.html#k-periksa">Periksa</a>, lalu <a href="../lessons/23-mencari-akar-masalah.html#k-sampaikan">sampaikan</a></h2>
+<ul class="checklist">
+<li>Rantainya masuk akal dibaca dari bawah ke atas dengan "karena itu". Tidak ada nama orang di akar masalah.</li>
+<li>Orang yang disebut sudah membaca dan membenarkan bagiannya.</li>
+<li>Urutan menyampaikan: jawabannya, bagian kalian, bagian di catatan mereka beserta buktinya, sebabnya, yang berubah dan kapan kabar berikutnya, lalu yang belum diketahui.</li>
+<li><a href="../lessons/22-menelusuri-selisih-dengan-sql.html#k-bagikan">Setiap penerima</a> hanya mendapat data yang ia butuhkan. Saring di query, jangan sembunyikan baris di spreadsheet.</li>
+</ul>
+</section>
+<p class="back-to-top"><a href="#daftar">↑ Kembali ke isi halaman</a></p>
+</div>
+</article>
+</body>
+</html>
