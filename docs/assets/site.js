@@ -273,6 +273,8 @@
     // Pelajaran yang tidak tampil di daftar tidak menggantikan catatan ini.
     if (document.body.matches('.unlisted')) return;
     if (path.startsWith(`${course}/lessons/`)) {
+      // Catatan lama dipindahkan dulu, supaya tidak tertimpa.
+      readLastLesson();
       try {
         localStorage.setItem('pelajaran-terakhir', path);
         localStorage.setItem(`pelajaran-terakhir/${course}`, path);
