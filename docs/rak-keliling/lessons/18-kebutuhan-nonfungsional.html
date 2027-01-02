@@ -102,7 +102,7 @@
 <tr><td>Satu jam tersibuk</td><td>114</td><td>316 detik</td></tr>
 <tr><td>Sepuluh menit tersibuk</td><td>29</td><td>207 detik</td></tr>
 </table></div>
-<p>Baris terakhir dihitung begini: 10 kasir x 600 detik, dibagi 29 pembeli, hasilnya sekitar 207 detik. Kalau satu pembeli butuh lebih lama dari itu, antreannya memanjang.</p>
+<p>Baris terakhir dihitung begini: 10 kasir x 600 detik, dibagi 29 pembeli, hasilnya sekitar 207 detik. Batas jam dan 10 menitnya mengikuti jam dinding, misalnya 13.10 sampai 13.19. Kalau satu pembeli butuh lebih lama dari itu, antreannya memanjang.</p>
 <p>Sekarang hasil percobaan tadi punya arti. Nota kertas butuh 240 detik, jadi dalam sepuluh menit tersibuk datang 29 pembeli dan hanya 25 yang terlayani. Target lama, <a href="04-menggali-kebutuhan.html#d-ukuran">C-01 nomor 9</a>, adalah 120 detik. Dengan angka itu 10 kasir bisa melayani 50 pembeli, sehingga masih ada ruang.</p>
 <p>Lalu berapa untuk tiga kota? Perkiraannya 2.700 transaksi sehari. Jika dibagi rata, setiap kota kira-kira sebesar pameran itu: 900 transaksi dan 10 kasir.</p>
 <div class="scroll"><table>
@@ -276,7 +276,7 @@
 
 <section id="dokumen"><h2>Dokumen: kebutuhan nonfungsional POS tiga kota</h2>
 <p>Semua di bawah ini <b>BARU</b>. NF dari nonfungsional. Disepakati hari Jumat oleh Pak Hendra, Wulan, Yusuf, dan Raka, dan menjadi bagian dari spesifikasi POS untuk pameran tiga kota.</p>
-<h3 id="d-nf01">NF-01 Kebutuhan nonfungsional</h3>
+<h3 id="d-nf01">NF-01 Kebutuhan nonfungsional, versi 1.0</h3>
 <p>Berlaku selama pameran di Yogyakarta, Solo, dan Malang: 8 hari, pukul 10.00 sampai 21.00, 30 laptop kasir.</p>
 <div class="scroll"><table>
 <tr><th>No</th><th>Kebutuhan</th><th>Cara memeriksa</th></tr>
@@ -285,7 +285,7 @@
 <tr><td>3</td><td><b>Kapasitas.</b> 150 transaksi dalam 10 menit dari 30 laptop, dengan 4.000 judul, sambil tetap memenuhi nomor 1 dan 2</td><td>Uji beban 10 menit oleh Raka, dua minggu sebelum buka</td></tr>
 <tr><td>4</td><td><b>Ketersediaan.</b> Server bisa dihubungi 99% dari 88 jam buka, jadi mati paling lama 52 menit seluruhnya</td><td>Pemantau dari luar memanggil server setiap menit</td></tr>
 <tr><td>5</td><td><b>Tanpa internet.</b> Selama internet gedung mati, sampai 4 jam, kasir tetap menyelesaikan penjualan tunai, rata-rata paling lama 120 detik</td><td>Putuskan internet satu laptop selama 4 jam. Layani 10 pembeli latihan di jam pertama dan 10 di jam terakhir.</td></tr>
-<tr><td>6</td><td><b>Keandalan.</b> Setiap penjualan tercatat tepat satu kali, dengan isi dan jumlah uang yang benar, termasuk yang terjadi di nomor 5</td><td>Bandingkan kartu belanja latihan dengan catatan POS: 0 hilang, 0 ganda, 0 salah</td></tr>
+<tr><td>6</td><td><b>Keandalan.</b> Setiap penjualan tercatat tepat satu kali, dengan isi dan jumlah uang yang benar, termasuk yang terjadi di nomor 5. Pengecualiannya hanya kerusakan server, dengan batas di nomor 8.</td><td>Bandingkan kartu belanja latihan dengan catatan POS: 0 hilang, 0 ganda, 0 salah</td></tr>
 <tr><td>7</td><td><b>Lama pulih.</b> Jika server rusak, penggantinya bisa dipakai paling lama 30 menit kemudian</td><td>Latihan pemulihan dengan jam, dua minggu sebelum buka</td></tr>
 <tr><td>8</td><td><b>Cadangan.</b> Jika server rusak, data yang hilang paling banyak dari 5 menit terakhir</td><td>Di latihan yang sama, cari penjualan terakhir yang selamat</td></tr>
 <tr><td>9</td><td><b>Keamanan.</b> Server menolak setiap tindakan di luar <a href="#d-akses">tabel hak akses</a></td><td>Coba setiap isi kolom "Tidak boleh" dengan akun perannya</td></tr>
@@ -317,11 +317,11 @@
 <div class="scroll"><table>
 <tr><th>Peran</th><th>Boleh</th><th>Tidak boleh, misalnya</th></tr>
 <tr><td><b>Kasir</b></td><td>Mencatat dan membatalkan penjualan di mejanya sendiri, serta mengisi tutup kasnya</td><td>Menyetujui tutup kas, atau melihat meja lain</td></tr>
-<tr><td><b>Pengganti di satu kota</b></td><td>Menyetujui tutup kas di kotanya, pada hari ia ditunjuk</td><td>Menyetujui tutup kas kota lain, atau mengubah harga</td></tr>
-<tr><td><b>Wulan</b></td><td>Menyetujui tutup kas di semua kota, mengubah daftar buku dan persen diskon, mencatat kiriman, menunjuk pengganti, serta memeriksa draf laporan penyelesaian</td><td>Mengirim laporan penyelesaian</td></tr>
+<tr><td><b>Pengganti di satu kota</b></td><td>Melihat dan menyetujui tutup kas di kotanya, pada hari ia ditunjuk, serta melihat kontak kasir di kotanya</td><td>Menyetujui tutup kas kota lain, atau mengubah harga</td></tr>
+<tr><td><b>Wulan</b></td><td>Melihat penjualan, serta melihat dan menyetujui tutup kas, di semua kota. Mengubah daftar buku dan persen diskon, mencatat kiriman, menunjuk pengganti, dan memeriksa draf laporan penyelesaian. Melihat kontak kasir dan wakil penerbit.</td><td>Mengirim laporan penyelesaian</td></tr>
 <tr><td><b>Tim gudang</b></td><td>Mengisi hasil hitung fisik</td><td>Mengubah catatan penjualan</td></tr>
-<tr><td><b>Yusuf</b></td><td>Melihat penjualan dan tutup kas semua kota, mencatat pembatalan di luar batas kasir (BR-14), serta menyusun dan mengirim laporan penyelesaian</td><td>Menyetujui tutup kas, atau mengubah harga</td></tr>
-<tr><td><b>Pak Hendra</b></td><td>Melihat penjualan semua kota</td><td>Mengubah data apa pun di POS</td></tr>
+<tr><td><b>Yusuf</b></td><td>Melihat penjualan dan tutup kas semua kota, memutuskan pembatalan di luar batas kasir, dicatat terpisah (BR-14), serta menyusun dan mengirim laporan penyelesaian. Melihat kontak wakil penerbit dan jejak audit.</td><td>Menyetujui tutup kas, atau mengubah harga</td></tr>
+<tr><td><b>Pak Hendra</b></td><td>Melihat penjualan dan hasil tutup kas semua kota (UC-06), serta jejak audit</td><td>Mengubah data apa pun di POS</td></tr>
 <tr><td><b>Raka</b></td><td>Merawat sistem, mereset PIN, dan mencabut akses laptop</td><td>Melihat PIN, atau menyetujui tutup kas</td></tr>
 </table></div>
 <div class="scroll"><table>

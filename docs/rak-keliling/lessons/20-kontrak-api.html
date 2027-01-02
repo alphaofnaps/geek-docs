@@ -197,11 +197,11 @@ Authorization: Bearer KUNCI</pre>
 <p><b>Paginasi</b> membagi hasil yang panjang menjadi beberapa halaman, supaya satu jawaban tidak terlalu besar. Hitung dulu dari keadaan terberat:</p>
 <div class="scroll"><table>
 <tr><th>Yang dihitung, untuk Lumbung Huruf</th><th>Hasil</th></tr>
-<tr><td>150 judul x 3 kota x 8 hari, jika semuanya laku setiap hari</td><td>3.600 baris</td></tr>
+<tr><td>150 judul x 3 kota x 8 hari, jika semuanya terjual setiap hari</td><td>3.600 baris</td></tr>
 <tr><td>Dibagi 100 baris per halaman</td><td>36 halaman</td></tr>
 </table></div>
 <p>Jawabannya menyebut <code>halaman</code> dan <code>jumlah_halaman</code>. Program meminta halaman 1, lalu berikutnya, sampai habis. Kesalahan yang sering terjadi: program hanya membaca halaman 1, dan semua orang mengira jumlahnya memang segitu.</p>
-<p>Selain nomor halaman, ada API yang memberi penanda "lanjutkan dari sini", yang disebut <i>cursor</i>. Cara itu lebih tahan jika datanya terus bertambah. Di sini nomor halaman cukup, karena semua halaman diambil dari ringkasan yang sama.</p>
+<p>Selain nomor halaman, ada API yang memberi penanda "lanjutkan dari sini", yang disebut <i>cursor</i>. Cara itu lebih tahan jika datanya terus bertambah. Di sini nomor halaman cukup, karena program bisa memeriksa <code>data_per</code> untuk memastikan semua halamannya dari <a href="#k-baru">ringkasan</a> yang sama.</p>
 
 <h3 id="k-akses">Setiap penerbit hanya melihat datanya sendiri</h3>
 <p>Rancangan pertama Raka punya parameter <code>penerbit=6</code>. Lumbung Huruf memang nomor 6. Lalu apa yang terjadi jika programnya menulis 12?</p>
@@ -239,7 +239,7 @@ Authorization: Bearer KUNCI</pre>
 
 <h3 id="k-batas">Batas pemakaian</h3>
 <p>Program yang salah tulis bisa meminta data ribuan kali dalam satu menit. <b>Batas pemakaian</b> (<i>rate limit</i>) menjaga supaya satu pemakai tidak mengganggu yang lain, termasuk kasir.</p>
-<p>Ambil kebutuhan terberatnya, lalu beri ruang. Mengambil semua data membutuhkan paling banyak 36 permintaan, jadi batasnya <b>60 permintaan dalam satu jam untuk setiap kunci</b>. Jika lewat, server menjawab 429 dengan header <code>Retry-After: 120</code>, artinya coba lagi 120 detik kemudian.</p>
+<p>Ambil kebutuhan terberatnya, lalu beri ruang. Mengambil semua data membutuhkan paling banyak 36 permintaan. Jika ringkasannya berganti di tengah jalan, program <a href="#d-pakai">mulai lagi dari halaman 1</a>, jadi kebutuhannya bisa dua kali lipat: 72. Dibulatkan ke atas, batasnya <b>80 permintaan dalam satu jam untuk setiap kunci</b>. Jika lewat, server menjawab 429 dengan header <code>Retry-After: 120</code>, artinya coba lagi 120 detik kemudian.</p>
 <p>Batas harus tertulis di kontrak, bukan baru diketahui saat ditolak. Pemakai perlu merancang programnya dari awal.</p>
 
 <h3 id="k-baru">Kebaruan data: data ini sampai kapan?</h3>
@@ -380,13 +380,13 @@ paths:
 <div class="scroll"><table>
 <tr><th>Bagian</th><th>Isinya</th></tr>
 <tr><td><b>Pemakai</b></td><td>Program milik penerbit</td></tr>
-<tr><td><b>Tujuan</b></td><td>Mengetahui judul yang laku di setiap kota, untuk memutuskan cetak ulang</td></tr>
+<tr><td><b>Tujuan</b></td><td>Mengetahui judul yang terjual di setiap kota, untuk memutuskan cetak ulang</td></tr>
 <tr><td><b>Alamat</b></td><td><code>GET /v1/penjualan</code> di server <code>https://<wbr>api.example.com</code></td></tr>
 <tr><td><b>Pengenal</b></td><td>API key di header <code>Authorization</code>, satu untuk setiap penerbit</td></tr>
 <tr><td><b>Berisi</b></td><td>Stok Titipan milik penerbit pemegang kunci. Penjualan yang dibatalkan tidak dihitung.</td></tr>
 <tr><td><b>Satu baris berarti</b></td><td>Satu judul, di satu kota, pada satu tanggal, dengan satu harga label</td></tr>
 <tr><td><b>Kebaruan</b></td><td>Ringkasan dibuat setiap 15 menit. Waktunya ada di <code>data_per</code>.</td></tr>
-<tr><td><b>Batas</b></td><td>60 permintaan dalam satu jam untuk setiap kunci, 100 baris per halaman</td></tr>
+<tr><td><b>Batas</b></td><td>80 permintaan dalam satu jam untuk setiap kunci, 100 baris per halaman</td></tr>
 <tr><td><b>Masa berlaku</b></td><td>Sejak kuncinya diberikan sampai 7 hari setelah pameran tutup, yaitu batas penyerahan laporan penyelesaian</td></tr>
 </table></div>
 
@@ -425,7 +425,7 @@ paths:
 <tr><td>401</td><td><code>kunci</code></td><td>Kunci tidak ada, salah, dicabut, atau sudah berakhir</td><td>Berhenti, hubungi Raka</td></tr>
 <tr><td>403</td><td><code>hak</code></td><td>Kunci penerbit dipakai untuk alamat lain, misalnya API-02</td><td>Berhenti</td></tr>
 <tr><td>404</td><td><code>alamat</code></td><td>Alamatnya tidak ada</td><td>Berhenti, periksa alamatnya</td></tr>
-<tr><td>429</td><td><code>terlalu-sering</code></td><td>Lebih dari 60 permintaan dalam satu jam</td><td>Tunggu menurut <code>Retry-After</code></td></tr>
+<tr><td>429</td><td><code>terlalu-sering</code></td><td>Lebih dari 80 permintaan dalam satu jam</td><td>Tunggu menurut <code>Retry-After</code></td></tr>
 <tr><td>500, 503</td><td><code>server</code></td><td>Server bermasalah atau sibuk</td><td>Coba lagi sesudah 5 menit, paling banyak 3 kali, lalu kabari Raka</td></tr>
 </table></div>
 
@@ -448,6 +448,7 @@ paths:
 <tr><td><code>POST /v1/transaksi</code></td><td>Mengirim satu transaksi utuh bersama semua bukunya</td></tr>
 <tr><td><code>PUT /v1/transaksi/<wbr>{id}/pembatalan</code></td><td>Mengirim pembatalannya, sesudah penjualannya. Isinya hanya <code>waktu_batal</code>.</td></tr>
 </table></div>
+<p><b>Pengenal:</b> setiap laptop punya kuncinya sendiri di header <code>Authorization</code>, yang bisa dicabut (<a href="18-kebutuhan-nonfungsional.html#d-nf01">NF-01 nomor 11</a>).</p>
 <p><code>{id}</code> diganti nomor transaksinya. Ini contoh satu kiriman:</p>
 <pre>{
   "id": 2400118,
@@ -477,9 +478,10 @@ paths:
 <p>Kolom lain diisi server menurut <a href="14-model-data.html#d-kamus">MD-01</a>, termasuk <code>waktu_diterima</code>.</p>
 <div class="scroll"><table>
 <tr><th>Kode</th><th>Kapan</th><th>Di SD-01 dan SD-02</th></tr>
-<tr><td>201</td><td>Nomornya belum ada, lalu disimpan</td><td>"Diterima"</td></tr>
-<tr><td>200</td><td>Nomor dan isinya sudah ada, tidak disimpan lagi. Juga untuk pembatalan yang berhasil.</td><td>"Diterima"</td></tr>
-<tr><td>400, 401, 403, 404</td><td>Bentuknya tidak bisa dibaca, pengirimnya tidak dikenal atau tidak berhak, atau alamat dan nomornya tidak ada</td><td>"Ditolak"</td></tr>
+<tr><td>201</td><td>Nomornya belum ada, lalu disimpan. Juga untuk pembatalan yang pertama kali diterima.</td><td>"Diterima"</td></tr>
+<tr><td>200</td><td>Nomor dan isinya sudah ada, tidak disimpan lagi. Juga untuk kiriman ulang pembatalan.</td><td>"Diterima"</td></tr>
+<tr><td>400, 404</td><td>Bentuknya tidak bisa dibaca, atau alamat atau nomornya tidak ada</td><td>"Ditolak"</td></tr>
+<tr><td>401, 403</td><td>Kunci laptopnya tidak dikenal, dicabut, atau tidak berhak</td><td>Bukan soal isinya. POS berhenti mengirim dan Raka diberi tahu. Setelah aksesnya diperbaiki, kiriman yang sama dicoba lagi.</td></tr>
 <tr><td>409</td><td>Nomornya sudah ada dengan isi berbeda</td><td>"Ditolak"</td></tr>
 <tr><td>422</td><td>Isinya tidak masuk akal, misalnya label tidak dikenal</td><td>"Ditolak"</td></tr>
 <tr><td>429, 500, 503</td><td>Server sibuk atau bermasalah</td><td>Dicoba lagi sesudah jeda, seperti saat tidak ada balasan</td></tr>
@@ -504,9 +506,10 @@ paths:
 <h3 id="d-ubah">Akibatnya di dokumen lain</h3>
 <div class="scroll"><table>
 <tr><th>Dokumen</th><th>Isinya sekarang</th><th>Disetujui</th></tr>
-<tr><td><a href="18-kebutuhan-nonfungsional.html#d-akses">NF-01, hak akses</a><br>DIUBAH</td><td>Peran baru, <b>Program penerbit</b>. Boleh: membaca API-01 untuk penerbitnya sendiri. Tidak boleh, misalnya: melihat penerbit lain, melihat Stok Internal, atau mengirim data.<br><b>Raka</b> juga membuat dan mencabut kunci API, atas permintaan Yusuf.</td><td>Pak Hendra, Jumat</td></tr>
-<tr><td><a href="18-kebutuhan-nonfungsional.html#d-pribadi">NF-01, data pribadi</a><br>DIUBAH</td><td>Ditambah nama dan email kontak teknis penerbit, untuk mengabari gangguan dan perubahan API. Dibuka Yusuf dan Raka. Dihapus 90 hari setelah pameran tutup.</td><td>Pak Hendra, Jumat</td></tr>
-<tr><td><a href="18-kebutuhan-nonfungsional.html#d-jejak">NF-01, jejak audit</a><br>DIUBAH</td><td>Ditambah tindakan membuat dan mencabut kunci API. Yang dicatat: penerbitnya, tanpa isi kuncinya.</td><td>Yusuf, Jumat</td></tr>
+<tr><td><a href="18-kebutuhan-nonfungsional.html#d-akses">NF-01</a> versi 1.2, hak akses<br>DIUBAH</td><td>Peran baru, <b>Program penerbit</b>. Boleh: membaca API-01 untuk penerbitnya sendiri. Tidak boleh, misalnya: melihat penerbit lain, melihat Stok Internal, atau mengirim data.<br><b>Raka</b> juga membuat dan mencabut kunci API, atas permintaan Yusuf.<br><b>Yusuf dan Raka</b> juga melihat kontak teknis penerbit.</td><td>Pak Hendra, Jumat</td></tr>
+<tr><td><a href="18-kebutuhan-nonfungsional.html#d-pribadi">NF-01</a> versi 1.2, data pribadi<br>DIUBAH</td><td>Ditambah nama dan email kontak teknis penerbit, untuk mengabari gangguan dan perubahan API. Dibuka Yusuf dan Raka. Dihapus 90 hari setelah pameran tutup.</td><td>Pak Hendra, Jumat</td></tr>
+<tr><td><a href="18-kebutuhan-nonfungsional.html#d-jejak">NF-01</a> versi 1.2, jejak audit<br>DIUBAH</td><td>Ditambah tindakan membuat dan mencabut kunci API. Yang dicatat: penerbitnya, tanpa isi kuncinya.</td><td>Yusuf, Jumat</td></tr>
+<tr><td><a href="19-sequence-diagram.html#d-putus">Keputusan nomor 6</a> tentang SD-01 dan SD-02<br>DIUBAH</td><td>"Kiriman yang ditolak tidak diulang" berlaku jika isi kirimannya yang ditolak. Jawaban 401 dan 403 soal akses, jadi kirimannya dicoba lagi setelah aksesnya diperbaiki.</td><td>Raka, Jumat</td></tr>
 <tr><td><a href="12-stakeholder-dan-kebutuhan-yang-bertentangan.html">PJ-01</a></td><td>Tidak berubah. Syarat pemakaian nomor 5 menunjuk pasal yang sudah ada.</td><td>-</td></tr>
 </table></div>
 <p>API-01 tidak memuat data pribadi. Kode kasir pun tidak dikirim kepada penerbit.</p>
@@ -538,7 +541,7 @@ paths:
 ["Jawaban mana yang boleh dicoba lagi dengan permintaan yang sama, setelah menunggu?",["400 dan 404","429 dan 503","401 dan 422"],1,"Keduanya soal keadaan sementara. Yang lain baru berhasil jika permintaan atau kuncinya diperbaiki."],
 ["Sebuah API menjawab 200 dengan isi {\"hasil\": \"gagal, tanggal salah\"}. Apa masalahnya?",["Pesannya seharusnya ditulis dalam bahasa Inggris","Jawaban dengan 200 tidak boleh punya isi","Program yang membaca status code mengira berhasil"],2,"Program memeriksa status code lebih dulu. Tanggal yang salah seharusnya dijawab 400 dengan bentuk kesalahan yang tetap."],
 ["Seorang programmer menulis: jika detail memuat kata \"akhir\", tampilkan pesan tanggal. Apa yang perlu diubah?",["Memakai type, karena kalimat detail bisa berubah","Mencari kata itu di title, karena lebih pendek","Mencari beberapa kata sekaligus supaya lebih pasti"],0,"detail ditulis untuk orang. type adalah tanda pengenal yang dijanjikan tetap."],
-["Sebuah program melaporkan tepat 100 baris setiap pagi, padahal jumlah judul yang laku terus bertambah. Apa dugaan pertamamu?",["Server membatasi penjualan menjadi 100 buku","Kuncinya hanya berlaku untuk 100 judul","Program hanya membaca halaman pertama"],2,"Seratus adalah isi satu halaman. Periksa jumlah_halaman di jawabannya."],
+["Sebuah program melaporkan tepat 100 baris setiap pagi, padahal jumlah judul yang terjual terus bertambah. Apa dugaan pertamamu?",["Server membatasi penjualan menjadi 100 buku","Kuncinya hanya berlaku untuk 100 judul","Program hanya membaca halaman pertama"],2,"Seratus adalah isi satu halaman. Periksa jumlah_halaman di jawabannya."],
 ["Sebuah rancangan berbunyi: GET /v1/penjualan?penerbit=6, dan server mengirim data penerbit 6. Apa yang paling perlu diperbaiki?",["Penerbit ditentukan dari kunci, bukan dari parameter","Nomor penerbit diganti nama, supaya lebih jelas dibaca","Method diganti POST, supaya nomornya tidak terlihat"],0,"Siapa pun bisa mengganti 6 menjadi 12. Menyembunyikan atau mengganti bentuk nomornya tidak memeriksa haknya."],
 ["Bagaimana cara paling meyakinkan untuk menguji bahwa data antarpenerbit terpisah?",["Mengirim permintaan yang sama dengan kunci dua penerbit","Meminta Raka menyatakan bahwa datanya sudah dipisah","Mengirim permintaan tanpa kunci, lalu melihat 401"],0,"Permintaan tanpa kunci hanya menguji pengenalnya. Dua kunci menunjukkan apakah setiap penerbit menerima barisnya sendiri."],
 ["Seorang programmer mengirim tangkapan layar error ke grup chat. API key-nya terlihat. Apa langkah pertama?",["Menghapus gambarnya, lalu melanjutkan pekerjaan","Meminta semua anggota grup berjanji tidak memakainya","Mengganti kuncinya dan mencabut yang lama"],2,"Siapa pun yang membawa kunci dianggap berhak. Menghapus gambar tidak membatalkan kunci yang sudah terlihat."],
@@ -546,7 +549,7 @@ paths:
 ["Kemarin program mencatat 4 buku untuk 15 Juli. Hari ini API menjawab 5 untuk tanggal yang sama. Apa yang dicatat program?",["5, menggantikan angka lama","9, hasil menambahkan keduanya","4, karena jawaban pertama lebih dekat dengan harinya"],0,"Setiap jawaban memuat seluruh jumlah hari itu, bukan tambahannya. Yang terbaru menggantikan yang lama."],
 ["Bu Marlina meminta data \"real time\". Setelah ditanya, ia memutuskan cetak ulang setiap pagi. Apa yang sebaiknya ditulis di kontrak?",["Data real time, sesuai kata yang dipakai Bu Marlina","Ringkasan setiap 15 menit, dengan waktu pembuatannya","Data secepat mungkin, tergantung kesibukan server"],1,"Kebaruan ditulis sebagai angka yang bisa diperiksa, dan dipilih dari keputusan yang memakainya."],
 ["Mana perubahan yang tidak merusak program penerbit di API-01?",["Mengganti nama field kota menjadi lokasi","Menambah field penulis di setiap baris","Mewajibkan parameter kota di setiap permintaan"],1,"Syarat nomor 3 meminta program mengabaikan field yang tidak dikenal. Dua yang lain membuat program lama gagal."],
-["Raka ingin harga_label berisi harga sesudah diskon, dengan nama yang sama. Mengapa ini berbahaya?",["Program tetap berjalan, tetapi angkanya berarti lain","Program langsung berhenti dengan error 400","Nama field tidak boleh memakai garis bawah"],0,"Tidak ada yang gagal, jadi tidak ada yang sadar. Perubahan arti diperlakukan sebagai perubahan yang merusak."],
+["Raka ingin harga_label berisi harga sesudah diskon, dengan nama yang sama. Mengapa ini berbahaya?",["Program tetap berjalan, tetapi angkanya berarti lain","Program langsung berhenti dengan error 400","Program menolak jawabannya, karena tipenya berubah"],0,"Tidak ada yang gagal, jadi tidak ada yang sadar. Perubahan arti diperlakukan sebagai perubahan yang merusak."],
 ["File OpenAPI lolos pemeriksaan alat tanpa satu pun kesalahan. Apa yang masih harus diperiksa orang?",["Apakah semua barisnya menjorok dengan benar","Apakah arti setiap field sesuai dengan kesepakatan","Apakah method yang ditulis dikenal oleh alatnya"],1,"Alat memeriksa bentuk. Hanya orang yang tahu apakah \"terjual\" memang berarti tanpa yang dibatalkan."],
 ["Kontrak menulis: \"Jika ada masalah, server mengirim pesan error.\" Bagian daftar periksa mana yang belum terpenuhi?",["Nomor 3, satuan uang dan selisih jam","Nomor 5, kode dan tindakan setiap kesalahan","Nomor 8, cara mengubah kontraknya"],1,"Kalimat itu tidak menyebut kode, bentuk, atau yang harus dilakukan pemanggil."]
 ]
